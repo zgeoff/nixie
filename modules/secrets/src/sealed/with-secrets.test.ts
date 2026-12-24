@@ -86,9 +86,9 @@ async function setupTest(change: Partial<Sites> = {}) {
         }),
         describe: () => ({ sentence: 'Sign in', fields: [] }),
         apply: async (tx) => {
-          const ref = await account.put(tx, { value: 'refresh-leek-1', label: 'mail', signIn });
+          const added = await account.put(tx, { value: 'refresh-leek-1', label: 'mail', signIn });
 
-          return done({ ref });
+          return done({ ref: added.ref });
         },
       }),
       'mail.leave-files': kit.operation({
@@ -214,10 +214,13 @@ async function setupTest(change: Partial<Sites> = {}) {
     answers,
     rules,
     account,
-    put: (given: Partial<PutSecret> = {}) =>
-      host.host.writePorts((wired) =>
+    put: async (given: Partial<PutSecret> = {}) => {
+      const added = await host.host.writePorts((wired) =>
         account.put({ wired }, { value: 'key-parsnip-1', label: 'mail', ...given, ref: undefined }),
-      ),
+      );
+
+      return added.ref;
+    },
     connect: async (provider = 'https://accounts.test') => {
       const connected = await you.act('mail.connect', { provider });
 

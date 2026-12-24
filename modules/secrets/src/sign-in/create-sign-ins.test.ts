@@ -230,10 +230,13 @@ async function setupTest() {
         return `refused: ${error instanceof Error ? error.message : 'for no reason'}`;
       }
     },
-    putClient: () =>
-      now.host.host.writePorts((wired) =>
+    putClient: async () => {
+      const added = await now.host.host.writePorts((wired) =>
         current.parts.clients.put({ wired }, { value: 'client-secret-marrow', label: 'client' }),
-      ),
+      );
+
+      return added.ref;
+    },
   };
 }
 

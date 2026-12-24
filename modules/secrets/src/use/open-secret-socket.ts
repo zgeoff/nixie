@@ -40,7 +40,7 @@ export async function openSecretSocket(plan: SocketPlan, url: string): Promise<N
 
     const read = await plan.source.read(plan.request.signal);
 
-    if (read.kind === 'missing') {
+    if (read.kind !== 'present') {
       throw new SecretRefusedError('there is no secret to open the connection with', {
         why: 'missing',
       });

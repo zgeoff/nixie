@@ -365,3 +365,30 @@ test('#act repeats a call under its key from what the caller sent, and never tra
     applied: 1,
   });
 });
+
+test('it tells the caller the ID of the action before its work runs, and nothing of a repeat', async () => {
+  const ctx = await setupTest();
+
+  const owner = ctx.capability();
+  const heard: unknown[] = [];
+
+  const act = () =>
+    owner.actByName(
+      'garden.label',
+      { name: 'peas', soil: { kind: 'loam' }, notes: { text: '' }, tags: {} },
+      {
+        once: 'client-1/label',
+        onStarted: (actionID) => {
+          heard.push({ actionID, appliedBefore: ctx.applied.length });
+        },
+      },
+    );
+
+  const first = await act();
+
+  await act();
+
+  expect(heard).toStrictEqual([
+    { actionID: 'actionID' in first ? first.actionID : null, appliedBefore: 0 },
+  ]);
+});

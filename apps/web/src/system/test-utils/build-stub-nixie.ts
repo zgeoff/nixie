@@ -56,9 +56,28 @@ export interface StubNixie {
   // Answers this lock from the next call on. It starts open, and never locks itself.
   readonly updateLock: (lock: Partial<LockAnswer>) => void;
 
+  // What nixie holds of your locks, from the next call on. It starts with none set up.
+  readonly updateLockView: (view: ContractOutputs['session']['readLock']) => void;
+
   // Answers a page that finishes an outside sign-in with this from the next call on. It starts as
   // not-found.
   readonly updateFinishedSignIn: (answer: ContractOutputs['session']['finishSignIn']) => void;
+
+  // Answers a page that begins to add a passkey with this from the next call on. It starts as begun.
+  readonly updateBegunPasskey: (answer: ContractOutputs['session']['beginPasskey']) => void;
+
+  // Answers a page that finishes adding a passkey with this from the next call on. It starts as
+  // added.
+  readonly updateAddedPasskey: (answer: ContractOutputs['session']['finishPasskey']) => void;
+
+  // What the page began and finished adding passkeys with, in order.
+  readonly passkeyAdds: {
+    readonly begun: readonly unknown[];
+    readonly finished: readonly unknown[];
+  };
+
+  // The text of each request that carried input, in order, but for an uploaded file.
+  readonly bodies: readonly string[];
 
   // What the page came back from an outside sign-in with, for each time it asked, in order.
   readonly returns: readonly unknown[];
@@ -112,6 +131,35 @@ export function buildStubNixie(
   const returns: unknown[] = [];
   const finished: { answer: unknown } = { answer: { kind: 'refused', reason: 'not-found' } };
 
+  const passkeyAnswers: {
+    begun: ContractOutputs['session']['beginPasskey'];
+    added: ContractOutputs['session']['finishPasskey'];
+  } = {
+    begun: {
+      kind: 'begun',
+      options: {
+        challenge: 'challenge-new',
+        rp: { id: 'nixie.example', name: 'nixie' },
+        user: { id: 'dXNlcg', name: 'nixie', displayName: 'nixie' },
+        pubKeyCredParams: [{ alg: -7, type: 'public-key' }],
+        timeout: 300_000,
+        excludeCredentials: [],
+        authenticatorSelection: {
+          residentKey: 'required',
+          requireResidentKey: true,
+          userVerification: 'required',
+        },
+        attestation: 'none',
+        extensions: { prf: {} },
+      },
+    },
+    added: { kind: 'added', passkeyID: 'passkey-added', ended: [] },
+  };
+
+  const begunPasskeys: unknown[] = [];
+  const finishedPasskeys: unknown[] = [];
+  const bodies: string[] = [];
+
   const losing = new Set<unknown>();
 
   // what each press became, by its ID
@@ -123,6 +171,7 @@ export function buildStubNixie(
     lock: { isLocked: false, lockNumber: 0, afterMinutes: null, locksAtMs: null, nowMs: 0 },
   };
 
+  const held: { lockView: ContractOutputs['session']['readLock'] } = { lockView: null };
   const inputs: unknown[] = [];
   const signOuts = { count: 0 };
   const lists = { count: 0 };
@@ -156,8 +205,11 @@ export function buildStubNixie(
         return Response.json({ json: { operations: [] } });
       }
 
-      const sent: unknown = await new Response(init.body).json();
+      const text = await new Response(init.body).text();
 
+      bodies.push(text);
+
+      const sent: unknown = JSON.parse(text);
       const body = pickField(sent, 'json');
       const operation = pickField(body, 'operation');
       const clientActionID = pickField(body, 'clientActionID');
@@ -180,6 +232,18 @@ export function buildStubNixie(
         return Response.json({ json: finished.answer });
       }
 
+      if (new URL(url).pathname.endsWith('/session/beginPasskey')) {
+        begunPasskeys.push(body);
+
+        return Response.json({ json: passkeyAnswers.begun });
+      }
+
+      if (new URL(url).pathname.endsWith('/session/finishPasskey')) {
+        finishedPasskeys.push(body);
+
+        return Response.json({ json: passkeyAnswers.added });
+      }
+
       if (new URL(url).pathname.endsWith('/session/askTap')) {
         askedTaps.push(pickField(body, 'purpose'));
 
@@ -191,7 +255,13 @@ export function buildStubNixie(
           userVerification: 'required',
         };
 
-        return Response.json({ json: tapAnswer.current ?? { kind: 'asked', options } });
+        return Response.json({
+          json: tapAnswer.current ?? { kind: 'asked', options, passkeys: [], lock: null },
+        });
+      }
+
+      if (new URL(url).pathname.endsWith('/session/readLock')) {
+        return Response.json({ json: held.lockView });
       }
 
       if (new URL(url).pathname.endsWith('/session/recordInput')) {
@@ -263,6 +333,17 @@ export function buildStubNixie(
     finds,
     askedTaps,
     returns,
+    passkeyAdds: { begun: begunPasskeys, finished: finishedPasskeys },
+    bodies,
+    updateBegunPasskey: (answer) => {
+      passkeyAnswers.begun = answer;
+    },
+    updateAddedPasskey: (answer) => {
+      passkeyAnswers.added = answer;
+    },
+    updateLockView: (view) => {
+      held.lockView = view;
+    },
     updateFinishedSignIn: (answer) => {
       finished.answer = answer;
     },

@@ -153,6 +153,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       once: reached?.storesResult === false ? null : (options.once ?? null),
       waitForOutcomeMs: options.waitForOutcomeMs ?? null,
       signal: options.signal ?? null,
+      onStarted: options.onStarted ?? null,
     });
   };
 

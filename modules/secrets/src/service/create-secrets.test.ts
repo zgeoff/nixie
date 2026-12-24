@@ -176,9 +176,11 @@ async function setupTest(options: SetupOptions = {}) {
 test('it sends a secret the feature never sees, and scrubs it from the answer', async () => {
   const ctx = await setupTest();
 
-  const ref = await ctx.host.host.writePorts((wired) =>
+  const added = await ctx.host.host.writePorts((wired) =>
     ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' }),
   );
+
+  const ref = added.ref;
 
   const reply = await ctx.web.fetch('https://mail.test/inbox', {
     secret: ctx.account.seal(ref),
@@ -195,9 +197,11 @@ test('it sends a secret the feature never sees, and scrubs it from the answer', 
 test("it refuses a feature another one's secret, and lists only its own", async () => {
   const ctx = await setupTest();
 
-  const ref = await ctx.host.host.writePorts((wired) =>
+  const added = await ctx.host.host.writePorts((wired) =>
     ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' }),
   );
+
+  const ref = added.ref;
 
   const paid = await ctx.host
     .capability()
@@ -299,9 +303,11 @@ test('it cuts the secret out of a text with a marker that names the entry', asyn
 test('it still names the entry in its mark for a new value, a reply and a restart', async () => {
   const ctx = await setupTest();
 
-  const ref = await ctx.host.host.writePorts((wired) =>
+  const added = await ctx.host.host.writePorts((wired) =>
     ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post', shortID: 'acc_7k2d' }),
   );
+
+  const ref = added.ref;
 
   await ctx.host.host.writePorts((wired) =>
     ctx.account.put({ wired }, { ref, value: 'token-turnip-2' }),
@@ -327,9 +333,11 @@ test('it still names the entry in its mark for a new value, a reply and a restar
 test("it names the entry in the mark of a sign-in's token", async () => {
   const ctx = await setupTest();
 
-  const ref = await ctx.host.host.writePorts((wired) =>
+  const added = await ctx.host.host.writePorts((wired) =>
     ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail', shortID: 'acc_7k2d' }),
   );
+
+  const ref = added.ref;
 
   const reply = await ctx.web.fetch('https://mail.test/inbox', { secret: ctx.signIn.seal(ref) });
   const text = await reply.text();
@@ -515,7 +523,7 @@ test('it leaves the IDs in a result whole when they hold the digits of a kept ca
 test("it scrubs a card code's new value from a result as soon as it replaces the old", async () => {
   const ctx = await setupTest();
 
-  const ref = await ctx.host.host.writePorts((wired) =>
+  const added = await ctx.host.host.writePorts((wired) =>
     ctx.purse.cards.put(
       { wired },
       {
@@ -529,6 +537,8 @@ test("it scrubs a card code's new value from a result as soon as it replaces the
       },
     ),
   );
+
+  const ref = added.ref;
 
   await ctx.host.host.writePorts((wired) => ctx.purse.cards.put({ wired }, { ref, value: '274' }));
 
@@ -556,9 +566,11 @@ test("it scrubs a card code's new value from a result as soon as it replaces the
 test('it scrubs a kept value from a result as soon as a put of new sites makes it a card code', async () => {
   const ctx = await setupTest();
 
-  const ref = await ctx.host.host.writePorts((wired) =>
+  const added = await ctx.host.host.writePorts((wired) =>
     ctx.account.put({ wired }, { value: '693', label: 'pin' }),
   );
+
+  const ref = added.ref;
 
   const asked = await ctx.host.capability().actByName('post.note', { text: 'leeks' }, {});
 
@@ -631,10 +643,11 @@ test("it scrubs a card's number from a result that holds it as a JSON number", a
 test("it keeps a value whole that is one of the host's own secrets too, so it still goes out after a restart", async () => {
   const ctx = await setupTest({ alsoKnown: new Set(['token-turnip-1']) });
 
-  const ref = await ctx.host.host.writePorts((wired) =>
+  const added = await ctx.host.host.writePorts((wired) =>
     ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' }),
   );
 
+  const ref = added.ref;
   const next = ctx.create();
 
   await ctx.host.restart(next.features, [next.service]);
@@ -697,6 +710,8 @@ test("it lists a card's expiry as too short to scrub, and its number as long eno
         },
         isEnded: false,
         isTooShortToScrub: false,
+        lockID: null,
+        fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
         trouble: null,
       },
       {
@@ -709,6 +724,8 @@ test("it lists a card's expiry as too short to scrub, and its number as long eno
         },
         isEnded: false,
         isTooShortToScrub: true,
+        lockID: null,
+        fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
         trouble: null,
       },
     ],
@@ -748,6 +765,8 @@ test('it lists a saved card code as long enough to scrub', async () => {
         },
         isEnded: false,
         isTooShortToScrub: false,
+        lockID: null,
+        fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
         trouble: null,
       },
     ],
@@ -779,9 +798,11 @@ test('it refuses two uses of one type in one feature before anything starts', as
 test('it tells a provider of a removal once, and erases a sign-in that it never answers for', async () => {
   const ctx = await setupTest();
 
-  const ref = await ctx.host.host.writePorts((wired) =>
+  const added = await ctx.host.host.writePorts((wired) =>
     ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
   );
+
+  const ref = added.ref;
 
   await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
 
@@ -819,9 +840,11 @@ test.each([
 ])('it records a removal as $outcome when the revoke endpoint answers $status', async (row) => {
   const ctx = await setupTest();
 
-  const ref = await ctx.host.host.writePorts((wired) =>
+  const added = await ctx.host.host.writePorts((wired) =>
     ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
   );
+
+  const ref = added.ref;
 
   await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
 
@@ -838,9 +861,11 @@ test.each([
 test('it tells a provider of a removal as the removal commits, before the next round is due', async () => {
   const ctx = await setupTest({ workers: 'running' });
 
-  const ref = await ctx.host.host.writePorts((wired) =>
+  const added = await ctx.host.host.writePorts((wired) =>
     ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
   );
+
+  const ref = added.ref;
 
   await waitForQuiet();
 
@@ -864,9 +889,11 @@ test.each([
   async (row) => {
     const ctx = await setupTest();
 
-    const ref = await ctx.host.host.writePorts((wired) =>
+    const added = await ctx.host.host.writePorts((wired) =>
       ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
     );
+
+    const ref = added.ref;
 
     await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
 
@@ -904,9 +931,11 @@ test.each([
 test('it writes no end of a removal when nixie stops while the provider is told', async () => {
   const ctx = await setupTest({ workers: 'running' });
 
-  const ref = await ctx.host.host.writePorts((wired) =>
+  const added = await ctx.host.host.writePorts((wired) =>
     ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
   );
+
+  const ref = added.ref;
 
   await waitForQuiet();
 
@@ -932,9 +961,11 @@ test('it writes no end of a removal when nixie stops while the provider is told'
 test('it tells the provider once when nixie crashed after a remove committed and before it told anyone', async () => {
   const ctx = await setupTest();
 
-  const ref = await ctx.host.host.writePorts((wired) =>
+  const added = await ctx.host.host.writePorts((wired) =>
     ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
   );
+
+  const ref = added.ref;
 
   await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
 
@@ -955,9 +986,11 @@ test('it tells the provider once when nixie crashed after a remove committed and
 test('it tells the provider again, writes one removal and keeps no value when nixie crashed before it wrote the answer', async () => {
   const ctx = await setupTest();
 
-  const ref = await ctx.host.host.writePorts((wired) =>
+  const added = await ctx.host.host.writePorts((wired) =>
     ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
   );
+
+  const ref = added.ref;
 
   await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
 
@@ -1136,9 +1169,11 @@ test('it keeps a removal for the resume while nixie runs on a restored copy', as
 test('it never renews a sign-in that was removed', async () => {
   const ctx = await setupTest();
 
-  const ref = await ctx.host.host.writePorts((wired) =>
+  const added = await ctx.host.host.writePorts((wired) =>
     ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
   );
+
+  const ref = added.ref;
 
   await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
 
@@ -1215,7 +1250,9 @@ test('it tells a provider of no other removal once nixie begins to stop, and tel
 
   await ctx.host.host.writePorts(async (wired) => {
     for (const value of ['refresh-parsnip-1', 'refresh-parsnip-2']) {
-      const ref = await ctx.signIn.put({ wired }, { value, label: 'mail' });
+      const added = await ctx.signIn.put({ wired }, { value, label: 'mail' });
+
+      const ref = added.ref;
 
       await ctx.signIn.remove({ wired }, ref);
     }

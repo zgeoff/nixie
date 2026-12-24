@@ -55,13 +55,45 @@ const field = css({
 export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
   const nixie = useNixieClient();
 
-  const adding = useAddPasskey(nixie, () => {
-    props.onEnd('added');
+  // whether the new passkey is stored but opens none of your locked secrets
+  const [isWithoutCopy, setWithoutCopy] = useState(false);
+
+  const adding = useAddPasskey(nixie, (opensLocks) => {
+    if (opensLocks) {
+      props.onEnd('added');
+    } else {
+      setWithoutCopy(true);
+    }
   });
 
   const [code, setCode] = useState('');
   const [label, setLabel] = useState('');
   const [endsOthers, setEndsOthers] = useState(false);
+
+  if (isWithoutCopy) {
+    return (
+      <div className={cover}>
+        <div aria-label="Passkey added" aria-modal="true" className={box} role="dialog">
+          <h2 className={pageStyles.subheading}>Passkey added</h2>
+          <p>
+            This passkey opens no locked secret yet. Give it a copy of the key with your recovery
+            code on the page <a href="/locked-secrets">Locked secrets</a>.
+          </p>
+          <div className={pageStyles.actions}>
+            <button
+              className={pageStyles.button}
+              onClick={() => {
+                props.onEnd('added');
+              }}
+              type="button"
+            >
+              Later
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (props.asked === 'offer' && !hasOffer(adding.step, adding.message)) {
     return null;

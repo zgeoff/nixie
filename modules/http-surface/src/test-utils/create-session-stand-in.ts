@@ -63,6 +63,9 @@ export interface SessionStandIn extends SessionPort {
   // Removes the one passkey, which every stand-in starts with.
   readonly removePasskey: () => void;
 
+  // What the transport passed on to begin and to finish a passkey, in order.
+  readonly passkeyRequests: readonly unknown[];
+
   // The session of each token that was refused, in order.
   readonly refusals: readonly (string | null)[];
 }
@@ -101,6 +104,7 @@ export function createSessionStandIn(): SessionStandIn {
   const windows = new Set<string>();
 
   const refusals: (string | null)[] = [];
+  const passkeyRequests: unknown[] = [];
 
   const waits = new Set<{
     sessionID: string;
@@ -269,6 +273,7 @@ export function createSessionStandIn(): SessionStandIn {
       { name: 'reader', actor: { id: 'actor-reader', label: 'reader' } },
     ],
     refusals,
+    passkeyRequests,
     countWaits: () => waits.size,
     issueCode: (code, sessionKind = 'app') => {
       codes.set(code, sessionKind);
@@ -451,7 +456,11 @@ export function createSessionStandIn(): SessionStandIn {
             timeout: 300_000,
             allowCredentials: [{ id: 'passkey-1', type: 'public-key' }],
             userVerification: 'required',
+            ...(typeof request.salt === 'string'
+              ? { extensions: { prf: { eval: { first: request.salt } } } }
+              : {}),
           },
+          passkeys: [{ credentialID: 'passkey-1', passkeyID: 'passkey-1' }],
         });
       },
 
@@ -472,6 +481,7 @@ export function createSessionStandIn(): SessionStandIn {
 
         return Promise.resolve({
           kind: 'tapped',
+          passkeyID: 'passkey-1',
           presence: { transport: 'http', evidence: { kind: 'tap' } },
           settle: (isNewAndDone) => {
             if (isNewAndDone) {
@@ -491,8 +501,16 @@ export function createSessionStandIn(): SessionStandIn {
       readHasPasskey: () => Promise.resolve(state.hasPasskey),
     },
     passkeys: {
-      begin: () => Promise.resolve({ kind: 'refused', why: 'bad-code' }),
-      finish: () => Promise.resolve({ kind: 'refused', why: 'lapsed' }),
+      begin: (request) => {
+        passkeyRequests.push(request);
+
+        return Promise.resolve({ kind: 'refused', why: 'bad-code' });
+      },
+      finish: (request) => {
+        passkeyRequests.push(request);
+
+        return Promise.resolve({ kind: 'refused', why: 'lapsed' });
+      },
     },
     recordRefusedToken: (sessionID) => {
       refusals.push(sessionID);

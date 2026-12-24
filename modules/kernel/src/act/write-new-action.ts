@@ -128,7 +128,7 @@ export async function writeStarted(
   const readQuoted = action.installed.readQuoted;
   const quoted = readQuoted === undefined ? [] : await readQuoted(ktx, action.value);
 
-  return ktx.append({
+  const started = await ktx.append({
     kind: ACTION_STARTED,
     subject: { type: 'kernel.action', id: actionID },
     references: quoted.map((target) => ({ role: 'copies', target })),
@@ -154,6 +154,10 @@ export async function writeStarted(
       actor: { id: action.request.actor.id, label: action.request.actor.label },
     },
   });
+
+  action.request.onStarted?.(actionID);
+
+  return started;
 }
 
 // The action's ID, the log seq of its start, and the step of this write now running.

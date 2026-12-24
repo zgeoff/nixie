@@ -60,9 +60,9 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
 
           invariant(secret !== undefined, `the story has no key of the ${input.name}`);
 
-          const ref = await keys.put(tx, secret);
+          const added = await keys.put(tx, secret);
 
-          return done({ ref });
+          return done({ ref: added.ref });
         },
       }),
       'shed.replace': kit.operation({
@@ -72,12 +72,12 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
         impact: () => CHANGES,
         describe: () => ({ sentence: 'Replace a key.', fields: [] }),
         apply: async (tx, input) => {
-          const ref = await keys.put(tx, {
+          const added = await keys.put(tx, {
             ref: input.ref,
             value: `${STORY_MARK}-replaced-key-larkspur`,
           });
 
-          return done({ ref });
+          return done({ ref: added.ref });
         },
       }),
       'shed.remove': kit.operation({

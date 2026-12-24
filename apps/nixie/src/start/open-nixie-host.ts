@@ -81,6 +81,9 @@ export interface NixieHost {
   readonly listOffered: HTTPTransportOptions['listOffered'];
   readonly signedIn: DevicesService;
 
+  // Whatever is locked with a passkey, for the page.
+  readonly locks: NonNullable<HTTPTransportOptions['locks']>;
+
   // Finishes a sign-in to an outside service, for the session that started it.
   readonly finishSignIn: FinishSignIn;
 
@@ -323,6 +326,11 @@ async function startNixie(
       openCapability: pickCapability,
       listOffered: (caller) => host.readPorts((wired) => pickCapability(caller).listOffered(wired)),
       signedIn: nixie.built.signedIn,
+      locks: {
+        readNeeds: nixie.built.vault.readLockNeeds,
+        run: nixie.built.vault.runWithTapKey,
+        read: nixie.built.vault.readLock,
+      },
       finishSignIn: nixie.built.vault.finishSignIn,
       files: nixie.built.files.web,
       readCurrentPreviews: async () => {

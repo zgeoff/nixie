@@ -256,6 +256,11 @@ export interface ActOptions {
   readonly waitForOutcomeMs?: number;
   readonly signal?: AbortSignal;
 
+  // Hears the action's ID in the write that starts it, before any of its work runs, so its caller can
+  // tie something to it. It never hears of a repeat. A write that is tried again tells of another ID,
+  // and the last one counts.
+  readonly onStarted?: (actionID: ActionID) => void;
+
   // Names this action for good, such as a thread's call. The same key with the same operation acts
   // at most once, and a repeat returns what the first became, as it stands now, or reads a live view
   // of the kernel again. A caller prefixes its key with its own ID.

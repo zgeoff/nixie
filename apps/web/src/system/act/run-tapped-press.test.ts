@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { createLockKeyPair } from '../locked-secrets/cipher/create-lock-key-pair.ts';
+import { createLockCopy } from '../locked-secrets/create-lock-copy.ts';
 import type { PasskeyAnswer } from '../passkeys/create-passkey-desk.ts';
 import type { PromptEnd, TapOptions } from '../passkeys/types.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
@@ -8,6 +10,9 @@ function setupTest() {
   const stub = buildStubNixie({}, {});
   const clock = { nowMs: 0 };
   const shown: string[] = [];
+
+  // The credentials that each sheet offered, in order.
+  const offered: string[][] = [];
 
   // What each sheet the browser opens ends with, in order.
   const sheets: PromptEnd[] = [];
@@ -23,6 +28,7 @@ function setupTest() {
       prompts: {
         tap: (options: TapOptions) => {
           shown.push(options.challenge);
+          offered.push(options.allowCredentials.map((credential) => credential.id));
           later.answer?.();
 
           return Promise.resolve(sheets.shift() ?? ({ kind: 'cancelled' } as const));
@@ -41,6 +47,7 @@ function setupTest() {
     sheets,
     pages,
     shown,
+    offered,
     later,
     press: () =>
       runTappedPress(
@@ -65,7 +72,12 @@ function setupTest() {
 test('it sends a press that takes a tap again under its first ID, with the tap', async () => {
   const ctx = setupTest();
 
-  ctx.sheets.push({ kind: 'answered', response: { id: 'fern' } });
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  });
 
   ctx.later.answer = () => {
     ctx.stub.updateValue('reminders.cancel', { kind: 'cancelled' });
@@ -149,7 +161,13 @@ test('it takes you through adding a passkey first when nixie holds none, then fi
   });
 
   ctx.pages.push('added');
-  ctx.sheets.push({ kind: 'answered', response: { id: 'fern' } });
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  });
 
   ctx.later.answer = () => {
     ctx.stub.updateValue('reminders.cancel', { kind: 'cancelled' });
@@ -197,9 +215,9 @@ test('it asks for one more tap when nixie no longer knew the first, as after a r
   ctx.stub.updateResult('reminders.cancel', { kind: 'tap-refused', why: 'unknown-challenge' });
 
   ctx.sheets.push(
-    { kind: 'answered', response: { id: 'fern' } },
-    { kind: 'answered', response: { id: 'fern' } },
-    { kind: 'answered', response: { id: 'fern' } },
+    { kind: 'answered', response: { id: 'fern' }, credentialID: 'fern', derived: null },
+    { kind: 'answered', response: { id: 'fern' }, credentialID: 'fern', derived: null },
+    { kind: 'answered', response: { id: 'fern' }, credentialID: 'fern', derived: null },
   );
 
   const ended = await ctx.press();
@@ -213,7 +231,12 @@ test('it asks for one more tap when nixie no longer knew the first, as after a r
 test('it ends at once with a tap that failed the check', async () => {
   const ctx = setupTest();
 
-  ctx.sheets.push({ kind: 'answered', response: { id: 'fern' } });
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  });
 
   ctx.later.answer = () => {
     ctx.stub.updateResult('reminders.cancel', { kind: 'tap-refused', why: 'no-proof' });
@@ -224,5 +247,92 @@ test('it ends at once with a tap that failed the check', async () => {
   expect({ ended, shown: ctx.shown.length }).toStrictEqual({
     ended: { kind: 'tap-refused', why: 'no-proof' },
     shown: 1,
+  });
+});
+
+test('it offers only passkeys with a copy of the key, and sends no tap when what nixie sealed does not open', async () => {
+  const ctx = setupTest();
+
+  const pair = await createLockKeyPair();
+
+  const derived = new Uint8Array(32).fill(7);
+
+  const salt = 'c2FsdC1vZi10aGUtdmF1bHQ';
+
+  const copy = await createLockCopy(pair.privateKey, {
+    material: derived,
+    salt,
+    credentialID: 'fern',
+    publicKey: pair.publicKey,
+  });
+
+  ctx.stub.updateAskedTap({
+    kind: 'asked',
+    options: {
+      challenge: 'challenge-1',
+      rpId: 'nixie.example',
+      timeout: 300_000,
+      allowCredentials: [
+        { id: 'moss', type: 'public-key' },
+        { id: 'fern', type: 'public-key' },
+      ],
+      userVerification: 'required',
+    },
+    passkeys: [
+      { passkeyID: 'passkey-1', credentialID: 'moss' },
+      { passkeyID: 'passkey-2', credentialID: 'fern' },
+    ],
+    lock: {
+      salt,
+      copies: [{ passkeyID: 'passkey-2', copy: String(copy) }],
+      opens: {
+        lockID: 'lock-1',
+        sealedKey: 'c2VhbGVk',
+      },
+    },
+  });
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived,
+  });
+
+  const ended = await ctx.press();
+
+  expect({ ended, offered: ctx.offered, calls: ctx.stub.calls.length }).toStrictEqual({
+    ended: { kind: 'lock-closed', why: 'bad-copy' },
+    offered: [['fern']],
+    calls: 1,
+  });
+});
+
+test('it opens no sheet when no passkey here holds a copy of the key', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateAskedTap({
+    kind: 'asked',
+    options: {
+      challenge: 'challenge-1',
+      rpId: 'nixie.example',
+      timeout: 300_000,
+      allowCredentials: [{ id: 'moss', type: 'public-key' }],
+      userVerification: 'required',
+    },
+    passkeys: [{ passkeyID: 'passkey-1', credentialID: 'moss' }],
+    lock: {
+      salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
+      copies: [],
+      opens: { lockID: 'lock-1', sealedKey: 'c2VhbGVk' },
+    },
+  });
+
+  const ended = await ctx.press();
+
+  expect({ ended, shown: ctx.shown, calls: ctx.stub.calls.length }).toStrictEqual({
+    ended: { kind: 'lock-closed', why: 'no-copy' },
+    shown: [],
+    calls: 1,
   });
 });

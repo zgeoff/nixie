@@ -68,6 +68,9 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
         const small = buildSmall(actors, options);
 
         const signedIn = createDevices({
+          onPasskeyAdded: [],
+          onPasskeyEnd: [],
+          readPasskeyNeeds: null,
           sessionKinds: [
             { name: 'app', actor: actors.owner, hasFeed: true },
             { name: 'screen', actor: actors.screen, staysWhileOpen: true },
@@ -182,6 +185,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
         clock: parts.clock,
         sessionRecheckMs: 30_000,
         files: null,
+        locks: null,
         finishSignIn: built.vault.finishSignIn,
         connections: [built.garden.live],
         framePages: [

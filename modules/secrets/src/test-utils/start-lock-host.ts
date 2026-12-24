@@ -1,0 +1,319 @@
+import { EVENTS_OWNER } from '@heynixie/events';
+import { createKernelPorts, defineFeature, done } from '@heynixie/kernel';
+import type { ActionID, Ruling } from '@heynixie/kernel';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import { sql } from 'kysely';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import type { TestLockClient } from '../lock/cipher/test-utils/create-test-lock-client.ts';
+import { secrets } from '../service/secrets.ts';
+
+const REF = z.object({ ref: z.string() });
+const NEW = z.object({ value: z.string(), label: z.string(), lockWith: z.string().optional() });
+const TABLES = z.array(z.object({ name: z.string() }));
+const ROWS = z.array(z.record(z.string(), z.unknown()));
+const task = { type: 'safe.task', id: 'task-1' } as const;
+
+interface AskedAct {
+  readonly operation: string;
+  readonly input: unknown;
+}
+
+// A host with a safe, whose passwords can be locked, and with the browser's calls to nixie.
+export async function startLockHost() {
+  const live = new Set<string>();
+  const asks = new Set<string>();
+
+  const lines: string[] = [];
+  const ports = createKernelPorts();
+  const safe = buildSafe();
+
+  const service = secrets.create({
+    alsoKnown: new Set(),
+    locks: {
+      isPasskeyLive: (_wired, passkeyID) => Promise.resolve(live.has(passkeyID)),
+      readAskedAction: ports.readAskedAction,
+      readActionWork: ports.readActionWork,
+      opens: {
+        'safe.unlock': (_wired, input) => Promise.resolve([REF.parse(input).ref]),
+        'safe.put': (_wired, input) => {
+          const lockWith = NEW.parse(input).lockWith;
+          const refs = lockWith === undefined ? [] : [lockWith];
+
+          return Promise.resolve(refs);
+        },
+      },
+    },
+  });
+
+  const testHost = await startTestHost({
+    features: [safe.feature],
+    services: [service],
+    ports,
+    scrubText: service.scrubText,
+    log: (...line) => {
+      lines.push(JSON.stringify(line));
+    },
+    policy: (_wired, input) => {
+      const ruling: Ruling =
+        asks.has(input.operation) && input.check.kind === 'new'
+          ? { kind: 'ask', reason: { text: 'you said so', credits: [] } }
+          : { kind: 'allow', reason: { text: 'fine', credits: [] } };
+
+      return Promise.resolve(ruling);
+    },
+  });
+
+  await testHost.write(safe.feature, async (tx) => {
+    await tx.append({ kind: 'safe.task-opened', subject: task });
+  });
+
+  const you = testHost.capability();
+
+  const readView = async () => {
+    const view = await service.readLock();
+
+    invariant(view, 'there is a key pair');
+
+    return view;
+  };
+
+  // The private half and the key of the lock that the act opens, as the page finds them.
+  const readTap = async (client: TestLockClient, passkeyID: string, asked: AskedAct) => {
+    const needs = await service.readLockNeeds(asked);
+
+    const copy = needs?.copies.find((entry) => entry.passkeyID === passkeyID)?.copy;
+
+    invariant(needs?.opens && copy !== undefined, 'the act opens a lock that the passkey opens');
+
+    const privateKey = client.openCopy(copy, { kind: 'passkey', passkeyID }, needs.salt);
+
+    invariant(privateKey, 'the copy opens');
+
+    const key = client.openSealedKey(needs.opens.sealedKey, privateKey);
+
+    invariant(key !== null, 'the private half opens the key of the lock');
+
+    return { given: { lockID: needs.opens.lockID, key, passkeyID }, for: needs.for };
+  };
+
+  return {
+    live,
+    asks,
+    lines,
+    service,
+    testHost,
+    you,
+    readView,
+    readTap,
+    clock: testHost.clock,
+    setUp: async (client: TestLockClient, passkeyID: string, code: string) => {
+      const needs = await service.readLockNeeds({ operation: 'secrets.set-up-lock', input: {} });
+
+      invariant(needs, 'a set-up needs the salt');
+
+      const passkey = { kind: 'passkey', passkeyID } as const;
+      const recovery = { kind: 'recovery', code } as const;
+      const copy = client.sealCopy(client.privateKey, passkey, needs.salt);
+      const recoveryCopy = client.sealCopy(client.privateKey, recovery, needs.salt);
+
+      return you.act('secrets.set-up-lock', {
+        publicKey: client.publicKey,
+        passkeyID,
+        copy,
+        recoveryCopy,
+      });
+    },
+    put: async (value: string, lockWith?: string) => {
+      const added = await you.act('safe.put', {
+        value,
+        label: 'shed',
+        ...(lockWith === undefined ? {} : { lockWith }),
+      });
+
+      invariant(added.kind === 'done', () => `the put ended ${JSON.stringify(added)}`);
+
+      return added.value.ref;
+    },
+    lock: async (refs: readonly string[]) => {
+      const locked = await you.act('safe.lock', { refs: [...refs] });
+
+      invariant(locked.kind === 'done', () => `the lock ended ${JSON.stringify(locked)}`);
+
+      return locked.value.lockID;
+    },
+
+    // Acts with the key that a tap of the passkey opens, as the web server does.
+    actWithTap: async (
+      client: TestLockClient,
+      passkeyID: string,
+      operation: string,
+      input: object,
+    ) => {
+      const tap = await readTap(client, passkeyID, { operation, input });
+
+      const acted: { result: unknown } = { result: null };
+
+      const run = await service.runWithTapKey(tap.given, tap.for, async (noteAction) => {
+        const result = await you.actByName(operation, input, { onStarted: noteAction });
+
+        acted.result = result;
+
+        return result.kind === 'done' || result.kind === 'asked';
+      });
+
+      return { run, result: acted.result };
+    },
+
+    // Asks to unlock, as work of the task.
+    askUnlock: async (ref: string) => {
+      asks.add('safe.unlock');
+
+      const asked = await testHost
+        .capability(undefined, { cause: [task] })
+        .act('safe.unlock', { ref });
+
+      invariant(asked.kind === 'asked', () => `the unlock ended ${JSON.stringify(asked)}`);
+
+      return asked.actionID;
+    },
+
+    // Leaves the key of a tap with an action that goes on waiting, and answers whether it was taken.
+    holdKey: async (client: TestLockClient, passkeyID: string, actionID: ActionID, ref: string) => {
+      const tap = await readTap(client, passkeyID, { operation: 'safe.unlock', input: { ref } });
+
+      return service.runWithTapKey(tap.given, { actionID }, () => Promise.resolve(true));
+    },
+
+    // Unlocks with whatever key the action holds.
+    unlockAs: (actionID: ActionID, ref: string) =>
+      testHost.host.writePorts((wired) =>
+        safe.passwords.unlock({ wired, action: { id: actionID, widensAccess: false } }, ref),
+      ),
+    endPasskey: async (passkeyID: string) => {
+      live.delete(passkeyID);
+
+      await testHost.host.writePorts((wired) => service.handlePasskeyEnd(wired, passkeyID));
+    },
+    holdTask: () => testHost.write(safe.feature, (tx) => tx.hold(task, 'limit')),
+    releaseTask: () => testHost.write(safe.feature, (tx) => tx.release(task, 'limit')),
+    stopTask: () => testHost.write(safe.feature, (tx) => tx.stopCause(task)),
+
+    // The last forget in the log, which makes a backup due when it moves.
+    readLastForgetSeq: () => testHost.read(safe.feature, (tx) => tx.readLastForgetSeq()),
+
+    // Every row of the store, and every payload that nixie can open.
+    readEverything: async () => {
+      const rows = await testHost.store.withReadTransaction(async (tx) => {
+        const db = EVENTS_OWNER.toTables(tx);
+
+        const tables = await sql`select name from sqlite_master where type = 'table'`.execute(db);
+
+        const texts: string[] = [];
+
+        for (const table of TABLES.parse(tables.rows)) {
+          const read = await sql`select * from ${sql.table(table.name)}`.execute(db);
+
+          texts.push(
+            ...ROWS.parse(read.rows).flatMap((row) =>
+              Object.values(row).map((cell) => formatCell(cell)),
+            ),
+          );
+        }
+
+        return texts;
+      });
+
+      const kinds = await testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx).selectFrom('events_log').select('kind').distinct().execute(),
+      );
+
+      const payloads = await Promise.all(kinds.map((row) => testHost.readKindPayloads(row.kind)));
+
+      return [...rows, JSON.stringify(payloads), ...lines].join('\n');
+    },
+  };
+}
+
+const REFS = z.object({ refs: z.array(z.string()) });
+const LOCK = z.object({ lockID: z.string() });
+const inside = { changesData: true, undoable: false, destinations: [], widensAccess: false };
+
+function buildSafe() {
+  const kit = defineFeature<object>()({
+    name: 'safe',
+    subjects: { task: { shortIDPrefix: 'tsk' } },
+    migrations: [],
+    uses: {
+      passwords: secrets.use({
+        type: 'password',
+        isRevealable: true,
+        sites: { origins: ['https://shed.test'], methods: [], placement: { kind: 'typed' } },
+      }),
+    },
+  });
+
+  const passwords = kit.uses.passwords;
+
+  const feature = kit.feature({
+    projections: [
+      kit.projection({
+        name: 'tasks',
+        version: 1,
+        kinds: ['safe.task-opened'],
+        reset: () => Promise.resolve(),
+        apply: () => Promise.resolve(),
+        forget: () => Promise.resolve(),
+      }),
+    ],
+    operations: {
+      'safe.put': kit.operation({
+        description: 'Keeps a password.',
+        input: NEW,
+        secret: { input: ['value'] },
+        output: REF,
+        impact: () => inside,
+        describe: () => ({ sentence: 'Keep a password', fields: [] }),
+        apply: async (tx, input) => {
+          const added = await passwords.put(tx, {
+            value: input.value,
+            label: input.label,
+            ...(input.lockWith === undefined ? {} : { lockWith: input.lockWith }),
+          });
+
+          return done({ ref: added.ref });
+        },
+      }),
+      'safe.lock': kit.operation({
+        description: 'Locks passwords under one key.',
+        input: REFS,
+        output: LOCK,
+        impact: () => inside,
+        describe: () => ({ sentence: 'Lock passwords', fields: [] }),
+        apply: async (tx, input) => {
+          const locked = await passwords.lock(tx, input.refs);
+
+          return done(locked);
+        },
+      }),
+      'safe.unlock': kit.operation({
+        description: 'Unlocks a password.',
+        input: REF,
+        output: REF,
+        impact: () => inside,
+        describe: () => ({ sentence: 'Unlock a password', fields: [] }),
+        apply: async (tx, input) => {
+          await passwords.unlock(tx, input.ref);
+
+          return done(input);
+        },
+      }),
+    },
+  });
+
+  return { feature, passwords };
+}
+
+function formatCell(cell: unknown): string {
+  return cell instanceof Uint8Array ? Buffer.from(cell).toString('utf8') : String(cell);
+}

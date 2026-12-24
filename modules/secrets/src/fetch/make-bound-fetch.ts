@@ -93,7 +93,7 @@ export function makeBoundFetch(plan: BoundFetchPlan): BoundFetch {
 }
 
 function requireValue(read: SecretRead): string {
-  if (read.kind === 'missing') {
+  if (read.kind !== 'present') {
     throw new SecretRefusedError('the bound fetch has no secret to send, so it sent nothing', {
       why: 'missing',
     });

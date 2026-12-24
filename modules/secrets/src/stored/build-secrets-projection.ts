@@ -20,7 +20,7 @@ export function buildSecretsProjection<Tables extends TableShape<Tables>>(
 ): Projection<Tables> {
   return {
     name: `${type}-secrets`,
-    version: 2,
+    version: 3,
     kinds: [kinds.stored, kinds.renewal],
 
     reset: async (db) => {
@@ -60,6 +60,7 @@ export function buildSecretsProjection<Tables extends TableShape<Tables>>(
         is_unsure: clear.isUnsure === true ? 1 : 0,
         is_ended: 0,
         renewed_at_ms: event.atMs,
+        lock_id: clear.lockID ?? null,
       };
 
       await toTableWriter<SecretRow>(db)

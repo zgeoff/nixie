@@ -1,9 +1,9 @@
-import { PressWait, runForValue, startWeb, usePress } from '@heynixie/web';
+import { PressWait, describeCallError, runForValue, startWeb, useReveal } from '@heynixie/web';
 import type { WebModule } from '@heynixie/web';
-import { useMutation } from '@tanstack/react-query';
 import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute, useParams } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 
 // The web entry of a made-up distribution whose shelf shows one password at a time.
 const shelfModules: readonly WebModule[] = [
@@ -22,23 +22,32 @@ const shelfModules: readonly WebModule[] = [
 function ShelfPage(): ReactNode {
   const params: Record<string, string | undefined> = useParams({ strict: false });
   const ref = params['ref'] ?? '';
-  const press = usePress('secrets.reveal', ref);
-  const reveal = useMutation({ mutationFn: () => runForValue(press, { ref }) });
+  const press = useReveal();
+  const [shown, setShown] = useState<string | null>(null);
+
+  const showPassword = async (): Promise<void> => {
+    try {
+      const revealed = await runForValue(press, { ref });
+
+      setShown(revealed.value);
+    } catch (error) {
+      setShown(describeCallError(error));
+    }
+  };
 
   return (
     <main>
       <h1>The shelf</h1>
       <button
         onClick={() => {
-          reveal.mutate();
+          void showPassword();
         }}
         type="button"
       >
         Show password
       </button>
       <PressWait press={press} />
-      {reveal.isError ? <p role="alert">{reveal.error.message}</p> : null}
-      {reveal.isSuccess ? <p>{reveal.data.value}</p> : null}
+      {shown === null ? null : <p>{shown}</p>}
     </main>
   );
 }

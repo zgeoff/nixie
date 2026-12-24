@@ -107,6 +107,7 @@ function isStillOpen(ended: PressEnd<OperationName>): boolean {
     ended.kind === 'tap-cancelled' ||
     ended.kind === 'no-passkey' ||
     ended.kind === 'tap-refused' ||
+    ended.kind === 'lock-closed' ||
     (ended.kind === 'stopped' && !ended.hasBegun)
   );
 }

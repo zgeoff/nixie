@@ -6,7 +6,7 @@ import type {
   WireListing,
   WirePreview,
 } from '@heynixie/contract';
-import type { Actor, Clock, JsonValue, Log } from '@heynixie/kernel';
+import type { ActionID, Actor, Clock, JsonValue, Log } from '@heynixie/kernel';
 import type { LiveHub, hubKey } from './live/hub-key.ts';
 
 interface SubjectRef {
@@ -49,6 +49,9 @@ export type DigestResult =
     };
 
 export interface ActOptions {
+  // Hears the action's ID in the write that starts it, before any of its work runs.
+  readonly onStarted?: (actionID: ActionID) => void;
+
   // Names the action for good, so a repeat under the same key acts no second time.
   readonly once?: string;
   readonly presence?: Presence;
@@ -150,6 +153,7 @@ interface GivenTap extends TapRequest {
 type VerifiedTap =
   | {
       readonly kind: 'tapped';
+      readonly passkeyID: string;
       readonly presence: Presence;
 
       // Opens the session's window when the act newly did what was asked.
@@ -160,10 +164,13 @@ type VerifiedTap =
       readonly why: Extract<TapAnswer, { kind: 'tap-refused' }>['why'];
     };
 
+type AskedTap = Extract<SessionOutputs['askTap'], { kind: 'asked' }>;
+
 interface TapPort {
+  // salt is what the passkey derives a key from, for an act that opens something locked.
   readonly ask: (
-    request: TapRequest,
-  ) => Promise<Exclude<SessionOutputs['askTap'], { kind: 'invalid' }>>;
+    request: TapRequest & { readonly salt?: string | null },
+  ) => Promise<Omit<AskedTap, 'lock'> | Extract<SessionOutputs['askTap'], { kind: 'no-passkey' }>>;
 
   // One try uses up what was asked, passed or failed.
   readonly verify: (request: GivenTap) => Promise<VerifiedTap>;
@@ -179,11 +186,49 @@ type FinishInput = ContractInputs['session']['finishPasskey'];
 
 interface PasskeyPort {
   readonly begin: (
-    request: BeginInput & { readonly sessionID: string },
+    request: BeginInput & { readonly sessionID: string; readonly salt: string | null },
   ) => Promise<SessionOutputs['beginPasskey']>;
   readonly finish: (
-    request: FinishInput & { readonly sessionID: string },
+    request: Omit<FinishInput, 'lockCopy'> & {
+      readonly sessionID: string;
+      readonly lockCopy: NonNullable<FinishInput['lockCopy']> | null;
+    },
   ) => Promise<SessionOutputs['finishPasskey']>;
+}
+
+type LockNeeds = NonNullable<AskedTap['lock']>;
+
+// The action that a tap's key is for: one that waits on a card, or the one that this call starts.
+type KeyFor = { readonly actionID: ActionID } | 'this-call';
+
+interface NamedAct {
+  readonly operation: string;
+  readonly input: unknown;
+}
+
+interface GivenKey {
+  readonly lockID: string;
+  readonly key: string;
+
+  // The passkey whose tap came with the key.
+  readonly passkeyID: string;
+}
+
+// What the transport needs of the secrets service for whatever is locked with a passkey.
+interface LocksPort {
+  // null for an act that opens nothing locked.
+  readonly readNeeds: (act: NamedAct) => Promise<(LockNeeds & { readonly for: KeyFor }) | null>;
+
+  // Holds the key for its one action while the work runs, and until that action ends. The work's
+  // answer says whether the call newly did what was asked. Refused, the work never ran.
+  readonly run: (
+    given: GivenKey,
+    keyFor: KeyFor,
+    work: (noteAction: (actionID: ActionID) => void) => Promise<boolean>,
+  ) => Promise<{ readonly kind: 'ran' | 'refused' }>;
+
+  // null while no locks are set up.
+  readonly read: () => Promise<SessionOutputs['readLock']>;
 }
 
 // What the transport needs of the devices service. A check records no action, so a client that calls
@@ -409,6 +454,9 @@ export interface HTTPTransportOptions {
   readonly listOffered: (caller: Caller) => Promise<readonly Listing[]>;
   readonly live: LiveFeeds;
   readonly signedIn: SessionPort;
+
+  // Or null for a nixie where nothing can be locked with a passkey.
+  readonly locks: LocksPort | null;
   readonly readHeadSeq: () => Promise<number>;
 
   // The previews that hold as a client connects, such as the running turn, in the order it hears them.

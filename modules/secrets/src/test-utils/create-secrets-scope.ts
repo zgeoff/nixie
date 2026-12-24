@@ -38,11 +38,12 @@ export async function createSecretsScope<
   // The scrub lives in memory, so a restart starts with an empty one, as a new process does.
   let scrub = createSecretScrub();
   let secrets = declare(scrub);
-  const featureOwner = buildOwner<Tables>(owner, secrets.migrations);
+  const featureOwner = buildOwner<Tables>(owner, [...secrets.migrations, secrets.locksMigration]);
 
   const store = await createTestStore([EVENTS_OWNER, featureOwner]);
 
   const rootKey = crypto.getRandomValues(new Uint8Array(32));
+  const keyRing = openLocalKeyRing(rootKey);
 
   const openLog = (): EventLog =>
     openEventLog({
@@ -61,6 +62,7 @@ export async function createSecretsScope<
 
   const toReadTx = (tx: ReadTransaction): SecretsReadTx<FeatureScope> => ({
     db: featureOwner.toTables(tx),
+    fingerprint: (value) => keyRing.fingerprint(owner, new TextEncoder().encode(value)).toHex(),
     readPayload: async (eventID) => {
       const read = await log.readPayload(tx, eventID);
 

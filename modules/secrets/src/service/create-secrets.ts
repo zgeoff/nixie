@@ -1,7 +1,10 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { ReadTx, SealedSecret } from '@heynixie/kernel';
+import { createLocks } from '../lock/create-locks.ts';
+import { LOCKS_MIGRATION, LOCKS_PROJECTION } from '../lock/locks-projection.ts';
 import { makeTextScanner } from '../scan/make-text-scanner.ts';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
+import { isTooShortToScrub } from '../scrub/is-too-short-to-scrub.ts';
 import { createSealedSecret } from '../sealed/create-sealed-secret.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { createSignIns } from '../sign-in/create-sign-ins.ts';
@@ -21,6 +24,7 @@ import { canHoldSecret } from './can-hold-secret.ts';
 import { createRemovals } from './create-removals.ts';
 import { createRenewals } from './create-renewals.ts';
 import { createTroubleNotes } from './create-trouble-notes.ts';
+import { createValueWrites } from './create-value-writes.ts';
 import { findCardPart } from './find-card-part.ts';
 import { isNarrower } from './is-narrower.ts';
 import { isWithinKept } from './is-within-kept.ts';
@@ -42,12 +46,6 @@ import { toSecretUse } from './to-secret-use.ts';
 import type { SealedFor } from './to-secret-use.ts';
 import type { SecretsOptions, SecretsService } from './types.ts';
 import { writeSignInAction } from './write-sign-in-action.ts';
-
-interface NewValue {
-  readonly value: string;
-  readonly label: string;
-  readonly shortID?: string | null | undefined;
-}
 
 // The secrets service: it keeps every feature's secrets and hands out sealed secrets for them. Each
 // feature reaches only its own, because the service names the holder in each ref and makes each
@@ -74,12 +72,20 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
   const kit = defineFeature<ServiceTables>()({
     name: SECRETS_SERVICE,
-    subjects: { secret: { shortIDPrefix: 'sec' }, 'sign-in': { shortIDPrefix: 'sgi' } },
+    subjects: {
+      secret: { shortIDPrefix: 'sec' },
+      'sign-in': { shortIDPrefix: 'sgi' },
+
+      // Only secrets decides when a part of the lock may go, or what is locked would open no more.
+      lock: { shortIDPrefix: 'lck', neverForgotten: true },
+    },
     migrations: [
       ...stored.migrations,
       SITES_MIGRATION,
       SIGN_INS_MIGRATION,
       PENDING_SIGN_INS_MIGRATION,
+      stored.locksMigration,
+      LOCKS_MIGRATION,
     ],
   });
 
@@ -112,14 +118,22 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     await stored.readIntoScrub(tx, (each) => findSecretCardPart(each, own), ref);
   });
 
-  const add = kit.port(async (tx, prefix: string, given: NewValue) => {
-    const head = await stored.create(tx, given.value, {
-      label: given.label,
-      shortID: given.shortID,
-      prefix,
-    });
+  const locks = createLocks({
+    kit,
+    stored,
+    options: options.locks ?? null,
+    getContext: () => getRunning().context,
+    isRevealable: (ref) => holders.get(toHolderPrefix(ref))?.isRevealable === true,
+  });
 
-    return head.ref;
+  const values = createValueWrites({
+    kit,
+    stored,
+    scrub,
+    locks,
+    getRunning,
+    findSites: (ref, own) => pickSites(own, holders.get(toHolderPrefix(ref))?.sites),
+    readKeptIntoScrub,
   });
 
   const readVersion = kit.readPort((tx, ref: SecretRef) => stored.readKeptVersion(tx, ref));
@@ -146,37 +160,6 @@ export function createSecrets(options: SecretsOptions): SecretsService {
         door.cut(ref);
       }
     });
-  });
-
-  const writeValue = kit.port(async (tx, ref: SecretRef, value: string | undefined) => {
-    const base = await stored.readKeptVersion(tx, ref);
-
-    if (base === null) {
-      throw new SecretRefusedError('that secret is gone', { why: 'missing' });
-    }
-
-    if (value !== undefined) {
-      await stored.replace(tx, ref, value, { base });
-
-      // A live token came from the value before.
-      tx.afterCommit(() => {
-        getRunning().door.cut(ref);
-      });
-    }
-  });
-
-  const writeRemoval = kit.port(async (tx, ref: SecretRef) => {
-    const withdrawn = await stored.withdraw(tx, ref);
-
-    if (withdrawn.kind !== 'applied') {
-      return false;
-    }
-
-    tx.afterCommit(() => {
-      getRunning().door.cutRemoved(ref);
-    });
-
-    return true;
   });
 
   const listAll = kit.readPort(async (tx) => ({
@@ -298,6 +281,20 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       return before !== null && isNarrower(given.sites, before);
     };
 
+    // A card's code is scrubbed at any length.
+    const readIsTooShort = async (
+      tx: PutTx,
+      ref: SecretRef,
+      value: string,
+    ): Promise<boolean | null> => {
+      const lockID = await values.readLockID(tx.wired, ref);
+      const kept = await readSites(tx.wired, ref);
+
+      return lockID === null
+        ? isTooShortToScrub(value, findCardPart(pickSites(kept, own.sites)))
+        : null;
+    };
+
     const noteSignIn = async (tx: PutTx, ref: SecretRef, given: PutSecret): Promise<void> => {
       if (given.value === undefined && given.signIn === undefined) {
         return;
@@ -330,7 +327,11 @@ export function createSecrets(options: SecretsOptions): SecretsService {
             throw new SecretRefusedError(`say where this ${own.type} may go`);
           }
 
-          const ref = await add(tx.wired, prefix, given);
+          const ref = await values.add(tx.wired, prefix, {
+            ...given,
+            lockWith: given.lockWith === undefined ? undefined : parseOwnRef(given.lockWith),
+            actionID: tx.action?.id,
+          });
 
           if (hasSites) {
             await writeSites(tx.wired, ref, given);
@@ -339,7 +340,9 @@ export function createSecrets(options: SecretsOptions): SecretsService {
           await noteSignIn(tx, ref, given);
           await readKeptIntoScrub(tx.wired, ref);
 
-          return ref;
+          const isTooShort = await readIsTooShort(tx, ref, given.value);
+
+          return { ref, isTooShortToScrub: isTooShort };
         }
 
         const ref = parseOwnRef(given.ref);
@@ -354,7 +357,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
           }
         }
 
-        await writeValue(tx.wired, ref, given.value);
+        await values.write(tx.wired, ref, given.value, tx.action?.id);
 
         if (hasSites) {
           await writeSites(tx.wired, ref, given);
@@ -366,11 +369,21 @@ export function createSecrets(options: SecretsOptions): SecretsService {
           await readKeptIntoScrub(tx.wired, ref);
         }
 
-        return ref;
+        return {
+          ref,
+          isTooShortToScrub:
+            given.value === undefined ? false : await readIsTooShort(tx, ref, given.value),
+        };
       },
+      lock: (tx, refs) =>
+        values.lock(
+          tx.wired,
+          [...new Set(refs)].map((ref) => parseOwnRef(ref)),
+        ),
+      unlock: (tx, ref) => values.unlock(tx.wired, parseOwnRef(ref), tx.action?.id),
       remove: (tx, ref) =>
         ref.startsWith(prefix)
-          ? writeRemoval(tx.wired, parseSecretRef(ref))
+          ? values.remove(tx.wired, parseSecretRef(ref))
           : Promise.resolve(false),
       list: async (tx) => {
         const all = await listAll(tx.wired);
@@ -388,7 +401,12 @@ export function createSecrets(options: SecretsOptions): SecretsService {
               label: head.label,
               sites,
               isEnded: head.isEnded,
-              isTooShortToScrub: head.isTooShortToScrub && findCardPart(sites) !== 'security-code',
+              isTooShortToScrub:
+                head.isTooShortToScrub === null
+                  ? null
+                  : head.isTooShortToScrub && findCardPart(sites) !== 'security-code',
+              fingerprint: head.fingerprint,
+              lockID: head.lockID,
               trouble: getRunning().door.getTrouble(head.ref),
             };
           }),
@@ -440,11 +458,11 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     keep: async (wired, holder, token) => {
       const ref =
         token.replaces === undefined
-          ? await add(wired, holder, { value: token.value, label: token.label })
+          ? await values.add(wired, holder, { value: token.value, label: token.label })
           : parseSecretRef(token.replaces);
 
       if (token.replaces !== undefined) {
-        await writeValue(wired, ref, token.value);
+        await values.write(wired, ref, token.value);
       }
 
       await writeSites(wired, ref, { sites: token.sites, signIn: token.signIn });
@@ -472,12 +490,13 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   return {
     key: SECRETS_SERVICE,
     owner: kit.feature({
-      operations: {},
-      workers: [removals.worker, createRenewals(parts), signIns.worker],
+      operations: locks.operations,
+      workers: [removals.worker, createRenewals(parts), signIns.worker, locks.worker],
       projections: [
         kit.projection(stored.projection),
         kit.projection(SITES_PROJECTION),
         kit.projection(PENDING_SIGN_INS_PROJECTION),
+        kit.projection(LOCKS_PROJECTION),
       ],
     }),
 
@@ -491,6 +510,12 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     scrubBytes: scrub.scrubBytes,
     scanText: makeTextScanner(scrub),
     canHoldSecret,
+    readLock: locks.readLock,
+    readLockNeeds: locks.readLockNeeds,
+    runWithTapKey: locks.runWithTapKey,
+    handlePasskeyAdded: locks.handlePasskeyAdded,
+    handlePasskeyEnd: locks.handlePasskeyEnd,
+    readPasskeyNeeds: locks.readPasskeyNeeds,
     unsealing: {
       fetch: (secret, url, init, out) => getRunning().door.fetch(unseal(secret), url, init, out),
       connect: (secret, url, request, out) =>
@@ -553,6 +578,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
           holders.clear();
           hooks.clear();
+          locks.clear();
 
           state.running = null;
 

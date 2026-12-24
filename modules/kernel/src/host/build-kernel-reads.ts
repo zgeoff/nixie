@@ -1,3 +1,4 @@
+import { readActionWork } from '../act/read-action-work.ts';
 import { readStatus } from '../kernel-ops/reads/read-status.ts';
 import { readAskedAction } from '../questions/read-asked-action.ts';
 import { readWaitingQuestions } from '../questions/read-waiting-questions.ts';
@@ -29,6 +30,7 @@ export function buildKernelReads(opened: OpenedKernel): KernelReads {
 
       return asked;
     },
+    readActionWork: (caller, actionID) => readActionWork(enter(caller), actionID),
     readStatus: () => context.read((ktx) => readStatus(ktx, context)),
   };
 }

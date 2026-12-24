@@ -35,7 +35,14 @@ test.each([
 test('it answers what the passkey gave', async () => {
   setupTest();
 
-  const ended = await runPrompt(() => Promise.resolve({ id: 'fern' }));
+  const answered = {
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  } as const;
 
-  expect(ended).toStrictEqual({ kind: 'answered', response: { id: 'fern' } });
+  const ended = await runPrompt(() => Promise.resolve(answered));
+
+  expect(ended).toStrictEqual(answered);
 });

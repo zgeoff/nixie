@@ -1,4 +1,6 @@
 import type { WireActionResult } from '@heynixie/contract';
+import type { ActionID } from '@heynixie/kernel';
+import { toTagged } from '@zgeoff/std';
 import type {
   DigestResult,
   EventEnvelope,
@@ -87,6 +89,11 @@ export function createCapabilityStandIn(
         operation === undefined
           ? { kind: 'unreachable', operation: name }
           : operation.run(input, options?.presence ?? null);
+
+      // The kernel names the action in the write that starts it, and none for an act it denied.
+      if ('actionID' in result && result.kind !== 'denied') {
+        options?.onStarted?.(toTagged<ActionID>(result.actionID));
+      }
 
       // A press that a tap would lift keeps its key free, as the kernel leaves it.
       const isRetryable = result.kind === 'denied' && result.canRetry === true;

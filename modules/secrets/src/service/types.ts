@@ -1,6 +1,9 @@
-import type { EventEnvelope, ScrubPayload, Service } from '@heynixie/kernel';
+import type { EventEnvelope, Feature, ScrubPayload, Service } from '@heynixie/kernel';
+import type { Locks } from '../lock/create-locks.ts';
+import type { LockOptions } from '../lock/types.ts';
 import type { ScanOptions, SecretMatch } from '../scan/types.ts';
 import type { Unsealing } from '../sealed/types.ts';
+import type { ServiceScope } from '../sign-in/sign-ins-plan.ts';
 import type { FinishSignIn, SignInBrowsers } from '../sign-in/types.ts';
 import type { SecretScrub } from '../types.ts';
 import type { SECRETS_SERVICE } from './attach-use.ts';
@@ -13,11 +16,16 @@ export interface SecretsOptions {
 
   // The browsers you sign in with. Left out, nixie refuses to start a feature with a browser sign-in.
   readonly browsers?: SignInBrowsers;
+
+  // Left out, nothing can be locked.
+  readonly locks?: LockOptions;
 }
 
 // The plan's scrubText and the files service's scrubBytes cut out every secret nixie knows.
 export interface SecretsService
-  extends Service<typeof SECRETS_SERVICE>, Pick<SecretScrub, 'scrubText' | 'scrubBytes'> {
+  extends
+    Service<typeof SECRETS_SERVICE, Feature<ServiceScope, Locks['operations']>>,
+    Pick<SecretScrub, 'scrubText' | 'scrubBytes'> {
   // For the network and the browser, which take a sealed secret. No feature gets it.
   readonly unsealing: Unsealing;
 
@@ -30,6 +38,21 @@ export interface SecretsService
 
   // Whether an event's payload holds a secret, or may hold one, for whoever copies the log.
   readonly canHoldSecret: (event: Pick<EventEnvelope, 'clear' | 'kind'>) => boolean;
+
+  // What the page needs to open the locks, or null while there is no key pair. The copies are
+  // encrypted.
+  readonly readLock: Locks['readLock'];
+
+  // What the page needs for one act that opens a locked secret or changes the lock, or null.
+  readonly readLockNeeds: Locks['readLockNeeds'];
+
+  // Holds the key that a tap brought, for the action that the work starts or answers.
+  readonly runWithTapKey: Locks['runWithTapKey'];
+
+  // For the devices service, in the write that adds or ends a passkey.
+  readonly handlePasskeyAdded: Locks['handlePasskeyAdded'];
+  readonly handlePasskeyEnd: Locks['handlePasskeyEnd'];
+  readonly readPasskeyNeeds: Locks['readPasskeyNeeds'];
 
   // For the web server's return page.
   readonly finishSignIn: FinishSignIn;
