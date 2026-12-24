@@ -1,5 +1,4 @@
 import type { ActionOrigin, ReadTx, SubjectRef } from '@heynixie/kernel';
-import { NOTE_SUBJECT_TYPE } from '../constants.ts';
 import type { NotebookOptions, NotebookScope } from '../types.ts';
 
 export interface TargetWords {
@@ -19,8 +18,4 @@ export async function readTarget(
   }
 
   return { title: await options.describeRecord(tx.wired, action, subject), isGone: false };
-}
-
-export function isNoteSubject(subject: SubjectRef): boolean {
-  return subject.type === NOTE_SUBJECT_TYPE;
 }

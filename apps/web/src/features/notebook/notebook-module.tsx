@@ -3,10 +3,13 @@ import { createRoute, useNavigate, useParams, useSearch } from '@tanstack/react-
 import type { ReactNode } from 'react';
 import invariant from 'tiny-invariant';
 import type { WebModule } from '../../system/modules/types.ts';
+import { NOTEBOOK_READS, NOTE_SUBJECT_TYPE } from './constants.ts';
 import { describeNoteLinks } from './describe-note-links.ts';
+import { nameNoteSubject } from './name-note-subject.ts';
 import { NotePage } from './note-page.tsx';
+import { NotebookCheckPage } from './notebook-check-page.tsx';
 import { NotebookPage } from './notebook-page.tsx';
-import { readNotebookSearch } from './read-notebook-search.ts';
+import { readNoteSearch, readNotebookSearch, readPrivateSearch } from './read-notebook-search.ts';
 
 export const notebookModule: WebModule = {
   name: 'notebook',
@@ -14,11 +17,16 @@ export const notebookModule: WebModule = {
   needs: ['notebook.list', 'notebook.find', 'notebook.read'],
   routes: buildNotebookRoutes,
   watches: [
+    { eventKindPrefix: 'notebook.', operations: NOTEBOOK_READS },
+
+    // a link reads as gone once what it points at is forgotten
     {
-      eventKindPrefix: 'notebook.',
-      operations: ['notebook.list', 'notebook.find', 'notebook.read', 'notebook.versions'],
+      eventKindPrefix: 'events.erased',
+      operations: ['notebook.read', 'notebook.list-broken-links'],
     },
   ],
+  subjects: { types: [NOTE_SUBJECT_TYPE], name: nameNoteSubject },
+  forgets: (subject) => ({ operation: 'notebook.forget', input: { noteID: subject.id } }),
   describeForget: describeNoteLinks,
   erasingOperations: ['notebook.forget'],
 };
@@ -31,7 +39,18 @@ function buildNotebookRoutes(root: AnyRoute): readonly AnyRoute[] {
       validateSearch: readNotebookSearch,
       component: NotebookRoute,
     }),
-    createRoute({ getParentRoute: () => root, path: '/notebook/$noteID', component: NoteRoute }),
+    createRoute({
+      getParentRoute: () => root,
+      path: '/notebook/check',
+      validateSearch: readPrivateSearch,
+      component: NotebookCheckRoute,
+    }),
+    createRoute({
+      getParentRoute: () => root,
+      path: '/notebook/$noteID',
+      validateSearch: readNoteSearch,
+      component: NoteRoute,
+    }),
   ];
 }
 
@@ -50,11 +69,40 @@ function NotebookRoute(): ReactNode {
   );
 }
 
+function NotebookCheckRoute(): ReactNode {
+  const navigate = useNavigate();
+  const search = readPrivateSearch(useSearch({ strict: false }));
+
+  return (
+    <NotebookCheckPage
+      isPrivateShown={search.private === true}
+      onShowPrivateChange={(isPrivateShown) => {
+        void navigate({ to: '/notebook/check', search: isPrivateShown ? { private: true } : {} });
+      }}
+    />
+  );
+}
+
 function NoteRoute(): ReactNode {
+  const navigate = useNavigate();
   const params: Record<string, string | undefined> = useParams({ strict: false });
   const noteID = params['noteID'];
+  const search = readNoteSearch(useSearch({ strict: false }));
 
   invariant(noteID !== undefined, 'the note route names a note');
 
-  return <NotePage key={noteID} noteID={noteID} />;
+  return (
+    <NotePage
+      key={noteID}
+      noteID={noteID}
+      onShowPrivate={() => {
+        void navigate({
+          to: '/notebook/$noteID',
+          params: { noteID },
+          search: { ...search, private: true },
+        });
+      }}
+      search={search}
+    />
+  );
 }

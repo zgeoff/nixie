@@ -6,7 +6,7 @@ const versionFacts = z.object({
   threadID: z.string().nullable(),
 });
 
-export type VersionFacts = z.infer<typeof versionFacts>;
+type VersionFacts = z.infer<typeof versionFacts>;
 
 export interface KnownVersionFacts extends Omit<VersionFacts, 'characters'> {
   readonly characters: number | null;

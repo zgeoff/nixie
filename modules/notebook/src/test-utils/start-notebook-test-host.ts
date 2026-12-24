@@ -5,7 +5,7 @@ import {
 } from '@heynixie/events/test-utils';
 import type { ActionOrigin, Actor, OperationsOf, Policy } from '@heynixie/kernel';
 import { listAllReach, startTestHost } from '@heynixie/kernel/test-utils';
-import type { InputOf, OutputOf, QuestionID, ResultOf } from '@heynixie/kernel/test-utils';
+import type { InputOf, OutputOf, ResultOf, TestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
 import type { SearchFailure } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
@@ -35,11 +35,6 @@ export interface NotebookTestHostOptions {
 
 export interface LetterRef {
   readonly id: string;
-}
-
-export interface HeldQuestion {
-  readonly questionID: QuestionID;
-  readonly seenDescriptionVersion: string;
 }
 
 const OWNER: Actor = { id: 'owner', label: 'Owner' };
@@ -122,14 +117,15 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
 
   let parts = createParts();
 
-  let testHost = await startTestHost({
-    features: parts.features,
-    services: parts.services,
-    actors: [OWNER, ASSISTANT],
-    policy,
-    startMs: options.startMs ?? START_MS,
-    ...(options.hasDamage === true ? { onCommitHookError: () => {} } : {}),
-  });
+  let testHost: TestHost<OperationsOf<typeof parts.features, typeof parts.services>> =
+    await startTestHost({
+      features: parts.features,
+      services: parts.services,
+      actors: [OWNER, ASSISTANT],
+      policy,
+      startMs: options.startMs ?? START_MS,
+      ...(options.hasDamage === true ? { onCommitHookError: () => {} } : {}),
+    });
 
   await testHost.host.writePorts((wired) =>
     parts.bench.work.open(wired, { id: HOME.id, cause: [] }),

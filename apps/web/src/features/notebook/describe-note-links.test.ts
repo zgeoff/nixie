@@ -1,82 +1,61 @@
 import { expect, test } from 'bun:test';
+import type { OutputOf } from '@heynixie/contract';
 import { runRead } from '../../system/act/run-read.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { describeNoteLinks } from './describe-note-links.ts';
+import { buildMockReadNote } from './test-utils/build-mock-read-note.ts';
 
-interface StubNote {
-  readonly title: string;
-  readonly isPrivate: boolean;
-  readonly linkedFrom: readonly string[];
-}
-
-function setupTest(note: StubNote) {
-  // every note reads as this one, the notes that link to it included
-  const stub = buildStubNixie({
-    'notebook.read': {
-      kind: 'found',
-      note: {
-        noteID: 'note-1',
-        shortID: 'n1',
-        title: note.title,
-        body: 'It is under the blue pot.',
-        tags: [],
-        state: 'active',
-        version: 1,
-        isPrivate: note.isPrivate,
-        createdAtMs: 0,
-        editedAtMs: 0,
-        retiredAtMs: null,
-        links: [],
-        linkedFrom: note.linkedFrom.map((fromNoteID, index) => ({
-          linkID: `link-${String(index)}`,
-          fromNoteID,
-          to: { kind: 'note', noteID: 'note-1' },
-          toNoteID: 'note-1',
-          type: 'related',
-          reason: null,
-          atMs: 0,
-        })),
-      },
-    },
-  });
+function setupTest(
+  notes: OutputOf<'notebook.list-linking'>['notes'],
+  note: OutputOf<'notebook.read'> = buildMockReadNote(),
+) {
+  const stub = buildStubNixie({ 'notebook.read': note, 'notebook.list-linking': { notes } });
 
   return {
+    calls: stub.calls,
     describe: (type: string) =>
-      describeNoteLinks({ type, id: 'note-1' }, (name, input) => runRead(stub.nixie, name, input)),
+      describeNoteLinks({ type, id: 'record-1' }, (name, input) =>
+        runRead(stub.nixie, name, input),
+      ),
   };
 }
 
-test('it names each note that links to the one you forget, once', async () => {
-  const ctx = setupTest({
-    title: 'Shed keys',
-    isPrivate: false,
-    linkedFrom: ['note-2', 'note-3', 'note-2'],
-  });
+test('it lists the notes that link to what you forget, and gives a private one no title', async () => {
+  const ctx = setupTest([
+    { kind: 'note', noteID: 'note-2', title: 'Shed keys', types: ['cites'] },
+    { kind: 'private' },
+    { kind: 'note', noteID: 'note-3', title: null, types: ['related'] },
+  ]);
 
-  const described = await ctx.describe('notebook.note');
+  const described = await ctx.describe('memory.item');
 
   expect(described).toStrictEqual({
-    lines: [{ sentence: '2 notes link to it, and stay:', items: ['Shed keys', 'Shed keys'] }],
+    lines: [
+      {
+        sentence: '3 notes link to it. Their links stay, and read as gone:',
+        items: ['Shed keys', 'a private note', "a note that can't be read"],
+      },
+    ],
   });
 });
 
-test('it leaves the title of a private note out', async () => {
-  const ctx = setupTest({ title: 'Shed keys', isPrivate: true, linkedFrom: ['note-2'] });
+test('it names nothing that links to a private note', async () => {
+  const ctx = setupTest(
+    [{ kind: 'note', noteID: 'note-2', title: 'Shed keys', types: ['cites'] }],
+    {
+      kind: 'private',
+      noteID: 'record-1',
+    },
+  );
 
   const described = await ctx.describe('notebook.note');
-
-  expect(described).toStrictEqual({
-    lines: [{ sentence: '1 note links to it, and stays:', items: ['a private note'] }],
-  });
-});
-
-test.each([
-  ['a note that nothing links to', 'notebook.note', []],
-  ['a subject that is no note', 'garden.bed', ['note-2']],
-])('it says nothing of %s', async (_name, type, linkedFrom) => {
-  const ctx = setupTest({ title: 'Shed keys', isPrivate: false, linkedFrom });
-
-  const described = await ctx.describe(type);
 
   expect(described).toBeNull();
+  expect(ctx.calls.map((call) => call.operation)).toStrictEqual(['notebook.read']);
+});
+
+test('it says nothing of a record that no note links to', async () => {
+  const ctx = setupTest([]);
+
+  await expect(ctx.describe('threads.message')).resolves.toBeNull();
 });

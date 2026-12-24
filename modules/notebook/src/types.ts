@@ -1,7 +1,6 @@
 import type {
   ActionOrigin,
   Actor,
-  FeatureKit,
   SubjectRef,
   WiredRead,
   WiredReadPort,
@@ -19,7 +18,7 @@ export type NoteContent = z.infer<typeof noteContentSchema>;
 
 export type ChecklistItem = z.infer<typeof checklistItemSchema>;
 
-export interface NotesTable {
+interface NotesTable {
   readonly note_id: string;
 
   // set by a write or an edit alone
@@ -62,8 +61,6 @@ export interface NotebookScope {
   readonly subjects: 'notebook.note';
 }
 
-export type NotebookKit = FeatureKit<NotebookScope>;
-
 // The app's words for another feature's record, such as a memory's gist. The action is null for a
 // card, which only the user reads. The answer is null when the action may not read the record.
 export type DescribeRecord = WiredReadPort<
@@ -104,7 +101,7 @@ export interface NotebookParts extends NotebookOptions {
   readonly writeForgottenNews: (tx: WriteTx<NotebookScope>, note: ForgottenNote) => Promise<void>;
 }
 
-export interface ForgottenNote {
+interface ForgottenNote {
   readonly noteID: string;
   readonly shortID: string;
 }

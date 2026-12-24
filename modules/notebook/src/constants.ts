@@ -12,7 +12,6 @@ export const LINKS_TO_ROLE = 'links-to';
 export const WRITTEN_KIND = 'notebook.note-written';
 export const EDITED_KIND = 'notebook.note-edited';
 export const RETIRED_KIND = 'notebook.note-retired';
-export const RESTORED_KIND = 'notebook.note-restored';
 export const LINKED_KIND = 'notebook.linked';
 export const UNLINKED_KIND = 'notebook.unlinked';
 export const NOTE_READ_KIND = 'notebook.note-read';
