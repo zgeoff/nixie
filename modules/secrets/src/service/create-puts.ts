@@ -1,4 +1,5 @@
 import type { ActionID, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { ValueKey } from '../key-holder/types.ts';
 import { createPassword } from '../made/create-password.ts';
 import { isTooShortToScrub } from '../scrub/is-too-short-to-scrub.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
@@ -6,7 +7,7 @@ import type { SecretRef } from '../stored/types.ts';
 import type { ChangedSecret, NewSecret, PutResult, PutSecret, PutTx } from './attach-use.ts';
 import type { createValueWrites } from './create-value-writes.ts';
 import { findCardPart } from './find-card-part.ts';
-import { findLockRefusal } from './find-lock-refusal.ts';
+import { findSealRefusal } from './find-seal-refusal.ts';
 import { isNarrower } from './is-narrower.ts';
 import { mergeOwnSites } from './merge-own-sites.ts';
 import type { OwnSites, SitesRead } from './own-sites.ts';
@@ -18,7 +19,7 @@ import type { Holder } from './types.ts';
 interface PutsPlan {
   readonly values: Pick<
     ReturnType<typeof createValueWrites>,
-    'add' | 'addKeyPair' | 'readIsKeyPair' | 'readLockID' | 'write'
+    'add' | 'addKeyPair' | 'readIsKeyPair' | 'readKeyID' | 'write'
   >;
   readonly writeSites: (wired: WiredTx, ref: SecretRef, given: OwnSites) => Promise<void>;
   readonly readSites: (wired: WiredRead, ref: SecretRef) => Promise<SitesRead>;
@@ -32,7 +33,8 @@ interface PutsPlan {
 }
 
 interface Puts {
-  readonly put: (holder: Holder, tx: PutTx, asked: PutSecret) => Promise<PutResult>;
+  // With a key it seals the value under it.
+  readonly put: (holder: Holder, tx: PutTx, asked: PutSecret, key?: ValueKey) => Promise<PutResult>;
 }
 
 // Keeps or changes one secret of its holder, with where it may go, in the holder's transaction.
@@ -55,23 +57,6 @@ export function createPuts(plan: PutsPlan): Puts {
     return before !== null && isNarrower(given.sites, before);
   };
 
-  // Throws, before anything is written, when the lock of the named secret would hold one that goes to
-  // these sites and can't be locked.
-  const checkLock = async (
-    holder: Holder,
-    tx: PutTx,
-    lockedRef: SecretRef,
-    own: SitesRead,
-  ): Promise<void> => {
-    const lockID = await plan.values.readLockID(tx.wired, lockedRef);
-
-    const refusal = lockID === null ? null : findLockRefusal(own, holder.options);
-
-    if (refusal !== null) {
-      throw new SecretRefusedError(refusal);
-    }
-  };
-
   // A card's code is scrubbed at any length.
   const readIsTooShort = async (
     holder: Holder,
@@ -79,10 +64,10 @@ export function createPuts(plan: PutsPlan): Puts {
     ref: SecretRef,
     value: string,
   ): Promise<boolean | null> => {
-    const lockID = await plan.values.readLockID(tx.wired, ref);
+    const keyID = await plan.values.readKeyID(tx.wired, ref);
     const kept = await plan.readSites(tx.wired, ref);
 
-    return lockID === null
+    return keyID === null
       ? isTooShortToScrub(value, findCardPart(pickSites(kept, holder.options.sites)))
       : null;
   };
@@ -107,25 +92,21 @@ export function createPuts(plan: PutsPlan): Puts {
     }
   };
 
-  const addSecret = async (holder: Holder, tx: PutTx, asked: NewSecret) => {
+  const addSecret = async (holder: Holder, tx: PutTx, asked: NewSecret, key?: ValueKey) => {
     if (asked.sites === undefined && holder.options.sites === undefined) {
       throw new SecretRefusedError(`say where this ${holder.options.type} may go`);
     }
 
     const value = asked.make === undefined ? asked.value : createPassword(asked.make);
     const sites = toOwnSites(asked);
-    const lockWith = asked.lockWith === undefined ? undefined : parseOwnRef(holder, asked.lockWith);
 
-    if (lockWith !== undefined) {
-      await checkLock(holder, tx, lockWith, { kind: 'own', ...sites });
-    }
+    checkSeal(holder, key !== undefined, { kind: 'own', ...sites });
 
     const ref = await plan.values.add(tx.wired, holder.prefix, {
       value,
       label: asked.label,
       shortID: asked.shortID,
-      lockWith,
-      actionID: tx.action?.id,
+      key,
     });
 
     if (sites !== null) {
@@ -141,7 +122,7 @@ export function createPuts(plan: PutsPlan): Puts {
     return { ref, isTooShortToScrub: isTooShort };
   };
 
-  const writeSecret = async (holder: Holder, tx: PutTx, asked: ChangedSecret) => {
+  const writeSecret = async (holder: Holder, tx: PutTx, asked: ChangedSecret, key?: ValueKey) => {
     const ref = parseOwnRef(holder, asked.ref);
     const value = asked.make === undefined ? asked.value : createPassword(asked.make);
     const sites = toOwnSites(asked);
@@ -166,11 +147,12 @@ export function createPuts(plan: PutsPlan): Puts {
 
     if (sites !== null) {
       const kept = await plan.readSites(tx.wired, ref);
+      const keyID = await plan.values.readKeyID(tx.wired, ref);
 
-      await checkLock(holder, tx, ref, { kind: 'own', ...mergeOwnSites(kept, sites) });
+      checkSeal(holder, keyID !== null, { kind: 'own', ...mergeOwnSites(kept, sites) });
     }
 
-    await plan.values.write(tx.wired, ref, value, tx.action?.id);
+    await plan.values.write(tx.wired, ref, value, key);
 
     if (sites !== null) {
       await plan.writeSites(tx.wired, ref, sites);
@@ -191,7 +173,7 @@ export function createPuts(plan: PutsPlan): Puts {
   };
 
   return {
-    put: async (holder, tx, asked) => {
+    put: async (holder, tx, asked, key) => {
       if (asked.make === 'key-pair') {
         const pair = await plan.values.addKeyPair(tx.wired, holder.prefix, asked);
 
@@ -200,10 +182,19 @@ export function createPuts(plan: PutsPlan): Puts {
 
       const put =
         asked.ref === undefined
-          ? await addSecret(holder, tx, asked)
-          : await writeSecret(holder, tx, asked);
+          ? await addSecret(holder, tx, asked, key)
+          : await writeSecret(holder, tx, asked, key);
 
       return { ...put, publicKey: null };
     },
   };
+}
+
+// Throws, before anything is written, for a sealed secret that would go where none can.
+function checkSeal(holder: Holder, isSealed: boolean, own: SitesRead): void {
+  const refusal = isSealed ? findSealRefusal(own, holder.options) : null;
+
+  if (refusal !== null) {
+    throw new SecretRefusedError(refusal);
+  }
 }

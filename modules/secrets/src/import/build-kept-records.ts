@@ -3,12 +3,9 @@ import type { JsonObject } from '@heynixie/kernel';
 import { z } from 'zod';
 import { isTyped } from '../binding/is-typed.ts';
 import { parseSites } from '../binding/parse-sites.ts';
-import { LOCK_KINDS, LOCK_SUBJECT_TYPE } from '../lock/constants.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { SITES_KINDS } from '../service/sites-projection.ts';
 import { toOwnSites } from '../service/to-own-sites.ts';
-import { pickImportedLock } from './pick-imported-lock.ts';
-import type { OpenableLock, PickedLock } from './pick-imported-lock.ts';
 import { pickSealedSecret } from './pick-sealed-secret.ts';
 import type { ImportedSecret, KeptImport } from './types.ts';
 
@@ -25,15 +22,10 @@ interface KeptRecords {
 // The start of a ref has a feature and a type, each ended by a slash, so neither may hold one.
 const holderName = z.string().regex(/^[a-z][a-z0-9-]*$/u);
 
-// The events that a running service writes as it keeps each secret and the lock. It throws for the
+// The events that a running service writes as it keeps each secret. It throws for the
 // first that can't come in, and names it by its label.
 export function buildKeptRecords(given: KeptImport): KeptRecords {
-  const lock = pickImportedLock(given.lock);
-  const isAnyLocked = given.kept.some((secret) => secret.sealed !== undefined);
-
-  const drafts: RecordDraft[] =
-    lock.kind === 'openable' && isAnyLocked ? buildLockDrafts(lock, given.newID) : [];
-
+  const drafts: RecordDraft[] = [];
   const refs: string[] = [];
 
   for (const secret of given.kept) {
@@ -41,30 +33,13 @@ export function buildKeptRecords(given: KeptImport): KeptRecords {
     const ref = `${holder}/${given.newID()}`;
 
     refs.push(ref);
-    drafts.push(...buildSecretDrafts(secret, ref, lock, given.newID));
+    drafts.push(...buildSecretDrafts(secret, ref, given.newID));
   }
 
   return {
     refs,
     records: drafts.map((draft) => toImportRecord(draft, given)),
   };
-}
-
-function buildLockDrafts(lock: OpenableLock, newID: () => string): RecordDraft[] {
-  return [
-    {
-      kind: LOCK_KINDS.setUp,
-      subject: { type: LOCK_SUBJECT_TYPE, id: newID() },
-      clear: { publicKeyDigest: lock.publicKey.digest },
-      payload: { publicKey: lock.publicKey.text, salt: lock.salt },
-    },
-    {
-      kind: LOCK_KINDS.recoveryCopySet,
-      subject: { type: LOCK_SUBJECT_TYPE, id: newID() },
-      clear: { version: 1 },
-      payload: { copy: lock.recoveryCopy },
-    },
-  ];
 }
 
 const SECRET_SUBJECT_TYPE = 'secrets.secret';
@@ -74,7 +49,6 @@ const ownSites = z.record(z.string(), z.json());
 function buildSecretDrafts(
   secret: ImportedSecret,
   ref: string,
-  lock: PickedLock,
   newID: () => string,
 ): RecordDraft[] {
   const sites = parseSites(secret.sites);
@@ -84,11 +58,11 @@ function buildSecretDrafts(
     ...(secret.shortID === undefined || secret.shortID === null ? {} : { shortID: secret.shortID }),
   };
 
-  const buildStored = (payload: JsonObject, lockID?: string): RecordDraft => ({
+  const buildStored = (payload: JsonObject, keyID?: string): RecordDraft => ({
     kind: STORED_KIND,
     subject: { type: SECRET_SUBJECT_TYPE, id: newID() },
     clear: {
-      secret: { ref, version: 1, change: 'created', ...(lockID === undefined ? {} : { lockID }) },
+      secret: { ref, version: 1, change: 'created', ...(keyID === undefined ? {} : { keyID }) },
     },
     payload: { ...payload, ...words },
   });
@@ -114,26 +88,15 @@ function buildSecretDrafts(
     );
   }
 
-  const sealed = pickSealedSecret(secret.sealed, lock);
+  const sealed = pickSealedSecret(secret.sealed);
 
-  if (sealed.kind === 'closed') {
+  if (sealed === null) {
     throw new SecretRefusedError(
-      `“${secret.label}” can’t come in, because ${sealed.why}. Unlock it in the earlier nixie first.`,
+      `“${secret.label}” can’t come in, because what is sealed there can’t be read. Unlock it in the earlier nixie first.`,
     );
   }
 
-  const lockID = newID();
-
-  return [
-    {
-      kind: LOCK_KINDS.made,
-      subject: { type: LOCK_SUBJECT_TYPE, id: lockID },
-      clear: { lockID },
-      payload: { sealedKey: sealed.key },
-    },
-    buildStored({ locked: { sealed: sealed.value, boundTo: sealed.boundTo } }, lockID),
-    buildSites({ sites }),
-  ];
+  return [buildStored({ sealed: { ...sealed } }, secret.sealed.keyID), buildSites({ sites })];
 }
 
 function toImportRecord(draft: RecordDraft, given: KeptImport): ImportRecord {

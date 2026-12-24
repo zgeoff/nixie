@@ -1612,10 +1612,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'scripts.result',
     'scripts.run',
     'scripts.stop',
-    'secrets.add-lock-copy',
-    'secrets.replace-recovery-copy',
     'secrets.reveal',
-    'secrets.set-up-lock',
     'skills.list',
     'tasks.end',
     'tasks.forget',
@@ -1628,6 +1625,9 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'threads.read-restored',
     'threads.stop-wait',
     'threads.wait',
+    'vault.add-lock-copy',
+    'vault.replace-recovery-copy',
+    'vault.set-up-lock',
   ]);
 });
 

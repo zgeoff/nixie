@@ -23,7 +23,7 @@ function setupTest() {
   const door = createSecretDoor({
     clock: manualClock(0),
     scrub: createSecretScrub(),
-    openLocked: () => Promise.resolve(new Map()),
+    openSealed: () => Promise.resolve(new Map()),
   });
 
   const work = { mayGoPlain: false, signal: new AbortController().signal };

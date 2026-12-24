@@ -3,6 +3,7 @@ import type { ContractInputs, ContractOutputs } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
 import { act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { WebModule } from '../modules/types.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { render } from '../test-utils/render.tsx';
 import { createPasskeyDesk } from './create-passkey-desk.ts';
@@ -57,8 +58,6 @@ function setupTest() {
       session: {
         ...stub.nixie.client.session,
 
-        // the client is a proxy, so a spread copies none of its calls
-        readLock: stub.nixie.client.session.readLock,
         beginPasskey: (input: ContractInputs['session']['beginPasskey']) => {
           begins.push(input);
 
@@ -96,8 +95,8 @@ function setupTest() {
     opened,
     begins,
     finishes,
-    show: (isNewlySignedIn: boolean) =>
-      render(<PasskeyGate desk={desk} isNewlySignedIn={isNewlySignedIn} />, { nixie }),
+    show: (isNewlySignedIn: boolean, modules: readonly WebModule[] = []) =>
+      render(<PasskeyGate desk={desk} isNewlySignedIn={isNewlySignedIn} />, { nixie, modules }),
   };
 }
 
@@ -331,20 +330,8 @@ test('it tells the press that waits when you leave', async () => {
   await expect(answer.waiting).resolves.toBe('left');
 });
 
-test('it says that a passkey added with a host code opens no locked secret, while you have locks', async () => {
+test('it shows what a module says to do next once the passkey is added', async () => {
   const ctx = setupTest();
-
-  ctx.answers.begin.push({ kind: 'refused', why: 'code-used' });
-
-  ctx.stub.updateLockView({
-    salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
-    publicKey: 'cHVibGlj',
-    publicKeyDigest: 'digest-1',
-    copies: [],
-    recoveryCopy: 'cmVjb3Zlcnk',
-    recoveryVersion: 1,
-    locked: 1,
-  });
 
   ctx.sheets.push({
     kind: 'answered',
@@ -353,33 +340,27 @@ test('it says that a passkey added with a host code opens no locked secret, whil
     derived: null,
   });
 
-  const rendered = ctx.show(false);
+  const rendered = ctx.show(false, [
+    { name: 'porch' },
+    { name: 'shed', readPasskeyNote: () => Promise.resolve(<p>Oil the shed door too.</p>) },
+  ]);
 
   const answer = await act(() => Promise.resolve({ waiting: ctx.desk.request() }));
-  const code = await rendered.findByLabelText(/Code from nixie enrol-code/u);
+  const add = await rendered.findByRole('button', { name: 'Add a passkey' });
 
-  await userEvent.type(code, 'ABCD-EFGH');
-  await userEvent.click(rendered.getByRole('button', { name: 'Add a passkey' }));
+  await userEvent.click(add);
 
   const note = await rendered.findByRole('dialog', { name: 'Passkey added' });
 
-  expect(note).toHaveTextContent('This passkey opens no locked secret yet.');
-
-  expect(rendered.getByRole('link', { name: 'Locked secrets' })).toHaveAttribute(
-    'href',
-    '/locked-secrets',
-  );
+  expect(note).toHaveTextContent('Oil the shed door too.');
 
   await userEvent.click(rendered.getByRole('button', { name: 'Later' }));
 
   await expect(answer.waiting).resolves.toBe('added');
 });
 
-test('it closes with no note after a host code added a passkey, when you have no locks', async () => {
+test('it closes with no note when no module has one to show', async () => {
   const ctx = setupTest();
-
-  ctx.answers.begin.push({ kind: 'refused', why: 'code-used' });
-  ctx.stub.updateLockView(null);
 
   ctx.sheets.push({
     kind: 'answered',
@@ -388,13 +369,15 @@ test('it closes with no note after a host code added a passkey, when you have no
     derived: null,
   });
 
-  const rendered = ctx.show(false);
+  const rendered = ctx.show(false, [
+    { name: 'shed', readPasskeyNote: () => Promise.resolve(null) },
+    { name: 'porch', readPasskeyNote: () => Promise.reject(new Error('the porch is dark')) },
+  ]);
 
   const answer = await act(() => Promise.resolve({ waiting: ctx.desk.request() }));
-  const code = await rendered.findByLabelText(/Code from nixie enrol-code/u);
+  const add = await rendered.findByRole('button', { name: 'Add a passkey' });
 
-  await userEvent.type(code, 'ABCD-EFGH');
-  await userEvent.click(rendered.getByRole('button', { name: 'Add a passkey' }));
+  await userEvent.click(add);
 
   await expect(answer.waiting).resolves.toBe('added');
 

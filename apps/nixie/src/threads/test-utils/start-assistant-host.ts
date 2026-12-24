@@ -235,7 +235,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       harness: () => scripted.provider,
       watchedThreadID: 'conversation',
       files: filing.readThreadFile,
-      vault: { scrubText: (text) => text, scanText: () => null },
+      scrubber: { scrubText: (text) => text, scanText: () => null },
       model: {
         readModel: () =>
           Promise.resolve({

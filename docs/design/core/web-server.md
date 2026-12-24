@@ -73,8 +73,9 @@ const web = createHTTPTransport({
   readHeadSeq: host.readHeadSeq, // for a feed's first event
   readCurrentPreviews, // what holds as a feed opens, such as the running turn
   finishSignIn: secrets.finishSignIn,
-  locks: { readNeeds: secrets.readLockNeeds, run: secrets.runWithTapKey, read: secrets.readLock },
-  files: files.web, // or null, like locks
+  // From the vault, each over the host's reads. Left out by an app where nothing is locked.
+  locks: { readNeeds: vault.readLockNeeds, run: vault.runWithTapKey, read: vault.readLock },
+  files: files.web, // or null
   connections: [calls.sound, computer.watch, screens.view],
   framePages: [screens.page, mcp.page],
   origin: 'https://nixie.example',
@@ -172,7 +173,7 @@ session.unlock({ lockNumber, evidence }); // → { kind: 'open', lock } | { kind
 session.beginPasskey({ by, endsOthers }); // → Begun, from devices
 session.finishPasskey({ clientActionID, response, label, lockCopy }); // → Added, from devices
 session.recordInput({ lockNumber }); // → { locksAtMs } or null
-session.readLock({}); // → what secrets keeps of the lock, all of it encrypted or public
+session.readLock({}); // → what the vault keeps of the lock, all of it encrypted or public
 ```
 
 None of these is an operation. Each carries a proof, comes too often for the log, or must leave no
@@ -319,17 +320,17 @@ type WirePreview =
 
 ## Shared with other pieces
 
-| Contract                                                                                       | Owner                                           | Who relies on it                                               |
-| ---------------------------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
-| `check`, `waitForClose`, `canRunLocked`, `taps`, `passkeys`, `unlock` and the kinds of session | [devices and taps](devices-and-taps.md)         | this server, which keeps no session of its own                 |
-| `canRetry`, `once`, `findAction`                                                               | [kernel actions](../../architecture/actions.md) | this server                                                    |
-| `readLockNeeds`, `runWithTapKey`, `readLock`                                                   | [locked secrets](locked-secrets.md)             | this server. `locks` is null in a distribution without secrets |
-| `writeUpload`, `readOpened` and `readThumbnail`                                                | [files](files.md)                               | this server                                                    |
-| `watchers`, `readLastShownAtMs` and `previewsFor`                                              | this server                                     | the working line, notifications, any feature                   |
-| The health answer                                                                              | [backup and health](backup-and-health.md)       | the listener                                                   |
+| Contract                                                                                       | Owner                                           | Who relies on it                                                 |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------- |
+| `check`, `waitForClose`, `canRunLocked`, `taps`, `passkeys`, `unlock` and the kinds of session | [devices and taps](devices-and-taps.md)         | this server, which keeps no session of its own                   |
+| `canRetry`, `once`, `findAction`                                                               | [kernel actions](../../architecture/actions.md) | this server                                                      |
+| `readLockNeeds`, `runWithTapKey`, `readLock`                                                   | [the vault](../features/vault-locks.md)         | this server. A distribution without the vault leaves `locks` out |
+| `writeUpload`, `readOpened` and `readThumbnail`                                                | [files](files.md)                               | this server                                                      |
+| `watchers`, `readLastShownAtMs` and `previewsFor`                                              | this server                                     | the working line, notifications, any feature                     |
+| The health answer                                                                              | [backup and health](backup-and-health.md)       | the listener                                                     |
 
 The module imports the kernel's types, the contract and `libs/`. It declares the ports it needs from
-devices, files and secrets.
+devices, files, secrets and whatever holds locks.
 
 ## Designer's calls and assumptions
 
@@ -366,7 +367,7 @@ devices, files and secrets.
    Until then `tapLevels` asks for none. `lock`, `unlock`, `recordInput`, `readLock` and a tap's
    `key` wait for the two steps after it.
 6. Add the lock.
-7. Add `locks`, once secrets has them.
+7. Add `locks`, once the vault has them.
 
 **Write these tests first:**
 

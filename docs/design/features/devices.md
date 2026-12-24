@@ -51,9 +51,7 @@ const signedIn = createDevices({
   whileLocked: [{ operation: 'calls.hang-up', by: 'idle' }],
   onSessionEnd: [notifications.handleSessionEnd, screens.handleSessionEnd, calls.handleSessionEnd],
   onLockByHand: [calls.handleLock],
-  readPasskeyNeeds: secrets.readPasskeyNeeds,
-  onPasskeyAdded: [secrets.handlePasskeyAdded],
-  onPasskeyEnd: [secrets.handlePasskeyEnd],
+  passkeyHooks: vault.passkeyHooks,
   // …origin and transport
 });
 ```
@@ -101,5 +99,5 @@ The phone held a synced passkey, so you remove that too, with a tap from the lap
 - [Web server](../core/web-server.md) and [connections](../core/web-connections.md): what closes
   when a session ends or locks.
 - [Rules](../core/rules.md): `tapLevels`, which says what takes a tap.
-- [Locked secrets](../core/locked-secrets.md): the recovery code, and what needs a passkey.
+- [The vault's locks](vault-locks.md): the recovery code, and what needs a passkey.
 - [Web client](../core/web-client.md): `needs-tap`, and the same press sent again.

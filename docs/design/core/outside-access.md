@@ -140,7 +140,7 @@ interface HostPlan {
 }
 
 // Made in the distribution: withSecrets(openNetwork({ localOrigins, deniedRanges, … }),
-// vault.unsealing). Nothing it returns can be called without a pass.
+// secretsService.unsealing). Nothing it returns can be called without a pass.
 interface PassNetwork {
   fetch: (pass: NetworkPass, url: string, init?) => Promise<Response>;
   connect: (pass: NetworkPass, url: string, init?) => Promise<NetworkSocket>;
@@ -226,8 +226,8 @@ impact: async (input, tx) => ({
 - When the work ends, its pass ends. Every request, reply body and socket still open is cut off, and
   a network that a feature kept refuses.
 - Two pieces of work never share a pass.
-- Secret renewals, model requests and notices leave through a pass too. The vault takes no network
-  of its own, and asks `openNetwork` for one.
+- Secret renewals, model requests and notices leave through a pass too. The secrets service takes no
+  network of its own, and asks `openNetwork` for one.
 - The adapter sets no time limit of its own on a reply. `timeLimitMs` and the agent's
   `silentAfterMs` end a silent one.
 - The adapter connects to the address it checked, and takes no proxy from its environment. When a
@@ -349,8 +349,8 @@ happens to its network.
   older store keeps the rule it has, and its polls and model requests wait until you change it.
 - **What a trial build showed.** It proved the pass, a second question about a new place or range,
   redirects, a probe after a crash, and what counts as sent. Some of its test files didn't pass the
-  type check, and the vault still held a network with no pass. The builder writes the first test of
-  each other part under "Done when".
+  type check, and the secrets service still held a network with no pass. The builder writes the
+  first test of each other part under "Done when".
 
 ## Accepted risks
 
@@ -387,8 +387,8 @@ Build [sends](sends.md) first. Then:
    rules match them, a deny misses a contact.
 2. The pass, the attempt's network, `checkDestination`, the kept places, the check of approved
    places and `checkAttempt`.
-3. The adapter takes passes, in the same change that moves the vault to `openNetwork` and builds
-   [the network of background work](background-network.md). The two can't be split.
+3. The adapter takes passes, in the same change that moves the secrets service to `openNetwork` and
+   builds [the network of background work](background-network.md). The two can't be split.
 4. Model requests, last and alone, once local origins work. The scripted models of the tests listen
    on loopback, so every conversation depends on it.
 

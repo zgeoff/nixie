@@ -52,6 +52,7 @@
     "@heynixie/time": "workspace:*",
     "@heynixie/timers": "workspace:*",
     "@heynixie/tool-surface": "workspace:*",
+    "@heynixie/vault": "workspace:*",
     "@orpc/client": "catalog:",
     "@orpc/server": "catalog:",
     "@zgeoff/std": "catalog:",

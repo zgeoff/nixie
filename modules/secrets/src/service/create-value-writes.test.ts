@@ -1,42 +1,140 @@
 import { expect, test } from 'bun:test';
-import { startGateHost } from '../test-utils/start-gate-host.ts';
+import { toSettledResult } from '@zgeoff/std';
+import { startSealingHost } from '../test-utils/start-sealing-host.ts';
 
-test('it refuses to lock a secret that a request carries, also under the lock of another', async () => {
-  const ctx = await startGateHost();
-  const ref = await ctx.lockDoor();
+async function setupTest() {
+  const shed = await startSealingHost();
 
-  await ctx.keepGateKey(ref);
+  return {
+    ...shed,
+    first: { keyID: 'key-1', key: new Uint8Array(32).fill(7) },
+    second: { keyID: 'key-2', key: new Uint8Array(32).fill(9) },
+    put: async (value: string) => {
+      const kept = await shed.write((tx) => shed.passwords.put(tx, { value, label: 'door' }));
 
-  const kept = await ctx.readKept();
+      return kept.ref;
+    },
+  };
+}
 
-  expect(kept).toMatchObject([{ label: 'door', isLocked: true }]);
-});
+test('it seals a value under the key it is given, and the scrub knows it no more', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.put('sow-deep-at-dawn');
 
-test('it refuses to lock a value that nixie makes for a request', async () => {
-  const ctx = await startGateHost();
-  const ref = await ctx.lockDoor();
+  const before = ctx.service.scrubText('sow-deep-at-dawn');
 
-  await ctx.keepGateKey(ref, 'shed.make-gate-key');
+  await ctx.write((tx) => ctx.passwords.sealUnder(tx, [ref], ctx.first));
 
-  const kept = await ctx.readKept();
-
-  expect(kept.map((secret) => secret.label)).toStrictEqual(['door']);
-});
-
-test('it refuses to let a request carry a secret that is locked, and leaves its sites', async () => {
-  const ctx = await startGateHost();
-  const ref = await ctx.lockDoor();
-  const sent = await ctx.sendDoor(ref);
-  const kept = await ctx.readKept();
-
-  expect({ sent: sent.kind, kept }).toStrictEqual({
-    sent: 'failed',
-    kept: [
-      {
-        label: 'door',
-        isLocked: true,
-        sites: { origins: ['https://shed.test'], methods: [], placement: { kind: 'typed' } },
-      },
-    ],
+  expect({
+    before,
+    after: ctx.service.scrubText('sow-deep-at-dawn'),
+    keyID: await ctx.readKeyID(ref),
+    isInStore: await ctx.readIsInStore('sow-deep-at-dawn'),
+  }).toStrictEqual({
+    before: '[secret removed]',
+    after: 'sow-deep-at-dawn',
+    keyID: 'key-1',
+    isInStore: false,
   });
+});
+
+test('it seals none of several secrets when one of them goes in a request', async () => {
+  const ctx = await setupTest();
+  const door = await ctx.put('sow-deep-at-dawn');
+
+  const gate = await ctx.write((tx) =>
+    ctx.passwords.put(tx, {
+      value: 'gate-key-in-a-header',
+      label: 'gate',
+      sites: {
+        origins: ['https://shed.test'],
+        methods: ['GET'],
+        placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+      },
+    }),
+  );
+
+  const tried = await toSettledResult(
+    ctx.write((tx) => ctx.passwords.sealUnder(tx, [door, gate.ref], ctx.first)),
+  );
+
+  expect({
+    tried,
+    keyIDs: [await ctx.readKeyID(door), await ctx.readKeyID(gate.ref)],
+  }).toMatchObject({
+    tried: {
+      status: 'rejected',
+      reason: { message: 'only a secret that nixie types into a page can be locked' },
+    },
+    keyIDs: [null, null],
+  });
+});
+
+test('it opens every secret under a key again, and none under another key', async () => {
+  const ctx = await setupTest();
+  const door = await ctx.put('sow-deep-at-dawn');
+  const gate = await ctx.put('water-the-beans');
+
+  await ctx.write((tx) => ctx.passwords.sealUnder(tx, [door], ctx.first));
+  await ctx.write((tx) => ctx.passwords.sealUnder(tx, [gate], ctx.second));
+  await ctx.write((tx) => ctx.passwords.unseal(tx, ctx.first));
+
+  expect({
+    keyIDs: [await ctx.readKeyID(door), await ctx.readKeyID(gate)],
+    scrubbed: ctx.service.scrubText('sow-deep-at-dawn, water-the-beans'),
+  }).toStrictEqual({
+    keyIDs: [null, 'key-2'],
+    scrubbed: '[secret removed], water-the-beans',
+  });
+});
+
+test('it changes nothing when the bytes of the key are not the ones that sealed', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.write((tx) => ctx.passwords.sealUnder(tx, [ref], ctx.first));
+
+  const tried = await toSettledResult(
+    ctx.write((tx) => ctx.passwords.unseal(tx, { ...ctx.second, keyID: 'key-1' })),
+  );
+
+  expect({ tried: tried.status, keyID: await ctx.readKeyID(ref) }).toStrictEqual({
+    tried: 'rejected',
+    keyID: 'key-1',
+  });
+});
+
+test.each([
+  ['no key', []],
+  ['another key', [{ keyID: 'key-2', key: new Uint8Array(32).fill(9) }]],
+])('it refuses to replace a sealed value with %s, and keeps it', async (_name, given) => {
+  const ctx = await setupTest();
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.write((tx) => ctx.passwords.sealUnder(tx, [ref], ctx.first));
+
+  const tried = await toSettledResult(
+    ctx.write((tx) => ctx.passwords.put(tx, { ref, value: 'water-the-beans' }, ...given)),
+  );
+
+  await ctx.write((tx) => ctx.passwords.unseal(tx, ctx.first));
+
+  expect({
+    tried: tried.status,
+    isKept: ctx.service.scrubText('sow-deep-at-dawn') === '[secret removed]',
+  }).toStrictEqual({ tried: 'rejected', isKept: true });
+});
+
+test('it keeps a new value of a sealed secret sealed under its key', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.write((tx) => ctx.passwords.sealUnder(tx, [ref], ctx.first));
+  await ctx.write((tx) => ctx.passwords.put(tx, { ref, value: 'water-the-beans' }, ctx.first));
+
+  expect({
+    keyID: await ctx.readKeyID(ref),
+    isInStore: await ctx.readIsInStore('water-the-beans'),
+    scrubbed: ctx.service.scrubText('water-the-beans'),
+  }).toStrictEqual({ keyID: 'key-1', isInStore: false, scrubbed: 'water-the-beans' });
 });

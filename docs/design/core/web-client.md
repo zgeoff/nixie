@@ -87,6 +87,16 @@ interface WebModule {
   OnCover?: ComponentType;
 }
 
+// Two more, for a module that keeps something only a passkey opens. In the standard app that is the
+// vault, which also brings the page "Locked secrets".
+interface WebModule {
+  // Which passkeys a press may offer, and the key to send beside its tap. One module at most.
+  tapOpener?: TapOpener;
+
+  // What you may do next, once this browser added a passkey. null for nothing.
+  readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
+}
+
 interface ForgetDescription {
   lines: readonly { sentence: string; items: readonly string[] }[]; // "1 memory quotes it, and stays:"
 
@@ -231,6 +241,8 @@ type UnsentState =
 
 ### Locked secrets
 
+The vault's module does all of this. The system half of the client knows nothing of a lock.
+
 - The browser opens each new copy of the lock's key once before it sends the copy.
 - It shows a recovery code only after it has read the stored copy back and found it the same. After
   a lost reply it shows none, and says to make a new one.
@@ -332,7 +344,7 @@ type UnsentState =
 2. Add `usePress` with taps, once the server takes a `clientActionID`.
 3. Add stored unsent messages, then one sender for all tabs.
 4. Add `describeForget`, `forgets` and `describeFile` with files as the first user.
-5. Add the pages for locked secrets, once secrets has locks.
+5. Add the vault's module, once the vault has locks.
 
 **Write these tests first:**
 

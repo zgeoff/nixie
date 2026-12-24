@@ -32,28 +32,26 @@ export async function startPasskeyHost(origin = 'https://nixie.example') {
 
   const create = (address: string): DevicesService =>
     createDevices({
-      onPasskeyAdded: [
-        async (wired: WiredTx, added: PasskeyAddition) => {
+      passkeyHooks: {
+        onAdded: async (wired: WiredTx, added: PasskeyAddition) => {
           const isLive = await device.isPasskeyLive(wired, added.passkeyID);
 
           heard.push({ kind: 'added', ...added, isLive });
 
           invariant(failing.on !== 'added', 'the lock of the shed is stuck');
         },
-      ],
-      onPasskeyEnd: [
-        async (wired: WiredTx, passkeyID: string) => {
+        onEnd: async (wired: WiredTx, passkeyID: string) => {
           const isLive = await device.isPasskeyLive(wired, passkeyID);
 
           heard.push({ kind: 'ended', passkeyID, isLive });
 
           invariant(failing.on !== 'ended', 'the lock of the shed is stuck');
         },
-      ],
-      readPasskeyNeeds: (_wired, passkeyID) => {
-        askedNeeds.push(passkeyID);
+        readNeeds: (_wired, passkeyID) => {
+          askedNeeds.push(passkeyID);
 
-        return Promise.resolve(needs.get(passkeyID) ?? []);
+          return Promise.resolve(needs.get(passkeyID) ?? []);
+        },
       },
       onLockByHand: [
         (_wired: WiredTx, sessionID: string) => {
@@ -182,6 +180,8 @@ export async function startPasskeyHost(origin = 'https://nixie.example') {
     },
     readIsPasskeyLive: (passkeyID: string) =>
       testHost.host.readPorts((wired) => device.isPasskeyLive(wired, passkeyID)),
+    readHasPasskeyEnded: (passkeyID: string) =>
+      testHost.host.readPorts((wired) => device.hasPasskeyEnded(wired, passkeyID)),
 
     // The answers of the ports that other packages ask in a transaction of their own.
     readPorts: (sessionID: string) =>

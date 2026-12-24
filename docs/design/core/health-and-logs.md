@@ -102,7 +102,7 @@ type LogFields = Readonly<Record<string, string | number | boolean | null>>;
 
 // libs/logger
 const log = createLog({ write: writeStdout, clock, level: 'info' });
-scrubLog(log, vault.scrubText); // scrubs known secrets from every field
+scrubLog(log, secretsService.scrubText); // scrubs known secrets from every field
 toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no message
 ```
 
@@ -132,8 +132,8 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 
 - No field holds words from you, a model, a tool, a page or another machine. IDs, counts, times,
   statuses, names of operations and error classes are fine.
-- An adapter is made before the vault, so nothing scrubs its lines. It logs IDs, counts, statuses
-  and error classes alone. `scrubLog` covers everything made after.
+- An adapter is made before the secrets service, so nothing scrubs its lines. It logs IDs, counts,
+  statuses and error classes alone. `scrubLog` covers everything made after.
 - The story that writes the saved stores puts a word of its own at both ends of each such text, so a
   text cut short is found too. The check fails when that word is in a log line.
 - A start that refuses logs its reason with a sentence about it, because no other output tells you

@@ -74,9 +74,6 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
         const small = buildSmall(actors, options, listSmallSurfaces);
 
         const signedIn = createDevices({
-          onPasskeyAdded: [],
-          onPasskeyEnd: [],
-          readPasskeyNeeds: null,
           sessionKinds: [
             { name: 'app', actor: actors.owner, hasFeed: true },
             { name: 'screen', actor: actors.screen, staysWhileOpen: true },
@@ -85,7 +82,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
           transport: 'http',
         });
 
-        const vault = secrets.create({
+        const secretsService = secrets.create({
           alsoKnown: options.mountedSecrets,
           browsers: {
             isSessionOpen: signedIn.isSessionOpen,
@@ -102,15 +99,21 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
           capabilities: small.capabilities,
           health: small.health,
           signedIn,
-          vault,
+          secretsService,
           garden,
           plan: {
             ...small.plan,
             features: [...small.plan.features, garden.feature] as const,
-            services: [signedIn, vault, small.timing, small.threading, small.running] as const,
-            scrubText: vault.scrubText,
-            scrubPayload: vault.scrubPayload,
-            network: withSecrets(accounts.network, vault.unsealing),
+            services: [
+              signedIn,
+              secretsService,
+              small.timing,
+              small.threading,
+              small.running,
+            ] as const,
+            scrubText: secretsService.scrubText,
+            scrubPayload: secretsService.scrubPayload,
+            network: withSecrets(accounts.network, secretsService.unsealing),
             capabilities: {
               ...small.capabilities,
               rows: [...small.capabilities.rows, ...GARDEN_ROWS],
@@ -191,8 +194,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
         clock: parts.clock,
         sessionRecheckMs: 30_000,
         files: null,
-        locks: null,
-        finishSignIn: built.vault.finishSignIn,
+        finishSignIn: built.secretsService.finishSignIn,
         connections: [built.garden.live],
         framePages: [
           {

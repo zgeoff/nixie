@@ -136,8 +136,9 @@ takes your answer.
 
 - **Operations.** `wallet.pay`, `wallet.read`, `wallet.cancel` and `wallet.forget`. You alone have
   `wallet.mark-not-charged`.
-- **Locked cards.** A lock covers the number, the expiry and the code together, so one tap opens all
-  three, once, within 2 minutes. A pause or a restart drops the key, and the card asks again.
+- **Locked cards.** The vault keeps each card and locks it. The wallet gets it sealed, and locks
+  nothing. A lock covers the number, the expiry and the code together, so one tap opens all three,
+  once, within 2 minutes. A pause or a restart drops the key, and the card asks again.
 - **Stored.** `wallet.purchase` keeps amounts, merchant, card and status. `wallet.item` keeps the
   words, so a forget of the item leaves the amounts.
 - **Rates.** Pricing a payment reads only stored facts, so a worker keeps the day's rates while the
@@ -157,7 +158,7 @@ createRules({
   },
 });
 
-secrets.create({ opens: { 'wallet.pay': wallet.readRefsToOpen } /* … */ });
+createVault({ opens: { 'wallet.pay': wallet.readRefsToOpen } /* … */ });
 
 const rule = { ruling: 'allow', operations: ['wallet.pay'], price: { atMost: 30 } }; // price is optional
 ```
@@ -165,8 +166,8 @@ const rule = { ruling: 'allow', operations: ['wallet.pay'], price: { atMost: 30 
 ## The core designs it uses
 
 - [Sends](../core/sends.md): the desktop's lane, the time limit, the probe and `whenUnknown`.
-- [Locked secrets](../core/locked-secrets.md): the fill, its report, `expect`, the payment frames
-  and the tap that opens a card.
+- [Page fills](../core/page-fills.md): the fill, its report, `expect` and the payment frames.
+- [The vault's locks](vault-locks.md): the tap that opens a card.
 - [Secrets](../core/secrets.md): a stored card names no site, and the approved action names the
   shop.
 - [Outside access](../core/outside-access.md): `contacts`.

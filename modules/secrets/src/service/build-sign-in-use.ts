@@ -5,8 +5,7 @@ import { SECRETS_SERVICE, attachUse } from './attach-use.ts';
 import type { Attachable, AttachedHandle, SecretHandle } from './attach-use.ts';
 
 // The sign-ins that you make in your browser for a feature. It never sees a token.
-export type SignInHandle = Pick<AttachedHandle, 'begin'> &
-  Omit<SecretHandle, 'lock' | 'put' | 'sign' | 'unlock'>;
+export type SignInHandle = Pick<AttachedHandle, 'begin'> & Omit<SecretHandle, 'put' | 'sign'>;
 
 type Binding<S extends Scope> = Parameters<ServiceUse<string, S>[typeof useKey]['bind']>[0];
 

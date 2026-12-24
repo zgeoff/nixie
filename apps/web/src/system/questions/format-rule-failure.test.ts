@@ -23,7 +23,7 @@ test.each([
     'Approved, but nixie did not save the rule, because the passkey did not allow it.',
   ],
   [
-    { kind: 'lock-closed', why: 'no-key' },
+    { kind: 'lock-closed', sentence: 'The gate is rusted shut.' },
     'Approved, but nixie did not save the rule, because the passkey did not allow it.',
   ],
 ] as const)('it says why no tap saved the rule of an approval that ended %j', (end, sentence) => {

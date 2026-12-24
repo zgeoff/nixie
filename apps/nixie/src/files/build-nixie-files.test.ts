@@ -91,7 +91,6 @@ async function setupTest() {
     clock: systemClock,
     sessionRecheckMs: 30_000,
     files: nixie.files,
-    locks: null,
     finishSignIn: null,
     connections: [],
     framePages: [],

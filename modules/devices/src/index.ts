@@ -8,6 +8,7 @@ export type {
   DevicesOptions,
   DevicesService,
   FixedToken,
+  PasskeyHooks,
   SessionEnd,
   SessionKind,
   TapLevel,

@@ -1,5 +1,6 @@
 import { PressWait, describeCallError, runForValue, startWeb, useReveal } from '@heynixie/web';
 import type { WebModule } from '@heynixie/web';
+import { vaultModule } from '@heynixie/web/modules';
 import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute, useParams } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -7,6 +8,7 @@ import { useState } from 'react';
 
 // The web entry of a made-up distribution whose shelf shows one password at a time.
 const shelfModules: readonly WebModule[] = [
+  vaultModule,
   {
     name: 'shelf',
     routes: (root: AnyRoute) => [

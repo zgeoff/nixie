@@ -72,7 +72,7 @@ type ModelWait =
 interface AgentOptions<Profile> {
   // …existing fields
   model: AgentModel<Profile>; // models.buildAgentModel() gives it whole
-  vault: Pick<SecretsService, 'scrubText' | 'scanText'>; // the secrets service itself
+  scrubber: Pick<SecretsService, 'scrubText' | 'scanText'>; // the secrets service itself
   silentAfterMs?: number; // 15 minutes when left out. Any event of the stream starts it again
 }
 

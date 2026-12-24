@@ -17,6 +17,7 @@ export function buildSecretsMigration(type: string, names: SecretTableNames): Mi
         .addColumn('is_unsure', 'integer', (column) => column.notNull())
         .addColumn('is_ended', 'integer', (column) => column.notNull())
         .addColumn('renewed_at_ms', 'integer', (column) => column.notNull())
+        .addColumn('key_id', 'text')
         .execute();
 
       await db.schema

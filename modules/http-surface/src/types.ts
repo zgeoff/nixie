@@ -220,8 +220,8 @@ interface GivenKey {
   readonly passkeyID: string;
 }
 
-// What the transport needs of the secrets service for whatever is locked with a passkey.
-interface LocksPort {
+// What the transport needs of whoever holds what is locked with a passkey.
+export interface LocksPort {
   // null for an act that opens nothing locked.
   readonly readNeeds: (act: NamedAct) => Promise<(LockNeeds & { readonly for: KeyFor }) | null>;
 
@@ -470,8 +470,8 @@ export interface HTTPTransportOptions {
   readonly live: LiveFeeds;
   readonly signedIn: SessionPort;
 
-  // Or null for a nixie where nothing can be locked with a passkey.
-  readonly locks: LocksPort | null;
+  // Left out by a distribution where nothing is locked with a passkey.
+  readonly locks?: LocksPort;
   readonly readHeadSeq: () => Promise<number>;
 
   // The previews that hold as a client connects, such as the running turn, in the order it hears them.
