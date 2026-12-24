@@ -230,7 +230,8 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - An opened value is held for its tab alone and never joins the scrub's lasting list. The end of the
   attempt, a failure and a stop release it, once the tab has left the page or closed.
 - nixie can't tell whether a locked value is too short to scrub, so the list says that its length is
-  unknown. It gives no fingerprint either, because nixie could try each short value against one.
+  unknown. The list gives no fingerprint either, because nixie could try each short value against
+  the fingerprint.
 - A lock, an unlock, a new value, a removal, a replaced recovery copy and a removed passkey copy
   each forget what they replace, so each makes a backup due.
 
@@ -310,8 +311,8 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
   You see it on the card's statement.
 - **The action that first gave nixie a value keeps a keyed digest of its input,** also after you
   lock that value. Code inside nixie that holds the root key could match a short one, such as a
-  card's code, by trying each. A longer password is safe. Nothing that the store alone holds tells
-  it.
+  card's code, by trying each. A value that is hard to guess is harder to match. Nobody can work it
+  out from the store alone.
 - **An opened value stays in nixie's memory until its tab leaves the page or closes,** also after
   the attempt ends. The page holds the same value for as long.
 
