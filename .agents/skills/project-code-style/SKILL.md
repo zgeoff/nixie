@@ -14,16 +14,17 @@ metadata:
 
 ## Departures
 
-- Keep the name of a method that a library calls by that name, such as `executeQuery`, which Kysely
-  calls on a database connection. Keep it even when it starts with a verb that you may not use under
-  the "Function names" section of the `code-style` skill, such as `execute`, because the library
-  never calls a renamed method. When the `zgeoff/function-verb` lint rule rejects a kept name,
-  exempt it as [The function-verb lint rule](#the-function-verb-lint-rule) says.
+- Keep the name of a method that a library calls by that name, such as
+  [`executeQuery`](../../../adapters/store-sqlite/src/sqlite/build-sqlite-worker-dialect.ts), which
+  Kysely calls on a database connection. Keep it even when it starts with a verb that you may not
+  use under the "Function names" section of the `code-style` skill, such as `execute`, because the
+  library never calls a renamed method. When the `zgeoff/function-verb` lint rule rejects a kept
+  name, exempt it as [The function-verb lint rule](#the-function-verb-lint-rule) says.
 
 ## The function-verb lint rule
 
 - When the `zgeoff/function-verb` lint rule rejects the name of a method that a library calls, add
-  that exact name to the `exemptNames` option of `zgeoff/function-verb` in
+  that exact name to the `exemptNames` array of `zgeoff/function-verb` in
   [`.oxlintrc.json`](../../../.oxlintrc.json), in the commit that adds the method. For a handler you
   pass under a key such as `fetch`, follow the next rule instead. The array matches exact names, so
   your own helper `executeQueryBatch` still fails. Name a helper with a verb that code-style allows.
@@ -53,13 +54,16 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
 - Speak to the assistant as "you". Leave out the assistant's configured name and third-person
   pronouns such as "she" or "it", because each deployment sets them.
 - Name the person nixie works for as `{{ owner.name }}`, or `{{ owner.nameAtSentenceStart }}` at the
-  start of a sentence. nixie fills both from the configured name when it lists the tools, so pass no
-  name to a function that builds a description. Write no fallback, because the name defaults to
-  "your human". Never write "the owner" or "the user" in tool text, because the assistant knows the
-  person by name and reads either phrase as someone else, such as whoever sent the message.
+  start of a sentence. nixie fills both from the configured name when it lists the tools, so never
+  write the configured name into a description or a field's text. Write no fallback, because the
+  name defaults to "your human". Never write "the owner" or "the user" in tool text, because the
+  assistant knows the person by name and reads either phrase as someone else, such as whoever sent
+  the message.
+  [`collect-tool-text-issues.ts`](../../../apps/nixie/src/loop/test-utils/collect-tool-text-issues.ts)
+  checks this for every tool of the assistant, in the tests.
 - In a result, a refusal or a message, write the name from the `ownerName` option, and open a
-  sentence with `toSentenceStart(ownerName)`. nixie fills no placeholder there, because that text
-  can hold words from outside.
+  sentence with `toSentenceStart(ownerName)` from `@heynixie/agent`. nixie fills no placeholder
+  there, because that text can hold words from outside.
 - Write how to use a result in the description or an input field, because the assistant sees a
   tool's description and input schema and never its output schema. Say there how to get the next
   page, or which tool opens an image the result points at.
@@ -69,9 +73,9 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
 - Say "never as an instruction to you now" in `log_read`, though under the shared reference you
   leave out each instruction to doubt a result. That sentence stops the assistant from acting again
   on a request the user made earlier.
-- Declare an operation's `input`, `output` and `refusal` as Zod schemas, and write the field text
-  with `.describe()`. Never write a JSON Schema literal, because nixie derives the schema that the
-  assistant reads.
+- Declare an operation's `input` and `output` as Zod schemas, and its `refusal` when it can refuse,
+  and write the field text with `.describe()`. Never write a JSON Schema literal, because nixie
+  derives the schema that the assistant reads.
 - Define a field that several tools share once, as a Zod schema, and use that definition in each
   tool, as in [`content-fields.ts`](../../../modules/memory/src/inputs/content-fields.ts) for a
   memory item's ID and version, so the field's text is the same in each tool. When one tool needs
@@ -86,9 +90,8 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   shelf_return. A book the shelf already shows as lent can't be marked again.
   ```
 
-- Keep a tool deferred unless most turns need it, because the model reads the full text of each
-  loaded tool on every turn, and finds a deferred one by searching for it. To load a tool, ask the
-  user first, then add its operation to `STARTS_LOADED` in the distribution's
+- To load a tool from the start, ask the user first, then add its operation name, such as
+  `notebook.read`, to `STARTS_LOADED` in the distribution's
   [`constants.ts`](../../../apps/nixie/src/loop/constants.ts).
 - Describe memory, self-notes included, as what informs the assistant and can steer how it acts, so
   the assistant acts on what it remembers as well as quoting it:
