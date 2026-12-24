@@ -124,7 +124,12 @@ No rule or grant names the working line, because nobody calls it.
 - The forget sits below the result, in the part of the page that shows an action's contents. The
   conversation opens a tool with the same part, so it gets the forget as well. An approval card
   shows the input alone, and offers no forget.
-- The confirmation is the web client's own, and asks each module what goes along.
+- The confirmation is the web client's own, and asks each module what goes along. For a call that
+  the assistant made, it also says "What nixie wrote to make this call stays in its own record of
+  the conversation." For a code run it says "The program stays, and so does the caption of each file
+  it sent." in its place. The line comes before the general one about other text that repeats the
+  words. The confirmation looks up the action itself, so a tool in the conversation shows the same
+  line.
 - A link to `/activity?action=<actionID>` opens the page with that one row, already open, above a
   link to the whole list. When the action is unknown, the page says so. An answered card links
   there.
