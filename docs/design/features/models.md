@@ -125,8 +125,8 @@ The importer reads v1's config file, and makes each choice as you would. It brin
   model that asks first, because no task could use it.
 - A model that the shipped list lacks comes across before the choices that name it, as one that you
   typed in, with v1's window, prices, pictures and effort. A listed one takes the list's facts. When
-  two of v1's profiles set different prices for one model, no price comes across, and the report
-  says so.
+  two of v1's profiles don't share one price for a model, no price comes across, and the report says
+  so.
 - When a role's window in v1 is smaller than the model's, the importer puts the role's window in
   `contextWindows`. A window below 50,000 doesn't come across, and the report says so.
 
