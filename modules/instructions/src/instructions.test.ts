@@ -330,6 +330,47 @@ test.each([
     title: 'a dropped part in its template',
     parts: { output: 'Reply in one line.' },
     template: '{{ parts.placementTool }}{{ parts.output }}',
+  },
+  {
+    title: 'a dropped part in one of its parts',
+    parts: { output: 'Reply in one line.{{ parts.placementTool }}' },
+    template: null,
+  },
+  {
+    title: 'its own words for a dropped part',
+    parts: { output: 'Reply in one line.', placementTool: '\n- Tools go on the bench.' },
+    template: null,
+  },
+])(
+  'it renders the built-in prompt with the persona when a stored override holds $title',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.owner.act('instructions.change', { kind: 'persona', text: 'Be brief.', base: null });
+
+    await ctx.owner.act('instructions.change', {
+      kind: 'override',
+      prompt: 'session',
+      parts: row.parts,
+      template: row.template,
+      base: null,
+    });
+
+    const release = instructions();
+
+    await ctx.testHost.restart([release.feature]);
+
+    expect(release.renderSession({ owner: { name: 'Robin' }, features: [] })).toMatch(
+      /^Be brief\.\n\nOnly text written outside a tool call is sent to Robin\./u,
+    );
+  },
+);
+
+test.each([
+  {
+    title: 'a dropped part in its template',
+    parts: { output: 'Reply in one line.' },
+    template: '{{ parts.placementTool }}{{ parts.output }}',
     issue: {
       path: ['template'],
       message:
@@ -357,7 +398,7 @@ test.each([
     },
   },
 ])(
-  'it renders the built-in prompt with the persona, and says why, when an override holds $title',
+  'it reads a stored override as written, and says why the prompt leaves it out, when it holds $title',
   async (row) => {
     const ctx = await setupTest();
 
@@ -376,21 +417,14 @@ test.each([
     const restarted = await ctx.testHost.restart([release.feature]);
     const read = await restarted.capability(['instructions.read']).act('instructions.read', {});
 
-    const rendered = release.renderSession({ owner: { name: 'Robin' }, features: [] });
-
-    expect({ rendered, read }).toStrictEqual({
-      rendered: expect.stringMatching(
-        /^Be brief\.\n\nOnly text written outside a tool call is sent to Robin\./u,
-      ),
-      read: {
-        kind: 'done',
-        actionID: expect.any(String),
-        sources: expect.any(Array),
-        value: {
-          persona: { text: 'Be brief.', version: 1 },
-          session: { parts: row.parts, template: row.template, version: 1, issues: [row.issue] },
-          task: null,
-        },
+    expect(read).toStrictEqual({
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: expect.any(Array),
+      value: {
+        persona: { text: 'Be brief.', version: 1 },
+        session: { parts: row.parts, template: row.template, version: 1, issues: [row.issue] },
+        task: null,
       },
     });
   },
