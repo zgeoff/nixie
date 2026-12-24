@@ -178,9 +178,10 @@ const push = kit.operation({
 });
 ```
 
-`postWebPush` encrypts the payload with the `encrypt` function of the `web-push` package, which v1
-uses too. It builds the signed token itself, because the package wants the private key and secrets
-never gives one out.
+`postWebPush` encrypts the payload with `node:crypto`, as RFC 8291 says, with a new key pair and a
+new salt for each push. A test holds it to the RFC's own example. v1 uses the `web-push` package,
+which also wants the private key to sign the token with, and secrets never gives one out. nixie
+would take one function from it, so v2 doesn't add the package. It builds the signed token itself.
 
 | The push service answers  | The attempt                                                                                                          |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
