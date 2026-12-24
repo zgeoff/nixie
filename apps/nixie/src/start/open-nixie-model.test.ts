@@ -632,3 +632,40 @@ test('it removes the copy that quotes a reply once the reply is forgotten', asyn
     expect({ kept, left: ctx.copies.size }).toStrictEqual({ kept: 1, left: 0 });
   });
 });
+
+test('it removes the copy that quotes the persona once the persona is forgotten', async () => {
+  const ctx = await setupTest(['Sow the peas in March.']);
+
+  const changed = await ctx.you.act('instructions.change', {
+    kind: 'persona',
+    text: 'You know that the gate code is 4417.',
+    base: null,
+  });
+
+  const persona = 'sources' in changed ? changed.sources?.[0] : undefined;
+
+  invariant(persona?.type === 'instructions.prompt', 'the persona was not kept');
+
+  await ctx.you.act('models.keep-copies', { forHours: 'always' });
+  await ctx.post('When should I sow the peas?');
+  await ctx.waitForTexts(2);
+
+  const [requestID = ''] = ctx.copies.keys();
+
+  const before = await ctx.downloadCopy(requestID);
+  const forgotten = await ctx.you.act('kernel.forget', { subject: persona });
+
+  await waitFor(
+    async () => {
+      const after = await ctx.downloadCopy(requestID);
+
+      expect({
+        forgotten: forgotten.kind,
+        quotedBefore: before?.includes('4417'),
+        quotesAfter: after?.includes('4417') ?? false,
+        held: ctx.copies.size,
+      }).toStrictEqual({ forgotten: 'done', quotedBefore: true, quotesAfter: false, held: 0 });
+    },
+    { timeoutMs: 1500 },
+  );
+});
