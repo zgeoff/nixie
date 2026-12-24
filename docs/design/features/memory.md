@@ -327,6 +327,8 @@ One context source reads `memory.context` for the thread, and its blocks come in
 3. **At any turn with text:** up to 3 facts whose triggers match it.
 4. **After a step that changed something:** up to 3 related facts.
 
+- **A fact is one line** in what the assistant reads, with a slash for each line break in its text.
+  Its text then can't pass for another fact or for a heading.
 - **The index** groups unpinned active facts by subject, then topic, newest first. A topic with more
   than 25 facts opens folded. To fit `index.tokens`, fold the biggest open sub-topic, then the
   biggest topic, and then drop the smallest topics into a last line, "and 6 more topics with 11
@@ -387,7 +389,9 @@ payload: { text, gist, topic, triggers, subject, untilMs, sources }, // sealed, 
 clear: {
   memory: {
     subject, untilMs, byOwner, lapse,
-    provenance, // 'owner' when you wrote it, or when every source is a message of yours
+    // 'owner' when you wrote it, or when every source is a message of yours. An edit that keeps the
+    // text keeps the answer, unless it adds a source that is not a message of yours
+    provenance,
     threadID, model, // NEW
     wordsVersion, // NEW. The last version that changed the text or the end time
   },
