@@ -1,6 +1,6 @@
 import type { ReadTransaction, SubjectRef, WriteTransaction } from '../core-tier/types.ts';
 import { wiredKey } from '../feature-kit/wired-key.ts';
-import type { WiredRead, WiredTx } from '../types.ts';
+import type { ActionID, WiredRead, WiredTx } from '../types.ts';
 
 // Who holds a wired transaction and when, and, inside an action, the lists its reads and writes go
 // to, so a port the caller wires through acts as the caller.
@@ -14,6 +14,9 @@ export interface WiredFacts {
   // recordsUse, which the action may leave although its impact says that it changes nothing. null
   // outside an action.
   readonly recorded: Set<string> | null;
+
+  // The action that is still to give its result, which a port may not forget; null outside one.
+  readonly actionID: ActionID | null;
 }
 
 export interface WiredRegistry {
