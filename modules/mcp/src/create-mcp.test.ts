@@ -249,6 +249,7 @@ test.each([
         {
           path: ['url'],
           message: 'leave the key out of the address, because nixie keeps the address in its log',
+          isOwnMessage: true,
           code: 'custom',
         },
       ],
@@ -275,6 +276,7 @@ test('it refuses a key in the name of the server, and keeps no record of the try
         {
           path: ['server'],
           message: 'leave the key out of the name, because nixie keeps the name in its log',
+          isOwnMessage: true,
           code: 'custom',
         },
       ],
