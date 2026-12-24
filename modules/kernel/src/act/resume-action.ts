@@ -1,18 +1,19 @@
 import { pick } from '@zgeoff/std';
-import type { JsonValue, SubjectRef } from '../core-tier/types.ts';
+import type { JsonValue } from '../core-tier/types.ts';
 import { readHolds } from '../holds/read-holds.ts';
 import type {
-  Claim,
   InstalledOperation,
   KernelWriteTx,
   ResumeRequest,
   ResumeResult,
 } from '../kernel-parts.ts';
-import type { ActionID, Ruling } from '../types.ts';
+import type { Claim } from '../questions/types.ts';
+import type { ActionID, PolicyFacts, Ruling } from '../types.ts';
+import { addEdits } from './add-edits.ts';
 import { applyAction } from './apply-action.ts';
 import { buildInputDigest } from './build-input-digest.ts';
-import { buildStoredInput } from './build-stored-input.ts';
-import { ACTION_EDITED, FORGOTTEN_REASON } from './constants.ts';
+import { buildPolicyFacts } from './build-policy-facts.ts';
+import { FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
 import { judgeAction } from './judge-action.ts';
 import type { Judgement } from './judge-action.ts';
@@ -20,16 +21,20 @@ import { parseActInput } from './parse-act-input.ts';
 import type { ActInput } from './parse-act-input.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
+import { readKeptEdits } from './read-kept-edits.ts';
 import { runPrepare } from './run-prepare.ts';
 import type { Prepared } from './run-prepare.ts';
 import type { ActDeps, CardContacts, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
+import { writeAnsweredAsk } from './write-answered-ask.ts';
+import { writeEditedInput } from './write-edited-input.ts';
 import { ActionStoppedError } from './write-new-action.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeSettled } from './write-settled.ts';
+import { writeTurnedPrivate } from './write-turned-private.ts';
 
-// Runs an answered action: a rejection settles it unrun; an approval is judged, claimed, prepared
-// outside the writer, then judged again and applied. The claim comes before a prepare, so nothing
+// Runs an approved action: the approval is judged, claimed, prepared outside the writer, then judged
+// again and applied. The claim comes before a prepare, so nothing
 // prepares one approval twice, and with the commit for an operation with no prepare.
 export async function resumeAction(deps: ActDeps, request: ResumeRequest): Promise<ResumeResult> {
   const view = await deps.context.read((ktx) => readActionView(deps, ktx, request.actionID));
@@ -46,135 +51,162 @@ export async function resumeAction(deps: ActDeps, request: ResumeRequest): Promi
     return { kind: 'invalid', issues: input.issues };
   }
 
-  if (request.answer.choice === 'reject') {
-    return writeResume(deps, request, { isClaimed: false, uses: [] }, (ktx) =>
-      writeSettled(
-        ktx,
-        request.actionID,
-        { kind: 'rejected', actionID: request.actionID, byActorID: request.answerer.actor.id },
-        [],
-      ),
-    );
-  }
-
-  const run = deps.context.grants.startRun(view.cause);
+  const run = deps.context.grants.startRun([
+    ...view.cause,
+    { type: 'kernel.action', id: request.actionID },
+  ]);
 
   try {
-    return await runApproval(deps, request, { view, installed, input, run });
+    const result = await runApproval(deps, request, { view, installed, input, run });
+
+    if (result.kind === 'closed' || result.kind === 'held' || result.kind === 'not-run') {
+      return result;
+    }
+
+    // Read back, because a forget may have erased them while the action ran.
+    const edits = await deps.context.read((ktx) => readKeptEdits(deps, ktx, request.actionID));
+
+    return addEdits(result, edits, {
+      mayBePrivate: installed.operation.isPrivate !== undefined,
+      scrubText: deps.context.scrubText,
+    });
   } finally {
     deps.context.grants.endRun(run);
   }
 }
 
-interface ClaimPlan {
-  // The answer claimed its question before prepare, so the claim is not taken again, and a stop from
-  // here on finds prepare begun.
-  readonly isClaimed: boolean;
+interface Approval {
+  readonly view: NonNullable<Awaited<ReturnType<typeof readActionView>>>;
+  readonly installed: InstalledOperation;
+  readonly input: Extract<ActInput, { kind: 'parsed' }>;
 
-  // What the action uses as it was approved, so a hold on one of them keeps the approval.
-  readonly uses: readonly SubjectRef[];
+  // A forget of the action, or of a subject its cause holds, cuts off the approved work once.
+  readonly run: CauseRun;
 }
 
-async function writeResume(
+interface ApprovedInput {
+  readonly installed: InstalledOperation;
+  readonly plain: JsonValue;
+  readonly inputDigest: string;
+
+  // What the rules judged before the claim.
+  readonly facts: PolicyFacts;
+}
+
+async function runApproval(
   deps: ActDeps,
   request: ResumeRequest,
-  plan: ClaimPlan,
-  work: (ktx: KernelWriteTx, marks: WaitMarks) => Promise<ResumeResult>,
+  approval: Approval,
 ): Promise<ResumeResult> {
-  try {
-    return await withWriteSkippingWait(deps, async (ktx, marks) => {
-      const claim: Claim = plan.isClaimed
-        ? { kind: 'claimed' }
-        : await writeClaim(deps, ktx, request, plan.uses);
+  const view = approval.view;
+  const installed = approval.installed;
+  const input = approval.input;
+  const inputDigest = buildInputDigest(installed.name, input.plain, deps.env.fingerprint);
 
-      if (claim.kind !== 'claimed') {
-        return readUnclaimed(deps, ktx, request, claim);
-      }
+  const judged = await deps.context.read((ktx) =>
+    judgeAction(deps, ktx, deps.env.wired.wireRead(ktx.tx), {
+      installed,
+      asker: view,
+      presence: request.answerer.presence,
+      value: input.value,
+      inputDigest,
+      check: request.check,
+      signal: deps.context.signal,
+      marks: null,
+    }),
+  );
 
-      const result = await work(ktx, marks);
+  if (judged.kind === 'stopped') {
+    return { kind: 'not-run', result: { kind: 'stopped', hasBegun: false } };
+  }
 
-      // An approved send tells the thread once, when its answer comes.
-      if (result.kind !== 'sending') {
-        await deps.parts().notices.notifyLate(ktx, request.actionID);
-      }
+  if (judged.kind === 'failed') {
+    return {
+      kind: 'not-run',
+      result: { kind: 'failed', actionID: request.actionID, reason: judged.reason },
+    };
+  }
 
-      return result;
+  if (judged.ruling.kind === 'deny') {
+    return writeRefusedAnswer(deps, request, {
+      phase: 'before-prepare',
+      ruling: judged.ruling,
+      cardContacts: judged.cardContacts,
     });
-  } catch (error) {
-    if (error instanceof ActionStoppedError) {
-      return { kind: 'not-run', result: { kind: 'stopped', hasBegun: plan.isClaimed } };
-    }
-
-    if (error instanceof LiftableDenyError) {
-      return writeRefusedAnswer(deps, request, {
-        phase: 'commit',
-        ruling: error.ruling,
-        cardContacts: error.cardContacts,
-      });
-    }
-
-    throw error;
   }
-}
 
-// An approval of held work claims nothing, so its question stays open and nothing of it begins.
-async function writeClaim(
-  deps: ActDeps,
-  ktx: KernelWriteTx,
-  request: ResumeRequest,
-  uses: readonly SubjectRef[],
-): Promise<Claim> {
-  if (request.answer.choice === 'approve') {
-    const view = await readActionView(deps, ktx, request.actionID);
-    const by = await readHolds(ktx, [...(view?.cause ?? []), ...uses]);
+  const approved: ApprovedInput = {
+    installed,
+    plain: input.plain,
+    inputDigest,
+    facts: buildPolicyFacts({
+      installed,
+      asker: view,
+      value: input.value,
+      inputDigest,
+      impact: judged.impact,
+      answers: null,
+      atMs: judged.atMs,
+    }),
+  };
 
-    if (by.length > 0) {
-      return { kind: 'held', by };
+  const isClaimed = installed.operation.prepare !== undefined;
+
+  if (isClaimed) {
+    const unclaimed = await writeEarlyClaim(deps, { request, approved });
+
+    if (unclaimed !== null) {
+      return unclaimed;
     }
   }
 
-  return deps.parts().questions.claim(ktx, {
-    questionID: request.answer.questionID,
-    answerer: request.answerer,
-    answer: request.answer,
-    input: request.input,
-    heldAtMs: request.heldAtMs,
+  const prepared = await runPrepare(deps, {
+    installed,
+    asker: view,
+    value: input.value,
+    signal: AbortSignal.any([deps.context.signal, approval.run.signal]),
+    isClaimed,
   });
-}
 
-async function readUnclaimed(
-  deps: ActDeps,
-  ktx: KernelWriteTx,
-  request: ResumeRequest,
-  claim: Exclude<Claim, { kind: 'claimed' }>,
-): Promise<ResumeResult> {
-  if (claim.kind === 'held') {
-    return claim;
+  if (prepared.kind === 'stopped' && !deps.context.signal.aborted) {
+    return writeResume(deps, request, { isClaimed: true, approved }, (ktx) =>
+      writeSettled(
+        ktx,
+        request.actionID,
+        { kind: 'failed', actionID: request.actionID, reason: FORGOTTEN_REASON },
+        [],
+      ),
+    );
   }
 
-  if (claim.kind === 'stale') {
-    return { kind: 'closed', result: { kind: 'stale', current: claim.current } };
+  if (prepared.kind === 'stopped') {
+    return { kind: 'not-run', result: prepared };
   }
 
-  const result = await readActionResult(deps, ktx, request.actionID);
-
-  return { kind: 'closed', result: { kind: 'closed', state: claim.state, result } };
-}
-
-// Thrown inside the commit transaction to roll the claim back, so the question stays open for an
-// answer with better evidence.
-class LiftableDenyError extends Error {
-  readonly ruling: Deny;
-
-  readonly cardContacts: CardContacts;
-
-  constructor(ruling: Deny, cardContacts: CardContacts) {
-    super('the policy refused the answer at its commit, and better evidence may lift that');
-
-    this.name = 'LiftableDenyError';
-    this.ruling = ruling;
-    this.cardContacts = cardContacts;
+  if (prepared.kind === 'failed') {
+    return writeResume(deps, request, { isClaimed: true, approved }, (ktx) =>
+      writeSettled(
+        ktx,
+        request.actionID,
+        { kind: 'failed', actionID: request.actionID, reason: prepared.reason },
+        prepared.reads,
+      ),
+    );
   }
+
+  return writeResume(deps, request, { isClaimed, approved }, (ktx, marks) =>
+    writeApproved(deps, ktx, marks, {
+      request,
+      installed,
+      view,
+      value: input.value,
+      inputDigest,
+      prepared,
+      before: judged,
+      isClaimed,
+      run: approval.run,
+    }),
+  );
 }
 
 type Deny = Extract<Ruling, { kind: 'deny' }>;
@@ -229,133 +261,163 @@ async function readRulingCount(ktx: KernelWriteTx, actionID: ActionID): Promise<
   return row.count;
 }
 
-interface Approval {
-  readonly view: NonNullable<Awaited<ReturnType<typeof readActionView>>>;
-  readonly installed: InstalledOperation;
-  readonly input: Extract<ActInput, { kind: 'parsed' }>;
-
-  // A forget of a subject its cause holds cuts off the approved work once.
-  readonly run: CauseRun;
-}
-
-async function runApproval(
-  deps: ActDeps,
-  request: ResumeRequest,
-  approval: Approval,
-): Promise<ResumeResult> {
-  const view = approval.view;
-  const installed = approval.installed;
-  const input = approval.input;
-  const inputDigest = buildInputDigest(installed.name, input.plain, deps.env.fingerprint);
-
-  const judged = await deps.context.read((ktx) =>
-    judgeAction(deps, ktx, deps.env.wired.wireRead(ktx.tx), {
-      installed,
-      asker: view,
-      presence: request.answerer.presence,
-      value: input.value,
-      inputDigest,
-      check: request.check,
-      signal: deps.context.signal,
-      marks: null,
-    }),
-  );
-
-  if (judged.kind === 'stopped') {
-    return { kind: 'not-run', result: { kind: 'stopped', hasBegun: false } };
-  }
-
-  if (judged.kind === 'failed') {
-    return {
-      kind: 'not-run',
-      result: { kind: 'failed', actionID: request.actionID, reason: judged.reason },
-    };
-  }
-
-  if (judged.ruling.kind === 'deny') {
-    return writeRefusedAnswer(deps, request, {
-      phase: 'before-prepare',
-      ruling: judged.ruling,
-      cardContacts: judged.cardContacts,
-    });
-  }
-
-  const uses = judged.impact.uses ?? [];
-  const isClaimed = installed.operation.prepare !== undefined;
-
-  if (isClaimed) {
-    const unclaimed = await writeEarlyClaim(deps, request, uses);
-
-    if (unclaimed !== null) {
-      return unclaimed;
-    }
-  }
-
-  const prepared = await runPrepare(deps, {
-    installed,
-    asker: view,
-    value: input.value,
-    signal: AbortSignal.any([deps.context.signal, approval.run.signal]),
-    isClaimed,
-  });
-
-  if (prepared.kind === 'stopped' && !deps.context.signal.aborted) {
-    return writeResume(deps, request, { isClaimed: true, uses }, (ktx) =>
-      writeSettled(
-        ktx,
-        request.actionID,
-        { kind: 'failed', actionID: request.actionID, reason: FORGOTTEN_REASON },
-        [],
-      ),
-    );
-  }
-
-  if (prepared.kind === 'stopped') {
-    return { kind: 'not-run', result: prepared };
-  }
-
-  if (prepared.kind === 'failed') {
-    return writeResume(deps, request, { isClaimed: true, uses }, (ktx) =>
-      writeSettled(
-        ktx,
-        request.actionID,
-        { kind: 'failed', actionID: request.actionID, reason: prepared.reason },
-        prepared.reads,
-      ),
-    );
-  }
-
-  return writeResume(deps, request, { isClaimed, uses }, (ktx, marks) =>
-    writeApproved(deps, ktx, marks, {
-      request,
-      installed,
-      view,
-      value: input.value,
-      plain: input.plain,
-      inputDigest,
-      prepared,
-      before: judged,
-      isClaimed,
-      run: approval.run,
-    }),
-  );
+interface ApprovalClaim {
+  readonly request: ResumeRequest;
+  readonly approved: ApprovedInput;
 }
 
 // A stop before the claim leaves the question open, since nothing of the action began.
-function writeEarlyClaim(
-  deps: ActDeps,
-  request: ResumeRequest,
-  uses: readonly SubjectRef[],
-): Promise<ResumeResult | null> {
-  return deps.context.write(async (ktx): Promise<ResumeResult | null> => {
+function writeEarlyClaim(deps: ActDeps, claim: ApprovalClaim): Promise<ResumeResult | null> {
+  return withWriteSkippingWait(deps, async (ktx, marks): Promise<ResumeResult | null> => {
     if (deps.context.signal.aborted) {
       return { kind: 'not-run', result: { kind: 'stopped', hasBegun: false } };
     }
 
-    const claim = await writeClaim(deps, ktx, request, uses);
+    const claimed = await writeClaim(deps, ktx, marks, claim);
 
-    return claim.kind === 'claimed' ? null : readUnclaimed(deps, ktx, request, claim);
+    return claimed.kind === 'claimed' ? null : readUnclaimed(deps, ktx, claim.request, claimed);
   });
+}
+
+// An approval of held work claims nothing, so its question stays open and nothing of it begins. What
+// the user changed commits with the claim, so an action that then fails still shows it.
+async function writeClaim(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  marks: WaitMarks,
+  claim: ApprovalClaim,
+): Promise<Claim> {
+  const request = claim.request;
+  const approved = claim.approved;
+
+  // What the action uses as it was approved, so a hold on one of them keeps the approval.
+  const by = await readHolds(ktx, [...approved.facts.cause, ...(approved.facts.impact.uses ?? [])]);
+
+  if (by.length > 0) {
+    return { kind: 'held', by };
+  }
+
+  const claimed = await deps.parts().questions.claim(ktx, {
+    questionID: request.answer.questionID,
+    answerer: request.answerer,
+    answer: request.answer,
+    input: request.input,
+    heldAtMs: request.heldAtMs,
+  });
+
+  if (claimed.kind !== 'claimed') {
+    return claimed;
+  }
+
+  await writeTurnedPrivate(ktx, {
+    actionID: request.actionID,
+    installed: approved.installed,
+    card: claimed.card,
+    uses: approved.facts.impact.uses ?? [],
+  });
+
+  const isEdited = await writeEditedInput(deps, ktx, {
+    actionID: request.actionID,
+    installed: approved.installed,
+    plain: approved.plain,
+    inputDigest: approved.inputDigest,
+    edits: request.edits,
+    reads: claimed.reads,
+  });
+
+  await writeAnsweredAsk(deps, ktx, marks, {
+    row: claimed.row,
+    answerer: request.answerer,
+    heldAtMs: request.heldAtMs,
+    given: { choice: 'approve', asked: isEdited ? null : approved.facts },
+  });
+
+  return claimed;
+}
+
+async function readUnclaimed(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  request: ResumeRequest,
+  claim: Exclude<Claim, { kind: 'claimed' }>,
+): Promise<ResumeResult> {
+  if (claim.kind === 'held') {
+    return claim;
+  }
+
+  if (claim.kind === 'stale') {
+    return { kind: 'closed', result: { kind: 'stale', current: claim.current } };
+  }
+
+  const result = await readActionResult(deps, ktx, request.actionID);
+
+  return { kind: 'closed', result: { kind: 'closed', state: claim.state, result } };
+}
+
+interface ClaimPlan {
+  // The answer claimed its question before prepare, so the claim is not taken again, and a stop from
+  // here on finds prepare begun.
+  readonly isClaimed: boolean;
+
+  readonly approved: ApprovedInput;
+}
+
+async function writeResume(
+  deps: ActDeps,
+  request: ResumeRequest,
+  plan: ClaimPlan,
+  work: (ktx: KernelWriteTx, marks: WaitMarks) => Promise<ResumeResult>,
+): Promise<ResumeResult> {
+  try {
+    return await withWriteSkippingWait(deps, async (ktx, marks) => {
+      const claim = plan.isClaimed
+        ? null
+        : await writeClaim(deps, ktx, marks, { request, approved: plan.approved });
+
+      if (claim !== null && claim.kind !== 'claimed') {
+        return readUnclaimed(deps, ktx, request, claim);
+      }
+
+      const result = await work(ktx, marks);
+
+      // An approved send tells the thread once, when its answer comes.
+      if (result.kind !== 'sending') {
+        await deps.parts().notices.notifyLate(ktx, request.actionID);
+      }
+
+      return result;
+    });
+  } catch (error) {
+    if (error instanceof ActionStoppedError) {
+      return { kind: 'not-run', result: { kind: 'stopped', hasBegun: plan.isClaimed } };
+    }
+
+    if (error instanceof LiftableDenyError) {
+      return writeRefusedAnswer(deps, request, {
+        phase: 'commit',
+        ruling: error.ruling,
+        cardContacts: error.cardContacts,
+      });
+    }
+
+    throw error;
+  }
+}
+
+// Thrown inside the commit transaction to roll the claim back, so the question stays open for an
+// answer with better evidence.
+class LiftableDenyError extends Error {
+  readonly ruling: Deny;
+
+  readonly cardContacts: CardContacts;
+
+  constructor(ruling: Deny, cardContacts: CardContacts) {
+    super('the policy refused the answer at its commit, and better evidence may lift that');
+
+    this.name = 'LiftableDenyError';
+    this.ruling = ruling;
+    this.cardContacts = cardContacts;
+  }
 }
 
 interface Approved {
@@ -363,7 +425,6 @@ interface Approved {
   readonly installed: InstalledOperation;
   readonly view: NonNullable<Awaited<ReturnType<typeof readActionView>>>;
   readonly value: unknown;
-  readonly plain: JsonValue;
   readonly inputDigest: string;
   readonly prepared: Extract<Prepared, { kind: 'prepared' }>;
   readonly before: Extract<Judgement, { kind: 'ruled' }>;
@@ -451,8 +512,6 @@ async function writeApproved(
     );
   }
 
-  await writeEditedInput(deps, ktx, approved);
-
   return applyAction(deps, ktx, {
     actionID: request.actionID,
     installed: approved.installed,
@@ -460,6 +519,7 @@ async function writeApproved(
     askedAtMs: view.askedAtMs,
     startedSeq: view.startedSeq,
     approvedBy: request.answerer.cause,
+    edits: request.edits,
     value: approved.value,
     impact: judged.impact,
     cardContacts: judged.cardContacts,
@@ -468,30 +528,5 @@ async function writeApproved(
     reads: approved.prepared.reads,
     marks,
     run: approved.run,
-  });
-}
-
-// Records the input an approval edited the action to, so each later check of the action, such as
-// its send's attempt check, judges what ran.
-async function writeEditedInput(
-  deps: ActDeps,
-  ktx: KernelWriteTx,
-  approved: Approved,
-): Promise<void> {
-  const row = await ktx.db
-    .selectFrom('kernel_actions')
-    .select('input_digest')
-    .where('action_id', '=', approved.request.actionID)
-    .executeTakeFirstOrThrow();
-
-  if (row.input_digest === approved.inputDigest) {
-    return;
-  }
-
-  await ktx.append({
-    kind: ACTION_EDITED,
-    subject: { type: 'kernel.action', id: approved.request.actionID },
-    clear: { inputDigest: approved.inputDigest },
-    payload: { input: buildStoredInput(deps, approved.installed, approved.plain) },
   });
 }

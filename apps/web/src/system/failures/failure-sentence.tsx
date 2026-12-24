@@ -37,6 +37,14 @@ export function FailureSentence(props: FailureSentenceProps): ReactNode {
     );
   }
 
+  if (entry.notRetried === true) {
+    return (
+      <p>
+        {entry.worker} failed at {since}: {entry.reason}. nixie does not try it again.
+      </p>
+    );
+  }
+
   return (
     <p>
       {entry.worker} keeps failing since {since}: {entry.reason}. nixie keeps trying.

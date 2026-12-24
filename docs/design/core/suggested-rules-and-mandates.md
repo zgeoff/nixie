@@ -3,7 +3,7 @@
 - **Decision records:** [0061](../../decisions/0061-a-jobs-yes-is-a-rule-change.md),
   [0063](../../decisions/0063-rules-are-a-feature.md)
 - **Read with:** [rules](rules.md), which owns what a rule matches, and
-  [cards and answers](cards-and-answers.md), which tells the rules each answer
+  [cards and answers](../../architecture/cards-and-answers.md), which tells the rules each answer
 
 A rule can come from you, from a card, or from nixie. After you approve the same thing three times,
 nixie suggests a rule for it. A mandate is a set of rules that the assistant proposes for one piece

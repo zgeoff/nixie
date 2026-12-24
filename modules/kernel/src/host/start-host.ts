@@ -295,6 +295,7 @@ async function runStart<
     scrubPayload: plan.scrubPayload,
     failures: start.failures,
     outbox: plan.outbox,
+    onAnswered: plan.onAnswered ?? null,
     readFileFacts: plan.readFileFacts ?? null,
     operations: conversion ? collectSendFree(refusal.operations) : refusal.operations,
     inputChecks: start.services.flatMap((service) =>

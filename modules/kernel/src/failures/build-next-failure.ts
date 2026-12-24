@@ -13,5 +13,6 @@ export function buildNextFailure(
     sinceMs: earlier?.sinceMs ?? nowMs,
     reason: failure.reason,
     ...(failure.send === undefined ? {} : { send: failure.send }),
+    ...(failure.notRetried === undefined ? {} : { notRetried: failure.notRetried }),
   };
 }

@@ -1,0 +1,87 @@
+import { expect, test } from 'bun:test';
+import type { WebModule } from '../modules/types.ts';
+import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
+import { readForgetPlan } from './read-forget-plan.ts';
+
+function setupTest() {
+  const bed = { type: 'garden.bed', id: 'bed-1' };
+
+  return {
+    bed,
+    plain: { operation: 'kernel.forget', input: { subject: bed } } as const,
+    buildModule: (name: string, sentence: string): WebModule => ({
+      name,
+      describeForget: () => Promise.resolve({ lines: [{ sentence, items: [] }] }),
+    }),
+  };
+}
+
+test("it asks every module, and gives each one's lines in turn", async () => {
+  const ctx = setupTest();
+
+  const plan = await readForgetPlan(
+    buildStubNixie({}).nixie,
+    [
+      ctx.buildModule('seeds', '1 packet stays.'),
+      { name: 'quiet' },
+      ctx.buildModule('tools', 'A rake stays.'),
+    ],
+    ctx.bed,
+  );
+
+  expect(plan).toStrictEqual({
+    lines: [
+      { sentence: '1 packet stays.', items: [] },
+      { sentence: 'A rake stays.', items: [] },
+    ],
+    unchecked: [],
+    call: ctx.plain,
+  });
+});
+
+test('it names a module that failed and one that never answered, and keeps what the others said', async () => {
+  const ctx = setupTest();
+  const timer = buildStubTimer();
+
+  const reading = readForgetPlan(
+    { ...buildStubNixie({}).nixie, startTimer: timer.startTimer },
+    [
+      ctx.buildModule('seeds', '1 packet stays.'),
+      { name: 'tools', describeForget: () => Promise.reject(new Error('the shed is locked')) },
+      { name: 'weather', describeForget: () => new Promise(() => {}) },
+    ],
+    ctx.bed,
+  );
+
+  timer.advance(5000);
+
+  const plan = await reading;
+
+  expect(plan).toStrictEqual({
+    lines: [{ sentence: '1 packet stays.', items: [] }],
+    unchecked: ['tools', 'weather'],
+    call: ctx.plain,
+  });
+});
+
+test('it takes the action from the module that owns the subject alone', async () => {
+  const ctx = setupTest();
+  const whole = { operation: 'code.forget', input: { run: 'run-1' } } as const;
+  const other = { operation: 'code.forget', input: { run: 'run-2' } } as const;
+
+  const plan = await readForgetPlan(
+    buildStubNixie({}).nixie,
+    [
+      { name: 'tools', describeForget: () => Promise.resolve({ lines: [], forget: other }) },
+      {
+        name: 'garden',
+        subjects: { types: ['garden.bed'], name: () => Promise.resolve(null) },
+        describeForget: () => Promise.resolve({ lines: [], forget: whole }),
+      },
+    ],
+    ctx.bed,
+  );
+
+  expect(plan.call).toStrictEqual(whole);
+});

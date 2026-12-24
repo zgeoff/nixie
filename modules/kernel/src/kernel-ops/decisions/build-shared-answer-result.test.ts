@@ -32,7 +32,14 @@ test('it keeps the value of a result that is not private', () => {
 test("it withholds a private value in a closed question's result", () => {
   const answer: AnswerResult = {
     kind: 'closed',
-    state: { kind: 'answered', byActorID: 'owner', choice: 'approve', atMs: 5, presence: null },
+    state: {
+      kind: 'answered',
+      byActorID: 'owner',
+      choice: 'approve',
+      atMs: 5,
+      presence: null,
+      answeredFrom: null,
+    },
     result: {
       kind: 'sent',
       actionID: toTagged<ActionID>('a-1'),

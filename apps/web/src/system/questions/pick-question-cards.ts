@@ -75,8 +75,8 @@ export function pickQuestionCards(
   });
 }
 
-// Whether nixie held this page's approval of a drawing that has changed since. The approval no
-// longer fits, so nixie never acts on it and asks again.
+// Whether nixie held this page's approval, and the approval no longer counts: the card reads
+// differently since, or nixie dropped the approval, which starts the time to answer again.
 function isApprovalOutdated(
   drawn: Question,
   entry: TrackedQuestion | undefined,
@@ -84,7 +84,8 @@ function isApprovalOutdated(
   return (
     entry?.answer.kind === 'answered' &&
     entry.answer.answer.kind === 'held' &&
-    pickVersion(entry.question) !== pickVersion(drawn)
+    (pickVersion(entry.question) !== pickVersion(drawn) ||
+      entry.question.askedAtMs !== drawn.askedAtMs)
   );
 }
 

@@ -1,5 +1,6 @@
-import type { SubjectRef } from '../core-tier/types.ts';
+import type { JsonObject, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
+import { buildShownDescription } from '../questions/decisions/build-shown-description.ts';
 import type { ActionID, Question } from '../types.ts';
 import { ACTION_DESCRIBED } from './constants.ts';
 
@@ -12,11 +13,15 @@ export interface DescribedAction {
   readonly description: Question['description'];
   readonly reads: readonly SubjectRef[];
   readonly isPrivate: boolean;
+
+  // The subjects the action used or wrote, kept beside private words, so nixie can tell the feature
+  // when the user opened the words about one of them.
+  readonly touched: readonly SubjectRef[];
 }
 
-// Keeps the sentence and the text lines an action was described with, so they outlive its operation.
-// An operation with secret input keeps no words, because they could quote the secret, and a
-// description that failed to draw keeps none.
+// Keeps the sentence and the text lines of a description, so they outlive the operation. A private
+// line keeps its label alone, because the action's own input holds its words. An operation with
+// secret input keeps nothing, because the words could quote the secret.
 export async function writeDescribed(ktx: KernelWriteTx, action: DescribedAction): Promise<void> {
   if ((action.installed.operation.secret?.input?.length ?? 0) > 0) {
     return;
@@ -26,7 +31,9 @@ export async function writeDescribed(ktx: KernelWriteTx, action: DescribedAction
     return;
   }
 
-  const shown = action.description.value;
+  const shown = buildShownDescription(action.description.value);
+  const hasPrivateLine = shown.fields.some((field) => field.isPrivate === true);
+  const isOpenable = action.isPrivate || hasPrivateLine;
 
   await ktx.append({
     kind: ACTION_DESCRIBED,
@@ -35,12 +42,22 @@ export async function writeDescribed(ktx: KernelWriteTx, action: DescribedAction
       { role: 'copies', target: { type: 'kernel.action', id: action.actionID } },
       ...action.reads.map((target) => ({ role: 'copies' as const, target })),
     ],
-    clear: { isPrivate: action.isPrivate },
+    clear: {
+      isPrivate: action.isPrivate,
+      ...(hasPrivateLine ? { hasPrivateLine } : {}),
+      ...(isOpenable && action.touched.length > 0
+        ? { touched: action.touched.map((subject) => ({ type: subject.type, id: subject.id })) }
+        : {}),
+    },
     payload: {
       sentence: shown.sentence,
-      fields: shown.fields.flatMap((field) =>
-        'value' in field ? [{ label: field.label, value: field.value }] : [],
-      ),
+      fields: shown.fields.flatMap((field): JsonObject[] => {
+        if (field.isPrivate === true) {
+          return [{ label: field.label, isPrivate: true }];
+        }
+
+        return 'value' in field ? [{ label: field.label, value: field.value }] : [];
+      }),
     },
   });
 }

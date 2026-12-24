@@ -37,6 +37,7 @@ import { resumeAction } from './resume-action.ts';
 import { runAct } from './run-act.ts';
 import { runCheck } from './run-check.ts';
 import type { ActDeps, ActRequest } from './types.ts';
+import { writeAnsweredAsk } from './write-answered-ask.ts';
 import { writeForget } from './write-forget.ts';
 import { ActionStoppedError } from './write-new-action.ts';
 import { writeRuled } from './write-ruled.ts';
@@ -204,6 +205,8 @@ export function createActions(deps: ActDeps): KernelActions {
     readAction: (ktx, actionID) => readActionView(deps, ktx, actionID),
     readActionFacts: (ktx, actionID) => readActionFacts(ktx, actionID),
     readIsInputErased: (ktx, actionID) => readIsInputErased(deps.context.log, ktx, actionID),
+    tellRejected: (ktx, marks, rejected) =>
+      writeAnsweredAsk(deps, ktx, marks, { ...rejected, given: { choice: 'reject' } }),
     featureWriteTx: (ktx, feature, touched) =>
       buildFeatureWriteTx(
         ktx.tx,

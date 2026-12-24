@@ -45,7 +45,7 @@ async function setupTest() {
 
   // The waits each step makes: a step named here waits once for the next turn of the event loop,
   // as one that fetched would, and a hung step never finishes.
-  const waits = { apply: 'none', impactAtCommit: false, policyAt: 'none' };
+  const waits = { apply: 'none', impactAtCommit: false, policyAt: 'none', hook: false };
   const impactCalls = { count: 0 };
 
   const waitOutside = () =>
@@ -97,12 +97,22 @@ async function setupTest() {
       await waitOutside();
     }
 
-    const isHeldPost = input.operation === 'mail.post' && input.check.kind === 'new';
+    const isHeldPost =
+      (input.operation === 'mail.post' || (waits.hook && input.operation === 'garden.label')) &&
+      input.check.kind === 'new';
 
     return { kind: isHeldPost ? 'ask' : 'allow', reason: { text: 'ruled', credits: [] } } as const;
   };
 
-  const testHost = await startTestHost({ features: [garden, buildTestMail(delivered)], policy });
+  const testHost = await startTestHost({
+    features: [garden, buildTestMail(delivered)],
+    policy,
+    onAnswered: async () => {
+      if (waits.hook) {
+        await waitOutside();
+      }
+    },
+  });
 
   const capability = testHost.capability();
 
@@ -243,5 +253,35 @@ test('#kernel.answer denies an approved action whose policy waits outside the da
       ],
     },
     delivered: [],
+  });
+});
+
+test('#answer keeps an approval whose hook and apply each wait outside the database, and fails the action', async () => {
+  const ctx = await setupTest();
+
+  ctx.waits.hook = true;
+  ctx.waits.apply = 'turn';
+
+  await ctx.act('garden.label', 'tomato');
+
+  const answered = await ctx.approveOpen();
+  const count = await ctx.readLabelCount();
+
+  expect({ answered, count }).toStrictEqual({
+    answered: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: {
+        kind: 'answered',
+        result: {
+          kind: 'failed',
+          actionID: expect.any(String),
+          reason:
+            'the work of garden.label waited on something outside the database, such as a timer or a fetch',
+        },
+      },
+      sources: expect.any(Array),
+    },
+    count: 0,
   });
 });

@@ -53,26 +53,23 @@ nowhere.
 
 ## Forgetting from the page
 
-Forgetting a code run takes its files, and forgetting a file alone leaves the run. So the page asks
-the feature that made the file what to forget, and says so first:
+Forgetting a code run takes its files, and forgetting a file alone leaves the run. Before a forget,
+the page asks each module what the forget takes, and shows the answers. The files module owns every
+file, so only that module can name another action to run in place of a forget of the file alone:
 
 ```ts
-// The code feature's web module, asked with the file's madeWith.
+// The files feature's web module, asked about the file.
 // describeForget?: (subject: SubjectRef, read: ReadAct) => Promise<ForgetDescription | null>
-describeForget: async (subject, read) =>
-  subject.type === 'code.run'
-    ? {
-        lines: [
-          { sentence: 'This forgets the whole code run: its output and its 3 files.', items: [] },
-        ],
-        forget: { operation: 'kernel.forget', input: { subject } },
-      }
-    : null,
+await describeForget({ type: 'files.file', id: 'fle_8d1c' }, read);
+// → { lines: [{ sentence: 'A code run wrote this file, so nixie forgets the whole run: …',
+//       items: ['chart.png', 'chart.csv'] }],
+//     forget: { operation: 'code.forget', input: { run: 'run_22af' } } }
 ```
 
-- An upload is forgotten alone, and its message stays.
-- When no module answers for a `madeWith`, the page forgets the file alone and says that the rest
+- An upload is forgotten with each message in which nixie sent it, and the message that brought it
   stays.
+- When the file came from anything but an upload or a code run, the page forgets the file alone and
+  says that what it came from stays.
 - A file that a message or a note still names shows there as forgotten.
 - When a file is forgotten while the page opens it, the page says "The file is gone."
 - When nixie restarts before it answers, the page sends the same press again, and the code run is
@@ -86,7 +83,7 @@ The assistant has no tool for this list. It reaches a file by the ID it read in 
 
 A tile says where its file came from and whether the assistant sent it to you. The page asks every
 module's `describeFile` and shows each line. Tasks names the task whose thread the file is in, and
-code says that a code run sent it:
+the files module says that a code run wrote it:
 
 ```ts
 describeFile: async (file, read) => ({ label: 'From the task “Seed order”', to: '/tasks/tsk_4f2a' }),

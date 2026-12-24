@@ -63,7 +63,7 @@ async function readOutsideResult(deps: ActDeps, request: OutsideRequest): Promis
       presence: request.presence,
       signal: request.signal,
       checkAgain: (ktx) => {
-        const marks: WaitMarks = { current: null, waited: null, signal: ktx.tx.signal };
+        const marks: WaitMarks = { current: null, waited: new Set(), signal: ktx.tx.signal };
 
         judging.marks = marks;
 

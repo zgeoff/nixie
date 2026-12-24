@@ -4,9 +4,12 @@ import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { runRead } from '../act/run-read.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
+import { PrivateWordsControl } from '../private-words/private-words-control.tsx';
+import { usePrivateWords } from '../private-words/use-private-words.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import type { Contents } from './format-action-contents.ts';
 import { formatActionContents } from './format-action-contents.ts';
+import { hasPrivateContents } from './has-private-contents.ts';
 
 export interface ActionContentsProps {
   readonly actionID: string;
@@ -18,10 +21,12 @@ export interface ActionContentsProps {
 const contents = css({ display: 'flex', flexDirection: 'column', gap: '3', minWidth: '0' });
 const muted = css({ color: 'textMuted' });
 
-// What one action was given and what came back. It reads as it mounts and keeps nothing once it
-// goes. A failed read hides what came before it, since a forget may have been what set it off.
+// What one action was given and what came back, with private words closed until you open them. It
+// reads as it mounts and keeps nothing once it goes. A failed read hides what came before it, since
+// a forget may have been what set it off.
 export function ActionContents(props: ActionContentsProps): ReactNode {
   const nixie = useNixieClient();
+  const words = usePrivateWords(props.actionID, null);
   const input = { actionID: props.actionID };
 
   // Taking the signal before the read starts lets a part that closes cancel it. Without that, the
@@ -60,10 +65,13 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
     return <p className={muted}>Loading…</p>;
   }
 
-  const shown = formatActionContents(read.data);
+  const isPrivate = hasPrivateContents(read.data);
+  const opened = isPrivate ? words.opened : null;
+  const shown = formatActionContents(opened ?? read.data, opened !== null);
 
   return (
     <div className={contents}>
+      {isPrivate ? <PrivateWordsControl words={words} /> : null}
       <ContentsSection contents={shown.input} title="Input" />
       {props.shows === 'input' ? null : <ContentsSection contents={shown.result} title="Result" />}
     </div>

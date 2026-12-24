@@ -1,44 +1,71 @@
+import { toCanonicalJSON } from '../../act/to-canonical-json.ts';
 import type { JsonObject, JsonValue } from '../../core-tier/types.ts';
-import type { Description, Edit, Issue } from '../../types.ts';
+import type { Description, Edit, Issue, UserEdit } from '../../types.ts';
 
 export type EditedInput =
-  | { readonly kind: 'edited'; readonly input: JsonValue }
+  | {
+      readonly kind: 'edited';
+      readonly input: JsonValue;
+
+      // What the edits changed, each under its line's label. A field that an edit cleared isn't one.
+      readonly changes: readonly UserEdit[];
+    }
   | { readonly kind: 'invalid-edit'; readonly issues: readonly Issue[] };
 
-// Each edit must name a path the description marked editable, at most once, inside the input as it
-// stands. An edited field takes out each input it clears, unless that input is edited too. The
-// operation's schema judges the values afterwards. The stored input is never changed.
+// Each edit must name a path the description marked editable, at most once, inside the input. One
+// equal to what is there changes nothing, and any other takes out each input its field clears that
+// has no edit of its own. The operation's schema judges the values afterwards.
 export function buildEditedInput(
   input: JsonValue,
   description: Description,
   edits: readonly Edit[],
 ): EditedInput {
-  const fieldEdits = description.fields.flatMap((field) =>
-    'edit' in field && field.edit !== undefined ? [field.edit] : [],
+  const editable = new Map(
+    description.fields.flatMap((field) =>
+      'edit' in field && field.edit !== undefined
+        ? [[buildPathKey(field.edit.path), { field, edit: field.edit }] as const]
+        : [],
+    ),
   );
 
-  const editable = fieldEdits.map((edit) => buildPathKey(edit.path));
   const issues = collectEditIssues(input, editable, edits);
 
   if (issues.length > 0) {
     return { kind: 'invalid-edit', issues };
   }
 
-  const edited = new Set(edits.map((edit) => buildPathKey(edit.path)));
+  const changing = edits.filter((edit) => !hasValueAt(input, edit.path, edit.value));
 
-  const cleared = fieldEdits
-    .filter((edit) => edited.has(buildPathKey(edit.path)))
-    .flatMap((edit) => edit.clears ?? [])
-    .filter((path) => !edited.has(buildPathKey(path)));
+  const named = new Set(edits.map((edit) => buildPathKey(edit.path)));
 
-  const changed = edits.reduce<JsonValue>(
+  const cleared = changing
+    .flatMap((edit) => editable.get(buildPathKey(edit.path))?.edit.clears ?? [])
+    .filter((path) => !named.has(buildPathKey(path)));
+
+  const changed = changing.reduce<JsonValue>(
     (current, edit) => buildWithValueAt(current, edit.path, edit.value),
     input,
   );
 
+  const changes = changing.flatMap((edit): UserEdit[] => {
+    const field = editable.get(buildPathKey(edit.path))?.field;
+
+    return field === undefined
+      ? []
+      : [
+          {
+            path: edit.path,
+            label: field.label,
+            value: edit.value,
+            ...(field.isPrivate === true ? { isPrivate: true } : {}),
+          },
+        ];
+  });
+
   return {
     kind: 'edited',
     input: cleared.reduce<JsonValue>((current, path) => buildWithoutAt(current, path), changed),
+    changes,
   };
 }
 
@@ -50,7 +77,7 @@ function buildPathKey(path: Path): string {
 
 function collectEditIssues(
   input: JsonValue,
-  editable: readonly string[],
+  editable: ReadonlyMap<string, unknown>,
   edits: readonly Edit[],
 ): Issue[] {
   const seen = new Set<string>();
@@ -58,7 +85,7 @@ function collectEditIssues(
   return edits.flatMap((edit) => {
     const key = buildPathKey(edit.path);
 
-    if (!editable.includes(key)) {
+    if (!editable.has(key)) {
       return [{ path: edit.path, message: 'this field can not be edited' }];
     }
 
@@ -106,6 +133,15 @@ function pickChild(input: JsonValue, key: string | number): JsonValue | undefine
   }
 
   return isJsonObject(input) && typeof key === 'string' ? input[key] : undefined;
+}
+
+function hasValueAt(input: JsonValue, path: Path, value: JsonValue): boolean {
+  const current = path.reduce<JsonValue | undefined>(
+    (parent, key) => (parent === undefined ? undefined : pickChild(parent, key)),
+    input,
+  );
+
+  return current !== undefined && toCanonicalJSON(current) === toCanonicalJSON(value);
 }
 
 function buildWithValueAt(input: JsonValue, path: Path, value: JsonValue): JsonValue {

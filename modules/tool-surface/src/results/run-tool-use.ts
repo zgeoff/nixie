@@ -9,6 +9,7 @@ import type {
 import type { ActionResult, Listing } from '@heynixie/kernel';
 import type { OverLimit } from '@heynixie/threads';
 import { readShownZone } from '../read-shown-zone.ts';
+import { renderUserEdits } from '../render/render-user-edits.ts';
 import { fillListing } from '../schema/fill-listing.ts';
 import type { SurfaceParts } from '../types.ts';
 import { buildInvalidOutcome } from './build-invalid-outcome.ts';
@@ -68,7 +69,7 @@ export async function runToolUse(
     };
   }
 
-  return resolveToolOutcome(parts, {
+  const outcome = await resolveToolOutcome(parts, {
     key: `${step.thread.id}/${use.toolUseID}`,
     listing: read.listing,
     result,
@@ -77,6 +78,11 @@ export async function runToolUse(
     zone: read.zone,
     read: host.read,
   });
+
+  // A step that runs again can read the result of a call that the user changed since.
+  const edits = renderUserEdits(result);
+
+  return edits === null ? outcome : { ...outcome, text: `${outcome.text}\n${edits}` };
 }
 
 // The gate reads the tool's own name, because a model may also call a tool by its operation's.

@@ -4,6 +4,7 @@ import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { FoundPlace } from '../places/parse-found-place.ts';
 import type { Check, JudgedImpact, Presence, Ruling, WiredRead } from '../types.ts';
+import { buildPolicyFacts } from './build-policy-facts.ts';
 import { findEffectIssue } from './find-effect-issue.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { pickEffects } from './pick-effects.ts';
@@ -72,7 +73,7 @@ export async function judgeAction(
   const atMs = ktx.nowMs;
   const marks = request.marks;
 
-  if (marks?.waited === 'impact') {
+  if (marks?.waited.has('impact') === true) {
     return {
       kind: 'failed',
       reason: `the impact of ${installed.name} waited on something outside the database`,
@@ -128,7 +129,7 @@ export async function judgeAction(
     return { ...ruled, ruling: buildDenial(`that ${refused.type}`) };
   }
 
-  if (marks?.waited === 'policy') {
+  if (marks?.waited.has('policy') === true) {
     return { ...ruled, ruling: buildFaultDenial(POLICY_WAITED), isFault: true };
   }
 
@@ -144,18 +145,17 @@ export async function judgeAction(
     policy: deps.context.policy,
     wired,
     input: {
+      ...buildPolicyFacts({
+        installed,
+        asker,
+        value: request.value,
+        inputDigest: request.inputDigest,
+        impact,
+        answers,
+        atMs,
+      }),
       check: request.check,
-      actor: asker.actor,
-      operation: installed.name,
-      input: request.value,
-      inputDigest: request.inputDigest,
-      contentArgs: installed.operation.content ?? null,
-      impact,
-      effects,
-      cause: asker.cause,
       presence: request.presence,
-      atMs,
-      ...(answers === null ? {} : { answers }),
     },
     clock: deps.context.clock,
     timeoutMs: deps.context.policyTimeoutMs,

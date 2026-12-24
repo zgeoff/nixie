@@ -13,6 +13,7 @@ function setupTest() {
     result: null,
     isSummaryPrivate: null,
     mayBePrivate: true,
+    hasPrivateLine: false,
   };
 
   return {
@@ -65,6 +66,14 @@ test('it opens a waiting input of an operation that marks nothing private', () =
     kind: 'present',
     value: { title: 'Tulips' },
   });
+});
+
+test('it closes the input of a public action with a private line', () => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.pick({ result: ctx.done, isSummaryPrivate: false, hasPrivateLine: true }),
+  ).toStrictEqual({ kind: 'private' });
 });
 
 test('it says an erased input was forgotten, whether or not it was private', () => {
