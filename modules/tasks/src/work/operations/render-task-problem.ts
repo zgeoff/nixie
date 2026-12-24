@@ -28,27 +28,30 @@ export function renderTaskProblem(facts: TaskProblemFacts): string | null {
   return problems.length === 0 ? null : problems.join(' ');
 }
 
-const AT_MAXIMUM = 'If the limit is at the maximum for all tasks, raise the maximum first.';
+const AT_MAXIMUM =
+  'If the limit is at the maximum for all tasks, the owner must raise the maximum first.';
 
 function renderMeter(meter: RunMeter): string {
   return match(meter)
     .with(
       'turns',
-      () => `It used all the turns of its limit. Raise the limit to let it go on. ${AT_MAXIMUM}`,
+      () =>
+        `It used all the turns of its limit. It goes on only when the owner raises the limit. ${AT_MAXIMUM}`,
     )
     .with(
       'dollars',
-      () => `It reached its dollar limit. Raise the limit to let it go on. ${AT_MAXIMUM}`,
+      () =>
+        `It reached its dollar limit. It goes on only when the owner raises the limit. ${AT_MAXIMUM}`,
     )
     .with(
       'unpriced',
       () =>
-        `It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or it ended without saying what it used. Choose a model with a known price, then raise the limit to let it go on. ${AT_MAXIMUM}`,
+        `It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or it ended without saying what it used. It goes on once the owner raises the limit. If the model has no price, the owner must first choose one with a known price. ${AT_MAXIMUM}`,
     )
     .with(
       'no-price',
       () =>
-        "It has a dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to let it go on.",
+        "It has a dollar limit, and nixie doesn't know what its model costs. It goes on once the owner chooses a model with a known price.",
     )
     .exhaustive();
 }

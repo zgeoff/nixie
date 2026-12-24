@@ -46,7 +46,7 @@ export function buildSessionPrompt(options: InstructionsOptions): PromptEntry<Se
           Object.values(places).some((place) => isReached(place, context.features)),
       },
       output: {
-        text: "Only text written outside a tool call is sent to {{ owner.name }}. Your thinking is never sent. Text written before or between tool calls in a turn is sent, as well as the final text. At any moment, {{ owner.name }} can interrupt a turn with a new message. A reply that {{ owner.name }}'s message cut off never reached {{ owner.name }}: answer the message, and finish the cut answer only if it still matters.",
+        text: "Only text written outside a tool call is sent to {{ owner.name }}. Your thinking is never sent. Before you report a message as lost, check the log. Text written before or between tool calls in a turn is sent, as well as the final text. At any moment, {{ owner.name }} can interrupt a turn with a new message. A reply that {{ owner.name }}'s message cut off never reached {{ owner.name }}: answer the message, and finish the cut answer only if it still matters.",
         suffix: '\n\n',
       },
       safetyDelivered: buildFeaturePart(options.safetyDelivered ?? { text: '', features: [] }),
