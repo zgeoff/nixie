@@ -7,8 +7,8 @@ import type { TaskItem, TaskParts } from '../types.ts';
 import { buildMessageRefusal } from './build-message-refusal.ts';
 import type { RefusedMessage } from './build-message-refusal.ts';
 
+// home is the thread that reports go to.
 export type MessageReceiver =
-  // The thread that reports go to.
   | { readonly kind: 'home'; readonly threadID: string }
   | { readonly kind: 'task'; readonly threadID: string; readonly task: TaskItem }
 

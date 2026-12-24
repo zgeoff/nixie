@@ -9,7 +9,10 @@ export interface CutLine {
 export function cutToLine(text: string): CutLine {
   const whole = text.trim();
   const line = whole.split('\n')[0]?.trim() ?? '';
-  const characters = [...line];
+
+  const segments = new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(line);
+
+  const characters = Array.from(segments, (part) => part.segment);
 
   return characters.length > MAX_LINE_CHARACTERS
     ? { text: `${characters.slice(0, MAX_LINE_CHARACTERS - 1).join('')}…`, isCut: true }
