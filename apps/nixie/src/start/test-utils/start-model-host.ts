@@ -24,6 +24,7 @@ import type { NixieModelPorts } from '../open-nixie-model.ts';
 import { openNixieModel } from '../open-nixie-model.ts';
 import { pickNetworkSettings } from '../pick-network-settings.ts';
 import { startNixieHost } from '../start-nixie-host.ts';
+import type { NixieStartDeps } from '../start-nixie-host.ts';
 import { systemIDs } from '../system-ids.ts';
 
 export interface ModelHostPlan {
@@ -46,6 +47,9 @@ export interface ModelHostPlan {
 
   // Where the copies of the requests go. Left out, nixie offers none.
   readonly requestCopyStorage?: FileStorage;
+
+  // Makes the network of the start. Left out, the real one.
+  readonly openNetwork?: NixieStartDeps['openNetwork'];
 
   // Left out, the guest the release build writes.
   readonly readGuestScript?: NixieModelPorts['readGuestScript'];
@@ -120,6 +124,7 @@ export async function startModelHost(plan: ModelHostPlan) {
       }),
       model: { ...model, providers: [...(model.providers ?? []), ...shed] },
       mountedSecrets,
+      ...(plan.openNetwork === undefined ? {} : { openNetwork: plan.openNetwork }),
       ...(plan.requestCopyStorage === undefined
         ? {}
         : { requestCopyStorage: plan.requestCopyStorage }),
