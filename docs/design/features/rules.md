@@ -246,7 +246,11 @@ off, "Always allow", taps and "Approve all routine" are built. These are left:
    answer that changed nothing.
 4. **Put off**, folded, with a count.
 
-Each card in the last three parts is one line that opens. It folds again once you have answered it.
+Each card in the last three parts is one line that opens. It folds again once you have answered it,
+unless a card below it is open, which would move under your finger. For the same reason, a card that
+comes while you look at the page, or comes back after you put it off, stands in a part of its own
+after the others, "New since you opened this page". It takes its own part the next time you open the
+page.
 
 **A card** gets back these touches of v1:
 
