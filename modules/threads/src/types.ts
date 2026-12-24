@@ -91,6 +91,9 @@ export interface Message<V = unknown> {
   readonly dueAtMs?: number;
   readonly from: Sender;
 
+  // The ID of the thread it tells of, where its sender named one.
+  readonly about?: string;
+
   // The thread said it, and whoever heard it may not have heard it all.
   readonly isCutShort?: true;
 
@@ -149,6 +152,10 @@ export interface Delivery<V> {
 
   // When what it tells of was due, such as a time that came while nixie was held.
   readonly dueAtMs?: number;
+
+  // The ID of the thread it tells of, for the feature's own words about work on another thread. It
+  // changes neither who the message is from nor what it wakes.
+  readonly about?: string;
 }
 
 export type Delivered =

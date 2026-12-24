@@ -142,6 +142,7 @@ export async function writeDelivery(
       actionID: request.actionID ?? null,
       isHeld: request.isHeld === true,
       isForUser,
+      ...(delivery.about === undefined ? {} : { about: delivery.about }),
     },
 
     // The type again beside the value, so the record's search reads words only from a type that
