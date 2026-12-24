@@ -1,16 +1,12 @@
 import { existsSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
-import { STOP_GRACE_MS, requireSandboxSpec, startExecStream } from '@heynixie/sandbox';
-import type {
-  AnswerGuest,
-  ExecStream,
-  Guest,
-  ProcessIO,
-  SandboxRuntime,
-  SpawnSpec,
-} from '@heynixie/sandbox';
 import invariant from 'tiny-invariant';
+import { STOP_GRACE_MS } from '../constants.ts';
+import { startExecStream } from '../exec/start-exec-stream.ts';
+import type { ProcessIO } from '../exec/start-exec-stream.ts';
+import { requireSandboxSpec } from '../sandbox/require-sandbox-spec.ts';
+import type { AnswerGuest, ExecStream, Guest, SandboxRuntime, SpawnSpec } from '../types.ts';
 
 export interface ProcessSandboxes extends SandboxRuntime {
   // Whether a sandbox was made under the ID and is not destroyed, by this process or an earlier one.

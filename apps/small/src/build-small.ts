@@ -1,15 +1,77 @@
+import { agent, createModelWords } from '@heynixie/agent';
+import type { ChosenModel, Harness, ModelWait, ReadTriggers } from '@heynixie/agent';
+import { createBackups } from '@heynixie/backups';
+import type { BackupSource } from '@heynixie/backups';
+import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { createDevices } from '@heynixie/devices';
 import { createHealth, createWorkCheck } from '@heynixie/health';
 import type { HealthOptions } from '@heynixie/health';
 import { createKernelPorts, defineCapabilities } from '@heynixie/kernel';
-import type { HostPlan, Log, OperationsOf } from '@heynixie/kernel';
-import { LIMITS } from './constants.ts';
+import type { HostPlan, IDSource, Log, OperationsOf } from '@heynixie/kernel';
+import { scrubLog, toErrorFields } from '@heynixie/logger';
+import type { Network } from '@heynixie/network';
+import { createReminders } from '@heynixie/reminders';
+import { sandboxes } from '@heynixie/sandboxes';
+import type { PersistentKind, SandboxesOptions } from '@heynixie/sandboxes';
+import type { ScriptProcess } from '@heynixie/script-replay';
+import { createScripts } from '@heynixie/script-surface';
+import { secrets, withSecrets } from '@heynixie/secrets';
+import { threads } from '@heynixie/threads';
+import { timers } from '@heynixie/timers';
+import { createToolSurface } from '@heynixie/tool-surface';
+import {
+  APP_VERSION,
+  CALLERS,
+  LIMITS,
+  OWNER_NAME,
+  STARTS_LOADED,
+  SYSTEM_PROMPT,
+  WAKE_LIMIT,
+  WEB_TRANSPORT,
+} from './constants.ts';
 import { decide } from './decide.ts';
+import { buildParcels } from './parcels/build-parcels.ts';
+import { refuseFiles } from './refuse-files.ts';
 import type { Actors } from './types.ts';
 
-export interface SmallOptions extends HealthOptions {
-  readonly log: Log;
+// The one model that the assistant runs on, and where its requests and its scripts run.
+export interface SmallModel<Profile = unknown> {
+  readonly chosen: ChosenModel<Profile>;
+  readonly harness: Harness<Profile>;
+
+  // The kind of sandbox the harness sends from, or null for a harness that opens none.
+  readonly guest: PersistentKind | null;
+  readonly runtime: SandboxesOptions['runtime'];
+  readonly scripts: ScriptProcess;
 }
+
+export interface SmallOptions extends HealthOptions {
+  readonly ids: Pick<IDSource, 'uuid'>;
+  readonly log: Log;
+
+  // Where your browser opens it, or null when it serves none.
+  readonly origin: string | null;
+
+  // The IANA zone that times are in until a message of yours carries one.
+  readonly homeZone: string;
+
+  // null leaves each turn waiting for a model.
+  readonly model: SmallModel | null;
+
+  // The one way out. null reaches nothing.
+  readonly network: Network | null;
+
+  // null turns backups off.
+  readonly backups: BackupSource | null;
+}
+
+const NO_MODEL: ModelWait = {
+  kind: 'model',
+  provider: null,
+  text: 'This nixie was started with no model.',
+};
+
+const FENCE_LENGTH = 12;
 
 // The small distribution, from top to bottom. An install and a start both call it.
 export function buildSmall(actors: Actors, options: SmallOptions) {
@@ -20,52 +82,133 @@ export function buildSmall(actors: Actors, options: SmallOptions) {
     onPasskeyEnd: [],
     readPasskeyNeeds: null,
     sessionKinds: [{ name: 'app', actor: actors.owner, hasFeed: true }],
+    origin: options.origin,
+    transport: WEB_TRANSPORT,
+  });
 
-    // It serves no browser, so nobody taps.
-    origin: null,
-    transport: 'http',
+  const vault = secrets.create({ alsoKnown: new Set() });
+  const log = scrubLog(options.log, vault.scrubText);
+
+  // Only a model and its scripts run in a sandbox.
+  const boxes =
+    options.model === null
+      ? []
+      : [
+          sandboxes.create({
+            runtime: options.model.runtime,
+            onFailure: (failure) => {
+              const { error, ...known } = failure;
+
+              log('small.sandbox_failed', { ...known, ...toErrorFields(error) }, 'warn');
+            },
+          }),
+        ];
+
+  const threading = threads.create({
+    actorID: actors.assistant.id,
+    userID: actors.owner.id,
+    operationsFor: (kind): readonly string[] => capabilities.forKind(kind),
+    isKindNamed: (kind): boolean => capabilities.callers.some((caller) => caller === kind),
+    wakeLimit: { times: WAKE_LIMIT, tells: CONVERSATION_THREAD_ID },
+    homeZone: options.homeZone,
+
+    // It keeps no files, and says so to whoever sends one.
+    giveFiles: (_wired, request) => Promise.resolve(refuseFiles(request)),
+  });
+
+  const readZone = threading.readZone;
+  const timing = timers.create({ readZone });
+
+  // It keeps no files, so a file in a message shows by its ID alone.
+  const words = createModelWords({ readZone, files: null });
+
+  const chatting = createConversation({
+    renderSystem: () => Promise.resolve(SYSTEM_PROMPT),
+    ownerName: OWNER_NAME,
+    readZone,
+    wordForUser: (wired, message): Promise<string | null> =>
+      running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
+  });
+
+  const reminding = createReminders({
+    threadID: CONVERSATION_THREAD_ID,
+    readZone,
+    seesAll: (actor) => actor.id === actors.owner.id,
+  });
+
+  const readTriggers: ReadTriggers = (wired, threadID) => threading.readTriggers(wired, threadID);
+
+  const scripting = createScripts({
+    process: options.model?.scripts ?? null,
+    words,
+    readZone,
+    clock: options.clock,
+    listHiddenOperations: () => [],
+    triggers: readTriggers,
+    log,
+  });
+
+  const running = agent.create({
+    harness: options.model?.harness ?? null,
+    ...(options.model === null || options.model.guest === null
+      ? {}
+      : { guest: sandboxes.persistent(options.model.guest) }),
+    readModel: () => Promise.resolve(options.model?.chosen ?? NO_MODEL),
+    watchedThreadID: CONVERSATION_THREAD_ID,
+    readContext: () => Promise.resolve([]),
+    words,
+    newFence: () => options.ids.uuid().replaceAll('-', '').slice(0, FENCE_LENGTH),
+    ownerName: OWNER_NAME,
+
+    // Both kinds of tool read the same operations.
+    buildSurface: (host) =>
+      scripting.addTo(
+        createToolSurface(host, {
+          startsLoaded: STARTS_LOADED,
+          threadNames: () => Promise.resolve({ other: 'the conversation' }),
+          ownerName: OWNER_NAME,
+          triggers: readTriggers,
+          log,
+        }),
+        { host },
+      ),
+    scrubText: vault.scrubText,
+    scanText: vault.scanText,
+    appVersion: APP_VERSION,
+    outage: null,
+  });
+
+  const backups = createBackups({
+    source: options.backups,
+    clock: options.clock,
+    listKeptFiles: null,
   });
 
   const health = createHealth({
-    checks: [...options.checks, createWorkCheck(ports.readStatus)],
+    checks: [
+      ...options.checks,
+      ...boxes.map((box) => box.healthCheck),
+      backups.check,
+      createWorkCheck(ports.readStatus),
+    ],
     clock: options.clock,
   });
 
-  const features = [health.feature] as const;
-  const services = [signedIn] as const;
+  const features = [
+    chatting.feature,
+    reminding.feature,
+    backups.feature,
+    scripting.feature,
+    health.feature,
+    buildParcels(),
+  ] as const;
 
-  // One row for every operation installed. A missing or unknown row is a type error.
-  const capabilities = defineCapabilities<OperationsOf<typeof features, typeof services>>(features)(
-    {
-      'devices.issue-code': ['you'],
-      'devices.list': ['you'],
-      'devices.rename': ['you'],
-      'devices.revoke': ['you'],
-      'devices.sign-out': ['you'],
-      'devices.list-passkeys': ['you'],
-      'devices.revoke-passkey': ['you'],
-      'devices.read-lock': ['you'],
-      'devices.lock': ['you'],
-      'devices.set-auto-lock': ['you'],
-      'devices.issue-operator-code': ['host'],
-      'devices.sign-out-all': ['host'],
-      'devices.enrol': ['sign-in'],
-      'health.read': ['you'],
-      'kernel.activity': ['you'],
-      'kernel.actors': ['you'],
-      'kernel.answer': ['you'],
-      'kernel.forget': ['you'],
-      'kernel.mark-seen': ['you'],
-      'kernel.pause': ['you'],
-      'kernel.questions': ['you'],
-      'kernel.result': ['you'],
-      'kernel.resume': ['you'],
-      'kernel.status': ['you'],
+  const services = [signedIn, vault, timing, threading, running, ...boxes] as const;
 
-      // Only the asker takes a question back, and nobody here asks one.
-      'kernel.withdraw': [],
-    },
-  );
+  // A missing or unknown row is a type error.
+  const capabilities = defineCapabilities<
+    OperationsOf<typeof features, typeof services> & Readonly<Record<'conversation.quiet', unknown>>
+  >(features)(CALLERS);
 
   const runsFreely = new Set([actors.owner.id, actors.host.id, actors['sign-in'].id]);
 
@@ -76,15 +219,24 @@ export function buildSmall(actors: Actors, options: SmallOptions) {
     policy: signedIn.guard((_wired, input) => Promise.resolve(decide(input, runsFreely))),
     you: actors.owner.id,
     whenUnknown: { read: 'fail', change: 'ask' },
-
-    // No thread waits for a late result, and no secret is kept.
-    outbox: () => Promise.resolve({ kind: 'delivered' }),
-    scrubText: (text) => text,
-    scrubPayload: (event) => event.payload,
-    log: options.log,
+    outbox: threading.outbox,
+    scrubText: vault.scrubText,
+    scrubPayload: vault.scrubPayload,
+    log,
     ports,
+    ...(options.network === null ? {} : { network: withSecrets(options.network, vault.unsealing) }),
     ...LIMITS,
   };
 
-  return { plan, capabilities, signedIn, health };
+  return {
+    plan,
+    capabilities,
+    signedIn,
+    timing,
+    threading,
+    running,
+    health,
+    log,
+    openConversation: chatting.open,
+  };
 }

@@ -2,15 +2,17 @@ import { readSettings } from '@heynixie/environment';
 import { readSocketPath, requestOperatorCode, serveStarting } from '@heynixie/local-server';
 import type { Listening } from '@heynixie/local-server';
 import { createLog } from '@heynixie/logger';
+import { openNetwork, resolveHostAddresses } from '@heynixie/network';
 import { checkDataFile } from '@heynixie/store-sqlite';
 import { isOneOf, toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { STOP_GRACE_MS } from './constants.ts';
 import { installSmall } from './install-small.ts';
+import { serveSmall } from './serve-small.ts';
 import { startSmall } from './start-small.ts';
 import type { SmallParts } from './start-small.ts';
-import type { Refusal } from './types.ts';
+import type { Refusal, StartedSmall } from './types.ts';
 
 export interface SmallCommandIO extends Pick<SmallParts, 'clock' | 'ids'> {
   readonly argv: readonly string[];
@@ -30,6 +32,17 @@ const USAGE =
 const smallSettings = z.object({
   SMALL_DATA_PATH: z.string().optional(),
   SMALL_ROOT_KEY_PATH: z.string().optional(),
+
+  // Where your browser reaches it, on this machine alone. Left out, it serves none.
+  SMALL_PORT: z
+    .string()
+    .regex(/^\d{1,5}$/u, 'must be a port number')
+    .transform(Number)
+    .refine((port) => port <= 65_535, 'must be a port number')
+    .optional(),
+
+  // The folder that a backup job reads. Left out, it makes no backups.
+  SMALL_BACKUP_DIR: z.string().optional(),
 });
 
 // Returns the process exit code: 0 done, 1 refused or stopped with work undone, 2 a usage mistake.
@@ -73,6 +86,18 @@ export async function runSmallCommand(io: SmallCommandIO): Promise<number> {
     files: { dataPath, rootKeyPath },
     clock: io.clock,
     ids: io.ids,
+    backupDir: read.settings.SMALL_BACKUP_DIR ?? null,
+    homeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+    origin: null,
+
+    // The program opens no sandbox, so each turn waits. Whoever starts one with a model passes it here.
+    model: null,
+    network: openNetwork({
+      hostAddresses: [],
+      deniedRanges: [],
+      localOrigins: [],
+      resolveHost: resolveHostAddresses,
+    }),
     log: createLog({
       // print ends each line itself.
       write: (text) => {
@@ -85,7 +110,7 @@ export async function runSmallCommand(io: SmallCommandIO): Promise<number> {
 
   const code = await match(command)
     .with('install', () => runInstall(parts, io.print))
-    .with('start', () => runStart(parts, io))
+    .with('start', () => runStart(parts, io, read.settings.SMALL_PORT ?? null))
     .with('enrol-code', () => runEnrolCode(parts, io))
     .exhaustive();
 
@@ -113,6 +138,7 @@ function printRefusal(refusal: Omit<Refusal, 'kind'>, print: SmallCommandIO['pri
 async function runStart(
   parts: SmallParts,
   io: Pick<SmallCommandIO, 'print' | 'stopRequested'>,
+  port: number | null,
 ): Promise<number> {
   const issue = checkDataFile(parts.files.dataPath);
 
@@ -120,9 +146,8 @@ async function runStart(
     return printRefusal(issue, io.print);
   }
 
-  // No address to listen on: this distribution opens the socket for host commands alone.
   const served = await serveStarting({
-    listen: null,
+    listen: port === null ? null : { hostname: '127.0.0.1', port },
     webDir: null,
     socketPath: readSocketPath(parts.files.dataPath),
     clock: parts.clock,
@@ -133,8 +158,11 @@ async function runStart(
     return printRefusal(served, io.print);
   }
 
+  const listened = served.listening.port;
+  const origin = listened === null ? null : `http://localhost:${String(listened)}`;
+
   try {
-    return await runServed(parts, io, served.listening);
+    return await runServed({ ...parts, origin }, io, served.listening);
   } finally {
     await served.listening.stop();
   }
@@ -153,7 +181,7 @@ async function runServed(
 
   const report = await stopAfter(started, async () => {
     listening.attach({
-      web: null,
+      web: parts.origin === null ? null : serveSmall(started, parts),
       health: started.health.status,
       commands: {
         readHealth: started.health.readReport,
@@ -172,6 +200,10 @@ async function runServed(
     try {
       io.print(`running ${parts.files.dataPath}`);
 
+      if (parts.origin !== null) {
+        io.print(`serving ${parts.origin}`);
+      }
+
       await Promise.race([io.stopRequested, started.storeEnded]);
     } finally {
       listening.endRequests();
@@ -180,8 +212,6 @@ async function runServed(
 
   return printStop(report, io.print);
 }
-
-type StartedSmall = Extract<Awaited<ReturnType<typeof startSmall>>, { readonly kind: 'started' }>;
 
 interface StopReport {
   readonly errors: readonly string[];

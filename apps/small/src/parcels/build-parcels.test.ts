@@ -1,0 +1,145 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import { openNetwork } from '@heynixie/network';
+import { secrets, withSecrets } from '@heynixie/secrets';
+import { waitFor } from '@zgeoff/testing';
+import { startCarrier } from '../test-utils/start-carrier.ts';
+import { buildParcels } from './build-parcels.ts';
+
+async function setupTest() {
+  const carrier = startCarrier('key-foxglove');
+  const nextCarrier = startCarrier('key-marigold');
+
+  onTestFinished(() => carrier.dispose());
+  onTestFinished(() => nextCarrier.dispose());
+
+  const vault = secrets.create({ alsoKnown: new Set() });
+
+  const network = openNetwork({
+    hostAddresses: [],
+    deniedRanges: [],
+    localOrigins: [carrier.origin, nextCarrier.origin],
+    resolveHost: () => Promise.resolve([]),
+  });
+
+  const started = await startTestHost({
+    features: [buildParcels()],
+    services: [vault],
+    network: withSecrets(network, vault.unsealing),
+    scrubText: vault.scrubText,
+    workers: 'running',
+  });
+
+  return { carrier, nextCarrier, clock: started.clock, you: started.capability() };
+}
+
+test('it reads the page of a parcel without the key', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('parcels.connect', { carrier: ctx.carrier.origin, key: 'key-foxglove' });
+
+  const tracked = await ctx.you.act('parcels.track', { parcel: 'GD48213' });
+
+  expect({ tracked, asked: ctx.carrier.asked }).toMatchObject({
+    tracked: { kind: 'done', value: { page: 'Out for delivery with the van to Fern Street.' } },
+    asked: [['GET /parcels/GD48213', null]],
+  });
+});
+
+test('it books a redirect with the key', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('parcels.connect', { carrier: ctx.carrier.origin, key: 'key-foxglove' });
+
+  const redirected = await ctx.you.act(
+    'parcels.redirect',
+    { parcel: 'GD48213', to: '3 Fern Street' },
+    { waitForOutcomeMs: 5000 },
+  );
+
+  expect({ redirected, asked: ctx.carrier.asked }).toMatchObject({
+    redirected: { kind: 'done', value: { booking: 'RD1' } },
+    asked: [['POST /redirects', 'Bearer key-foxglove']],
+  });
+});
+
+test('it asks a carrier that went silent whether it booked, and books once', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('parcels.connect', { carrier: ctx.carrier.origin, key: 'key-foxglove' });
+
+  ctx.carrier.fallSilent();
+
+  await ctx.you.act('parcels.redirect', { parcel: 'GD48213', to: '3 Fern Street' });
+
+  await waitFor(() => {
+    expect(ctx.carrier.bookings).toHaveLength(1);
+  });
+
+  // past the attempt's limit, then the time that the carrier has to show what it did, in steps that
+  // leave the look itself its own limit
+  await waitFor(() => {
+    ctx.clock.advance(5000);
+
+    expect(ctx.carrier.asked).toHaveLength(2);
+  });
+
+  expect({
+    asked: ctx.carrier.asked.map(([request]) => request),
+    booked: ctx.carrier.bookings.length,
+  }).toStrictEqual({
+    asked: ['POST /redirects', expect.stringMatching(/^GET \/redirects\/./u)],
+    booked: 1,
+  });
+});
+
+test('it binds the key to the address in the form that nixie compares', async () => {
+  const ctx = await setupTest();
+
+  const written = ctx.carrier.origin.replace('http:', 'HTTP:');
+
+  await ctx.you.act('parcels.connect', { carrier: written, key: 'key-foxglove' });
+
+  const redirected = await ctx.you.act(
+    'parcels.redirect',
+    { parcel: 'GD48213', to: '3 Fern Street' },
+    { waitForOutcomeMs: 5000 },
+  );
+
+  expect(redirected.kind).toBe('done');
+});
+
+test('it takes a new carrier in place of the earlier one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('parcels.connect', { carrier: ctx.carrier.origin, key: 'key-foxglove' });
+  await ctx.you.act('parcels.connect', { carrier: ctx.nextCarrier.origin, key: 'key-marigold' });
+
+  const redirected = await ctx.you.act(
+    'parcels.redirect',
+    { parcel: 'GD48213', to: '3 Fern Street' },
+    { waitForOutcomeMs: 5000 },
+  );
+
+  expect({ redirected: redirected.kind, asked: ctx.carrier.asked }).toStrictEqual({
+    redirected: 'done',
+    asked: [],
+  });
+});
+
+test('it refuses to look up a parcel before a carrier is connected', async () => {
+  const ctx = await setupTest();
+  const tracked = await ctx.you.act('parcels.track', { parcel: 'GD48213' });
+
+  expect(tracked).toMatchObject({ kind: 'refused', refusal: { kind: 'no-carrier' } });
+});
+
+test.each(['../redirects', 'GD48/213', 'gd48213', ''])(
+  'it refuses %p as a tracking number',
+  async (parcel) => {
+    const ctx = await setupTest();
+    const tracked = await ctx.you.act('parcels.track', { parcel });
+
+    expect(tracked.kind).toBe('invalid');
+  },
+);

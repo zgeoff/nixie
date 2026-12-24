@@ -21,7 +21,15 @@ async function setupTest() {
     log: throwHookFailure,
   };
 
-  const parts = { files, ...io };
+  const parts = {
+    files,
+    homeZone: 'UTC',
+    origin: null,
+    model: null,
+    network: null,
+    backupDir: null,
+    ...io,
+  };
 
   const installed = await installSmall(parts);
 

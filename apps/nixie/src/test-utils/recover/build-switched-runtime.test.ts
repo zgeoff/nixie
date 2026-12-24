@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startProcessSandboxes } from '../start-process-sandboxes.ts';
+import { startProcessSandboxes } from '@heynixie/sandbox/test-utils';
 import { buildSwitchedRuntime } from './build-switched-runtime.ts';
 
 async function setupTest() {

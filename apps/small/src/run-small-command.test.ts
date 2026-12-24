@@ -70,6 +70,44 @@ test('it starts on an installed store, and exits 0 once it is asked to stop', as
   });
 });
 
+test('it serves the web on the port in its settings, and says where', async () => {
+  const ctx = setupTest();
+
+  await ctx.run('install');
+
+  const running = ctx.run('start', { SMALL_PORT: '0' });
+
+  const line = await waitFor(() => {
+    const serving = ctx.lines.find((candidate) => candidate.startsWith('serving '));
+
+    expect(serving).toBeDefined();
+
+    return serving;
+  });
+
+  const answered = await fetch(`${String(line).slice('serving '.length)}/rpc/operations/list`, {
+    method: 'POST',
+  });
+
+  ctx.stop();
+
+  await running;
+
+  // an API that knows no caller, and no page
+  expect(answered.status).toBe(403);
+});
+
+test('it refuses a port that no server can listen on', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run('start', { SMALL_PORT: '70000' });
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 1,
+    lines: ['refused bad-setting: SMALL_PORT must be a port number'],
+  });
+});
+
 test('it prints a sign-in code that lasts 15 minutes', async () => {
   const ctx = setupTest();
 
