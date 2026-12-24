@@ -44,15 +44,49 @@ const ruleVersionSchema = z.object({
 
 export const historyOutputSchema = z.array(ruleVersionSchema);
 export const missingSchema = z.object({ code: z.literal('missing') });
+const baseSchema = z.int().describe('The version of the rule that you read.');
 
-export const changeInputSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('write'), body: ruleBodySchema }),
-  z.object({ kind: z.literal('edit'), rule: ruleIDSchema, base: z.int(), body: ruleBodySchema }),
-  z.object({ kind: z.literal('retire'), rule: ruleIDSchema, base: z.int() }),
-  z.object({ kind: z.literal('restore'), rule: ruleIDSchema, base: z.int() }),
+// A change as the code reads it, which holds exactly the fields that its kind takes.
+export const ruleChangeSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('write'), body: ruleBodySchema }),
+  z.strictObject({
+    kind: z.literal('edit'),
+    rule: ruleIDSchema,
+    base: baseSchema,
+    body: ruleBodySchema,
+  }),
+  z.strictObject({ kind: z.literal('retire'), rule: ruleIDSchema, base: baseSchema }),
+  z.strictObject({ kind: z.literal('restore'), rule: ruleIDSchema, base: baseSchema }),
 ]);
 
-export type ChangeInput = z.output<typeof changeInputSchema>;
+export type ChangeInput = z.output<typeof ruleChangeSchema>;
+
+// The same change in one flat object, because a model API shows no fields of a tool whose input is a
+// choice of objects.
+export const changeInputSchema = z
+  .strictObject({
+    kind: z
+      .enum(['write', 'edit', 'retire', 'restore'])
+      .describe('write adds a rule. The others change the one that rule names.'),
+    rule: ruleIDSchema
+      .optional()
+      .describe("The rule's short ID, such as rul_3k9a. Leave it out to write one."),
+    base: baseSchema
+      .optional()
+      .describe('The version of the rule that you read. Leave it out to write one.'),
+    body: ruleBodySchema
+      .optional()
+      .describe(
+        'The whole rule as it should be. To edit one, repeat what stays the same. Leave it out to retire or restore one.',
+      ),
+  })
+  .superRefine((input, context) => {
+    const parsed = ruleChangeSchema.safeParse(input);
+
+    for (const issue of parsed.error?.issues ?? []) {
+      context.addIssue({ code: 'custom', path: issue.path, message: issue.message });
+    }
+  });
 
 export const changeOutputSchema = z.object({ rule: z.string(), version: z.int() });
 

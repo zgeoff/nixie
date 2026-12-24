@@ -1,4 +1,4 @@
-import { parseContact } from '@heynixie/kernel';
+import { field, parseContact } from '@heynixie/kernel';
 import type { Contact } from '@heynixie/kernel';
 import { z } from 'zod';
 
@@ -182,7 +182,7 @@ export const ruleBodySchema = z
     ruling: z.enum(['allow', 'ask', 'deny']),
     ...matchFields,
     except: listOf(exceptBlockSchema),
-    expiresAtMs: z.int().nonnegative().optional(),
+    expiresAtMs: field.time().optional().describe('When the rule ends. Leave it out for never.'),
     ...conditionFields,
   })
   .refine(noteRule.check, noteRule.params);

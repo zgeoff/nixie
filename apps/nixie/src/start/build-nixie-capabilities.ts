@@ -105,7 +105,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'backups.stage': ['you', 'conversation', 'host'],
     'backups.read': ['you', 'conversation'],
 
-    // Only the conversation proposes a mandate.
+    // Only the conversation proposes a mandate or a rule. What lets it do more always asks you.
+    'rules.change': ['you', 'conversation'],
     'rules.list-standing': ['you', 'conversation'],
     'rules.propose-mandate': ['you', 'conversation'],
     'rules.end-mandate': ['you'],
@@ -125,7 +126,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'agent.read-results': threads,
     'rules.list': ['you'],
     'rules.history': ['you'],
-    'rules.change': ['you'],
     'rules.test': ['you'],
     'devices.issue-code': ['you'],
     'devices.list': ['you'],

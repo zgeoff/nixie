@@ -980,9 +980,11 @@ test('it reads your zone only for an action that a rule with a condition may jud
 
   invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
 
+  const readsForWords = ctx.zone.reads;
+
   await ctx.owner.act('rules.history', { rule: written.value.rule });
 
-  const readsForYou = ctx.zone.reads;
+  const readsForYou = ctx.zone.reads - readsForWords;
 
   await ctx.assistant.act('notebook.write', { title: 'groceries' });
 
@@ -1135,6 +1137,113 @@ test('it refuses an edit against a version that is no longer the latest', async 
   });
 
   expect(stale).toMatchObject({ kind: 'refused', refusal: { code: 'stale' } });
+});
+
+test("it refuses the assistant's change from an old version, with no card and the version it has now", async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'notes', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+
+  const rule = written.value.rule;
+
+  await ctx.owner.act('rules.change', {
+    kind: 'edit',
+    rule,
+    base: 1,
+    body: { name: 'notes', ruling: 'deny', effects: ['notebook.write'] },
+  });
+
+  const proposed = await ctx.assistant.act('rules.change', {
+    kind: 'edit',
+    rule,
+    base: 1,
+    body: { name: 'notes', ruling: 'allow', effects: ['notebook.write'] },
+  });
+
+  const open = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  expect({ proposed, open }).toMatchObject({
+    proposed: { kind: 'refused', refusal: { code: 'stale', current: 2 } },
+    open: { kind: 'done', value: [] },
+  });
+});
+
+test("it closes the assistant's card about a rule once you change that rule, and leaves a card about another", async () => {
+  const ctx = await setupTest();
+
+  const writeRule = async (name: string) => {
+    const written = await ctx.owner.act('rules.change', {
+      kind: 'write',
+      body: { name, ruling: 'ask', effects: ['notebook.write'] },
+    });
+
+    invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+
+    return written.value.rule;
+  };
+
+  const changed = await writeRule('notes');
+  const other = await writeRule('more notes');
+
+  await ctx.assistant.act('rules.change', { kind: 'retire', rule: changed, base: 1 });
+  await ctx.assistant.act('rules.change', { kind: 'retire', rule: other, base: 1 });
+  await ctx.assistant.act('notebook.write', { title: 'groceries' });
+
+  await ctx.owner.act('rules.change', {
+    kind: 'edit',
+    rule: changed,
+    base: 1,
+    body: { name: 'notes', ruling: 'deny', effects: ['notebook.publish'] },
+  });
+
+  const open = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  invariant(open.kind === 'done', 'you can list the questions');
+
+  expect(
+    open.value.map((card) => card.description.kind === 'drawn' && card.description.value.sentence),
+  ).toIncludeSameMembers(['Retire the rule "more notes"', 'Write the note groceries.']);
+});
+
+test('it shows the whole rule on a card, before and after an edit', async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'notes', ruling: 'ask', effects: ['notebook.write'], note: 'for now' },
+  });
+
+  invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+
+  const description = await ctx.describeChange({
+    kind: 'edit',
+    rule: written.value.rule,
+    base: 1,
+    body: {
+      name: 'late notes',
+      ruling: 'deny',
+      effects: ['notebook.write'],
+      condition: 'now.getHours("UTC") > 21',
+      note: 'late at night',
+    },
+  });
+
+  expect(description).toStrictEqual({
+    sentence: 'Change the rule "notes"',
+    fields: [
+      { label: 'Before', value: 'Ask before notebook.write.' },
+      { label: 'Before note', value: 'for now' },
+      { label: 'New name', value: 'late notes' },
+      { label: 'After', value: 'Deny notebook.write, when its condition holds.' },
+      { label: 'After condition', value: 'now.getHours("UTC") > 21' },
+      { label: 'After note', value: 'late at night' },
+    ],
+  });
 });
 
 test('it refuses a rule whose condition fails the check, before it is written', async () => {
@@ -1377,13 +1486,8 @@ test('it shows the rule as it stands in the description of a retire', async () =
   });
 
   expect(description).toStrictEqual({
-    sentence: `Retire the rule ${written.value.rule}`,
-    fields: [
-      {
-        label: 'Before',
-        value: JSON.stringify({ name: 'no notes', ruling: 'deny', effects: ['notebook.write'] }),
-      },
-    ],
+    sentence: 'Retire the rule "no notes"',
+    fields: [{ label: 'Rule', value: 'Deny notebook.write.' }],
   });
 });
 

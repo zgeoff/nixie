@@ -34,7 +34,7 @@ export function buildListStanding(
 ): Operation<RulesScope, Record<string, never>, ListStandingOutput> {
   return {
     description:
-      'Lists what you may do in this conversation without asking, and what you must ask for: the standing allow and ask rules, and the 50 newest mandates, whoever started them, each with its rules in words. Use it before rules_propose_mandate, because a mandate may already cover the calls. A mandate also shows its title, when it ends and its state: pending while it waits for {{ owner.name }}, then active, rejected, lapsed, ended or expired. It gets its ID once it is approved. A rule with a condition shows the condition in words and as written. A standing rule also gives its version and its body. Rules that deny are left out.',
+      'Lists what you may do in this conversation without asking, and what you must ask for: the standing allow and ask rules, and the 50 newest mandates, whoever started them, each with its rules in words. Use it before rules_propose_mandate, because a mandate may already cover the calls. A mandate also shows its title, when it ends and its state: pending while it waits for {{ owner.name }}, then active, rejected, lapsed, ended or expired. It gets its ID once it is approved. A rule with a condition shows the condition in words and as written. A standing rule also gives its version and its body, which an edit with rules_change starts from. Rules that deny are left out.',
     toolName: 'rules_list',
     input: z.strictObject({}),
     output: listStandingOutputSchema,

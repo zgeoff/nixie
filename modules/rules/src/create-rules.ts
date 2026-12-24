@@ -14,6 +14,7 @@ import { versioned } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildChangeRule } from './change/build-change-rule.ts';
+import { createRuleItems } from './change/create-rule-items.ts';
 import { readForgetWidens } from './change/read-forget-widens.ts';
 import { READ_IMPACT } from './constants.ts';
 import { buildTestRules } from './draft/build-test-rules.ts';
@@ -129,12 +130,14 @@ export function createRules(options: RulesOptions) {
   const readZone = options.readZone;
   const news = options.news ?? null;
 
-  const items = versioned<RulesTables>()({
+  const core = versioned<RulesTables>()({
     owner: 'rules',
     type: 'rule',
     body: ruleBodySchema,
     undo: false,
   });
+
+  const items = createRuleItems(core);
 
   const kit = defineFeature<RulesTables>()({
     name: 'rules',
@@ -145,7 +148,7 @@ export function createRules(options: RulesOptions) {
       mandate: { shortIDPrefix: 'man' },
     },
     migrations: [
-      ...items.migrations,
+      ...core.migrations,
       buildLapsesMigration(),
       buildMandateRulesMigration(),
       buildTaskRulesMigration(),
@@ -182,7 +185,7 @@ export function createRules(options: RulesOptions) {
 
     const heads = await items.list(tx, { state });
 
-    const reads = await items.readMany(
+    const reads = await core.readMany(
       tx,
       heads.map((head) => head.item),
     );
@@ -369,7 +372,7 @@ export function createRules(options: RulesOptions) {
     }),
 
     'rules.change': kit.operation(
-      buildChangeRule({ items, writeEmptyEnded: mandates.writeEmptyEnded }),
+      buildChangeRule({ items, writeEmptyEnded: mandates.writeEmptyEnded, readZone }),
     ),
 
     'rules.grant-task': kit.operation(
@@ -421,7 +424,7 @@ export function createRules(options: RulesOptions) {
     about: 'ask {{ owner.name }} to let you do more, such as allow a kind of action for a while.',
     operations,
     projections: [
-      items.projection,
+      core.projection,
       buildLapsesProjection(),
       buildMandateRulesProjection(),
       buildTaskRulesProjection(),

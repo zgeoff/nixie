@@ -1,7 +1,7 @@
 import type { ReadTx, SubjectRef, WiredRead, WiredReadPort, WriteTx } from '@heynixie/kernel';
-import type { VersionedCore } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import type { RuleItems } from '../change/create-rule-items.ts';
 import { collectTaskRuleChanges } from '../propose/collect-task-rule-changes.ts';
 import type {
   TaskRuleChange,
@@ -16,10 +16,7 @@ import type { RuledTask, TaskProposal } from './types.ts';
 
 export interface TaskGrantsDeps {
   readonly consent: TaskRuleInput['consent'];
-  readonly items: Pick<
-    VersionedCore<'rules', 'rule', RulesTables, RuleBody, never>,
-    'edit' | 'list' | 'read' | 'retire'
-  >;
+  readonly items: Pick<RuleItems, 'edit' | 'list' | 'read' | 'retire'>;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
   readonly readEffects: (wired: WiredRead, operation: string) => readonly string[];
   readonly readZone: WiredReadPort<[], string>;
