@@ -202,7 +202,7 @@ with nothing left to say is not a condition.
 |                          | [Copies of requests](core/request-copies.md)                         | seeing what a model was sent                              |
 | Threads and the agent    | [Threads and triggers](core/threads-and-triggers.md)                 | inboxes, waits and what wakes them                        |
 |                          | [Steps of a thread](core/thread-steps.md)                            | what runs when a thread wakes                             |
-|                          | [Timers and your time zone](core/timers-and-zone.md)                 | times, schedules and late ones                            |
+|                          | [Times and the user's zone](../architecture/times.md)                | times, schedules and late ones                            |
 |                          | [The agent](core/agent.md)                                           | the loop that runs a model on a thread                    |
 |                          | [What a message shows the model](core/agent-pictures.md)             | pasted words, files and pictures                          |
 |                          | [Asks and reads](core/agent-asks-and-reads.md)                       | small questions to a model, and reading back              |

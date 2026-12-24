@@ -333,7 +333,7 @@ Setting and ending:
 
 - What the match of each trigger holds: each feature's design.
 - When a task ends while a wait of its own stands: tasks, with `countWaits`.
-- Times and schedules: [timers and the zone](./timers-and-zone.md).
+- Times and schedules: [times and the user's zone](../../architecture/times.md).
 - A wait that starts in the past. It would wake for news the caller has just been shown.
 - One task asking another. Tasks builds it from messages.
 

@@ -351,15 +351,15 @@ compaction later opens with the new form.
 
 ## Contracts shared with other pieces
 
-| Contract                                                                                                   | Owner                           | Who uses it                           |
-| ---------------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------- |
-| `ModelWords`, `createModelWords`, `SurfaceHost`, `ToolSurface`, `AssistantTools`, `ToolOutcome`, `actOnce` | [agent](./agent.md)             | this package, [scripts](./scripts.md) |
-| Keeping `loads` with a result, carrying them over, and the opening block's place                           | agent                           | this package gives the words          |
-| Sending a form that loads later without a new prompt                                                       | each model provider's adapter   | the agent                             |
-| `listOffered`, `Listing.group`, `about`, `isOffered`, `edits`, `field.file({ isShown })`                   | [kernel](./kernel-actions.md)   | this package, scripts, the prompt     |
-| `readZone`                                                                                                 | [threads](./timers-and-zone.md) | `ModelWords`                          |
-| `renderHeld`, for a held action and a denied one                                                           | [rules](./rules.md)             | this package, as `wordRuling`         |
-| `readInfo`, which answers `damaged`                                                                        | [files](./files.md)             | `ModelWords`                          |
+| Contract                                                                                                   | Owner                                  | Who uses it                           |
+| ---------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------- |
+| `ModelWords`, `createModelWords`, `SurfaceHost`, `ToolSurface`, `AssistantTools`, `ToolOutcome`, `actOnce` | [agent](./agent.md)                    | this package, [scripts](./scripts.md) |
+| Keeping `loads` with a result, carrying them over, and the opening block's place                           | agent                                  | this package gives the words          |
+| Sending a form that loads later without a new prompt                                                       | each model provider's adapter          | the agent                             |
+| `listOffered`, `Listing.group`, `about`, `isOffered`, `edits`, `field.file({ isShown })`                   | [kernel](./kernel-actions.md)          | this package, scripts, the prompt     |
+| `readZone`                                                                                                 | [threads](../../architecture/times.md) | `ModelWords`                          |
+| `renderHeld`, for a held action and a denied one                                                           | [rules](./rules.md)                    | this package, as `wordRuling`         |
+| `readInfo`, which answers `damaged`                                                                        | [files](./files.md)                    | `ModelWords`                          |
 
 ## Designer's calls and assumptions
 
