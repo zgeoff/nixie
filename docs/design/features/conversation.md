@@ -289,8 +289,10 @@ outbox: chatting.guardOutbox(threads.outbox), // NEW: drops the late notice of a
   page the sends that you stopped.
 - When an earlier try may have reached the service, the page says that it may have gone.
 - Cards that wait for you stay open.
-- When the turn still waits for a script, that script stops within a second. nixie holds that stop
-  in memory, so a restart within the second leaves the script going.
+- When the turn still waits for a script, that script stops within a second. When nixie restarts in
+  that second, it stops the script after it starts again. The turn ends once the stop is stored, up
+  to a second after your press. When nixie can't store the stop for 5 seconds, the turn ends anyway,
+  and a restart then leaves the script going.
 - A script that waits for your answer, or that outlasted its turn, goes on. Its queued sends are
   cancelled, and it can queue more unless the page also calls `scripts.stop`.
 - The page reads again once the turn has ended, and sends a second press for anything queued in
