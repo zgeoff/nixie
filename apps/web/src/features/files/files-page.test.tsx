@@ -25,6 +25,7 @@ function setupTest() {
       ],
       next: null,
     },
+    'code.read-imported': { hasImported: false },
     'code.forget': { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 1 },
   });
 
@@ -82,7 +83,7 @@ test('it says that the program and the captions stay when a forget takes a whole
   const dialog = await ctx.rendered.findByRole('group', { name: 'Forget this file' });
 
   expect(dialog).toHaveTextContent(
-    'nixie erases its name and its bytes. The program stays, and so does the caption of each file it sent. Other text that repeats it stays,',
+    "nixie erases its name and its bytes. The program stays in nixie's own record of the conversation, and the caption of each file it sent stays too. Other text that repeats it stays,",
   );
 });
 
