@@ -8,6 +8,7 @@ import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { buildFaultEnv } from '../src/test-utils/recover/build-fault-env.ts';
 import { createFaultNixie } from '../src/test-utils/recover/create-fault-nixie.ts';
 
@@ -39,6 +40,8 @@ async function setupTest() {
       ended.exitCode === 0,
       `${name} ${args.join(' ')} failed:\n${ended.stdout}${ended.stderr}`,
     );
+
+    return ended.stdout;
   };
 
   const removeStore = () => {
@@ -71,6 +74,12 @@ async function setupTest() {
         NIXIE_BACKUP_KEY_PASSWORD: 'key-word',
       }),
 
+    // The ID of the first backup in the job's own list, which is data.
+    parseFirstID: (listed: string) =>
+      z
+        .object({ repository: z.literal('data'), snapshotID: z.string() })
+        .parse(JSON.parse(listed.split('\n')[0] ?? '')).snapshotID,
+
     // Gathers a pair from the sets that wait, and resolves to its folder.
     copyFromSet: (set: string, name: string) => {
       const pair = join(folder, 'pair');
@@ -98,7 +107,7 @@ async function setupTest() {
 }
 
 test.skipIf(isResticMissing)(
-  'it comes back on an empty host from storage, with its messages and files, and without what was forgotten',
+  'it comes back on an empty host from a backup in the list of storage, with its messages and files, and without what was forgotten',
   async () => {
     const ctx = await setupTest();
 
@@ -133,7 +142,12 @@ test.skipIf(isResticMissing)(
     await ctx.waitForSet('000000000002');
     await first.stop();
     await ctx.runJob(['run']);
-    await ctx.runJob(['fetch', '--to', join(ctx.folder, 'fetched')]);
+
+    const listed = await ctx.runJob(['snapshots']);
+
+    const snapshotID = ctx.parseFirstID(listed);
+
+    await ctx.runJob(['fetch', '--to', join(ctx.folder, 'fetched'), '--data-snapshot', snapshotID]);
 
     ctx.emptyHost();
 
