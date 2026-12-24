@@ -131,7 +131,7 @@ async function setupTest() {
 
         const open = await readQuestions();
 
-        expect(open).toHaveLength(1);
+        expect(open.map((question) => question.reason.kind)).toStrictEqual(['unknown-send']);
       });
 
       const [question] = await readQuestions();
@@ -762,6 +762,42 @@ test('it gives no new place to an attempt whose work was stopped while it was ou
   await out.promise;
 
   await ctx.write(ctx.trips, (tx) => tx.stopCause(cause));
+
+  landing.resolve(undefined);
+
+  await waitForQuiet();
+
+  expect(rulings).toStrictEqual([
+    { kind: 'deny', reason: 'the work was stopped, so it goes to no new place' },
+  ]);
+});
+
+test('it gives no new place to the attempt of "Send it again" stopped after the clock went back', async () => {
+  const ctx = await setupTest();
+
+  const rulings: DestinationRuling[] = [];
+  const out = Promise.withResolvers<undefined>();
+  const landing = Promise.withResolvers<undefined>();
+
+  ctx.harbour.cross = async (_route, context) => {
+    out.resolve(undefined);
+
+    await landing.promise;
+
+    const ruling = await context.checkDestination('https://south.example/tickets');
+
+    rulings.push(ruling);
+
+    return 'crossed';
+  };
+
+  await ctx.sendAgainAfterStop('trip-1');
+
+  await out.promise;
+
+  ctx.clock.setBack(3_600_000);
+
+  await ctx.write(ctx.trips, (tx) => tx.stopCause({ type: 'trips.trip', id: 'trip-1' }));
 
   landing.resolve(undefined);
 
