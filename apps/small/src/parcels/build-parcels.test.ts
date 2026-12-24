@@ -1,8 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { forgetAndReadTraces, startTestHost } from '@heynixie/kernel/test-utils';
 import { openNetwork } from '@heynixie/network';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { startCarrier } from '../test-utils/start-carrier.ts';
 import { buildParcels } from './build-parcels.ts';
 
@@ -34,6 +35,7 @@ async function setupTest() {
     carrier,
     nextCarrier,
     clock: started.clock,
+    testHost: started,
     writeRestored: started.writeRestored,
     you: started.capability(),
   };
@@ -151,6 +153,37 @@ test('it asks you about a redirect from a restored backup that the carrier does 
   expect({ open, asked: ctx.carrier.asked.map(([request]) => request) }).toMatchObject({
     open: { value: [{ reason: { kind: 'unknown-send' } }] },
     asked: ['POST /redirects', expect.stringMatching(/^GET \/redirects\/./u)],
+  });
+});
+
+test('it leaves the address of a redirect nowhere once you forget the redirect', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('parcels.connect', { carrier: ctx.carrier.origin, key: 'key-foxglove' });
+
+  const redirected = await ctx.you.act(
+    'parcels.redirect',
+    { parcel: 'GD48213', to: 'Foxglove Cottage' },
+    { waitForOutcomeMs: 5000 },
+  );
+
+  invariant(redirected.kind === 'done', `the redirect ended ${redirected.kind}`);
+
+  const traces = await forgetAndReadTraces(ctx.testHost, {
+    words: 'Foxglove Cottage',
+    forget: () =>
+      ctx.you.act('kernel.forget', {
+        subject: { type: 'kernel.action', id: redirected.actionID },
+      }),
+  });
+
+  expect(traces).toStrictEqual({
+    before: [
+      'log: kernel.action-started',
+      'log: kernel.action-described',
+      'log: kernel.send-queued',
+    ],
+    after: [],
   });
 });
 
