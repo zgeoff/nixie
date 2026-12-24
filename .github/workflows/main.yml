@@ -162,8 +162,9 @@ jobs:
         if: failure()
         run: sudo journalctl -u imp-host --no-pager -n 500
 
-  # The nixie image, built once and pushed by digest to the job's own registry, then sized, installed,
-  # restarted and refused a wrong key against throwaway data. Nothing leaves the runner.
+  # Each image that a release ships, built once and pushed by digest to the job's own registry, then
+  # sized and checked. The nixie image is installed, restarted and refused a wrong key against
+  # throwaway data, and the Compose recipe runs on the images. Nothing leaves the runner.
   images:
     needs: [pick-tests, checks]
     if: ${{ fromJSON(needs.pick-tests.outputs.runs)['images'] }}
@@ -198,34 +199,6 @@ jobs:
         with:
           driver-opts: network=host
 
-      - name: Build the nixie image
-        id: nixie
-        uses: ./.github/actions/build-image
-        with:
-          repository: localhost:5000/nixie
-          dockerfile: apps/nixie/Dockerfile
-          cache-scope: nixie
-
-      # within its budget in scripts/images/image-size-budgets.ts
-      - name: Check the nixie image size
-        env:
-          IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
-        run: bun run --silent ci:images:check-image-size nixie
-
-      - name: Check that the nixie image installs, restarts and delivers on throwaway data
-        env:
-          NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
-        run: bun run --silent ci:images:check-nixie-image
-
-      # the next step's tests skip themselves with no model, so this one fails when it copies none
-      - name: Copy the search model out of the nixie image
-        env:
-          NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
-        run: bun run --silent ci:images:copy-encoder
-
-      - name: Run the encoder's tests on the model that ships
-        run: bun run --silent ci:images:check-encoder
-
       - name: Build the code image
         id: code
         uses: ./.github/actions/build-image
@@ -240,6 +213,37 @@ jobs:
           IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
         run: bun run --silent ci:images:check-image-size code
 
+      # after the code image, whose digest it carries as the default of NIXIE_CODE_IMAGE
+      - name: Build the nixie image
+        id: nixie
+        uses: ./.github/actions/build-image
+        with:
+          repository: localhost:5000/nixie
+          dockerfile: apps/nixie/Dockerfile
+          cache-scope: nixie
+          build-args: CODE_IMAGE=localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
+
+      # within its budget in scripts/images/image-size-budgets.ts
+      - name: Check the nixie image size
+        env:
+          IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
+        run: bun run --silent ci:images:check-image-size nixie
+
+      - name: Check that the nixie image installs, restarts and delivers on throwaway data
+        env:
+          NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
+          CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
+        run: bun run --silent ci:images:check-nixie-image
+
+      # the next step's tests skip themselves with no model, so this one fails when it copies none
+      - name: Copy the search model out of the nixie image
+        env:
+          NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
+        run: bun run --silent ci:images:copy-encoder
+
+      - name: Run the encoder's tests on the model that ships
+        run: bun run --silent ci:images:check-encoder
+
       # a sandbox starts its container from an image the Docker daemon holds, so pull the digest first
       - name: Pull the code image
         env:
@@ -253,6 +257,48 @@ jobs:
         env:
           NIXIE_CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
         run: bun run --silent ci:images:check-code-image
+
+      - name: Build the backup image
+        id: backup
+        uses: ./.github/actions/build-image
+        with:
+          repository: localhost:5000/nixie-backup
+          dockerfile: apps/backup-job/Dockerfile
+          cache-scope: backup
+
+      # within its budget in scripts/images/image-size-budgets.ts
+      - name: Check the backup image size
+        env:
+          IMAGE: localhost:5000/nixie-backup@${{ steps.backup.outputs.digest }}
+        run: bun run --silent ci:images:check-image-size backup
+
+      - name: Check that the backup image runs its pinned restic and the job
+        env:
+          BACKUP: localhost:5000/nixie-backup@${{ steps.backup.outputs.digest }}
+        run: bun run --silent ci:images:check-backup-image
+
+      # the Compose recipe, on the images that this job built
+      - name: Write the recipe with the built images
+        env:
+          RECIPE_DIR: ${{ runner.temp }}/recipe
+          NIXIE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
+          BACKUP: localhost:5000/nixie-backup@${{ steps.backup.outputs.digest }}
+        run: bun run --silent ci:compose:write-pinned-recipe
+
+      - name: Check that the backup credentials stay apart
+        env:
+          RECIPE_DIR: ${{ runner.temp }}/recipe
+        run: bun run --silent ci:compose:check-backup-credentials
+
+      - name: Check that the recipe installs, signs in, backs up, restarts and restores
+        env:
+          RECIPE_DIR: ${{ runner.temp }}/recipe
+        run: bun run --silent ci:compose:check-recipe
+
+      - name: Show the recipe's logs
+        if: failure()
+        working-directory: ${{ runner.temp }}
+        run: docker compose --project-directory recipe logs --no-color
 
   # Starts the preview recipe as a preview's host starts it, waits until each service is healthy,
   # then checks nixie through the preview's one origin: its health, its client's page, a sign-in and

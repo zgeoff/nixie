@@ -1,9 +1,11 @@
 # Code layout
 
 nixie is one Bun workspace. Every package is private and takes the name `@heynixie/<folder>`. Every
-package is consumed as source through an `exports` map whose `.` points at `src/index.ts`. To change
-the package and edge tables below, edit a package's `package.json` or the edges in
-[`.oxlintrc.json`](../../.oxlintrc.json), then run `bun run package-map`, which writes the tables.
+package is consumed as source through an `exports` map whose `.` points at `src/index.ts`. A release
+publishes the API contract and the Pulumi component to npm from a build of their source, so both
+stay private here too. To change the package and edge tables below, edit a package's `package.json`
+or the edges in [`.oxlintrc.json`](../../.oxlintrc.json), then run `bun run package-map`, which
+writes the tables.
 
 ## Folders
 
@@ -15,6 +17,7 @@ the package and edge tables below, edit a package's `package.json` or the edges 
 | `apps/`      | what a person runs: the standard distribution, a smaller one, and the web client          |
 | `guests/`    | what runs inside a sandbox, such as the image for the model's code, outside the workspace |
 | `migration/` | the offline import from v1; removing it as the steps below say leaves a working build     |
+| `deploy/`    | the Compose recipe, and the Pulumi component that runs nixie on Kubernetes                |
 | `verify/`    | the verify CLI, which starts nixie and checks a change in it as the user would            |
 | `preview/`   | the throwaway test build of one pull request, outside the workspace                       |
 | `scripts/`   | repo tooling, such as the boundary checks, outside the workspace                          |
@@ -101,6 +104,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `migration/v1-reminders`    | migration    | the import extension for v1's reminders                                                                                                                                | `./test-utils`                          |
 | `migration/v1-rules`        | migration    | the import extension for v1's rules                                                                                                                                    | `./test-utils`                          |
 | `migration/v1-tasks`        | migration    | the import extension for v1's tasks                                                                                                                                    | `./test-utils`                          |
+| `deploy/pulumi-k8s`         | deployment   | the Pulumi component that runs nixie on Kubernetes, with its backups                                                                                                   |                                         |
 | `verify`                    | verify       | the verify CLI, which drives a running nixie as its user would and records what it checked                                                                             |                                         |
 
 <!-- end generated:packages -->
@@ -132,6 +136,7 @@ tests included.
 | `web-entry`     | `apps/{nixie,small}/web/`                                                                | client, lib                                   |
 | `migration`     | `migration/`                                                                             | module, lib, adapter, distribution, migration |
 | `verify`        | `verify`                                                                                 | core, lib, adapter, verify                    |
+| `deployment`    | `deploy/`                                                                                | deployment                                    |
 
 <!-- end generated:edges -->
 

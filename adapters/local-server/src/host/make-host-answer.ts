@@ -100,6 +100,15 @@ export function makeHostAnswer(
 
         return revokePasskey(call.input.passkeyID);
       }),
+      act: implementer.act.handler(async (call) => {
+        const answer = await requireCommands(call.errors).act?.(call.input);
+
+        if (answer === undefined || answer === null) {
+          throw call.errors.UNSUPPORTED();
+        }
+
+        return answer;
+      }),
     }),
     {
       interceptors: [

@@ -28,7 +28,7 @@ const keyMount = '/run/secrets/nixie-root-key';
 
 // Drives the image named by NIXIE_IMAGE through install, start, restart, serving and its refusals on
 // a throwaway volume and folder, and exits 1 with one line per expectation it missed.
-async function runImageCheck(image: string): Promise<number> {
+async function runImageCheck(image: string, codeImage: string): Promise<number> {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-image-'));
   const volume = `nixie-image-check-${crypto.randomUUID()}`;
 
@@ -62,6 +62,7 @@ async function runImageCheck(image: string): Promise<number> {
 
     const wrongKey = runDocker(['run', '--rm', ...withKey(otherKey), image, 'start']);
     const missingKey = runDocker(['run', '--rm', ...onVolume, image, 'start']);
+    const sandboxManifest = runDocker(['run', '--rm', ...hardened, image, 'sandbox-manifest']);
     const encoderCheck = runDocker(['run', '--rm', ...hardened, image, 'check-encoder']);
 
     const served = await runServedCheck(image, withKey(rootKey));
@@ -75,6 +76,8 @@ async function runImageCheck(image: string): Promise<number> {
       restart,
       wrongKey,
       missingKey,
+      sandboxManifest,
+      codeImage,
       encoderCheck,
       served,
     });
@@ -85,7 +88,7 @@ async function runImageCheck(image: string): Promise<number> {
 
     if (failures.length === 0) {
       console.log(
-        `${image} installs, restarts, refuses a wrong or missing key, matches by meaning with its encoder, and serves the client and your operations to a device signed in with an operator code`,
+        `${image} installs, restarts, refuses a wrong or missing key, names its sandbox images, matches by meaning with its encoder, and serves the client and your operations to a device signed in with an operator code`,
       );
     }
 
@@ -209,11 +212,16 @@ if (import.meta.main) {
   const image = process.env['NIXIE_IMAGE'];
 
   if (image === undefined || image === '') {
-    console.error('usage: NIXIE_IMAGE=<image reference> bun run-image-check.ts');
+    console.error(
+      'usage: NIXIE_IMAGE=<image reference> [CODE_IMAGE=<image reference>] bun run-image-check.ts',
+    );
+
     process.exit(2);
   }
 
-  const exitCode = await runImageCheck(image);
+  const codeImage = process.env['CODE_IMAGE'] ?? '';
+
+  const exitCode = await runImageCheck(image, codeImage);
 
   process.exit(exitCode);
 }

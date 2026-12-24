@@ -57,6 +57,20 @@ const stageBackupAnswer = z.discriminatedUnion('kind', [
 
 export type StageBackupAnswer = z.output<typeof stageBackupAnswer>;
 
+const actAnswer = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('done'), value: z.unknown() }),
+
+  // The user's rules ask first, so it runs only once the user approves.
+  z.object({ kind: z.literal('asked') }),
+  z.object({ kind: z.literal('refused'), detail: z.string() }),
+]);
+
+export type ActAnswer = z.output<typeof actAnswer>;
+
+const hostAction = z.object({ operation: z.string(), input: z.record(z.string(), z.unknown()) });
+
+export type HostAction = z.output<typeof hostAction>;
+
 // Your rules ask first, so nixie does nothing until you approve it.
 const askedCommand = z.object({ kind: z.literal('asked') });
 const refusalReason = z.enum(['not-found', 'needed', 'invalid', 'denied', 'failed']);
@@ -176,6 +190,10 @@ export const hostContract = {
   // The whole log in clear text, into a new file named by its absolute path. The rules judge it like
   // any other action.
   exportLog: optionalCall.input(z.object({ path: z.string() })).output(exportAnswer),
+
+  // One of the few operations that a distribution lends its host commands, such as a pause. Any other
+  // name answers UNSUPPORTED. The rules judge it like any other action.
+  act: optionalCall.input(hostAction).output(actAnswer),
 
   // The signed-in browsers, oldest first.
   listSessions: optionalCall.input(z.object({})).output(sessionsAnswer),

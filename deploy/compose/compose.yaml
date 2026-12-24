@@ -1,0 +1,131 @@
+# Runs nixie and its backup job from the images of one release, on one host. Take this file from a
+# release, whose copy names each image by its version and digest: the images in the repository's copy
+# don't exist. The guide in docs/guides/compose.md has each step. You change config.yaml, backup.env,
+# .env and the files in secrets/, and never this file, so an upgrade replaces it whole.
+name: nixie
+
+services:
+  # Makes the folders that nixie and the backup job mount, and copies the files in ./secrets into a
+  # volume that only nixie's user reads. Docker makes a volume for root, and your files on the host
+  # keep your own user, so nixie's user could otherwise reach neither. It runs at every up, so a
+  # changed secret reaches nixie at the next one.
+  setup:
+    image: ghcr.io/zgeoff/nixie:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    user: '0:0'
+    entrypoint:
+      - sh
+      - -euc
+      - |
+        # A nixie that runs keeps its folders as they are, so this only makes what is missing. Root
+        # holds neither DAC_OVERRIDE nor FOWNER here, so it changes a folder only while it owns it.
+        make_folder() {
+          [ "$$(stat -c %u "$$1" 2>/dev/null)" = 10001 ] && return
+          [ -d "$$1" ] || { chown 0:0 /data; mkdir "$$1"; }
+          chmod 0700 "$$1"
+          chown 10001:10001 "$$1"
+        }
+        make_folder /data/files
+        make_folder /data/backup
+        chown 10001:10001 /data
+        make_folder /restore
+        # each secret changes in one rename, so a start never reads half of one
+        chown 0:10001 /secrets
+        chmod 0750 /secrets
+        umask 077
+        for file in /host/*; do
+          [ -f "$$file" ] || continue
+          name="$${file##*/}"
+          cp "$$file" "/secrets/.$$name"
+          chmod 0400 "/secrets/.$$name"
+          chown 10001:10001 "/secrets/.$$name"
+          mv -f "/secrets/.$$name" "/secrets/$$name"
+        done
+        for copy in /secrets/*; do
+          [ -e "/host/$${copy##*/}" ] || rm -f "$$copy"
+        done
+    volumes:
+      - data:/data
+      - restore:/restore
+      - secrets:/secrets
+      - ./secrets:/host:ro
+    network_mode: none
+    read_only: true
+    # CHOWN gives each file to nixie's user, and DAC_READ_SEARCH reads your files on the host
+    cap_drop: ['ALL']
+    cap_add: ['CHOWN', 'DAC_READ_SEARCH']
+    security_opt: ['no-new-privileges:true']
+    restart: 'no'
+
+  nixie:
+    image: ghcr.io/zgeoff/nixie:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    environment:
+      NIXIE_CONFIG_PATH: /etc/nixie/config.yaml
+      NIXIE_PORT: '8080'
+      NIXIE_LISTEN: 0.0.0.0
+      NIXIE_FILES_DIR: /data/files
+      NIXIE_BACKUP_DIR: /data/backup
+    # this host alone reaches the port, until NIXIE_BIND in .env names another of its addresses. nixie
+    # speaks plain http, so put a proxy that ends https in front before another machine opens it
+    ports:
+      - ${NIXIE_BIND:-127.0.0.1}:${NIXIE_PORT:-8080}:8080
+    volumes:
+      - data:/data
+      - secrets:/run/secrets:ro
+      - ./config.yaml:/etc/nixie/config.yaml:ro
+      - restore:/restore
+    tmpfs:
+      - /tmp:size=64m
+    read_only: true
+    cap_drop: ['ALL']
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test: ['CMD', 'nixie', 'health']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      # an upgrade of a large store takes minutes, and nixie isn't ready until it ends
+      start_period: 10m
+      start_interval: 2s
+    restart: unless-stopped
+    # longer than nixie's own 30 seconds, so a stop lets the steps under way commit
+    stop_grace_period: 45s
+
+  # Holds the storage's passwords, which nixie never gets, and none of nixie's secrets.
+  backup:
+    image: ghcr.io/zgeoff/nixie-backup:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    command: ['loop']
+    env_file: backup.env
+    volumes:
+      - type: volume
+        source: data
+        target: /backup
+        volume:
+          subpath: backup
+      - type: volume
+        source: data
+        target: /files
+        read_only: true
+        volume:
+          subpath: files
+      # where a backup that you fetch lands, for nixie to restore
+      - restore:/restore
+    # restic keeps its cache here
+    tmpfs:
+      - /tmp:size=256m
+    read_only: true
+    cap_drop: ['ALL']
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+    # a stop waits for the backup under way
+    stop_grace_period: 5m
+
+volumes:
+  data:
+  restore:
+  secrets:

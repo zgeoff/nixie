@@ -1,7 +1,9 @@
 import type {
+  ActAnswer,
   BackupAnswer,
   ExportAnswer,
   HealthAnswer,
+  HostAction,
   OperatorCode,
   PasskeysAnswer,
   RenameAnswer,
@@ -49,6 +51,9 @@ export interface HostCommands {
   readonly renameSession?: (sessionID: string, deviceName: string) => Promise<RenameAnswer>;
   readonly listPasskeys?: () => Promise<PasskeysAnswer>;
   readonly revokePasskey?: (passkeyID: string) => Promise<RevokePasskeyAnswer>;
+
+  // Null for an operation that no host command runs, which answers UNSUPPORTED too.
+  readonly act?: (action: HostAction) => Promise<ActAnswer | null>;
 }
 
 // The parts of a host that runs.

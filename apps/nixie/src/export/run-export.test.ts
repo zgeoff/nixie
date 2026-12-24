@@ -43,6 +43,7 @@ function setupTest() {
             value: { endedAtMs: 0 },
           })),
           exportLog: implementer.exportLog.handler((call) => answerExport(call.input.path)),
+          act: implementer.act.handler(() => ({ kind: 'asked' })),
         }),
       );
 

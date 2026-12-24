@@ -1,3 +1,14 @@
+// The operations behind the host commands that act on a running nixie, for when no browser can sign
+// in. The host socket runs no other by name.
+export const HOST_ACTIONS = [
+  'kernel.pause',
+  'kernel.resume',
+  'threads.read-restored',
+  'tasks.list',
+  'tasks.stop',
+  'tasks.raise-limits',
+] as const;
+
 // A backup of a large store runs long while vacuum into copies it, so a host that answered its ping
 // gets this long to finish one before the command stops waiting.
 export const HOST_BACKUP_TIMEOUT_MS = 30 * 60 * 1000;

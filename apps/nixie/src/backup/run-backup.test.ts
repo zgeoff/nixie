@@ -96,6 +96,7 @@ test('it refuses a backup that a running nixie took on and did not finish within
         value: { endedAtMs: 0 },
       })),
       exportLog: implementer.exportLog.handler(() => ({ kind: 'asked' })),
+      act: implementer.act.handler(() => ({ kind: 'asked' })),
     }),
   );
 

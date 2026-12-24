@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://github.com/zgeoff/nixie/releases/latest/download/config.schema.json
+# What nixie needs to know about this machine. nixie refuses to start on a key it doesn't know.
+# After a change, run: docker compose up --detach --force-recreate --wait
+
+# The address your browser opens. Change it with NIXIE_PORT in .env, or to the https address of the
+# proxy in front.
+origin: http://localhost:8080
+
+# The time zone nixie reads times in, until a message of yours brings another.
+owner_zone: UTC
+
+# The sandbox host. With none, nixie runs with no model. Put its token in secrets/impd-token.
+# impd_url: https://sandboxes.example.com
+# impd_token_path: /run/secrets/impd-token

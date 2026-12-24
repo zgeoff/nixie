@@ -29,6 +29,7 @@ function setupTest() {
             value: { endedAtMs: 0 },
           })),
           exportLog: implementer.exportLog.handler(answerExport),
+          act: implementer.act.handler(() => ({ kind: 'asked' })),
         }),
       );
 

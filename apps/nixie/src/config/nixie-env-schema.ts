@@ -61,6 +61,7 @@ const localOrigins = buildSetting(
 );
 
 export const nixieEnvSchema = z.object({
+  NIXIE_CONFIG_PATH: text,
   NIXIE_DATA_PATH: text,
   NIXIE_ROOT_KEY_PATH: text,
   NIXIE_OWNER_ZONE: zone.default('UTC'),

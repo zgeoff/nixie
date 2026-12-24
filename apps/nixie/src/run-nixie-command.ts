@@ -3,6 +3,7 @@ import { listKeptInFolder } from '@heynixie/files';
 import {
   buildDevicesRequests,
   readSocketPath,
+  requestAction,
   requestBackup,
   requestExport,
   requestHealth,
@@ -20,13 +21,16 @@ import type { CopyArgs } from './backup/parse-copy-args.ts';
 import { runBackup } from './backup/run-backup.ts';
 import { runRestore } from './backup/run-restore.ts';
 import { runStageBackup } from './backup/run-stage-backup.ts';
-import { readNixieSettings } from './config/read-nixie-settings.ts';
+import { readDeploymentSettings } from './config/read-deployment-settings.ts';
+import { formatSandboxManifest } from './deployment/format-sandbox-manifest.ts';
 import { parseDevicesArgs } from './devices/parse-devices-args.ts';
 import { runDevicesCommand } from './devices/run-devices-command.ts';
 import { parseExportArgs } from './export/parse-export-args.ts';
 import { runExport } from './export/run-export.ts';
 import { runHealth } from './health/run-health.ts';
 import { HOST_BACKUP_TIMEOUT_MS, HOST_EXPORT_TIMEOUT_MS } from './host/constants.ts';
+import { ACTION_COMMANDS, parseActionCommand } from './host/parse-action-command.ts';
+import { runActionCommand } from './host/run-action-command.ts';
 import { installNixieHost } from './start/install-nixie-host.ts';
 import { makePlainLog } from './start/make-plain-log.ts';
 import type { NixieModelPorts } from './start/open-nixie-model.ts';
@@ -63,7 +67,7 @@ export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGu
 }
 
 const usage =
-  'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie stage-backup | nixie restore --from <folder> --yes | nixie export --to <file> | nixie health [--live] | nixie sessions | nixie session-label <session_id> <label> | nixie passkeys [revoke <passkey_id>], with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client, set NIXIE_PORT, and NIXIE_WEB_DIR as needed; nixie listens on this machine alone until NIXIE_LISTEN names another IP address, such as 0.0.0.0 in a container, and then NIXIE_ORIGIN must hold the https address your browser opens; then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone nixie reads times in until a message of yours brings another; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_TELLS_FORGETS (default yes, or no) says whether the model reads a line when you forget a message; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone; NIXIE_BACKUP_DIR names the folder that nixie shares with the backup job, and NIXIE_BACKUP_EVERY (default 1h, or off) how often nixie backs itself up there';
+  'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie stage-backup | nixie restore --from <folder> --yes | nixie export --to <file> | nixie health [--live] | nixie sessions | nixie session-label <session_id> <label> | nixie passkeys [revoke <passkey_id>] | nixie sandbox-manifest | nixie pause | nixie resume | nixie recovery | nixie task-list | nixie task-pause <id> | nixie task-resume <id> | nixie task-stop <id> | nixie task-raise <id> [--turns <n>] [--dollars <n>], with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set, as any setting is, by a variable or in the YAML file that NIXIE_CONFIG_PATH names; to serve the API and web client, set NIXIE_PORT, and NIXIE_WEB_DIR as needed; nixie listens on this machine alone until NIXIE_LISTEN names another IP address, such as 0.0.0.0 in a container, and then NIXIE_ORIGIN must hold the https address your browser opens; then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone nixie reads times in until a message of yours brings another; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_TELLS_FORGETS (default yes, or no) says whether the model reads a line when you forget a message; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone; NIXIE_BACKUP_DIR names the folder that nixie shares with the backup job, and NIXIE_BACKUP_EVERY (default 1h, or off) how often nixie backs itself up there';
 
 const COMMANDS = [
   'install',
@@ -78,16 +82,31 @@ const COMMANDS = [
   'sessions',
   'session-label',
   'passkeys',
+  'sandbox-manifest',
+  ...ACTION_COMMANDS,
 ] as const;
 
 // These list and change the signed-in browsers and the passkeys.
 const DEVICES_COMMANDS = ['sessions', 'session-label', 'passkeys'] as const;
 
 // These read the rest of the command line themselves.
-const FLAG_COMMANDS = ['backup', 'restore', 'export', 'health', ...DEVICES_COMMANDS] as const;
+const FLAG_COMMANDS = [
+  'backup',
+  'restore',
+  'export',
+  'health',
+  ...DEVICES_COMMANDS,
+  ...ACTION_COMMANDS,
+] as const;
 
 // These go on past a refused setting, because you may need them to get back in.
-const LENIENT_COMMANDS = ['enrol-code', 'check-encoder', 'health', ...DEVICES_COMMANDS] as const;
+const LENIENT_COMMANDS = [
+  'enrol-code',
+  'check-encoder',
+  'health',
+  ...DEVICES_COMMANDS,
+  ...ACTION_COMMANDS,
+] as const;
 
 // Returns the process exit code: 0 done, 1 refused, failed or stopped with an error, 2 a usage
 // mistake.
@@ -104,7 +123,7 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return 2;
   }
 
-  const read = readNixieSettings(io.env);
+  const read = await readDeploymentSettings(io.env, io.readText);
 
   if (read.kind === 'refused') {
     // A deployment reads the one line that health prints, and the start already told of the setting.
@@ -121,6 +140,31 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   }
 
   const settings = read.settings;
+
+  if (command === 'sandbox-manifest') {
+    io.print(formatSandboxManifest(settings));
+
+    return 0;
+  }
+
+  if (isOneOf(command, ACTION_COMMANDS)) {
+    const action = parseActionCommand(command, args);
+    const dataPath = settings.NIXIE_DATA_PATH;
+
+    if (action === null || dataPath === undefined) {
+      io.print(usage);
+
+      return 2;
+    }
+
+    const socketPath = readSocketPath(dataPath);
+
+    return runActionCommand({
+      socketPath,
+      print: io.print,
+      requestAction: () => requestAction(socketPath, io.fetch, action),
+    });
+  }
 
   if (command === 'backup' || command === 'restore') {
     const parsed = parseCopyArgs(command, args);

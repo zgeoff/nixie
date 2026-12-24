@@ -1,7 +1,7 @@
 import { parseLogLines } from '@heynixie/logger';
 import type { LogLine } from '@heynixie/logger';
 import { collectClientFailures } from './collect-client-failures.ts';
-import type { ImageObservations } from './types.ts';
+import type { ImageObservations, RunResult } from './types.ts';
 
 const DATA_PATH = '/data/nixie.db';
 const RUNNING: LogLine = { event: 'nixie.running', dataPath: DATA_PATH };
@@ -21,6 +21,12 @@ export function collectImageFailures(seen: ImageObservations): string[] {
   ) {
     failures.push(
       `/app holds ${seen.appFiles.join(', ')}, not the encoder, the bundle main.js, the model guest, its node_modules, the script check, the script guest, the store's SQLite worker and the web client`,
+    );
+  }
+
+  if (!isManifestOf(seen.sandboxManifest, seen.codeImage)) {
+    failures.push(
+      `sandbox-manifest exited ${seen.sandboxManifest.exitCode}, not 0 naming the Bun image and ${seen.codeImage || 'no code image'}: ${seen.sandboxManifest.output}`,
     );
   }
 
@@ -65,6 +71,16 @@ export function collectImageFailures(seen: ImageObservations): string[] {
   }
 
   return failures;
+}
+
+// Whether the image names the Bun image, by digest, and the code image it was built with.
+function isManifestOf(printed: RunResult, codeImage: string): boolean {
+  const model = /^\{"model":"(?<image>[^"]*\/bun:[^"]+@sha256:[\da-f]{64})"/u.exec(printed.output)
+    ?.groups?.['image'];
+
+  const expected = JSON.stringify({ model, ...(codeImage === '' ? {} : { code: codeImage }) });
+
+  return printed.exitCode === 0 && model !== undefined && printed.output.trim() === expected;
 }
 
 // Whether the run printed these lines of the log and nothing else.
