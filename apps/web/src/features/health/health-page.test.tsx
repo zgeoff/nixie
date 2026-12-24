@@ -252,7 +252,7 @@ test.each<[OutputOf<'backups.read'>, string]>([
       waitsForResume: false,
       notice: null,
     },
-    'No backup has reached storage yet.',
+    'nixie knows of no backup in storage yet.',
   ],
   [
     {
@@ -320,7 +320,7 @@ test('it drops the line about a restore once you resume nixie, with no wait for 
     event: buildMockWireEvent({ eventKind: 'kernel.released' }),
   });
 
-  const line = await rendered.findByText('No backup has reached storage yet.');
+  const line = await rendered.findByText('nixie knows of no backup in storage yet.');
 
   expect(line).toBeInTheDocument();
 });
