@@ -2,7 +2,8 @@ import type { SendOut } from '@heynixie/agent';
 import { SendRefusedError } from '@heynixie/kernel';
 import { buildSites } from '../providers/build-sites.ts';
 import type { ProviderProfile } from '../types.ts';
-import { findBodyRefusal } from './find-body-refusal.ts';
+import { parseModelBody } from './parse-model-body.ts';
+import { parseModelHeaders } from './parse-model-headers.ts';
 
 // A model request that is open now, as its guest's answer needs it.
 export interface OpenRequest {
@@ -23,9 +24,12 @@ export interface OpenRequest {
   mayCost: boolean;
 }
 
-// Sends what a guest asks for as /<request ID>/<path> to that path of the request's own provider,
-// once. A guest that parsed a hostile answer can use no other request's credential, because an ID that
-// ended or runs in another sandbox reaches nothing, and can't spend the user's money on more sends.
+// The query that the provider package adds, in place of the guest's own.
+const QUERIES = { 'anthropic-messages': '?beta=true', 'openai-responses': '' } as const;
+
+// Sends what a guest asks for as /<request ID>/<path> to that path of the request's own provider, once
+// and in the shape that nixie sends. A guest that parsed a hostile answer can use no other request's
+// credential, spend the user's money on more sends, or have the provider pass the conversation on.
 export async function answerModelGuest(
   requests: ReadonlyMap<string, OpenRequest>,
   key: string | null,
@@ -66,18 +70,24 @@ export async function answerModelGuest(
 
     signal.throwIfAborted();
 
-    const refusal = findBodyRefusal(open.profile, body);
+    const parsedBody = parseModelBody(open.profile, body);
 
-    if (refusal !== null) {
-      return new Response(refusal, { status: 400 });
+    if (parsedBody.kind === 'refused') {
+      return new Response(parsedBody.reason, { status: 400 });
+    }
+
+    const parsedHeaders = parseModelHeaders(request.headers, sites.placement.header);
+
+    if (parsedHeaders.kind === 'refused') {
+      return new Response(parsedHeaders.reason, { status: 400 });
     }
 
     open.mayCost = true;
 
-    const response = await open.send(`${sites.origins[0]}${path}${url.search}`, {
+    const response = await open.send(`${sites.origins[0]}${path}${QUERIES[open.profile.api]}`, {
       method: request.method,
-      headers: pickForwardedHeaders(request.headers),
-      body,
+      headers: parsedHeaders.headers,
+      body: parsedBody.body,
       signal,
     });
 
@@ -96,34 +106,6 @@ export async function answerModelGuest(
 
     return new Response(reason, { status: 502 });
   }
-}
-
-// The provider's host comes from the profile's URL, and these headers describe only the guest's own
-// connection to the answer, so none of them goes on.
-const GUEST_ONLY_HEADERS = new Set([
-  'connection',
-  'content-length',
-  'host',
-  'keep-alive',
-  'proxy-authenticate',
-  'proxy-authorization',
-  'proxy-connection',
-  'te',
-  'trailer',
-  'transfer-encoding',
-  'upgrade',
-]);
-
-function pickForwardedHeaders(headers: Headers): Headers {
-  const kept = new Headers();
-
-  for (const [name, value] of headers) {
-    if (!GUEST_ONLY_HEADERS.has(name)) {
-      kept.append(name, value);
-    }
-  }
-
-  return kept;
 }
 
 // A refusal of the request itself, a rate limit or an overload comes before any answer. Any other
