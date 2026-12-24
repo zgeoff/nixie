@@ -217,6 +217,15 @@ jobs:
           NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
         run: bun run --silent ci:images:check-nixie-image
 
+      # the next step's tests skip themselves with no model, so this one fails when it copies none
+      - name: Copy the search model out of the nixie image
+        env:
+          NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
+        run: bun run --silent ci:images:copy-encoder
+
+      - name: Run the encoder's tests on the model that ships
+        run: bun run --silent ci:images:check-encoder
+
       - name: Build the code image
         id: code
         uses: ./.github/actions/build-image
