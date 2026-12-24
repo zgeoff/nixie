@@ -91,6 +91,7 @@ export function createWeb(options: WebOptions) {
     uses: {
       files: files.use(), // a fetched picture is a file
       keys: secrets.use({ type: 'search-key' }),
+      // image is the model's, which already has Bun
       readers: sandboxes.disposable({ name: 'page', image, limits, network: 'none', slots: 1 }),
     },
   });
@@ -348,7 +349,10 @@ gets it. The [code feature](scripts.md) passes the text to a program.
 Nothing is built.
 
 1. **Read a page:** port v1's `guests/fetch` as a program that takes a body, its type and its URL,
-   and returns text and links. [Mail](mail.md) needs the same program for HTML.
+   and returns text and links. nixie copies it into each fresh sandbox, as it does the program that
+   runs the model's code, so it needs no image or setting of its own. The port and the link marks go
+   in a shared lib, `libs/page-text`, and the program and its host half in `adapters/page-reader`.
+   [Mail](mail.md) and [Google](google.md) take the same port for HTML.
 2. **Fetch:** the loop, the rules on redirects, secrets, pauses, rewrites, pictures, and stored
    pages with `part` and `find`. Add `readPageText`.
 3. **Link IDs:** the numbering, the tags, and `tagLinks`.
