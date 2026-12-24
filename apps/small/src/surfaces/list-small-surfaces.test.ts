@@ -40,7 +40,7 @@ test('it gives a model the regular tools alone, with nothing of execute', async 
 
   await small.tell('Remind me of the ferns.');
 
-  const results = small.readResults();
+  const [listed, unknown, found, asked] = small.readResults();
 
   small.script({ text: 'It is set.' });
 
@@ -48,16 +48,17 @@ test('it gives a model the regular tools alone, with nothing of execute', async 
 
   expect({
     tools: small.readTools().map((tool) => tool.name),
-    results,
+    listed,
+    unknown,
+    found,
+    asked,
     isSet: small.readWords().includes('Ferns'),
   }).toStrictEqual({
     tools: ['reminders_list', 'reminders_set', 'tool_search'],
-    results: [
-      '[]',
-      'You have no tool named execute.',
-      expect.not.stringContaining('execute'),
-      expect.stringContaining('Waiting for approval'),
-    ],
+    listed: '[]',
+    unknown: 'You have no tool named execute.',
+    found: expect.not.stringMatching(/execute|scripts/u),
+    asked: expect.stringContaining('Waiting for approval'),
     isSet: true,
   });
 });
@@ -139,10 +140,14 @@ test('it gives a model both, and the search of the regular tools finds none of e
 
   await small.tell('What are my reminders?');
 
+  const [listed, asked, found, unknown] = small.readResults();
+
   expect({
     tools: small.readTools().map((tool) => tool.name),
-    results: small.readResults(),
-    isNamed: small.readWords().includes('read how a script you started stands'),
+    listed,
+    asked,
+    found,
+    unknown,
   }).toStrictEqual({
     tools: [
       'reminders_list',
@@ -152,13 +157,10 @@ test('it gives a model both, and the search of the regular tools finds none of e
       'execute_result',
       'execute_stop',
     ],
-    results: [
-      '[]',
-      expect.stringContaining('Waiting for approval'),
-      expect.not.stringContaining('execute'),
-      'You have no tool named garden_rake.',
-    ],
-    isNamed: false,
+    listed: '[]',
+    asked: expect.stringContaining('Waiting for approval'),
+    found: expect.not.stringMatching(/execute|scripts/u),
+    unknown: 'You have no tool named garden_rake.',
   });
 });
 

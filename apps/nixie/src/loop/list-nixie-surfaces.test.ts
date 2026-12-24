@@ -67,15 +67,16 @@ test('it gives the assistant execute alone', async () => {
   await journey.act('conversation.post', { text: 'What of the marrows?' });
   await journey.waitForReply('No marrows.');
 
+  const [refused, ran] = journey.readResults();
+
   expect({
     tools: journey.readTools().map((tool) => tool.name),
-    results: journey.readResults(),
+    refused,
+    ran,
   }).toStrictEqual({
     tools: ['execute', 'execute_result', 'execute_stop'],
-    results: [
-      'You have no tool named notebook_find. Call it from a script, with execute.',
-      expect.stringContaining('"operation":"notebook.find","became":"done"'),
-    ],
+    refused: 'You have no tool named notebook_find. Call it from a script, with execute.',
+    ran: expect.stringContaining('"operation":"notebook.find","became":"done"'),
   });
 });
 
@@ -100,17 +101,51 @@ test('it gives the assistant both, and neither shows a tool of the other', async
   await journey.waitForReply('No marrows.');
 
   const tools = journey.readTools().map((tool) => tool.name);
+  const [found, ran, refused] = journey.readResults();
 
   expect({
     scripting: tools.filter((name) => /^(?:execute|scripts)/u.test(name)),
-    results: journey.readResults(),
+    found,
+    ran,
+    refused,
   }).toStrictEqual({
     scripting: ['execute', 'execute_result', 'execute_stop'],
-    results: [
-      '[]',
-      expect.stringContaining('"operation":"notebook.find","became":"done"'),
-      expect.stringContaining("nixie.scripts.run on line 1, which nixie doesn't have"),
-    ],
+    found: '[]',
+    ran: expect.stringContaining('"operation":"notebook.find","became":"done"'),
+    refused: expect.stringContaining("nixie.scripts.run on line 1, which nixie doesn't have"),
+  });
+});
+
+test('it gives a task that may run scripts all three tools of execute', async () => {
+  const ctx = setupTest();
+
+  const journey = await ctx.start([
+    {
+      toolUses: [
+        { name: 'execute', input: { code: 'return 1 + 1' } },
+        { name: 'execute_result', input: { scriptID: 'scr_none' } },
+        { name: 'execute_stop', input: { scriptID: 'scr_none' } },
+        { name: 'notebook_find', input: { text: 'marrow' } },
+      ],
+    },
+    { text: 'Two.' },
+  ]);
+
+  await journey.act('tasks.create', {
+    name: 'Sums',
+    brief: 'Add one and one.',
+    actions: ['scripts.run'],
+  });
+
+  await journey.waitForRequest(2);
+
+  const [ran, read, stopped, found] = journey.readResults();
+
+  expect({ ran, read, stopped, found }).toStrictEqual({
+    ran: expect.stringContaining('"state":"returned"'),
+    read: 'data/scriptID names no script that you started',
+    stopped: 'data/scriptID names no script that you started',
+    found: 'You have no tool named notebook_find.',
   });
 });
 

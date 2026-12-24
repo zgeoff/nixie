@@ -13,16 +13,6 @@ export function createAgent<Profile>(options: AgentOptions<Profile>): AgentServi
     ...options,
     findUsesIssue: (uses) => findSurfaceIssue(uses, surfaces),
     openSurfaces: (host, uses) => {
-      const missing = surfaces
-        .flatMap((surface) => surface.operations)
-        .filter((operation) => host.findOperation(operation) === null);
-
-      if (missing.length > 0) {
-        throw new Error(
-          `a surface of agent.create() needs ${missing.join(', ')}, which no feature brings: install its feature, or take the surface out`,
-        );
-      }
-
       for (const installed of uses) {
         const use: object = installed.use;
 

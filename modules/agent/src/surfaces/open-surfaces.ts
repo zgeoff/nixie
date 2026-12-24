@@ -29,6 +29,16 @@ export function openSurfaces(
   options: WordingOptions,
   surfaces: readonly AgentSurface[],
 ): OpenedSurfaces {
+  const missing = surfaces
+    .flatMap((surface) => surface.operations)
+    .filter((operation) => host.findOperation(operation) === null);
+
+  if (missing.length > 0) {
+    throw new Error(
+      `a surface keeps ${missing.join(', ')} to itself, which no feature brings: correct the surface's operations`,
+    );
+  }
+
   const parts: SurfaceParts = {
     host,
     options,
