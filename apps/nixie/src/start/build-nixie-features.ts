@@ -13,6 +13,8 @@ import { createRules } from '@heynixie/rules';
 import type { RuledTask } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
+import { createVault } from '@heynixie/vault';
+import type { Vault } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
@@ -59,19 +61,24 @@ export function buildNixieFeatures(
     origin,
     transport: WEB_TRANSPORT,
 
-    // Secrets reads a passkey through devices, so each takes the other's ports as it calls them.
-    onPasskeyAdded: [(wired, added) => vault.handlePasskeyAdded(wired, added)],
-    onPasskeyEnd: [(wired, passkeyID) => vault.handlePasskeyEnd(wired, passkeyID)],
-    readPasskeyNeeds: (wired, passkeyID) => vault.readPasskeyNeeds(wired, passkeyID),
+    // The vault reads a passkey through devices, so each takes the other's ports as it calls them.
+    passkeyHooks: {
+      onAdded: (wired, added) => vault.passkeyHooks.onAdded(wired, added),
+      onEnd: (wired, passkeyID) => vault.passkeyHooks.onEnd(wired, passkeyID),
+      readNeeds: (wired, passkeyID) => vault.passkeyHooks.readNeeds(wired, passkeyID),
+    },
   });
 
-  const vault: SecretsService = secrets.create({
+  const vault: Vault = createVault({
+    clock: parts.clock,
+    isPasskeyLive: signedIn.isPasskeyLive,
+    readAskedAction: ports.readAskedAction,
+    readActionWork: ports.readActionWork,
+  });
+
+  const secretsService: SecretsService = secrets.create({
     alsoKnown: parts.mountedSecrets ?? new Set(),
-    locks: {
-      isPasskeyLive: signedIn.isPasskeyLive,
-      readAskedAction: ports.readAskedAction,
-      readActionWork: ports.readActionWork,
-    },
+    keyHolder: vault.keyHolder,
     browsers: {
       isSessionOpen: signedIn.isSessionOpen,
       sessionType: SESSION_SUBJECT_TYPE,
@@ -79,9 +86,9 @@ export function buildNixieFeatures(
     },
   });
 
-  const log = scrubLog(parts.log, vault.scrubText);
+  const log = scrubLog(parts.log, secretsService.scrubText);
   const sandboxLog = makeSandboxLog(log);
-  const files = buildNixieFiles(actors, parts.fileStorage ?? null, vault.scrubBytes);
+  const files = buildNixieFiles(actors, parts.fileStorage ?? null, secretsService.scrubBytes);
 
   // The threads service reads the zone from your messages.
   const readZone = (wired: WiredRead): Promise<string> => assistant.threads.readZone(wired);
@@ -89,7 +96,7 @@ export function buildNixieFeatures(
   const own = buildNixieServices(readZone, {
     runtime: pickSandboxRuntime(parts),
     guestProxies: parts.guestProxies ?? null,
-    scan: makeGuestScan(vault.scanText),
+    scan: makeGuestScan(secretsService.scanText),
     onFailure: sandboxLog.logSandboxFailure,
   });
 
@@ -118,14 +125,14 @@ export function buildNixieFeatures(
           storage: parts.requestCopyStorage,
           days: REQUEST_COPY_DAYS,
           bytes: REQUEST_COPY_BYTES,
-          scrubText: vault.scrubText,
+          scrubText: secretsService.scrubText,
         });
 
   const modelChoice = buildNixieModels(parts.model ?? null, requestCopies);
 
   const assistant = buildNixieAssistant(actors, parts, {
     files,
-    vault,
+    secretsService,
     ruling,
     modelChoice,
     readDeviceName: signedIn.readDeviceName,
@@ -158,15 +165,16 @@ export function buildNixieFeatures(
 
   const logExport = createLogExport({
     ports: parts.logExport ?? null,
-    canHoldSecret: vault.canHoldSecret,
+    canHoldSecret: (event) => secretsService.canHoldSecret(event) || vault.canHoldSecret(event),
     toKeylessPayload: (event, payload) =>
       toKeylessCopyPayload(event, toKeylessPayload(event, payload)),
-    scrubText: vault.scrubText,
+    scrubText: secretsService.scrubText,
   });
 
   return {
     ports,
     signedIn,
+    secretsService,
     vault,
     log,
     files,
@@ -181,6 +189,7 @@ export function buildNixieFeatures(
       logExport,
       health.feature,
       backups.feature,
+      vault.feature,
       ...assistant.features,
     ] as const,
     services: [
@@ -188,7 +197,7 @@ export function buildNixieFeatures(
       ...own.services,
       searching,
       files,
-      vault,
+      secretsService,
       assistant.threads,
       assistant.agent,
     ] as const,

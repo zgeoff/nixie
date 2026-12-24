@@ -4629,38 +4629,6 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Gives a passkey a copy of the key that opens your locks, which your browser encrypted for that passkey.
-    // effects: secrets.add-lock-copy
-    readonly 'secrets.add-lock-copy': {
-      readonly input: {
-        readonly publicKeyDigest: string;
-        readonly passkeyID: string;
-        readonly copy: string;
-      };
-      readonly output: {
-        readonly passkeyID: string;
-      };
-      readonly refusal: {
-        readonly kind: 'stale' | 'no-passkey';
-      };
-    };
-
-    // Replaces the recovery code of your locks: keeps the copy that your browser encrypted for the new code, and forgets the one before.
-    // effects: secrets.replace-recovery-copy
-    readonly 'secrets.replace-recovery-copy': {
-      readonly input: {
-        readonly publicKeyDigest: string;
-        readonly replaces: number;
-        readonly recoveryCopy: string;
-      };
-      readonly output: {
-        readonly recoveryVersion: number;
-      };
-      readonly refusal: {
-        readonly kind: 'stale';
-      };
-    };
-
     // Shows one saved secret, by its ref, on the page that asked.
     // effects: secrets.reveal
     readonly 'secrets.reveal': {
@@ -4672,24 +4640,6 @@ declare module '@heynixie/contract' {
       };
       readonly refusal: {
         readonly kind: 'not-found' | 'locked';
-      };
-    };
-
-    // Sets up locks: keeps the public half of a key pair that your browser made, with its private half encrypted for one passkey and for a recovery code.
-    // effects: secrets.set-up-lock
-    readonly 'secrets.set-up-lock': {
-      readonly input: {
-        readonly publicKey: string;
-        readonly passkeyID: string;
-        readonly copy: string;
-        readonly recoveryCopy: string;
-      };
-      readonly output: {
-        readonly publicKeyDigest: string;
-        readonly recoveryVersion: number;
-      };
-      readonly refusal: {
-        readonly kind: 'has-lock' | 'missing-record' | 'bad-key' | 'no-passkey';
       };
     };
 
@@ -5354,6 +5304,56 @@ declare module '@heynixie/contract' {
       readonly refusal: {
         readonly kind: 'unknown-wait' | 'not-repeating' | 'no-next-time';
         readonly sentence: string;
+      };
+    };
+
+    // Gives a passkey a copy of the key that opens your locks, which your browser encrypted for that passkey.
+    // effects: vault.add-lock-copy
+    readonly 'vault.add-lock-copy': {
+      readonly input: {
+        readonly publicKeyDigest: string;
+        readonly passkeyID: string;
+        readonly copy: string;
+      };
+      readonly output: {
+        readonly passkeyID: string;
+      };
+      readonly refusal: {
+        readonly kind: 'stale' | 'no-passkey';
+      };
+    };
+
+    // Replaces the recovery code of your locks: keeps the copy that your browser encrypted for the new code, and forgets the one before.
+    // effects: vault.replace-recovery-copy
+    readonly 'vault.replace-recovery-copy': {
+      readonly input: {
+        readonly publicKeyDigest: string;
+        readonly replaces: number;
+        readonly recoveryCopy: string;
+      };
+      readonly output: {
+        readonly recoveryVersion: number;
+      };
+      readonly refusal: {
+        readonly kind: 'stale';
+      };
+    };
+
+    // Sets up locks: keeps the public half of a key pair that your browser made, with its private half encrypted for one passkey and for a recovery code.
+    // effects: vault.set-up-lock
+    readonly 'vault.set-up-lock': {
+      readonly input: {
+        readonly publicKey: string;
+        readonly passkeyID: string;
+        readonly copy: string;
+        readonly recoveryCopy: string;
+      };
+      readonly output: {
+        readonly publicKeyDigest: string;
+        readonly recoveryVersion: number;
+      };
+      readonly refusal: {
+        readonly kind: 'has-lock' | 'missing-record' | 'bad-key' | 'no-passkey';
       };
     };
   }

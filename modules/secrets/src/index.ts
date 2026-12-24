@@ -1,4 +1,7 @@
 export type { SealedSecret } from '@heynixie/kernel';
+export { toPlainBase64url } from './import/to-plain-base64url.ts';
+export { parseBase64url } from './key-holder/parse-base64url.ts';
+export type { KeyHolder, ValueKey } from './key-holder/types.ts';
 export { isSecretInText } from './scan/is-secret-in-text.ts';
 export { withSecrets } from './sealed/with-secrets.ts';
 export { SecretRefusedError } from './secret-refused-error.ts';
@@ -6,8 +9,11 @@ export { SecretRefusedError } from './secret-refused-error.ts';
 export type {
   DefaultSignIn,
   KeptSecret,
+  PutResult,
   PutSecret,
+  PutTx,
   RemovedSecret,
+  SealableHandle,
   SecretHandle,
   SecretOptions,
   SecretsList,

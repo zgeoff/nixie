@@ -62,7 +62,7 @@ export interface NixieReach {
 
 export interface NixieAssistantNeeds {
   readonly files: FilesService;
-  readonly vault: Pick<SecretsService, 'scrubText' | 'scanText'>;
+  readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
   readonly ruling: Pick<ReturnType<typeof createRules>, 'readTaskProposal' | 'takeBackTask'>;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 

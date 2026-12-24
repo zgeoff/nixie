@@ -1,4 +1,5 @@
 import type { ActionID, InstalledUse, SealedSecret, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { ValueKey } from '../key-holder/types.ts';
 import type {
   BeginSignIn,
   BeginTx,
@@ -80,10 +81,6 @@ export type NewSecret = PutSites &
     // record's own event gave it. The mark that takes the value's place then names it. Later values
     // of the secret keep it.
     readonly shortID?: string | null;
-
-    // The ref of another secret of the type. While that one is locked, this one takes its lock, and
-    // the action needs the key of its own tap for it.
-    readonly lockWith?: string;
   };
 
 // Changes what it names, and keeps the rest.
@@ -99,7 +96,7 @@ export interface PutResult {
   readonly publicKey: string | null;
 
   // The scrub leaves this value alone, so a reply or a result that repeats it shows it. null for a
-  // value that is locked. False when put changed no value.
+  // value that is sealed. False when put changed no value.
   readonly isTooShortToScrub: boolean | null;
 }
 
@@ -116,14 +113,14 @@ export interface KeptSecret {
   readonly isEnded: boolean;
 
   // The scrub leaves this value alone, so a reply or a result that repeats it shows it. null for a
-  // locked value, whose length nixie can't tell.
+  // sealed value, whose length nixie can't tell.
   readonly isTooShortToScrub: boolean | null;
 
   // Eight hex digits, so you can tell two values apart. null for one that nixie can't open.
   readonly fingerprint: string | null;
 
-  // null for one that is not locked
-  readonly lockID: string | null;
+  // The key that seals the value, by its ID. null for a value that nixie can open.
+  readonly keyID: string | null;
 
   // Why the last renewals of a sign-in failed, or null while they work. After a restart it is null
   // until one fails.
@@ -164,14 +161,6 @@ export interface SecretHandle {
   // only take some of the present ones away need no such action.
   readonly put: (tx: PutTx, secret: PutSecret) => Promise<PutResult>;
 
-  // Locks these under one new key, so nixie can't open them without your passkey. From this commit
-  // nixie holds none of their values. Only secrets that are typed into a page can be locked.
-  readonly lock: (tx: PutTx, refs: readonly string[]) => Promise<{ readonly lockID: string }>;
-
-  // Opens every secret under the lock of the one that ref names. It throws unless this action's tap
-  // brought the key of that lock.
-  readonly unlock: (tx: PutTx, ref: string) => Promise<void>;
-
   // From this commit nobody can use it. The service then tells its provider and erases it, and a
   // crash in between only delays them. Returns false for one that is gone already.
   readonly remove: (tx: WriteTx, ref: string) => Promise<boolean>;
@@ -185,10 +174,40 @@ export interface SecretHandle {
   readonly seal: (ref: string) => SealedSecret;
 }
 
+// Which of a feature's secrets are sealed.
+interface SealedList {
+  // False while the store lacks a record of a secret, so one that seems gone may come back at the
+  // next start.
+  readonly isWhole: boolean;
+
+  // oldest first
+  readonly sealed: readonly { readonly ref: string; readonly keyID: string }[];
+}
+
+// The secrets of the feature that holds the keys. nixie opens none of those that are sealed without
+// that feature.
+export interface SealableHandle extends Omit<SecretHandle, 'put'> {
+  // The same as another feature's put. With a key it seals the value from the start, so nixie never
+  // keeps it open. A sealed secret takes a new value only under its own key.
+  readonly put: (tx: PutTx, secret: PutSecret, key?: ValueKey) => Promise<PutResult>;
+
+  // Seals these values under the key, so nixie can't open them without it. From this commit nixie
+  // holds none of them. Only secrets that are typed into a page can be sealed.
+  readonly sealUnder: (tx: PutTx, refs: readonly string[], key: ValueKey) => Promise<void>;
+
+  // Opens every secret that the key seals, so nixie can open them again. It throws when the key fails to
+  // open one of them.
+  readonly unseal: (tx: PutTx, key: ValueKey) => Promise<void>;
+  readonly listSealed: (tx: ReadTx) => Promise<SealedList>;
+
+  // Whether the key opens each secret that it seals, and there is one.
+  readonly readDoesOpen: (tx: ReadTx, key: ValueKey) => Promise<boolean>;
+}
+
 // Starts a sign-in in the browser of whoever acts. It throws for one that nixie can't keep safe.
 type BeginFor = (tx: BeginTx, asked: BeginSignIn) => Promise<BegunSignIn>;
 
-export interface AttachedHandle extends SecretHandle {
+export interface AttachedHandle extends SealableHandle {
   readonly begin: BeginFor;
 }
 
@@ -198,6 +217,9 @@ export interface Attachable {
 
     // Left out by a use whose secrets no browser signs in to.
     readonly hooks?: SignInHooks;
+
+    // Only the feature of the key holder has one.
+    readonly isSealable?: true;
     readonly attach: (handle: AttachedHandle) => () => void;
   };
 }

@@ -187,7 +187,6 @@ function setupTest() {
     clock,
     sessionRecheckMs: 60_000,
     files: null,
-    locks: null,
     finishSignIn: (asked) => {
       returns.push(asked);
 

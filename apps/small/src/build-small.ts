@@ -57,7 +57,7 @@ export interface SmallOptions extends HealthOptions {
   // The one way out. null reaches nothing.
   readonly network: Network | null;
 
-  // Each secret of the host itself, such as the root key, for the vault to scrub.
+  // Each secret of the host itself, such as the root key, for the secrets service to scrub.
   readonly mountedSecrets: ReadonlySet<string>;
 
   // null turns backups off.
@@ -79,16 +79,13 @@ export function buildSmall(
   const ports = createKernelPorts();
 
   const signedIn = createDevices({
-    onPasskeyAdded: [],
-    onPasskeyEnd: [],
-    readPasskeyNeeds: null,
     sessionKinds: [{ name: 'app', actor: actors.owner, hasFeed: true }],
     origin: options.origin,
     transport: WEB_TRANSPORT,
   });
 
-  const vault = secrets.create({ alsoKnown: options.mountedSecrets });
-  const log = scrubLog(options.log, vault.scrubText);
+  const secretsService = secrets.create({ alsoKnown: options.mountedSecrets });
+  const log = scrubLog(options.log, secretsService.scrubText);
 
   // Only a model and its scripts run in a sandbox.
   const boxes =
@@ -192,7 +189,7 @@ export function buildSmall(
     buildParcels(),
   ] as const;
 
-  const services = [signedIn, vault, timing, threading, running, ...boxes] as const;
+  const services = [signedIn, secretsService, timing, threading, running, ...boxes] as const;
 
   // A missing or unknown row is a type error.
   const capabilities = defineCapabilities<
@@ -209,11 +206,13 @@ export function buildSmall(
     you: actors.owner.id,
     whenUnknown: { read: 'fail', change: 'ask' },
     outbox: threading.outbox,
-    scrubText: vault.scrubText,
-    scrubPayload: vault.scrubPayload,
+    scrubText: secretsService.scrubText,
+    scrubPayload: secretsService.scrubPayload,
     log,
     ports,
-    ...(options.network === null ? {} : { network: withSecrets(options.network, vault.unsealing) }),
+    ...(options.network === null
+      ? {}
+      : { network: withSecrets(options.network, secretsService.unsealing) }),
     ...LIMITS,
   };
 

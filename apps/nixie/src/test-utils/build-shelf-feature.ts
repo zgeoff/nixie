@@ -1,26 +1,11 @@
 import { defineFeature, done } from '@heynixie/kernel';
 import type { WiredTx } from '@heynixie/kernel';
-import { secrets } from '@heynixie/secrets';
+import type { Vault } from '@heynixie/vault';
 import { z } from 'zod';
 
-// A feature that keeps passwords for one made-up shop and locks them.
-export function buildShelfFeature() {
-  const kit = defineFeature<object>()({
-    name: 'shelf',
-    subjects: {},
-    migrations: [],
-    uses: {
-      passwords: secrets.use({
-        type: 'password',
-        isRevealable: true,
-        sites: {
-          origins: ['https://shelf.example'],
-          methods: [],
-          placement: { kind: 'typed' },
-        },
-      }),
-    },
-  });
+// A feature that keeps passwords for one made-up shop in the vault, and locks them.
+export function buildShelfFeature(vault: Pick<Vault, 'entries'>) {
+  const kit = defineFeature<object>()({ name: 'shelf', subjects: {}, migrations: [] });
 
   const lock = kit.operation({
     description: 'Locks a password.',
@@ -29,7 +14,7 @@ export function buildShelfFeature() {
     impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Lock a password.', fields: [] }),
     apply: async (tx, input) => {
-      const locked = await kit.uses.passwords.lock(tx, [input.ref]);
+      const locked = await vault.entries.lock(tx, [input.ref]);
 
       return done(locked);
     },
@@ -38,7 +23,18 @@ export function buildShelfFeature() {
   return {
     feature: kit.feature({ operations: { 'shelf.lock': lock } }),
     keep: async (wired: WiredTx, value: string): Promise<string> => {
-      const kept = await kit.uses.passwords.put({ wired }, { value, label: 'the shelf' });
+      const kept = await vault.entries.put(
+        { wired },
+        {
+          value,
+          label: 'the shelf',
+          sites: {
+            origins: ['https://shelf.example'],
+            methods: [],
+            placement: { kind: 'typed' },
+          },
+        },
+      );
 
       return kept.ref;
     },

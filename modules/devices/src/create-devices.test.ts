@@ -25,9 +25,6 @@ async function setupTest() {
 
   const create = () =>
     createDevices({
-      onPasskeyAdded: [],
-      onPasskeyEnd: [],
-      readPasskeyNeeds: null,
       origin: 'https://nixie.example',
       transport: 'http',
       sessionKinds: [
@@ -1045,9 +1042,6 @@ test('it answers stopped to a check once nixie stopped, and throws for any other
 
 test('it answers stopped to a check before the start', async () => {
   const device = createDevices({
-    onPasskeyAdded: [],
-    onPasskeyEnd: [],
-    readPasskeyNeeds: null,
     sessionKinds: [{ name: 'app', actor: { id: 'owner', label: 'Owner' } }],
     origin: 'https://nixie.example',
     transport: 'http',

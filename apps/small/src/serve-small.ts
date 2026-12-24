@@ -49,7 +49,6 @@ export function serveSmall(small: StartedSmall, io: ServeIO): HTTPTransport {
     clock: io.clock,
     sessionRecheckMs: SESSION_RECHECK_MS,
     files: null,
-    locks: null,
     finishSignIn: null,
     connections: [],
     framePages: [],

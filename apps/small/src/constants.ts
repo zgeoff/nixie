@@ -75,10 +75,7 @@ export const CALLERS = {
   'agent.turns': ['you'],
   'agent.read-results': ['conversation'],
 
-  // It locks no secret, so nobody reaches these.
-  'secrets.set-up-lock': [],
-  'secrets.add-lock-copy': [],
-  'secrets.replace-recovery-copy': [],
+  // No feature of it keeps a secret that you may see.
   'secrets.reveal': [],
   'devices.issue-code': ['you'],
   'devices.list': ['you'],

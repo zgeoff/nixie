@@ -44,17 +44,28 @@ export async function startShelfJourney(plan: ShelfJourneyPlan) {
     });
 
     const url = `http://localhost:${String(listening.port)}`;
-    const shelf = buildShelfFeature();
+
+    // Built with the plan of the nixie that it goes into.
+    const built: { shelf: ReturnType<typeof buildShelfFeature> | null } = { shelf: null };
 
     const started = await startTestNixie({
       config: { ...plan.store, homeZone: 'UTC' },
       deps: { ...io, origin: url },
-      add: () => ({ features: [shelf.feature], rows: { 'shelf.lock': ['you'] } }),
+      add: (vault) => {
+        const shelf = buildShelfFeature(vault);
+
+        built.shelf = shelf;
+
+        return { features: [shelf.feature], rows: { 'shelf.lock': ['you'] } };
+      },
     });
 
     invariant(started.kind === 'started', `the start ended ${JSON.stringify(started)}`);
 
     const nixie = started.nixie;
+    const shelf = built.shelf;
+
+    invariant(shelf !== null, 'the start built the shelf');
 
     stack.defer(async () => {
       await nixie.stop({ graceMs: 0 });
@@ -80,7 +91,7 @@ export async function startShelfJourney(plan: ShelfJourneyPlan) {
 
         invariant(listed.kind === 'done', `the list ended ${JSON.stringify(listed)}`);
 
-        const lock = await nixie.locks?.read();
+        const lock = await nixie.locks.read();
 
         return {
           live: listed.value.filter((passkey) => passkey.endedAtMs === null).length,

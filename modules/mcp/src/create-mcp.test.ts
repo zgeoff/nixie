@@ -4,13 +4,13 @@ import { secrets, withSecrets } from '@heynixie/secrets';
 import { createMCP } from './create-mcp.ts';
 
 async function setupTest() {
-  const vault = secrets.create({ alsoKnown: new Set() });
+  const secretsService = secrets.create({ alsoKnown: new Set() });
   const clock = manualClock(0);
   const requests: string[] = [];
 
   const testHost = await startTestHost({
     features: [createMCP({ usableBy: ['owner'], clock }).feature],
-    services: [vault],
+    services: [secretsService],
     workers: 'running',
     network: withSecrets(
       {
@@ -46,7 +46,7 @@ async function setupTest() {
         },
         connect: () => Promise.reject(new Error('the test opens no socket')),
       },
-      vault.unsealing,
+      secretsService.unsealing,
     ),
   });
 

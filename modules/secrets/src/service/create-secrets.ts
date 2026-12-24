@@ -1,7 +1,6 @@
 import { checkAttempt, defineFeature } from '@heynixie/kernel';
 import type { ReadTx, SealedSecret } from '@heynixie/kernel';
-import { createLocks } from '../lock/create-locks.ts';
-import { LOCKS_MIGRATION, LOCKS_PROJECTION } from '../lock/locks-projection.ts';
+import { createSealedReads } from '../key-holder/create-sealed-reads.ts';
 import { makeTextScanner } from '../scan/make-text-scanner.ts';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { createSealedSecret } from '../sealed/create-sealed-secret.ts';
@@ -26,7 +25,7 @@ import { createRenewals } from './create-renewals.ts';
 import { createTroubleNotes } from './create-trouble-notes.ts';
 import { createValueWrites } from './create-value-writes.ts';
 import { findCardPart } from './find-card-part.ts';
-import { findLockRefusal } from './find-lock-refusal.ts';
+import { findSealRefusal } from './find-seal-refusal.ts';
 import { isWithinKept } from './is-within-kept.ts';
 import { listClientOrigins } from './list-client-origins.ts';
 import { makePayloadScrubber } from './make-payload-scrubber.ts';
@@ -37,6 +36,7 @@ import { parseOwnRef } from './parse-own-ref.ts';
 import { pickSites } from './pick-sites.ts';
 import { readBrowserSignIn } from './read-browser-sign-in.ts';
 import { readRepeatedType } from './read-repeated-type.ts';
+import { readSealableRefusal } from './read-sealable-refusal.ts';
 import { readSignInAction } from './read-sign-in-action.ts';
 import type { Running } from './service-parts.ts';
 import { SIGN_INS_MIGRATION } from './sign-ins-migration.ts';
@@ -76,17 +76,12 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     subjects: {
       secret: { shortIDPrefix: 'sec' },
       'sign-in': { shortIDPrefix: 'sgi' },
-
-      // Only secrets decides when a part of the lock may go, or what is locked would open no more.
-      lock: { shortIDPrefix: 'lck', neverForgotten: true },
     },
     migrations: [
       ...stored.migrations,
       SITES_MIGRATION,
       SIGN_INS_MIGRATION,
       PENDING_SIGN_INS_MIGRATION,
-      stored.locksMigration,
-      LOCKS_MIGRATION,
     ],
   });
 
@@ -119,10 +114,12 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     await stored.readIntoScrub(tx, (each) => findSecretCardPart(each, own), ref);
   });
 
-  const locks = createLocks({
+  const keyHolder = options.keyHolder ?? null;
+
+  const sealedReads = createSealedReads({
     kit,
     stored,
-    options: options.locks ?? null,
+    keyHolder,
     getContext: () => getRunning().context,
     isRevealable: (ref) => holders.get(toHolderPrefix(ref))?.isRevealable === true,
   });
@@ -131,9 +128,8 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     kit,
     stored,
     scrub,
-    locks,
     getRunning,
-    findLockRefusal: (ref, own) => findLockRefusal(own, holders.get(toHolderPrefix(ref))),
+    findSealRefusal: (ref, own) => findSealRefusal(own, holders.get(toHolderPrefix(ref))),
     readKeptIntoScrub,
   });
 
@@ -274,13 +270,16 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
     return {
       begin: (tx, asked) => signIns.begin(prefix, tx, asked),
-      put: (tx, asked) => puts.put({ prefix, options: own }, tx, asked),
-      lock: (tx, refs) =>
-        values.lock(
+      put: (tx, asked, key) => puts.put({ prefix, options: own }, tx, asked, key),
+      sealUnder: (tx, refs, key) =>
+        values.seal(
           tx.wired,
           [...new Set(refs)].map((ref) => parseOwn(ref)),
+          key,
         ),
-      unlock: (tx, ref) => values.unlock(tx.wired, parseOwn(ref), tx.action?.id),
+      unseal: (tx, key) => values.open(tx.wired, prefix, key),
+      listSealed: (tx) => values.listSealed(tx.wired, prefix),
+      readDoesOpen: (tx, key) => values.readDoesOpen(tx.wired, prefix, key),
       remove: (tx, ref) =>
         ref.startsWith(prefix)
           ? values.remove(tx.wired, parseSecretRef(ref))
@@ -306,7 +305,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
                   ? null
                   : head.isTooShortToScrub && findCardPart(sites) !== 'security-code',
               fingerprint: head.fingerprint,
-              lockID: head.lockID,
+              keyID: head.keyID,
               trouble: getRunning().door.getTrouble(head.ref),
             };
           }),
@@ -399,38 +398,27 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   return {
     key: SECRETS_SERVICE,
     owner: kit.feature({
-      operations: locks.operations,
-      workers: [
-        removals.worker,
-        createRenewals(parts),
-        signIns.worker,
-        locks.worker,
-        locks.idlePairWorker,
-      ],
+      operations: sealedReads.operations,
+      workers: [removals.worker, createRenewals(parts), signIns.worker],
       projections: [
         kit.projection(stored.projection),
         kit.projection(SITES_PROJECTION),
         kit.projection(PENDING_SIGN_INS_PROJECTION),
-        kit.projection(LOCKS_PROJECTION),
       ],
     }),
 
     // It runs what a feature does when you signed in, inside the write that saves the token.
     access: 'feature-code',
     check: (uses) =>
-      readRepeatedType(uses) ?? (options.browsers === undefined ? readBrowserSignIn(uses) : null),
+      readRepeatedType(uses) ??
+      readSealableRefusal(uses, keyHolder?.feature ?? null) ??
+      (options.browsers === undefined ? readBrowserSignIn(uses) : null),
     finishSignIn: signIns.finish,
     scrubText: scrub.scrubText,
     scrubPayload: makePayloadScrubber(options.alsoKnown),
     scrubBytes: scrub.scrubBytes,
     scanText: makeTextScanner(scrub),
     canHoldSecret,
-    readLock: locks.readLock,
-    readLockNeeds: locks.readLockNeeds,
-    runWithTapKey: locks.runWithTapKey,
-    handlePasskeyAdded: locks.handlePasskeyAdded,
-    handlePasskeyEnd: locks.handlePasskeyEnd,
-    readPasskeyNeeds: locks.readPasskeyNeeds,
     unsealing: {
       fetch: (secret, url, init, out) => getRunning().door.fetch(unseal(secret), url, init, out),
       connect: (secret, url, request, out) =>
@@ -464,7 +452,11 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       },
     },
     start: (uses, context) => {
-      const door = createSecretDoor({ clock: context.clock, scrub, openLocked: locks.openLocked });
+      const door = createSecretDoor({
+        clock: context.clock,
+        scrub,
+        openSealed: sealedReads.openSealed,
+      });
 
       const readKnown = async () => {
         await context.read(async (tx) => {
@@ -506,8 +498,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
           holders.clear();
           hooks.clear();
-          locks.clear();
-
+          keyHolder?.dropKeys();
           state.running = null;
 
           return Promise.resolve([]);

@@ -9,7 +9,7 @@ import { createTypedValues } from './create-typed-values.ts';
 import { endWithBody } from './end-with-body.ts';
 import { openSecretSocket } from './open-secret-socket.ts';
 import { runPageFill } from './run-page-fill.ts';
-import type { OpenLocked } from './run-page-fill.ts';
+import type { OpenSealed } from './run-page-fill.ts';
 import { sendGrant } from './send-grant.ts';
 import { toWebSites } from './to-web-sites.ts';
 import type {
@@ -29,7 +29,7 @@ import { waitOrStop } from './wait-or-stop.ts';
 export interface SecretDoorPlan {
   readonly clock: Clock;
   readonly scrub: SecretScrub;
-  readonly openLocked: OpenLocked;
+  readonly openSealed: OpenSealed;
 }
 
 export interface SecretDoor {
@@ -162,7 +162,7 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
 
       try {
         return await runPageFill(
-          { typed, scrub: plan.scrub, openLocked: plan.openLocked },
+          { typed, scrub: plan.scrub, openSealed: plan.openSealed },
           fill,
           signal,
           fillPage,

@@ -25,7 +25,16 @@ async function setupTest() {
   const alsoKnown = new Set<string>();
 
   const create = () => {
-    const service = secrets.create({ alsoKnown });
+    const service = secrets.create({
+      alsoKnown,
+      keyHolder: {
+        feature: 'kiosk',
+        howToOpen: 'Open it with the key under the pot.',
+        readKey: () => Promise.resolve(null),
+        takeKey: () => false,
+        dropKeys: () => {},
+      },
+    });
 
     const kit = defineFeature<object>()({
       name: 'kiosk',
@@ -41,7 +50,7 @@ async function setupTest() {
             placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
           },
         }),
-        typed: secrets.use({
+        typed: secrets.sealable.use({
           type: 'typed',
           isRevealable: true,
           sites: { origins: ['https://shop.test'], methods: [], placement: { kind: 'typed' } },
@@ -162,7 +171,7 @@ test('it lists a key pair with no site, even where its feature has some', async 
       isEnded: false,
       isTooShortToScrub: false,
       fingerprint: null,
-      lockID: null,
+      keyID: null,
       trouble: null,
     },
   ]);
@@ -183,7 +192,12 @@ test('it never reveals, sends, locks or replaces a key pair', async () => {
 
   const tried = await Promise.allSettled([
     ctx.web.fetch('https://shop.test/orders', { secret: ctx.uses.passwords.seal(pair.ref) }),
-    ctx.writePorts((wired) => ctx.uses.typed.lock({ wired }, [typed.ref])),
+    ctx.writePorts((wired) =>
+      ctx.uses.typed.sealUnder({ wired }, [typed.ref], {
+        keyID: 'key-1',
+        key: new Uint8Array(32).fill(7),
+      }),
+    ),
     ctx.writePorts((wired) =>
       ctx.uses.passwords.put({ wired }, { ref: pair.ref, value: 'sow-deep-at-dawn' }),
     ),

@@ -76,7 +76,7 @@ export function createDevices(options: DevicesOptions): DevicesService {
 
   const address = options.origin === null ? null : parsePasskeyAddress(options.origin);
   const taps = createTaps({ kit, address, transport: options.transport, inputs, readContext });
-  const passkeyEndParts = { onPasskeyEnd: options.onPasskeyEnd, onEnded: taps.endPasskey };
+  const passkeyEndParts = { hooks: options.passkeyHooks, onEnded: taps.endPasskey };
 
   const passkeys = createPasskeys({
     kit,
@@ -85,7 +85,6 @@ export function createDevices(options: DevicesOptions): DevicesService {
     taps: taps.port,
     inputs,
     readContext,
-    onPasskeyAdded: options.onPasskeyAdded,
     endParts: passkeyEndParts,
   });
 
@@ -181,12 +180,8 @@ export function createDevices(options: DevicesOptions): DevicesService {
         'devices.revoke': buildRevoke(kit, endParts),
         'devices.sign-out': buildSignOut(kit, endParts),
         'devices.sign-out-all': buildSignOutAll(kit, endParts),
-        'devices.list-passkeys': buildListPasskeys(kit, options.readPasskeyNeeds),
-        'devices.revoke-passkey': buildRevokePasskey(
-          kit,
-          passkeyEndParts,
-          options.readPasskeyNeeds,
-        ),
+        'devices.list-passkeys': buildListPasskeys(kit, options.passkeyHooks),
+        'devices.revoke-passkey': buildRevokePasskey(kit, passkeyEndParts, options.passkeyHooks),
         'devices.read-lock': buildReadLock(kit, inputs),
         'devices.lock': buildLock(kit, {
           kinds,

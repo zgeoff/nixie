@@ -157,18 +157,18 @@ test("it reads a card's file line through the files service, so the card names t
   expect(built.plan.readFileFacts).toBe(built.built.files.readFileFacts);
 });
 
-test('it scrubs every result through the vault, so a known secret never stays in what nixie keeps', () => {
+test('it scrubs every result through the secrets service, so a known secret never stays in what nixie keeps', () => {
   const ctx = setupTest();
   const built = ctx.build();
 
-  expect(built.plan.scrubText).toBe(built.built.vault.scrubText);
+  expect(built.plan.scrubText).toBe(built.built.secretsService.scrubText);
 });
 
-test('it scrubs every payload through the vault, so no event holds a secret of the host', () => {
+test('it scrubs every payload through the secrets service, so no event holds a secret of the host', () => {
   const ctx = setupTest();
   const built = ctx.build();
 
-  expect(built.plan.scrubPayload).toBe(built.built.vault.scrubPayload);
+  expect(built.plan.scrubPayload).toBe(built.built.secretsService.scrubPayload);
 });
 
 test('it keeps what each action returned for a year', () => {

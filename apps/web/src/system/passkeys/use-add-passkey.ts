@@ -1,6 +1,5 @@
 import type { ContractInputs, ContractOutputs } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
-import { toSettledResult } from '@zgeoff/std';
 import { useEffect, useRef, useState } from 'react';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import type { NixieClient } from '../types.ts';
@@ -52,8 +51,8 @@ const PRESS_AGAIN = 'Press again to open the passkey sheet.';
 export function useAddPasskey(
   nixie: NixieClient,
 
-  // told once nixie stores the passkey, with false when you have locks that it doesn't open yet
-  onAdded: (opensLocks: boolean) => void,
+  // told once nixie stores the passkey, and waited for
+  onAdded: () => Promise<void>,
 ): AddPasskey {
   const [step, setStep] = useState<AddStep>('starting');
   const [isPending, setPending] = useState(false);
@@ -178,10 +177,7 @@ export function useAddPasskey(
     begun.current = null;
 
     if (answer.kind === 'added') {
-      // a code from the host never opens the lock, so the passkey has no copy of its key
-      const lock = await toSettledResult(nixie.client.session.readLock({}));
-
-      onAdded(lock.status === 'rejected' || lock.value === null);
+      await onAdded();
     } else {
       showRefusal(answer);
     }

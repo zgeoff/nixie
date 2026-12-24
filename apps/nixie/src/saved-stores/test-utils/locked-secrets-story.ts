@@ -16,7 +16,7 @@ const setUp = z.object({ publicKeyDigest: z.string(), recoveryVersion: z.number(
 // with a copy of the key, and a recovery code that was replaced. nixie can't tell what a copy holds, so
 // each one here is made up.
 export const LOCKED_SECRETS_STORY: StoryPart = {
-  feature: 'secrets',
+  feature: 'vault',
   name: 'locked-secrets',
   origin: 'https://nixie.example',
   write: async (nixie) => {
@@ -45,15 +45,15 @@ export const LOCKED_SECRETS_STORY: StoryPart = {
       return nixie.actOn(sessionID, operation, input, presence);
     };
 
-    const pair = await actWithTap('secrets.set-up-lock', {
+    const pair = await actWithTap('vault.set-up-lock', {
       publicKey: PUBLIC_KEY,
       passkeyID: first.passkeyID,
       copy: 'A'.repeat(64),
       recoveryCopy: 'B'.repeat(64),
     });
 
-    const gate = await writeSecret(nixie, 'gate');
-    const giftCard = await writeSecret(nixie, 'gift-card');
+    const gate = await writeEntry(nixie, 'gate');
+    const giftCard = await writeEntry(nixie, 'gift-card');
 
     await nixie.act('shed.lock', { ref: gate });
     await nixie.act('shed.lock', { ref: giftCard });
@@ -70,13 +70,13 @@ export const LOCKED_SECRETS_STORY: StoryPart = {
     const made = setUp.parse(pair);
     const publicKeyDigest = made.publicKeyDigest;
 
-    await actWithTap('secrets.add-lock-copy', {
+    await actWithTap('vault.add-lock-copy', {
       publicKeyDigest,
       passkeyID: second.passkeyID,
       copy: 'C'.repeat(64),
     });
 
-    await actWithTap('secrets.replace-recovery-copy', {
+    await actWithTap('vault.replace-recovery-copy', {
       publicKeyDigest,
       replaces: made.recoveryVersion,
       recoveryCopy: 'D'.repeat(64),
@@ -90,8 +90,8 @@ export const LOCKED_SECRETS_STORY: StoryPart = {
 
 const kept = z.object({ ref: z.string() });
 
-async function writeSecret(nixie: StoryNixie, name: string): Promise<string> {
-  const secret = await nixie.act('shed.keep', { name });
+async function writeEntry(nixie: StoryNixie, name: string): Promise<string> {
+  const secret = await nixie.act('shed.keep-entry', { name });
 
   return kept.parse(secret).ref;
 }

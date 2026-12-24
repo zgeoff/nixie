@@ -99,8 +99,8 @@ async function setupTest() {
     },
   });
 
-  const vault = secrets.create({ alsoKnown: new Set() });
-  const guarded = withSecrets(network, vault.unsealing);
+  const secretsService = secrets.create({ alsoKnown: new Set() });
+  const guarded = withSecrets(network, secretsService.unsealing);
 
   const kit = defineFeature<object>()({
     name: 'mail',
@@ -137,7 +137,7 @@ async function setupTest() {
     account: kit.uses.account,
     web: openWorkWeb(guarded, ['https://mail.test']),
     startOlder: () => start(olderService, bare.feature({ operations: {} }), true),
-    startNow: () => start(vault, kit.feature({ operations: {} }), false),
+    startNow: () => start(secretsService, kit.feature({ operations: {} }), false),
   };
 }
 

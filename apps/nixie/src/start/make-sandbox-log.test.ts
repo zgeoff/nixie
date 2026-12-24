@@ -15,7 +15,7 @@ import { systemIDs } from './system-ids.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
 
 // The standard distribution with a code image, on the code feature's fake runtime, with one more
-// feature that keeps a secret in the vault.
+// feature that keeps a secret in the secrets service.
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-sandbox-log-'));
 
