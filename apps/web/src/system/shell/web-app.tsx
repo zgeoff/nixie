@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
+import { openBrowserSocket } from '../connections/open-browser-socket.ts';
 import { browserPageView } from '../live/browser-page-view.ts';
 import { LockCover } from '../lock/lock-cover.tsx';
 import type { BrowserLock } from '../lock/types.ts';
@@ -52,6 +53,7 @@ export function WebApp(props: WebAppProps): ReactNode {
     storage: browserTabStorage,
     page: browserPageView,
     startTimer: startPlatformTimer,
+    openSocket: openBrowserSocket,
 
     // a locked browser adds no passkey
     passkeys: { prompts: browserPasskeyPrompts, request: () => Promise.resolve('left') },
