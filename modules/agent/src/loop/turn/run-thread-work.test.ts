@@ -1711,6 +1711,289 @@ test.each([{ threadID: 'bed' }, { threadID: 'ridge' }])(
   },
 );
 
+test('it goes on at once with another provider that the user chooses, while the turn waits after refused keys that nothing marked', async () => {
+  const forgets = { refusal: () => {} };
+
+  const ctx = await setupTest({
+    onRequestPriced: () => {
+      forgets.refusal();
+    },
+  });
+
+  forgets.refusal = () => {
+    ctx.model.refused.clear();
+  };
+
+  ctx.script(
+    ...Array.from({ length: 6 }, () => ({
+      fail: { error: 'auth', detail: 'the reply was a 401' } as const,
+    })),
+    { text: 'High tide is at noon.' },
+  );
+
+  await ctx.say('When is high tide?');
+  await ctx.settle();
+
+  for (const waitMs of [500, 1000, 2000, 4000]) {
+    ctx.clock.advance(waitMs);
+
+    await ctx.settle();
+  }
+
+  const refusedAtMs = ctx.clock.now();
+
+  const retry = await ctx.readRetry();
+
+  const refused = ctx.requests.length;
+
+  ctx.model.provider = 'orchard';
+
+  await ctx.connect('orchard');
+  await ctx.settle();
+
+  const records = await ctx.readRecords();
+
+  expect({
+    refused,
+    retry,
+    sentTo: records.flatMap((record) =>
+      record.kind === 'request-started' ? [record.choice.provider] : [],
+    ),
+    log: await ctx.readLog(),
+  }).toStrictEqual({
+    refused: 6,
+    retry: { reason: 'auth', nextAtMs: refusedAtMs + 8000 },
+    sentTo: [...Array.from({ length: 6 }, () => 'greenhouse'), 'orchard'],
+    log: ['said: High tide is at noon.', 'turn finished'],
+  });
+});
+
+test('it goes on within a minute of a new key after a restart, while the turn waits minutes after refused keys that nothing marked', async () => {
+  const forgets = { refusal: () => {} };
+
+  const ctx = await setupTest({
+    onRequestPriced: () => {
+      forgets.refusal();
+    },
+  });
+
+  forgets.refusal = () => {
+    ctx.model.refused.clear();
+  };
+
+  ctx.script(
+    ...Array.from({ length: 11 }, () => ({
+      fail: { error: 'auth', detail: 'the reply was a 401' } as const,
+    })),
+    { text: 'High tide is at noon.' },
+  );
+
+  await ctx.say('When is high tide?');
+  await ctx.settle();
+
+  for (const waitMs of [500, 1000, 2000, 4000, 8000, 16_000, 32_000]) {
+    ctx.clock.advance(waitMs);
+
+    await ctx.settle();
+  }
+
+  // The next waits are of 64 and 128 seconds, and the turn is looked at each minute of them.
+  for (const waitMs of [60_000, 4000, 60_000, 60_000, 8000]) {
+    ctx.clock.advance(waitMs);
+
+    await ctx.settle();
+  }
+
+  const refused = ctx.requests.length;
+
+  await ctx.restart();
+  await ctx.connect('greenhouse');
+
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  expect({ refused, log: await ctx.readLog() }).toStrictEqual({
+    refused: 11,
+    log: ['said: High tide is at noon.', 'turn finished'],
+  });
+});
+
+test('it goes on within a minute of a new key after a restart, while a rate limit from before the refused key still stands', async () => {
+  const forgets = { refusal: () => {} };
+
+  const ctx = await setupTest({
+    onRequestPriced: () => {
+      forgets.refusal();
+    },
+  });
+
+  forgets.refusal = () => {
+    ctx.model.refused.clear();
+  };
+
+  ctx.script(
+    { fail: { error: 'rate_limit', detail: 'busy', retryAtMs: ctx.clock.now() + 600_000 } },
+    { fail: { error: 'auth', detail: 'the reply was a 401' } },
+    { text: 'High tide is at noon.' },
+  );
+
+  await ctx.say('When is high tide?');
+  await ctx.settle();
+  await ctx.say('Please check.');
+  await ctx.settle();
+
+  const refused = ctx.requests.length;
+
+  await ctx.restart();
+  await ctx.connect('greenhouse');
+
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  expect({ refused, log: await ctx.readLog() }).toStrictEqual({
+    refused: 2,
+    log: ['said: High tide is at noon.', 'turn finished'],
+  });
+});
+
+test('it stays off the refused provider once the user chose another, until that one is connected', async () => {
+  const forgets = { refusal: () => {} };
+
+  const ctx = await setupTest({
+    onRequestPriced: () => {
+      forgets.refusal();
+    },
+  });
+
+  forgets.refusal = () => {
+    ctx.model.refused.clear();
+  };
+
+  ctx.script(
+    { fail: { error: 'auth', detail: 'the reply was a 401' } },
+    { fail: { error: 'auth', detail: 'the reply was a 401' } },
+    { text: 'High tide is at noon.' },
+  );
+
+  await ctx.say('When is high tide?');
+  await ctx.settle();
+
+  ctx.model.provider = 'orchard';
+
+  ctx.model.refused.add('orchard');
+
+  // The wait after the refusals is over by then, and the orchard still has no key.
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  const whileWaiting = ctx.requests.length;
+
+  await ctx.connect('orchard');
+  await ctx.settle();
+
+  const records = await ctx.readRecords();
+
+  expect({
+    whileWaiting,
+    sentTo: records.flatMap((record) =>
+      record.kind === 'request-started' ? [record.choice.provider] : [],
+    ),
+    log: await ctx.readLog(),
+  }).toStrictEqual({
+    whileWaiting: 2,
+    sentTo: ['greenhouse', 'greenhouse', 'orchard'],
+    log: ['said: High tide is at noon.', 'turn finished'],
+  });
+});
+
+test("it goes on within a second once the user connects the provider again, in a run's turn and after nixie restarted in the night", async () => {
+  const ctx = await setupTest();
+
+  const hourlyTries = 9;
+
+  await ctx.plant('tide');
+
+  ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } });
+
+  await ctx.sayTo('tide', 'When is high tide?');
+  await ctx.settle();
+
+  for (let hour = 1; hour <= hourlyTries; hour += 1) {
+    ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } });
+
+    await ctx.restart();
+
+    ctx.model.refused.delete('greenhouse');
+    ctx.clock.advance(60 * 60_000);
+
+    await ctx.settle();
+  }
+
+  await ctx.restart();
+
+  const refused = ctx.requests.length;
+
+  ctx.script({ text: 'High tide is at noon.' });
+
+  await ctx.connect('greenhouse');
+  await ctx.settle();
+
+  ctx.clock.advance(1000);
+
+  await ctx.settle();
+
+  expect({
+    refused,
+    requests: ctx.requests.length,
+    ends: ctx.turnEnds.map((end) => end.outcome),
+  }).toStrictEqual({
+    refused: 1 + hourlyTries,
+    requests: 2 + hourlyTries,
+    ends: ['finished'],
+  });
+});
+
+test('it asks for the summary within a second once the user connects the provider again, after a night of hourly tries', async () => {
+  const ctx = await setupTest({ contextWindow: 1000 });
+
+  const hourlyTries = 9;
+  const usage = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 };
+
+  ctx.script({ text: 'Hello.', usage }, { fail: { error: 'auth', detail: 'the reply was a 401' } });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.say('Again.');
+  await ctx.settle();
+
+  for (let hour = 1; hour <= hourlyTries; hour += 1) {
+    ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } });
+    ctx.model.refused.delete('greenhouse');
+    ctx.clock.advance(60 * 60_000);
+
+    await ctx.settle();
+  }
+
+  const refused = ctx.priced.filter((end) => end.error === 'auth').map((end) => end.purpose);
+
+  ctx.script({ text: 'We said hello.' }, { text: 'Again to you.' });
+
+  await ctx.connect('greenhouse');
+  await ctx.settle();
+
+  ctx.clock.advance(1000);
+
+  await ctx.settle();
+
+  expect({ refused, log: await ctx.readLog() }).toStrictEqual({
+    refused: Array.from({ length: 1 + hourlyTries }, () => 'compaction'),
+    log: ['said: Hello.', 'turn finished', 'said: Again to you.', 'turn finished'],
+  });
+});
+
 test('it keeps a turn on the model it began with, and opens the next one on the new choice', async () => {
   const ctx = await setupTest({ tools: [buildNoteTool()] });
 

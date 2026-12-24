@@ -21,7 +21,7 @@ export function pickKnownTurn(turnID: string, records: readonly LoopRecord[]): K
     turnID,
     isCut: !isWaiting && sinceTold.some((record) => record.kind === 'message'),
     unkept: null,
-    retryAtMs: isWaiting ? 0 : null,
+    retry: isWaiting ? { reason: last.error, nextAtMs: 0 } : null,
     waitsFor: null,
   };
 }

@@ -7,6 +7,7 @@ import type {
   ToolUseRef,
 } from '../state/types.ts';
 import type { LoopSettings } from '../types.ts';
+import { collectEndsInUse } from './collect-ends-in-use.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findContextTokens } from './find-context-tokens.ts';
 import { findHeadsUp } from './find-heads-up.ts';
@@ -51,7 +52,9 @@ export type Step =
       readonly startedSeq: number;
       readonly sentTo: SentTo;
     }
-  | { readonly kind: 'wait'; readonly untilMs: number }
+
+  // reason: the failure that asks for the wait. auth is a refused key.
+  | { readonly kind: 'wait'; readonly untilMs: number; readonly reason: FailureKind }
 
   // A start was recorded and no result. stop says why the turn ends before its next request, and is
   // left out while it goes on.
@@ -392,9 +395,6 @@ const OWNER_FAILURES: ReadonlySet<FailureKind> = new Set([
   'model_not_found',
 ]);
 
-// A provider can name any time, so nixie holds a turn for no longer than this on its word.
-const LONGEST_PROVIDER_WAIT_MS = 24 * 60 * 60_000;
-
 function pickRequestStep(
   records: readonly LoopRecord[],
   turn: readonly LoopRecord[],
@@ -442,24 +442,22 @@ function pickRequestStep(
   }
 
   const refusedUntilMs = findRefusedUntilMs(turn, facts);
+  const retry = pickRetryWait(collectEndsInUse(turn, ends, facts), facts);
+  const isEarly = retry !== null && facts.nowMs < retry.untilMs;
+  const cutBy = isEarly ? pickWaitCut(turn, facts) : null;
+  const isHeld = isEarly && cutBy === null;
 
-  if (refusedUntilMs !== null && facts.nowMs < refusedUntilMs) {
-    return { kind: 'wait', untilMs: refusedUntilMs };
+  // When both waits stand, the later one says when the next request can go out.
+  if (
+    refusedUntilMs !== null &&
+    facts.nowMs < refusedUntilMs &&
+    !(isHeld && retry.untilMs > refusedUntilMs)
+  ) {
+    return { kind: 'wait', untilMs: refusedUntilMs, reason: 'auth' };
   }
 
-  const retryAtMs =
-    lastEnd?.kind === 'request-ended' && lastEnd.error !== null && lastEnd.error !== 'overflow'
-      ? Math.max(
-          lastEnd.atMs + pickRetryDelayMs(ends, facts),
-          Math.min(lastEnd.retryAtMs ?? 0, lastEnd.atMs + LONGEST_PROVIDER_WAIT_MS),
-        )
-      : null;
-
-  const isEarly = retryAtMs !== null && facts.nowMs < retryAtMs;
-  const cutBy = isEarly ? pickWaitCut(turn, facts) : null;
-
-  if (isEarly && cutBy === null) {
-    return { kind: 'wait', untilMs: retryAtMs };
+  if (isHeld) {
+    return retry;
   }
 
   const refusal = pickRefusalEnd(records, turn, turnID, facts);
@@ -563,6 +561,28 @@ function countTurnFailures(sinceAnswer: readonly LoopRecord[]): number {
   }
 
   return errors + Math.max(cuts - 1, 0);
+}
+
+// A provider can name any time, so nixie holds a turn for no longer than this on its word.
+const LONGEST_PROVIDER_WAIT_MS = 24 * 60 * 60_000;
+
+// The wait may be over by now, because a message may cut only one that still stands.
+function pickRetryWait(
+  ends: readonly LoopRecord[],
+  facts: StepFacts,
+): Extract<Step, { readonly kind: 'wait' }> | null {
+  const last = ends.at(-1);
+
+  if (last?.kind !== 'request-ended' || last.error === null || last.error === 'overflow') {
+    return null;
+  }
+
+  const untilMs = Math.max(
+    last.atMs + pickRetryDelayMs(ends, facts),
+    Math.min(last.retryAtMs ?? 0, last.atMs + LONGEST_PROVIDER_WAIT_MS),
+  );
+
+  return { kind: 'wait', untilMs, reason: last.error };
 }
 
 // A thread that keeps retrying backs off, doubling up to the longest wait; any other waits the same

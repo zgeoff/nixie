@@ -117,7 +117,13 @@ export async function runThreadWork(
     }
 
     const newest = turn === null ? null : findTurnChoice(turn.records);
-    const begun: ModelChoice | null = newest?.provider === refusedProvider ? null : newest;
+
+    // A turn whose key was refused waits, so it takes whatever is chosen now.
+    const isRefused = turn !== null && hasRefusedKey(turn.records);
+
+    const begun: ModelChoice | null =
+      isRefused || newest?.provider === refusedProvider ? null : newest;
+
     const found = turn === null ? null : await runtime.readModel(begun);
     const model = found?.kind === 'ready' ? found : null;
     const waitsFor = found === null || found.kind === 'ready' ? null : found;
@@ -197,7 +203,6 @@ export async function runThreadWork(
 
       sendRetryUpdate(run, known, {
         step,
-        turn: turn.records,
         waitsFor: isModelMissing ? waitsFor : null,
       });
 
@@ -250,8 +255,16 @@ export async function runThreadWork(
         return buildIdleEnd(read.nowMs);
       }
 
+      // A turn whose key was refused is looked at each minute too, because a restart forgets which
+      // turns a new key steps at once.
       return step.kind === 'wait'
-        ? { nextAtMs: step.untilMs, isTurnOpen: true, isTurnFull }
+        ? {
+            nextAtMs: isRefused
+              ? Math.min(step.untilMs, read.nowMs + runtime.settings.maxRecheckMs)
+              : step.untilMs,
+            isTurnOpen: true,
+            isTurnFull,
+          }
         : readIdleEnd(thread, read);
     }
   }
@@ -287,6 +300,14 @@ function findTurnChoice(turn: readonly LoopRecord[]): ModelChoice | null {
   const started = turn.findLast((record) => record.kind === 'request-started');
 
   return started?.kind === 'request-started' ? started.choice : null;
+}
+
+function hasRefusedKey(turn: readonly LoopRecord[]): boolean {
+  const last = turn.findLast(
+    (record) => record.kind === 'request-started' || record.kind === 'request-ended',
+  );
+
+  return last?.kind === 'request-ended' && last.error === 'auth';
 }
 
 function buildStepRuntime(runtime: LoopRuntime, model: LoopModel | null): StepRuntime {

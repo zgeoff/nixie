@@ -357,7 +357,7 @@ test('it counts no refused key as a try, and waits a little longer after each on
     pickStep(records, { ...ctx.facts, nowMs: 7 }),
     pickStep(records, { ...ctx.facts, nowMs: 207 }),
   ]).toStrictEqual([
-    { kind: 'wait', untilMs: 207 },
+    { kind: 'wait', untilMs: 207, reason: 'auth' },
     { kind: 'request', turnID: 't-1', cutBy: null },
   ]);
 });
@@ -377,6 +377,119 @@ test.each([
   const step = pickStep(records, { ...ctx.facts, connectedSeq: row.connectedSeq, nowMs: 8 });
 
   expect(step.kind).toBe(row.kind);
+});
+
+test.each([
+  {
+    title: 'holds a request to the provider that asked for a wait',
+    connectedSeq: 1,
+    provider: 'greenhouse',
+    step: { kind: 'wait', untilMs: 5000, reason: 'rate_limit' },
+  },
+  {
+    title: 'holds no request with a new key',
+    connectedSeq: 6,
+    provider: 'greenhouse',
+    step: { kind: 'request', turnID: 't-1', cutBy: null },
+  },
+  {
+    title: 'holds no request to another provider',
+    connectedSeq: 1,
+    provider: 'orchard',
+    step: { kind: 'request', turnID: 't-1', cutBy: null },
+  },
+] as const)('it $title, once a message cut the wait and the key was refused', (row) => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input(),
+    ctx.started('r-1'),
+    {
+      kind: 'request-ended',
+      turnID: 't-1',
+      requestID: 'r-1',
+      purpose: 'turn',
+      outcome: 'failed',
+      error: 'rate_limit',
+      retryAtMs: 5000,
+    },
+    ctx.started('r-2'),
+    ctx.failed('r-2', 'auth'),
+  );
+
+  const step = pickStep(records, {
+    ...ctx.facts,
+    provider: row.provider,
+    connectedSeq: row.connectedSeq,
+    nowMs: 5,
+  });
+
+  expect(step).toStrictEqual(row.step);
+});
+
+test('it waits for the later time when a rate limit and refused keys both hold the request', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input(),
+    ctx.started('r-1'),
+    {
+      kind: 'request-ended',
+      turnID: 't-1',
+      requestID: 'r-1',
+      purpose: 'turn',
+      outcome: 'failed',
+      error: 'rate_limit',
+      retryAtMs: 5000,
+    },
+    ctx.started('r-2'),
+    ctx.failed('r-2', 'auth'),
+    ctx.started('r-3'),
+    ctx.failed('r-3', 'auth'),
+  );
+
+  expect(pickStep(records, { ...ctx.facts, nowMs: 7 })).toStrictEqual({
+    kind: 'wait',
+    untilMs: 5000,
+    reason: 'rate_limit',
+  });
+});
+
+test('it holds a request to the provider that asked for a wait, also after another provider failed since', () => {
+  const ctx = setupTest();
+  const choice = { provider: 'greenhouse', model: 'greenhouse-1', effort: 'high' };
+
+  const records = ctx.build(
+    ctx.input(),
+    ctx.started('r-1'),
+    {
+      kind: 'request-ended',
+      turnID: 't-1',
+      requestID: 'r-1',
+      purpose: 'turn',
+      outcome: 'failed',
+      error: 'rate_limit',
+      retryAtMs: 5000,
+    },
+    {
+      kind: 'request-started',
+      turnID: 't-1',
+      requestID: 'r-2',
+      purpose: 'turn',
+      contextWindow: 1000,
+      choice: { ...choice, provider: 'orchard' },
+    },
+    ctx.failed('r-2', 'server_error'),
+  );
+
+  const step = pickStep(records, {
+    ...ctx.facts,
+    isLasting: true,
+    provider: 'greenhouse',
+    nowMs: 5,
+  });
+
+  expect(step).toStrictEqual({ kind: 'wait', untilMs: 5000, reason: 'rate_limit' });
 });
 
 test.each([
@@ -403,6 +516,7 @@ test.each([
   expect(pickStep(records, { ...ctx.facts, nowMs: 3 })).toStrictEqual({
     kind: 'wait',
     untilMs: row.untilMs,
+    reason: 'rate_limit',
   });
 });
 
@@ -577,7 +691,7 @@ test.each([
 
 test.each([
   { isLasting: true, step: { kind: 'request', turnID: 't-1', cutBy: 'm-2' } },
-  { isLasting: false, step: { kind: 'wait', untilMs: 1003 } },
+  { isLasting: false, step: { kind: 'wait', untilMs: 1003, reason: 'rate_limit' } },
 ])(
   'it skips the retry wait for a waiting message only on a thread that is there for good, with isLasting $isLasting',
   (row) => {
@@ -783,7 +897,11 @@ test('it waits the first retry delay after a passing failure that follows a rebu
   const atMs = records.at(-1)?.atMs ?? 0;
   const facts = { ...ctx.facts, isLasting: true, nowMs: atMs };
 
-  expect(pickStep(records, facts)).toStrictEqual({ kind: 'wait', untilMs: atMs + 1000 });
+  expect(pickStep(records, facts)).toStrictEqual({
+    kind: 'wait',
+    untilMs: atMs + 1000,
+    reason: 'rate_limit',
+  });
 });
 
 test('it retries a passing failure until the unanswered limit, then fails the turn', () => {
@@ -1087,7 +1205,7 @@ test('it waits out the retry delay before it sends again', () => {
     pickStep(failedAt, { ...ctx.facts, nowMs: atMs + 999 }),
     pickStep(failedAt, { ...ctx.facts, nowMs: atMs + 1000 }),
   ]).toStrictEqual([
-    { kind: 'wait', untilMs: atMs + 1000 },
+    { kind: 'wait', untilMs: atMs + 1000, reason: 'rate_limit' },
     { kind: 'request', turnID: 't-1', cutBy: null },
   ]);
 });
@@ -1126,7 +1244,7 @@ test.each([
     pickStep(records, { ...facts, nowMs: atMs + row.waitMs - 1 }),
     pickStep(records, { ...facts, nowMs: atMs + row.waitMs }),
   ]).toStrictEqual([
-    { kind: 'wait', untilMs: atMs + row.waitMs },
+    { kind: 'wait', untilMs: atMs + row.waitMs, reason: 'rate_limit' },
     { kind: 'request', turnID: 't-1', cutBy: null },
   ]);
 });
@@ -1545,7 +1663,7 @@ test.each([
 });
 
 test.each([
-  { newMessageID: 'm-2', step: { kind: 'wait', untilMs: 1505 } },
+  { newMessageID: 'm-2', step: { kind: 'wait', untilMs: 1505, reason: 'rate_limit' } },
   { newMessageID: 'm-3', step: { kind: 'request', turnID: 't-1', cutBy: 'm-3' } },
 ])(
   'it lets each new message cut a retry wait only once on a thread that is there for good, with $newMessageID waiting',

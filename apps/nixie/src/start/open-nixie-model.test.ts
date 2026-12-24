@@ -466,6 +466,80 @@ test('it goes on with a turn whose key was refused once the key file holds anoth
   });
 });
 
+test('it tries each new key once and at once, says that it waits after each refusal, and answers on the first good key', async () => {
+  const badKeys = ['bad-1', 'bad-2', 'bad-3'];
+
+  const ctx = await setupTest(
+    [],
+    [
+      ...badKeys.map(() => ({
+        kind: 'error' as const,
+        status: 401,
+        body: { type: 'error', error: { type: 'authentication_error', message: 'invalid key' } },
+      })),
+      buildMessagesStream({
+        blocks: [{ type: 'text', text: 'Sow the peas in March.' }],
+        stopReason: 'end_turn',
+      }),
+    ],
+  );
+
+  const fresh = await ctx.startNew();
+
+  await fresh.you.act('models.choose', {
+    conversation: { provider: 'shed', model: 'claude-sonnet-5-5', effort: 'low' },
+  });
+
+  await fresh.post('When should I sow the peas?');
+
+  const waits: unknown[] = [];
+
+  for (const [index, key] of badKeys.entries()) {
+    await fresh.you.act('models.connect', { provider: 'shed', key });
+
+    const wait = await waitFor(async () => {
+      const read = await fresh.you.act('models.read', {});
+      const previews = await fresh.readPreviews();
+
+      const shown = previews.find((preview) => preview.kind === 'model-wait');
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+      invariant(ctx.shedRequests.length > index, 'the key was not tried yet');
+      invariant(read.value.conversation.waiting !== null, 'the page shows no wait yet');
+      invariant(shown !== undefined, 'the conversation shows no wait yet');
+
+      return { page: read.value.conversation.waiting, conversation: shown.waitsFor };
+    });
+
+    waits.push(wait);
+  }
+
+  await fresh.you.act('models.connect', { provider: 'shed', key: 'good-key' });
+
+  const texts = await waitFor(async () => {
+    const read = await fresh.readTexts();
+
+    expect(read).toHaveLength(2);
+
+    return read;
+  });
+
+  const text = 'The shed refused its key.';
+
+  expect({
+    waits,
+    texts,
+    keys: ctx.shedRequests.map((request) => request.headers['x-api-key']),
+  }).toStrictEqual({
+    waits: badKeys.map(() => ({
+      page: text,
+      conversation: { kind: 'model', provider: 'shed', text },
+    })),
+    texts: ['When should I sow the peas?', 'Sow the peas in March.'],
+    keys: [...badKeys, 'good-key'],
+  });
+});
+
 test('it answers the message that waited once you connect the first model and choose it', async () => {
   const ctx = await setupTest(
     [],

@@ -13,7 +13,7 @@ export function sendModelWait(run: Pick<StepRun, 'runtime' | 'thread'>, waitsFor
   }
 
   known.waitsFor = waitsFor;
-  known.retryAtMs = null;
+  known.retry = null;
 
   sendUpdate(run.runtime, { kind: 'model-wait', threadID, turnID: known.turnID, waitsFor });
 }
