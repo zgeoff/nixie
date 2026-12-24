@@ -7,6 +7,8 @@ import type { StoredScript } from '../state/read-script.ts';
 import type { OutcomeAction, ScriptEnd, ScriptsScope } from '../types.ts';
 import { collectActions } from './collect-actions.ts';
 import { collectOutcomeReferences } from './collect-outcome-references.ts';
+import { collectUnheardCalls } from './collect-unheard-calls.ts';
+import type { UnheardCall } from './collect-unheard-calls.ts';
 import { writeTold } from './write-told.ts';
 
 export type EndParts = Pick<ScriptPorts, 'work' | 'messages' | 'watch'>;
@@ -36,6 +38,7 @@ export async function writeScriptEnd(
 
   const ended = await readEndWords(tx, scriptID, end);
 
+  const did = [...script.heard, ...(await readUnheardCalls(tx, scriptID, end))];
   const isClaimed = parts.watch.claim({ scriptID, starterID, startedAtMs: row.started_at_ms });
   const isTold = isClaimed || ending.heardBy === starterID;
   const isPrivate = script.heard.some((call) => call.isPrivate);
@@ -44,12 +47,12 @@ export async function writeScriptEnd(
   const references = [
     { role: 'copies', target: { type: SCRIPT_SUBJECT_TYPE, id: scriptID } },
     { role: 'copies', target: { type: 'kernel.action', id: row.action_id } },
-    ...collectOutcomeReferences(script.heard),
+    ...collectOutcomeReferences(did),
   ];
 
   const words = {
     ...ended,
-    actions: [...collectActions(script.heard)],
+    actions: [...collectActions(did)],
     pictures: script.heard.flatMap((call) => (call.picture === undefined ? [] : [call.picture])),
   };
 
@@ -112,7 +115,7 @@ export async function writeScriptEnd(
   });
 }
 
-// A script that ends by itself has heard from every call. One that is stopped may not have.
+// A script that is stopped may leave calls that still wait or run.
 async function readEndWords(
   tx: WriteTx<ScriptsScope>,
   scriptID: string,
@@ -132,6 +135,45 @@ async function readEndWords(
   const open = `. ${String(count)} of its calls had not ended: an open question closes, and what was going out may still arrive`;
 
   return { why: `${end.why}${count === 0 ? '' : open}` };
+}
+
+// A script that ends by itself has heard from every call. One that is stopped may have missed an action
+// that ended since its last replay.
+async function readUnheardCalls(
+  tx: WriteTx<ScriptsScope>,
+  scriptID: string,
+  end: ScriptEnd,
+): Promise<readonly UnheardCall[]> {
+  if (end.state !== 'stopped') {
+    return [];
+  }
+
+  // Also those whose answer was forgotten since, which the script heard all the same.
+  const heard = await tx.db
+    .selectFrom('scripts_heard')
+    .select('action_id')
+    .where('script_id', '=', scriptID)
+    .execute();
+
+  const ended = await tx.readEndedActions({ type: SCRIPT_SUBJECT_TYPE, id: scriptID });
+
+  const unheard = collectUnheardCalls(
+    ended,
+    new Set(heard.flatMap((call) => (call.action_id === null ? [] : [call.action_id]))),
+  );
+
+  const kept: UnheardCall[] = [];
+
+  // No later forget would reach an outcome that quotes what is forgotten by now.
+  for (const call of unheard) {
+    const isForgotten = await tx.readIsErased({ type: 'kernel.action', id: call.actionID });
+
+    if (!isForgotten) {
+      kept.push(call);
+    }
+  }
+
+  return kept;
 }
 
 function omitWhy(action: OutcomeAction): OutcomeAction {

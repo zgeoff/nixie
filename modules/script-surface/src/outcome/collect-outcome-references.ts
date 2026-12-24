@@ -7,8 +7,10 @@ interface OutcomeReference {
 }
 
 // What the outcome of a script goes with: a forget of any of them erases it.
-export function collectOutcomeReferences(heard: readonly HeardCall[]): readonly OutcomeReference[] {
-  const references = heard.flatMap((call): readonly OutcomeReference[] => [
+export function collectOutcomeReferences(
+  calls: readonly Pick<HeardCall, 'actionID' | 'sources'>[],
+): readonly OutcomeReference[] {
+  const references = calls.flatMap((call): readonly OutcomeReference[] => [
     ...(call.actionID === null
       ? []
       : [{ role: 'quotes' as const, target: { type: 'kernel.action', id: call.actionID } }]),

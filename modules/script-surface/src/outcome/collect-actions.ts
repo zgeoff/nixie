@@ -1,10 +1,14 @@
 import type { HeardCall, OutcomeAction } from '../types.ts';
 
+// A call that the script never heard of has no answer, and may say why of its own.
+type DidCall = Pick<HeardCall, 'operation' | 'kind' | 'changed'> &
+  Partial<Pick<HeardCall, 'answer'>> & { readonly why?: string };
+
 // What a script did, as one line for each operation, what became of it and why.
-export function collectActions(heard: readonly HeardCall[]): readonly OutcomeAction[] {
+export function collectActions(calls: readonly DidCall[]): readonly OutcomeAction[] {
   const lines = new Map<string, OutcomeAction>();
 
-  for (const call of heard) {
+  for (const call of calls) {
     if (call.operation.startsWith('scripts.')) {
       continue;
     }
@@ -19,10 +23,12 @@ export function collectActions(heard: readonly HeardCall[]): readonly OutcomeAct
   return [...lines.values()];
 }
 
-function pickWhy(call: HeardCall): Pick<OutcomeAction, 'why'> {
-  if (!call.answer.ok) {
+function pickWhy(call: DidCall): Pick<OutcomeAction, 'why'> {
+  if (call.answer?.ok === false) {
     return { why: call.answer.reason };
   }
 
-  return call.changed === undefined ? {} : { why: call.changed };
+  const why = call.why ?? call.changed;
+
+  return why === undefined ? {} : { why };
 }

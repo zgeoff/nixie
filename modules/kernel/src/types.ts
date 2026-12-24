@@ -1,7 +1,7 @@
 // The kernel's public types. Every hook that runs inside a write transaction is async (Kysely).
 // Inside one, await only database work on that transaction.
 import type { z } from 'zod';
-import type { ReadOwnActions } from './act/types.ts';
+import type { EndedAction, ReadOwnActions } from './act/types.ts';
 import type { SubjectID } from './authoring/field.ts';
 import type { UseLimit } from './authoring/is-use-allowed.ts';
 import type { Description, Effect, Impact } from './authoring/types.ts';
@@ -234,6 +234,10 @@ export interface ReadTx<S extends Scope> {
   // How many actions that haven't ended each subject of one of this feature's own types caused, by
   // its ID, with no entry for one with none. Another owner's type throws.
   readonly readOpenActionCounts: (subjectType: string) => Promise<ReadonlyMap<string, number>>;
+
+  // The actions that one of this feature's own subjects caused and that have ended, in the order they
+  // started, with no word of what they returned. Another owner's subject throws.
+  readonly readEndedActions: (cause: SubjectRef) => Promise<readonly EndedAction[]>;
 }
 
 export interface CauseState {

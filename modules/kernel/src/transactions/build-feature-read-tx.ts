@@ -2,6 +2,7 @@ import { ERASED_KIND } from '@heynixie/events';
 import invariant from 'tiny-invariant';
 import { buildTextDigest } from '../act/build-text-digest.ts';
 import { freezeDeep } from '../act/freeze-deep.ts';
+import { readEndedActions } from '../act/read-ended-actions.ts';
 import { readIntactEnvelopes } from '../act/read-intact-envelopes.ts';
 import { readLastCredited } from '../act/read-last-credited.ts';
 import { readOpenActionCounts } from '../act/read-open-action-counts.ts';
@@ -108,6 +109,20 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
       return readOpenActionCounts(
         buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: scope.nowMs }),
         subjectType,
+      );
+    },
+    readEndedActions: (cause) => {
+      const own = { type: cause.type, id: cause.id };
+
+      if (!own.type.startsWith(`${scope.feature}.`)) {
+        throw new Error(
+          `${scope.feature} may not read the actions of a ${own.type}, which another owner holds`,
+        );
+      }
+
+      return readEndedActions(
+        buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: scope.nowMs }),
+        own,
       );
     },
     wired: scope.wireRead(tx),

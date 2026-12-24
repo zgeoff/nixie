@@ -6,31 +6,16 @@ test('it goes with each action that the script heard and with each source of its
 
   const references = collectOutcomeReferences([
     {
-      operation: 'notebook.read',
-      count: 1,
-      kind: 'done',
-      answer: { ok: true, value: null },
       actionID: 'action-1',
       sources: [note],
-      isPrivate: false,
     },
     {
-      operation: 'notebook.read',
-      count: 2,
-      kind: 'done',
-      answer: { ok: true, value: null },
       actionID: 'action-2',
       sources: [note],
-      isPrivate: false,
     },
     {
-      operation: 'scripts.help',
-      count: 1,
-      kind: 'done',
-      answer: { ok: true, value: '' },
       actionID: null,
       sources: [],
-      isPrivate: false,
     },
   ]);
 

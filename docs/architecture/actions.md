@@ -163,6 +163,10 @@ Activity can list the open actions of some work, so a page can say what a stop w
 shows an action in `prepare` only when the kernel recorded its start, which the kernel does for an
 action with a key or an approval.
 
+A feature can read which of the actions that its own subject caused have ended, such as those of a
+script that it stops. It gets each operation and what became of it, and no word of what the action
+returned, because those words belong to the operation's own feature.
+
 ## Ports before the start
 
 A distribution builds its health checks and its secrets before the host that they read exists. The
