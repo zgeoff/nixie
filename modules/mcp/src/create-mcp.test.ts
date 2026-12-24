@@ -1,69 +1,50 @@
 import { expect, test } from 'bun:test';
-import { manualClock, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
-import { secrets, withSecrets } from '@heynixie/secrets';
-import { createMCP } from './create-mcp.ts';
+import { waitForQuiet } from '@heynixie/kernel/test-utils';
+import { startOrchardHost } from './test-utils/start-orchard-host.ts';
 
 async function setupTest() {
-  const secretsService = secrets.create({ alsoKnown: new Set() });
-  const clock = manualClock(0);
   const requests: string[] = [];
 
-  const testHost = await startTestHost({
-    features: [createMCP({ usableBy: ['owner'], clock }).feature],
-    services: [secretsService],
-    workers: 'running',
-    network: withSecrets(
-      {
-        localOrigins: new Set<string>(),
+  const ctx = await startOrchardHost({
+    // The slow server sends no reply until the request is given up, the strict one refuses every key,
+    // and the broken one answers with an error. Any other lists one tool.
+    findSite: (hostname) => () => {
+      const server = hostname.replace('.example', '');
 
-        // The slow server sends no reply until the request is given up, the strict one refuses every
-        // key, and the broken one answers with an error. Any other lists one tool.
-        fetch: (_pass, url, init) => {
-          const server = new URL(url).hostname.replace('.example', '');
+      requests.push(server);
 
-          requests.push(server);
+      if (server === 'slow') {
+        return new Promise(() => {});
+      }
 
-          if (server === 'slow') {
-            return new Promise((_resolve, reject) => {
-              init?.signal?.addEventListener('abort', () => {
-                reject(new Error('given up'));
-              });
-            });
-          }
+      if (server === 'broken') {
+        return Promise.resolve(new Response('no', { status: 503 }));
+      }
 
-          if (server === 'broken') {
-            return Promise.resolve(new Response('no', { status: 503 }));
-          }
+      if (server === 'strict') {
+        return Promise.resolve(new Response('no', { status: 401 }));
+      }
 
-          if (server === 'strict') {
-            return Promise.resolve(new Response('no', { status: 401 }));
-          }
+      const tools = [{ name: 'dig', inputSchema: { type: 'object' } }];
 
-          const tools = [{ name: 'dig', inputSchema: { type: 'object' } }];
-          const reply = Response.json({ jsonrpc: '2.0', id: 1, result: { tools } });
-
-          return Promise.resolve(reply);
-        },
-        connect: () => Promise.reject(new Error('the test opens no socket')),
-      },
-      secretsService.unsealing,
-    ),
+      return Promise.resolve(Response.json({ jsonrpc: '2.0', id: 2, result: { tools } }));
+    },
   });
 
-  const you = testHost.capability();
+  const you = ctx.you();
 
   return {
     you,
 
     // The server that each request went to, in order.
     requests,
-    listTools: () => [...testHost.host.effects().keys()].filter((name) => name.endsWith('.dig')),
+    listTools: ctx.listTools,
     readFailing: async () => {
       const status = await you.act('kernel.status', {});
 
       return status.kind === 'done' ? status.value.failing : status;
     },
-    readStarted: () => testHost.readKindPayloads('kernel.action-started'),
+    readStarted: () => ctx.host.readKindPayloads('kernel.action-started'),
     connect: async (server: string) => {
       await you.act('mcp.connect', {
         server,
@@ -73,14 +54,7 @@ async function setupTest() {
 
       await waitForQuiet();
     },
-
-    // Moves the time of the host and of the feature, and lets what fell due end.
-    advance: async (durationMs: number) => {
-      clock.advance(durationMs);
-      testHost.clock.advance(durationMs);
-
-      await waitForQuiet();
-    },
+    advance: ctx.advance,
   };
 }
 

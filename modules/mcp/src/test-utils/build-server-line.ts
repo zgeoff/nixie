@@ -10,7 +10,8 @@ export function buildServerLine(replies: readonly (Response | JsonObject)[]) {
 
   const line: ServerLine = {
     url: 'https://orchard.example/mcp',
-    key: { [sealedSecretMark]: true },
+    secret: { [sealedSecretMark]: true },
+    access: 'key',
     network: {
       fetch: (_url, init) => {
         const reply = left.shift();
@@ -23,7 +24,7 @@ export function buildServerLine(replies: readonly (Response | JsonObject)[]) {
         }
 
         const response =
-          reply instanceof Response ? reply : Response.json({ jsonrpc: '2.0', id: 1, ...reply });
+          reply instanceof Response ? reply : Response.json({ jsonrpc: '2.0', id: 2, ...reply });
 
         return Promise.resolve(response);
       },

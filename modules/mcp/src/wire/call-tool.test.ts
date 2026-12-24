@@ -8,40 +8,23 @@ function setupTest(reply: Response | JsonObject) {
 
   return {
     call: () =>
-      callTool(server.line, { tool: 'dig', input: {}, signal: new AbortController().signal }),
+      callTool(server.line, {
+        tool: 'dig',
+        input: {},
+        protocol: 'current',
+        data: null,
+        textChars: 1000,
+        signal: new AbortController().signal,
+      }),
   };
 }
 
-test('it joins the texts of a result, and counts the parts that it leaves out', async () => {
-  const ctx = setupTest({
-    result: {
-      content: [
-        { type: 'text', text: 'Dug.' },
-        { type: 'image', data: 'AAAA', mimeType: 'image/png' },
-        { type: 'text', text: 'Raked.' },
-      ],
-    },
-  });
+test('it returns what the tool answers', async () => {
+  const ctx = setupTest({ result: { content: [{ type: 'text', text: 'Dug.' }] } });
 
-  const text = await ctx.call();
+  const reply = await ctx.call();
 
-  expect(text).toBe('Dug.\n\nRaked.\n\n[left out 1 parts of the reply that are not text]');
-});
-
-test('it gives data as text when the server sends no text', async () => {
-  const ctx = setupTest({ result: { content: [], structuredContent: { depth: 20 } } });
-
-  const text = await ctx.call();
-
-  expect(text).toBe('{"depth":20}');
-});
-
-test('it cuts a text at 100,000 characters and says so', async () => {
-  const ctx = setupTest({ result: { content: [{ type: 'text', text: 'a'.repeat(100_001) }] } });
-
-  const text = await ctx.call();
-
-  expect(text).toBe(`${'a'.repeat(100_000)}\n\n[cut at 100000 characters]`);
+  expect(reply).toStrictEqual({ kind: 'done', text: 'Dug.', pictures: [] });
 });
 
 test.each([
@@ -50,6 +33,10 @@ test.each([
     { result: { isError: true, content: [{ type: 'text', text: 'Too wet.' }] } },
   ],
   ['an error of the protocol', { error: { code: -32_602, message: 'Too wet.' } }],
+  [
+    'an error of the protocol with a status of its own',
+    Response.json({ error: { code: -32_602, message: 'Too wet.' } }, { status: 400 }),
+  ],
 ])(
   'it refuses %s in the words of the server, as one that may have changed something',
   async (_name, reply) => {

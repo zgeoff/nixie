@@ -1,86 +1,85 @@
 import { SendRefusedError } from '@heynixie/kernel';
 import type { JsonObject } from '@heynixie/kernel';
-import { z } from 'zod';
-import type { ServerLine } from '../types.ts';
+import { buildReply } from '../call/build-reply.ts';
+import type { ReplyPlan, ToolReply } from '../call/build-reply.ts';
+import { cutText } from '../call/cut-text.ts';
+import { ServerFaultError } from '../server-fault-error.ts';
+import { toReason } from '../servers/to-reason.ts';
+import type { ProtocolForm, ServerLine } from '../types.ts';
+import { buildStatusReason } from './build-status-reason.ts';
+import { openSession } from './open-session.ts';
 import { sendRequest } from './send-request.ts';
+import type { OlderSession } from './types.ts';
 
-export interface ToolCall {
+export interface ToolCall extends ReplyPlan {
   readonly tool: string;
   readonly input: JsonObject;
+
+  // The form that the last listing worked in. A call never tries another, because a server could then
+  // run it twice.
+  readonly protocol: ProtocolForm;
   readonly signal: AbortSignal;
 }
 
 const MAX_REPLY_BYTES = 8 * 1024 * 1024;
-const blockSchema = z.object({ type: z.string(), text: z.string().optional() });
 
-const resultSchema = z.object({
-  resultType: z.string().optional(),
-  content: z.array(blockSchema).default([]),
-  structuredContent: z.json().optional(),
-  isError: z.boolean().optional(),
-});
+type DoneReply = Extract<ToolReply, { kind: 'done' }>;
 
-// Runs one tool and returns the text it answers with. A server that fails in its own words may have
-// changed something first.
-export async function callTool(line: ServerLine, call: ToolCall): Promise<string> {
+// Runs one tool and returns what it answers with. It throws a refusal when the server said no, and any
+// other error when nobody can tell what became of the call.
+export async function callTool(line: ServerLine, call: ToolCall): Promise<DoneReply> {
+  const session = call.protocol === 'older' ? await openCallSession(line, call.signal) : null;
+
   const answer = await sendRequest(line, {
     method: 'tools/call',
     name: call.tool,
     params: { name: call.tool, arguments: call.input },
     maxBytes: MAX_REPLY_BYTES,
     signal: call.signal,
+    session,
   });
 
-  if (answer.kind === 'error') {
-    throw new SendRefusedError(`The server answered: ${cutText(answer.message)}`, {
-      mayHaveChanged: true,
-    });
+  if (answer.kind === 'status' && answer.status >= 500) {
+    throw new ServerFaultError(buildStatusReason(answer.status, line.access));
   }
 
-  const result = resultSchema.parse(answer.result);
-
-  if (result.resultType !== undefined && result.resultType !== 'complete') {
-    throw new SendRefusedError(
-      "the server asked for more before it would finish, which nixie can't answer yet",
-      {
-        mayHaveChanged: true,
-      },
-    );
+  if (answer.kind === 'status' && (answer.error === null || isAccessRefused(answer.status))) {
+    throw buildRefusal(buildStatusReason(answer.status, line.access));
   }
 
-  const text = renderResult(result);
+  if (answer.kind !== 'result') {
+    const words = cutText(answer.error?.message ?? '', call.textChars);
 
-  if (result.isError === true) {
-    throw new SendRefusedError(`The server answered: ${text}`, { mayHaveChanged: true });
+    throw buildRefusal(`The server answered: ${words}`);
   }
 
-  return text;
+  const reply = buildReply(answer.result, call);
+
+  if (reply.kind === 'refused') {
+    throw buildRefusal(reply.reason);
+  }
+
+  return reply;
 }
 
-const MAX_TEXT_CHARS = 100_000;
+// Nothing was asked of the tool while the handshake went on, so whatever breaks it changed nothing.
+async function openCallSession(line: ServerLine, signal: AbortSignal): Promise<OlderSession> {
+  try {
+    return await openSession(line, signal);
+  } catch (error) {
+    if (error instanceof SendRefusedError) {
+      throw error;
+    }
 
-function cutText(text: string): string {
-  return text.length <= MAX_TEXT_CHARS
-    ? text
-    : `${text.slice(0, MAX_TEXT_CHARS).toWellFormed()}\n\n[cut at ${MAX_TEXT_CHARS} characters]`;
+    throw new SendRefusedError(`the call never left, because ${toReason(error)}`);
+  }
 }
 
-function renderResult(result: z.output<typeof resultSchema>): string {
-  const texts = result.content.flatMap((block) =>
-    block.type === 'text' && block.text !== undefined ? [block.text] : [],
-  );
+function isAccessRefused(status: number): boolean {
+  return status === 401 || status === 403;
+}
 
-  const hidden = result.content.length - texts.length;
-
-  // A server that answers with data should repeat it as text, so the data counts only alone.
-  if (texts.length === 0 && result.structuredContent !== undefined) {
-    texts.push(JSON.stringify(result.structuredContent));
-  }
-
-  return [
-    cutText(texts.join('\n\n')),
-    ...(hidden === 0 ? [] : [`[left out ${hidden} parts of the reply that are not text]`]),
-  ]
-    .filter((part) => part !== '')
-    .join('\n\n');
+// Nobody can tell what a server did before it said no.
+function buildRefusal(reason: string): SendRefusedError {
+  return new SendRefusedError(reason, { mayHaveChanged: true });
 }

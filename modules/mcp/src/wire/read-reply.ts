@@ -1,11 +1,19 @@
 import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 
+const replyErrorSchema = z.object({
+  code: z.number(),
+  message: z.string(),
+  data: z.unknown().optional(),
+});
+
+export type ReplyError = z.infer<typeof replyErrorSchema>;
+
 const replySchema = z.object({
   jsonrpc: z.literal('2.0'),
   id: z.number(),
   result: z.record(z.string(), z.json()).optional(),
-  error: z.object({ code: z.number(), message: z.string() }).optional(),
+  error: replyErrorSchema.optional(),
 });
 
 export type Reply = z.infer<typeof replySchema>;
@@ -38,20 +46,33 @@ export async function readReply(response: Response, id: number): Promise<Reply |
   return null;
 }
 
+// The error in the body of a reply whose status is no success, or null. A server that could not read the
+// request names no ID.
+export function parseErrorBody(text: string): ReplyError | null {
+  const value = parseJSON(text);
+
+  return isRecord(value) ? (replyErrorSchema.safeParse(value['error']).data ?? null) : null;
+}
+
 function parseReply(text: string, id: number): Reply | null {
-  let value: unknown;
+  const value = parseJSON(text);
 
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return null;
-  }
-
-  if (!isRecord(value) || value['id'] !== id) {
+  // A server may send requests of its own on the stream, with an ID that it chose.
+  if (!isRecord(value) || value['id'] !== id || 'method' in value) {
     return null;
   }
 
   return replySchema.safeParse(value).data ?? null;
+}
+
+function parseJSON(text: string): unknown {
+  try {
+    const value: unknown = JSON.parse(text);
+
+    return value;
+  } catch {
+    return null;
+  }
 }
 
 async function* readEvents(body: ReadableStream<Uint8Array>): AsyncIterable<string> {

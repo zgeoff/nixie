@@ -1,34 +1,53 @@
-import type { Clock, Worker, WorkerContext } from '@heynixie/kernel';
+import type { Clock, Reach, Worker, WorkerContext } from '@heynixie/kernel';
+import { SecretRefusedError } from '@heynixie/secrets';
+import { THREAD_SUBJECT_TYPE } from '@heynixie/threads';
 import { toSettledResult } from '@zgeoff/std';
+import { toServerContact } from '../address/to-server-contact.ts';
+import { writeListing } from '../changes/write-listing.ts';
+import type { ListingNews } from '../changes/write-listing.ts';
 import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
-import type { ConnectedServer, Keys, MCPScope } from '../types.ts';
+import { withLimit } from '../limit/with-limit.ts';
+import type { ConnectedServer, MCPScope, Seals } from '../types.ts';
 import { listTools } from '../wire/list-tools.ts';
-import { buildListingRetry } from './build-listing-retry.ts';
+import { UNHEALTHY_AFTER, buildListingRetry } from './build-listing-retry.ts';
 import type { ListingRetry } from './build-listing-retry.ts';
+import { buildServerLine } from './build-server-line.ts';
 import { collectListings } from './collect-listings.ts';
 import type { ServerList } from './create-server-list.ts';
+import { isSignInNeeded } from './is-sign-in-needed.ts';
+import { toReason } from './to-reason.ts';
+
+export interface ToolListerParts {
+  readonly list: ServerList;
+  readonly seals: Seals;
+  readonly news: ListingNews;
+  readonly clock: Clock;
+  readonly listingMs: number;
+}
 
 const EVERY_MS = 60 * 60_000;
 
 // For a round that broke. A server that fails its listing has a wait of its own.
 const BACK_OFF_MS = 60_000;
 
-// Lists the tools of each server once, after it is connected. The user's own action stands in for
-// their answer when the rules would ask about the place.
-export function buildToolLister(
-  list: ServerList,
-  keys: Pick<Keys, 'seal'>,
-  clock: Clock,
-): Worker<MCPScope> {
-  // In memory, so a restart asks each server again at once.
-  const retries = new Map<string, ListingRetry>();
+// Lists the tools of each server that is due: once it is connected or changed, as any work starts and
+// every hour. The user's own action stands in for their answer when the rules would ask about the place.
+export function buildToolLister(parts: ToolListerParts): Worker<MCPScope> {
+  const list = parts.list;
+  const clock = parts.clock;
 
-  // A round reaches only the servers it named at its start. So one that is connected since ends the
-  // round, and the next lists it beside those that were cut short.
-  const round = { servers: list.list(), connected: new AbortController() };
+  // The servers that failed when the last round ended, which outlive a server that is gone since.
+  const failing = new Set<string>();
 
-  list.onConnected(() => {
-    round.connected.abort();
+  // A round reaches only the servers it named at its start. So one that is connected or changed since
+  // ends the round, and the next lists it beside those that were cut short.
+  const round: { servers: readonly ConnectedServer[]; changed: AbortController } = {
+    servers: [],
+    changed: new AbortController(),
+  };
+
+  list.onChanged(() => {
+    round.changed.abort();
   });
 
   const listServer = async (
@@ -36,28 +55,56 @@ export function buildToolLister(
     server: ConnectedServer,
     signal: AbortSignal,
   ): Promise<void> => {
-    const line = {
-      url: server.address.url,
-      network: context.network,
-      key: keys.seal(server.keyRef),
-    };
+    const line = buildServerLine(server, context.network, parts.seals);
 
-    const tools = await withLimit(clock, signal, (limited) => listTools(line, limited));
-
-    await context.write((tx) =>
-      tx.append({
-        kind: MCP_KINDS.listed,
-        subject: { type: SERVER_SUBJECT_TYPE, id: server.connectionID },
-        payload: { tools: [...tools] },
-      }),
+    const listing = await withLimit(
+      {
+        clock,
+        limitMs: parts.listingMs,
+        signal,
+        reason: `the server took more than ${parts.listingMs / 1000} seconds to list its tools`,
+      },
+      (limited) => listTools(line, server.name, limited),
     );
+
+    await context.write(async (tx) => {
+      const current = list.findByID(server.id);
+
+      // It can be gone, or be at another address, by the time that it answered.
+      if (current?.address.url === server.address.url && !signal.aborted) {
+        await writeListing(tx, parts.news, current, listing);
+      }
+    });
+  };
+
+  const noteFailure = async (
+    context: WorkerContext<MCPScope>,
+    server: ConnectedServer,
+    error: unknown,
+  ): Promise<ListingRetry> => {
+    const previous = list.times.get(server.id)?.retry ?? null;
+    const retry = buildListingRetry(previous, error, clock.now());
+
+    list.times.set(server.id, { listedAtMs: null, retry });
+
+    if (retry.failures >= UNHEALTHY_AFTER && list.findByID(server.id)?.isUnhealthy === false) {
+      await context.write((tx) =>
+        tx.append({
+          kind: MCP_KINDS.healthChanged,
+          subject: { type: SERVER_SUBJECT_TYPE, id: server.id },
+          payload: { isUnhealthy: true, reason: toReason(error) },
+        }),
+      );
+    }
+
+    return retry;
   };
 
   // Asks each server that is due at once, and one that falls due while another is still silent at its
   // own time.
   const listAll = async (context: WorkerContext<MCPScope>): Promise<readonly unknown[]> => {
-    const cut = AbortSignal.any([context.signal, round.connected.signal]);
-    const listings = collectListings(round.servers, retries, clock.now());
+    const cut = AbortSignal.any([context.signal, round.changed.signal]);
+    const listings = collectListings(round.servers, list.times, clock.now());
 
     const underWay = new Set(listings.due);
     const idle = new AbortController();
@@ -78,15 +125,19 @@ export function buildToolLister(
       }
 
       // A listing that was cut short says nothing of the server.
-      if (asked.status === 'fulfilled' || cut.aborted) {
+      if (cut.aborted) {
         return;
       }
 
-      const previous = retries.get(server.connectionID);
-      const retry = buildListingRetry(previous, asked.reason, clock.now());
+      if (asked.status === 'fulfilled' || isSignInOver(asked.reason)) {
+        list.times.set(server.id, { listedAtMs: clock.now(), retry: null });
+
+        return;
+      }
+
+      const retry = await noteFailure(context, server, asked.reason);
 
       failures.push(asked.reason);
-      retries.set(server.connectionID, retry);
 
       await listLater(server, retry.retryAtMs);
     };
@@ -115,71 +166,73 @@ export function buildToolLister(
     name: 'list-tools',
     everyMs: EVERY_MS,
     backOffMs: BACK_OFF_MS,
-    wakesOn: { kinds: [MCP_KINDS.connected, MCP_KINDS.disconnected] },
+
+    // A server that the user connects during a pause still lists.
+    runsWhileHeld: 'paused',
+    wakesOn: {
+      kinds: [
+        MCP_KINDS.connected,
+        MCP_KINDS.changed,
+        MCP_KINDS.signedIn,
+        MCP_KINDS.signInEnded,
+        MCP_KINDS.disconnected,
+      ],
+
+      // The start of any work writes to its thread.
+      subjectTypes: [THREAD_SUBJECT_TYPE],
+    },
     reaches: () => {
-      round.connected = new AbortController();
+      round.changed = new AbortController();
 
-      round.servers = list.list().filter((server) => server.tools === null);
+      const isAnyDue = collectListings(list.list(), list.times, clock.now()).due.length > 0;
 
-      return round.servers.map((server) => ({
-        origin: server.address.origin,
-        coveredBy: server.connectedBy,
-      }));
+      // Work starts often, and most rounds then find every listing fresh.
+      round.servers = isAnyDue ? list.list().filter((server) => !isSignInNeeded(server)) : [];
+
+      return round.servers.map((server) => buildReach(server));
     },
     work: async (context) => {
       const failures = await listAll(context);
 
-      const left = list.list().filter((server) => server.tools === null);
+      const retries = list.list().flatMap((server) => {
+        const retry = list.times.get(server.id)?.retry ?? null;
 
-      const leftIDs = new Set(left.map((server) => server.connectionID));
+        return retry === null ? [] : [{ id: server.id, retry }];
+      });
 
-      const settledIDs = [...retries.keys()].filter((connectionID) => !leftIDs.has(connectionID));
+      const leftIDs = new Set(retries.map((entry) => entry.id));
 
-      for (const connectionID of settledIDs) {
-        retries.delete(connectionID);
+      const hasSettled = [...failing].some((id) => !leftIDs.has(id));
+
+      failing.clear();
+
+      for (const id of leftIDs) {
+        failing.add(id);
       }
 
       // The reason that shows may be of a server that is listed or gone now, so one that keeps failing
       // gives its own.
-      const lasting =
-        settledIDs.length === 0
-          ? []
-          : [...retries.values()].filter((retry) => retry.failures > 1).map((retry) => retry.error);
+      const lasting = hasSettled
+        ? retries.filter((entry) => entry.retry.failures > 1).map((entry) => entry.retry.error)
+        : [];
 
       return {
-        nextAtMs: collectListings(left, retries, clock.now()).nextAtMs,
+        nextAtMs: collectListings(list.list(), list.times, clock.now()).nextAtMs,
         failures: failures.length > 0 ? failures : lasting,
-        isStillFailing: settledIDs.length === 0 && retries.size > 0,
+        isStillFailing: !hasSettled && retries.length > 0,
       };
     },
   };
 }
 
-// How long one server may take over all the pages of its listing.
-const LISTING_LIMIT_MS = 10_000;
+// The sign-in site ended the sign-in, so the server did nothing wrong.
+function isSignInOver(error: unknown): boolean {
+  return error instanceof SecretRefusedError && (error.why === 'ended' || error.why === 'missing');
+}
 
-// Aborts the work once its time is over, and stops the wait when the work ends first.
-async function withLimit<T>(
-  clock: Clock,
-  ended: AbortSignal,
-  work: (signal: AbortSignal) => Promise<T>,
-): Promise<T> {
-  const done = new AbortController();
-  const late = new AbortController();
+function buildReach(server: ConnectedServer): Reach {
+  const contact = toServerContact(server.address);
+  const place = typeof contact === 'string' ? { origin: contact } : contact;
 
-  const abortLate = async () => {
-    await clock.sleep(LISTING_LIMIT_MS, AbortSignal.any([ended, done.signal]));
-
-    late.abort(new Error('the server took more than 10 seconds to list its tools'));
-  };
-
-  const waiting = toSettledResult(abortLate());
-
-  try {
-    return await work(AbortSignal.any([ended, late.signal]));
-  } finally {
-    done.abort();
-
-    await waiting;
-  }
+  return server.coveredBy === null ? place : Object.assign(place, { coveredBy: server.coveredBy });
 }

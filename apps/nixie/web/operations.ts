@@ -2330,6 +2330,114 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Connects an outside tool server, so you can use its tools. They come once the server lists them. With replaces, it changes a connected server, which keeps its tools.
+    // effects: mcp.connect
+    readonly 'mcp.connect': {
+      readonly input: {
+        readonly server: string;
+        readonly url: string;
+        readonly about?: string;
+        readonly within?: string;
+        readonly key?: string;
+        readonly signIn?: {
+          readonly clientID: string;
+          readonly scopes: readonly string[];
+        };
+        readonly replaces?: true;
+      };
+      readonly output: {
+        readonly server: string;
+        readonly state: 'listing' | 'needs-sign-in';
+      };
+      readonly refusal: {
+        readonly kind: 'name-taken' | 'not-connected';
+        readonly server: string;
+      };
+    };
+
+    // Disconnects a tool server. Its tools go at once, and nixie erases its key or ends its sign-in.
+    // effects: mcp.disconnect
+    readonly 'mcp.disconnect': {
+      readonly input: {
+        readonly server: string;
+      };
+      readonly output: boolean;
+      readonly refusal: never;
+    };
+
+    // Asks a connected tool server where to sign in to it, and returns that site.
+    // effects: mcp.find-sign-in
+    readonly 'mcp.find-sign-in': {
+      readonly input: {
+        readonly server: string;
+      };
+      readonly output: {
+        readonly site: string;
+      };
+      readonly refusal: {
+        readonly kind: 'not-connected' | 'takes-a-key' | 'no-site' | 'no-address';
+        readonly server: string;
+      };
+    };
+
+    // Lists the outside tool servers that are connected, with each one's tools, whether it needs a sign-in, and what keeps it from working. Use it when a server's tool is missing or fails.
+    // effects: mcp.list-servers
+    readonly 'mcp.list-servers': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly servers: readonly {
+          readonly name: string;
+          readonly about: string | null;
+          readonly url: string;
+          readonly within: string | null;
+          readonly access: 'key' | 'signed-in' | 'needs-sign-in';
+          readonly signIn: {
+            readonly clientID: string;
+            readonly scopes: readonly string[];
+            readonly isEnded: boolean;
+          } | null;
+          readonly trouble: {
+            readonly reason: string;
+
+            // field: time
+            readonly nextTryAtMs: number;
+          } | null;
+          readonly isUnhealthy: boolean;
+          readonly tools:
+            | readonly {
+                // field: outside-text
+                readonly name: string;
+                readonly isReadOnly: boolean;
+              }[]
+            | null;
+          readonly leftOut: readonly {
+            // field: outside-text
+            readonly name: string;
+            readonly reason: string;
+          }[];
+          readonly gone: readonly string[];
+        }[];
+        readonly returnURL: string | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Begins a sign-in to a connected tool server, and returns the address of the site's own page.
+    // effects: mcp.sign-in
+    readonly 'mcp.sign-in': {
+      readonly input: {
+        readonly server: string;
+      };
+      readonly output: {
+        readonly authorizeURL: string;
+        readonly expiresAtMs: number;
+      };
+      readonly refusal: {
+        readonly kind: 'not-connected' | 'takes-a-key' | 'no-site' | 'no-address';
+        readonly server: string;
+      };
+    };
+
     // Reads the memory a turn brings in: the pinned items, what changed among them since the thread was told, and the few items that match the turn's text, leaving out each item the thread already holds at its current version.
     // effects: memory.context
     readonly 'memory.context': {

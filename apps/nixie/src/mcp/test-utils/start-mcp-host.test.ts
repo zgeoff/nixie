@@ -137,7 +137,7 @@ test('it keeps a server connected over a restart, with its tools and its key', a
     kind: 'done',
     actionID: expect.any(String),
     sources: [],
-    value: { text: 'twelve trees for {"row":5}' },
+    value: { text: 'twelve trees for {"row":5}', pictures: [] },
   });
 });
 
@@ -326,7 +326,7 @@ test('it sends the key only to the one path of the server, however the user wrot
     kind: 'done',
     actionID: expect.any(String),
     sources: [],
-    value: { text: 'twelve trees for {"row":1}' },
+    value: { text: 'twelve trees for {"row":1}', pictures: [] },
   });
 });
 

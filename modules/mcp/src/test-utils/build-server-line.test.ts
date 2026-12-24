@@ -14,7 +14,7 @@ test('it answers with each reply in turn, keeps each body, and rejects past the 
 
   expect({ text, reply, sent: server.sent }).toStrictEqual({
     text: 'one',
-    reply: { jsonrpc: '2.0', id: 1, result: { trees: 2 } },
+    reply: { jsonrpc: '2.0', id: 2, result: { trees: 2 } },
     sent: [{ row: 1 }, null, null],
   });
 });

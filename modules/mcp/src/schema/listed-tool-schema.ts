@@ -8,5 +8,11 @@ export const listedToolSchema = z.object({
 
   // The server's own JSON Schema for the input.
   inputSchema: jsonObjectSchema,
+
+  // The server's own JSON Schema for the data it answers with, or null for a tool that names none.
+  outputSchema: jsonObjectSchema.nullable(),
   isReadOnly: z.boolean(),
+
+  // The hints say that it destroys nothing.
+  isUndoable: z.boolean(),
 });

@@ -1,40 +1,68 @@
-import type { Feature, MemoryProjection } from '@heynixie/kernel';
+import type { MemoryProjection } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { MCP_KINDS } from '../constants.ts';
-import { buildServerFeature } from '../tools/build-server-feature.ts';
-import type { ConnectedServer, Keys } from '../types.ts';
-import { parseConnected } from './parse-connected.ts';
+import type { ConnectedServer } from '../types.ts';
+import type { ServerTimes } from './collect-listings.ts';
+import { parseHealthChanged } from './parse-health-changed.ts';
 import { parseListed } from './parse-listed.ts';
+import { parseServerFacts } from './parse-server-facts.ts';
+import { parseSignInBegan } from './parse-sign-in-began.ts';
+import { parseSignInFound } from './parse-sign-in-found.ts';
+import { parseSignedIn } from './parse-signed-in.ts';
+import { pickGone } from './pick-gone.ts';
 
 export interface ServerList {
   readonly projection: MemoryProjection;
   readonly list: () => readonly ConnectedServer[];
+  readonly findByID: (id: string) => ConnectedServer | null;
+  readonly findNamed: (name: string) => ConnectedServer | null;
 
-  // Calls the listener after each server that is connected from now on.
-  readonly onConnected: (listener: () => void) => void;
+  // When each server was asked last, by its ID, kept by whoever asks. A restart asks each again, and so
+  // does a change of the server or its sign-in, which takes its entry away.
+  readonly times: Map<string, ServerTimes>;
 
-  // One for each server whose tools are listed, built once for each listing.
-  readonly features: () => readonly Feature[];
-}
-
-interface Held {
-  readonly server: ConnectedServer;
-  readonly feature: Feature | null;
+  // Calls the listener after each server that there is a new reason to ask at once.
+  readonly onChanged: (listener: () => void) => void;
 }
 
 // The connected servers, kept in memory from the feature's own events.
-export function createServerList(keys: Pick<Keys, 'seal'>): ServerList {
-  const held = new Map<string, Held>();
+export function createServerList(): ServerList {
+  const held = new Map<string, ConnectedServer>();
+  const times = new Map<string, ServerTimes>();
 
   const listeners: (() => void)[] = [];
 
+  const keep = (server: ConnectedServer) => {
+    held.set(server.id, server);
+  };
+
+  const askAgain = (id: string) => {
+    times.delete(id);
+
+    for (const listener of listeners) {
+      listener();
+    }
+  };
+
+  // An event can come after its server is gone, such as a listing that was under way.
+  const change = (id: string, build: (server: ConnectedServer) => ConnectedServer) => {
+    const before = held.get(id);
+
+    if (before !== undefined) {
+      keep(build(before));
+    }
+  };
+
+  const list = () => [...held.values()];
+
   return {
-    list: () => [...held.values()].map((entry) => entry.server),
-    onConnected: (listener) => {
+    list,
+    findByID: (id) => held.get(id) ?? null,
+    findNamed: (name) => list().find((server) => server.name === name) ?? null,
+    times,
+    onChanged: (listener) => {
       listeners.push(listener);
     },
-    features: () =>
-      [...held.values()].flatMap((entry) => (entry.feature === null ? [] : [entry.feature])),
     projection: {
       name: 'mcp.servers',
       kinds: Object.values(MCP_KINDS),
@@ -42,34 +70,85 @@ export function createServerList(keys: Pick<Keys, 'seal'>): ServerList {
         const id = event.subject.id;
 
         match(event.kind)
-          .with(MCP_KINDS.connected, () => {
-            held.set(id, { server: parseConnected(id, event.data), feature: null });
+          .with(MCP_KINDS.connected, (kind) => {
+            keep({
+              ...parseServerFacts(kind, event.data, null),
+              id,
+              listing: null,
+              gone: [],
+              isUnhealthy: false,
+            });
 
-            for (const listener of listeners) {
-              listener();
-            }
+            askAgain(id);
+          })
+          .with(MCP_KINDS.changed, (kind) => {
+            change(id, (server) => ({
+              ...server,
+              ...parseServerFacts(kind, event.data, server),
+              isUnhealthy: false,
+            }));
+
+            askAgain(id);
+          })
+          .with(MCP_KINDS.signInFound, () => {
+            change(id, (server) => withSignIn(server, { site: parseSignInFound(event.data) }));
+          })
+          .with(MCP_KINDS.signInBegan, () => {
+            change(id, (server) => withSignIn(server, { begun: parseSignInBegan(event.data) }));
+          })
+          .with(MCP_KINDS.signedIn, () => {
+            const signedIn = parseSignedIn(event.data);
+
+            change(id, (server) => ({
+              ...withSignIn(server, { begun: null, tokenRef: signedIn.tokenRef, isEnded: false }),
+              coveredBy: signedIn.actionID,
+            }));
+
+            askAgain(id);
+          })
+          .with(MCP_KINDS.signInEnded, () => {
+            // The server did nothing wrong, so what it failed counts no more.
+            times.delete(id);
+
+            change(id, (server) => ({
+              ...withSignIn(server, { isEnded: true }),
+              isUnhealthy: false,
+            }));
           })
           .with(MCP_KINDS.listed, () => {
-            const before = held.get(id);
+            const listing = parseListed(event.data);
 
-            // It can end while its tools are being listed.
-            if (before !== undefined) {
-              const server = { ...before.server, tools: parseListed(event.data) };
-
-              held.set(id, { server, feature: buildServerFeature(server, keys) });
-            }
+            change(id, (server) => ({ ...server, listing, gone: pickGone(server, listing) }));
+          })
+          .with(MCP_KINDS.healthChanged, () => {
+            change(id, (server) => ({
+              ...server,
+              isUnhealthy: parseHealthChanged(event.data).isUnhealthy,
+            }));
           })
           .with(MCP_KINDS.disconnected, () => {
             held.delete(id);
+            times.delete(id);
           })
           .otherwise(() => {});
       },
       forget: (event) => {
         held.delete(event.subject.id);
+        times.delete(event.subject.id);
       },
       clear: () => {
         held.clear();
+        times.clear();
       },
     },
   };
+}
+
+function withSignIn(
+  server: ConnectedServer,
+  changed: Partial<Extract<ConnectedServer['access'], { kind: 'sign-in' }>>,
+): ConnectedServer {
+  return server.access.kind === 'sign-in'
+    ? { ...server, access: { ...server.access, ...changed } }
+    : server;
 }

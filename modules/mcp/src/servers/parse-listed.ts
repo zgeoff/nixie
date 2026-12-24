@@ -1,11 +1,17 @@
 import { parseStored } from '@heynixie/kernel';
 import { z } from 'zod';
 import { MCP_KINDS } from '../constants.ts';
+import { leftOutToolSchema } from '../schema/left-out-tool-schema.ts';
 import { listedToolSchema } from '../schema/listed-tool-schema.ts';
-import type { ListedTool } from '../types.ts';
+import { protocolFormSchema } from '../schema/protocol-form-schema.ts';
+import type { Listing } from '../types.ts';
 
-const listed = z.object({ tools: z.array(listedToolSchema) });
+const listedSchema = z.object({
+  tools: z.array(listedToolSchema),
+  leftOut: z.array(leftOutToolSchema),
+  protocol: protocolFormSchema,
+});
 
-export function parseListed(payload: unknown): readonly ListedTool[] {
-  return parseStored(MCP_KINDS.listed, listed, payload).tools;
+export function parseListed(payload: unknown): Listing {
+  return parseStored(MCP_KINDS.listed, listedSchema, payload);
 }
