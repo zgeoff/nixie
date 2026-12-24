@@ -21,7 +21,10 @@ export interface MemoryContextOptions {
 // records the failure instead of a turn that silently lost its memory, and no pin reads as unpinned.
 export function makeMemoryContext(options: MemoryContextOptions): ContextSource {
   return async (query) => {
-    if (!options.includesThread(query.threadID)) {
+    // Memory recalls nothing for a change yet, and its pins already came with the turn's messages.
+    const isForChangeAlone = query.text === '' && query.changed.length > 0;
+
+    if (isForChangeAlone || !options.includesThread(query.threadID)) {
       return [];
     }
 

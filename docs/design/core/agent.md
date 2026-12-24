@@ -88,16 +88,19 @@ type FailedRequest = {
 
 ```text
 clear part of each event, each field optional but zone
-  agent.input            zone, for a message, and the fields in agent-pictures.md
-  agent.context          zone, as in agent.news, agent.task-state, agent.heads-up and agent.renewed
+  agent.input            zone (for a message), wokeAtMs, endsBatch, and the fields in agent-pictures.md
+  agent.context          zone, as in agent.news, agent.task-state, agent.heads-up and agent.renewed.
+                         afterRequestID, on what the sources gave after a change
+  agent.news             restoredCopyID, the newest copy that the model was told of
   agent.opened           zone, provider, carried (the names of the tools carried in)
   agent.request-started  choice, the whole ModelChoice. The turn keeps the newest one
-  agent.tool-use-ended   actionID, loads (the names of the tools it loaded)
+  agent.tool-use-ended   actionID, hasChanged, loads (the names of the tools it loaded)
   agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
   agent.compacted        zone, null only in an import, cause 'threshold' | 'overflow', tokensBefore, tokensAfter
 sealed part
   agent.opened           tools, as built: the whole form of each tool that started loaded or was carried in
   agent.tool-use-ended   changed
+  agent.input            changed, from a late result
 ```
 
 ### What a tool's result brings
@@ -278,14 +281,25 @@ sent with.
 - An action that waits for you, failed, or was private brings no `changed`.
 - All sources share 3 seconds. One that is late or fails adds nothing, says nothing to the model and
   is logged without its words. At a turn's start, a failed source still says so to the model.
-- The loop keeps a context record even when no source answered, so a restart doesn't ask again.
+- Forgetting what an action's result came from also erases each block given for its change, even a
+  block that names no source.
+- The loop keeps a context record even when no source answered, so a restart doesn't ask again. The
+  record names the request whose answer made the change. A message that joined the turn meanwhile
+  still gets a context of its own.
 - An action that you approve later brings its `changed` with the late result, and the sources get it
   with that turn's messages.
 
 ### Requests
 
 - A request takes at most 64 messages, and ends at a message whose type has `endsBatch`. What is
-  left unread opens the next turn.
+  left unread opens the next turn, even when it wakes nobody, and nothing that came after it joins
+  the turn that is open.
+- News and forgotten messages don't count toward the 64. News right behind a task's brief comes with
+  it.
+- A brief that wakes nobody waits for its task's time. The request then takes the messages up to the
+  one that wakes the thread, and ends there.
+- While a turn whose request is full waits to try its model again, the messages behind it start no
+  step. In the conversation, a message from you or Retry brings one try at once.
 - A request is measured before it is recorded. Past 64 MiB the turn ends once with the failure
   `request_too_large`, and nothing retries it.
 - The agent opens the network for each request itself, with `openNetwork`, the work `models.step`
@@ -296,8 +310,8 @@ sent with.
   new choice lets it go on.
 - A request that ends as `auth` ends no turn and counts as no try, in a task too. The hook that
   hears of the end runs in the same write, so the step's next `readModel` answers with the wait.
-- `ToolUse.signal` aborts when you interrupt the turn, and when the step ends. Today it is the
-  worker's signal, which an interrupt doesn't abort.
+- `ToolUse.signal` aborts when you interrupt the turn, and when the step ends. The action that the
+  tool runs hears the interrupt too.
 - A retry waits for the later of `retryAtMs` and the loop's own wait, also after a restart. nixie
   waits no longer than a day on a provider's word, and a new message or Retry in the conversation
   tries at once.
@@ -321,9 +335,10 @@ sent with.
   keeps one of its own.
 - The first turn after a resume says from when to when nixie was held, when that held back a message
   other than yours. A conversation that you talked to in the pause hears it too.
-- Under the hold of a restored store, each lasting thread's next turn says once when nixie was
-  restored, when the copy was made, and that nothing after the copy is known. It comes from the
-  hold, writes no message and wakes nobody.
+- After a restore, each lasting thread's next turn says once when nixie was restored, when the copy
+  was made, and that nothing after the copy is known. It says so even when you resumed before that
+  turn. It comes from the hold, writes no message and wakes nobody. A thread that opened after the
+  restore says nothing.
 - `healthCheck` isn't ready once the conversation's turn gives up, or at the first refused model
   credential. Its reason gives the count and the kind of failure. It is read from the log, so a
   restart keeps it, and the model's next answer clears it. Its weight is `advice`. The distribution

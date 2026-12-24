@@ -56,6 +56,10 @@ export interface ThreadsTables {
     // finished.
     is_turn_open: 0 | 1;
 
+    // 1 while the open turn takes no more messages, so none starts a step before next_at_ms but one of
+    // the user's.
+    is_turn_full: 0 | 1;
+
     // How many wakes in a row between threads led to the thread's step now running, or else to its
     // last step. A step fixes it as it begins, and nothing it takes later changes it.
     wakes_in_row: number;
@@ -66,6 +70,7 @@ export interface ThreadsTables {
 
     // The type of the message that woke the step now running, or null when nothing did.
     woken_by: string | null;
+    opened_at_ms: number;
   };
   threads_messages: {
     message_id: string;

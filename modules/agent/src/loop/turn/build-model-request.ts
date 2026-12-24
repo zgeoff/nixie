@@ -378,7 +378,13 @@ function buildResult(toolUseID: string, name: string, opened: Opened | undefined
   const result = parseOpened(LOOP_KINDS.toolUseEnded, opened);
 
   if (result?.kind === 'present') {
-    return { role: 'result', toolUseID, name, ...result.payload };
+    return {
+      role: 'result',
+      toolUseID,
+      name,
+      text: result.payload.text,
+      isError: result.payload.isError,
+    };
   }
 
   return {

@@ -7,7 +7,8 @@ export function collectUnmatchedInputs(turn: readonly LoopRecord[]): readonly Lo
   const rebuiltIndex = turn.findLastIndex((record) => record.kind === 'renewed');
 
   const readIndex = turn.findLastIndex(
-    (record, index) => record.kind === 'context' && index > rebuiltIndex,
+    (record, index) =>
+      record.kind === 'context' && record.afterRequestID === undefined && index > rebuiltIndex,
   );
 
   return turn.slice(readIndex + 1).filter((record) => record.kind === 'input' && !record.wake);

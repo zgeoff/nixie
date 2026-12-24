@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { LOOP_KINDS } from '../constants.ts';
 
 const words = z.object({ text: z.string() });
+const changed = z.object({ operation: z.string(), text: z.string() });
 
 // The author, the zone and the device are the message's own, and a wake's text has none.
 const input = z.object({
@@ -13,6 +14,7 @@ const input = z.object({
   zone: z.string().exactOptional(),
   session: z.string().exactOptional(),
   writtenAtMs: z.number().exactOptional(),
+  changed: changed.exactOptional(),
 });
 
 const jsonObject = z.custom<JsonObject>((value) => isRecord(value) && !Array.isArray(value));
@@ -104,7 +106,11 @@ export const LOOP_PAYLOAD_SCHEMAS = {
   [LOOP_KINDS.headsUp]: words,
   [LOOP_KINDS.message]: answer,
   [LOOP_KINDS.toolUseInput]: z.object({ input: jsonObject }),
-  [LOOP_KINDS.toolUseEnded]: z.object({ text: z.string(), isError: z.boolean() }),
+  [LOOP_KINDS.toolUseEnded]: z.object({
+    text: z.string(),
+    isError: z.boolean(),
+    changed: changed.exactOptional(),
+  }),
   [LOOP_KINDS.requestEnded]: z.object({ detail: z.string() }),
   [LOOP_KINDS.compacted]: z.object({ summary: z.string() }),
   [LOOP_KINDS.renewed]: z.object({

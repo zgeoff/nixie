@@ -6,8 +6,8 @@ test('it runs the work once more when an interrupt is recorded as the work ends'
   const interrupt = new AbortController();
 
   const ends: ThreadWorkEnd[] = [
-    { nextAtMs: 30_000, isTurnOpen: true },
-    { nextAtMs: 0, isTurnOpen: true },
+    { nextAtMs: 30_000, isTurnOpen: true, isTurnFull: false },
+    { nextAtMs: 0, isTurnOpen: true, isTurnFull: false },
   ];
 
   const ended = await runUntilHeard({
@@ -15,10 +15,12 @@ test('it runs the work once more when an interrupt is recorded as the work ends'
     runWork: () => {
       interrupt.abort();
 
-      return Promise.resolve(ends.shift() ?? { nextAtMs: null, isTurnOpen: false });
+      return Promise.resolve(
+        ends.shift() ?? { nextAtMs: null, isTurnOpen: false, isTurnFull: false },
+      );
     },
     writeHeard: () => Promise.resolve(true),
   });
 
-  expect(ended).toStrictEqual({ nextAtMs: 0, isTurnOpen: true });
+  expect(ended).toStrictEqual({ nextAtMs: 0, isTurnOpen: true, isTurnFull: false });
 });

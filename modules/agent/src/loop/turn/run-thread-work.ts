@@ -9,13 +9,16 @@ import { writeIdleWake } from '../state/write-idle-wake.ts';
 import type { LoopModel, LoopSettings } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { buildDefinitionsDigest } from './build-definitions-digest.ts';
+import { hasLeftBehind } from './has-left-behind.ts';
 import { hasStartedFresh, pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickKnownTurn } from './pick-known-turn.ts';
 import { collectOpenTurn, pickStep } from './pick-step.ts';
-import type { OpenTurn, Step } from './pick-step.ts';
+import type { OpenTurn, Step, StepFacts } from './pick-step.ts';
+import { pickTurnRoom } from './pick-turn-room.ts';
 import { pickUnkeptAnswer } from './pick-unkept-answer.ts';
 import { readModelRequest } from './read-model-request.ts';
 import { readRecheckAtMs } from './read-recheck-at-ms.ts';
+import { runChangeContext } from './run-change-context.ts';
 import { runCompaction } from './run-compaction.ts';
 import { runContextRead } from './run-context-read.ts';
 import { runCutToolUse } from './run-cut-tool-use.ts';
@@ -27,6 +30,7 @@ import { runSkippedToolUse } from './run-skipped-tool-use.ts';
 import { runTaskState } from './run-task-state.ts';
 import { runToolUse } from './run-tool-use.ts';
 import { runUnreadJoin } from './run-unread-join.ts';
+import type { Joined } from './run-unread-join.ts';
 import { runUnreadTurn } from './run-unread-turn.ts';
 import { sendModelWait } from './send-model-wait.ts';
 import { sendRetryUpdate } from './send-retry-update.ts';
@@ -53,6 +57,7 @@ const JOINED_STEPS: ReadonlySet<Step['kind']> = new Set([
   'request',
   'open',
   'context',
+  'change-context',
   'heads-up',
   'compact',
   'renew',
@@ -65,6 +70,9 @@ export interface ThreadWorkEnd {
 
   // The time belongs to a turn that isn't finished, and not to an idle wake.
   readonly isTurnOpen: boolean;
+
+  // The open turn takes no more messages, so none has to start a step before that time.
+  readonly isTurnFull: boolean;
 }
 
 // Runs one thread until it waits: for a new message, for a retry, or for the host to stop.
@@ -83,6 +91,9 @@ export async function runThreadWork(
   // model chosen now, and keeps that one.
   let refusedProvider: string | null = null;
 
+  // The turn took no message that was due, so this step goes on with the one behind it.
+  let owesTurn = false;
+
   while (!ctx.signal.aborted) {
     const read = await ctx.read(async (tx) => ({
       records: await readThreadRecords(tx, thread.threadID),
@@ -94,8 +105,17 @@ export async function runThreadWork(
     const turn = collectOpenTurn(records);
 
     // A step ends with its turn, so whatever came since starts a step of its own, or waits in a pause.
-    if (turn === null && hasRunTurn && !threadStep.isInterrupted()) {
-      return { nextAtMs: pickIdleWakeAtMs(read.records, thread.idleWake), isTurnOpen: false };
+    if (turn === null && hasRunTurn && !owesTurn && !threadStep.isInterrupted()) {
+      const unread = await threadStep.readUnread();
+
+      const isLeft = hasLeftBehind(unread, {
+        nowMs: read.nowMs,
+        leftBeforeSeq: pickTurnRoom(read.records).leftBeforeSeq,
+      });
+
+      if (!isLeft) {
+        return buildIdleEnd(pickIdleWakeAtMs(read.records, thread.idleWake));
+      }
     }
 
     hasRunTurn ||= turn !== null;
@@ -108,7 +128,7 @@ export async function runThreadWork(
     const stepRuntime = buildStepRuntime(runtime, model);
     const readDefinitions = makeDefinitionsReader(runtime);
 
-    let step = pickStep(records, {
+    const facts: StepFacts = {
       model: model?.model ?? null,
       provider: model?.provider ?? null,
       digest: turn === null ? null : await readTurnDigest(ctx, turn, readDefinitions),
@@ -119,7 +139,9 @@ export async function runThreadWork(
       requestLimit: threadStep.isLasting ? null : stepRuntime.settings.maxRequestsPerTurn,
       scopeID: thread.scopeID ?? null,
       nowMs: read.nowMs,
-    });
+    };
+
+    let step = pickStep(records, facts);
 
     const run: StepRun = {
       ctx,
@@ -132,11 +154,21 @@ export async function runThreadWork(
     };
 
     const isStuck = step.kind === 'wait' || (model === null && MODEL_STEPS.has(step.kind));
+    let isTurnFull = false;
 
     if (turn !== null && JOINED_STEPS.has(step.kind)) {
       const isFresh = hasStartedFresh(turn.records);
 
-      const isMoved = await runJoiningUnread(run, turn, { isFresh, isStuck });
+      const joined = await runJoiningUnread(run, turn, { isFresh, isStuck });
+
+      const isMoved = joined.kind === 'joined';
+
+      isTurnFull = joined.kind === 'full';
+
+      // The turn has no room for what the user sent, and still tries again at once for it.
+      if (joined.kind === 'full' && joined.askedBy !== null && step.kind === 'wait') {
+        step = pickStep(records, { ...facts, newMessageID: joined.askedBy });
+      }
 
       if (isMoved && !isFresh) {
         continue;
@@ -176,7 +208,7 @@ export async function runThreadWork(
     const recheckMs = pickRecheckMs(records, read.nowMs, runtime.settings);
 
     if (isModelMissing) {
-      return endForRecheck(ctx, recheckMs);
+      return endForRecheck(ctx, recheckMs, isTurnFull);
     }
 
     // A turn that only ends here, such as one of an earlier run, leaves the step to what woke it.
@@ -186,8 +218,12 @@ export async function runThreadWork(
 
     const moved = await runStep(run, step);
 
+    if (step.kind === 'idle') {
+      owesTurn = moved === 'owe-turn';
+    }
+
     if (moved === 'recheck') {
-      return endForRecheck(ctx, recheckMs);
+      return endForRecheck(ctx, recheckMs, isTurnFull);
     }
 
     if (typeof moved === 'object') {
@@ -198,23 +234,28 @@ export async function runThreadWork(
 
       sendModelWait(run, moved.blockedBy);
 
-      return endForRecheck(ctx, recheckMs);
+      return endForRecheck(ctx, recheckMs, isTurnFull);
     }
 
     if (moved === 'wait') {
       // An interrupted step opens no turn, so the next one looks at once at what came since.
       if (step.kind !== 'wait' && threadStep.isInterrupted()) {
-        return { nextAtMs: read.nowMs, isTurnOpen: false };
+        return buildIdleEnd(read.nowMs);
       }
 
       return step.kind === 'wait'
-        ? { nextAtMs: step.untilMs, isTurnOpen: true }
-        : { nextAtMs: pickIdleWakeAtMs(read.records, thread.idleWake), isTurnOpen: false };
+        ? { nextAtMs: step.untilMs, isTurnOpen: true, isTurnFull }
+        : buildIdleEnd(pickIdleWakeAtMs(read.records, thread.idleWake));
     }
   }
 
   // The work was cut short, so the thread is due now.
-  return { nextAtMs: ctx.atMs, isTurnOpen: true };
+  return { nextAtMs: ctx.atMs, isTurnOpen: true, isTurnFull: false };
+}
+
+// The end of a step with no turn open.
+function buildIdleEnd(nextAtMs: number | null): ThreadWorkEnd {
+  return { nextAtMs, isTurnOpen: false, isTurnFull: false };
 }
 
 // What the turn's newest request went out on, which the turn keeps for the rest of its requests. null
@@ -284,12 +325,18 @@ interface JoinFacts {
 
 // Reads what came since the turn opened, and returns whether it changes what the turn does next. A
 // message for the next transcript changes nothing while the turn goes on.
-function runJoiningUnread(run: StepRun, turn: OpenTurn, facts: JoinFacts): Promise<boolean> {
+async function runJoiningUnread(run: StepRun, turn: OpenTurn, facts: JoinFacts): Promise<Joined> {
   if (!facts.isFresh) {
-    return runUnreadJoin(run, turn.turnID);
+    return runUnreadJoin(run, turn);
   }
 
-  return facts.isStuck ? runFreshUnread(run) : Promise.resolve(false);
+  if (!facts.isStuck) {
+    return { kind: 'none' };
+  }
+
+  const isMoved = await runFreshUnread(run);
+
+  return { kind: isMoved ? 'joined' : 'none' };
 }
 
 // What this process knows of the open turn, from the records when it meets the turn first.
@@ -321,10 +368,14 @@ function pickRecheckMs(
   return Math.min(Math.max(waitedMs, settings.minRecheckMs), settings.maxRecheckMs);
 }
 
-async function endForRecheck(ctx: WorkContext, recheckMs: number): Promise<ThreadWorkEnd> {
+async function endForRecheck(
+  ctx: WorkContext,
+  recheckMs: number,
+  isTurnFull: boolean,
+): Promise<ThreadWorkEnd> {
   const nextAtMs = await readRecheckAtMs(ctx, recheckMs);
 
-  return { nextAtMs, isTurnOpen: true };
+  return { nextAtMs, isTurnOpen: true, isTurnFull };
 }
 
 function runStep(run: StepRun, step: Step): Promise<Moved> {
@@ -368,6 +419,7 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
     .with({ kind: 'tool-use' }, (use) => runToolUse(run, use.turnID, use.ref))
     .with({ kind: 'open' }, (open) => runOpening(run, open.turnID, open.reason))
     .with({ kind: 'context' }, (context) => runContextRead(run, context.turnID))
+    .with({ kind: 'change-context' }, (change) => runChangeContext(run, change))
     .with({ kind: 'heads-up' }, async (headsUp) => {
       await writeLoopEvent(run, LOOP_KINDS.headsUp, {
         clear: {

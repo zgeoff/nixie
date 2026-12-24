@@ -15,10 +15,14 @@ function setupTest() {
       text,
       source: { type: 'threads.message', id: messageID },
       wakesAtMs,
+      seq: 1,
+      isFromUser: true,
+      endsBatch: false,
     }),
     facts: {
       nowMs: 100,
       hasPendingWake: false,
+      leftBeforeSeq: 0,
     },
   };
 }
@@ -27,7 +31,11 @@ test('it opens a turn with every unread message once one of them is due to wake 
   const ctx = setupTest();
   const unread = [ctx.build('new-1', null), ctx.build('new-2', 100), ctx.build('new-3', 500)];
 
-  expect(pickUnread(unread, ctx.facts)).toStrictEqual({ kind: 'open', messages: unread });
+  expect(pickUnread(unread, ctx.facts)).toStrictEqual({
+    kind: 'open',
+    batch: { messages: unread, isEnded: false },
+    owesTurn: false,
+  });
 });
 
 test('it leaves messages that wake nobody yet, and reads them on a turn that a wake opens', () => {
@@ -37,7 +45,10 @@ test('it leaves messages that wake nobody yet, and reads them on a turn that a w
   expect([
     pickUnread(unread, ctx.facts),
     pickUnread(unread, { ...ctx.facts, hasPendingWake: true }),
-  ]).toStrictEqual([{ kind: 'leave' }, { kind: 'open', messages: unread }]);
+  ]).toStrictEqual([
+    { kind: 'leave' },
+    { kind: 'open', batch: { messages: unread, isEnded: false }, owesTurn: false },
+  ]);
 });
 
 test('it takes a message with no words left, which opens no turn', () => {

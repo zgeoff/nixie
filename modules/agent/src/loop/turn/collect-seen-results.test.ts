@@ -26,6 +26,7 @@ test('it collects the sources and shown items of results that ran or a gate stop
     isPrivate: false,
     isUntraced: false,
     endsTurn: false,
+    hasChanged: false,
   }));
 
   const compacted: LoopRecord = {
@@ -64,6 +65,7 @@ test('it drops the sources and shown items of results before the last renewal', 
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
+      hasChanged: false,
     },
     {
       seq: 2,
@@ -90,6 +92,7 @@ test('it drops the sources and shown items of results before the last renewal', 
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
+      hasChanged: false,
     },
   ];
 
@@ -115,6 +118,7 @@ test("it drops the sources and shown items of results in a quiet wake's turn, wh
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
+      hasChanged: false,
     },
     {
       seq: 2,

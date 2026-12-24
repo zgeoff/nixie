@@ -69,6 +69,9 @@ export type AnyMessageType = MessageType<any>;
 export interface Message<V = unknown> {
   readonly id: string;
 
+  // Its place in the log.
+  readonly seq: number;
+
   // <feature>.<name>, as stored.
   readonly type: string;
 

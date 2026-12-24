@@ -4,16 +4,16 @@ import { EVENTS_TYPE, LOOP_KINDS } from '../constants.ts';
 import type { TurnGaps } from '../render/format-turn-gaps.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
+import type { Batch } from './pick-batch.ts';
 import { pickDeviceFacts } from './pick-device-facts.ts';
 import { pickMessageTags } from './pick-message-tags.ts';
 import { pickShownItemIssue } from './pick-shown-item-issue.ts';
 import { pickTurnScope } from './pick-turn-scope.ts';
-import type { LoopThread } from './types.ts';
+import type { LoopThread, UnreadMessage } from './types.ts';
 
-export interface TakenInputs {
+export interface TakenInputs extends Batch {
   readonly turnID: string;
   readonly zone: string;
-  readonly messages: readonly ThreadMessage[];
 
   // The gaps before the turn, for messages that start one.
   readonly gaps?: TurnGaps;
@@ -40,6 +40,8 @@ export async function writeInputs(
         sentAtMs: message.atMs,
         ...pickMessageTags(message),
         ...pickMessageShownItems(message),
+        ...pickWake(message),
+        ...(taken.isEnded && message === kept.at(-1) ? { endsBatch: true } : {}),
         ...(message === kept[0] ? { ...taken.gaps } : {}),
         ...pickTurnScope(thread),
       },
@@ -48,6 +50,7 @@ export async function writeInputs(
         from: message.from,
         ...(message.sender === undefined ? {} : { sender: message.sender }),
         ...pickDeviceFacts(message),
+        ...(message.changed === undefined ? {} : { changed: { ...message.changed } }),
       },
       references: [
         { role: 'copies', target: message.source },
@@ -65,4 +68,12 @@ function pickMessageShownItems(message: ThreadMessage): { shownItems?: string[] 
   );
 
   return shownItems.length === 0 ? {} : { shownItems };
+}
+
+// When the message was due, so later news can say that a hold kept it back. A hold keeps none of the
+// user's own.
+function pickWake(message: UnreadMessage): { wokeAtMs?: number } {
+  return message.wakesAtMs === null || message.isFromUser
+    ? {}
+    : { wokeAtMs: message.dueAtMs ?? message.wakesAtMs };
 }

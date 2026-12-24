@@ -64,7 +64,8 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
 - Read the actions of one of the feature's own operations, newest first, with
   `tx.readOwnActions(operation, { limit })`.
 - Read each hold on some work that was lifted since a time, such as a pause, with
-  `tx.readPastHolds`. For work that the user let through a pause, it gives the whole pause.
+  `tx.readPastHolds`. For work that the user let through a pause, it gives the whole pause. For the
+  hold of a restored store, it names the copy that the store came from.
 - Expect the kernel to count a subject as a source of a result when the operation wrote it, opened
   one of its payloads or attachments, whether one at a time or in a batch, or wrote or opened an
   event that copies it. It also counts each subject that an action read with `readOwnActions` drew

@@ -1,6 +1,6 @@
-import type { ContextBlock } from '../../types.ts';
 import { readCurrentBlocks } from './read-current-blocks.ts';
 import { readTurnContext } from './read-turn-context.ts';
+import { toLaterBlock } from './to-later-block.ts';
 import type { Moved, StepRun } from './types.ts';
 import { writeContext } from './write-context.ts';
 
@@ -30,11 +30,4 @@ export async function runContextRead(run: StepRun, turnID: string): Promise<Move
   });
 
   return 'continue';
-}
-
-// A block that opens a transcript shows as any other once the transcript is open.
-function toLaterBlock(block: ContextBlock): ContextBlock {
-  const { opensAs: _, ...later } = block;
-
-  return later;
 }

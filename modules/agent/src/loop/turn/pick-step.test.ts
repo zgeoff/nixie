@@ -94,6 +94,7 @@ function setupTest(hasContext = false) {
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
+      hasChanged: false,
     }),
     endedSilently: (toolUseID: string): RecordSpec => ({
       kind: 'tool-use-ended',
@@ -105,6 +106,7 @@ function setupTest(hasContext = false) {
       isPrivate: false,
       isUntraced: false,
       endsTurn: true,
+      hasChanged: false,
     }),
     compacting: (requestID: string): RecordSpec => ({
       kind: 'request-started',

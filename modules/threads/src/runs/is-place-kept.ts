@@ -9,6 +9,9 @@ interface EndedAction {
   // The earlier question whose no stands for this action too.
   readonly earlierShortID?: string;
   readonly outcome?: SentOutcome;
+
+  // For a stopped action: false when it was called off before it did anything.
+  readonly hasBegun?: boolean;
 }
 
 // Whether an action keeps its place in its run's limits once the step has its result. One that came to
@@ -19,17 +22,8 @@ export function isPlaceKept(ended: EndedAction): boolean {
     .with('invalid', 'unreachable', 'denied', 'refused', 'failed', () => false)
     .with('rejected', () => ended.earlierShortID === undefined)
     .with('sent', () => isSentPlaceKept(ended.outcome))
-    .with(
-      'done',
-      'asked',
-      'sending',
-      'withdrawn',
-      'expired',
-      'revoked',
-      'stopped',
-      'diverged',
-      () => true,
-    )
+    .with('stopped', () => ended.hasBegun !== false)
+    .with('done', 'asked', 'sending', 'withdrawn', 'expired', 'revoked', 'diverged', () => true)
     .exhaustive();
 }
 

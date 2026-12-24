@@ -72,6 +72,7 @@ function setupTest() {
       version: '2.0.0',
       persona: 'p-1',
       outageToMs: null,
+      restoredCopyID: null,
       atMs: 0,
     }),
   };

@@ -14,7 +14,7 @@ export function buildToolStep(parts: ToolStepParts): ToolStep {
   const stopped = parts.stopped ?? new AbortController().signal;
 
   return {
-    thread: { id: parts.threadID, run: null },
+    thread: { id: parts.threadID, run: null, openedAtMs: 0 },
     capability: parts.capability,
     stopped,
     act: (_key, operation, input) =>

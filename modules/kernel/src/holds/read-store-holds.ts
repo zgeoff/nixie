@@ -21,9 +21,9 @@ export async function readStoreHolds(ktx: KernelReadTx): Promise<readonly StoreH
   }));
 }
 
-type RestoredCopy = HoldsTables['kernel_restored_from'];
+type RestoredRow = HoldsTables['kernel_restored_from'];
 
-function pickHoldReason(reason: string, copy: RestoredCopy | undefined): HoldReason {
+function pickHoldReason(reason: string, copy: RestoredRow | undefined): HoldReason {
   return match(reason)
     .returnType<HoldReason>()
     .with(RESTORED_REASON, () => {

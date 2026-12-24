@@ -28,6 +28,7 @@ function setupTest() {
       seq,
       kind: 'tool-use-ended',
       endsTurn: false,
+      hasChanged: false,
       turnID: 't-1',
       toolUseID,
       outcome: 'done',

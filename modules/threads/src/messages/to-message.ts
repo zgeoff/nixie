@@ -15,6 +15,7 @@ export function toMessage(
 
   return {
     id: row.message_id,
+    seq: row.seq,
     type: row.type,
     value: said?.value ?? null,
     atMs: row.at_ms,

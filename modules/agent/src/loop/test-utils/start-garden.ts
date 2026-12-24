@@ -233,6 +233,13 @@ export async function startGarden(options: GardenOptions = {}) {
 
   let deliveredCount = 0;
 
+  // A copy is made before a start on it, so the threads it holds are older than the restore.
+  const writeRestoredFrom = (copyID: string) => {
+    testHost.clock.advance(1);
+
+    return testHost.writeRestored({ copyID, takenAtMs: 0 });
+  };
+
   const deliver = async (
     threadID: string,
     words: string,
@@ -325,15 +332,31 @@ export async function startGarden(options: GardenOptions = {}) {
     // A message from the garden itself.
     tell: (words: string) => deliver('bed', words, true, false),
 
-    // Starts a thread that works for a run.
-    plant: (threadID: string) =>
+    // Work that ends the batch it is read in.
+    assign: (words: string) =>
+      write((wired) =>
+        parts.messages.deliver(wired, 'bed', 'chore', {
+          key: `chore-${words}`,
+          value: { text: words },
+          copies: [],
+          wake: true,
+        }),
+      ),
+
+    // Starts a thread that works for a run. It may do no more of an action than maxActions gives.
+    plant: (threadID: string, maxActions: Readonly<Record<string, number>> = {}) =>
       write(async (wired) => {
         await parts.work.open(wired, { id: threadID, cause: [] });
 
         await parts.work.begin(wired, threadID, {
           run: { type: 'garden.season', id: `run-${threadID}` },
+          maxActions,
         });
       }),
+
+    // Opens another thread that is there for good.
+    openPlot: (threadID: string) =>
+      write((wired) => parts.work.open(wired, { id: threadID, cause: [] })),
     plantAgain: (threadID: string, runID: string) =>
       write((wired) =>
         parts.work.begin(wired, threadID, { run: { type: 'garden.season', id: runID } }),
@@ -419,7 +442,8 @@ export async function startGarden(options: GardenOptions = {}) {
     checkHealth: () => parts.running.healthCheck.check(new AbortController().signal),
 
     // Holds nixie as a start on a restored store does, until the user resumes.
-    writeRestored: () => testHost.writeRestored({ copyID: 'copy-1', takenAtMs: 0 }),
+    writeRestored: () => writeRestoredFrom('copy-1'),
+    writeRestoredFrom,
     readRetry: () => parts.running.readRetry('bed'),
     readModelWait: () => parts.running.readModelWait('bed'),
     readLog: () =>

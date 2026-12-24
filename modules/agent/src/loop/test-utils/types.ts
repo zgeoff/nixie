@@ -1,5 +1,6 @@
 import type { JsonObject, SubjectRef } from '@heynixie/kernel';
 import type {
+  Changed,
   ContextSource,
   IdleWake,
   ModelProvider,
@@ -71,7 +72,7 @@ export interface GardenHooks {
   // Before the use of a tool begins its action, and after the action is over.
   asking?: () => Promise<void>;
   acted?: (actionID: string) => Promise<void>;
-  digging?: () => Promise<void>;
+  digging?: (signal: AbortSignal) => Promise<void>;
 
   // As the model of an open turn is read.
   choosing?: () => Promise<void>;
@@ -79,6 +80,9 @@ export interface GardenHooks {
 
   // What each dig copies words from, as the sources of its result.
   quotes?: readonly SubjectRef[];
+
+  // What each message from the garden itself says that a late action changed.
+  changed?: Changed;
 
   // The items each message from the garden itself shows.
   shownItems?: readonly string[];

@@ -71,7 +71,9 @@ export function buildGarden(parts: GardenParts) {
     },
   });
 
-  const messages = threads.messages.use({});
+  // Work for the garden that a request reads with nothing behind it.
+  const chore = threads.messages.type({ endsBatch: true, value: z.object({ text: z.string() }) });
+  const messages = threads.messages.use({ chore });
 
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
@@ -100,10 +102,10 @@ export function buildGarden(parts: GardenParts) {
     output: z.string(),
     impact: pickImpact,
     describe: (input) => ({ sentence: `Dig the ${input.bed} bed`, fields: [] }),
-    prepare: async (input) => {
+    prepare: async (input, context) => {
       dug.push(input.bed);
 
-      await hooks.digging?.();
+      await hooks.digging?.(context.signal);
 
       return input.bed;
     },

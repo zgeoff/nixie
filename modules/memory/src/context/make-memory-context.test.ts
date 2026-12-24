@@ -34,6 +34,7 @@ async function setupTest() {
           threadID: 'thread-1',
           text: 'hello',
           zone: 'UTC',
+          changed: [],
           epoch: 'epoch-1',
           given: [],
           givenItems: carried.flatMap((block) => block.shownItems ?? []),
@@ -295,4 +296,17 @@ test("it keeps reading memory for a thread that carries more shown items than th
   });
 
   expect(blocks).toStrictEqual([]);
+});
+
+test('it reads nothing when it is asked only about what an action changed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.pin('Name is Robin');
+
+  const blocks = await ctx.readContext([], {
+    text: '',
+    changed: [{ operation: 'notes.write', text: 'The gate code is with Robin' }],
+  });
+
+  expect({ blocks, acted: ctx.acted }).toStrictEqual({ blocks: [], acted: [] });
 });

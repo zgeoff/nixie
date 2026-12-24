@@ -4,10 +4,9 @@ import type { ContextBlock, ContextQuery, ContextSource } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
+import { buildContextQuery } from './build-context-query.ts';
 import { buildFailedBlocks } from './build-failed-blocks.ts';
-import { collectGivenSources } from './collect-given-sources.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
-import { findFreshStart } from './find-fresh-start.ts';
 import { pickShownItemIssue } from './pick-shown-item-issue.ts';
 import { collectOpenTurn } from './pick-step.ts';
 import { pickWords } from './pick-words.ts';
@@ -26,23 +25,9 @@ export async function readTurnContext(
   const turn = collectOpenTurn(run.records)?.records ?? [];
   const inputs = collectUnmatchedInputs(turn).filter((record) => !record.erased);
 
-  const text = await run.ctx.read((tx) => readInputText(tx, inputs));
+  const read = await run.ctx.read((tx) => readInputs(tx, inputs));
 
-  const start = run.records.findLast(
-    (record) => record.kind === 'compacted' || record.kind === 'renewed',
-  );
-
-  const query: ContextQuery = {
-    threadID: run.thread.threadID,
-    text,
-    zone: run.runtime.timeZone,
-    epoch: (start ?? findFreshStart(run.records))?.eventID ?? 'start',
-    ...collectGivenSources(run.records),
-    contextWindow: run.runtime.model?.contextWindow ?? 0,
-    model: run.runtime.model?.model ?? null,
-    opening,
-    act: run.runtime.actForContext,
-  };
+  const query = buildContextQuery(run, { ...read, opening });
 
   const blocks = await runUntilInterrupted(run, turnID, (interrupted) =>
     Promise.race([
@@ -54,17 +39,19 @@ export async function readTurnContext(
   return blocks === null ? null : { inputs, blocks };
 }
 
-async function readInputText(
+// The words of the messages, and what the late results among them say was changed.
+async function readInputs(
   tx: ReadTx<LoopScope>,
   inputs: readonly LoopRecord[],
-): Promise<string> {
+): Promise<Pick<ContextQuery, 'text' | 'changed'>> {
   const opened = await tx.readPayloads(inputs.map((record) => record.eventID));
 
-  const texts = inputs.map(
-    (record) => pickWords(LOOP_KINDS.input, opened.get(record.eventID))?.text ?? '',
-  );
+  const words = inputs.map((record) => pickWords(LOOP_KINDS.input, opened.get(record.eventID)));
 
-  return texts.join('\n\n');
+  return {
+    text: words.map((one) => one?.text ?? '').join('\n\n'),
+    changed: words.flatMap((one) => one?.changed ?? []),
+  };
 }
 
 async function readAllBlocks(
