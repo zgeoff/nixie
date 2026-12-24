@@ -196,10 +196,9 @@ it, the page shows dollars alone and says why. An app with no wallet refuses it.
   those amounts before you save.
 - nixie reads the charges again at its next start. A charge whose record is damaged stays unread at
   every start. To go on without it, save an allowance. nixie then keeps the latest date that any
-  zone has at that moment, because no charge made by then has a later one. Each allowance counts
-  from its first new day, week or month after that date, and waits until then. So the lost charge
-  never lets a tool past an allowance. One with no limit doesn't wait. A charge that nixie can still
-  read and that has a later date counts in place of that date, in case the clock was set back since.
+  zone has at that moment and adds 2 days, in case the clock is a little wrong. Each allowance
+  counts from its first new day, week or month after that date, and waits until then. So the lost
+  charge never lets a tool past an allowance. One with no limit doesn't wait.
 - Once you have gone on past a damaged record of the charges or the allowances, nixie doesn't notice
   a second one of the same kind. When a start reads them all again, the next charge ends this, and a
   new loss stops the tools again.
