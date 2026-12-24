@@ -4,14 +4,13 @@ import { BACKUP_SET_SUBJECT_TYPE, LOOK_EVERY_MS } from './constants.ts';
 import { buildReadBackups } from './operations/build-read-backups.ts';
 import { buildStageBackup } from './operations/build-stage-backup.ts';
 import { pickHealth } from './reads/pick-health.ts';
-import { pickWaiting } from './reads/pick-waiting.ts';
+import type { Notice } from './reads/pick-notice.ts';
+import { readNotice } from './reads/read-notice.ts';
 import { runRound } from './round/run-round.ts';
 import type { BackupsMemory } from './round/types.ts';
 import { BACKUP_MIGRATIONS } from './schema/backup-migrations.ts';
 import { backupProjection } from './state/backup-projection.ts';
-import { readFirstFailedCheck } from './state/read-first-failed-check.ts';
-import { readSet } from './state/read-set.ts';
-import type { BackupsOptions, BackupsTables, WaitingRead } from './types.ts';
+import type { BackupsOptions, BackupsTables, WaitingItem, WaitingRead } from './types.ts';
 
 // Copies the store on a schedule and after each forget, into a folder that a separate job ships from.
 // Off, it still answers that it is off, and does nothing after a forget either.
@@ -34,7 +33,16 @@ export function createBackups(options: BackupsOptions) {
   };
 
   // Null with backups off, when nothing is ever seen.
-  const seen = source === null ? null : memory;
+  const seen =
+    source === null
+      ? null
+      : {
+          readIsLookGood: () => memory.isLookGood,
+          readNoticeOptions: () => ({
+            everyMs: source.everyMs,
+            startedAtMs: readStartedAtMs(),
+          }),
+        };
 
   const kit = defineFeature<BackupsTables>()({
     name: 'backups',
@@ -91,29 +99,26 @@ export function createBackups(options: BackupsOptions) {
   const waiting = {
     wakesOn: [BACKUP_SET_SUBJECT_TYPE],
     read: kit.readPort(async (tx): Promise<WaitingRead> => {
-      if (source === null) {
+      if (seen === null) {
         return { items: [], nextAtMs: null };
       }
 
-      const lastPublished = await readSet(tx, { states: ['published'], order: 'newest' });
+      const picked = await readNotice(tx, seen.readNoticeOptions());
 
-      const above = lastPublished?.set ?? 0;
-
-      return pickWaiting({
-        nowMs: tx.nowMs,
-        everyMs: source.everyMs,
-        startedAtMs: readStartedAtMs(),
-        lastPublished,
-        firstFailed: await readSet(tx, { states: ['failed'], order: 'oldest', above }),
-        firstUnanswered: await readSet(tx, {
-          states: ['staged', 'withdrawn'],
-          order: 'oldest',
-          above,
-        }),
-        firstFailedCheck: await readFirstFailedCheck(tx),
-      });
+      return {
+        items: picked.notice === null ? [] : [buildWaitingItem(picked.notice)],
+        nextAtMs: picked.nextAtMs,
+      };
     }),
   };
 
   return { feature, check, waiting };
+}
+
+function buildWaitingItem(notice: Notice): WaitingItem {
+  return {
+    subject: { type: BACKUP_SET_SUBJECT_TYPE, id: notice.setID ?? 'none-staged' },
+    sinceMs: notice.sinceMs,
+    level: 'alert',
+  };
 }
