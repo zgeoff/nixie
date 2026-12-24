@@ -9,7 +9,7 @@
 ## Conversation
 
 - [chat](feature-chat.md): Send a message, and read the reply
-- [memory](feature-memory.md): Read what memory cites, and browse memory
+- [memory](feature-memory.md): Save, find, correct and forget what nixie remembers
 - [notebook](feature-notebook.md): Browse, retire and forget notes
 - [reminders](feature-reminders.md): Set a reminder, and see it come due
 
