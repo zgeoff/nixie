@@ -270,12 +270,17 @@ one step only, so when an input is a file that an earlier code run wrote, the st
 that earlier code run as well. `code.run` finds the earlier code run in `code_outputs`, as
 `code.send-file` does, and the import does the same for v1's code runs.
 
-A forget leaves one kept stream behind. A program reads a file that came with a message, and you
+In a chain, the forget stops at the next code run. When a third program read a file that the second
+one wrote, a forget of the first code run leaves the third one's output and its kept stream, as it
+leaves the file.
+
+A message leaves a kept stream behind too. A program reads a file that came with a message, and you
 then forget the message. The file goes, and so does what the program printed, but the kept stream
 stays, because the files service doesn't tell a feature which message brought a file. To remove the
 stream too, forget the file on the Files page before you forget the message. Afterwards, only a
 forget of the code run removes it, and the Files page can start that only when the code run wrote a
-file that the page lists.
+file that the page lists. Its row on the activity page can't, because the result that names the code
+run is gone.
 
 The tables `code_runs` and `code_outputs` hold IDs alone, apart from two new columns.
 
@@ -315,7 +320,8 @@ to tell a photo of yours from a picture that a program drew.
 There is no page for code runs. The activity page shows the program and its output, under the plain
 names "stdout" and "stderr", the [Files page](files.md) lists what it wrote, and a sent file shows
 in the conversation. Forgetting a file that a code run wrote forgets the whole code run, and the
-page says so first.
+page says so first. So does forgetting the code run where [its row](activity.md) shows, on the
+activity page or in the conversation.
 
 Such a forget takes the files, what the program printed, and each message that sent one of the
 files. The confirmation is the same wherever you start the forget, and its own lines come before the
