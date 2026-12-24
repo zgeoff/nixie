@@ -142,3 +142,22 @@ test('it refuses an entry with a tag that hides a name', () => {
     'modules/shed/src/index.ts has a comment with @public, @internal, @beta or @alias, which hides a name from this check. Remove the tag',
   ]);
 });
+
+test('it refuses a test helper that nothing uses, though it shares the name of a kept one', () => {
+  expect(
+    collectPublicNameFaults(
+      [
+        {
+          file: 'modules/shed/src/test-utils/index.ts',
+          isForTests: true,
+          hasStar: false,
+          hasHidingTag: false,
+        },
+      ],
+      {
+        inProduct: [],
+        anywhere: [{ file: 'modules/shed/src/test-utils/index.ts', name: 'allowAll' }],
+      },
+    ),
+  ).toBeArrayOfSize(1);
+});

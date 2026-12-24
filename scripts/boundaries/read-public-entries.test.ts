@@ -80,7 +80,10 @@ test.each([
   ]);
 });
 
-test('it tells an entry with a tag that hides a name', async () => {
+test.each([
+  { source: "/** @public */\nexport { rake } from './rake.ts';", hasHidingTag: true },
+  { source: 'export const rake = 1; // The guide names it @public.', hasHidingTag: false },
+])('it reads hasHidingTag as $hasHidingTag in $source', async (row) => {
   const ctx = await setupTest();
 
   await ctx.write(
@@ -88,11 +91,30 @@ test('it tells an entry with a tag that hides a name', async () => {
     JSON.stringify({ exports: { '.': './src/index.ts' } }),
   );
 
-  await ctx.write('modules/shed/src/index.ts', "/** @public */\nexport { rake } from './rake.ts';");
+  await ctx.write('modules/shed/src/index.ts', row.source);
 
   const entries = await readPublicEntries(ctx.root, 'modules/shed');
 
   expect(entries).toStrictEqual([
-    { file: 'modules/shed/src/index.ts', isForTests: false, hasStar: false, hasHidingTag: true },
+    {
+      file: 'modules/shed/src/index.ts',
+      isForTests: false,
+      hasStar: false,
+      hasHidingTag: row.hasHidingTag,
+    },
   ]);
+});
+
+test('it refuses an entry that gives more than one file', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(
+    'modules/shed/package.json',
+    JSON.stringify({ exports: { '.': { import: './src/index.ts' } } }),
+  );
+
+  await expect(readPublicEntries(ctx.root, 'modules/shed')).rejects.toThrowWithMessage(
+    TypeError,
+    'modules/shed/package.json gives . more than one file',
+  );
 });

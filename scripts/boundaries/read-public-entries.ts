@@ -13,7 +13,11 @@ export async function readPublicEntries(root: string, folder: string): Promise<P
 
   return Promise.all(
     entries.map(async ([key, path]) => {
-      const file = join(folder, String(path));
+      if (typeof path !== 'string') {
+        throw new TypeError(`${folder}/package.json gives ${key} more than one file`);
+      }
+
+      const file = join(folder, path);
 
       const source = await Bun.file(join(root, file)).text();
 
@@ -25,8 +29,10 @@ export async function readPublicEntries(root: string, folder: string): Promise<P
         hasStar: parsed.module.staticExports.some((statement) =>
           statement.entries.some((entry) => entry.importName.kind.startsWith('All')),
         ),
+
+        // knip reads a tag only in a JSDoc block, whose text starts with the second star
         hasHidingTag: parsed.comments.some((comment) =>
-          /@(?:public|internal|beta|alias)\b/u.test(comment.value),
+          /^\*[^]*@(?:public|internal|beta|alias)\b/u.test(comment.value),
         ),
       };
     }),

@@ -25,7 +25,7 @@ export function collectPublicNameFaults(
 ): string[] {
   return entries.flatMap((entry) => {
     const names = (entry.isForTests ? unused.anywhere : unused.inProduct).filter(
-      (found) => found.file === entry.file && !keptNames.has(found.name),
+      (found) => found.file === entry.file && (entry.isForTests || !keptNames.has(found.name)),
     );
 
     const star = entry.hasStar
