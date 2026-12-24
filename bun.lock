@@ -320,9 +320,15 @@
       "name": "@heynixie/pulumi-k8s",
       "version": "0.0.0",
       "dependencies": {
+        "tiny-invariant": "catalog:",
+      },
+      "devDependencies": {
         "@pulumi/kubernetes": "catalog:",
         "@pulumi/pulumi": "catalog:",
-        "tiny-invariant": "catalog:",
+      },
+      "peerDependencies": {
+        "@pulumi/kubernetes": ">=4.35.2 <5",
+        "@pulumi/pulumi": ">=3.281.0 <4",
       },
     },
     "libs/backup-set": {

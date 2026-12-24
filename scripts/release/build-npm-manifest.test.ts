@@ -9,11 +9,11 @@ test('it writes the version, the built entry, and each dependency by its own ver
       private: true,
       description: 'keeps books',
       exports: { '.': './src/index.ts' },
-      dependencies: { zod: 'catalog:', '@example/cloud': 'catalog:' },
-      devDependencies: { 'tiny-invariant': 'catalog:' },
+      dependencies: { zod: 'catalog:' },
+      devDependencies: { '@example/cloud': 'catalog:' },
+      peerDependencies: { '@example/cloud': '>=3 <4' },
     },
-    catalog: { zod: '4.6.7', '@example/cloud': '3.2.1', 'tiny-invariant': '1.3.3' },
-    peers: { '@example/cloud': '>=3 <4' },
+    catalog: { zod: '4.6.7', '@example/cloud': '3.2.1' },
     folder: 'libs/shelf',
     version: '1.2.3',
   });
@@ -42,7 +42,6 @@ test('it refuses a package that depends on one of the repository', () => {
     buildNpmManifest({
       source: { name: '@example/shelf', dependencies: { '@example/lamp': 'workspace:*' } },
       catalog: {},
-      peers: {},
       folder: 'libs/shelf',
       version: '1.2.3',
     }),

@@ -161,6 +161,10 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   { from: 'deploy/pulumi-k8s/src/a.ts', specifier: '@heynixie/kernel', names: ['deployment'] },
   { from: 'deploy/pulumi-k8s/src/a.ts', specifier: '@heynixie/contract', names: ['deployment'] },
   { from: 'deploy/pulumi-k8s/src/a.ts', specifier: './create-nixie.ts', names: [] },
+  { from: 'deploy/pulumi-k8s/src/a.ts', specifier: '@pulumi/kubernetes', names: [] },
+  { from: 'apps/nixie/src/a.ts', specifier: '@pulumi/pulumi', names: ['pulumi'] },
+  { from: 'verify/src/verify/a.ts', specifier: '@pulumi/kubernetes', names: ['pulumi'] },
+  { from: 'scripts/release/a.ts', specifier: '@pulumi/pulumi/automation', names: ['pulumi'] },
   {
     from: 'verify/src/verify/a.ts',
     specifier: '../../../libs/contract/src/index.ts',

@@ -18,13 +18,6 @@ interface PackOptions {
   readonly backupImage: string;
 }
 
-// The user's program brings Pulumi's own packages, because two copies of Pulumi in one program don't
-// share a stack. The component works from the version its tests run on, within the same major.
-const PULUMI_PEERS = {
-  '@pulumi/kubernetes': `^${rootPackage.workspaces.catalog['@pulumi/kubernetes']}`,
-  '@pulumi/pulumi': `^${rootPackage.workspaces.catalog['@pulumi/pulumi']}`,
-};
-
 const ROOT = join(import.meta.dir, '../..');
 
 // Builds a package for npm and packs it, and publishes nothing. It writes only under the output
@@ -35,12 +28,9 @@ export async function packNpmPackage(options: PackOptions): Promise<string> {
 
   const source: unknown = await Bun.file(join(packagePath, 'package.json')).json();
 
-  const isComponent = options.folder === 'deploy/pulumi-k8s';
-
   const manifest = buildNpmManifest({
     source,
     catalog: rootPackage.workspaces.catalog,
-    peers: isComponent ? PULUMI_PEERS : {},
     folder: options.folder,
     version: options.version,
   });

@@ -327,6 +327,12 @@
             "reason": "only the scan in modules/secrets runs the shapes of keys, so its engine can change; call scanText of the secrets service"
           },
           {
+            "name": "pulumi",
+            "modules": ["@pulumi/*"],
+            "allow": ["deployment"],
+            "reason": "only the Kubernetes component in deploy/ uses Pulumi, whose packages the deployment's own program brings"
+          },
+          {
             "name": "script-engine",
             "modules": ["quickjs-wasi", "quickjs-wasi/*"],
             "allow": ["script-engine"],

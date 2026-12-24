@@ -6,9 +6,6 @@ interface NpmManifestInputs {
 
   // the catalog of the root package.json
   readonly catalog: Readonly<Record<string, string>>;
-
-  // the packages that the user's own program brings too, each with the versions that work
-  readonly peers: Readonly<Record<string, string>>;
   readonly folder: string;
   readonly version: string;
 }
@@ -19,17 +16,18 @@ export function buildNpmManifest(inputs: NpmManifestInputs): Readonly<Record<str
   const source = isRecord(inputs.source) ? inputs.source : {};
   const declared = isRecord(source['dependencies']) ? Object.keys(source['dependencies']) : [];
 
-  const dependencies = declared
-    .filter((name) => !(name in inputs.peers))
-    .map((name) => {
-      const version = inputs.catalog[name];
+  // the user's own program brings each peer, so a published package names the versions that work
+  const peers = isRecord(source['peerDependencies']) ? source['peerDependencies'] : {};
 
-      if (version === undefined) {
-        throw new Error(`${inputs.folder} depends on ${name}, which npm can't install`);
-      }
+  const dependencies = declared.map((name) => {
+    const version = inputs.catalog[name];
 
-      return [name, version] as const;
-    });
+    if (version === undefined) {
+      throw new Error(`${inputs.folder} depends on ${name}, which npm can't install`);
+    }
+
+    return [name, version] as const;
+  });
 
   return {
     name: source['name'],
@@ -46,6 +44,6 @@ export function buildNpmManifest(inputs: NpmManifestInputs): Readonly<Record<str
     exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } },
     files: ['dist'],
     ...(dependencies.length === 0 ? {} : { dependencies: Object.fromEntries(dependencies) }),
-    ...(Object.keys(inputs.peers).length === 0 ? {} : { peerDependencies: inputs.peers }),
+    ...(Object.keys(peers).length === 0 ? {} : { peerDependencies: peers }),
   };
 }

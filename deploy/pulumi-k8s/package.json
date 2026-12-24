@@ -8,8 +8,14 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@pulumi/kubernetes": "catalog:",
-    "@pulumi/pulumi": "catalog:",
     "tiny-invariant": "catalog:"
+  },
+  "devDependencies": {
+    "@pulumi/kubernetes": "catalog:",
+    "@pulumi/pulumi": "catalog:"
+  },
+  "peerDependencies": {
+    "@pulumi/kubernetes": ">=4.35.2 <5",
+    "@pulumi/pulumi": ">=3.281.0 <4"
   }
 }
