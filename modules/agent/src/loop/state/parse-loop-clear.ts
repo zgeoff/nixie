@@ -301,7 +301,6 @@ const messageInput = z.object({
   zone,
   wokeAtMs: z.number().exactOptional(),
   endsBatch: z.literal(true).exactOptional(),
-  isReadAgain: z.literal(true).exactOptional(),
 });
 
 function parseInput(kind: typeof LOOP_KINDS.input, event: LoopEvent): LoopClear {

@@ -26,7 +26,6 @@ import { runCompaction } from './run-compaction.ts';
 import { runContextRead } from './run-context-read.ts';
 import { runCutToolUse } from './run-cut-tool-use.ts';
 import { runFreshUnread } from './run-fresh-unread.ts';
-import { runLostInputs } from './run-lost-inputs.ts';
 import { runModelRequest } from './run-model-request.ts';
 import { runOpening } from './run-opening.ts';
 import { runRenewal } from './run-renewal.ts';
@@ -173,12 +172,6 @@ export async function runThreadWork(
     let isTurnFull = false;
 
     if (turn !== null && JOINED_STEPS.has(step.kind)) {
-      const isReadAgain = await runLostInputs(run, turn);
-
-      if (isReadAgain) {
-        continue;
-      }
-
       const isFresh = hasStartedFresh(turn.records);
 
       const joined = await runJoiningUnread(run, turn, { isFresh, isStuck });

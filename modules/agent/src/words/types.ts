@@ -59,10 +59,6 @@ export interface ShownOutput {
 
   // Where the value holds a file that the thread may open or a damaged one, with its short ID.
   readonly files: readonly ValuePath[];
-
-  // Each file whose name, type and size the value holds. Whoever keeps the words names each as a source,
-  // so a forget of the file erases them.
-  readonly namedFiles: readonly SubjectRef[];
   readonly outside: readonly OutsideWords[];
 }
 

@@ -126,10 +126,6 @@ export type LoopRecord = RecordBase &
 
         // The last message that its request takes, as nothing joins a task's brief.
         readonly endsBatch?: true;
-
-        // The turn lost its first copy of the message and read it again, so newer messages of the thread
-        // may have come before it.
-        readonly isReadAgain?: true;
       } & ShownTime &
         KeptFiles)
     | {

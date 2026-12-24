@@ -77,10 +77,6 @@ export interface ThreadMessage {
   // The subject a transcript copy of the text copies, so forgetting the message erases the copy.
   readonly source: SubjectRef;
 
-  // The files whose name the text holds, such as one in a late result. A transcript copy of the text
-  // copies each, so forgetting one erases it.
-  readonly namedFiles?: readonly SubjectRef[];
-
   // The items the text shows the model, such as a skill's version, which the loop counts as
   // seen while the message stays in the model's window.
   readonly shownItems?: readonly string[];
