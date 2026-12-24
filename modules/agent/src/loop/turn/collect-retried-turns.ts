@@ -6,7 +6,7 @@ type RequestEnd = Extract<LoopRecord, { readonly kind: 'request-ended' }>;
 const REPEAT_WINDOW_MS = 60 * 60 * 1000;
 
 // The failed requests that a retry followed since the last message turn opened, or since the newest
-// news of that turn, as v1 told of them.
+// news of that turn.
 // A failure that its first retry fixed is left out, unless another came within the hour before it.
 export function collectRetriedTurns(records: readonly LoopRecord[]): readonly RequestEnd[] {
   const failures = collectFailures(records);

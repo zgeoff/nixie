@@ -12,7 +12,7 @@ const RENEW_BEFORE_MS = 5 * 60_000;
 // refresh token never drops this one.
 const RENEW_EVERY_MS = 7 * 24 * 60 * 60_000;
 
-// When a token is next renewed: 5 minutes before it ends, and 7 days after it was got, as v1 did.
+// When a token is next renewed: 5 minutes before it ends, and 7 days after it was got.
 export function buildRenewalDueAtMs(token: RenewedToken): number {
   return Math.min(token.endsAtMs - RENEW_BEFORE_MS, token.gotAtMs + RENEW_EVERY_MS);
 }

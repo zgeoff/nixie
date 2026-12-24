@@ -1,7 +1,7 @@
 import { formatTurnGaps } from './format-turn-gaps.ts';
 import type { TurnGaps } from './format-turn-gaps.ts';
 
-// v1's element for a message the owner wrote, with its short ID, who sent it and when, the device it
+// The element for a message the owner wrote, with its short ID, who sent it and when, the device it
 // came from, and the gaps before the turn it starts.
 export interface OwnerMessage {
   readonly id?: string;

@@ -29,7 +29,7 @@ export function createRenewals(parts: Omit<ServiceParts, 'hooks'>): Worker<Servi
     };
   });
 
-  // In memory, as v1 kept it: a restart tries each failed renewal again at once.
+  // In memory: a restart tries each failed renewal again at once.
   const retries = new Map<string, RenewalRetry>();
 
   const readDueSignIns = async (context: WorkerContext<ServiceScope>): Promise<SignInRenewals> => {
@@ -40,7 +40,7 @@ export function createRenewals(parts: Omit<ServiceParts, 'hooks'>): Worker<Servi
     return collectSignInRenewals({ ...found, holders, retries, nowMs });
   };
 
-  // Renews each sign-in that nobody used for 7 days, as v1 did, so a provider that drops an idle
+  // Renews each sign-in that nobody used for 7 days, so a provider that drops an idle
   // refresh token keeps this one. A busy or broken provider never ends a sign-in: its renewal is
   // tried again after a back-off. A failure that is no refusal is reported once the round ends.
   return kit.worker({

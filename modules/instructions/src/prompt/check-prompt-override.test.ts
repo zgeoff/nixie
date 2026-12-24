@@ -70,7 +70,7 @@ test.each([
     'parts.deferredTools',
     'the list of tools to load now reaches the model beside the conversation, so remove it',
   ],
-])('it says how to fix a template that reads the v1 slot %s', (path, fix) => {
+])('it says how to fix a template that reads the retired slot %s', (path, fix) => {
   expect(
     checkPromptOverride(buildPromptRegistry({}), 'session', {
       parts: {},

@@ -15,11 +15,11 @@ export const PRIVATE_OPENED = 'kernel.private-opened';
 export const RESULT_EXPIRY_LOOP = 'kernel.result-expiry';
 export const RESULT_EXPIRY_ACTOR = systemActor(RESULT_EXPIRY_LOOP);
 
-// What the assistant reads of an action that a stop cut off while its prepare ran, in v1's words.
+// What the assistant reads of an action that a stop cut off while its prepare ran.
 export const CUT_OFF_REASON =
   'This call was interrupted, and nixie does not know whether it ran. Check before you call.';
 
-// What the assistant reads of an action that a forget came during, in v1's words for a code run.
+// What the assistant reads of an action that a forget came during.
 export const FORGOTTEN_REASON = 'A forget came during this action, so nixie kept nothing from it.';
 
 // What the record of an action reads when its caller gave up on it while it ran.

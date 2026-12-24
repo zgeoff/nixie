@@ -413,6 +413,15 @@ buildFieldSchema(type, 'input');
 - **A repeat of a refused press is a new action**, so a page that retries without a tap adds one
   refused record each time. They stay out of activity.
 
+### Public names
+
+- The kernel's entries export each name by itself, and only a name that product code uses. Feature
+  authors build on these names, so a name that nothing uses is a promise with no reason.
+- `allowAll` and `AttemptContext` stay with no user: a distribution that wants no consent passes the
+  first as its policy, and a feature types an attempt that it writes as a function of its own with
+  the second.
+- A name that only other packages' tests use, such as `SendID`, is in `./test-utils`.
+
 ## Builder decides
 
 - Where a question keeps the operations that its caller holds.

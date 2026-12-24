@@ -2,7 +2,7 @@ import type { ThreadMessage } from '../../types.ts';
 import type { TurnGaps } from '../render/format-turn-gaps.ts';
 import type { LoopRecord } from '../state/types.ts';
 
-// The gaps before a turn that a message starts, as v1 counted them: from the end of the last turn to
+// The gaps before a turn that a message starts: from the end of the last turn to
 // now, and from the owner's last message to this one when it is theirs, or else to now. A delivered
 // message has a type, and the owner's has none.
 export function pickTurnGaps(

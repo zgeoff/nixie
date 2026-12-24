@@ -24,7 +24,7 @@ export interface InputFrame {
 
 type InputRecord = Extract<LoopRecord, { kind: 'input' }>;
 
-// One message as the model reads it: the owner's in v1's owner element, a delivered one in a
+// One message as the model reads it: the owner's in an owner element, a delivered one in a
 // system element of its producer's type under a block ID, each with its time in the owner's zone,
 // and a wake's text, nixie's own words, as it is.
 export function renderInput(

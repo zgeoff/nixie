@@ -643,8 +643,7 @@ test('it never revokes the grant of an account that another live connection reac
   });
 });
 
-// v1 answered this as ACCOUNT_MISMATCH. v2's reason is other-account.
-test('it answers ACCOUNT_MISMATCH for a consent again with another account, and keeps its token out', async () => {
+test('it answers other-account for a consent again with another account, and keeps its token out', async () => {
   const ctx = await setupTest();
   const ref = await ctx.signInAs('fern');
   const begun = await ctx.connect({ replaces: ref });

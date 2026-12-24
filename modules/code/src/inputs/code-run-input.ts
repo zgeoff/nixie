@@ -22,7 +22,7 @@ const codeRunFileInput = z.strictObject(
   { error: 'give each file a path and the ID of a file, and nothing else' },
 );
 
-// The input of code.run, with v1's rules across files: no empty, "." or ".." segment, nothing
+// The input of code.run, with its rules across files: no empty, "." or ".." segment, nothing
 // under out/, no path twice, and no path that is also a folder of another.
 export const codeRunInput = z.strictObject(
   {

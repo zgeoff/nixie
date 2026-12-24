@@ -7,10 +7,9 @@ const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in thr
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
-  'agent.cursor':
-    'only the import of a v1 store writes it, and the story starts from a new install',
+  'agent.cursor': 'only the one-time import writes it, and the story starts from a new install',
   'code.run-imported':
-    'only the one-time import from v1 writes it, straight into the log, and no operation or worker of a running nixie does',
+    'only the one-time import writes it, straight into the log, and no operation or worker of a running nixie does',
   'instructions.prompt-flagged': 'no operation, worker or import of instructions flags a prompt',
   'instructions.prompt-restored':
     'no operation, worker or import of instructions restores a prompt',

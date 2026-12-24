@@ -11,7 +11,7 @@ export type SkillDocument =
     }
   | { readonly kind: 'refused'; readonly problems: readonly string[] };
 
-// The Agent Skills frontmatter as v1 checked it. The format leaves other fields to each product, so
+// The Agent Skills frontmatter. The format leaves other fields to each product, so
 // an unknown field is kept out and refused nowhere.
 export function parseSkillFrontmatter(text: string): SkillDocument {
   const match = /^---\n(?<yaml>[\s\S]*?)\n---(?:\n|$)/u.exec(text);

@@ -11,7 +11,7 @@ import type { FileContentsTables } from '../types.ts';
 
 const owner = buildOwner<FileContentsTables>(FILES_SERVICE, FILES_MIGRATIONS);
 
-// An imported file has one event per thread v1 showed it in, far below this.
+// An imported file has one event per thread that showed it, far below this.
 const EVENTS_PER_FILE = 1000;
 
 // An imported file as the store holds it, for an import to check against its source.

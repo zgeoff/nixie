@@ -247,7 +247,7 @@ test.each([
   },
 );
 
-// v1: create-credential-store, with the reply split in two. This one names no content type.
+// The reply names no content type.
 test('it removes a value that the service sends split across stream chunks', async () => {
   const ctx = await setupTest();
   const account = await ctx.connect();
@@ -341,7 +341,6 @@ test('it ends a read for good when the provider no longer accepts the account', 
   });
 });
 
-// v1: create-held-credentials, whose request had no body. v2 sends the same one again.
 test('it refreshes once and retries once on a rejected request', async () => {
   const ctx = await setupTest();
   const account = await ctx.connect();

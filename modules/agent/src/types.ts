@@ -39,7 +39,7 @@ export interface ThreadMessage {
   // The short ID the model reads and passes for the message, never its UUID.
   readonly shortID?: string;
 
-  // v1's system-message type for a delivered message, such as reminder or task-messages. The loop
+  // The type of a delivered message, such as reminder or task-messages. The loop
   // shows a message without one as type message.
   readonly messageType?: string;
 

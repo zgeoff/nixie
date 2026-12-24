@@ -137,7 +137,7 @@ function setupTest() {
   };
 }
 
-test('it runs its guests with no network, in the limits v1 gave them', () => {
+test('it runs its guests with no network, in the limits of a model guest', () => {
   const ctx = setupTest();
 
   expect(ctx.built.kind).toStrictEqual({

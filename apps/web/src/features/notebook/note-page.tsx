@@ -21,7 +21,7 @@ export interface NotePageProps {
 }
 
 // One note as nixie keeps it now, with its links and every version. The body is the assistant's
-// own writing, shown as markdown as v1 showed it.
+// own writing, shown as markdown.
 export function NotePage(props: NotePageProps): ReactNode {
   const nixie = useNixieClient();
   const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);

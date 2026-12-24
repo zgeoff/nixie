@@ -1,6 +1,6 @@
 import { css } from '../../styled-system/css';
 
-// The look the owner's pages share with v1's: one centred column, a bold heading, muted notes,
+// The look the owner's pages share: one centred column, a bold heading, muted notes,
 // outlined buttons and links in the link colour.
 export const pageStyles = {
   page: css({

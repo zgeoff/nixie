@@ -7,7 +7,7 @@ import { parseRemovedClear } from './parse-removed-clear.ts';
 import { parseSignedInClear } from './parse-signed-in-clear.ts';
 import type { SignedInClear } from './parse-signed-in-clear.ts';
 
-// What the provider made of the last request, in v1's words. not-attempted: it has no provider to
+// What the provider made of the last request. not-attempted: it has no provider to
 // tell.
 export type RemovalOutcome = 'confirmed' | 'refused' | 'unknown' | 'not-attempted';
 

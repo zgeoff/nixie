@@ -6,7 +6,7 @@ export interface TurnGaps {
   readonly sinceOwnerMs?: number;
 }
 
-// v1's attributes on the element that starts a turn.
+// The attributes on the element that starts a turn.
 export function formatTurnGaps(gaps: TurnGaps): string {
   return [
     ...(gaps.sinceTurnMs === undefined

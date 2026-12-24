@@ -2,7 +2,7 @@ import { formatZoneCity } from './format-zone-city.ts';
 import { pickMessageZone } from './pick-message-zone.ts';
 import { splitDateParts } from './split-date-parts.ts';
 
-// A message's time as v1 showed it to the model, in the owner's zone, with the year only when it
+// A message's time as the model reads it, in the owner's zone, with the year only when it
 // is not the current one there: "Tue 13 Oct, 14:05, Sydney".
 export function formatMessageTime(atMs: number, zone: string, nowMs: number): string {
   const shown = pickMessageZone(zone, 'UTC');

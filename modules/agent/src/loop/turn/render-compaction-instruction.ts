@@ -7,8 +7,7 @@ export interface CompactionInstruction {
   readonly at: string;
 }
 
-// The instruction a compaction request ends with, from v1's compaction prompt, in v1's compaction
-// element. A summary of about 0.7 words to a token stays under its token target.
+// The instruction a compaction request ends with, in a compaction element. A summary of about 0.7 words to a token stays under its token target.
 export function renderCompactionInstruction(instruction: CompactionInstruction): string {
   const words = Math.max(50, Math.round((instruction.summaryTokens * 0.7) / 50) * 50);
   const owner = instruction.ownerName;

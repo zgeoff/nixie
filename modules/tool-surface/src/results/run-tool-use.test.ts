@@ -185,7 +185,7 @@ test.each([
     sent: { source: 'plt_zzzz' },
     text: 'data/source is no short ID nixie knows',
   },
-])('it words $name as v1 did', async (row) => {
+])('it words $name', async (row) => {
   const ctx = setupTest();
 
   const text = await ctx.readUseText(row.fields, row.sent);

@@ -12,7 +12,7 @@ export interface StudioOptions {
   readonly idleMs?: number;
 }
 
-// A feature with one persistent desktop that carries its files over, as v1's computer does. It
+// A feature with one persistent desktop that carries its files over. It
 // keeps the desktop open from its first use for as long as its host runs.
 export function createStudio(options: StudioOptions) {
   const desktop = createPersistentUse({

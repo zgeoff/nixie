@@ -106,7 +106,7 @@ export function buildKeyring() {
           apply: () => Promise.resolve(done(true)),
         }),
 
-        // v1's warning, for each password the scrub leaves alone
+        // a warning for each password the scrub leaves alone
         'keyring.passwords': kit.operation({
           description: 'Lists the passwords, with a warning for each one too short to redact.',
           input: z.object({}),
@@ -200,7 +200,6 @@ export function buildPasswordSites(origins: readonly string[]): Sites {
   return { origins, methods: [], placement: { kind: 'typed' } };
 }
 
-// v1's lines, with the server in place of Google.
 function formatOutcome(outcome: RemovedSecret['outcome']): string {
   return match(outcome)
     .with('confirmed', () => 'Revocation: confirmed. The server ended the grant.')

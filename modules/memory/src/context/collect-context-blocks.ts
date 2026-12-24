@@ -74,7 +74,7 @@ export function collectContextBlocks(
   ];
 }
 
-// v1's words for every pinned item as a transcript opens, also when nothing is pinned.
+// The words for every pinned item as a transcript opens, also when nothing is pinned.
 function renderPins(items: ContextItems, view: ContextView): string {
   if (items.core.items === 0) {
     return 'Nothing is pinned in your memory.';
@@ -106,7 +106,7 @@ function formatUnread(shortID: string): string {
   return `- [${shortID}] is pinned, and its words could not be read.`;
 }
 
-// v1's words for what changed since the thread was told of the pins, or null when nothing did.
+// The words for what changed since the thread was told of the pins, or null when nothing did.
 function renderPinChanges(
   items: ContextItems,
   told: readonly ToldPin[],

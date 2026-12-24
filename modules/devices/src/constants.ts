@@ -27,7 +27,7 @@ export const DEVICE_EVENT_KINDS = [
   'devices.input-seen',
 ] as const;
 
-// v1's numbers: a code works for 15 minutes, and a session lapses after 30 days unused.
+// A code works for 15 minutes, and a session lapses after 30 days unused.
 export const CODE_LIFETIME_MS = 15 * 60 * 1000;
 export const SESSION_IDLE_MS = 30 * 24 * 60 * 60 * 1000;
 export const MAX_PASSKEYS = 10;

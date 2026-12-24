@@ -21,7 +21,7 @@ export interface SkillWrite {
 }
 
 // Writes a skill's whole set of files as a new version of the writer's layer. A call held for the
-// owner runs later, so a skill that changed in between makes the write stale, as v1 lapsed it.
+// owner runs later, so a skill that changed in between makes the write stale.
 export async function writeSkill(
   tx: WriteTx<SkillsScope>,
   deps: SkillWriteDeps,

@@ -159,7 +159,11 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - a relative import that leaves its package;
 - a package named unlike its folder, a wildcard export, or a package with no `description`;
 - a workspace in `bun.lock` whose folder is gone, which `bun install --frozen-lockfile` lets
-  through.
+  through;
+- a name that the kernel's `.` or `./import` entry exports and no product code uses, apart from
+  `allowAll` and `AttemptContext`, and an `export *` in any of the kernel's entries. A use in a test
+  or a test helper doesn't count, so a type that only other packages' tests name goes in the
+  kernel's `./test-utils`.
 
 `bun run typecheck` refuses an import of a path that a package's `exports` map doesn't list.
 
@@ -179,7 +183,7 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - I/O, the clock and `process` in `modules/` and `libs/`, and the clock, `fetch` and a subprocess in
   `apps/` outside an entry point;
 - a module-level `let`, `var`, `Map` or `Set`, or a `*-schema.ts` file, in a lib's product code;
-- the word v1 in an identifier or a string of product code outside `migration/`.
+- the word v1 in an identifier, a string or a comment of product code outside `migration/`.
 
 Find each exception to a lint rule, with its reason and the change that removes it, in the lint
 config for a whole file, or in a disable comment above a single line.

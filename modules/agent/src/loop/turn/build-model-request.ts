@@ -183,7 +183,7 @@ function renderSummary(
     : frameRecord({ ...record, zone }, 'summary', `${SUMMARY_LEAD}\n\n${summary}`);
 }
 
-// A record's own text in v1's system element, stamped with when the record was written.
+// A record's own text in a system element, stamped with when the record was written.
 function frameRecord(
   record: Pick<ZonedRecord, 'eventID' | 'atMs' | 'zone'>,
   type: string,

@@ -282,7 +282,6 @@ test('it scrubs every kept value and client secret as soon as a restart is ready
   );
 });
 
-// v1: create-vault-guard, whose mark says "vault password". v2's names the kind the feature gave.
 test('it cuts the secret out of a text with a marker that names the entry', async () => {
   const ctx = await setupTest();
 

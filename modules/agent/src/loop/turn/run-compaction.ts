@@ -16,7 +16,7 @@ import { writeRequestVerdict } from './write-request-verdict.ts';
 
 // Sends the transcript with the summary instruction after it. A summary is text the model wrote,
 // so it copies nothing and a forget leaves it alone. A failed request or an answer that is no
-// summary leaves the transcript as it is. The turn's wakes stay out, as v1 left its clock out.
+// summary leaves the transcript as it is. The turn's wakes stay out.
 export async function runCompaction(run: StepRun, turnID: string): Promise<Moved> {
   const built = await readModelRequest({
     ...run,

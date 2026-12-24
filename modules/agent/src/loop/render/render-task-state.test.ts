@@ -41,7 +41,7 @@ function setupTest() {
   };
 }
 
-test("it renders each proposal and action in v1's words, and claims no approval for a forgotten one", () => {
+test('it renders each proposal and action in a line of its own, and claims no approval for a forgotten one', () => {
   const ctx = setupTest();
 
   const text = renderTaskState(

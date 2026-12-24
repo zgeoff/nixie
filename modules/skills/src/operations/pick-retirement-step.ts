@@ -4,7 +4,7 @@ export type RetirementStep =
   | { readonly kind: 'change'; readonly skill: ListedSkill }
   | { readonly kind: 'refused'; readonly reason: string };
 
-// v1's rule: the assistant retires only an active skill it wrote, and restores only one it retired
+// The assistant retires only an active skill it wrote, and restores only one it retired
 // while no skill of the owner's holds the name. The owner retires and restores the owner's own.
 export function pickRetirementStep(
   skills: readonly ListedSkill[],

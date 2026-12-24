@@ -12,7 +12,7 @@ export type SkillVersion =
   | { readonly kind: 'refused'; readonly problems: readonly string[] };
 
 // The body of one imported version of a skill, checked as skills_write checks one, with the content
-// hash that v1 gave the same files.
+// hash that the same files get anywhere.
 export function buildSkillVersion(
   name: string,
   files: Readonly<Record<string, string>>,

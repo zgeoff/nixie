@@ -152,7 +152,6 @@ export function buildProposeMandate(
   };
 }
 
-// v1's text, without what v2 has no tool or rule field for.
 function buildMandateDescription(maxHours: number): string {
   return (
     'Proposes a mandate, a set of allow rules that end on their own at a set time, such as ' +

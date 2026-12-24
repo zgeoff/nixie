@@ -10,7 +10,7 @@ export const REMINDER_EVENT_KINDS = [
 
 export const REMINDER_SUBJECT_TYPE = 'reminders.reminder';
 
-// The timers service keeps each key under the name of the feature that set it. The v1 importer
+// The timers service keeps each key under the name of the feature that set it. The import
 // writes the same key.
 export const REMINDER_TIMER_TOPIC = 'reminders';
 

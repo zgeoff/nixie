@@ -30,7 +30,7 @@ export async function resolveLimitedSummary(
 const OWNER_ELEMENT = 'owner';
 const REMINDER_ELEMENT = 'reminder';
 
-// v1's word for what woke a thread: only a reminder is a timer, and a schedule or a late result is an
+// The word for what woke a thread: only a reminder is a timer, and a schedule or a late result is an
 // outside event.
 async function readCause(
   parts: SurfaceParts,

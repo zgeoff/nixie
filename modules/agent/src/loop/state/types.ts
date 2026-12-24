@@ -90,7 +90,7 @@ export type LoopRecord = RecordBase &
         // When the thread received the message, which its stamp shows.
         readonly sentAtMs: number;
 
-        // The short ID the model reads for the message, and v1's type for a delivered one.
+        // The short ID the model reads for the message, and the type of a delivered one.
         readonly shortID?: string;
         readonly messageType?: string;
 

@@ -9,6 +9,11 @@ interface RuleContext {
   readonly filename: string;
   readonly physicalFilename: string;
   readonly options: readonly unknown[];
+
+  readonly sourceCode: {
+    readonly getAllComments: () => readonly { readonly value: string }[];
+  };
+
   readonly report: (report: RuleReport) => void;
 }
 

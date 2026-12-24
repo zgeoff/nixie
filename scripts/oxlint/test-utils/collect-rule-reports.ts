@@ -16,11 +16,13 @@ export function collectRuleReports(
   input: RuleInput,
 ): RuleReport[] {
   const reports: RuleReport[] = [];
+  const parsed = parser.parseSync(input.path, input.source);
 
   const visitor = rule.create({
     filename: input.path,
     physicalFilename: input.path,
     options: input.options === undefined ? [] : [input.options],
+    sourceCode: { getAllComments: () => parsed.comments },
     report: (report) => {
       reports.push({
         messageId: report.messageId,
@@ -29,14 +31,13 @@ export function collectRuleReports(
     },
   });
 
-  const program = parser.parseSync(input.path, input.source).program;
   const start = { line: 1, column: 0 };
 
   // oxlint gives each node a line and column, and this parser doesn't; a rule that reports on the
   // whole file reads the first statement's
-  Object.assign(program.body[0] ?? {}, { loc: { start, end: start } });
+  Object.assign(parsed.program.body[0] ?? {}, { loc: { start, end: start } });
 
-  new parser.Visitor(visitor).visit(program);
+  new parser.Visitor(visitor).visit(parsed.program);
 
   return reports;
 }

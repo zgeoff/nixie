@@ -117,7 +117,7 @@ function readMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-// v1 gave a guest this long to end a request after the abort, and to stop.
+// How long a guest has to end a request after the abort, and to stop.
 const ABORT_WAIT_MS = 5000;
 
 // The guest's own stop may never end, so the request waits for it at most ABORT_WAIT_MS. A guest
@@ -292,7 +292,7 @@ async function settleKillRead(read: Promise<MemoryKillRead>): Promise<MemoryKill
   }
 }
 
-// v1 gave each read of the kill count this long.
+// How long each read of the kill count may take.
 const MEMORY_READ_MS = 2000;
 
 async function waitForReadLimit(clock: Clock, signal: AbortSignal): Promise<MemoryKillRead> {

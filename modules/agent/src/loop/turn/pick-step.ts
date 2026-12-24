@@ -100,13 +100,13 @@ export interface StepFacts extends OpeningFacts {
   // Whether any context reader is wired, so the turn reads context for its messages before a request.
   readonly hasContext: boolean;
 
-  // The thread is there for good, as v1's conversation was. It is warned before compaction, and it
+  // The thread is there for good, as a conversation is. It is warned before compaction, and it
   // retries a passing failure with no limit. A thread that works for a run is told of no compaction,
-  // and each of its failed requests counts toward the limit, as a v1 task's did.
+  // and each of its failed requests counts toward the limit.
   readonly isLasting: boolean;
 
   // The newest message that waits behind the open turn, or null. On a lasting thread it cuts one
-  // retry's wait short, as a message to v1's conversation did, and never a second.
+  // retry's wait short, and never a second.
   readonly newMessageID: string | null;
 
   // How many requests a turn may send, or null for no limit.
@@ -304,7 +304,7 @@ function pickRefusalEnd(
 }
 
 // rebuild: the model refused the newest request for its size. final: that request was also the first
-// one, cuts aside, on a transcript that a refusal for size rebuilt, as v1 judged it. The turn's
+// one, cuts aside, on a transcript that a refusal for size rebuilt. The turn's
 // requests before its newest rebuild or summary went out on another transcript.
 function pickOverflow(turn: readonly LoopRecord[]): 'rebuild' | 'final' | null {
   const index = turn.findLastIndex(
@@ -387,7 +387,7 @@ function failTurn(turnID: string, reason: FailureReason): Step {
 const FINAL_FAILURES: ReadonlySet<FailureKind> = new Set(['invalid_request', 'not_allowed']);
 
 // Only the owner can fix these, so a thread that keeps retrying ends its turn at once and waits for
-// the next message, as v1's conversation did; any other thread retries them, as a v1 task did.
+// the next message. Any other thread retries them.
 const OWNER_FAILURES: ReadonlySet<FailureKind> = new Set([
   'billing',
   'quota',
@@ -529,7 +529,7 @@ function pickRequestStep(
 }
 
 // The requests at the end of the row that the model never answered because nothing reached it: a
-// restart cut them, or their sandbox failed. A transient failure breaks the row, as in v1.
+// restart cut them, or their sandbox failed. A transient failure breaks the row.
 function countTrailingCuts(ends: readonly LoopRecord[]): number {
   const lastOther = ends.findLastIndex(
     (record) =>
@@ -540,7 +540,7 @@ function countTrailingCuts(ends: readonly LoopRecord[]): number {
 }
 
 // A failed request counts from the model's last answer, and so does each cut after the first, which
-// is free: v1 counted a task step's errors so. A summary that failed counts for nothing.
+// is free. A summary that failed counts for nothing.
 function countTurnFailures(sinceAnswer: readonly LoopRecord[]): number {
   let errors = 0;
   let cuts = 0;
@@ -586,7 +586,7 @@ function pickRetryWait(
 }
 
 // A thread that keeps retrying backs off, doubling up to the longest wait; any other waits the same
-// each time, as v1's task steps did.
+// each time.
 function pickRetryDelayMs(ends: readonly LoopRecord[], facts: StepFacts): number {
   const settings = facts.settings;
 

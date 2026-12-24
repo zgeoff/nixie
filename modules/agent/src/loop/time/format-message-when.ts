@@ -13,8 +13,7 @@ export interface MessageWhen {
 
 const LATE_AFTER_MS = 2 * 60_000;
 
-// When the user's message was sent, with the time they typed it when it reached nixie long after, in
-// v1's words.
+// When the user's message was sent, with the time they typed it when it reached nixie long after.
 export function formatMessageWhen(
   message: MessageWhen,
   defaultZone: string,

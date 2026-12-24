@@ -16,7 +16,7 @@ export function renderLimitNotice(name: string, reached: ReachedLimit): string {
   return reached.failure === null ? notice : `${notice}\n\n${reached.failure}`;
 }
 
-// Names the meter and gives no dollar figure, as v1's runs listing did, so a figure the provider
+// Names the meter and gives no dollar figure, so a figure the provider
 // priced never reads as a bill.
 function renderLimitReason(reached: ReachedLimit): string {
   return match(reached.meter)

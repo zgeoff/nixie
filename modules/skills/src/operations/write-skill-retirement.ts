@@ -11,7 +11,7 @@ export interface SkillRetirementDeps {
   readonly layer: SkillLayer;
 }
 
-// Retires or restores a skill of the asker's own layer, by v1's rule.
+// Retires or restores a skill of the asker's own layer.
 export async function writeSkillRetirement(
   tx: WriteTx<SkillsScope>,
   deps: SkillRetirementDeps,

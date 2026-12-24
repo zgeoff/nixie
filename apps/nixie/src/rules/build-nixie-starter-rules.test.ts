@@ -655,8 +655,7 @@ test('it lets the assistant create a task, write a skill and retire a note in a 
   });
 });
 
-// One row for each operation v1's starter rules decided, from v1's read-starter-decision-point
-// tests, with the impact the v2 operation declares.
+// One row for each operation that a starter rule decides, with the impact the operation declares.
 test.each<RulingRow>([
   {
     operation: 'tasks.create',
@@ -826,7 +825,7 @@ test.each<RulingRow>([
     text: 'no rule allows reminders.forget',
     credits: [],
   },
-])("it rules $operation $kind under the starter rules, as v1's starter rules did", async (row) => {
+])('it rules $operation $kind under the starter rules', async (row) => {
   const ctx = await setupTest();
   const rules = await ctx.readRules();
   const tested = await ctx.testRuling(row);
@@ -856,7 +855,7 @@ test.each<RulingRow>([
 
 // Both rules match a read, and the ruling lists them in no fixed order.
 test.each(['notebook.read', 'memory.recall'])(
-  "it rules %s allow under both allow-reads and allow-undoable-changes, as v1's starter rules allowed it",
+  'it rules %s allow under both allow-reads and allow-undoable-changes',
   async (operation) => {
     const ctx = await setupTest();
     const rules = await ctx.readRules();

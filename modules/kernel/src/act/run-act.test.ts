@@ -176,7 +176,7 @@ test('it reports a send the service refused as failed, with the reason', async (
   });
 });
 
-test('it fails a send after five refusals that could clear, as v1 did, asks nobody, and tells the caller', async () => {
+test('it fails a send after five refusals that could clear, asks nobody, and tells the caller', async () => {
   const ctx = await setupTest();
 
   ctx.outside.answer = () => Promise.reject(new SendRefusedError('busy', { canClear: true }));

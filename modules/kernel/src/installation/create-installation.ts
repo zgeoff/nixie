@@ -28,7 +28,7 @@ export interface ImportInto<Role extends string = string> {
   readonly act: (role: Role, operation: string, input: unknown) => Promise<ActionResult>;
 
   // Runs work in one write transaction with the log, such as to write old events with their own
-  // times. Only the v1 import writes this way.
+  // times. Only an import writes this way.
   readonly write: <T>(work: (tx: WriteTransaction, log: EventLog) => Promise<T>) => Promise<T>;
 }
 
@@ -57,11 +57,11 @@ export interface Creation<
     actors: Readonly<Record<Role, Actor>>,
   ) => BuiltInstallation<Role, Features, Services>;
 
-  // Actors to keep with these IDs, such as v1's. Every other role gets a new ID.
+  // Actors to keep with these IDs, such as those of an imported log. Every other role gets a new ID.
   readonly importedActors?: readonly ImportedActor[];
 
   // What activation keeps beside the installation, read once in the activation commit after every
-  // import has run. Only the v1 import passes it.
+  // import has run. Only an import passes it.
   readonly summary?: () => ImportSummary | null;
 }
 
