@@ -19,11 +19,8 @@ export const notebookModule: WebModule = {
   watches: [
     { eventKindPrefix: 'notebook.', operations: NOTEBOOK_READS },
 
-    // a link reads as gone once what it points at is forgotten
-    {
-      eventKindPrefix: 'events.erased',
-      operations: ['notebook.read', 'notebook.list-broken-links'],
-    },
+    // a forget writes no notebook event, and what links to a forgotten record reads as gone
+    { eventKindPrefix: 'events.erased', operations: NOTEBOOK_READS },
   ],
   subjects: { types: [NOTE_SUBJECT_TYPE], name: nameNoteSubject },
   forgets: (subject) => ({ operation: 'notebook.forget', input: { noteID: subject.id } }),

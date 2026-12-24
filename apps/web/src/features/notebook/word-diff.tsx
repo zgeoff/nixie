@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildWordDiff } from './build-word-diff.ts';
 
@@ -20,13 +21,10 @@ interface DiffRunProps {
 }
 
 function DiffRun(props: DiffRunProps): ReactNode {
-  if (props.kind === 'added') {
-    return <ins className={css({ backgroundColor: 'surface' })}>{props.text}</ins>;
-  }
-
-  if (props.kind === 'removed') {
-    return <del className={css({ color: 'textMuted' })}>{props.text}</del>;
-  }
-
-  return props.text;
+  return match(props.kind)
+    .returnType<ReactNode>()
+    .with('added', () => <ins className={css({ backgroundColor: 'surface' })}>{props.text}</ins>)
+    .with('removed', () => <del className={css({ color: 'textMuted' })}>{props.text}</del>)
+    .with('same', () => props.text)
+    .exhaustive();
 }

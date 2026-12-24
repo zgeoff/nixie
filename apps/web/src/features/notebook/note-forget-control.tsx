@@ -36,7 +36,7 @@ export function NoteForgetControl(props: NoteForgetControlProps): ReactNode {
   return (
     <NoteForgetConfirmation
       asked={asked.note}
-      newestVersion={props.note?.versionCount ?? null}
+      newestVersion={props.note?.newestVersion ?? null}
       noteID={props.noteID}
       onClosed={() => {
         setAsked(null);

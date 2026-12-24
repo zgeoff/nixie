@@ -6,6 +6,7 @@ import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { formatLinkReason } from './format-link-reason.ts';
 import { formatRecordKind } from './format-record-kind.ts';
 
 export interface NotebookCheckPageProps {
@@ -75,9 +76,7 @@ export function NotebookCheckPage(props: NotebookCheckPageProps): ReactNode {
                 link.isPrivate ? 'Private' : null,
                 link.item === null ? null : `Item ${String(link.item)}`,
                 `links to ${formatRecordKind(link.to.type)} that is gone`,
-                link.isReasonHidden === true
-                  ? 'turn on “Show private” to read its reason'
-                  : link.reason,
+                formatLinkReason(link),
               ]
                 .filter((part) => part !== null)
                 .join(' · ')}

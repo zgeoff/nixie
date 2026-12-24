@@ -7,6 +7,7 @@ export function buildMockReadNote(overrides: Partial<ReadNote> = {}): ReadNote {
     noteID: 'note-1',
     shortID: 'nte1',
     version: 1,
+    newestVersion: 1,
     versionCount: 1,
     versionAtMs: 1_800_000_000_000,
     title: 'Spare key',

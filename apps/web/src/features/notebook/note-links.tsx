@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { NOTE_SUBJECT_TYPE } from './constants.ts';
+import { formatLinkReason } from './format-link-reason.ts';
 import { formatRecordKind } from './format-record-kind.ts';
 import type { NoteSearch, ReadNote } from './types.ts';
 
@@ -130,15 +131,7 @@ interface LinkReasonProps {
 }
 
 function LinkReason(props: LinkReasonProps): ReactNode {
-  if (props.link.isReasonDamaged === true) {
-    return <span className={pageStyles.muted}> — its reason can't be read</span>;
-  }
+  const words = formatLinkReason(props.link);
 
-  if (props.link.isReasonHidden === true) {
-    return <span className={pageStyles.muted}> — turn on “Show private” to read its reason</span>;
-  }
-
-  return props.link.reason === null ? null : (
-    <span className={pageStyles.muted}> — {props.link.reason}</span>
-  );
+  return words === null ? null : <span className={pageStyles.muted}> — {words}</span>;
 }

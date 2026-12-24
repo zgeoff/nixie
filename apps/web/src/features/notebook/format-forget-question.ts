@@ -2,7 +2,13 @@ import type { ReadNote } from './types.ts';
 
 type AskedNote = Pick<
   ReadNote,
-  'title' | 'version' | 'versionCount' | 'linkCount' | 'linkedFromCount' | 'isPrivate'
+  | 'title'
+  | 'version'
+  | 'newestVersion'
+  | 'versionCount'
+  | 'linkCount'
+  | 'linkedFromCount'
+  | 'isPrivate'
 >;
 
 // What a forget of the note takes. For a note whose title the page doesn't show, the question gives
@@ -17,7 +23,7 @@ export function formatForgetQuestion(note: AskedNote | null): string {
   const question = `Forget “${note.title}” for good? It goes with its ${versions} and its ${links}.`;
 
   const older =
-    note.version === note.versionCount
+    note.version === note.newestVersion
       ? ''
       : ` You are looking at version ${String(note.version)}, and every version goes.`;
 

@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { collectWatchedOperations } from '../../system/modules/collect-watched-operations.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
+import { NOTEBOOK_READS } from './constants.ts';
 import { notebookModule } from './notebook-module.tsx';
 import { buildMockReadNote } from './test-utils/build-mock-read-note.ts';
 
@@ -76,9 +77,8 @@ test('it forgets a note through the notebook, which tells the assistant', () => 
   });
 });
 
-test('it reads the links of a note again when a forget erases what they point at', () => {
+test('it reads the notebook again after a forget anywhere', () => {
   expect(collectWatchedOperations(notebookModule.watches ?? [], 'events.erased')).toStrictEqual([
-    'notebook.read',
-    'notebook.list-broken-links',
+    ...NOTEBOOK_READS,
   ]);
 });

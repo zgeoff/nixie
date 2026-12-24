@@ -11,8 +11,8 @@ test.each<[string, Partial<ReadNote>, string]>([
   ],
   [
     'an older version',
-    { version: 2, versionCount: 4, linkCount: 1 },
-    'Forget “Spare key” for good? It goes with its 4 versions and its 1 link. You are looking at version 2, and every version goes.',
+    { version: 4, newestVersion: 6, versionCount: 4, linkCount: 1 },
+    'Forget “Spare key” for good? It goes with its 4 versions and its 1 link. You are looking at version 4, and every version goes.',
   ],
   [
     'a private note that others link to',

@@ -46,6 +46,9 @@ export function NotePrivateText(props: NotePrivateTextProps): ReactNode {
   const open = useMutation({
     mutationFn: () => runForValue(press, { noteID: note.noteID, version: note.version }),
     onSuccess: onOpened,
+
+    // the text leaves the browser with the page
+    gcTime: 0,
   });
 
   if (props.opened === null) {

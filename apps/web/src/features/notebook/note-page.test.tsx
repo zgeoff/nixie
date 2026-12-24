@@ -13,6 +13,7 @@ function setupTest() {
     'notebook.versions': {
       kind: 'versions',
       noteID: 'note-1',
+      isPrivate: false,
       versions: [
         {
           version: 1,
@@ -235,7 +236,13 @@ test('it keeps the text and the history of a private note closed until you press
 
   stub.updateValue(
     'notebook.read',
-    buildMockReadNote({ isPrivate: true, version: 2, versionCount: 2, body: null }),
+    buildMockReadNote({
+      isPrivate: true,
+      version: 2,
+      newestVersion: 2,
+      versionCount: 2,
+      body: null,
+    }),
   );
 
   stub.updateValue('notebook.open-private', {
@@ -284,7 +291,7 @@ test('it asks what a forget takes, then forgets the version you were asked about
 
   stub.updateValue(
     'notebook.read',
-    buildMockReadNote({ versionCount: 3, version: 1, linkCount: 1 }),
+    buildMockReadNote({ newestVersion: 3, versionCount: 3, version: 1, linkCount: 1 }),
   );
 
   stub.updateValue('notebook.forget', { kind: 'forgotten', mayLeaveQuotes: true });
@@ -350,7 +357,10 @@ test('it asks you to read a note again when it changed after you pressed Forget'
     expect(forget).toBeEnabled();
   });
 
-  stub.updateValue('notebook.read', buildMockReadNote({ version: 2, versionCount: 2 }));
+  stub.updateValue(
+    'notebook.read',
+    buildMockReadNote({ version: 2, newestVersion: 2, versionCount: 2 }),
+  );
 
   await user.click(forget);
   await rendered.findByText(/The note changed since you pressed Forget/u);
@@ -397,7 +407,7 @@ test('it takes a note off the page once a later read finds it forgotten', async 
 test('it lets you forget a note that can not be read', async () => {
   const stub = setupTest();
 
-  stub.updateValue('notebook.read', { kind: 'damaged', noteID: 'note-1' });
+  stub.updateValue('notebook.read', { kind: 'damaged', noteID: 'note-1', isPrivate: false });
 
   const rendered = renderWithRouter(
     <NotePage noteID="note-1" onShowPrivate={() => {}} search={{}} />,

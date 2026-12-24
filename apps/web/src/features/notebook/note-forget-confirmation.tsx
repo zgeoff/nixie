@@ -32,7 +32,7 @@ export interface NoteForgetConfirmationProps {
 // Forgets the whole note, at the version you were asked about, so nothing written since goes unseen.
 export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): ReactNode {
   const asked = props.asked;
-  const press = usePress('notebook.forget', asked?.versionCount ?? null);
+  const press = usePress('notebook.forget', asked?.newestVersion ?? null);
   const isCatchingUp = useCatchingUp('notebook.read');
   const queryClient = useQueryClient();
   const plan = useForgetPlan({ type: NOTE_SUBJECT_TYPE, id: props.noteID }).data;
@@ -41,7 +41,7 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
     mutationFn: () =>
       runForValue(press, {
         noteID: props.noteID,
-        ...(asked === null ? {} : { version: asked.versionCount }),
+        ...(asked === null ? {} : { version: asked.newestVersion }),
       }),
     onSuccess: (result) => {
       props.onForgotten(result.mayLeaveQuotes === true);
@@ -59,7 +59,7 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
     },
   });
 
-  const hasChanged = asked !== null && asked.versionCount !== props.newestVersion;
+  const hasChanged = asked !== null && asked.newestVersion !== props.newestVersion;
 
   return (
     <div aria-label="Forget this note" className={pageStyles.confirmation} role="group">

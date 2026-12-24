@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { match } from 'ts-pattern';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
@@ -95,22 +96,29 @@ export function NotePage(props: NotePageProps): ReactNode {
       {read.isError && refusal === null ? (
         <p role="alert">The note did not load. {describeCallError(read.error)}</p>
       ) : null}
-      {found?.kind === 'private' ? (
-        <>
-          <h1 className={pageStyles.heading}>This note is private</h1>
-          <button className={pageStyles.button} onClick={props.onShowPrivate} type="button">
-            Show private
-          </button>
-        </>
-      ) : null}
-      {found?.kind === 'damaged' ? (
-        <>
-          <h1 className={pageStyles.heading}>This note can't be read</h1>
-          <p>Its record is damaged. You can still forget it.</p>
-        </>
-      ) : null}
-      {found?.kind === 'note' ? <NoteView forget={forget} note={found} search={search} /> : null}
-      {found?.kind === 'private' || found?.kind === 'damaged' ? forget : null}
+      {found === undefined
+        ? null
+        : match(found)
+            .with({ kind: 'private' }, () => (
+              <>
+                <h1 className={pageStyles.heading}>This note is private</h1>
+                <button className={pageStyles.button} onClick={props.onShowPrivate} type="button">
+                  Show private
+                </button>
+                {forget}
+              </>
+            ))
+            .with({ kind: 'damaged' }, () => (
+              <>
+                <h1 className={pageStyles.heading}>This note can't be read</h1>
+                <p>Its record is damaged. You can still forget it.</p>
+                {forget}
+              </>
+            ))
+            .with({ kind: 'note' }, (note) => (
+              <NoteView forget={forget} note={note} search={search} />
+            ))
+            .exhaustive()}
     </main>
   );
 }
@@ -140,7 +148,7 @@ function NoteView(props: NoteViewProps): ReactNode {
       <h1 className={pageStyles.heading}>{note.title}</h1>
       <p className={pageStyles.muted}>
         {[
-          `Version ${String(note.version)} of ${String(note.versionCount)}`,
+          `Version ${String(note.version)} of ${String(note.newestVersion)}`,
           note.isPrivate ? 'Private' : null,
           note.isRetired ? 'Retired' : null,
           note.shortID,
