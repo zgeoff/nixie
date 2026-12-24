@@ -105,8 +105,11 @@ export interface VaultOptions extends LockOptions {
   readonly browser: {
     readonly readView: WiredReadPort<[viewID: string], BrowserView | null>;
     readonly fill: (request: FillRequest, view: BrowserView) => Promise<FillReport>; // secrets checks it, the browser types
-    readonly readLanding: (view: BrowserView, signal: AbortSignal) => Promise<Landing>;
-    readonly savePage: (view: BrowserView, signal: AbortSignal) => Promise<Uint8Array>;
+    readonly readLanding: (
+      view: BrowserView,
+      asked: { paymentOrigins: readonly string[]; signal: AbortSignal }, // [] for a password
+    ) => Promise<Landing>;
+    readonly readPageCopy: (view: BrowserView, signal: AbortSignal) => Promise<Uint8Array>;
     readonly clearSite: WiredPort<[origins: readonly string[]], void>;
   };
 
@@ -132,7 +135,7 @@ const vault = createVault({
     fill: (request, view) =>
       secretsService.unsealing.fillPage(request, (fill) => computer.fillPage(fill, view)),
     readLanding: computer.readLanding,
-    savePage: computer.savePage,
+    readPageCopy: computer.readPageCopy,
     clearSite: computer.clearSite,
   },
   isWider: rules.isWider,
@@ -245,7 +248,7 @@ send: {
       ready.view,
     );
 
-    const landing = report.hasFilled ? await browser.readLanding(ready.view, context.signal) : null;
+    const landing = report.hasFilled ? await browser.readLanding(ready.view, { paymentOrigins: [], signal: context.signal }) : null;
 
     return toSignInResult(report, landing);
   },

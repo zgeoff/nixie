@@ -87,8 +87,11 @@ export interface WalletOptions {
   readonly checkout: {
     readonly readView: WiredReadPort<[viewID: string], BrowserView | null>;
     readonly fill: (request: FillRequest, view: BrowserView) => Promise<FillReport>;
-    readonly readLanding: (view: BrowserView, signal: AbortSignal) => Promise<Landing>;
-    readonly savePage: (view: BrowserView, signal: AbortSignal) => Promise<Uint8Array>;
+    readonly readLanding: (
+      view: BrowserView,
+      asked: { paymentOrigins: readonly string[]; signal: AbortSignal },
+    ) => Promise<Landing>;
+    readonly readPageCopy: (view: BrowserView, signal: AbortSignal) => Promise<Uint8Array>;
   };
 
   // The cards, which the vault keeps.
@@ -113,7 +116,7 @@ const wallet = createWallet({
     fill: (request, view) =>
       secretsService.unsealing.fillPage(request, (fill) => computer.fillPage(fill, view)),
     readLanding: computer.readLanding,
-    savePage: computer.savePage,
+    readPageCopy: computer.readPageCopy,
   },
   cards: { readCard: vault.readCard, listCards: vault.listCards, seal: vault.sealCard },
   rates: createFrankfurterRates(), // adapters/rates-frankfurter, from v1, asking for every currency at once
@@ -203,7 +206,10 @@ const pay = kit.operation({
       );
 
       const landing = report.hasFilled
-        ? await checkout.readLanding(ready.view, context.signal)
+        ? await checkout.readLanding(ready.view, {
+            paymentOrigins: ready.paymentOrigins, // the approved frames, which are no bank's check
+            signal: context.signal,
+          })
         : null;
 
       return toPaymentResult(report, landing);
