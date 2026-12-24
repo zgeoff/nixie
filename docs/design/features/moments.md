@@ -167,7 +167,7 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
   short ID. It sees the ID of each message sent to it, and never the ID of its own reply or of a
   tool use. The tool's description points it at `log_read` for a message and at `actions_list` for a
   tool use. A tool use's place comes from `readCalls({ threadID, limit: 1, actionID })`.
-- `itemID`, and each of `items` in a read, is a `field.subject`, because `linksTo` can name more
+- `itemID`, and each of `itemIDs` in a read, is a `field.subject`, because `linksTo` can name more
   than one type.
 - Memory's `damaged` refusal is here too, for a moment whose words no longer open. It can still be
   forgotten.
@@ -203,7 +203,7 @@ interface MomentPage {
   recordCount: number; // the messages and tool uses in the stretch, for the forget's preview
   note: { text: string; atMs: number } | null; // on the first page
   reflections: { reflectionID: string; model: string; text: string; atMs: number }[];
-  items: SubjectRef[]; // the linked memories
+  itemIDs: SubjectRef[]; // the linked memories
   entries: (Said | PassedOn | ToolUse)[];
   next: string | null;
 }
@@ -245,7 +245,7 @@ interface ToolUse {
 await tx.append({
   kind: 'moments.tool-use-kept',
   subject: tx.newSubject('moments.tool-use'),
-  clear: { momentID, seq, atMs, actionID, name, outcome }, // stays after a forget of the words
+  clear: { momentID, seq, position, atMs, actionID, name, outcome }, // stays after a forget of the words
   payload: { input, result },
   references: [
     { role: 'copies', target: moment },
@@ -342,7 +342,12 @@ first. These steps are left, in order:
 3. The two messages to the conversation, the status line and `placementMoment`.
 4. The web module, with the export.
 5. The importer, `migration/v1-moments`. It writes the copies of the tool uses too, because v1 only
-   points at them.
+   points at them. The conversation importer gives the messages new places in the log, one after the
+   other, with no room between them. So an imported tool use takes the place of a message, and its
+   `position` orders it there: below 0 before the message, above 0 after it. A tool use that v2 kept
+   has a place of its own, and position 0. A moment that v1 kept on a task's thread arrives with its
+   title, note, reflections and tool uses, and without the messages, because v2 keeps those only in
+   the imported history. The report names each such moment.
 6. The example task that reflects on up to 3 moments a day, from v1's
    `docs/guides/examples/moment-reflection/`, as a guide. It uses `moments.reflect`.
 
