@@ -1,4 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
+import { readCopyTakenAtMs } from '../state/read-copy-taken-at-ms.ts';
 import { readFirstFailedCheck } from '../state/read-first-failed-check.ts';
 import { readSet } from '../state/read-set.ts';
 import type { BackupsScope } from '../types.ts';
@@ -13,7 +14,7 @@ export interface NoticeOptions {
 // What is wrong with the backups now. The page, the assistant and the notifications all read it here,
 // so they never disagree.
 export async function readNotice(
-  tx: Pick<ReadTx<BackupsScope>, 'db' | 'nowMs'>,
+  tx: Pick<ReadTx<BackupsScope>, 'db' | 'nowMs' | 'readHolds' | 'readPastHolds'>,
   options: NoticeOptions,
 ): Promise<PickedNotice> {
   const lastPublished = await readSet(tx, { states: ['published'], order: 'newest' });
@@ -24,7 +25,12 @@ export async function readNotice(
     ...options,
     nowMs: tx.nowMs,
     lastPublished,
-    firstFailed: await readSet(tx, { states: ['failed'], order: 'oldest', above }),
+    firstFailed: await readSet(tx, {
+      states: ['failed'],
+      order: 'oldest',
+      above,
+      receivedAfterMs: await readCopyTakenAtMs(tx),
+    }),
     firstUnanswered: await readSet(tx, {
       states: ['staged', 'withdrawn'],
       order: 'oldest',

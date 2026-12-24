@@ -7,6 +7,7 @@ import type { ForgetInBackups } from '../reads/pick-forget-in-backups.ts';
 import { readNotice } from '../reads/read-notice.ts';
 import type { NoticeOptions } from '../reads/read-notice.ts';
 import { parseBackupEvent } from '../state/parse-backup-event.ts';
+import { readCopyTakenAtMs } from '../state/read-copy-taken-at-ms.ts';
 import { readIsRestored } from '../state/read-is-restored.ts';
 import { readLastCheck } from '../state/read-last-check.ts';
 import { readSet } from '../state/read-set.ts';
@@ -32,7 +33,8 @@ const onOutput = z.object({
   lastReceivedAtMs: field.time().nullable(),
   waiting: waitingOutput.nullable(),
 
-  // Why the newest set that the job answered for failed, or null when it was published.
+  // Why the newest set that the job answered for failed, or null when it was published, or when it
+  // failed before the copy that nixie was restored from.
   failure: z.string().nullable(),
   lastCheck: checkOutput.nullable(),
   forget: z.enum(['pending', 'failed', 'complete', 'unknown']),
@@ -75,7 +77,13 @@ export function buildReadBackups(
 
       const published = await readSet(tx, { states: ['published'], order: 'newest' });
       const waiting = await readSet(tx, { states: ['staged'], order: 'newest' });
-      const answered = await readSet(tx, { states: ['published', 'failed'], order: 'newest' });
+
+      const answered = await readSet(tx, {
+        states: ['published', 'failed'],
+        order: 'newest',
+        receivedAfterMs: await readCopyTakenAtMs(tx),
+      });
+
       const check = await readLastCheck(tx);
       const failure = await readFailure(tx, answered);
       const forget = await readForgetInBackups(tx, seen.readIsLookGood());

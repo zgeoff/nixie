@@ -334,6 +334,44 @@ test('it stages nothing after a restore until the resume, then what is due', asy
   expect(answer).toMatchObject({ kind: 'refused', refusal: { code: 'restore-waits' } });
 });
 
+test('it sets aside a failure from before the copy it was restored from, and tells of the next one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.fail(1, 'no room');
+
+  await ctx.round();
+
+  const failed = await ctx.read();
+
+  await ctx.writeRestored('older-copy');
+
+  const restored = await ctx.read();
+
+  await ctx.resume();
+  await ctx.round();
+
+  const resumed = await ctx.read();
+
+  ctx.advanceHours(1);
+
+  await ctx.round();
+
+  ctx.fail(2, 'still no room');
+
+  await ctx.round();
+
+  const failedAgain = await ctx.read();
+
+  expect([failed, restored, resumed, failedAgain]).toMatchObject([
+    { failure: 'no room', notice: { cause: 'failed' } },
+    { failure: null, notice: null },
+    { failure: null, notice: null },
+    { failure: 'still no room', notice: { cause: 'failed' } },
+  ]);
+});
+
 test('it stages a scheduled set while a pause of yours holds', async () => {
   const ctx = await setupTest({ workers: 'running' });
 

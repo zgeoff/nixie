@@ -59,18 +59,19 @@ function BackupsState(props: BackupsStateProps): ReactNode {
   return (
     <>
       <section aria-label="Last backup" className={pageStyles.stack}>
-        <p>
-          {backups.lastReceivedAtMs === null ? (
-            'Storage has received no backup yet.'
-          ) : (
-            <>
-              Storage last received a backup on <ShownTime atMs={backups.lastReceivedAtMs} />.
-            </>
-          )}
-        </p>
         {backups.waitsForResume ? (
           <p>Nothing is backed up until you resume nixie after the restore.</p>
-        ) : null}
+        ) : (
+          <p>
+            {backups.lastReceivedAtMs === null ? (
+              'Storage has received no backup yet.'
+            ) : (
+              <>
+                Storage last received a backup on <ShownTime atMs={backups.lastReceivedAtMs} />.
+              </>
+            )}
+          </p>
+        )}
         {backups.waiting === null ? null : (
           <p>
             Copy {backups.waiting.set} has waited for the backup job since{' '}

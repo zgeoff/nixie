@@ -85,13 +85,20 @@ test.each([
   expect(alert).toHaveTextContent(text);
 });
 
+test('it says that nothing is backed up while a restore waits, and not what storage received', async () => {
+  const ctx = setupTest(buildMockBackups({ lastReceivedAtMs: null, waitsForResume: true }));
+
+  const lines = await ctx.readText('Last backup');
+
+  expect(lines).toStrictEqual(['Nothing is backed up until you resume nixie after the restore.']);
+});
+
 test('it says when storage last received a backup, what waits, and why the newest failed', async () => {
   const ctx = setupTest(
     buildMockBackups({
       lastReceivedAtMs: null,
       waiting: { set: 42, stagedAtMs: 1_800_000_000_000 },
       failure: 'no room',
-      waitsForResume: true,
     }),
   );
 
@@ -99,7 +106,6 @@ test('it says when storage last received a backup, what waits, and why the newes
 
   expect(lines).toStrictEqual([
     'Storage has received no backup yet.',
-    'Nothing is backed up until you resume nixie after the restore.',
     expect.stringMatching(/^Copy 42 has waited for the backup job since .+\.$/u),
     'The newest backup failed: no room',
   ]);
