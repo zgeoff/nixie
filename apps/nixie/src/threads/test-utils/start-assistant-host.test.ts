@@ -905,6 +905,39 @@ test('it wakes the conversation for a time before the end of its wait that comes
   });
 });
 
+test.each([
+  ['a daily repeat with no time', { frequency: 'daily' }, 'add repeat.at, such as 09:00.'],
+  [
+    'a weekly repeat with no day',
+    { frequency: 'weekly', at: ['19:00'] },
+    'add repeat.starts, such as 2026-11-23.',
+  ],
+])('it tells the model how to put right %s', async (_title, repeat, words) => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'threads_wait',
+          input: { when: { on: 'time.repeats', match: { schedule: { repeat } } } },
+        },
+      ],
+    },
+    { text: 'I need one more thing.' },
+  );
+
+  await ctx.post({ text: 'Look at the oven at seven.' });
+
+  const result = ctx.requests.at(-1)?.messages.at(-1);
+
+  expect(result).toMatchObject({
+    role: 'result',
+    isError: true,
+    text: expect.stringContaining(words),
+  });
+});
+
 test('it gives a thread none of the three tools while the table has no row of them for it', async () => {
   const ctx = await setupTest();
 

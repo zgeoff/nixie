@@ -62,6 +62,13 @@ async function setupTest(
       return Object.keys(schema.parse(tool?.inputSchema).properties);
     },
 
+    // What the newest request for the task of this name says.
+    readInputOf: (name: string) => {
+      const request = testHost.scripted.requests.findLast((one) => one.system.includes(name));
+
+      return JSON.stringify(request?.messages);
+    },
+
     // Picks a reply of the script for the task of this name, or for every other thread.
     isFor: (name: string) => (request: ModelRequest) => request.system.includes(name),
     isNotFor: (name: string) => (request: ModelRequest) => !request.system.includes(name),
@@ -385,11 +392,11 @@ test('it shows the model no zone to fill in for a message to a task, and keeps y
 
   expect({
     fields,
-    isHeard: ctx.readRequests().some((lines) => lines.join('\n').includes('Start by the wall.')),
+    input: ctx.readInputOf('Look at the beds'),
     now,
   }).toStrictEqual({
     fields: ['to', 'text', 'wake'],
-    isHeard: true,
+    input: expect.stringContaining('Start by the wall.'),
     now: ['2027-06-01T09:00:00+09:00', 'Asia/Tokyo', 'message'],
   });
 });

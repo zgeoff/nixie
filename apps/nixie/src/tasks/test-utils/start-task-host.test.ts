@@ -308,7 +308,9 @@ test('it starts a one-off at each later time of its repeat, though a run of it s
           input: {
             when: {
               on: 'time.repeats',
-              match: { schedule: { repeat: { frequency: 'weekly', on: ['mon'], at: ['07:00'] } } },
+              match: {
+                schedule: { repeat: { frequency: 'weekly', byDay: ['mon'], at: ['07:00'] } },
+              },
             },
           },
         },
@@ -327,21 +329,31 @@ test('it starts a one-off at each later time of its repeat, though a run of it s
 
   await ctx.pass(3_600_000);
 
-  const first = await ctx.readTask(taskID);
+  // The run read that its wait was set before it reported.
+  const [, second] = ctx.requests.filter(isSow);
+  const set = second?.messages.at(-1);
 
   await ctx.pass(86_400_000);
-
-  const second = await ctx.readTask(taskID);
-
   await ctx.pass(86_400_000);
 
-  const third = await ctx.readTask(taskID);
-
-  expect([first, second, third].map((task) => [task.state, task.report])).toStrictEqual([
-    ['waiting', 'Sown one row.'],
-    ['waiting', 'Sown two rows.'],
-    ['waiting', 'Sown three rows.'],
-  ]);
+  expect({
+    set,
+    requests: ctx.countTaskRequests('Sow'),
+    inputs: ctx.readTaskInputs('Sow'),
+    task: await ctx.readTask(taskID),
+  }).toStrictEqual({
+    set: expect.objectContaining({
+      role: 'result',
+      isError: false,
+      text: expect.stringContaining('"isNew":true'),
+    }),
+    requests: 4,
+    inputs: [
+      expect.stringContaining('Sow peas.'),
+      expect.stringContaining('2027-03-04T19:00:00+00:00'),
+    ],
+    task: expect.objectContaining({ state: 'waiting', report: 'Sown three rows.' }),
+  });
 });
 
 test('it keeps the time that comes while a run of a one-off waits for your answer, and gives it a clean thread after', async () => {
