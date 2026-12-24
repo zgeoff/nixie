@@ -11,7 +11,7 @@ picture. The Images page shows the pictures that the assistant pinned, or all of
 ```ts
 // What the assistant calls.
 await act('images.draw', { prompt: 'A heron in a pond at dawn, watercolour' });
-// → { imageID: 'img_4d2s', fromImageID: null, profile: 'openai', model: 'gpt-image-1',
+// → { imageID: 'img_4d2s', fromImageID: null, profile: 'openai', model: 'gpt-image-2.6-flare',
 //     size: '1024x1024', fileID: 'fle_3k9a' } and the model sees the picture
 
 await act('images.draw', { prompt: 'Make the sky stormy', fromImageID: 'img_4d2s' });
@@ -165,8 +165,8 @@ const images = createImages({
   defaults: {
     defaultProfile: 'openai',
     profiles: {
-      openai: { provider: 'openai', model: 'gpt-image-1', dollars: OPENAI_PRICES },
-      google: { provider: 'gemini', model: 'gemini-2.5-flash-image', dollars: GEMINI_PRICES },
+      openai: { provider: 'openai', model: 'gpt-image-2.6-flare', dollars: OPENAI_PRICES },
+      google: { provider: 'gemini', model: 'gemini-nano-banana-3', dollars: GEMINI_PRICES },
     },
   },
   isOwner,
@@ -289,6 +289,9 @@ const draw = kit.operation({
   with the nearest ratio, and the source is centred on transparent pixels.
 - **What the provider returns** is stored as a PNG in its own size. One that doesn't decode, or that
   passes 8 MiB, fails, and its charge stands.
+- **The price is fixed before the draw.** A provider's `auto` quality has no fixed price, so each
+  adapter asks for one quality: `high` from OpenAI, and the 1K size from Gemini. The defaults round
+  the provider's price up, because a prompt and a picture that goes with it cost a little too.
 - **No result shows a price.**
 
 ### The charge
