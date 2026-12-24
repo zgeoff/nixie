@@ -69,6 +69,14 @@ export interface AssistantTestHostOptions {
   // that needs no file. Left out, the host opens the store as a real start does.
   readonly isStoreInMemory?: true;
 
+  // The data file of a host that stopped, to carry on from in memory. Left out, a store in memory
+  // starts on a fresh install.
+  readonly storeBytes?: Uint8Array;
+
+  // Takes each cleanup, to run in order, from a host that starts outside a test. Left out, the end
+  // of the test runs them.
+  readonly addCleanup?: (cleanup: () => void | Promise<void>) => void;
+
   // The IANA zone the host reads local times in, until a message carries one. Left out, it is UTC.
   readonly homeZone?: string;
 }
@@ -82,14 +90,15 @@ export async function startAssistantTestHost(
 ): Promise<AssistantTestHost> {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-assistant-'));
   const held: { nixie: NixieHost | null } = { nixie: null };
+  const addCleanup = options.addCleanup ?? onTestFinished;
 
   // Cleanups run in the order they were registered, and the host needs its store and its folder to
   // stop.
-  onTestFinished(async () => {
+  addCleanup(async () => {
     await held.nixie?.stop({ graceMs: 0 });
   });
 
-  onTestFinished(() => {
+  addCleanup(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -153,7 +162,7 @@ export async function startAssistantTestHost(
 
   const started =
     files === null
-      ? await startInMemory(planOptions, hostDeps)
+      ? await startInMemory(planOptions, hostDeps, options.storeBytes)
       : await startNixieHost({ ...files, ...planOptions }, hostDeps);
 
   invariant(started.kind === 'started', `start refused: ${JSON.stringify(started)}`);
@@ -179,9 +188,13 @@ export async function startAssistantTestHost(
   };
 }
 
-async function startInMemory(options: NixiePlanOptions, deps: NixieHostDeps): Promise<OpenedHost> {
+async function startInMemory(
+  options: NixiePlanOptions,
+  deps: NixieHostDeps,
+  storeBytes: Uint8Array | undefined,
+): Promise<OpenedHost> {
   const installed = await readInstalledStore();
-  const store = await createTestStore([], { bytes: installed.data });
+  const store = await createTestStore([], { bytes: storeBytes ?? installed.data });
 
   return openNixieHost(
     store,
