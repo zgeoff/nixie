@@ -30,11 +30,11 @@ bun verify browser goto /tasks
 bun verify browser snapshot --until-text 'Harbour log'
 ```
 
-The task runs at each full hour. Move the clock to just after the next one with
-`bun verify action advance-clock --minutes <minutes>`: count the minutes from nixie's clock to the
-next time on the tasks page, and add 1. nixie's clock shows the real time plus the minutes you moved
-it since `up`. Then read that the task ran, its report came into the conversation, and the tasks
-page shows a later time:
+The task is due at each full hour. Move the clock to just after the next one: count the whole
+minutes from nixie's clock to the next time on the tasks page, add 1, and pass the sum to
+`bun verify action advance-clock --minutes <minutes>`. nixie's clock shows the real time plus the
+minutes you moved it since `up`. Then read that the task ran, its report came into the conversation,
+and the tasks page shows a later time:
 
 ```wringer
 bun verify browser goto /
@@ -48,7 +48,7 @@ bun verify browser snapshot --until-text 'Harbour log'
 For the other triggers, change `when` in the JSON of `--task`:
 
 - For one time, use `{"on":"time.at","match":{"at":"<time>"}}`, with an ISO 8601 time ahead of
-  nixie's clock.
+  nixie's clock, and move the clock to just after that time.
 - For a quiet conversation, use
   `{"on":"conversation.quiet","match":{"from":"00:00","to":"23:59","quietMinutes":30}}`, and move
   the clock 45 minutes.
@@ -57,9 +57,9 @@ For the other triggers, change `when` in the JSON of `--task`:
 
 - nixie reads the times of a trigger in UTC on the test build, and the page shows them in the
   browser's own zone.
-- A longer jump can pass the time: nixie skips a time that comes more than half the schedule's
-  interval late, such as 30 minutes for an hourly task, and the task doesn't run. For a second task
-  run, queue more replies and move the clock 60 minutes more.
+- Move the clock no further than just after the next full hour, because a longer jump can pass the
+  time: nixie skips an hourly time that comes more than 30 minutes late. For a second task run, wait
+  for the reply to the first report, queue more replies, and move the clock past the next full hour.
 - A message you send resets the quiet time.
 - The task's reply waits in the queue until the trigger fires. Queue no plain reply ahead of the
   task's, because the task takes the first reply that fits its turn.
