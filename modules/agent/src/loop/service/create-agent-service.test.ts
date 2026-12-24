@@ -870,6 +870,31 @@ test.each([
   },
 );
 
+test('it tells a turn once of the restore that cut it, while nixie is still held', async () => {
+  const ctx = await setupTest({ runsWhileHeld: 'user' });
+
+  const cut = ctx.scriptHeld({ text: 'Lost.' });
+
+  ctx.script({ text: 'The north bed is dug.' }, { text: 'Yes.' });
+
+  await ctx.say('Is the north bed dug?');
+
+  await cut.entered;
+
+  await ctx.writeRestored();
+  await ctx.crashNow();
+  await ctx.settle();
+  await ctx.say('Are you sure?');
+  await ctx.settle();
+
+  const counts = ctx.requests.map(
+    (request) =>
+      JSON.stringify(request.messages).split('nixie was restored from a backup').length - 1,
+  );
+
+  expect(counts).toStrictEqual([0, 1, 1]);
+});
+
 test('it orders what the model asks for after a restore', async () => {
   const ctx = await setupTest({ runsWhileHeld: 'user', hasOrdering: true });
 
