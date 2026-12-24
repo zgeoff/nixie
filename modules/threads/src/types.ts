@@ -24,6 +24,10 @@ export interface MessageWords<V = unknown> {
   // fenced. Left out, the model reads the value itself.
   readonly formatWords?: (shown: Shown<V>) => string;
 
+  // The sentence on the user's own page, which calls them you. Left out, the page shows what
+  // formatWords gives.
+  readonly formatUserWords?: (shown: Shown<V>) => string;
+
   // The kind of element that holds it, such as reminder, or owner for words that stand for the
   // user's, such as a task's brief. Left out, it is message.
   readonly pickShownAs?: (value: V) => string;

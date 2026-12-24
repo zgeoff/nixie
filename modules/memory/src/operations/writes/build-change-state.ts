@@ -12,6 +12,7 @@ import type { StateChange } from '../../items/pick-state-refusal.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
 import { readPinnedCoreRefusal } from '../../items/read-pinned-core-refusal.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
+import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
 import type { MemoryParts } from '../types.ts';
 import { memoryRefusal, writtenOutput } from '../written-output.ts';
 import { buildChangeOptions, buildWritten, pickWriteOutcome } from './pick-write-outcome.ts';
@@ -51,6 +52,7 @@ export function buildChangeState(
     input: itemVersionInput,
     output: writtenOutput,
     refusal: memoryRefusal,
+    describeRefusal: describeMemoryRefusal,
     check: async (input, tx) => {
       const found = await readChangeable(tx, parts, change, input);
 

@@ -75,10 +75,11 @@ export function buildListTasks(
         input.include === 'all' ? query : query.where('state', '=', 'open')
       ).execute();
 
+      const ownerName = parts.options.isOwner(tx.action.actor) ? null : parts.options.ownerName;
       const views = [];
 
       for (const row of rows) {
-        const view = await readTaskView(tx, parts, row);
+        const view = await readTaskView(tx, parts, row, ownerName);
 
         views.push(view);
       }
@@ -92,6 +93,7 @@ async function readTaskView(
   tx: ReadTx<TasksScope>,
   parts: TaskParts,
   task: TaskItemRow,
+  ownerName: string | null,
 ): Promise<z.infer<typeof taskView>> {
   const taskID = task.task_id;
   const replyID = task.reply_event_id;
@@ -140,7 +142,7 @@ async function readTaskView(
       // An ended task takes no message and no new time, so a missed start is no problem of it.
       waitBreak: task.state !== 'open' && task.wait_break === 'held' ? null : task.wait_break,
       gone,
-      ownerName: parts.options.ownerName,
+      ownerName,
     }),
     createdAtMs: task.created_at_ms,
     endedAtMs: task.ended_at_ms,

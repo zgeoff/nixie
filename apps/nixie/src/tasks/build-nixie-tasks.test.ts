@@ -559,6 +559,46 @@ test('it says that a task paused at its turn limit and that its message is too l
   });
 });
 
+test('it says you on your own pages for what lets a held task go on, and your name to the assistant', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [{ name: 'time_now', input: {} }],
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    {
+      toolUses: [{ name: 'tasks_list', input: {} }],
+      when: (request) => !request.system.includes('Compare kettles'),
+    },
+    { text: 'It paused.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.startLimited({ turns: 1 });
+
+  await waitFor(() => {
+    expect(ctx.readConversationResults()).toHaveLength(1);
+  });
+
+  const task = await ctx.readTask('Compare kettles');
+
+  expect({
+    page: task?.problem,
+    conversation: await ctx.readConversationTexts(),
+    listed: ctx.readConversationResults(),
+    heard: ctx.readHeardTexts()[0],
+  }).toStrictEqual({
+    page: 'It used all the turns of its limit. It goes on only when you raise the limit. If the limit is at the maximum for all tasks, you must raise the maximum first.',
+    conversation: expect.arrayContaining([
+      'The task "Compare kettles" paused: the run used 1 turns of its limit of 1. It keeps its work, and goes on only when you raise its limits. A limit at the maximum for all tasks needs that maximum raised first.',
+    ]),
+    listed: [
+      expect.stringContaining(
+        'It goes on only when your human raises the limit. If the limit is at the maximum for all tasks, your human must raise the maximum first.',
+      ),
+    ],
+    heard: expect.stringContaining('goes on only when your human raises its limits.'),
+  });
+});
+
 test("it sends a task's requests to the conversation's profile while you have chosen no task model", async () => {
   const ctx = await setupTest([
     {

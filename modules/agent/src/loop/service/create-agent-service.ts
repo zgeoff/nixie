@@ -172,12 +172,16 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           }),
         );
 
-      // Nothing asks for these words again, so they get the one try that a user's own page gets.
-      const wordOnce = async (wired: WiredRead, message: Message, threadID: string) => {
+      // Nothing asks for these words again, so they get one try.
+      const wordOnce = async (
+        wired: WiredRead,
+        message: Message,
+        to: Pick<MessageReader, 'threadID' | 'isForUser'>,
+      ) => {
         const worded = await surface.wordMessage(wired, message, {
-          threadID,
+          ...to,
           findOperation: context.findOperation,
-          isForUser: true,
+          triesOnce: true,
         });
 
         return worded.text;
@@ -198,8 +202,9 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
               return pickTurnsReport(records);
             }),
           ),
-        wordForUser: wordOnce,
-        wordMessage: (wired, recent, threadID) => wordOnce(wired, toMessage(recent), threadID),
+        wordForUser: (wired, message, threadID) =>
+          wordOnce(wired, message, { threadID, isForUser: true }),
+        wordMessage: (wired, recent, threadID) => wordOnce(wired, toMessage(recent), { threadID }),
       };
 
       const runTurns = async <S extends Scope>(step: Step<S>, running: RunningThreads<S>) => {

@@ -105,6 +105,7 @@ test('it asks nobody to remember an item whose end time has passed', async () =>
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { code: 'UNTIL_PASSED', message: expect.any(String) },
+    sentence: 'The end time has passed.',
   });
 });
 

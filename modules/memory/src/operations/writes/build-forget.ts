@@ -7,6 +7,7 @@ import type { ItemVersionInput } from '../../inputs/item-version-input.ts';
 import { pickItemRefusal } from '../../items/pick-item-refusal.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
 import type { MemoryScope } from '../../types.ts';
+import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
 import type { MemoryParts } from '../types.ts';
 import { memoryRefusal } from '../written-output.ts';
 
@@ -41,6 +42,7 @@ export function buildForget(
     input: itemVersionInput,
     output: forgottenOutput,
     refusal: memoryRefusal,
+    describeRefusal: describeMemoryRefusal,
     impact: () => FORGETS_MEMORY,
     describe: () => ({ sentence: 'Forget a memory item, for good', fields: [] }),
     sources: () => [],

@@ -12,6 +12,7 @@ import { readMemoryItem } from '../../items/read-memory-item.ts';
 import type { FoundItem } from '../../items/read-memory-items.ts';
 import { readPinnedCoreRefusal } from '../../items/read-pinned-core-refusal.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
+import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
 import type { MemoryParts } from '../types.ts';
 import {
   buildChangeOptions,
@@ -35,6 +36,7 @@ export function buildUndo(
     input: undoInput,
     output: writtenOutput,
     refusal: memoryRefusal,
+    describeRefusal: describeMemoryRefusal,
     impact: () => CHANGES_MEMORY,
     describe: () => ({ sentence: 'Undo a change to memory', fields: [] }),
     sources: (output) => [{ type: MEMORY_ITEM_TYPE, id: output.itemID }],

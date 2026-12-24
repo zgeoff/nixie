@@ -1217,7 +1217,7 @@ test('it names a sender as its distribution does, and words a ruling and a file 
   });
 });
 
-test("it words a message for the user's own page at once when a read fails, and still holds it for the thread", async () => {
+test('it says at once that a read failed to a reader who asks once, and still holds the message for the thread', async () => {
   const ctx = await setupTest();
 
   const surfaceHost = createSurfaceHost({
@@ -1252,7 +1252,7 @@ test("it words a message for the user's own page at once when a read fails, and 
   const reader = { threadID: 'south', findOperation: () => null };
 
   const shown = await surfaceHost.read((wired) =>
-    surface.wordMessage(wired, message, { ...reader, isForUser: true }),
+    surface.wordMessage(wired, message, { ...reader, triesOnce: true }),
   );
 
   const held = surfaceHost.read((wired) => surface.wordMessage(wired, message, reader));
@@ -1260,6 +1260,44 @@ test("it words a message for the user's own page at once when a read fails, and 
   await expect(held).rejects.toThrow('the shed is locked');
 
   expect(shown.text).toBe('nixie could not show this message.');
+});
+
+test('it words a message for the page of the user with the words its type has for them', async () => {
+  const ctx = await setupTest();
+
+  const surface = createToolSurface(ctx.surfaceHost, {
+    startsLoaded: 'all',
+    threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+    ownerName: 'your human',
+    log: () => {},
+  });
+
+  const dry = threads.messages.type({
+    value: z.object({ bed: z.string(), ownerName: z.string() }),
+    formatWords: (shown) => `The ${shown.bed} bed waits until ${shown.ownerName} waters it.`,
+    formatUserWords: (shown) => `The ${shown.bed} bed waits until you water it.`,
+  });
+
+  const message = buildMessage({
+    declaredBy: dry,
+    value: { bed: 'north', ownerName: 'your human' },
+  });
+
+  const reader = { threadID: 'south', findOperation: () => null };
+
+  const [model, once, user] = await ctx.surfaceHost.read((wired) =>
+    Promise.all([
+      surface.wordMessage(wired, message, reader),
+      surface.wordMessage(wired, message, { ...reader, triesOnce: true }),
+      surface.wordMessage(wired, message, { ...reader, isForUser: true }),
+    ]),
+  );
+
+  expect([model.text, once.text, user.text]).toStrictEqual([
+    'The north bed waits until your human waters it.',
+    'The north bed waits until your human waters it.',
+    'The north bed waits until you water it.',
+  ]);
 });
 
 test('it puts each text a model wrote in a block that the text cannot close, and in none on the page of the user', async () => {

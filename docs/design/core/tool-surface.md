@@ -348,7 +348,7 @@ already began with input that reads differently, it answers what became of the f
 - The package words a late result, a message and a trigger's news, as `wordMessage`. The agent
   service gives the same words to threads.
 - `wordMessage` works inside the caller's transaction, so your own view and the model read the same
-  words.
+  facts. A message type can word them for your own view in `formatUserWords`.
 - Words that a model wrote, such as a reminder's note, are in a `field.modelText()` of the message's
   value. The package puts each in a `model-text` block with a random ID, so no note can end its
   block and pass for nixie's own words. They never count as yours. Your own view leaves the block

@@ -212,6 +212,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       ],
       renderSystem: (_wired, task) => Promise.resolve(`You are the task "${task.name}".`),
       ownerName: 'your human',
+      isOwner: (actor) => actor.id === USER.id,
       findPrice: () => Promise.resolve(prices.dollarsEach),
       hasPrices: () => Promise.resolve(prices.dollarsEach !== null),
       wakeLimit,

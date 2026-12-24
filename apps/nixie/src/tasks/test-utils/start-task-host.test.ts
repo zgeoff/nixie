@@ -621,7 +621,7 @@ test('it starts no call or request past the limit of turns, and goes on once you
     held: expect.objectContaining({
       state: 'limited',
       problem:
-        'It used all the turns of its limit. It goes on only when your human raises the limit. If the limit is at the maximum for all tasks, your human must raise the maximum first.',
+        'It used all the turns of its limit. It goes on only when you raise the limit. If the limit is at the maximum for all tasks, you must raise the maximum first.',
     }),
     heard: expect.stringContaining(
       'The task "Sow" paused: the run used 1 turns of its limit of 1. It keeps its work, and goes on only when your human raises its limits. A limit at the maximum for all tasks needs that maximum raised first.',
@@ -785,7 +785,7 @@ test('it holds a run with a dollar limit at an answer that has no price, says so
     held: expect.objectContaining({
       state: 'limited',
       problem:
-        "It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or it ended without saying what it used. It goes on once your human raises the limit. If the model has no price, your human must also choose one with a known price. If the limit is at the maximum for all tasks, your human must raise the maximum first.",
+        "It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or it ended without saying what it used. It goes on once you raise the limit. If the model has no price, you must also choose one with a known price. If the limit is at the maximum for all tasks, you must raise the maximum first.",
     }),
     heard: expect.stringContaining(
       'The task "Sow" paused: it has a dollar limit, and nixie couldn\'t count what its last request cost: its model has no price, or it ended without saying what it used. It keeps its work, and goes on once your human raises its limits. If the model has no price, your human must also choose one with a known price. A limit at the maximum for all tasks needs that maximum raised first.',
@@ -951,7 +951,7 @@ test('it holds a run at its dollar limit', async () => {
     task: expect.objectContaining({
       state: 'limited',
       problem:
-        'It reached its dollar limit. It goes on only when your human raises the limit. If the limit is at the maximum for all tasks, your human must raise the maximum first.',
+        'It reached its dollar limit. It goes on only when you raise the limit. If the limit is at the maximum for all tasks, you must raise the maximum first.',
     }),
   });
 });
@@ -984,7 +984,7 @@ test('it holds a run with a dollar limit whose model has no price, says so, and 
     held: expect.objectContaining({
       state: 'limited',
       problem:
-        "It has a dollar limit, and nixie doesn't know what its model costs. It goes on once your human chooses a model with a known price.",
+        "It has a dollar limit, and nixie doesn't know what its model costs. It goes on once you choose a model with a known price.",
     }),
     heard: expect.stringContaining(
       'The task "Sow" is held: it has a dollar limit, and nixie doesn\'t know what its model costs. It goes on once your human chooses a model with a known price.\n',

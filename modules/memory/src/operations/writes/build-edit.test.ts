@@ -94,6 +94,7 @@ test('it refuses an edit that changes nothing', async () => {
       code: 'UNCHANGED',
       message: `item ${written.shortID} says that already, so nothing changed`,
     },
+    sentence: 'The item is that way already.',
   });
 });
 
@@ -169,6 +170,7 @@ test('it asks nobody about an edit from a version that is no longer current', as
       code: 'STALE_VERSION',
       message: `item ${written.shortID} is at version 1, not 4; recall it and try again`,
     },
+    sentence: 'The item changed since it was read.',
   });
 });
 
@@ -382,6 +384,7 @@ test('it refuses an edit that cites only sources the item already keeps', async 
       code: 'UNCHANGED',
       message: `item ${written.shortID} says that already, so nothing changed`,
     },
+    sentence: 'The item is that way already.',
   });
 });
 
