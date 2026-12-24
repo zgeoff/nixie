@@ -1,4 +1,4 @@
-import { gridPayload, idlePayload, shownPayload } from '../events/constants.ts';
+import { gridPayload, idlePayload, pictureKeptPayload, shownPayload } from '../events/constants.ts';
 import type { Block, GridPayload, GridRegion } from '../events/constants.ts';
 import type { ScreensRead } from '../types.ts';
 import { pickRegionContent } from './pick-region-content.ts';
@@ -42,8 +42,10 @@ export async function readShownScreen(
   nowMs: number,
 ): Promise<ShownScreen> {
   const hasShowEnded = row.show_ends_at_ms !== null && row.show_ends_at_ms <= nowMs;
-  const show = hasShowEnded ? null : await readWords(tx, shownPayload, row.show_event_id);
+  const shown = hasShowEnded ? null : await readWords(tx, shownPayload, row.show_event_id);
+  const shownBlocks = shown === null ? [] : [shown.block];
 
+  const [show = null] = await readBlocks(tx, shownBlocks);
   const idle = await readWords(tx, idlePayload, row.idle_event_id);
   const layout = await readLayout(tx, row, nowMs);
 
@@ -57,14 +59,30 @@ export async function readShownScreen(
     show:
       show === null || row.show_event_id === null
         ? null
-        : { shownID: row.show_event_id, block: show.block, endsAtMs: row.show_ends_at_ms },
+        : { shownID: row.show_event_id, block: show, endsAtMs: row.show_ends_at_ms },
     layout,
     idle:
       idle === null || row.idle_event_id === null
         ? null
-        : { shownID: row.idle_event_id, blocks: idle.blocks },
+        : { shownID: row.idle_event_id, blocks: await readBlocks(tx, idle.blocks) },
     nextEndAtMs: ends.length === 0 ? null : Math.min(...ends),
   };
+}
+
+// The blocks whose pictures were not forgotten.
+async function readBlocks(tx: ScreensRead, blocks: readonly Block[]): Promise<readonly Block[]> {
+  const kept: Block[] = [];
+
+  for (const block of blocks) {
+    const words =
+      block.kind === 'markdown' ? block : await readWords(tx, pictureKeptPayload, block.keptID);
+
+    if (words !== null) {
+      kept.push(block);
+    }
+  }
+
+  return kept;
 }
 
 async function readLayout(

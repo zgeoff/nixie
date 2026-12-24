@@ -14,6 +14,7 @@ export const SCREEN_KINDS = {
   removed: 'screens.removed',
   shown: 'screens.shown',
   idleSet: 'screens.idle-set',
+  pictureKept: 'screens.picture-kept',
   layoutSet: 'screens.layout-set',
   layoutRestored: 'screens.layout-restored',
   placed: 'screens.placed',

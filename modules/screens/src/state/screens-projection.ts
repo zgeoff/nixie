@@ -16,7 +16,8 @@ import {
   wokeTimes,
 } from '../events/constants.ts';
 import type { ScreensTables } from '../types.ts';
-import { pickRegionContent } from './pick-region-content.ts';
+import { formatContents, listRegionContents } from './pick-region-content.ts';
+import type { RegionContent } from './pick-region-content.ts';
 
 // Reads only the clear part of each event, which a forget keeps. So a forgotten show or grid leaves the
 // row that names its event, and whoever opens the event finds no words.
@@ -149,15 +150,7 @@ async function writeShown(db: ScreensDb, event: EventEnvelope): Promise<void> {
   });
 }
 
-const BLANK = {
-  shown_id: null,
-  instance_id: null,
-  ends_at_ms: null,
-  action_id: null,
-  previous_shown_id: null,
-  previous_instance_id: null,
-  previous_action_id: null,
-} as const;
+const BLANK = { contents: '[]' } as const;
 
 // A region that the new grid keeps by its name keeps what it shows.
 async function writeLayoutSet(db: ScreensDb, event: EventEnvelope): Promise<void> {
@@ -196,14 +189,21 @@ async function writeLayoutRestored(db: ScreensDb, event: EventEnvelope): Promise
         screen_id: event.subject.id,
         region_id: region.regionID,
         place,
-        shown_id: region.shownID,
-        instance_id: region.instanceID,
-        action_id: region.instanceID === null ? null : clear.actionID,
+        contents: formatContents(toRestored(region, clear.actionID)),
       })
       .execute();
   }
 
   await writeScreen(db, event, { layout_event_id: event.eventID });
+}
+
+function toRestored(
+  region: z.infer<typeof layoutRestoredClear>['regions'][number],
+  actionID: string,
+): readonly RegionContent[] {
+  return region.shownID === null || region.instanceID === null
+    ? []
+    : [{ shownID: region.shownID, instanceID: region.instanceID, endsAtMs: null, actionID }];
 }
 
 async function writePlaced(db: ScreensDb, event: EventEnvelope): Promise<void> {
@@ -219,30 +219,36 @@ async function writePlaced(db: ScreensDb, event: EventEnvelope): Promise<void> {
   await writeScreen(db, event, {});
 
   if (row !== undefined) {
+    const contents = toPlaced(clear, listRegionContents(row, event.atMs));
+
     await db
       .updateTable('screens_regions')
-      .set(toRegionValues(clear, pickRegionContent(row, event.atMs)))
+      .set({ contents: formatContents(contents) })
       .where('screen_id', '=', event.subject.id)
       .where('region_id', '=', clear.regionID)
       .execute();
   }
 }
 
-function toRegionValues(
-  clear: z.infer<typeof placedClear>,
-  before: ReturnType<typeof pickRegionContent>,
-) {
-  const covered = clear.atEnd === 'previous' ? before : null;
+// How many things a region remembers below what it shows.
+const MAX_COVERED = 15;
 
-  return {
-    shown_id: clear.shownID,
-    instance_id: clear.instanceID,
-    ends_at_ms: clear.endsAtMs,
-    action_id: clear.instanceID === null ? null : clear.actionID,
-    previous_shown_id: covered?.shownID ?? null,
-    previous_instance_id: covered?.instanceID ?? null,
-    previous_action_id: covered?.actionID ?? null,
+function toPlaced(
+  clear: z.infer<typeof placedClear>,
+  before: readonly RegionContent[],
+): readonly RegionContent[] {
+  if (clear.shownID === null || clear.instanceID === null) {
+    return [];
+  }
+
+  const placed = {
+    shownID: clear.shownID,
+    instanceID: clear.instanceID,
+    endsAtMs: clear.endsAtMs,
+    actionID: clear.actionID,
   };
+
+  return [placed, ...(clear.atEnd === 'previous' ? before.slice(0, MAX_COVERED) : [])];
 }
 
 // Keeps the times of the newest taps that woke the assistant, as many as its limit counts.

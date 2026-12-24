@@ -934,6 +934,9 @@
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
     },
     "modules/script-surface": {
       "name": "@heynixie/script-surface",

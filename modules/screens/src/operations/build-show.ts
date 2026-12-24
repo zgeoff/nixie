@@ -90,23 +90,17 @@ export function buildShow(kit: ScreensKit, parts: ScreensParts) {
       }
 
       const screen = { type: SCREEN_TYPE, id: found.row.screen_id } as const;
-      const kept = picture === null ? null : await writePicture(tx, parts, screen, picture);
       const isWaiting = !parts.live.isOnline(given.screenID, tx.nowMs);
 
       const block: Block =
-        kept === null
+        picture === null
           ? { kind: 'markdown', text: given.markdown ?? '' }
-          : { kind: 'picture', fileID: kept.fileID, fit: given.fit ?? 'whole' };
+          : await writePicture(tx, parts, screen, { ...picture, fit: given.fit ?? 'whole' });
 
       await tx.append({
         kind: SCREEN_KINDS.shown,
         subject: screen,
-        references:
-          kept === null
-            ? []
-            : [{ role: 'copies', target: { type: FILE_SUBJECT_TYPE, id: kept.originalID } }],
         clear: {
-          picture: kept,
           lastsMs: given.minutes === undefined ? null : given.minutes * MINUTE_MS,
           isWaiting,
         },

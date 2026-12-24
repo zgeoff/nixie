@@ -44,17 +44,10 @@ export interface ScreensOwnTables {
     screen_id: string;
     region_id: string;
     place: number;
-    shown_id: string | null;
-    instance_id: string | null;
-    ends_at_ms: number | null;
 
-    // the action that placed it, which covers what its page fetches
-    action_id: string | null;
-
-    // what comes back at the end, or null for nothing
-    previous_shown_id: string | null;
-    previous_instance_id: string | null;
-    previous_action_id: string | null;
+    // What was placed there, newest first, as a JSON list. Each one below shows once those above it
+    // have ended.
+    contents: string;
   };
   screens_layouts: {
     layout_id: string;

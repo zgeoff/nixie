@@ -7,13 +7,11 @@ const atMs = z.int();
 export const connectedClear = z.object({ sessionID: id, isWall: z.boolean() });
 export const switchedClear = z.object({ isOn: z.boolean() });
 
-// A picture on a screen: nixie's own copy, and the file it was made from.
-const pictureClear = z.object({ fileID: id, originalID: id, isPhoto: z.boolean() });
-
-export type PictureClear = z.infer<typeof pictureClear>;
+// nixie's own copy of a picture that a screen shows, which goes with the file it was made from.
+export const pictureKeptClear = z.object({ fileID: id, isPhoto: z.boolean() });
+export const pictureKeptPayload = z.object({ originalID: id });
 
 export const shownClear = z.object({
-  picture: pictureClear.nullable(),
   lastsMs: z.int().nullable(),
 
   // Its time starts when the screen is back.
@@ -22,13 +20,21 @@ export const shownClear = z.object({
 
 const fit = z.enum(['whole', 'fill']);
 const markdownBlock = z.object({ kind: z.literal('markdown'), text: z.string() });
-const pictureBlock = z.object({ kind: z.literal('picture'), fileID: id, fit });
+
+const pictureBlock = z.object({
+  kind: z.literal('picture'),
+  fileID: id,
+  fit,
+
+  // the event that kept it, whose words are gone once the picture is
+  keptID: id,
+});
+
 const block = z.discriminatedUnion('kind', [markdownBlock, pictureBlock]);
 
 export type Block = z.infer<typeof block>;
 
 export const shownPayload = z.object({ block });
-export const idleClear = z.object({ pictures: z.array(pictureClear) });
 export const idlePayload = z.object({ blocks: z.array(block) });
 const layoutRegionClear = z.object({ regionID: id, isKept: z.boolean() });
 

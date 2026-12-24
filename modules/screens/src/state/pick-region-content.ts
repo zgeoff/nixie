@@ -1,24 +1,35 @@
+import { z } from 'zod';
 import type { ScreensTables } from '../types.ts';
 
-type RegionRow = Omit<ScreensTables['screens_regions'], 'screen_id' | 'region_id' | 'place'>;
+const content = z.object({
+  shownID: z.string(),
+  instanceID: z.string(),
 
-export interface RegionContent {
-  readonly shownID: string;
-  readonly instanceID: string;
-  readonly endsAtMs: number | null;
-  readonly actionID: string;
+  // null for one that stays
+  endsAtMs: z.int().nullable(),
+
+  // the action that placed it, which covers what its page fetches
+  actionID: z.string(),
+});
+
+const contents = z.array(content);
+
+export type RegionContent = z.infer<typeof content>;
+
+type RegionRow = Pick<ScreensTables['screens_regions'], 'contents'>;
+
+// What a region shows at a time, or null for a blank one.
+export function pickRegionContent(row: RegionRow, nowMs: number): RegionContent | null {
+  return listRegionContents(row, nowMs)[0] ?? null;
 }
 
-// What a region shows at a time, or null for a blank one. A placement that has ended gives way to the
-// one that it covered, when it was asked to.
-export function pickRegionContent(row: RegionRow, nowMs: number): RegionContent | null {
-  const hasEnded = row.ends_at_ms !== null && row.ends_at_ms <= nowMs;
+// What a region shows, then each thing that shows again once those before it have ended.
+export function listRegionContents(row: RegionRow, nowMs: number): readonly RegionContent[] {
+  return contents
+    .parse(JSON.parse(row.contents))
+    .filter((one) => one.endsAtMs === null || one.endsAtMs > nowMs);
+}
 
-  const [shownID, instanceID, actionID] = hasEnded
-    ? [row.previous_shown_id, row.previous_instance_id, row.previous_action_id]
-    : [row.shown_id, row.instance_id, row.action_id];
-
-  return shownID === null || instanceID === null || actionID === null
-    ? null
-    : { shownID, instanceID, actionID, endsAtMs: hasEnded ? null : row.ends_at_ms };
+export function formatContents(placed: readonly RegionContent[]): string {
+  return JSON.stringify(placed);
 }

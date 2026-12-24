@@ -26,13 +26,7 @@ export const SCREENS_MIGRATIONS: readonly Migration[] = [
         screen_id TEXT NOT NULL,
         region_id TEXT NOT NULL,
         place INTEGER NOT NULL,
-        shown_id TEXT,
-        instance_id TEXT,
-        ends_at_ms INTEGER,
-        action_id TEXT,
-        previous_shown_id TEXT,
-        previous_instance_id TEXT,
-        previous_action_id TEXT,
+        contents TEXT NOT NULL,
         PRIMARY KEY (screen_id, region_id)) STRICT`.execute(db);
 
       await sql`CREATE TABLE screens_layouts (

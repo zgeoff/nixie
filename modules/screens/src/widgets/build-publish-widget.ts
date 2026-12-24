@@ -11,6 +11,7 @@ import {
 import type { ScreensKit } from '../define-screens-kit.ts';
 import { refusals, widgetIDField } from '../operations/constants.ts';
 import { describeScreensRefusal } from '../operations/describe-screens-refusal.ts';
+import { pickRegionContent } from '../state/pick-region-content.ts';
 import { readInstanceRows } from '../state/read-instance-rows.ts';
 import type { ScreensParts, ScreensRead } from '../types.ts';
 import { describeSources } from './describe-sources.ts';
@@ -134,16 +135,22 @@ export function buildPublishWidget(kit: ScreensKit, parts: ScreensParts) {
 
       const ids = step.active.map((instance) => instance.instanceID);
 
-      const shown = await tx.db
+      const rows = await tx.db
         .selectFrom('screens_regions')
-        .select('screen_id')
-        .distinct()
-        .where('instance_id', 'in', ids)
+        .select(['screen_id', 'contents'])
         .execute();
+
+      const shown = rows.filter((row) => {
+        const content = pickRegionContent(row, tx.nowMs);
+
+        return content !== null && ids.includes(content.instanceID);
+      });
+
+      const changed = new Set(shown.map((row) => row.screen_id));
 
       return done({
         instanceIDs: instanceIDs.parse(ids),
-        screenIDs: screenIDs.parse(shown.map((row) => row.screen_id)),
+        screenIDs: screenIDs.parse([...changed]),
       });
     },
   });

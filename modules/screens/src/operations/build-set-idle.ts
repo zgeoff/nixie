@@ -9,7 +9,7 @@ import {
   SCREEN_TYPE,
 } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
-import type { Block, PictureClear } from '../events/constants.ts';
+import type { Block } from '../events/constants.ts';
 import { stagePicture } from '../pictures/stage-picture.ts';
 import type { StagedPicture } from '../pictures/stage-picture.ts';
 import { writePicture } from '../pictures/write-picture.ts';
@@ -98,27 +98,20 @@ export function buildSetIdle(kit: ScreensKit, parts: ScreensParts) {
 
       const screen = { type: SCREEN_TYPE, id: found.row.screen_id } as const;
       const blocks: Block[] = [];
-      const pictures: PictureClear[] = [];
 
       for (const entry of prepared) {
         if ('markdown' in entry) {
           blocks.push({ kind: 'markdown', text: entry.markdown });
         } else if (entry.kind === 'staged') {
-          const kept = await writePicture(tx, parts, screen, entry);
+          const kept = await writePicture(tx, parts, screen, { ...entry, fit: 'whole' });
 
-          pictures.push(kept);
-          blocks.push({ kind: 'picture', fileID: kept.fileID, fit: 'whole' });
+          blocks.push(kept);
         }
       }
 
       await tx.append({
         kind: SCREEN_KINDS.idleSet,
         subject: screen,
-        references: pictures.map((picture) => ({
-          role: 'copies',
-          target: { type: FILE_SUBJECT_TYPE, id: picture.originalID },
-        })),
-        clear: { pictures },
         payload: { blocks },
       });
 

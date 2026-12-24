@@ -20,7 +20,9 @@ test('it reads once at a time, and once more for every change that came during a
 
   gate.resolve();
 
-  await waitFor(() => reads.length === 2);
+  await waitFor(() => {
+    expect(reads).toHaveLength(2);
+  });
 
   expect(during).toBe(1);
 });

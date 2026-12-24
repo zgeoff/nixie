@@ -1,8 +1,15 @@
 import { done, field, invalid, refuse } from '@heynixie/kernel';
-import type { ActionOrigin } from '@heynixie/kernel';
+import type { ActionOrigin, SubjectRef } from '@heynixie/kernel';
 import { TAP_LIMITS, buildEventProblems } from '@heynixie/screen-page';
 import { z } from 'zod';
-import { CHANGE_IMPACT, INSTANCE_TYPE, SCREEN_KINDS, SCREEN_TYPE, WAKES } from '../constants.ts';
+import {
+  CHANGE_IMPACT,
+  INSTANCE_TYPE,
+  SCREEN_KINDS,
+  SCREEN_TYPE,
+  WAKES,
+  WIDGET_TYPE,
+} from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
 import { wokeTimes } from '../events/constants.ts';
 import { refusals } from '../operations/constants.ts';
@@ -79,10 +86,13 @@ export function buildTap(kit: ScreensKit, parts: ScreensParts) {
       const data = formatData(given.data);
       const instance = { type: INSTANCE_TYPE, id: page.instance.instanceID } as const;
 
+      // A forget follows what names the subject itself, so the tap names the widget beside the instance.
+      const copies = [instance, { type: WIDGET_TYPE, id: page.instance.widgetID }];
+
       const event = await tx.append({
         kind: SCREEN_KINDS.tapped,
         subject: { type: SCREEN_TYPE, id: row.screen_id },
-        references: [{ role: 'copies', target: instance }],
+        references: copies.map((target) => ({ role: 'copies', target })),
         clear: {
           regionID: region.regionID,
           shownID: given.shownID,
@@ -109,6 +119,7 @@ export function buildTap(kit: ScreensKit, parts: ScreensParts) {
         isWall: row.is_wall === 1,
         hasWoken,
         action: tx.action,
+        copies,
         value,
       });
 
@@ -137,12 +148,12 @@ interface Tap {
   readonly isWall: boolean;
   readonly hasWoken: boolean;
   readonly action: Origin;
+  readonly copies: readonly SubjectRef[];
   readonly value: TappedValue;
 }
 
 async function writeTap(tx: ScreensWrite, parts: ScreensParts, tap: Tap): Promise<void> {
-  const copies = [{ type: INSTANCE_TYPE, id: tap.value.instanceID }];
-  const message = { key: tap.eventID, value: tap.value, copies };
+  const message = { key: tap.eventID, value: tap.value, copies: tap.copies };
 
   // On a browser of yours the session is yours, so the message says only that a page sent it. It never
   // reads as something that you wrote.
