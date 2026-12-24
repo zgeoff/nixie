@@ -299,6 +299,16 @@ There is no page for code runs. The activity page shows the program and its outp
 [Files page](files.md) lists what it wrote, and a sent file shows in the conversation. Forgetting a
 file that a code run wrote forgets the whole code run, and the page says so first.
 
+Such a forget takes the files, what the program printed, and each message that sent one of the
+files. Two things stay, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md), and
+the confirmation names both:
+
+- the caption of a sent file, in the input and the card of the action that sent it;
+- the program and the caption as the model wrote them, in its transcript, with any words of a file
+  that the program spells out.
+
+For a file that v1 sent, v1's own record of that call keeps the caption too.
+
 ## When something goes wrong
 
 | What happens                                      | What you and the assistant get                                                                          |
