@@ -39,7 +39,7 @@ bun verify browser click --role button --name Test
 bun verify browser click --role button --name Save
 ```
 
-Hold the rule against a real call with the forget of a note, as the
+To check the saved rule on a real call, have the model forget a note, as the
 [approvals map](feature-approvals.md) says. To make the rule ask or refuse, choose the ruling with
 the keyboard on the rule's page, and save again:
 
@@ -59,9 +59,10 @@ bun verify browser click --role button --name 'Start the mandate'
 bun verify browser click --role button --name 'End now'
 ```
 
-Queue one of these replies, and send a message as the [chat map](feature-chat.md) says. The first
-proposes a lasting rule. The second proposes a mandate whose rule holds a condition. Queue the reply
-for the turn that your answer starts, and press "Approve" on the card in `/approvals`:
+Queue one of the first two replies, and send a message as the [chat map](feature-chat.md) says. The
+first proposes a lasting rule. The second proposes a mandate whose rule holds a condition. Then
+queue the last reply, for the turn that your answer starts, and press "Approve" on the card in
+`/approvals`:
 
 ```wringer
 bun verify action script-reply --rule-write '{"name":"forget notes","ruling":"allow","effects":["notebook.forget"]}' --text 'The rule waits for your approval.'

@@ -31,8 +31,8 @@ card waits on the approvals page, and the newest also pops up above every other 
 
 ## How to drive it
 
-No starter rule allows the forget of a note, so nixie always holds that call. Write a note as the
-[notebook map](feature-notebook.md) says, and queue
+No starter rule allows the forget of a note, so nixie holds that call until you write a rule for it.
+Write a note as the [notebook map](feature-notebook.md) says, and queue
 `action script-reply --forget-note <note ID> --text '<reply>'`. Send a message as the
 [chat map](feature-chat.md) says, then queue the reply for the turn that your answer starts, and
 answer in the pop-up:

@@ -56,5 +56,6 @@ bun verify browser snapshot --until-text '42 herons'
 
 - The test image holds bash and Bun, so use `bash`, `javascript` or `typescript`. A `python` program
   fails, because the image has no Python.
-- Run `up --restart` after you write the rule, or every later code run waits for an answer.
+- Run `up --restart` once you have checked the card, because the rule makes every later code run
+  wait for an answer.
 - Without `NIXIE_VERIFY_CODE=1`, nixie has no code tool, and the scripted call fails.
