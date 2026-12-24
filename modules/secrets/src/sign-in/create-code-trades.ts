@@ -234,7 +234,7 @@ export function createCodeTrades(plan: SignInsPlan, store: PendingSignIns): Code
         throw error;
       }
 
-      if (error.trouble === 'denied' && error.canClear === true) {
+      if (error.trouble === 'denied' && error.canClear) {
         if (mark.isWritten) {
           await context.write((tx) => store.writeSent(tx.wired, found.signIn, false));
         }

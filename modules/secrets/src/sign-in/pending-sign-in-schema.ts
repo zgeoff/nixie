@@ -24,7 +24,7 @@ const localPath = z
   .transform((path) => {
     const url = URL.parse(path, 'https://nixie.invalid');
 
-    return url?.origin === 'https://nixie.invalid' ? url.pathname + url.search + url.hash : '';
+    return url?.origin === 'https://nixie.invalid' ? url.href.slice(url.origin.length) : '';
   })
   .refine(
     (path) => /^\/(?!\/)/u.test(path),
