@@ -31,8 +31,9 @@ function parseText(text: string): Place | null {
   }
 
   // A browser reads bare digits as an IP address, and digits with dashes as a site's name. Whoever writes
-  // them means a phone number, and no site's name goes without a letter, a dot or a colon.
-  if (!text.startsWith('+') && !/[\p{L}.:]/u.test(text.normalize('NFKC'))) {
+  // them means a phone number, and no site's name goes without a letter, a dot or a colon. The long mark
+  // of Japanese is no such letter, because it stands in for a dash.
+  if (!text.startsWith('+') && !/[\p{Lu}\p{Ll}\p{Lt}\p{Lo}.:。]/u.test(text.normalize('NFKC'))) {
     return null;
   }
 

@@ -8,7 +8,7 @@ export function toOneLine(text: string): string {
     .replaceAll(/\p{Bidi_Control}/gu, '')
     .replaceAll(SHOWN_AS_BLANK, ' ')
     .replaceAll(
-      /[\s\p{Cc}](?:[\s\p{Cc}\p{Default_Ignorable_Code_Point}\u{FFF9}-\u{FFFB}\u{13430}-\u{1343F}]|\u{16FE4})*/gu,
+      /[\s\p{Cc}](?:[\s\p{Cc}\p{Default_Ignorable_Code_Point}\u{FFF9}-\u{FFFB}\u{13430}-\u{13440}]|\u{16FE4})*/gu,
       ' ',
     )
     .trim();
