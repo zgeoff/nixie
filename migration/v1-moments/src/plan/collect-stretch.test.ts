@@ -249,6 +249,75 @@ test('it takes the words of the result that an outcome names', () => {
   ]);
 });
 
+test.each([
+  {
+    name: 'fails a call that you approved and its tool refused',
+    records: [
+      { kind: 'tool_result', payload: { outcome: 'queued' }, fields: { message: 'Waiting.' } },
+      {
+        kind: 'tool_result',
+        payload: { outcome: 'result' },
+        fields: { result: { refused: 'busy' } },
+      },
+      {
+        kind: 'action.outcome',
+        payload: { status: 'failed', reason: 'refused', resultSequence: 3 },
+        fields: {},
+      },
+    ],
+    outcome: 'failed',
+    result: '{"refused":"busy"}',
+  },
+  {
+    name: 'takes an outcome over a wait that v1 wrote after it',
+    records: [
+      {
+        kind: 'action.outcome',
+        payload: { status: 'done' },
+        fields: { result: { body: 'Sent.' } },
+      },
+      { kind: 'tool_result', payload: { outcome: 'queued' }, fields: { message: 'queued as 1' } },
+    ],
+    outcome: 'done',
+    result: '{"body":"Sent."}',
+  },
+  {
+    name: 'fails a call that you declined before v1 queued it',
+    records: [
+      { kind: 'tool_result', payload: { outcome: 'queued' }, fields: { message: 'Waiting.' } },
+      {
+        kind: 'proposals.settled',
+        payload: { status: 'failed', reason: 'declined' },
+        fields: {},
+      },
+    ],
+    outcome: 'failed',
+    result: 'declined',
+  },
+])('it $name', (row) => {
+  const ctx = setupTest();
+
+  const ends = row.records.map((record, index) =>
+    buildMockThreadRecord({
+      sequence: index + 2,
+      kind: record.kind,
+      callSequence: 1,
+      payload: record.payload,
+      content: { kind: 'open', fields: record.fields },
+    }),
+  );
+
+  const stretch = collectStretch([ctx.called(1), ...ends], {
+    thread: 'conversation',
+    firstSequence: 1,
+    lastSequence: 1,
+  });
+
+  expect(stretch.toolUses.map((use) => [use.outcome, use.result])).toStrictEqual([
+    [row.outcome, row.result],
+  ]);
+});
+
 test('it counts what was said on a phone call, which no thread of v2 holds', () => {
   const stretch = collectStretch(
     [

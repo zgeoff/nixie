@@ -116,6 +116,13 @@ const CALLED_KIND = 'tool_called';
 const RESULT_KIND = 'tool_result';
 const ACTION_KIND = 'action.outcome';
 
+// How v1 closed a question that nobody approved, each read with the status and reason of a failure.
+const CLOSED_KINDS: ReadonlySet<string> = new Set([
+  'proposals.settled',
+  'policy.action_answered',
+  'policy.action_lapsed',
+]);
+
 // v1's outcomes that v2 names another way.
 const OUTCOMES: ReadonlyMap<string, string> = new Map([
   ['result', 'done'],
@@ -125,18 +132,21 @@ const OUTCOMES: ReadonlyMap<string, string> = new Map([
 
 function buildUse(first: V1ThreadRecord, records: readonly V1ThreadRecord[]): Use {
   const called = records.find((record) => record.kind === CALLED_KIND);
+  const results = records.filter((record) => record.kind === RESULT_KIND);
 
-  // A call that waited, or that nobody could tell the end of, has a result that says so, and then a
-  // later one or the outcome of its action. An outcome that names a result keeps its words there.
-  const end = records.findLast(
-    (record) =>
-      record.kind === RESULT_KIND ||
-      (record.kind === ACTION_KIND && record.payload['resultSequence'] === undefined),
-  );
+  // What the action came to is v1's last word, wherever the result that says it waits stands. A call
+  // that never became an action has a question that closed, or a result alone.
+  const settled =
+    records.findLast((record) => record.kind === ACTION_KIND) ??
+    records.findLast((record) => CLOSED_KINDS.has(record.kind));
 
+  const end = settled ?? results.at(-1);
+
+  // An outcome that names a result keeps its words there.
+  const named = results.find((record) => record.sequence === settled?.payload['resultSequence']);
   const name = called?.payload['tool'] ?? end?.payload['tool'];
-  const outcome = end?.payload['outcome'] ?? end?.payload['status'];
-  const reason = end?.payload['reason'];
+  const outcome = settled?.payload['status'] ?? end?.payload['outcome'];
+  const reason = settled?.payload['reason'];
 
   return {
     atMs: (called ?? first).atMs,
@@ -146,6 +156,8 @@ function buildUse(first: V1ThreadRecord, records: readonly V1ThreadRecord[]): Us
     result:
       formatField(end, 'result') ??
       formatField(end, 'message') ??
+      formatField(named, 'result') ??
+      formatField(named, 'message') ??
       (typeof reason === 'string' ? reason : null),
   };
 }

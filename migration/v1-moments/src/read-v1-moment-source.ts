@@ -157,7 +157,7 @@ function readStretches(
       .map((row) => toRecord(row));
 
     const calls = new Set(
-      inside.flatMap((record) => pickCallSequence(record, actions.callSequences) ?? []),
+      inside.flatMap((record) => pickCallSequence(record, actions.calls) ?? []),
     );
 
     const ofCalls: V1ThreadRecord[] = [];
@@ -173,7 +173,7 @@ function readStretches(
       ofCalls.push(
         ...rows.map((row) => toRecord(row)),
         ...actions.outcomes.filter(
-          (outcome) => pickCallSequence(outcome, actions.callSequences) === sequence,
+          (outcome) => pickCallSequence(outcome, actions.calls) === sequence,
         ),
       );
     }
@@ -181,7 +181,7 @@ function readStretches(
     for (const record of [...inside, ...ofCalls]) {
       found.set(record.sequence, {
         ...record,
-        callSequence: pickCallSequence(record, actions.callSequences),
+        callSequence: pickCallSequence(record, actions.calls),
       });
     }
   }
@@ -189,44 +189,92 @@ function readStretches(
   return [...found.values()].toSorted((one, other) => one.sequence - other.sequence);
 }
 
+// The record of the call behind each action and each question about a call, by its ID.
+interface Calls {
+  readonly byAction: ReadonlyMap<string, number>;
+  readonly byProposal: ReadonlyMap<string, number>;
+}
+
 interface ActionRecords {
-  // The record of the call that queued each action, by the action's ID.
-  readonly callSequences: ReadonlyMap<string, number>;
+  readonly calls: Calls;
+
+  // What each action came to, and how each question that nobody approved closed.
   readonly outcomes: readonly V1ThreadRecord[];
 }
 
 const queuedPayload = z.object({ actionID: z.string(), callSequence: z.int() });
+const proposedPayload = z.object({ proposalID: z.string(), callSequence: z.int() });
+const CLOSED_KINDS = ['proposals.settled', 'policy.action_answered', 'policy.action_lapsed'];
 
-// v1 wrote what a queued action came to in a record of its own, after the result that said it waits.
+// v1 wrote what a queued action came to in a record of its own. A call that you declined before v1
+// queued it has no action, so only the end of its question tells.
 function readActionRecords(source: V1Source): ActionRecords {
   const read = (kind: string) =>
     source
       .all(`SELECT ${RECORD_COLUMNS} FROM records WHERE kind = ? ORDER BY sequence`, kind)
       .map((row) => toRecord(row));
 
-  return {
-    callSequences: new Map(
-      read('action.queued').flatMap((record): [string, number][] => {
-        const queued = queuedPayload.safeParse(record.payload).data;
+  const closed = CLOSED_KINDS.flatMap((kind) => read(kind)).flatMap((record) => {
+    const reason = pickClosedReason(record);
 
-        return queued === undefined ? [] : [[queued.actionID, queued.callSequence]];
-      }),
-    ),
-    outcomes: read('action.outcome'),
+    return reason === null
+      ? []
+      : [{ ...record, payload: { ...record.payload, status: 'failed', reason } }];
+  });
+
+  return {
+    calls: {
+      byAction: new Map(
+        read('action.queued').flatMap((record): [string, number][] => {
+          const queued = queuedPayload.safeParse(record.payload).data;
+
+          return queued === undefined ? [] : [[queued.actionID, queued.callSequence]];
+        }),
+      ),
+      byProposal: new Map(
+        read('policy.action_proposed').flatMap((record): [string, number][] => {
+          const proposed = proposedPayload.safeParse(record.payload).data;
+
+          return proposed === undefined ? [] : [[proposed.proposalID, proposed.callSequence]];
+        }),
+      ),
+    },
+    outcomes: [...read('action.outcome'), ...closed],
   };
 }
 
-function pickCallSequence(
-  record: V1ThreadRecord,
-  callSequences: ActionRecords['callSequences'],
-): number | null {
+const closedPayload = z.union([
+  z.object({ outcome: z.enum(['declined', 'lapsed', 'withdrawn']) }),
+  z.object({ answer: z.literal('declined') }),
+]);
+
+// Why the question closed with no yes, or null for one that you approved.
+function pickClosedReason(record: V1ThreadRecord): string | null {
+  if (record.kind === 'policy.action_lapsed') {
+    return 'lapsed';
+  }
+
+  const closed = closedPayload.safeParse(record.payload).data;
+
+  if (closed === undefined) {
+    return null;
+  }
+
+  return 'outcome' in closed ? closed.outcome : closed.answer;
+}
+
+function pickCallSequence(record: V1ThreadRecord, calls: Calls): number | null {
   const actionID = record.payload['actionID'];
+  const proposalID = record.payload['proposalID'];
 
   return match(record.kind)
     .with('tool_called', () => record.sequence)
     .with('tool_result', () => record.parent)
     .with('action.outcome', () =>
-      typeof actionID === 'string' ? (callSequences.get(actionID) ?? null) : null,
+      typeof actionID === 'string' ? (calls.byAction.get(actionID) ?? null) : null,
+    )
+    .with('proposals.settled', 'policy.action_answered', 'policy.action_lapsed', () =>
+      typeof proposalID === 'string' ? (calls.byProposal.get(proposalID) ?? null) : null,
     )
     .otherwise(() => null);
 }
