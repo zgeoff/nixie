@@ -11,7 +11,7 @@ import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
 import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
 import type { Actor, Feature, Log, SubjectRef, WiredRead } from '@heynixie/kernel';
-import { memory } from '@heynixie/memory';
+import { listShownItems as listShownMemory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { createModels } from '@heynixie/models';
 import { createReminders } from '@heynixie/reminders';
@@ -26,6 +26,7 @@ import { threads } from '@heynixie/threads';
 import { createTime } from '@heynixie/time';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
+import { buildNixieMemory } from '../memory/build-nixie-memory.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
 import {
@@ -150,7 +151,16 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   const keeping = buildNixieNotebook({ assistantActorID: actors.assistant.id });
-  const remembering = memory({ isOwner, ownerName });
+
+  const remembering = buildNixieMemory({
+    isOwner,
+    ownerName,
+    readRecord: threading.readRecord,
+    readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
+      running.readThreadModel(wired, threadID),
+    readTranscript: (wired, action): Promise<{ readonly openedSeq: number } | null> =>
+      running.readTranscript(wired, action),
+  });
 
   const telling = createTime({
     readZone,
@@ -255,7 +265,10 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     threadNames: makeThreadNames(tasked.readTaskName),
     wordRuling: renderHeld,
     triggers: threading.readTriggers,
-    listShownItems: skilling.listShownItems,
+    listShownItems: (operation, value) => [
+      ...skilling.listShownItems(operation, value),
+      ...listShownMemory(operation, value),
+    ],
     files: needs.files.readThreadFile,
     appVersion: NIXIE_VERSION,
     outage: parts.outage ?? null,

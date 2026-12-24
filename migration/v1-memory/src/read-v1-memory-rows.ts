@@ -16,7 +16,7 @@ export function readV1MemoryRows(source: V1Source): V1MemoryRows {
   const versions = source
     .all(
       `SELECT item_id, version, change, state, sealed, evidence, intent_evidence, origin, source,
-         sequence, recorded_at, until, sources FROM memory_versions ORDER BY item_id, version`,
+         model, sequence, recorded_at, until, sources FROM memory_versions ORDER BY item_id, version`,
     )
     .map((row) => ({
       item_id: readText(row, 'item_id'),
@@ -28,6 +28,7 @@ export function readV1MemoryRows(source: V1Source): V1MemoryRows {
       intent_evidence: readOptionalText(row, 'intent_evidence'),
       origin: readText(row, 'origin'),
       source: readText(row, 'source'),
+      model: readOptionalText(row, 'model'),
       sequence: readInteger(row, 'sequence'),
       recorded_at: readInteger(row, 'recorded_at'),
       until: readOptionalInteger(row, 'until'),

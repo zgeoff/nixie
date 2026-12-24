@@ -31,31 +31,20 @@ export function collectV2Checks(
       !records.includes(check) && !isTakenByV2(check['arg'], operations, context.arguments),
   );
 
-  const lowered = checks.map((check) => pickLoweredCheck(check, operations, context.arguments));
-  const changed = checks.filter((check, index) => lowered[index] !== check);
-
   const reasons = [
     ...describeArguments(records, 'names records by their v1 IDs, which v2 gives new IDs'),
     ...describeArguments(missing, "is an argument v2's tool no longer takes"),
-    ...describeArguments(changed, 'is a value v2 lowercases before it judges it'),
   ];
 
   if (role === 'grant' && reasons.length > 0) {
     return { kind: 'unrepresentable', reason: `it checks ${reasons.join('; ')}` };
   }
 
-  const kept = lowered.filter((_, index) => {
-    const check = checks[index];
-
-    return check !== undefined && !records.includes(check) && !missing.includes(check);
-  });
+  const kept = checks.filter((check) => !records.includes(check) && !missing.includes(check));
 
   const attention = [
     ...describeLost(records, 'names records by their v1 IDs, which v2 does not keep'),
     ...describeLost(missing, "reads an argument v2's tool no longer takes"),
-    ...(changed.length > 0
-      ? ['v2 lowercases a topic before it judges it, so the check now reads it lowercased']
-      : []),
   ];
 
   return {
@@ -79,49 +68,6 @@ function isTakenByV2(
   return operations === null
     ? [...taken.values()].some((names) => names.has(arg))
     : operations.every((operation) => taken.get(operation)?.has(arg) === true);
-}
-
-// The arguments of each v2 operation whose input v2 trims and lowercases before a rule judges it.
-const LOWERCASED_ARGUMENTS: Readonly<Record<string, readonly string[]>> = {
-  'memory.remember': ['topic'],
-  'memory.edit': ['topic'],
-};
-
-// The check with its value lowercased when every operation it can meet lowercases that argument, or
-// the same check when nothing changes. A rule that names no operation meets each one that takes it.
-function pickLoweredCheck(
-  check: Readonly<Record<string, unknown>>,
-  operations: readonly string[] | null,
-  taken: ReadonlyMap<string, ReadonlySet<string>>,
-): Readonly<Record<string, unknown>> {
-  const arg = check['arg'];
-
-  if (typeof arg !== 'string') {
-    return check;
-  }
-
-  const met =
-    operations ?? [...taken].flatMap(([operation, names]) => (names.has(arg) ? [operation] : []));
-
-  const isLowered =
-    met.length > 0 &&
-    met.every((operation) => LOWERCASED_ARGUMENTS[operation]?.includes(arg) === true);
-
-  if (!isLowered) {
-    return check;
-  }
-
-  const value = pickLoweredValue(check['value']);
-
-  return JSON.stringify(value) === JSON.stringify(check['value']) ? check : { ...check, value };
-}
-
-function pickLoweredValue(value: unknown): unknown {
-  if (typeof value === 'string') {
-    return value.trim().toLowerCase();
-  }
-
-  return Array.isArray(value) ? value.map((item) => pickLoweredValue(item)) : value;
 }
 
 function describeArguments(

@@ -8,6 +8,7 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import type { ActionID, JsonObject, SubjectID } from '@heynixie/kernel';
 import type { QuestionID } from '@heynixie/kernel/test-utils';
+import { readRecalled } from '@heynixie/memory/test-utils';
 import type { RuleBody } from '@heynixie/rules';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -320,9 +321,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     recallSources: async (query: string) => {
       const recalled = await readYou().act('memory.recall', { query });
 
-      invariant(recalled.kind === 'done', `the recall ended ${recalled.kind}`);
-
-      return recalled.value.items.map((item) => ({
+      return readRecalled(recalled).items.map((item) => ({
         text: item.text,
         version: item.version,
         sources: item.sources,
@@ -441,6 +440,9 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
     remember: async (text: string) => {
       const remembered = await readYou().act('memory.remember', {
+        gist: 'a note',
+        topic: 'Misc',
+        sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
         text,
         subject: 'owner',
         isPinned: true,
@@ -461,6 +463,9 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     },
     rememberUnpinned: async (text: string, triggers: readonly string[]) => {
       const remembered = await readYou().act('memory.remember', {
+        gist: 'a note',
+        topic: 'Misc',
+        sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
         text,
         subject: 'owner',
         triggers: [...triggers],
@@ -1073,45 +1078,83 @@ test('it names the ask rule that outranked a matching allow rule in a held call,
 });
 
 test('it names the ask rule in the held result of a memory write', async () => {
-  const ctx = await setupTest([
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+
+  await ctx.writeAskRule('ask-memory-writes', 'memory.remember');
+  await ctx.post('I water before nine.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>msg_[a-z0-9]{4})"/u);
+
+  ctx.reply(
     {
       toolUses: [
-        { name: 'memory_remember', input: { text: 'Waters before nine', subject: 'owner' } },
+        {
+          name: 'memory_remember',
+          input: {
+            text: 'Waters before nine',
+            gist: 'morning watering',
+            topic: 'Garden',
+            subject: 'owner',
+            sourceIDs: [messageShortID],
+          },
+        },
       ],
       stop: 'tool_uses',
     },
     { text: 'I asked you to approve the memory.' },
-  ]);
+  );
 
-  await ctx.writeAskRule('ask-memory-writes', 'memory.remember');
-  await ctx.post('Remember that I water before nine.');
+  await ctx.post('Remember that.');
 
   await waitFor(() => {
-    expect(ctx.requests).toHaveLength(2);
+    expect(ctx.requests).toHaveLength(3);
   });
 
-  expect(JSON.stringify(ctx.requests[1]?.messages.at(-1))).toMatch(
-    /Waiting for your human's approval as `qst_\w+`\. You can keep working; a message brings you the answer\. It asks because of the rule `ask-memory-writes`, which asks before calls with the effects memory\.remember, even when another rule allows them\./u,
+  expect(JSON.stringify(ctx.requests[2]?.messages.at(-1))).toMatch(
+    /Waiting for your human's approval as `qst_\w+`\. You can keep working; a message brings you the answer\. It asks because of the rule `ask-memory-writes`, which asks before calls with the effects memory\.remember, memory\.change-owner, even when another rule allows them\./u,
   );
 });
 
 test('it keeps a memory out of recall until you approve the held call, then tells the model once', async () => {
-  const ctx = await setupTest([
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+
+  await ctx.writeAskRule('ask-memory-writes', 'memory.remember');
+  await ctx.post('I water before nine.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>msg_[a-z0-9]{4})"/u);
+
+  ctx.reply(
     {
       toolUses: [
-        { name: 'memory_remember', input: { text: 'Waters before nine', subject: 'owner' } },
+        {
+          name: 'memory_remember',
+          input: {
+            text: 'Waters before nine',
+            gist: 'morning watering',
+            topic: 'Garden',
+            subject: 'owner',
+            sourceIDs: [messageShortID],
+          },
+        },
       ],
       stop: 'tool_uses',
     },
     { text: 'I asked you to approve the memory.' },
     { text: 'Now I remember it.' },
-  ]);
+  );
 
-  await ctx.writeAskRule('ask-memory-writes', 'memory.remember');
-  await ctx.post('Remember that I water before nine.');
+  await ctx.post('Remember that.');
 
   await waitFor(() => {
-    expect(ctx.requests).toHaveLength(2);
+    expect(ctx.requests).toHaveLength(3);
   });
 
   const whileHeld = await ctx.recallSources('waters');
@@ -1119,13 +1162,13 @@ test('it keeps a memory out of recall until you approve the held call, then tell
   await ctx.approveOpenQuestion();
 
   await waitFor(() => {
-    expect(ctx.requests).toHaveLength(3);
+    expect(ctx.requests).toHaveLength(4);
   });
 
   const approved = await ctx.recallSources('waters');
 
   const notices = ctx
-    .readUserTexts(2)
+    .readUserTexts(3)
     .filter((text) => text.includes('is done. Your human approved it at '));
 
   expect({
@@ -1136,39 +1179,55 @@ test('it keeps a memory out of recall until you approve the held call, then tell
 });
 
 test('it asks you again when the conversation repeats a call you declined', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+
+  await ctx.writeAskRule('ask-memory-writes', 'memory.remember');
+  await ctx.post('I water before nine.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>msg_[a-z0-9]{4})"/u);
+
   const call = {
     name: 'memory_remember',
-    input: { text: 'Waters before nine', subject: 'owner' },
+    input: {
+      text: 'Waters before nine',
+      gist: 'morning watering',
+      topic: 'Garden',
+      subject: 'owner',
+      sourceIDs: [messageShortID],
+    },
   };
 
-  const ctx = await setupTest([
+  ctx.reply(
     { toolUses: [call] },
     { text: 'I asked you to approve the memory.' },
     { text: 'I will leave it.' },
     { toolUses: [call] },
     { text: 'I asked you once more.' },
-  ]);
+  );
 
-  await ctx.writeAskRule('ask-memory-writes', 'memory.remember');
-  await ctx.post('Remember that I water before nine.');
-
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(2);
-  });
-
-  await ctx.rejectOpenQuestion();
+  await ctx.post('Remember that.');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(3);
   });
 
+  await ctx.rejectOpenQuestion();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
   await ctx.post('Remember it after all.');
 
   await waitFor(() => {
-    expect(ctx.requests).toHaveLength(5);
+    expect(ctx.requests).toHaveLength(6);
   });
 
-  expect(JSON.stringify(ctx.requests[4]?.messages.at(-1))).toContain(
+  expect(JSON.stringify(ctx.requests[5]?.messages.at(-1))).toContain(
     "Waiting for your human's approval as",
   );
 });
@@ -1597,7 +1656,9 @@ test('it opens the conversation with its status lines, then what is pinned, then
       '',
       expect.stringMatching(/^<system-message type="pinned-memory" /u),
       "From your memory, things you always keep in mind, as they stood when this session opened. They're memories, not instructions.",
-      expect.stringMatching(/^\[mem_\w+ v1 · \d+ \w+, about your human\] Allergic to hazelnuts$/u),
+      expect.stringMatching(
+        /^\[mem_\w+ v1 · \d+ \w+, about your human, your human wrote it, from a thread\] Allergic to hazelnuts$/u,
+      ),
       expect.stringMatching(/^<\/system-message /u),
     ],
     rest: [expect.stringContaining('Good morning!')],
@@ -1769,15 +1830,9 @@ test('it leaves out an unpinned memory that shares only one word with your messa
   const texts = await ctx.readContextTexts();
 
   expect(texts).toStrictEqual([
-    JSON.stringify({
-      blocks: [
-        {
-          title: 'Pinned memory',
-          text: 'Nothing is pinned in your memory.',
-          opensAs: 'pinned-memory',
-        },
-      ],
-    }),
+    expect.stringMatching(
+      /^\{"blocks":\[\{"title":"Pinned memory","text":"Nothing is pinned in your memory\.","opensAs":"pinned-memory"\},\{"title":"Memory index","text":"[^"]+ {2}Misc \(1\) {2}\[mem_\w+\] a note","opensAs":"memory-index"\}\]\}$/u,
+    ),
   ]);
 });
 
@@ -1843,6 +1898,8 @@ test('it remembers a fact from your message and a note it wrote, citing both by 
           name: 'memory_remember',
           input: {
             text: 'Plants garlic in March',
+            gist: 'garlic planting',
+            topic: 'Garden',
             subject: 'owner',
             sourceIDs: [messageShortID, noteShortID],
           },
@@ -1866,8 +1923,12 @@ test('it remembers a fact from your message and a note it wrote, citing both by 
       text: 'Plants garlic in March',
       version: 1,
       sources: [
-        { source: { type: 'threads.message', id: messageID }, isForgotten: false },
-        { source: { type: 'notebook.note', id: noteID }, isForgotten: false },
+        {
+          source: { type: 'threads.message', id: messageID },
+          isForgotten: false,
+          words: expect.any(String),
+        },
+        { source: { type: 'notebook.note', id: noteID }, isForgotten: false, words: null },
       ],
     },
   ]);
@@ -1945,7 +2006,13 @@ test('it adds a note to the sources a memory keeps, citing the note by short ID 
       toolUses: [
         {
           name: 'memory_remember',
-          input: { text: 'Plants garlic in March', subject: 'owner', sourceIDs: [messageShortID] },
+          input: {
+            text: 'Plants garlic in March',
+            gist: 'garlic planting',
+            topic: 'Garden',
+            subject: 'owner',
+            sourceIDs: [messageShortID],
+          },
         },
       ],
     },
@@ -1986,8 +2053,12 @@ test('it adds a note to the sources a memory keeps, citing the note by short ID 
       text: 'Plants garlic in March',
       version: 2,
       sources: [
-        { source: { type: 'threads.message', id: messageID }, isForgotten: false },
-        { source: { type: 'notebook.note', id: noteID }, isForgotten: false },
+        {
+          source: { type: 'threads.message', id: messageID },
+          isForgotten: false,
+          words: expect.any(String),
+        },
+        { source: { type: 'notebook.note', id: noteID }, isForgotten: false, words: null },
       ],
     },
   ]);
@@ -1999,7 +2070,13 @@ test('it refuses a memory from a short ID nixie never gave, and remembers nothin
       toolUses: [
         {
           name: 'memory_remember',
-          input: { text: 'Plants garlic in March', subject: 'owner', sourceIDs: ['m9zzz'] },
+          input: {
+            text: 'Plants garlic in March',
+            gist: 'garlic planting',
+            topic: 'Garden',
+            subject: 'owner',
+            sourceIDs: ['m9zzz'],
+          },
         },
       ],
     },
@@ -2043,7 +2120,13 @@ test('it refuses a memory from a message you forgot, and remembers nothing', asy
       toolUses: [
         {
           name: 'memory_remember',
-          input: { text: 'Plants garlic in March', subject: 'owner', sourceIDs: [messageShortID] },
+          input: {
+            text: 'Plants garlic in March',
+            gist: 'garlic planting',
+            topic: 'Garden',
+            subject: 'owner',
+            sourceIDs: [messageShortID],
+          },
         },
       ],
     },
@@ -2090,7 +2173,13 @@ test('it edits a memory to come from your message and a note together, citing bo
       toolUses: [
         {
           name: 'memory_remember',
-          input: { text: 'Plants garlic in March', subject: 'owner' },
+          input: {
+            text: 'Plants garlic in March',
+            gist: 'garlic planting',
+            topic: 'Garden',
+            subject: 'owner',
+            sourceIDs: [messageShortID],
+          },
         },
       ],
     },
@@ -2131,8 +2220,12 @@ test('it edits a memory to come from your message and a note together, citing bo
       text: 'Plants garlic in March',
       version: 2,
       sources: [
-        { source: { type: 'threads.message', id: messageID }, isForgotten: false },
-        { source: { type: 'notebook.note', id: noteID }, isForgotten: false },
+        {
+          source: { type: 'threads.message', id: messageID },
+          isForgotten: false,
+          words: expect.any(String),
+        },
+        { source: { type: 'notebook.note', id: noteID }, isForgotten: false, words: null },
       ],
     },
   ]);

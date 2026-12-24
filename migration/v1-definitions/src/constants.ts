@@ -7,6 +7,8 @@ export const V1_COVERED_TOOL_NAMES: ReadonlyMap<string, string> = new Map([
   ['memory.retire', 'memory_retire'],
   ['memory.pin', 'memory_pin'],
   ['memory.unpin', 'memory_pin'],
+  ['memory.retopic', 'memory_move_topic'],
+  ['memory.list_unused', 'memory_list_unused'],
   ['notebook.write', 'notebook_write'],
   ['notebook.edit', 'notebook_edit'],
   ['notebook.read', 'notebook_read'],

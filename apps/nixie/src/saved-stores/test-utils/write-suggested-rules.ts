@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { readStoryQuestion } from './read-story-question.ts';
 import type { StoryNixie } from './types.ts';
 import { writeStoryAnswer } from './write-story-answer.ts';
+import { writeStorySource } from './write-story-source.ts';
 
 const listedRule = z.object({
   rule: z.string(),
@@ -28,13 +29,21 @@ export async function writeSuggestedRules(
 
   const texts = ['The hose leaks', 'The rake is lent out', 'The gloves dry on the fence'];
 
+  const source = await writeStorySource(nixie);
+
   await nixie.act('conversation.post', { text: 'Remember all of this.' });
 
   nixie.queueAnswers(
     {
       toolUses: texts.map((text) => ({
         name: 'memory_remember',
-        input: { text, subject: 'shared' },
+        input: {
+          text,
+          subject: 'shared',
+          gist: 'a garden note',
+          topic: 'Garden',
+          sourceIDs: [source],
+        },
       })),
     },
     { text: 'I asked you.' },

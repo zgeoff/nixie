@@ -171,6 +171,7 @@ function collectItem(
       sequence: row.sequence,
       atMs: row.recorded_at,
       isByOwner: row.source === 'owner',
+      model: row.model,
       subject: pickSubject(marks, nextSequence),
       untilMs: row.until,
       citedSequences: [...new Set([...parseVersionSources(row.sources), ...quoted])],

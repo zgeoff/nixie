@@ -1,0 +1,67 @@
+import type { ApplyTx, NoIntent } from '@heynixie/kernel';
+import type { StoredBody } from '../../items/build-memory-items.ts';
+import type { FoundItem } from '../../items/read-memory-items.ts';
+import { readProvenance } from '../../items/read-provenance.ts';
+import { readWriter } from '../../items/read-writer.ts';
+import type { FactsTable, MemoryScope, VersionWriter } from '../../types.ts';
+import type { MemoryParts } from '../types.ts';
+import { buildVersionOptions } from './build-version-options.ts';
+import { pickWriteOutcome } from './pick-write-outcome.ts';
+import type { WriteOutcome } from './pick-write-outcome.ts';
+
+export interface NextVersion {
+  readonly found: FoundItem;
+  readonly next: StoredBody;
+  readonly moveID?: string;
+}
+
+export type VersionOutcome =
+  | (Extract<WriteOutcome, { kind: 'written' }> & { readonly wordsVersion: number })
+  | Extract<WriteOutcome, { kind: 'refused' }>;
+
+// Writes a version over the one that was read. A change of the labels alone leaves whose words they
+// are, and the version that last changed them.
+export async function writeNextVersion(
+  tx: ApplyTx<MemoryScope, NoIntent>,
+  parts: MemoryParts,
+  change: NextVersion,
+): Promise<VersionOutcome> {
+  const item = change.found.item;
+  const next = change.next;
+
+  const maker = await readWriter(tx, parts);
+
+  const writer = next.text === item.body.text ? toWriter(change.found.facts) : maker;
+  const wordsVersion = pickWordsVersion(change.found, next);
+
+  const result = await parts.items.edit(
+    tx,
+    item.item,
+    { base: item.version, body: next },
+    buildVersionOptions({
+      body: next,
+      provenance: await readProvenance(tx, parts, writer, next.sources),
+      writer,
+      wordsVersion,
+      maker,
+      ...(change.moveID === undefined ? {} : { moveID: change.moveID }),
+    }),
+  );
+
+  const outcome = pickWriteOutcome(result, item.shortID, parts.ownerName);
+
+  return outcome.kind === 'refused' ? outcome : { ...outcome, wordsVersion };
+}
+
+export function toWriter(facts: FactsTable): VersionWriter {
+  return { byOwner: facts.is_by_owner === 1, threadID: facts.thread_id, model: facts.model };
+}
+
+// The version that last changed the text or the end time, once next follows the item's version.
+export function pickWordsVersion(found: FoundItem, next: StoredBody): number {
+  const body = found.item.body;
+
+  return next.text === body.text && next.untilMs === body.untilMs
+    ? found.facts.words_version
+    : found.item.version + 1;
+}

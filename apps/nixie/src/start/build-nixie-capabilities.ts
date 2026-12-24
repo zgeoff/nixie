@@ -61,6 +61,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.retire': ['you', ...threads],
     'memory.restore': ['you', ...threads],
     'memory.pin': ['you', ...threads],
+    'memory.move-topic': ['you', ...threads],
+    'memory.list-unused': ['you', ...threads],
     'code.run': ['you', ...coders],
     'code.send-file': ['you', ...coders],
 
@@ -159,6 +161,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.forget': ['you'],
     'memory.notices': ['you'],
     'memory.undo': ['you'],
+    'memory.list': ['you'],
+    'memory.list-citing': ['you'],
+    'memory.read-versions': ['you'],
     'instructions.read': ['you'],
     'instructions.change': ['you'],
     'reminders.forget': ['you'],

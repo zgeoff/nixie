@@ -1,20 +1,37 @@
-import type { Actor, SubjectID } from '@heynixie/kernel';
+import type { ActionOrigin, Actor, SubjectID, SubjectRef, WiredRead } from '@heynixie/kernel';
 import type { SearchQueries } from '@heynixie/search';
 import type { VersionsTables } from '@heynixie/versions';
 
 export type MemorySubject = 'owner' | 'shared' | 'self';
 
-// owner: the owner wrote it. untrusted: any other actor wrote it.
+// owner: the owner wrote it, or it cites only messages of the owner's. untrusted: anything else.
 export type Provenance = 'owner' | 'untrusted';
 
+// Who wrote the words of a version. threadID and model are null for the owner and for an import that
+// can't tell.
+export interface VersionWriter {
+  readonly byOwner: boolean;
+  readonly threadID: string | null;
+  readonly model: string | null;
+}
+
 // What a version holds in clear for memory's own projection, so a rebuild over erased payloads gives
-// the same rows. byOwner is absent on a change no actor chose, such as a lapse.
+// the same rows. byOwner and threadID name who made the change, and are absent on a change no actor
+// chose, such as a lapse. writer names who wrote the words that the version shows.
 export interface MemoryClear {
   readonly subject?: MemorySubject | undefined;
   readonly provenance?: Provenance | undefined;
   readonly untilMs?: number | null | undefined;
+  readonly writer?: VersionWriter | undefined;
+
+  // The last version that changed the text or the end time.
+  readonly wordsVersion?: number | undefined;
   readonly byOwner?: boolean | undefined;
+  readonly threadID?: string | null | undefined;
   readonly lapse?: true | undefined;
+
+  // The action of a move, which its versions share.
+  readonly moveID?: string | undefined;
 }
 
 export interface FactsTable {
@@ -23,17 +40,57 @@ export interface FactsTable {
   readonly subject: MemorySubject;
   readonly provenance: Provenance;
   readonly until_ms: number | null;
+  readonly words_version: number;
+  readonly is_by_owner: 0 | 1;
+  readonly thread_id: string | null;
+  readonly model: string | null;
 }
 
-interface NoticesTable {
+// Each change that an actor or an end time made here.
+export interface ChangesTable {
   readonly change_id: string;
   readonly item_id: string;
+  readonly seq: number;
+  readonly made_by: 'owner' | 'assistant' | 'end-time';
+  readonly thread_id: string | null;
+  readonly move_id: string | null;
+
+  // Whether a thread that knows the fact should hear of it: its words, its end time or its state.
+  readonly is_news: 0 | 1;
+}
+
+interface CitationsTable {
+  readonly item_id: string;
+  readonly version: number;
+  readonly source_type: string;
+  readonly source_id: string;
+}
+
+// How often a fact came up, and when it last did by any way but its ID.
+export interface UsageTable {
+  readonly item_id: string;
+  readonly searches: number;
+  readonly triggers: number;
+  readonly related: number;
+  readonly named: number;
+  readonly first_at_ms: number;
+  readonly last_at_ms: number | null;
+}
+
+// The newest words of each fact that a thread recalled or wrote, and their place in the log.
+interface HeldTable {
+  readonly thread_id: string;
+  readonly item_id: string;
+  readonly words_version: number;
   readonly seq: number;
 }
 
 export interface MemoryOwnTables {
   readonly memory_facts: FactsTable;
-  readonly memory_notices: NoticesTable;
+  readonly memory_changes: ChangesTable;
+  readonly memory_citations: CitationsTable;
+  readonly memory_usage: UsageTable;
+  readonly memory_held: HeldTable;
 }
 
 export type MemoryTables = VersionsTables<'memory', 'item'> & MemoryOwnTables;
@@ -46,6 +103,23 @@ export interface MemoryScope {
 
 export type MemorySearch = SearchQueries;
 
+export interface IndexSettings {
+  // The room for the index, or 0 for no index.
+  readonly tokens: number;
+
+  // A topic with more items than this opens folded.
+  readonly openTopicItems: number;
+
+  // The gists or topics on one page of a recall.
+  readonly topicPage: number;
+}
+
+export interface TriggerSettings {
+  readonly items: number;
+  readonly minScore: number;
+  readonly minSimilarity: number;
+}
+
 export interface MemoryOptions {
   // Whether an actor is the owner, whose changes need no notice.
   readonly isOwner: (actor: Actor) => boolean;
@@ -53,24 +127,68 @@ export interface MemoryOptions {
   // The user's configured name.
   readonly ownerName: string;
   readonly pinnedCoreTokens?: number;
+  readonly index?: IndexSettings;
+  readonly triggers?: TriggerSettings;
+
+  // Whether a thread hears which facts the owner forgot. Left out: it does.
+  readonly tellsForgets?: boolean;
+
+  // The model of a thread, which each version keeps with who wrote it.
+  readonly readThreadModel: (
+    wired: WiredRead,
+    threadID: string,
+  ) => Promise<{ readonly model: string } | null>;
+
+  // Where the transcript opened of the thread that asked for an action.
+  readonly readTranscript: (
+    wired: WiredRead,
+    action: Pick<ActionOrigin, 'cause'>,
+  ) => Promise<{ readonly openedSeq: number } | null>;
+
+  // The distribution's words for another feature's record, or null when the action may not read it.
+  // The action is null for a card, which only the owner reads.
+  readonly describeRecord: (
+    wired: WiredRead,
+    action: ActionOrigin | null,
+    subject: SubjectRef,
+  ) => Promise<string | null>;
+
+  // Whether a message is the owner's own, for an action that cites it.
+  readonly probeOwnMessage: (
+    wired: WiredRead,
+    action: Pick<ActionOrigin, 'cause'>,
+    messageID: string,
+  ) => Promise<boolean>;
+
+  // Whether a thread may write the assistant's notes about itself.
+  readonly readOwnNotesGrant: (wired: WiredRead, threadID: string) => Promise<boolean>;
 }
 
-type RefusalCode =
-  | 'NOT_FOUND'
-  | 'STALE_VERSION'
-  | 'UNKNOWN_SOURCE'
-  | 'TEXT_TOO_LONG'
-  | 'INVISIBLE_CHARACTER'
-  | 'UNTIL_PASSED'
-  | 'PINNED_CORE_FULL'
-  | 'NOT_ACTIVE'
-  | 'NOT_RETIRED'
-  | 'UNCHANGED'
-  | 'DAMAGED';
+export type RefusalKind =
+  | 'not-found'
+  | 'stale'
+  | 'unknown-source'
+  | 'text-too-long'
+  | 'invisible-character'
+  | 'until-passed'
+  | 'pinned-full'
+  | 'not-active'
+  | 'not-retired'
+  | 'unchanged'
+  | 'damaged'
+  | 'own-notes-not-allowed'
+  | 'empty-move'
+  | 'same-topic'
+  | 'topic-too-long'
+  | 'pinned-subject-move'
+  | 'stale-items';
 
 export interface MemoryRefusal {
-  readonly code: RefusalCode;
+  readonly kind: RefusalKind;
   readonly message: string;
+
+  // The facts that changed since the page showed them.
+  readonly items?: SubjectID<'memory.item'>[] | undefined;
 }
 
 type ItemID = SubjectID<'memory.item'>;
@@ -80,6 +198,7 @@ export interface Written {
   readonly itemID: ItemID;
   readonly shortID: string;
   readonly version: number;
+  readonly wordsVersion: number;
 }
 
 export type {

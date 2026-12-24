@@ -13,6 +13,9 @@ async function setupTest() {
   const readContext = makeMemoryContext({
     includesThread: (threadID) => threadID !== 'task-thread',
     includesStatus: (threadID) => threadID === 'thread-1',
+    includesNews: (threadID) => threadID === 'thread-1',
+    relatedAfter: ['reminders.set'],
+    conversationThreadID: 'thread-1',
     nowMs: () => ctx.clock.now(),
     ownerName: 'Robin',
   });
@@ -48,7 +51,9 @@ async function setupTest() {
         new AbortController().signal,
       ),
     pin: (text: string) =>
-      readDoneValue(ctx.owner.act('memory.remember', { text, subject: 'owner', isPinned: true })),
+      readDoneValue(
+        ctx.owner.act('memory.remember', { ...ctx.labels, text, subject: 'owner', isPinned: true }),
+      ),
     unpin: (item: SubjectID<'memory.item'>) =>
       readDoneValue(ctx.owner.act('memory.pin', { itemID: item, version: 1, isPinned: false })),
   };
@@ -63,10 +68,13 @@ test("it hands the model loop a pinned block whose shown items match the loop's 
     {
       title: 'Pinned memory',
       opensAs: 'pinned-memory',
-      text: expect.stringMatching(/ v1 · 8 May, about Robin\] Name is Robin$/u),
+      text: expect.stringMatching(
+        / v1 · 8 May, about Robin, Robin wrote it, from a letter\] Name is Robin$/u,
+      ),
       sources: [{ type: 'memory.item', id: pinned.itemID }],
       shownItems: [
         'memory-pinned:all@0',
+        expect.stringMatching(/^memory-news:all@\d+$/u),
         `memory:${pinned.itemID}@1`,
         `memory-pinned:${pinned.itemID}@1`,
       ],
@@ -127,6 +135,7 @@ test('it says once that a pinned item ended, and nothing when it is unpinned aft
 
   const pinned = await readDoneValue(
     ctx.owner.act('memory.remember', {
+      ...ctx.labels,
       text: 'Is in Lisbon this week',
       subject: 'owner',
       isPinned: true,

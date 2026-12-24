@@ -3,6 +3,7 @@ import { readStoryQuestion } from './read-story-question.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 import { writeAskedReminders } from './write-asked-reminders.ts';
 import { writeStoryAnswer } from './write-story-answer.ts';
+import { writeStorySource } from './write-story-source.ts';
 
 // The user reads, edits, puts off, answers and forgets what the conversation asks for, some of it while
 // nixie is paused.
@@ -36,10 +37,18 @@ const REMINDERS = [
 // What the conversation asks to remember sets no deadline of its own, so its question expires when the
 // user's rules say.
 async function writeQuestions(nixie: StoryNixie): Promise<void> {
+  const source = await writeStorySource(nixie);
+
   await writeAskedReminders(nixie, REMINDERS, [
     {
       name: 'memory_remember',
-      input: { subject: 'owner', text: 'The compost heap is behind the shed.' },
+      input: {
+        subject: 'owner',
+        text: 'The compost heap is behind the shed.',
+        gist: 'where the compost heap is',
+        topic: 'Garden',
+        sourceIDs: [source],
+      },
     },
   ]);
 }

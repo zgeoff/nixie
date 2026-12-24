@@ -21,6 +21,7 @@ export interface V1VersionRow {
   readonly intent_evidence: string | null;
   readonly origin: string;
   readonly source: string;
+  readonly model: string | null;
   readonly sequence: number;
   readonly recorded_at: number;
   readonly until: number | null;
@@ -130,6 +131,7 @@ export interface ImportedVersion {
   readonly sequence: number;
   readonly atMs: number;
   readonly isByOwner: boolean;
+  readonly model: string | null;
   readonly subject: MemorySubject;
   readonly untilMs: number | null;
   readonly citedSequences: readonly number[];

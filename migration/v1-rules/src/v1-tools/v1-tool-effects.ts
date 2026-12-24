@@ -6,6 +6,7 @@ export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
   ['file.send', ['write']],
   ['log.read_image', ['read']],
   ['memory.edit', ['memory_write']],
+  ['memory.list_unused', ['read']],
   ['memory.pin', ['memory_write']],
   ['memory.recall', ['read']],
   ['memory.remember', ['memory_write']],

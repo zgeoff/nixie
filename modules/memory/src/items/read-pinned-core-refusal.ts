@@ -35,7 +35,7 @@ export async function readPinnedCoreRefusal(
   return neededTokens <= check.budgetTokens
     ? null
     : {
-        code: 'PINNED_CORE_FULL',
+        kind: 'pinned-full',
         message: `With this item, pinned memory would hold ${neededTokens.toLocaleString('en-US')} tokens, over its limit of ${check.budgetTokens.toLocaleString('en-US')}. Unpin another item or shorten this one.`,
       };
 }

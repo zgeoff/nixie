@@ -1,7 +1,15 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 
-export const shownSourceOutput = z.object({ source: field.subject(), isForgotten: z.boolean() });
+export const shownSourceOutput = z.object({
+  source: field.subject(),
+  isForgotten: z.boolean(),
+
+  // what the source is, in words, or null when nixie has none to show
+  words: z.string().nullable(),
+});
+
+const writtenBy = z.enum(['owner', 'assistant']);
 
 const keptVersion = z.object({
   version: z.int(),
@@ -9,6 +17,17 @@ const keptVersion = z.object({
   atMs: field.time(),
   actorID: z.string(),
   text: z.string().nullable(),
+  gist: z.string().nullable(),
+  topic: z.string().nullable(),
+  untilMs: field.time().nullable(),
+  writtenBy: writtenBy.nullable(),
+  threadID: field.id('threads.thread').nullable(),
+  model: z.string().nullable(),
+  sources: z.array(shownSourceOutput),
+  quote: z.string().optional(),
+
+  // the version that came after it, or null for the one in use
+  replacedBy: z.int().nullable(),
 });
 
 const removedVersion = z.object({ version: z.int(), isRemoved: z.literal(true) });
@@ -19,6 +38,9 @@ export const recalledItemOutput = z.object({
   itemID: field.id('memory.item'),
   shortID: z.string(),
   version: z.int(),
+
+  // the last version that changed the text or the end time
+  wordsVersion: z.int(),
   state: z.enum(['active', 'retired']),
   subject: z.enum(['owner', 'shared', 'self']),
   provenance: z.enum(['owner', 'untrusted']),
@@ -30,9 +52,23 @@ export const recalledItemOutput = z.object({
   untilMs: field.time().nullable(),
   createdAtMs: field.time(),
   editedAtMs: field.time(),
+
+  // who wrote the words, on which thread and with which model
+  writtenBy,
+  threadID: field.id('threads.thread').nullable(),
+  model: z.string().nullable(),
+
+  // how often the item came up, in words
+  usage: z.string(),
   sources: z.array(shownSourceOutput),
+
+  // what was said when an older item came up
+  quote: z.string().optional(),
   search: itemSearch.optional(),
   history: historyOutput.optional(),
+
+  // the oldest versions that a long history leaves out
+  historyLeftOut: z.int().optional(),
 });
 
 export type ShownSource = z.infer<typeof shownSourceOutput>;

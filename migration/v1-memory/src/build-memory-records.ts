@@ -114,6 +114,7 @@ function collectImportItem(item: ImportedItem, identity: RecordIdentity): Collec
       provenance: version.isByOwner ? 'owner' : 'untrusted',
       untilMs: version.untilMs,
       sources,
+      writer: { byOwner: version.isByOwner, threadID: null, model: version.model },
       content: pickContent(version, identity),
     };
   };
@@ -162,12 +163,16 @@ function pickContent(
     };
   }
 
+  // The words of the message that the fact came from lead the version's quotes.
+  const quote = version.quotes.at(0);
+
   return {
     kind: 'present',
     text: content.text,
     gist: content.gist,
     topic: content.topic,
     triggers: content.triggers,
+    ...(quote === undefined ? {} : { quote: quote.quote }),
   };
 }
 

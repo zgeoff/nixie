@@ -5,6 +5,7 @@ import { search } from '@heynixie/search';
 import type { Encoder, SearchFailure } from '@heynixie/search';
 import invariant from 'tiny-invariant';
 import { memory } from '../memory.ts';
+import type { IndexSettings } from '../types.ts';
 import { buildLetters } from './build-letters.ts';
 import { buildWordIndex } from './build-word-index.ts';
 
@@ -21,6 +22,17 @@ export interface MemoryHostOptions {
   // a keyword score per word in place of the stand-in index's 5, to place a match beside a floor
   readonly wordScores?: Readonly<Record<string, number>>;
   readonly pinnedCoreTokens?: number;
+  readonly index?: IndexSettings;
+  readonly tellsForgets?: boolean;
+
+  // the messages that are the owner's own
+  readonly ownMessages?: readonly string[];
+
+  // whether tasks may write the assistant's notes about itself. Left out: every thread may.
+  readonly allowsOwnNotes?: boolean;
+
+  // where the transcript of every thread opened
+  readonly readOpenedSeq?: () => number;
 
   // the policy asks the owner before each change the assistant makes
   readonly asksBeforeAssistantChanges?: true;
@@ -102,8 +114,13 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
     },
   });
 
+  const letter = await wrap(testHost, first).writeLetter();
+
   return {
     ...wrap(testHost, first),
+
+    // What every new item needs, for a test that is about something else.
+    labels: { gist: 'a note', topic: 'Misc', sourceIDs: [letter] },
 
     // A new process over the same store: fresh feature and search objects, so nothing in memory
     // survives but what replay rebuilds.
@@ -133,6 +150,14 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
     ...(options.pinnedCoreTokens === undefined
       ? {}
       : { pinnedCoreTokens: options.pinnedCoreTokens }),
+    ...(options.index === undefined ? {} : { index: options.index }),
+    ...(options.tellsForgets === undefined ? {} : { tellsForgets: options.tellsForgets }),
+    readThreadModel: () => Promise.resolve({ model: 'scripted-1' }),
+    readTranscript: () => Promise.resolve({ openedSeq: options.readOpenedSeq?.() ?? 0 }),
+    describeRecord: (_wired, _action, subject) => Promise.resolve(`the ${subject.type}`),
+    probeOwnMessage: (_wired, _action, messageID) =>
+      Promise.resolve(options.ownMessages?.includes(messageID) ?? false),
+    readOwnNotesGrant: () => Promise.resolve(options.allowsOwnNotes ?? true),
   });
 
   const letters = buildLetters();
