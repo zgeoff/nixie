@@ -343,8 +343,9 @@ One context source reads `memory.context` for the thread, and its blocks come in
 - **A new task** gets the pinned facts, the index and the facts whose triggers match its brief.
   nixie never searches memory with the brief, because the task can search when it wants to.
 - **An ended pin** still has its pin, and its current version has an `until_ms` at or before now.
-  Read both for each pin the thread was told of, never from the list of active pins, because the
-  lapse worker has often retired the fact by then. Any other lost pin reads as unpinned.
+  Read both for each pin that the thread was told of, or that it set itself since then, never from
+  the list of active pins, because the lapse worker has often retired the fact by then. Any other
+  lost pin reads as unpinned.
 
 The thread remembers what it was told as shown items:
 
