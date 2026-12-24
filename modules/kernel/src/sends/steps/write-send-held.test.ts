@@ -36,7 +36,7 @@ async function setupTest() {
       const asksAttempt =
         rule.asksBeforeAttempt &&
         input.check.kind === 'attempt' &&
-        input.check.answeredAtMs === null;
+        input.check.answeredSeq === null;
 
       const asksNew =
         rule.asksBeforeNew && input.check.kind === 'new' && input.operation === 'courier.mail';

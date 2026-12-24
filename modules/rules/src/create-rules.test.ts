@@ -124,7 +124,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     },
     placeLists: {
       '@known': (_wired, place) => {
-        const held = knownHosts.has(place.id) ? { sinceMs: 0 } : null;
+        const held = knownHosts.has(place.id) ? { sinceSeq: 0 } : null;
 
         return Promise.resolve(held);
       },
@@ -178,7 +178,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     startMs: Date.UTC(2031, 2, 3),
   });
 
-  const owner = testHost.host.capability({ id: 'owner', label: 'you' }, [
+  const ownerOperations = [
     'kernel.activity',
     'kernel.answer',
     'kernel.forget',
@@ -191,7 +191,20 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     'market.open',
     'wallet.add-card',
     'wallet.save-page',
-  ]);
+  ] as const;
+
+  const you = { id: 'owner', label: 'you' };
+  const owner = testHost.host.capability(you, ownerOperations);
+
+  // Each of your actions comes with a tap from the last ten minutes.
+  const tappingPage = testHost.host.capability(you, ownerOperations, { transport: 'push' });
+
+  const ownerWithTap = {
+    act: <Name extends 'rules.change' | 'kernel.forget'>(
+      name: Name,
+      input: Parameters<typeof tappingPage.act<Name>>[1],
+    ) => tappingPage.act(name, input, { presence: { transport: 'push', evidence: 'recent' } }),
+  };
 
   const assistant = testHost.host.capability({ id: 'assistant', label: 'the assistant' }, [
     'rules.change',
@@ -322,6 +335,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
         tx.db.selectFrom('rules_lapses').select(['version']).execute(),
       ),
     owner,
+    ownerWithTap,
     assistant,
 
     // The item ID of each active rule, the most recently changed first.
@@ -490,6 +504,131 @@ test('it stops asking about every action once you forget a rule it could not rea
     changed: '',
   });
 });
+
+test.each(['deny', 'ask'] as const)(
+  'it takes the tap that a retire takes before you forget a rule with the ruling %s',
+  async (ruling) => {
+    const ctx = await setupTest({});
+
+    await ctx.owner.act('rules.change', {
+      kind: 'write',
+      body: { name: 'no notes', ruling, effects: ['notebook.write'] },
+    });
+
+    const [item = ''] = await ctx.readRuleItems();
+
+    const forget = { subject: { type: 'rules.rule', id: item } };
+
+    const untapped = await ctx.owner.act('kernel.forget', forget);
+    const kept = await ctx.readRuleItems();
+    const tapped = await ctx.ownerWithTap.act('kernel.forget', forget);
+
+    expect({ untapped, kept, tapped: tapped.kind }).toStrictEqual({
+      untapped: {
+        kind: 'denied',
+        actionID: expect.any(String),
+        canRetry: true,
+        reason: {
+          text: 'it needs a recent passkey tap',
+          credits: [],
+          detail: { level: 'recent' },
+        },
+      },
+      kept: [item],
+      tapped: 'done',
+    });
+  },
+);
+
+test('it takes a tap before you forget a rule it could not read, which then goes', async () => {
+  const ctx = await setupTest({});
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'no notes', ruling: 'deny', effects: ['notebook.write'] },
+  });
+
+  const [item = ''] = await ctx.readRuleItems();
+
+  await ctx.writeStoredBody(item, { name: 'no notes', ruling: 'deny', onlyFrom: ['the shed'] });
+
+  const forget = { subject: { type: 'rules.rule', id: item } };
+
+  const untapped = await ctx.owner.act('kernel.forget', forget);
+  const tapped = await ctx.ownerWithTap.act('kernel.forget', forget);
+  const left = await ctx.readRuleItems();
+
+  expect({ untapped: untapped.kind, tapped: tapped.kind, left }).toStrictEqual({
+    untapped: 'denied',
+    tapped: 'done',
+    left: [],
+  });
+});
+
+test('it takes no tap to forget an allow rule, or a deny you retired', async () => {
+  const ctx = await setupTest({});
+
+  await ctx.ownerWithTap.act('rules.change', {
+    kind: 'write',
+    body: { name: 'notes', ruling: 'allow', effects: ['notebook.write'] },
+  });
+
+  const [allow = ''] = await ctx.readRuleItems();
+
+  const denied = await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'no notes', ruling: 'deny', effects: ['notebook.write'] },
+  });
+
+  invariant(denied.kind === 'done', `the deny was not written: ${denied.kind}`);
+
+  const items = await ctx.readRuleItems();
+
+  const deny = items.find((item) => item !== allow) ?? '';
+
+  await ctx.ownerWithTap.act('rules.change', {
+    kind: 'retire',
+    rule: denied.value.rule,
+    base: 1,
+  });
+
+  const first = await ctx.owner.act('kernel.forget', {
+    subject: { type: 'rules.rule', id: allow },
+  });
+
+  const second = await ctx.owner.act('kernel.forget', {
+    subject: { type: 'rules.rule', id: deny },
+  });
+
+  expect([first.kind, second.kind]).toStrictEqual(['done', 'done']);
+});
+
+test.each([['has(args.title)'], ['"title" in args'], ['size(args) > 0'], ['args.size() > 0']])(
+  'it asks when a deny tests with %s for an argument it may not read',
+  async (condition) => {
+    const ctx = await setupTest();
+
+    await ctx.owner.act('rules.change', {
+      kind: 'write',
+      body: { name: 'tags', ruling: 'allow', effects: ['notebook.tag'] },
+    });
+
+    const written = await ctx.owner.act('rules.change', {
+      kind: 'write',
+      body: {
+        name: 'no titles',
+        ruling: 'deny',
+        effects: ['notebook.tag'],
+        condition,
+        note: 'never tag by title',
+      },
+    });
+
+    const tagged = await ctx.assistant.act('notebook.tag', { title: 'ferns', tag: 'green' });
+
+    expect([written.kind, tagged.kind]).toStrictEqual(['done', 'asked']);
+  },
+);
 
 test('it lists and weighs 4 rules, one of them damaged, in as many reads as 1', async () => {
   const ctx = await setupTest();

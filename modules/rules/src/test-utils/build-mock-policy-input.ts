@@ -35,9 +35,10 @@ export function buildMockAnswerCheck(
     presence: null,
     cause: [],
     atMs: Date.UTC(2031, 2, 3),
+    answeredSeq: 9,
   };
 }
 
-export function buildMockAttemptCheck(answeredAtMs: number | null): PolicyInput['check'] {
-  return { kind: 'attempt', sendID: toTagged<SendID>('send-1'), attempt: 1, answeredAtMs };
+export function buildMockAttemptCheck(answeredSeq: number | null): PolicyInput['check'] {
+  return { kind: 'attempt', sendID: toTagged<SendID>('send-1'), attempt: 1, answeredSeq };
 }

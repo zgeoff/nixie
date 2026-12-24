@@ -24,6 +24,7 @@ interface CardAnswer {
 // one mail account.
 export async function startDeskHost(options: DeskOptions = {}) {
   const tried: string[] = [];
+  const ran: string[] = [];
   const outage = { failures: 0 };
 
   const moves = new Map<string, string>();
@@ -55,7 +56,7 @@ export async function startDeskHost(options: DeskOptions = {}) {
 
     const features = [
       rules.feature,
-      buildDeskFeature({ tried, outage }),
+      buildDeskFeature({ tried, ran, outage }),
       buildTestFetch({ moves, contacted }),
     ] as const;
 
@@ -160,6 +161,7 @@ export async function startDeskHost(options: DeskOptions = {}) {
     },
     clock: testHost.clock,
     tried,
+    ran,
     outage,
     moves,
     contacted,

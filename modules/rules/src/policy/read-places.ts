@@ -3,7 +3,7 @@ import type { HeldList, RuledPlace } from '../types.ts';
 import type { ListKeeper } from './types.ts';
 
 // Each place, with each list that holds it, and for an origin each that holds its host. A list whose
-// keeper throws is there with no time, because the place may be on it.
+// keeper throws is there with no place in the log, because the place may be on it.
 export function readPlaces(
   wired: WiredRead,
   places: readonly RuledPlace[],
@@ -44,8 +44,8 @@ async function readList(
   try {
     const held = await readHeld();
 
-    return held === null ? [] : [{ name, sinceMs: held.sinceMs }];
+    return held === null ? [] : [{ name, sinceSeq: held.sinceSeq }];
   } catch {
-    return [{ name, sinceMs: null }];
+    return [{ name, sinceSeq: null }];
   }
 }

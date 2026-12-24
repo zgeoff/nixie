@@ -7,7 +7,7 @@ import type { ContactPlace } from '../../types.ts';
 import { collectKeptPlaces } from '../decide/collect-kept-places.ts';
 import type { PlaceRecord } from '../decide/collect-kept-places.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
-import { readApprovedContacts } from './read-approved-contacts.ts';
+import { readSendApproval } from './read-send-approval.ts';
 
 // The places a probe of the send may look at: those its attempts were allowed. A ruling that
 // can't be read allows none.
@@ -28,7 +28,7 @@ async function readPlaceRecords(
 ): Promise<readonly PlaceRecord[]> {
   const log = deps.context.log;
 
-  const approved = await readApprovedContacts(ktx, deps, row);
+  const approval = await readSendApproval(ktx, deps, row);
   const acted = await readSubjectEvents(log, ktx.tx, { type: 'kernel.action', id: row.action_id });
   const sent = await readSubjectEvents(log, ktx.tx, { type: 'kernel.send', id: row.send_id });
 
@@ -46,7 +46,7 @@ async function readPlaceRecords(
 
     // Only the last answer matters, so each stands for the card that was approved last.
     if (event.kind === 'kernel.send-answered') {
-      records.push({ kind: 'approved', contacts: approved });
+      records.push({ kind: 'approved', contacts: approval.contacts });
     }
 
     if (event.kind === ACTION_RULED) {

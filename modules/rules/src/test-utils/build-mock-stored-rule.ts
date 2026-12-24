@@ -10,7 +10,7 @@ export function buildMockStoredRule(
     shortID: `u-${body.name}`,
     version: 1,
     atMs: 0,
-    changedAtMs: 0,
+    changedSeq: 0,
     body,
     issues: [],
     ...overrides,

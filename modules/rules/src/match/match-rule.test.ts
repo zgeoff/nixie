@@ -183,7 +183,7 @@ test.each<UnreadRow>([
   const place = {
     kind: 'email',
     id: 'sam@school.example',
-    lists: [{ name: '@known', sinceMs: null }],
+    lists: [{ name: '@known', sinceSeq: null }],
   };
 
   expect(ctx.match({ name: 'people', ...row.rule }, { destinations: [place] })).toBe(row.result);
@@ -205,7 +205,7 @@ test.each<[string, RuleMatch, string[]]>([
   const place = {
     kind: 'email',
     id: 'sam@school.example',
-    lists: lists.map((name) => ({ name, sinceMs: 0 })),
+    lists: lists.map((name) => ({ name, sinceSeq: 0 })),
   };
 
   expect(ctx.match(rule, { destinations: [place] })).toBe(result);

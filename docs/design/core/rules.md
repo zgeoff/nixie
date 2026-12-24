@@ -125,8 +125,8 @@ interface RulesOptions {
   readZone: WiredReadPort<[], string>;
 }
 
-// When the place joined the list, or null when it isn't on it.
-type ListKeeper = (wired: WiredRead, place: Destination) => Promise<{ sinceMs: number } | null>;
+// The log's place of the event that put the place on the list, or null when it isn't on it.
+type ListKeeper = (wired: WiredRead, place: Destination) => Promise<{ sinceSeq: number } | null>;
 
 // Everything the distribution chooses about consent. The package has no default for any of it.
 interface ConsentOptions {
@@ -259,12 +259,18 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 
 | The kernel checks                            | Rules decide by                                          |
 | -------------------------------------------- | -------------------------------------------------------- |
-| your answer to a card                        | the tap it takes, and nothing else                       |
+| your answer to a card                        | the tap it takes, and a later deny, as in the next row   |
 | an attempt of an action you approved         | a later deny, or a deny that can't be checked            |
 | an attempt of an action that a rule allowed  | the rules alone, with no ask for widening or `alwaysAsk` |
 | a place found on the way, such as a redirect | the same, and your answer doesn't stand in for it        |
 | the place of background work                 | the same, as the work's own name                         |
 
+- A later deny is one that changed after your answer, in the order of the log. The clock plays no
+  part, because it can be set back.
+- A pause can hold your answer for hours. When a later deny then stops the action, the card opens
+  again.
+- A condition that reads an argument marked as free text fails when the action gives that argument.
+  So does a condition that asks whether that argument is there, or that counts the arguments.
 - A deny refuses an action on the `alwaysAsk` list, with no question.
 - A read on the `neverAsk` list runs unless a deny refuses it, or a deny can't be checked. An ask, a
   rule that can't be read and a missing allow don't hold it, and its record credits none of them.
@@ -300,8 +306,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - A list name that nothing keeps matches no place, and the rule shows an issue. A keeper that throws
   counts as a failed condition.
 - A list is read in the policy's own transaction. A deny that matches through a list counts as
-  changed when the rule or the place on it did, whichever is later. So a place you block after an
-  approval stops the next attempt.
+  changed when the rule or the place on it did, whichever comes later in the log. So a place you
+  block after an approval stops the next attempt.
 - A `cardOffers` offer runs before the approval, as its own action. When the approval then fails,
   what the offer did stays, and the card is drawn again.
 - An allow leaves `payment-frame` destinations out when it checks its places, so a rule for a shop
@@ -353,6 +359,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
   as built, alone or beside the changes above.
 - Adding an `except` block to an allow narrows it, and so does removing one from an ask or a deny.
 - Any other change to what a rule matches widens, a condition and a check included.
+- Forgetting a rule in force widens when retiring it would. Forgetting one that can't be read always
+  widens, because it may be a deny.
 - When an ask or a deny rule reaches its end, nixie records it once for each version of the rule,
   because access widens at that moment. The rules page shows it.
 
@@ -443,6 +451,12 @@ The first three are the first tests to write.
   one.
 - A turn opens with its memory under a rule that asks before every read inside nixie, and a memory
   read that the assistant chooses still asks. A deny on the turn's own read keeps the memory out.
+- A deny you write after an approval stops the next attempt, even when the clock was set back in
+  between. One you write while a pause holds the approval stops the action, and its card opens
+  again.
+- With a deny that tests whether a free-text argument is there, nixie asks you when the action gives
+  that argument.
+- Forgetting a deny takes the tap that retiring it takes.
 - A tool that a server brings while nixie runs is judged at its first use.
 - An allow that lists hosts never covers `'any'`, another port or another range.
 - An idle poll of a mailbox passes the standard rules with no question.

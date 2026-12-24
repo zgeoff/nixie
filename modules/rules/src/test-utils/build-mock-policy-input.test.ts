@@ -37,14 +37,15 @@ test('#buildMockAnswerCheck builds an answer by the given actor', () => {
     presence: null,
     cause: [],
     atMs: Date.UTC(2031, 2, 3),
+    answeredSeq: 9,
   });
 });
 
-test('#buildMockAttemptCheck builds a first attempt with the given answer time', () => {
+test('#buildMockAttemptCheck builds a first attempt with the given place of its answer', () => {
   expect(buildMockAttemptCheck(5)).toStrictEqual({
     kind: 'attempt',
     sendID: toTagged<SendID>('send-1'),
     attempt: 1,
-    answeredAtMs: 5,
+    answeredSeq: 5,
   });
 });

@@ -2,12 +2,12 @@ import type { Effect, JsonValue, PolicyInput, Presence, WiredRead } from '@heyni
 
 type Place = PolicyInput['impact']['destinations'][number];
 
-// When the place joined a list that another feature keeps, or null when it isn't on it, read in the
-// policy's own transaction.
+// The log's place of the event that put the place on a list that another feature keeps, or null when it
+// isn't on it, read in the policy's own transaction.
 export type ListKeeper = (
   wired: WiredRead,
   place: Place,
-) => Promise<{ readonly sinceMs: number } | null>;
+) => Promise<{ readonly sinceSeq: number } | null>;
 
 // Something else a card can do about the action. The client runs it as you, then approves the action.
 export interface CardOffer {

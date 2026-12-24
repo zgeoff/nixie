@@ -51,7 +51,7 @@ async function setupTest() {
       return kept;
     },
     policy: (_wired, input) => {
-      const isApproved = input.check.kind === 'attempt' && input.check.answeredAtMs !== null;
+      const isApproved = input.check.kind === 'attempt' && input.check.answeredSeq !== null;
 
       const isDenied =
         !isApproved && input.impact.destinations.some((place) => denied.has(place.id));

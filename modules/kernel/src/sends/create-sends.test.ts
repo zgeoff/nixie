@@ -157,6 +157,7 @@ async function setupTest() {
         owners: new Map(),
       }),
       neverForgotten: new Set(),
+      forgetWidens: new Map(),
       inputChecks: [],
       outbox: () => Promise.reject(new Error('these tests deliver no notice')),
       onAnswered: null,

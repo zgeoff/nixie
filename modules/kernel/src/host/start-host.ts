@@ -11,6 +11,7 @@ import type { HeldInstallation } from '../installation/installation-key.ts';
 import type { OpenedInstallation } from '../installation/open-installation.ts';
 import type { InstallationRequest } from '../installation/resolve-installation.ts';
 import { runAnswerSweep } from '../kernel-ops/answer/run-answer-sweep.ts';
+import type { KernelContext } from '../kernel-parts.ts';
 import { createClosedNetwork } from '../reach/create-closed-network.ts';
 import { openWorkNetwork } from '../reach/open-work-network.ts';
 import { readDoneAction } from '../reach/read-done-action.ts';
@@ -312,6 +313,7 @@ async function runStart<
     owners: refusal.owners,
     shortIDPrefixes: refusal.shortIDPrefixes,
     neverForgotten: refusal.neverForgotten,
+    forgetWidens: refusal.forgetWidens,
     wired,
     signal: controller.signal,
   });
@@ -499,6 +501,7 @@ interface OpenedStore extends LoggedStore {
   readonly operations: CollectedOperations;
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
   readonly neverForgotten: ReadonlySet<string>;
+  readonly forgetWidens: KernelContext['forgetWidens'];
 }
 
 async function openStore(
@@ -541,5 +544,6 @@ async function openStore(
     operations: collected.operations,
     shortIDPrefixes: collected.shortIDPrefixes,
     neverForgotten: collected.neverForgotten,
+    forgetWidens: collected.forgetWidens,
   };
 }

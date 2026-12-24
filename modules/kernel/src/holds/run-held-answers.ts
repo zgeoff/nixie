@@ -1,6 +1,7 @@
 import { toTagged } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
 import { runApart } from '../act/run-apart.ts';
-import type { PayloadRead } from '../core-tier/types.ts';
+import type { JsonObject } from '../core-tier/types.ts';
 import type { KernelContext, KernelParts, KernelReadTx } from '../kernel-parts.ts';
 import { answerQuestion } from '../questions/answer-question.ts';
 import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
@@ -42,21 +43,21 @@ async function runHeldAnswer(
   round: HeldAnswerRound,
   row: HeldAnswerRow,
 ): Promise<void> {
-  const payload = await context.read((ktx) => readReadyPayload(ktx, context, parts, row));
+  const ready = await context.read((ktx) => readReadyAnswer(ktx, context, parts, row));
 
   // Once nixie begins to stop, the answer stays held for the next start.
-  if (payload === null || round.closing.aborted) {
+  if (ready === null || round.closing.aborted) {
     return;
   }
 
-  if (payload.kind === 'present') {
-    const given = parseHeldAnswer(payload.payload);
+  if (ready.kind === 'present') {
+    const given = parseHeldAnswer(ready.payload);
 
     const result = await answerQuestion(
       { context, parts },
       { actor: given.actor, presence: given.presence, cause: given.cause },
       { ...given.answer, questionID: toTagged<QuestionID>(row.question_id) },
-      { kind: 'held', atMs: row.at_ms },
+      { kind: 'held', atMs: row.at_ms, seq: ready.seq },
     );
 
     // The host is going down, or the work was held again meanwhile.
@@ -68,13 +69,42 @@ async function runHeldAnswer(
   await round.write((ktx) => writeHeldAnswerDropped(ktx, row));
 }
 
+type ReadyAnswer =
+  | { readonly kind: 'present'; readonly payload: JsonObject; readonly seq: number }
+  | { readonly kind: 'lost' };
+
 // The answer as the user gave it, or null while something holds its work.
-async function readReadyPayload(
+async function readReadyAnswer(
   ktx: KernelReadTx,
   context: KernelContext,
   parts: KernelParts,
   row: HeldAnswerRow,
-): Promise<PayloadRead | null> {
+): Promise<ReadyAnswer | null> {
+  const isReady = await readIsReady(ktx, parts, row);
+
+  if (!isReady) {
+    return null;
+  }
+
+  const read = await context.log.readPayload(ktx.tx, row.event_id);
+
+  if (read.kind !== 'present') {
+    return { kind: 'lost' };
+  }
+
+  const envelope = await context.log.readEnvelope(ktx.tx, row.event_id);
+
+  invariant(envelope !== null, 'an event with a payload is in the log');
+
+  return { kind: 'present', payload: read.payload, seq: envelope.seq };
+}
+
+// Whether nothing holds the work that the answer lets go on.
+async function readIsReady(
+  ktx: KernelReadTx,
+  parts: KernelParts,
+  row: HeldAnswerRow,
+): Promise<boolean> {
   const question = await ktx.db
     .selectFrom('kernel_questions')
     .select(['action_id', 'send_id', 'uses'])
@@ -87,7 +117,7 @@ async function readReadyPayload(
       QUESTION_SCHEMAS.sendID.parse(question.send_id),
     );
 
-    return heldBy.length === 0 ? context.log.readPayload(ktx.tx, row.event_id) : null;
+    return heldBy.length === 0;
   }
 
   const action = await parts().actions.readAction(ktx, toTagged(question.action_id));
@@ -96,5 +126,5 @@ async function readReadyPayload(
 
   const holds = await readHolds(ktx, [...(action?.cause ?? []), ...uses]);
 
-  return holds.length === 0 ? context.log.readPayload(ktx.tx, row.event_id) : null;
+  return holds.length === 0;
 }

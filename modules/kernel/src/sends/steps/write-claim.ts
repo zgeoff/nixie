@@ -31,7 +31,7 @@ import { parseSendPayload } from '../parse-send-payload.ts';
 import { resolveStartBefore } from '../resolve-start-before.ts';
 import { resolveTries } from '../resolve-tries.ts';
 import type { SendsDeps } from '../types.ts';
-import { readApprovedContacts } from './read-approved-contacts.ts';
+import { readSendApproval } from './read-send-approval.ts';
 import { readSendIntent } from './read-send-intent.ts';
 import { readSendRow } from './read-send-row.ts';
 import { readStanding } from './read-standing.ts';
@@ -170,15 +170,18 @@ export async function writeClaim(
   const actionID = toTagged<ActionID>(row.action_id);
   const attempt = row.attempts + 1;
 
-  const runCheck = (answeredAtMs: number | null) =>
+  const runCheck = (answeredSeq: number | null) =>
     deps.parts().actions.checkPolicy(ktx, {
       actionID,
       marks,
-      check: { kind: 'attempt', sendID: toTagged<SendID>(sendID), attempt, answeredAtMs },
+      check: { kind: 'attempt', sendID: toTagged<SendID>(sendID), attempt, answeredSeq },
     });
 
-  const approved = await readApprovedContacts(ktx, deps, row);
-  const covered = await runCheck(row.answered_at_ms);
+  const approval = await readSendApproval(ktx, deps, row);
+
+  const approved = approval.contacts;
+
+  const covered = await runCheck(approval.answeredSeq);
 
   const newPlaces = match(covered)
     .with({ kind: 'ruled' }, (ruled) =>

@@ -383,7 +383,7 @@ test.each<PlacesRow>([
         kind: 'origin',
         id: 'https://shop.example:8443',
         lists: [],
-        hostLists: [{ name: '@blocked', sinceMs: 0 }],
+        hostLists: [{ name: '@blocked', sinceSeq: 0 }],
       },
     ],
     covers: false,

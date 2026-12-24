@@ -94,6 +94,13 @@ interface SubjectDecl {
   neverForgotten?: true; // it must be ended, and only its owner can: a session, a code, a passkey
 }
 
+interface FeatureParts<S extends Scope, Ops> {
+  // …existing parts
+  // Whether forgetting one of the feature's subjects lets nixie do more, as forgetting a deny does.
+  // Left out, it never does. Must not throw
+  forgetWidens?: (tx: ReadTx<S>, subject: SubjectRef) => Promise<boolean>;
+}
+
 interface FailingWorker {
   // …existing fields
   needsRebuild?: true; // a projection that skipped an event, until a start rebuilds it in full
@@ -161,6 +168,8 @@ item, its own copies and the results that opened it hold.
 - `kernel.forget` refuses a subject the log doesn't hold, and a subject of the kernel's own other
   than an action. It also refuses a subject that is `neverForgotten`, and names the feature that can
   end it. It checks before it asks and again when it runs, and says the same both times.
+- A forget takes a tap only when it widens access, which the feature that owns the subject says in
+  `forgetWidens`. Only the [rules](rules.md) say so today.
 - A thread's wait for something that was forgotten ends within a minute, and
   [threads](threads-and-triggers.md) ends it.
 
@@ -366,6 +375,8 @@ Write each test before the step it belongs to. The last one passes on today's co
       `dropped`, then `forget`. At each step the page's row is the same live and rebuilt.
 - [ ] A second forget writes no event and wakes no worker.
 - [ ] A forget of a session is refused, and the refusal names the feature that ends sessions.
+- [ ] You tap to forget a rule that refuses or asks, or a rule in force that can't be read. You
+      forget an allow, a retired rule or a note with no tap.
 - [ ] A renewed sign-in leaves `readLastForgetSeq` where it was. A changed password moves it.
 - [ ] A forget finishes with a feature that throws, and with one that is left out. The fault shows
       in `Status` at once, and is gone after a start with the feature fixed.

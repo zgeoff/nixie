@@ -18,11 +18,11 @@ const THINGS = ['acc1', 'acc2'];
 const RULINGS = ['allow', 'allow', 'ask', 'deny'] as const;
 
 const PLACES: readonly RuledPlace[] = [
-  { kind: 'host', id: 'shop.example', lists: [{ name: '@known', sinceMs: 0 }] },
+  { kind: 'host', id: 'shop.example', lists: [{ name: '@known', sinceSeq: 0 }] },
   { kind: 'host', id: 'www.shop.example', lists: [] },
-  { kind: 'host', id: 'other.example', lists: [{ name: '@known', sinceMs: null }] },
+  { kind: 'host', id: 'other.example', lists: [{ name: '@known', sinceSeq: null }] },
   { kind: 'origin', id: 'http://shop.example:8080', lists: [], hostLists: [] },
-  { kind: 'address', id: 'robin@post.example', lists: [{ name: '@known', sinceMs: 0 }] },
+  { kind: 'address', id: 'robin@post.example', lists: [{ name: '@known', sinceSeq: 0 }] },
   { kind: 'address', id: 'kim@other.example', lists: [] },
   { kind: 'payment-frame', id: 'https://pay.example' },
 ];

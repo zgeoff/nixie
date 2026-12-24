@@ -77,10 +77,10 @@ export interface PlacesOptions {
 
 interface OwnPlace {
   readonly place: string; // 'robin@home.example', '+15550100003'
-  readonly sinceMs: number;
+  readonly sinceSeq: number; // the log's place of the event that made it yours
 }
 
-// The distribution gives the lists to rules. Each answers { sinceMs }, or null.
+// The distribution gives the lists to rules. Each answers { sinceSeq }, or null.
 const places = createPlaces({ own: [google.readOwnPlaces, texts.readOwnPlaces], readIsActing });
 
 createRules({

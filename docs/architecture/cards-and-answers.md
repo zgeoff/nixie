@@ -113,8 +113,9 @@ tried again, because nothing tells the hook of that answer a second time.
 ## Answers held in a pause
 
 An approval given while the work is paused is kept with its edits and its tap. Once the pause ends,
-the kernel draws the card again and asks the rules, with the time at which the user answered. The
-card opens again when it reads differently by then, or when the passkey behind the tap has ended. A
+the kernel draws the card again and asks the rules, giving them the time of the user's answer and
+its place in the log. The card opens again when it reads differently by then, when the passkey
+behind the tap has ended, or when a deny that changed after the answer matches the action. A
 rejection sends nothing, so it counts at once.
 
 A restore from a backup drops every held answer, because the store can't say what happened outside

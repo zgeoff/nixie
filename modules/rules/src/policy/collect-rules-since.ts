@@ -3,24 +3,28 @@ import { filterHeldLists } from '../match/filter-held-lists.ts';
 import { isPlacesMatch } from '../match/is-places-match.ts';
 import type { MatchFields, RuledAction, StoredRule } from '../types.ts';
 
-// The rules with a later word on the action than the given time: each that changed since, a restore
-// included, each that catches a place through a list the place joined since, or through one that
-// couldn't be read, and each that such an unread list may exempt. Every rule when the time is null.
+// The rules with a later word on the action than the given place in the log, or every rule for null:
+// each that changed since, each that catches a place through a list it joined since or an unread one,
+// and each that an unread list may exempt. The clock can be set back, so no time is compared.
 export function collectRulesSince<Rule extends StoredRule>(
   stored: readonly Rule[],
   action: RuledAction,
-  afterMs: number | null,
+  afterSeq: number | null,
 ): readonly Rule[] {
-  if (afterMs === null) {
+  if (afterSeq === null) {
     return stored;
   }
 
-  const joined = filterHeldLists(action, (list) => list.sinceMs === null || list.sinceMs > afterMs);
-  const unread = filterHeldLists(action, (list) => list.sinceMs === null);
+  const joined = filterHeldLists(
+    action,
+    (list) => list.sinceSeq === null || list.sinceSeq > afterSeq,
+  );
+
+  const unread = filterHeldLists(action, (list) => list.sinceSeq === null);
 
   return stored.filter(
     (rule) =>
-      rule.changedAtMs > afterMs ||
+      rule.changedSeq > afterSeq ||
       isCaughtByList(rule.body, joined) ||
       (rule.body?.except ?? []).some((block) => isCaughtByList(block, unread)),
   );

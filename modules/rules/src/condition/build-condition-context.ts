@@ -1,4 +1,5 @@
 import { isRecord } from '@zgeoff/std';
+import { buildGuardedArgs } from './build-guarded-args.ts';
 import {
   maxInputDepth,
   maxInputListElements,
@@ -20,25 +21,27 @@ interface Budget {
   values: number;
 }
 
-// What a condition reads, built from the action and nothing else. Content arguments are left out,
-// an integral number becomes an int and any other a double, and every string is in NFC.
+// What a condition reads, built from the action and nothing else. Reading a content argument that was
+// given fails, as does asking whether it is there or how many there are. An integral number becomes an
+// int and any other a double, and every string is in NFC.
 export function buildConditionContext(call: ConditionInput): ConditionContext {
   const budget: Budget = { stringUnits: 0, values: 0 };
 
   try {
-    const entries =
-      isRecord(call.args) && call.contentArgs !== 'all' ? Object.entries(call.args) : [];
+    const content = call.contentArgs;
+    const given = isRecord(call.args) ? Object.entries(call.args) : [];
+    const entries = content === 'all' ? [] : given.filter(([name]) => !content.has(name));
 
-    const content = call.contentArgs === 'all' ? new Set<string>() : call.contentArgs;
+    const hidden = given
+      .filter(([name, value]) => value !== undefined && (content === 'all' || content.has(name)))
+      .map(([name]) => name.normalize('NFC'));
 
     if (entries.length > maxInputListElements) {
       throw new InputTooLargeError();
     }
 
     const args = Object.fromEntries(
-      entries
-        .filter(([name]) => !content.has(name))
-        .map(([name, value]) => [convertText(name, budget), convertValue(value, budget, 1)]),
+      entries.map(([name, value]) => [convertText(name, budget), convertValue(value, budget, 1)]),
     );
 
     return {
@@ -48,7 +51,7 @@ export function buildConditionContext(call: ConditionInput): ConditionContext {
         effects: convertList(call.effects, budget),
         cause: convertList(call.cause, budget),
         actor: convertText(call.actor, budget),
-        args,
+        args: hidden.length === 0 ? args : buildGuardedArgs(args, new Set(hidden)),
         destinations: convertList(call.destinations, budget),
         now: new Date(call.atMs),
       },
