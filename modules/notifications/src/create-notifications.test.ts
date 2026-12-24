@@ -369,7 +369,15 @@ test('it forgets a browser that the push service says is gone', async () => {
 
   const read = await ctx.read('phone');
 
-  expect([ctx.posted.length, read]).toMatchObject([1, { isOn: false }]);
+  expect([ctx.posted.length, read]).toStrictEqual([
+    1,
+    {
+      publicKey: expect.any(String),
+      isOn: false,
+      settings: { quietHours: null, batchSeconds: 30, presenceSeconds: 120 },
+      waiting: [{ label: 'Beds', page: '/beds', count: 1 }],
+    },
+  ]);
 });
 
 test('it keeps a browser that registered again while the push service answered that it is gone', async () => {
@@ -403,7 +411,12 @@ test('it keeps a browser that registered again while the push service answered t
 
   const read = await ctx.read('phone');
 
-  expect(read).toMatchObject({ isOn: true });
+  expect(read).toStrictEqual({
+    publicKey: expect.any(String),
+    isOn: true,
+    settings: { quietHours: null, batchSeconds: 30, presenceSeconds: 120 },
+    waiting: [{ label: 'Beds', page: '/beds', count: 1 }],
+  });
 });
 
 test('it tries again after the wait that a busy push service names, and counts again', async () => {
