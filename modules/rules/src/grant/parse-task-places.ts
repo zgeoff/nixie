@@ -30,9 +30,9 @@ export function parseTaskPlaces(
   return { kind: 'parsed', places: [...places] };
 }
 
-// A kind, then a place with no break in it.
+// A kind, then a place with no break in it. Unicode counts the 2 joiners among the unseen marks.
 const PLACE_LINE =
-  /^(?<kind>[a-z\d]+(?:-[a-z\d]+)*)(?: +(?<id>[^\s\p{C}][^\p{C}\p{Zl}\p{Zp}]*))?$/iu;
+  /^(?<kind>[a-z\d]+(?:-[a-z\d]+)*)(?: +(?<id>[^\s\p{C}](?:[^\p{C}\p{Zl}\p{Zp}]|[\u{200C}\u{200D}])*))?$/iu;
 
 // What shows as nothing or as a blank, so a place that holds it would read as another place.
 const UNSEEN = /[\p{Default_Ignorable_Code_Point}\u{2800}]|(?! )\p{Zs}/u;
@@ -73,7 +73,10 @@ function parsePlace(line: string, placeLists: ReadonlySet<string>): ParsedPlace 
     )
     .otherwise(() => written);
 
-  if (UNSEEN.test(id)) {
+  // A domain in another script can need an unseen joiner, and the card shows its ASCII form beside it.
+  const read = kind === 'address' ? id.slice(0, id.lastIndexOf('@') + 1) : id;
+
+  if (UNSEEN.test(read)) {
     return toNoPlace(line);
   }
 

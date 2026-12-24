@@ -78,9 +78,9 @@ function collectOthers(except: ExceptBlocks, added: ExceptBlocks): ExceptBlocks 
 
 // Whether a block that the card added is missing, and another for the same task stands in the rule.
 function hasChangedBlock(others: ExceptBlocks, missing: ExceptBlocks): boolean {
-  return missing.some(
-    (block) =>
-      block.subjects !== undefined &&
-      others.some((other) => isDeepStrictEqual(other.subjects, block.subjects)),
+  const subjects = missing.flatMap((block) => block.subjects ?? []);
+
+  return others.some((other) =>
+    other.subjects?.some((subject) => subjects.some((one) => isDeepStrictEqual(one, subject))),
   );
 }

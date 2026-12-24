@@ -211,7 +211,10 @@ function renderAsksFirst(places: readonly string[]): string {
 
   const words = "Before it reaches any place outside nixie that isn't listed here";
 
-  return places.every((place) => isSiteKind(toPlaceEntry(place).kind))
-    ? words
-    : `${words}. It may contact any site on the way to a listed place`;
+  // an allow leaves payment frames out, so one among the places opens no other site
+  const isHeld = places
+    .map((place) => toPlaceEntry(place).kind)
+    .every((kind) => kind === 'payment-frame' || isSiteKind(kind));
+
+  return isHeld ? words : `${words}. It may contact any site on the way to a listed place`;
 }

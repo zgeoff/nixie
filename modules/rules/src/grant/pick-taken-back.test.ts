@@ -149,7 +149,11 @@ test('it says that some of the card stays when you changed one of its two except
   const subjects = [{ type: 'tasks.task', id: 'tidy' }];
   const inside = { effects: ['garden.sow'], subjects };
   const mail = { effects: ['garden.write-to'], subjects };
-  const changed = { effects: ['garden.write-to', 'garden.dig'], subjects };
+
+  const changed = {
+    effects: ['garden.write-to'],
+    subjects: [...subjects, { type: 'tasks.task', id: 'prune' }],
+  };
 
   const picked = pickTakenBack({
     change: 'excepted',

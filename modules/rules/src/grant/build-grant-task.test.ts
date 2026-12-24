@@ -502,6 +502,35 @@ test('it names a rule that you changed since the card, and leaves it', async () 
   });
 });
 
+test('it takes back the exception you left as it was, and names the rule for the one you changed', async () => {
+  const ctx = await setupTest();
+  const rule = await ctx.writeRule({ name: 'ask', ruling: 'ask', cause: ['tasks.run'] });
+  const granted = await ctx.grant('letters');
+  const [card] = await ctx.readCards();
+
+  await ctx.approve(card);
+
+  const rules = await ctx.readRules();
+
+  const body = rules.find((one) => one.rule === rule)?.body;
+
+  invariant(body?.except !== undefined && granted.kind === 'asked', 'the card added exceptions');
+
+  const [inside, ...others] = body.except;
+
+  await ctx.editRule(rule, 2, {
+    ...body,
+    except: [{ ...inside, effects: ['garden.write-to'] }, ...others],
+  });
+
+  const undone = await ctx.undo(granted.actionID);
+
+  expect(undone).toMatchObject({
+    kind: 'done',
+    value: { takenBack: expect.toIncludeAllMembers([rule]), left: [rule] },
+  });
+});
+
 test('it keeps asking about the task under your own rule once you undo its card', async () => {
   const ctx = await setupTest();
   const rule = await ctx.writeRule({ name: 'ask', ruling: 'ask', cause: ['tasks.run'] });
