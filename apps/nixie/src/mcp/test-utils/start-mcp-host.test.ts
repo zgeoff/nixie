@@ -398,6 +398,64 @@ test('it refuses a second server of one name, until the first is disconnected', 
   expect([refused.kind, taken.kind]).toStrictEqual(['refused', 'done']);
 });
 
+test('it lists the tools of a server at once when you connect it again after a wrong key', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.actByName('mcp.connect', {
+    server: 'orchard',
+    url: ctx.server.url,
+    key: 'plum-plum-plum-plum',
+  });
+
+  await waitFor(() => {
+    expect(ctx.lines.join('\n')).toContain('kernel.worker_failed');
+  });
+
+  await ctx.you.actByName('mcp.disconnect', { server: 'orchard' });
+
+  await ctx.you.actByName('mcp.connect', {
+    server: 'orchard',
+    url: ctx.server.url,
+    key: ctx.key,
+  });
+
+  await waitFor(
+    () => {
+      expect(ctx.listTools('orchard')).toHaveLength(3);
+    },
+    { timeoutMs: 2000 },
+  );
+});
+
+test('it keeps no key in the log once the server is disconnected, even one that its address holds', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.actByName('mcp.connect', {
+    server: 'orchard',
+    url: `${ctx.server.origin}/${ctx.key}/mcp`,
+    key: ctx.key,
+  });
+
+  await waitFor(() => {
+    expect(ctx.listTools('orchard')).toHaveLength(3);
+  });
+
+  await ctx.you.actByName('mcp.disconnect', { server: 'orchard' });
+
+  // An export cuts each key that nixie still has, so only one made after the key went shows the log.
+  await waitFor(async () => {
+    const path = await ctx.exportLog();
+
+    expect(readFileSync(path).includes('secrets.removed')).toBe(true);
+  });
+
+  await ctx.restart();
+
+  const path = await ctx.exportLog();
+
+  expect(readFileSync(path).includes(ctx.key)).toBe(false);
+});
+
 test.skipIf(HAS_NO_REAL_SERVER)(
   'it connects a server that somebody else wrote, uses it and disconnects it, with no restart',
   async () => {

@@ -60,7 +60,7 @@ export async function startMCPHost(origins: readonly string[]) {
     return started.nixie;
   };
 
-  const nixie = await start();
+  let nixie = await start();
 
   const you = nixie.you;
 
@@ -149,12 +149,13 @@ export async function startMCPHost(origins: readonly string[]) {
     restart: async () => {
       await nixie.stop({ graceMs: 0 });
 
-      const next = await start();
+      nixie = await start();
 
-      return next.you;
+      return nixie.you;
     },
 
-    // Writes the whole log to a file, as the host command does, and returns its path.
+    // Writes the whole log to a file, as the host command does, and returns its path. After a restart it
+    // is the log as the new host reads it.
     exportLog: async () => {
       const path = join(mkdtempSync(join(folder, 'exports-')), 'log.db');
 
