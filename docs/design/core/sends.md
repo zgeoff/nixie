@@ -339,7 +339,8 @@ that may have gone. They end what comes after it.
 - `record` and whoever asked hear every ending, however late. `record` gets the intent. A forget
   leaves the intent, and what `record` appends, as [events and forgetting](events-and-forgetting.md)
   says.
-- "Send it again" is newer than a stop, so that one attempt goes.
+- "Send it again" is newer than a stop, so that one attempt goes, and the rules judge each new place
+  it finds. A stop after "Send it again" still wins.
 - Neither a year's expiry nor nixie putting its own upgrade copy back changes a send.
 - At the first start after a restore, a send whose action lost its words ends as abandoned, may have
   gone, before any send is probed or asked about.

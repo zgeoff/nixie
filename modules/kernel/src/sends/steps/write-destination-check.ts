@@ -1,7 +1,6 @@
 import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
 import { parseFoundPlace } from '../../places/parse-found-place.ts';
 import type { ContactPlace, Destination, DestinationRuling } from '../../types.ts';
-import { isOwnerRetry } from '../decide/is-owner-retry.ts';
 import type { SendsDeps } from '../types.ts';
 import { readSendRow } from './read-send-row.ts';
 import { readStanding } from './read-standing.ts';
@@ -39,7 +38,8 @@ export async function writeDestinationCheck(
 
     const standing = await readStanding(ktx, deps, row);
 
-    if (isOwnerRetry(row) ? standing.isStoppedSinceRetry : standing.isStopped) {
+    // The start of this attempt cleared an older "Send it again", so only its own passes a stop.
+    if (standing.isStoppedSinceRetry) {
       return 'stopped';
     }
 
