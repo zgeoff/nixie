@@ -9,7 +9,11 @@ import { useCatchingUp } from '../live/use-catching-up.ts';
 import type { ForgetCall, SubjectRef } from '../modules/types.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import type { OperationName } from '../types.ts';
-import { BACKUPS_KEEP_FORGOTTEN_TEXT, REPEATS_KEEP_FORGOTTEN_TEXT } from './constants.ts';
+import {
+  BACKUPS_KEEP_FORGOTTEN_TEXT,
+  PROVIDER_KEEPS_FORGOTTEN_TEXT,
+  REPEATS_KEEP_FORGOTTEN_TEXT,
+} from './constants.ts';
 import { ForgetLines } from './forget-lines.tsx';
 import { useForgetPlan } from './use-forget-plan.ts';
 
@@ -48,7 +52,8 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
   return (
     <div aria-label={props.label} className={pageStyles.confirmation} role="group">
       <span>
-        {props.question} {REPEATS_KEEP_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
+        {props.question} {REPEATS_KEEP_FORGOTTEN_TEXT} {PROVIDER_KEEPS_FORGOTTEN_TEXT}{' '}
+        {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
       <ForgetLines plan={plan} />
       <button

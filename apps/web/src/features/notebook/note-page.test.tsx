@@ -44,7 +44,7 @@ test('it says that older backups keep the text when you ask to forget a note, be
   });
 
   expect(asked.textContent).toBe(
-    "Forget this note for good at version 1? It goes with all its versions and links. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.Forget for goodKeep",
+    "Forget this note for good at version 1? It goes with all its versions and links. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them.Forget for goodKeep",
   );
 
   expect(stub.calls.map((call) => call.operation)).not.toContain('notebook.forget');
