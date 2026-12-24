@@ -347,8 +347,8 @@ happens to its network.
   you have answered, so the kernel makes this check.
 - **Reads outside need no question.** That is the standard starter rule, for new installs only. An
   older store keeps the rule it has, and its polls and model requests wait until you change it. A
-  script can so send text to a service you connected without asking you, in the reads it makes, and
-  each script makes at most 1,000 calls.
+  script's reads can send text to a service you connected without nixie asking you first, and one
+  script makes at most 1,000 calls.
 - **What a trial build showed.** It proved the pass, a second question about a new place or range,
   redirects, a probe after a crash, and what counts as sent. Some of its test files didn't pass the
   type check, and the secrets service still held a network with no pass. The builder writes the
