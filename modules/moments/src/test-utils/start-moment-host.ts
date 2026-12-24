@@ -1,0 +1,320 @@
+import type { ThreadCall } from '@heynixie/agent';
+import { seedDamagedPayload } from '@heynixie/events/test-utils';
+import type { ActionResult, Actor, SubjectRef } from '@heynixie/kernel';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import { search } from '@heynixie/search';
+import { buildFakeKeywordIndex } from '@heynixie/search/test-utils';
+import { findMessageType, threads } from '@heynixie/threads';
+import type { OverLimit, RecordedMessage, Step } from '@heynixie/threads';
+import { buildBench } from '@heynixie/threads/test-utils';
+import type { BenchScope } from '@heynixie/threads/test-utils';
+import { toSettledResult } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
+import { createMoments } from '../create-moments.ts';
+import type { MomentOptions } from '../types.ts';
+import { buildGarden } from './build-garden.ts';
+
+const USER: Actor = { id: 'user', label: 'User' };
+const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
+
+type StepWork = (step: Step<BenchScope>) => Promise<unknown>;
+
+export interface MomentHostOptions {
+  readonly startMs?: number;
+  readonly resultsKeptMs?: number;
+  readonly tellsForgets?: boolean;
+}
+
+export type StepResult = ActionResult | OverLimit;
+
+const THREAD_OPERATIONS = [
+  'moments.keep',
+  'moments.edit',
+  'moments.reflect',
+  'moments.link',
+  'moments.unlink',
+  'moments.retire',
+  'moments.restore',
+  'moments.find',
+  'moments.read',
+];
+
+// Moments on the real kernel, threads and search. home is the conversation and plan is a task's
+// thread, both run by the bench. What the agent would read back of a tool use comes from calls.
+export async function startMomentHost(options: MomentHostOptions = {}) {
+  const calls: { threadID: string; call: ThreadCall }[] = [];
+
+  const taskNames = new Map([['plan', 'Garden plan']]);
+
+  const models = new Map([
+    ['home', { provider: 'brook', model: 'brook-large' }],
+    ['plan', { provider: 'brook', model: 'brook-small' }],
+  ]);
+
+  const readCalls: MomentOptions['readCalls'] = (_wired, query) => {
+    const own = calls.filter((one) => one.threadID === query.threadID).map((one) => one.call);
+
+    const found = own.filter((call) => {
+      if ('actionID' in query && query.actionID !== undefined) {
+        return call.actionID === query.actionID;
+      }
+
+      return 'fromSeq' in query && query.fromSeq !== undefined
+        ? call.seq >= query.fromSeq && call.seq <= query.toSeq
+        : false;
+    });
+
+    return Promise.resolve({ turn: null, calls: found.slice(0, query.limit) });
+  };
+
+  const createParts = () => {
+    const queue: StepWork[] = [];
+
+    const bench = buildBench({
+      runStep: async (step) => {
+        const unread = await step.unread();
+
+        await step.commit((tx) => tx.take(unread));
+
+        for (const work of queue.splice(0)) {
+          await work(step);
+        }
+      },
+    });
+
+    const garden = buildGarden();
+
+    const service = threads.create({
+      actorID: ASSISTANT.id,
+      userID: USER.id,
+      operationsFor: () => ['garden.look', ...THREAD_OPERATIONS],
+      isKindNamed: () => true,
+      wakeLimit: { times: 100, tells: 'home' },
+    });
+
+    const moments = createMoments({
+      conversationThreadID: 'home',
+      linksTo: ['garden.plant'],
+      ownerName: 'robin',
+      tellsForgets: options.tellsForgets ?? true,
+      readRecord: service.readRecord,
+      readCalls,
+      readThreadModel: (_wired, threadID) => Promise.resolve(models.get(threadID) ?? null),
+      readTaskName: (_wired, threadID) => Promise.resolve(taskNames.get(threadID) ?? null),
+      wordForUser: (_wired, message) => Promise.resolve(formatMessage(message)),
+    });
+
+    const searching = search.create({
+      openKeywordIndex: buildFakeKeywordIndex,
+      encoder: null,
+      report: () => {},
+    });
+
+    return {
+      queue,
+      bench,
+      garden,
+      moments,
+      service,
+      features: [moments.feature, bench.feature, garden.feature] as const,
+      services: [service, searching] as const,
+    };
+  };
+
+  const first = createParts();
+
+  const started = await startTestHost({
+    features: first.features,
+    services: first.services,
+    actors: [USER, ASSISTANT],
+    startMs: options.startMs ?? 0,
+    ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
+  });
+
+  const current = { host: started, parts: first };
+
+  await started.write(first.bench.feature, async (tx) => {
+    await first.bench.work.open(tx.wired, { id: 'home', cause: [] });
+    await first.bench.work.open(tx.wired, { id: 'plan', cause: [] });
+  });
+
+  let nudgeCount = 0;
+
+  // Does the work in a step of the thread, as its runner would.
+  const inStep = async <T>(
+    threadID: string,
+    work: (step: Step<BenchScope>) => Promise<T>,
+  ): Promise<T> => {
+    const outcome = Promise.withResolvers<T>();
+
+    current.parts.queue.push(async (step) => {
+      invariant(step.thread.id === threadID, 'the woken thread runs the step');
+
+      const settled = await toSettledResult(work(step));
+
+      if (settled.status === 'rejected') {
+        outcome.reject(settled.reason);
+      } else {
+        outcome.resolve(settled.value);
+      }
+    });
+
+    nudgeCount += 1;
+
+    const key = String(nudgeCount);
+
+    await current.host.write(current.parts.garden.feature, (tx) =>
+      current.parts.garden.messages.deliver(tx.wired, threadID, 'nudge', {
+        key: `nudge/${key}`,
+        value: {},
+        copies: [],
+        wake: true,
+      }),
+    );
+
+    await current.host.runWorker('threads.bench-1');
+
+    return outcome.promise;
+  };
+
+  const readRecord = (threadID: string): Promise<readonly RecordedMessage[]> =>
+    current.host.read(current.parts.bench.feature, (tx) =>
+      current.parts.service.readRecord(tx.wired, threadID, { limit: 200 }),
+    );
+
+  const readNewest = async (threadID: string): Promise<SubjectRef> => {
+    const record = await readRecord(threadID);
+
+    const newest = record.at(-1);
+
+    invariant(newest !== undefined, 'the thread has a message');
+
+    return { type: 'threads.message', id: newest.id };
+  };
+
+  let actCount = 0;
+
+  const actAs = (threadID: string, operation: string, input: unknown): Promise<StepResult> => {
+    actCount += 1;
+
+    const key = `act-${String(actCount)}`;
+
+    return inStep(threadID, (step) => step.act(key, operation, input));
+  };
+
+  return {
+    clock: started.clock,
+    host: () => current.host,
+    you: () => current.host.capability(),
+    actAs,
+    readRecord,
+
+    // Each says something on the thread, and returns the message.
+    post: async (words: string, threadID = 'home') => {
+      await current.host.capability().act('garden.post', { threadID, words });
+
+      return readNewest(threadID);
+    },
+    say: async (words: string, threadID = 'home') => {
+      await inStep(threadID, (step) => step.commit((tx) => tx.say({ text: words })));
+
+      return readNewest(threadID);
+    },
+    startFresh: async (threadID = 'home') => {
+      await current.host.write(current.parts.garden.feature, (tx) =>
+        current.parts.garden.messages.deliver(tx.wired, threadID, 'freshStart', {
+          key: 'fresh',
+          value: {},
+          copies: [],
+          wake: false,
+        }),
+      );
+
+      return readNewest(threadID);
+    },
+    report: async (words: string, threadID = 'home') => {
+      await current.host.write(current.parts.garden.feature, (tx) =>
+        current.parts.garden.messages.deliver(tx.wired, threadID, 'report', {
+          key: words,
+          value: { words },
+          copies: [],
+          wake: false,
+        }),
+      );
+
+      return readNewest(threadID);
+    },
+
+    // The thread looks at a bed. What it read back is the result unless the test says more.
+    look: async (bed: string, threadID = 'home', more: Partial<ThreadCall> = {}) => {
+      const result = await actAs(threadID, 'garden.look', { bed });
+
+      invariant(result.kind === 'done', 'the look is done');
+
+      const log = await current.host.readOpenedLog();
+
+      const last = log.at(-1);
+
+      invariant(last !== undefined, 'the log holds the look');
+
+      calls.push({
+        threadID,
+        call: {
+          seq: last.envelope.seq,
+          turnID: 'turn-1',
+          atMs: started.clock.now(),
+          name: 'garden_look',
+          actionID: result.actionID,
+          outcome: 'done',
+          isPrivate: false,
+          input: JSON.stringify({ bed }),
+          result: `${bed} is dry`,
+          ...more,
+        },
+      });
+
+      return { type: 'kernel.action', id: result.actionID } satisfies SubjectRef;
+    },
+
+    plant: () =>
+      current.host.write(current.parts.garden.feature, async (tx) => {
+        const plant = tx.newSubject('garden.plant');
+
+        await tx.append({ kind: 'garden.planted', subject: plant });
+
+        return plant;
+      }),
+    readWeekLine: () =>
+      current.host.read(current.parts.bench.feature, (tx) =>
+        current.parts.moments.readWeekLine(tx.wired),
+      ),
+
+    // Damages the words of a moment as the log keeps them, so they no longer open.
+    damage: async (momentID: string) => {
+      const row = await current.host.read(current.parts.moments.feature, (tx) =>
+        tx.db
+          .selectFrom('moments_moment_items')
+          .select('event_id')
+          .where('item_id', '=', momentID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedPayload(current.host.store, row.event_id);
+    },
+    useModel: (threadID: string, model: string) =>
+      models.set(threadID, { provider: 'brook', model }),
+    forgetModel: (threadID: string) => models.delete(threadID),
+    restart: async () => {
+      current.parts = createParts();
+
+      current.host = await current.host.restart(current.parts.features, current.parts.services);
+    },
+  };
+}
+
+// A message as its type words it, which stands for the words of the user's page.
+function formatMessage(message: Parameters<MomentOptions['wordForUser']>[1]): string | null {
+  const value = message.value;
+
+  return value === null ? null : (findMessageType(message)?.formatWords?.(value) ?? null);
+}

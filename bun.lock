@@ -844,6 +844,26 @@
         "zod": "catalog:",
       },
     },
+    "modules/moments": {
+      "name": "@heynixie/moments",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/search": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/versions": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/events": "workspace:*",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "modules/notebook": {
       "name": "@heynixie/notebook",
       "version": "0.0.0",
@@ -1421,6 +1441,8 @@
     "@heynixie/model-provider": ["@heynixie/model-provider@workspace:adapters/model-provider"],
 
     "@heynixie/models": ["@heynixie/models@workspace:modules/models"],
+
+    "@heynixie/moments": ["@heynixie/moments@workspace:modules/moments"],
 
     "@heynixie/network": ["@heynixie/network@workspace:adapters/network"],
 

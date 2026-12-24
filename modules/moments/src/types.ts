@@ -1,0 +1,97 @@
+import type { AgentReads } from '@heynixie/agent';
+import type { FeatureKit, SubjectID, WiredRead } from '@heynixie/kernel';
+import type { SearchQueries } from '@heynixie/search';
+import type { Message, ReadRecord, Threads } from '@heynixie/threads';
+import type { VersionsTables } from '@heynixie/versions';
+import type { MOMENT_MESSAGE_TYPES } from './messages/moment-message-types.ts';
+import type { MomentItems } from './state/build-moment-items.ts';
+
+export type SubjectType = `${string}.${string}`;
+
+export type MomentID = SubjectID<'moments.moment'>;
+
+export interface MomentOptions {
+  readonly conversationThreadID: string;
+
+  // The types of subject that a moment may link to.
+  readonly linksTo: readonly [SubjectType, ...SubjectType[]];
+
+  // The user's configured name.
+  readonly ownerName: string;
+
+  // false keeps a forget of a moment from the assistant.
+  readonly tellsForgets: boolean;
+
+  // The record and the tool uses of any thread, and the model that runs it.
+  readonly readRecord: ReadRecord;
+  readonly readCalls: AgentReads['readCalls'];
+  readonly readThreadModel: AgentReads['readThreadModel'];
+
+  // The name of the task whose thread it is, or null for any other thread.
+  readonly readTaskName: (wired: WiredRead, threadID: string) => Promise<string | null>;
+
+  // A stored message in words, as the user's own page shows it, or null when nothing is left to read.
+  readonly wordForUser: (
+    wired: WiredRead,
+    message: Message,
+    threadID: string,
+  ) => Promise<string | null>;
+}
+
+// The tables hold structure only. Every title, note, reflection and copied word stays sealed in the
+// events, which a read opens by event ID.
+export interface MomentOwnTables {
+  // The stretch of each moment that isn't forgotten, as its current version has it.
+  moments_stretches: {
+    moment_id: string;
+    thread_id: string;
+    first_seq: number;
+    last_seq: number;
+    kept_at_ms: number;
+
+    // Where the moment was kept in the log, which orders a list.
+    kept_seq: number;
+
+    // null until its first edit. A link, a retirement and a restoration are no edit.
+    edited_at_ms: number | null;
+    reflection_count: number;
+  };
+
+  // The tool uses copied into each moment, the ones that its edges left behind too.
+  moments_tool_uses: {
+    event_id: string;
+    moment_id: string;
+    seq: number;
+    at_ms: number;
+    action_id: string | null;
+    name: string;
+    outcome: string | null;
+  };
+  moments_links: { event_id: string; moment_id: string; item_type: string; item_id: string };
+}
+
+export type MomentTables = VersionsTables<'moments', 'moment'> & MomentOwnTables;
+
+export interface MomentScope {
+  readonly name: 'moments';
+  readonly tables: MomentTables;
+  readonly subjects: 'moments.moment' | 'moments.tool-use';
+}
+
+export type MomentKit = FeatureKit<MomentScope>;
+
+// What the operations share, built once for each feature.
+export interface MomentParts {
+  readonly kit: MomentKit;
+  readonly items: MomentItems;
+  readonly search: SearchQueries;
+  readonly messages: Threads<typeof MOMENT_MESSAGE_TYPES>;
+  readonly options: MomentOptions;
+}
+
+// A part of one thread, between two places in the log, both included.
+export interface Stretch {
+  readonly threadID: string;
+  readonly firstSeq: number;
+  readonly lastSeq: number;
+}
