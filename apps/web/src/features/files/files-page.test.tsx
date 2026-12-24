@@ -20,6 +20,7 @@ function setupTest() {
   const stub = buildStubNixie({
     'files.list': { files: [], next: null },
     'code.read-sent': { sent: [] },
+    'code.read-imported': { hasImported: false },
     'code.forget': { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 1 },
   });
 

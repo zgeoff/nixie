@@ -19,6 +19,9 @@ export interface SendFilePlan {
   // The thread that shows the user the file.
   readonly threadID: string;
   readonly files: Pick<Files, 'readBytes'>;
+
+  // Whether a program can run here, which decides if the description names code_run.
+  readonly hasCode: boolean;
 }
 
 // Why a thread took no message.
@@ -44,12 +47,28 @@ export function buildSendFile(
   ReadSent
 > {
   return {
-    description:
-      "Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a download. Use it to hand over a file, such as a chart that code_run made, because {{ owner.name }} sees no file until you send it. Send one file per call. In a task, also name the file's ID in your report, so the conversation can open it. It sends nothing outside nixie, and it refuses a forgotten file.",
+    description: `Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a download. Use it to hand over a file${plan.hasCode ? ', such as a chart that code_run made' : ''}, because {{ owner.name }} sees no file until you send it. Send one file per call. In a task, also name the file's ID in your report, so the conversation can open it. It sends nothing outside nixie, and it refuses a forgotten file.`,
     toolName: 'files_send',
     input: sendFileInput,
     output: sendFileOutput,
     refusal: codeRefused,
+    check: async (input, tx) => {
+      const output = await tx.db
+        .selectFrom('code_outputs')
+        .select('is_stream')
+        .where('file_id', '=', input.fileID)
+        .executeTakeFirst();
+
+      return output?.is_stream === 1
+        ? {
+            kind: 'refused',
+            refusal: {
+              kind: 'refused',
+              message: `The file ${input.fileID} is the output of a code run, not a file it wrote. Send a file from its files list.`,
+            },
+          }
+        : undefined;
+    },
     impact: (input) => ({ ...KEEPS_RUN, uses: [{ type: FILE_SUBJECT_TYPE, id: input.fileID }] }),
     describe: (input) => {
       const caption = input.caption ?? '';

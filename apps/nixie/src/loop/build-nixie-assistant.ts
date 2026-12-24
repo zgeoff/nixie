@@ -331,7 +331,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       instructing.feature,
       telling.feature,
       reminding.feature,
-      coding,
+      coding.feature,
       execute.feature,
       tasked.feature,
       workingLine.feature,

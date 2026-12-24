@@ -177,7 +177,7 @@ test('it leaves out a part whose feature is off', () => {
       .map((service) => service.key)
       .filter((key) => !services.has(key)),
     reached: withCode.capabilities.forKind('conversation').filter((name) => !reached.has(name)),
-  }).toStrictEqual({ services: ['sandboxes'], reached: ['code.run', 'code.send-file'] });
+  }).toStrictEqual({ services: ['sandboxes'], reached: ['code.run'] });
 });
 
 test("it reads a card's file line through the files service, so the card names the file", () => {

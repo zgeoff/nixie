@@ -15,9 +15,12 @@ export async function describeFileForget(
   read: ReadAct,
 ): Promise<ForgetDescription | null> {
   if (subject.type === FILE_SUBJECT_TYPE) {
-    const file = await readFile(subject.id, read);
+    const [file, hasImported] = await Promise.all([
+      readFile(subject.id, read),
+      mayHaveImportedRuns(read),
+    ]);
 
-    return describeOneFile(file?.madeWith ?? null, read);
+    return describeOneFile(file?.madeWith ?? null, hasImported, read);
   }
 
   return subject.type === MESSAGE_SUBJECT_TYPE ? describeMessageFiles(subject.id, read) : null;
@@ -31,8 +34,21 @@ async function readFile(fileID: string, read: ReadAct): Promise<FileFacts | null
   return listed.files[0] ?? null;
 }
 
+// A read that fails counts as yes, so the line never goes unsaid.
+async function mayHaveImportedRuns(read: ReadAct): Promise<boolean> {
+  const imported = await toSettledResult(read('code.read-imported', {}));
+
+  return imported.status === 'rejected' || imported.value.hasImported;
+}
+
+const IMPORTED_RUN_LINE: ForgetLine = {
+  sentence: 'A code run from version 1 that read one of them may keep what it printed.',
+  items: [],
+};
+
 async function describeOneFile(
   madeWith: SubjectRef | null,
+  hasImported: boolean,
   read: ReadAct,
 ): Promise<ForgetDescription | null> {
   if (madeWith?.type !== CODE_RUN_SUBJECT_TYPE) {
@@ -41,7 +57,8 @@ async function describeOneFile(
 
     const sentences = [
       'Each message in which nixie sent it goes too.',
-      'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+      'If a code run read it, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
+      ...(hasImported ? ['A code run from version 1 that read it may keep what it printed.'] : []),
       ...(madeWith === null ? [] : [`${source} stays.`]),
     ];
 
@@ -66,9 +83,10 @@ async function describeOneFile(
         : [{ sentence: 'nixie could not list the files it wrote.', items: [] }]),
       {
         sentence:
-          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
+          'If another code run read one of them, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
         items: [],
       },
+      ...(hasImported ? [IMPORTED_RUN_LINE] : []),
     ],
     forget: { operation: 'code.forget', input: { run: madeWith.id } },
   };
@@ -88,7 +106,14 @@ async function describeMessageFiles(
     message.messageID === messageID && message.state === 'present' ? (message.files ?? []) : [],
   );
 
-  const found = await Promise.all(fileIDs.map((fileID) => readFile(fileID, read)));
+  if (fileIDs.length === 0) {
+    return null;
+  }
+
+  const [found, hasImported] = await Promise.all([
+    Promise.all(fileIDs.map((fileID) => readFile(fileID, read))),
+    mayHaveImportedRuns(read),
+  ]);
 
   const files = found.filter((file) => file !== null);
   const brought = files.filter((file) => file.madeWith?.id === messageID);
@@ -105,9 +130,10 @@ async function describeMessageFiles(
       ? null
       : {
           sentence:
-            'If a code run read one of them, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+            'If a code run read one of them, what that run printed goes too. The files it wrote stay, and so does the full copy of a long output. They may still hold the words. To take the full copy too, forget the file first, on the Files page.',
           items: [],
         },
+    brought.length > 0 && hasImported ? IMPORTED_RUN_LINE : null,
     buildLine(
       'A code run wrote these files, and they stay with the run. To forget the run, forget one of them on the Files page:',
       written,

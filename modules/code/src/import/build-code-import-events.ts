@@ -1,3 +1,4 @@
+import type { SubjectRef } from '@heynixie/events';
 import type { ImportRecord } from '@heynixie/events/import';
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { buildFileImport, buildOpenedImport } from '@heynixie/files/import';
@@ -10,6 +11,10 @@ export interface CodeImportFile {
   // the ID the model already saw for the file, kept so earlier messages still name it
   readonly shortID: string;
   readonly path: string;
+
+  // Whether it is a stream of the program that the earlier system kept whole. No list of files
+  // shows one.
+  readonly isStream: boolean;
   readonly mediaType: string;
   readonly content: Uint8Array;
 }
@@ -25,6 +30,9 @@ export interface CodeImportRun {
   readonly atMs: number;
   readonly actorID: string;
   readonly sourceEventID: string;
+
+  // What the program read. A kept stream may repeat it, so a forget of one takes the stream.
+  readonly inputs: readonly SubjectRef[];
   readonly files: readonly CodeImportFile[];
 }
 
@@ -61,8 +69,17 @@ export interface CodeImportEvents {
 export function buildCodeImportEvents(plan: CodeImportPlan, newID: () => string): CodeImportEvents {
   const contents: CodeImportContent[] = [];
 
+  const runIDs = new Map(
+    plan.runs.flatMap((run) => run.files.map((file) => [file.fileID, run.runID] as const)),
+  );
+
   const runs = plan.runs.flatMap((run) => {
     const runRef = { type: RUN_SUBJECT_TYPE, id: run.runID };
+
+    // A forget follows a copy one step only, so a stream copies the run that wrote an input too.
+    const writers = new Set(run.inputs.flatMap((target) => runIDs.get(target.id) ?? []));
+
+    const sources = [...run.inputs, ...[...writers].map((id) => ({ type: RUN_SUBJECT_TYPE, id }))];
     const copiedFrom = { role: 'copied-from', target: { type: 'event', id: run.sourceEventID } };
 
     const ran: ImportRecord = {
@@ -73,7 +90,10 @@ export function buildCodeImportEvents(plan: CodeImportPlan, newID: () => string)
       subject: runRef,
       shortID: run.shortID,
       references: [copiedFrom],
-      clear: { files: run.files.map((file) => file.fileID) },
+      clear: {
+        files: run.files.map((file) => file.fileID),
+        streams: run.files.filter((file) => file.isStream).map((file) => file.fileID),
+      },
       content: { kind: 'present', payload: {} },
     };
 
@@ -90,7 +110,12 @@ export function buildCodeImportEvents(plan: CodeImportPlan, newID: () => string)
           threadIDs: [run.scope],
           atMs: run.atMs,
           actorID: run.actorID,
-          references: [{ role: 'copies', target: runRef }, copiedFrom],
+          references: [
+            { role: 'copies', target: runRef },
+            ...(file.isStream ? sources.map((target) => ({ role: 'copies', target })) : []),
+            copiedFrom,
+          ],
+          ...(file.isStream ? { isListed: false } : {}),
         },
         newID,
       );
@@ -102,10 +127,6 @@ export function buildCodeImportEvents(plan: CodeImportPlan, newID: () => string)
 
     return [ran, ...files];
   });
-
-  const runIDs = new Map(
-    plan.runs.flatMap((run) => run.files.map((file) => [file.fileID, run.runID] as const)),
-  );
 
   const sends = plan.sends.flatMap((send) => {
     const runID = runIDs.get(send.fileID);

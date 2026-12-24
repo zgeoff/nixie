@@ -10,7 +10,7 @@ import { parseSentClear } from './parse-sent-clear.ts';
 // goes.
 export const codeProjection: Projection<CodeTables> = {
   name: 'runs',
-  version: 7,
+  version: 8,
   kinds: [CODE_KINDS.ran, CODE_KINDS.runImported, CODE_KINDS.fileSent],
   reset: async (db) => {
     await db.deleteFrom('code_runs').execute();
@@ -45,16 +45,27 @@ async function writeSent(db: CodeDb, event: EventEnvelope): Promise<void> {
 async function writeRun(db: CodeDb, event: EventEnvelope): Promise<void> {
   const clear = parseRunClear(event.kind, event.clear);
 
+  const streams = new Set(clear.streams);
+
   await db
     .insertInto('code_runs')
-    .values({ run_id: event.subject.id, event_id: event.eventID })
+    .values({
+      run_id: event.subject.id,
+      event_id: event.eventID,
+      is_imported: event.kind === CODE_KINDS.runImported ? 1 : 0,
+    })
     .onConflict((conflict) => conflict.doNothing())
     .execute();
 
   for (const fileID of clear.files) {
     await db
       .insertInto('code_outputs')
-      .values({ file_id: fileID, run_id: event.subject.id, event_id: event.eventID })
+      .values({
+        file_id: fileID,
+        run_id: event.subject.id,
+        event_id: event.eventID,
+        is_stream: streams.has(fileID) ? 1 : 0,
+      })
       .onConflict((conflict) => conflict.doNothing())
       .execute();
   }

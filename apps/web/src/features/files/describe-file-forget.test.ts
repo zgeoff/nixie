@@ -22,6 +22,7 @@ function setupTest(files: readonly Pick<FileFacts, 'name' | 'madeWith'>[], next:
       })),
       next,
     },
+    'code.read-imported': { hasImported: false },
     'conversation.read': [
       {
         messageID: 'msg-1',
@@ -38,6 +39,7 @@ function setupTest(files: readonly Pick<FileFacts, 'name' | 'madeWith'>[], next:
 
   return {
     read,
+    updateValue: stub.updateValue,
     describe: (type: string, id: string) => describeFileForget({ type, id }, read),
   };
 }
@@ -64,7 +66,7 @@ test('it forgets the whole code run of a file, and names every file that goes', 
       },
       {
         sentence:
-          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
+          'If another code run read one of them, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
         items: [],
       },
     ],
@@ -96,7 +98,7 @@ test.each([
       { sentence: 'Each message in which nixie sent it goes too.', items: [] },
       {
         sentence:
-          'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+          'If a code run read it, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
         items: [],
       },
       { sentence, items: [] },
@@ -114,7 +116,7 @@ test('it says that the messages which sent a file go with it, when nothing says 
       { sentence: 'Each message in which nixie sent it goes too.', items: [] },
       {
         sentence:
-          'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+          'If a code run read it, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
         items: [],
       },
     ],
@@ -127,7 +129,7 @@ test.each([
     'msg-1',
     'The files it brought go too. A message in which nixie sent one of them stays, without the file:',
     [
-      'If a code run read one of them, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+      'If a code run read one of them, what that run printed goes too. The files it wrote stay, and so does the full copy of a long output. They may still hold the words. To take the full copy too, forget the file first, on the Files page.',
     ],
   ],
   [
@@ -178,10 +180,46 @@ test('it still forgets the whole code run when its other files do not load', asy
       { sentence: 'nixie could not list the files it wrote.', items: [] },
       {
         sentence:
-          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
+          'If another code run read one of them, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
         items: [],
       },
     ],
     forget: { operation: 'code.forget', input: { run: 'run-1' } },
+  });
+});
+
+test.each([
+  ['files.file', 'file-0', 'code.run', 'one of them'],
+  ['files.file', 'file-0', 'threads.message', 'it'],
+  ['threads.message', 'msg-1', 'threads.message', 'one of them'],
+])(
+  'it says that an imported code run may keep what it printed, when you forget a %s, %s, made with a %s',
+  async (type, id, madeWithType, words) => {
+    const ctx = setupTest(
+      [{ name: 'plan.csv', madeWith: { type: madeWithType, id: 'msg-1' } }],
+      null,
+    );
+
+    ctx.updateValue('code.read-imported', { hasImported: true });
+
+    const described = await ctx.describe(type, id);
+
+    expect(described?.lines).toContainEqual({
+      sentence: `A code run from version 1 that read ${words} may keep what it printed.`,
+      items: [],
+    });
+  },
+);
+
+test('it says that an imported code run may keep what it printed when nixie cannot say whether one came over', async () => {
+  const ctx = setupTest([{ name: 'plan.csv', madeWith: { type: 'code.run', id: 'run-1' } }], null);
+
+  const described = await describeFileForget({ type: 'files.file', id: 'file-0' }, (name, input) =>
+    name === 'code.read-imported' ? Promise.reject(new Error('no answer')) : ctx.read(name, input),
+  );
+
+  expect(described?.lines).toContainEqual({
+    sentence: 'A code run from version 1 that read one of them may keep what it printed.',
+    items: [],
   });
 });

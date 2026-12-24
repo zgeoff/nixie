@@ -35,13 +35,14 @@ export function buildCodeReplies(
   ];
 }
 
-const fileSchema = z.looseObject({ file: z.string() });
+// The assistant reads a file field as an object with the file's short ID under file.
+const fileSchema = z.looseObject({ fileID: z.looseObject({ file: z.string() }) });
 const ranSchema = z.looseObject({ files: z.array(fileSchema) });
 
 function getWrittenFileID(body: ScriptedBody): string {
   const result = collectToolResults(body, 'code_run').at(-1);
   const ran = ranSchema.safeParse(result?.value).data;
-  const fileID = ran?.files[0]?.file;
+  const fileID = ran?.files[0]?.fileID.file;
 
   invariant(fileID !== undefined, 'the result of the code run names no file');
 

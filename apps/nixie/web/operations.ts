@@ -171,6 +171,16 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Returns whether nixie holds code runs brought over from version 1.
+    // effects: code.read-imported
+    readonly 'code.read-imported': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly hasImported: boolean;
+      };
+      readonly refusal: never;
+    };
+
     // Returns which of the files named were sent to {{ owner.name }}, in the order you name them. A file that was never sent, or that nixie forgot, is left out.
     // effects: code.read-sent
     readonly 'code.read-sent': {
@@ -203,14 +213,35 @@ declare module '@heynixie/contract' {
         readonly run: string;
         readonly exitCode: number | null;
         readonly signal: string | null;
+        readonly stdout: {
+          // field: outside-text
+          readonly text: string;
+          readonly bytes: number;
+          readonly isCut: boolean;
+          readonly fileID: string | null;
+        };
+        readonly stderr: {
+          // field: outside-text
+          readonly text: string;
+          readonly bytes: number;
+          readonly isCut: boolean;
+          readonly fileID: string | null;
+        };
+        readonly limit: {
+          readonly kind: 'wall_time' | 'memory' | 'killed' | 'output' | 'files';
+          readonly sentence: string;
+        } | null;
+        readonly filesLeftOut: number;
+        readonly seconds: number;
+        readonly files: readonly {
+          // field: file
+          readonly fileID: string;
 
-        // field: outside-text
-        readonly stdout: string;
-
-        // field: outside-text
-        readonly stderr: string;
-        readonly limit: string | null;
-        readonly files: readonly string[];
+          // field: outside-text
+          readonly path: string;
+        }[];
+        readonly pictures: readonly string[];
+        readonly isPrivate: boolean;
       };
       readonly refusal: {
         readonly kind: 'refused';
@@ -218,7 +249,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a download. Use it to hand over a file, such as a chart that code_run made, because {{ owner.name }} sees no file until you send it. Send one file per call. In a task, also name the file's ID in your report, so the conversation can open it. It sends nothing outside nixie, and it refuses a forgotten file.
+    // Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a download. Use it to hand over a file, because {{ owner.name }} sees no file until you send it. Send one file per call. In a task, also name the file's ID in your report, so the conversation can open it. It sends nothing outside nixie, and it refuses a forgotten file.
     // effects: code.send-file
     readonly 'code.send-file': {
       readonly input: {

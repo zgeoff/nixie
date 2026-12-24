@@ -19,7 +19,7 @@ async function setupTest(options: SetupOptions) {
   const runners = { none: undefined, fake: { runtime: fake.runtime, image: 'code-test' } };
   const secretsService = secrets.create({ alsoKnown: new Set(['sandbox-token-thyme']) });
 
-  const feature = buildCodeFeature({
+  const coding = buildCodeFeature({
     runner: runners[options.runner],
     threadID: 'conversation',
     clock: createFakeClock(),
@@ -51,7 +51,7 @@ async function setupTest(options: SetupOptions) {
     ],
     scrubText: secretsService.scrubText,
     scrubPayload: secretsService.scrubPayload,
-    features: [feature],
+    features: [coding.feature],
     actors: [{ id: 'assistant', label: 'Assistant' }],
   });
 
@@ -82,7 +82,7 @@ test('it keeps the sandbox host token out of the result and the events of a run 
   const events = await ctx.testHost.readKindPayloads('code.ran');
 
   expect({ result, events }).toMatchObject({
-    result: { kind: 'done', value: { stdout: 'the host said [secret removed]' } },
+    result: { kind: 'done', value: { stdout: { text: 'the host said [secret removed]' } } },
     events: [
       { kind: 'present', payload: { stdout: 'the host said [secret removed]', stderr: '' } },
     ],

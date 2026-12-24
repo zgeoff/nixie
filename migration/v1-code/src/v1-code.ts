@@ -17,6 +17,7 @@ import { collectCodePlan } from './collect-code-plan.ts';
 import { collectCodeRefusals } from './collect-code-refusals.ts';
 import { readV1CodeSource } from './read-v1-code-source.ts';
 import { readStagedFiles } from './staged/read-staged-files.ts';
+import { readStagedInputs } from './staged/read-staged-inputs.ts';
 import { readStagedSends } from './staged/read-staged-sends.ts';
 import type { CodePlan } from './types.ts';
 
@@ -51,6 +52,7 @@ async function runCodeImport(source: V1Source, target: StagedStore): Promise<Imp
 
   const staged = await target.read(async (tx, log) => ({
     files: await readStagedFiles(tx, log, data.files, target.eventIDOf),
+    inputs: await readStagedInputs(tx, log, data, target.eventIDOf),
     sends: await readStagedSends(tx, log, data.sends, target.eventIDOf),
   }));
 
@@ -59,6 +61,7 @@ async function runCodeImport(source: V1Source, target: StagedStore): Promise<Imp
     const inputs = {
       source: data,
       staged: staged.files,
+      stagedInputs: staged.inputs,
       sendRecords: staged.sends,
       assistantID: target.actors.assistantID,
       eventIDOf: target.eventIDOf,
@@ -150,10 +153,12 @@ function readMismatches(source: V1Source, target: StagedStore): Promise<readonly
     const files = await readStagedFiles(tx, log, data.files, target.eventIDOf);
     const sends = await readStagedSends(tx, log, data.sends, target.eventIDOf);
 
-    // The check reads only each file's outcome, so the runs it plans need no drawn short ID.
+    // The check reads only each file's outcome, so the runs it plans need no inputs and no drawn
+    // short ID.
     const planned = collectCodePlan({
       source: data,
       staged: files,
+      stagedInputs: new Map(),
       sendRecords: sends,
       assistantID: target.actors.assistantID,
       eventIDOf: target.eventIDOf,
