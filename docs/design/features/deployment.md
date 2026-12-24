@@ -20,7 +20,7 @@ const nixie = createNixie('nixie', {
   namespace,
   image, // by tag and digest
   origin: 'https://nixie.example.com',
-  rootKey, // a Pulumi secret, mounted as a file
+  rootKey, // 32 bytes in base64, a Pulumi secret, mounted as a file
   storageClassName, // a local filesystem, because nixie refuses a network one
   settings: { owner_zone: 'Europe/Lisbon', impd_url: impd.url }, // written into a config.yaml
   secretFiles: { impd_token_path: impd.token }, // mounted, and the setting gets the path
@@ -225,7 +225,15 @@ services:
   CronJob when you give `backup`.
 - The install job belongs to the claim, and a new release never starts it again. When you give
   `claimName`, the component makes neither, and uses a claim that you filled with a restore or an
-  import.
+  import. The claim outlives the stack, because it holds everything nixie knows.
+- You restore with a Kubernetes job of your own, which the guide has: one container fetches the
+  backup, and the next restores it. On a new cluster, the job first moves the store that the install
+  made aside, because nixie refuses a backup over a store whose keys are newer.
+- When you stop an update that waits for a release that can't start, put the old image back with
+  `pulumi up --refresh`. Pulumi otherwise finds nothing to change, because it never recorded what
+  the stopped update did.
+- The component refuses a root key that isn't 32 bytes, and a setting that it sets itself, before it
+  makes anything.
 - The pod sets `enableServiceLinks: false`. Kubernetes otherwise adds variables such as
   `NIXIE_SERVICE_HOST`, and nixie refuses names it doesn't know. The pod mounts no service account
   token.
