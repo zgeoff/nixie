@@ -87,7 +87,7 @@ function CodeAnswer(props: CodeAnswerProps): ReactNode {
       </output>
       <p className={pageStyles.muted}>
         That browser can then do all that this one can. Signing this one out from another browser
-        ends it too.
+        ends it too. A code you got before this one still works until its own time.
       </p>
     </div>
   );

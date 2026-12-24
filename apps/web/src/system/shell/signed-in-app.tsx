@@ -44,10 +44,13 @@ export interface SignedInAppProps {
   // whether you signed in on this page just now, so nixie offers to add a passkey
   readonly isNewlySignedIn?: boolean;
 
-  // runs when nixie refuses the session, with a notice for the enrol form, or when the owner
-  // signs out, with none
-  readonly onSignedOut: (notice: string | null) => void;
+  // runs when nixie refuses the session, and when you sign out, each with a notice for the enrol form
+  readonly onSignedOut: (notice: string) => void;
 }
+
+// Someone who used this browser may have signed in one of their own from it.
+const SIGNED_OUT_NOTICE =
+  'You signed out. The browsers you signed in from here stay signed in, and you can sign them out on the Devices page of a browser you trust.';
 
 // Everything the pages need, built once per enrolment and once more after each unlock: the query cache, the live stream, each
 // module's own state, and the router. A refused session anywhere signs the owner out; a stopping
@@ -58,7 +61,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
 
     // The one way out of the signed-in page. Several calls can be refused at once, and only the first
     // clears it, so none can clear the page of a later enrolment.
-    const clearPage = (notice: string | null): void => {
+    const clearPage = (notice: string): void => {
       if (page.isCleared) {
         return;
       }
@@ -143,7 +146,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
         globalThis.reportError(error);
       }
 
-      clearPage(null);
+      clearPage(SIGNED_OUT_NOTICE);
     };
 
     return {
