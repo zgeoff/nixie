@@ -231,7 +231,7 @@ yourself, there is no thread, and you have every skill in force.
 {
   contents: { path: string; text: string }[];
   before: { path: string; text: string }[] | null; // what was in force for the name until then
-  // null once that is forgotten, because a forgotten version has no paths left either
+  // [] when nothing was. null once that is forgotten, because its paths went with its text
   yours: { path: string; text: string }[] | null; // the skill of yours behind it, if any
   history: { changeID; kind; version: number; atMs: number; actorID: string }[]; // newest first
 }
@@ -302,6 +302,10 @@ describe: async (input, tx) => ({
   basis: input.version,
 });
 ```
+
+An edit is refused before a card shows when one of its texts holds a hidden character or half of a
+character. The check of the finished file can't find those: a later change can take a hidden
+character out again, or join two halves into a character that no box showed.
 
 When the edit changes a skill of yours, the card adds that yours stays as you wrote it, behind the
 assistant's.
