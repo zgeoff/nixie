@@ -70,6 +70,7 @@ export interface ThreadsPorts {
   readonly setWait: (wired: WiredTx, feature: string, wait: NewWait) => Promise<SetWait>;
   readonly checkWait: (wired: WiredRead, feature: string, wait: NewWait) => Promise<Refused | null>;
   readonly pickTooLateAtMs: (when: When) => number | null;
+  readonly describeWhen: (wired: WiredRead, when: When) => Promise<string | null>;
   readonly stopWait: (wired: WiredTx, feature: string, key: string) => Promise<void>;
 
   // Refuses a thread that the feature didn't open.

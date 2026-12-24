@@ -22,6 +22,7 @@ export function createWaitUse<S extends Scope>(
     check: (wired, wait) => attachment.getPorts().checkWait(wired, getFeature(), wait),
     pickTooLateAtMs: (when) => attachment.getPorts().pickTooLateAtMs(when),
     stop: (wired, key) => attachment.getPorts().stopWait(wired, getFeature(), key),
+    describe: (wired, when) => attachment.getPorts().describeWhen(wired, when),
     read: (wired, key) => attachment.getPorts().readWait(wired, getFeature(), key),
     [useKey]: { bind: attachment.bind },
     [attachKey]: { attach: attachment.attach, types: {} },
