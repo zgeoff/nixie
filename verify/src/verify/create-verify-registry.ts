@@ -12,6 +12,7 @@ import { refusalHint } from './constants.ts';
 import { enrolCodeCommand } from './enrol-code-command.ts';
 import { controlRoutes } from './harness/control-routes.ts';
 import { modelInputCommand } from './model-input-command.ts';
+import { addSoftwarePasskeys } from './passkeys/add-software-passkeys.ts';
 import { postControl } from './post-control.ts';
 import { checkPreviewCommit } from './preview/check-preview-commit.ts';
 import { createPreviewHost } from './preview/create-preview-host.ts';
@@ -38,7 +39,7 @@ export function createVerifyRegistry(): Wringer {
   const previewHost = createPreviewHost(process.env, pullRequest);
 
   return createWringer({ name: 'nixie-verify' })
-    .use(browser({}))
+    .use(addSoftwarePasskeys(browser({})))
     .use(http({}))
     .use(stream({}))
     .use(db({}))

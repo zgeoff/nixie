@@ -19,6 +19,10 @@ the forget of a note, so nixie always holds that call.
   as the forget of a note, has no "Edit".
 - always-allow: "Remember a permission" opens on the rule that nixie would save. "Always allow"
   saves that rule and approves the call. Not every card offers one.
+- passkey: "Approve" on a mandate waits for the user's passkey, because it gives nixie more freedom.
+  With "Not now", the mandate stays unapproved. "Always allow" approves the call at once, then waits
+  for the passkey to save the rule. With "Not now", the card says that the rule was not saved.
+  "Approve" on an ordinary call takes no passkey.
 - reject: "Reject" ends the call, and sends the model the note you typed.
 - later: "Ask me later" offers times, and nixie asks again then. The card stays on the page, and you
   can still answer it.
@@ -89,9 +93,20 @@ bun verify browser snapshot --until-text 'nixie ran it'
 bun verify model received --text 'Write down the harbour tides.'
 ```
 
-To save a permission, hold another task with a new name, open "Remember a permission" on its card
-with `browser click --text`, and press "Always allow". Read the new rule on the rules page. Then
-queue one more task, and read that it starts with no card.
+To save a permission, hold another task with a new name. The dialog "Add a passkey" opens only while
+nixie holds no passkey, as the [sign-in map](feature-sign-in.md) says, so leave out its two lines
+when nixie holds one:
+
+```wringer
+bun verify browser goto /approvals
+bun verify browser click --text 'Remember a permission'
+bun verify browser click --role button --name 'Always allow'
+bun verify browser snapshot --until-text 'dialog "Add a passkey"'
+bun verify browser click --role button --name 'Add a passkey'
+bun verify browser snapshot --until-text 'nixie ran it'
+```
+
+Read the new rule on the rules page. Then queue one more task, and read that it starts with no card.
 
 ## Gotchas
 

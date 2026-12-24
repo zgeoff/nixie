@@ -1041,6 +1041,9 @@
         "tiny-invariant": "catalog:",
         "zod": "catalog:",
       },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
     },
   },
   "catalog": {
