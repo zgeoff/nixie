@@ -250,7 +250,7 @@ send: {
 kit.worker({
   name: 'poll',
   everyMs: options.pollEveryMs,
-  backOffMs: { first: 60_000, longest: 3_600_000 }, // and never sooner than the service asks
+  wakesOn: { kinds: ['mail.connected'] }, // so a new token is tried at once
   runsWhileHeld: 'paused', // mail comes in during a pause, and waits after a restore
   reaches: (tx) => readReaches(tx), // each origin, with coveredBy: the action that connected it
   work: readNewMail,
@@ -284,7 +284,10 @@ await triggers.fire(tx.wired, 'arrived', {
 - The trigger's `formatMatch` says in words what a wait asks for, such as
   `mail from @seeds.example, subject "order"`, for the lists of waits and a task's card. It is an
   optional function, NEW on a trigger in threads.
-- After a failure, the health page shows the poll among the work that keeps failing.
+- After a failure, the poll waits a minute, then twice as long each time, up to an hour, and never
+  less than the service asks. It keeps that wait itself and hands the kernel its `failures`, because
+  a worker's `backOffMs` holds it asleep also when you connect the mailbox again. The health page
+  shows the poll among the work that keeps failing.
 
 **A wait for a task.** Threads narrows a wait by the tools that the task run was given, and
 `mail.arrived` stands among those as a tool does. Today `tasks.create` takes a trigger's name only
