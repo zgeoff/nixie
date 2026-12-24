@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { isRecord } from '@zgeoff/std';
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
@@ -28,7 +29,9 @@ export interface ForgetConfirmationProps {
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
-// Says what a forget takes and leaves, then forgets on a second press. The button waits for the
+const general = css({ flexBasis: 'full' });
+
+// Says what a forget takes and leaves, the subject's own lines before the general ones, then forgets on a second press. The button waits for the
 // answers, so you read them first, and a module that can't answer never keeps it off.
 export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
   const plan = useForgetPlan(props.subject).data;
@@ -47,10 +50,11 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
 
   return (
     <div aria-label={props.label} className={pageStyles.confirmation} role="group">
-      <span>
-        {props.question} {REPEATS_KEEP_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
-      </span>
+      <span>{props.question}</span>
       <ForgetLines plan={plan} />
+      <p className={general}>
+        {REPEATS_KEEP_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
+      </p>
       <button
         disabled={plan === undefined || isCatchingUp || forget.isPending}
         onClick={() => {
