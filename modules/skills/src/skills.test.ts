@@ -610,7 +610,7 @@ test("it lets a covered call run once the model holds the gate's own showing of 
   expect(second).toStrictEqual({ kind: 'run' });
 });
 
-test('it erases both the instructions and the file the assistant read when the owner forgets the skill', async () => {
+test('it erases the write, and both the instructions and the file the assistant read, when the owner forgets the skill', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('skills.write', {
@@ -638,7 +638,8 @@ test('it erases both the instructions and the file the assistant read when the o
   const again = await ctx.assistant.act('skills.read', { name: 'garden' });
 
   expect({ forgotten, again }).toMatchObject({
-    forgotten: { erasedResults: 2 },
+    // the 2 reads, and the write that gave the text
+    forgotten: { erasedResults: 3 },
     again: { kind: 'done', value: { kind: 'not-listed', skill: 'garden' } },
   });
 });

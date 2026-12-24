@@ -4,15 +4,31 @@ import { findHiddenCharacter } from './find-hidden-character.ts';
 // relative path inside the folder, with no part that starts with a dot, and no two paths that one
 // disk would hold as one file.
 export function checkSkillFiles(paths: readonly string[]): readonly string[] {
+  const folded = paths.map((path) => path.toLowerCase());
+  const folders = collectFolders(folded);
+
+  const seen = new Set<string>();
+
   return paths.flatMap((path, index) => {
-    const problem = findPathProblem(paths, index);
+    const name = folded[index] ?? '';
+    const problem = findPathProblem(path) ?? findCollision(name, seen, folders);
+
+    seen.add(name);
 
     return problem === null ? [] : [`${path}: ${problem}`];
   });
 }
 
-function findPathProblem(paths: readonly string[], index: number): string | null {
-  const path = paths[index] ?? '';
+// The paths that another path uses as a folder. Sorted, the paths inside a folder come right after it,
+// so a skill of many files needs no check of each path against every other.
+function collectFolders(folded: readonly string[]): ReadonlySet<string> {
+  const keys = [...new Set(folded)].map((path) => `${path}/`).toSorted();
+  const used = keys.filter((key, index) => keys[index + 1]?.startsWith(key));
+
+  return new Set(used.map((key) => key.slice(0, -1)));
+}
+
+function findPathProblem(path: string): string | null {
   const parts = path.split('/');
 
   if (path === '' || path.startsWith('/') || parts.includes('..')) {
@@ -33,19 +49,19 @@ function findPathProblem(paths: readonly string[], index: number): string | null
     return `the path holds ${hidden.codePoint}, a hidden or bidirectional control character`;
   }
 
-  return findCollision(paths, index);
+  return null;
 }
 
 // A disk that ignores case holds SKILL.md and skill.md as one file, and no filesystem lets a path
 // be both a file and a folder.
-function findCollision(paths: readonly string[], index: number): string | null {
-  const folded = (paths[index] ?? '').toLowerCase();
-
-  if (paths.slice(0, index).some((other) => other.toLowerCase() === folded)) {
+function findCollision(
+  folded: string,
+  seen: ReadonlySet<string>,
+  folders: ReadonlySet<string>,
+): string | null {
+  if (seen.has(folded)) {
     return 'the path names a file that an earlier path names';
   }
 
-  return paths.some((other) => other.toLowerCase().startsWith(`${folded}/`))
-    ? 'the path names a file that another path uses as a folder'
-    : null;
+  return folders.has(folded) ? 'the path names a file that another path uses as a folder' : null;
 }

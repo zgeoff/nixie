@@ -148,3 +148,25 @@ test('it refuses a change that a later one followed, and one that nobody made', 
     unknown: { kind: 'refused', refusal: { kind: 'not-found' } },
   });
 });
+
+test('it keeps your words yours when you retire a skill and bring it back', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
+  await ctx.writeWords('you', 'garden', 'Water at dusk.');
+  await ctx.you().act('skills.retire', { name: 'garden' });
+
+  const [skill] = await ctx.listSkills();
+  const opened = await ctx.open(skill?.skillID ?? '');
+
+  invariant(opened.kind === 'done', 'the skill opened');
+
+  await ctx.you().act('skills.undo', { changeID: opened.value.history[0]?.changeID ?? '' });
+
+  const retired = await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
+
+  expect(retired).toMatchObject({
+    kind: 'refused',
+    sentence: "You can't retire this skill, because some of its words aren't yours.",
+  });
+});

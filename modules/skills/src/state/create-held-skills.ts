@@ -100,7 +100,6 @@ export function createHeldSkills(isOwner: SkillsOptions['isOwner']): HeldSkills 
           ...before.skill,
           number: clear.version,
           state,
-          isUserWorded: before.skill.isUserWorded && !isRetired,
           isRetiredByYou: isRetired ? isOwner({ id: event.actorID }) : before.skill.isRetiredByYou,
         },
         changes: [...before.changes, buildSkillChange(event, null)],
@@ -137,7 +136,9 @@ export function createHeldSkills(isOwner: SkillsOptions['isOwner']): HeldSkills 
         coveredTools: skill.coveredTools,
         body: skill.body,
         files: [...skill.files.keys()].filter((path) => path !== 'SKILL.md').toSorted(),
-        isUserWorded: before?.skill.isUserWorded === true || change.written?.isUserWorded === true,
+        isUserWorded:
+          change.written?.isUserWorded === true ||
+          (before?.skill.isUserWorded === true && change.written?.isRevival !== true),
         isRetiredByYou: before?.skill.isRetiredByYou ?? false,
       },
       changes: [...(before?.changes ?? []), change],

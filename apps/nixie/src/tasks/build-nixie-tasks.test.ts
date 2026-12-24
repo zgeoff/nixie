@@ -1646,17 +1646,12 @@ test('it gives a task the skills that are on, and shows it the one that covers a
   });
 
   const requests = ctx.readTaskRequests();
-
-  const results = requests[2]?.messages.flatMap((message) =>
-    message.role === 'result' ? [message.text] : [],
-  );
-
+  const results = requests[2]?.messages.filter((message) => message.role === 'result');
   const context = ctx.readContextTexts(requests[0]).join('');
+  const listed = context.split('\n').filter((line) => line.includes(': How to keep the '));
 
-  expect({ context, results }).toStrictEqual({
-    context: expect.toSatisfy(
-      (text: string) => text.includes('- notebook: ') && !text.includes('cellar'),
-    ),
+  expect({ listed, results: results?.map((result) => result.text) }).toStrictEqual({
+    listed: ['- notebook: How to keep the notebook.'],
     results: [
       expect.stringContaining('Keep the notebook tidy.'),
       expect.not.stringContaining('Keep the notebook tidy.'),

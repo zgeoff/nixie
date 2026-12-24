@@ -68,6 +68,20 @@ export function pickSkillWrite(
   const named = skills.filter((skill) => skill.name === name);
   const target = pickTarget(named, current, asker);
 
+  // This write would only bring the skill back, with no new words for a line in the conversation to
+  // show, so it goes through the checks of a restore.
+  if (!asker.isYou && target?.state === 'retired' && target.version === version) {
+    return {
+      kind: 'refused',
+      refusal: {
+        kind: 'refused',
+        problems: [
+          `A retired version of ${name} holds the same text. Bring it back with skills_restore.`,
+        ],
+      },
+    };
+  }
+
   return {
     kind: 'write',
     name,

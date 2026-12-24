@@ -63,7 +63,6 @@ export function buildWriteSkill(kit: SkillsKit, parts: SkillsParts) {
 
       return done(output);
     },
-    sources: () => [],
   });
 }
 
