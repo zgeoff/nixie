@@ -1,8 +1,11 @@
 import { expect, test } from 'bun:test';
-import type { ScriptedToolUse } from '@heynixie/agent/test-utils';
+import { readFileSync } from 'node:fs';
+import type { ScriptedProvider, ScriptedToolUse } from '@heynixie/agent/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+
+type ModelRequest = ScriptedProvider['requests'][number];
 
 async function setupTest() {
   const testHost = await startAssistantTestHost([], { isStoreInMemory: true });
@@ -13,6 +16,9 @@ async function setupTest() {
 
   return {
     you,
+    scripted,
+    usedModels: testHost.usedModels,
+    isOfNightTask: (request: ModelRequest) => request.system.includes('Reflect on moments'),
     advanceClock: testHost.advanceClock,
 
     // The first match in the newest result of a tool of each pattern, by its id group.
@@ -157,4 +163,78 @@ test('it keeps a stretch that ends at a tool use, and shows a gap for a message 
       { name: 'memory_remember', outcome: 'done' },
     ],
   });
+});
+
+test('it reflects each night with the tools that the guide gives the task, under the model of the task run', async () => {
+  const guide = readFileSync(
+    new URL('../../../../docs/guides/reflect-on-moments.md', import.meta.url),
+    'utf8',
+  );
+
+  const asked = /```text\n(?<text>[^`]+)```/u.exec(guide)?.groups?.['text'] ?? '';
+  const [, brief = ''] = asked.replaceAll(/\s+/gu, ' ').trim().split('this brief: ');
+
+  const ctx = await setupTest();
+
+  await ctx.turn(
+    'The beans want shade.',
+    { name: 'log_read', input: {} },
+    'I will plant them by the wall.',
+  );
+
+  const [first = null] = ctx.readShown('log_read', /(?<id>msg_[a-z0-9]{4})/u);
+
+  await ctx.turn(
+    'Keep that.',
+    { name: 'moments_keep', input: { first, last: first, title: 'The shady bed' } },
+    'Kept.',
+  );
+
+  const [momentID = null] = ctx.readShown('moments_keep', /(?<id>mom_[a-z0-9]{4})/u);
+
+  await ctx.you.act('tasks.create', {
+    name: 'Reflect on moments',
+    brief,
+    actions: ['moments', 'log_read'],
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { frequency: 'daily', at: ['04:00'] } } },
+    },
+  });
+
+  ctx.scripted.push(
+    { toolUses: [{ name: 'moments_read', input: { momentID } }], when: ctx.isOfNightTask },
+    {
+      toolUses: [
+        { name: 'moments_reflect', input: { momentID, version: 1, text: 'They burn by noon.' } },
+      ],
+      when: ctx.isOfNightTask,
+    },
+    { text: 'I reflected on 1 moment.', when: ctx.isOfNightTask },
+    { text: 'Noted.', when: (request) => !ctx.isOfNightTask(request) },
+  );
+
+  // nixie skips a start that is long past, so the clock stops a minute after it.
+  const dayMs = 24 * 60 * 60 * 1000;
+  const sinceStartMs = (Date.now() - 4 * 60 * 60 * 1000) % dayMs;
+
+  ctx.advanceClock(dayMs - sinceStartMs + 60_000);
+
+  await waitFor(async () => {
+    const moment = await ctx.readOnlyMoment();
+
+    expect(moment.reflections).toHaveLength(1);
+  });
+
+  const after = await ctx.readOnlyMoment();
+
+  const offered =
+    ctx.scripted.requests.find(ctx.isOfNightTask)?.tools.map((tool) => tool.name) ?? [];
+
+  expect(after).toMatchObject({
+    title: 'The shady bed',
+    reflections: [{ text: 'They burn by noon.', model: ctx.usedModels.at(-1) }],
+  });
+
+  expect(offered).toIncludeAllMembers([...new Set(brief.match(/\b(?:moments|log)_[a-z]+/gu))]);
 });
