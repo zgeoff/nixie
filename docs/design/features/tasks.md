@@ -510,6 +510,8 @@ await parts.work.begin(tx.wired, threadID, {
   delivered message alone, in the same transaction. `tasks_unwoken` has a row for each, which goes
   when a forget takes the message. A thread's own record of a message doesn't say whether it woke
   anyone, so the page asks `tasks.read-unwoken` for the messages that it shows.
+- `tasks.model-taken` names the model that the task run of a one-off took once its own was gone, or
+  null for the usual one.
 - `tasks_asks` has a row for each open ask: the task run, whoever was asked, and since when.
 - The name, the brief and a report's words stay in sealed events, and the tables keep only their
   event IDs.
@@ -564,8 +566,9 @@ await parts.work.begin(tx.wired, threadID, {
   fails, and the assistant hears why.
 - **You remove the task's model.** The task waits, and says which name is gone. It goes on once the
   name is back or you give the task another model. The waiting task run takes that model at once, in
-  a one-off too, because it could otherwise block each later start. No other change reaches a
-  one-off that works.
+  a one-off too, because it could otherwise block each later start. The task run of a one-off then
+  keeps that model, so the next change of model waits for the next start, as any other does. No
+  other change reaches a one-off that works.
 - **Your stored limits can't be read.** `tasks.create`, `tasks.change` and `tasks.raise-limits` are
   refused. A start from a trigger opens held, as at a limit, and says why. It goes on as soon as you
   set the limits, so no start is lost.
