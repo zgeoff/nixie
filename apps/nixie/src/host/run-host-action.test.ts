@@ -11,12 +11,15 @@ async function setupTest() {
   };
 }
 
-test.each(['devices.sign-out-all', 'log.export', 'conversation.post', ''])(
-  'it runs nothing for %p, which no host command names',
-  async (operation) => {
-    const ctx = await setupTest();
-    const ran = await ctx.act(operation);
+test.each([
+  'devices.sign-out-all',
+  'log.export',
+  'conversation.post',
+  'spending.set-allowance',
+  '',
+])('it runs nothing for %p, which no host command names', async (operation) => {
+  const ctx = await setupTest();
+  const ran = await ctx.act(operation);
 
-    expect(ran).toBeNull();
-  },
-);
+  expect(ran).toBeNull();
+});
