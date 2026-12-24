@@ -486,3 +486,27 @@ test('it cites the record a version quoted even when the quote itself does not o
     [4],
   ]);
 });
+
+test('it keeps who wrote the words, and calls them yours only while v1 did', () => {
+  const ctx = setupTest();
+
+  const plan = collectMemoryPlan({
+    ...ctx.source,
+    items: [{ ...ctx.itemRow, state: 'retired' }],
+    versions: [
+      ctx.version({ origin: 'owner', source: 'owner' }),
+      ctx.version({ version: 2, change: 'retired', state: 'retired', source: 'untrusted' }),
+    ],
+    texts: new Map(
+      [1, 2].map((version) => [
+        `${ctx.itemID}/${String(version)}`,
+        { kind: 'open', value: { text: 'Prefers tea', evidenceQuote: null, intentQuote: null } },
+      ]),
+    ),
+  });
+
+  expect(plan.items[0]?.versions.map((version) => version.words)).toStrictEqual([
+    { isByOwner: true, isOwn: true, model: null },
+    { isByOwner: true, isOwn: false, model: null },
+  ]);
+});

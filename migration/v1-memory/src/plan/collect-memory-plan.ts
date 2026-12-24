@@ -354,9 +354,12 @@ function pickWords(
     before?.content.kind === 'present' &&
     before.content.text === content.text;
 
+  const isOwn = row.source === 'owner';
+
+  // v1 calls each retirement by its clock the user's, so a later row can only take the claim away.
   return isSame
-    ? before.words
-    : { isByOwner: row.origin === 'owner', isOwn: row.source === 'owner', model: row.model };
+    ? { ...before.words, isOwn: isOwn && before.words.isOwn }
+    : { isByOwner: row.origin === 'owner', isOwn, model: row.model };
 }
 
 // The subject in effect when the next version began, so a mark written just after its version
