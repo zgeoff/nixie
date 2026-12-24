@@ -89,6 +89,7 @@ async function setupTest() {
         folder: join(folder, 'saved'),
         dataPath: files.dataPath,
         filesDir: null,
+        backupDir: null,
         rootKeyPath: files.rootKeyPath,
       });
 

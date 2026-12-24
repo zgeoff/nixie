@@ -9,8 +9,10 @@ import { countMissingFiles } from '../files-folder/count-missing-files.ts';
 import type { MissingFiles } from '../files-folder/count-missing-files.ts';
 import { copyStore } from '../staging/copy-store.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
+import { isInside } from './is-inside.ts';
 import { readFileIdentity } from './read-file-identity.ts';
 import { readStoreNames } from './read-store-names.ts';
+import { resolveRealPath } from './resolve-real-path.ts';
 import { writeFilesCopy } from './write-files-copy.ts';
 
 export interface BackupRequest {
@@ -22,6 +24,9 @@ export interface BackupRequest {
 
   // The folder the files' bytes live in, or null when they live in the store.
   readonly filesDir: string | null;
+
+  // The folder that nixie shares with the backup job, or null when it isn't set.
+  readonly backupDir: string | null;
 
   // The root key file that start reads, which the files' copy leaves out. A backup with files refuses
   // without one.
@@ -73,6 +78,22 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
       kind: 'refused',
       reason: 'folder-reserved',
       detail: `${request.folder} is a name nixie keeps for itself; name another folder`,
+    };
+  }
+
+  if (request.backupDir !== null && isInside(realFolder, resolveRealPath(request.backupDir))) {
+    return {
+      kind: 'refused',
+      reason: 'folder-reserved',
+      detail: `${request.folder} is in ${request.backupDir}, the folder that nixie shares with the backup job, and nixie removes old sets from there; name a folder outside it`,
+    };
+  }
+
+  if (request.filesDir !== null && isInside(realFolder, resolveRealPath(request.filesDir))) {
+    return {
+      kind: 'refused',
+      reason: 'folder-reserved',
+      detail: `${request.folder} is in ${request.filesDir}, the files folder, which a backup job sends to storage whole, so the keys would go there beside the data; name a folder outside it`,
     };
   }
 
@@ -129,7 +150,7 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
 
   // With the files in a folder, the backup is whole only once they are in it too, so the store's
   // copy goes into the .partial folder that the rename names last.
-  const copyFolder = request.filesDir === null ? request.folder : `${request.folder}.partial`;
+  const copyFolder = request.filesDir === null ? realFolder : `${realFolder}.partial`;
   const startedAtMs = request.clock.now();
 
   const mark = await copyStore(store, {
@@ -169,7 +190,7 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
       };
     }
 
-    renameSync(copyFolder, request.folder);
+    renameSync(copyFolder, realFolder);
   }
 
   return { kind: 'written', copyID: mark.copyID, copyMs };

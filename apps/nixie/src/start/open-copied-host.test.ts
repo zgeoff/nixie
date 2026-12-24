@@ -81,6 +81,7 @@ async function setupTest() {
           folder: join(root, 'saved'),
           dataPath: config.dataPath,
           filesDir: null,
+          backupDir: null,
           rootKeyPath: config.rootKeyPath,
           clock: deps.clock,
           ids: deps.ids,
@@ -161,7 +162,7 @@ async function setupTest() {
       const started = await openCopiedHost(
         store,
         opened.keyRing,
-        { ...config, webDir: null },
+        { ...config, webDir: null, filesDir: null },
         deps,
       );
 

@@ -364,6 +364,7 @@ async function runUntilStopped(
       folder,
       dataPath: settings.dataPath,
       filesDir: settings.filesDir,
+      backupDir: settings.backup?.folder ?? null,
       rootKeyPath: settings.rootKeyPath,
       listKeptFiles: listKeptInFolder,
       clock: deps.clock,
