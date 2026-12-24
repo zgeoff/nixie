@@ -90,6 +90,8 @@ async function setupTest() {
       'instructions.edit',
     ]),
     readCards,
+    readPersona: () =>
+      testHost.read(instructing.feature, (tx) => instructing.readPersona(tx.wired)),
     approveFirst: async (edits: readonly { path: (string | number)[]; value: string }[] = []) => {
       const [card] = await readCards();
 
@@ -261,8 +263,7 @@ test("it renders another package's prompt from its values, the persona and the o
 
 test('it gives the persona alone, and nothing before one is written', async () => {
   const ctx = await setupTest();
-
-  const before = ctx.instructing.readPersona();
+  const before = await ctx.readPersona();
 
   await ctx.owner.act('instructions.edit', {
     prompt: 'persona',
@@ -270,7 +271,9 @@ test('it gives the persona alone, and nothing before one is written', async () =
     body: 'You are Wren.',
   });
 
-  expect([before, ctx.instructing.readPersona()]).toStrictEqual(['', 'You are Wren.']);
+  const after = await ctx.readPersona();
+
+  expect([before, after]).toStrictEqual(['', 'You are Wren.']);
 });
 
 test('it reads the persona with the version an edit names, and an older version by its number', async () => {
@@ -419,7 +422,9 @@ test('it stores a text without its byte order mark, with LF line endings and no 
     body: `${String.fromCodePoint(0xfe_ff)}You are Wren.\r\nYou keep notes.\r\n\r\n`,
   });
 
-  expect(ctx.instructing.readPersona()).toBe('You are Wren.\nYou keep notes.');
+  const persona = await ctx.readPersona();
+
+  expect(persona).toBe('You are Wren.\nYou keep notes.');
 });
 
 test.each([
@@ -837,8 +842,9 @@ test('it says on the card that a passage it looks for is gone, and an approval t
   await ctx.approveFirst();
 
   const left = await ctx.readCards();
+  const persona = await ctx.readPersona();
 
-  expect({ fields: card?.fields, left, persona: ctx.instructing.readPersona() }).toStrictEqual({
+  expect({ fields: card?.fields, left, persona }).toStrictEqual({
     fields: expect.arrayContaining([
       ['It can no longer be done', expect.stringContaining('looks for words')],
     ]),
@@ -977,7 +983,7 @@ test('it renders no persona once the persona is forgotten, and takes a new one',
 
   await ctx.owner.act('kernel.forget', { subject });
 
-  const forgotten = ctx.instructing.readPersona();
+  const forgotten = await ctx.readPersona();
 
   const written = await ctx.owner.act('instructions.edit', {
     prompt: 'persona',
@@ -985,7 +991,9 @@ test('it renders no persona once the persona is forgotten, and takes a new one',
     body: 'You are Pip.',
   });
 
-  expect({ forgotten, written, now: ctx.instructing.readPersona() }).toMatchObject({
+  const now = await ctx.readPersona();
+
+  expect({ forgotten, written, now }).toMatchObject({
     forgotten: '',
     written: { kind: 'done', value: { version: 1 } },
     now: 'You are Pip.',

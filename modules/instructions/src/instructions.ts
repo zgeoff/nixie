@@ -1,6 +1,7 @@
 import type { HealthCheck } from '@heynixie/kernel';
 import { defineFeature } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import { PERSONA_NAME } from './constants.ts';
 import { buildEdit } from './operations/build-edit.ts';
 import { buildList } from './operations/build-list.ts';
 import { buildRead } from './operations/build-read.ts';
@@ -16,6 +17,7 @@ import { createCurrentBodies } from './state/create-current-bodies.ts';
 import { createPromptVersions } from './state/create-prompt-versions.ts';
 import type { InstructionsTables } from './state/create-prompt-versions.ts';
 import { parsePromptBody } from './state/parse-prompt-body.ts';
+import { readHeldPrompt } from './state/read-held-prompt.ts';
 import type { InstructionsOptions, PromptContexts, PromptWithoutSafety } from './types.ts';
 
 interface RenderedTask extends Omit<PromptContexts['task'], 'persona'> {
@@ -91,8 +93,13 @@ export function instructions(options: InstructionsOptions) {
       return renderPrompt(entry, { persona: pickPersona(), values }, collectUsed()[prompt]);
     },
 
-    // The persona alone, for a small request in the assistant's voice.
-    readPersona: pickPersona,
+    // The persona alone, for a small request in the assistant's voice. Empty when there is none. It
+    // reads in its caller's transaction, so a forget of the persona reaches what the caller makes.
+    readPersona: kit.readPort(async (tx): Promise<string> => {
+      const held = await readHeldPrompt(tx, parts, PERSONA_NAME);
+
+      return held?.body.kind === 'persona' ? held.body.text : '';
+    }),
 
     // The prompts in use whose safety part is replaced or left out.
     readPromptsWithoutSafety: (): readonly PromptWithoutSafety[] =>
