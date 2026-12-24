@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
-const ONE_ID_ISSUE =
-  'set one of messageID, an ID that conversation.post or conversation.read gave, and actionID';
+const ONE_ID_ISSUE = 'give exactly one of messageID and actionID';
 
 // One of the two, which the operation can say only in words: a model's tool takes one object.
 export const forgetInput = z
@@ -18,7 +17,7 @@ export const forgetInput = z
         .min(1)
         .meta({ field: 'id', subjectType: 'kernel.action' })
         .describe(
-          'A tool call of yours in this conversation to forget, such as act_7k2m, with what it was given and what it returned. Leave out messageID with it.',
+          'A tool call of yours in this conversation to forget, such as act_7k2m. Leave out messageID with it.',
         )
         .exactOptional(),
     },

@@ -6,7 +6,7 @@ function setupTest() {
   return startTalkHost();
 }
 
-test('it forgets a tool call of the assistant, with its input and its result', async () => {
+test('it forgets the record of a tool call and leaves the call that the assistant wrote', async () => {
   const ctx = await setupTest();
 
   ctx.jobs.get('secret-bed-93').finish.resolve();
@@ -38,10 +38,12 @@ test('it forgets a tool call of the assistant, with its input and its result', a
 
   const opened = await ctx.readOpenedLog();
 
+  const holders = opened.filter((record) => JSON.stringify(record).includes('secret-bed-93'));
+
   expect({
-    isInLog: JSON.stringify(opened).includes('secret-bed-93'),
+    kept: holders.map((record) => record.envelope.kind),
     isSentAgain: JSON.stringify(ctx.requests.at(-1)?.messages).includes('secret-bed-93'),
-  }).toStrictEqual({ isInLog: false, isSentAgain: false });
+  }).toStrictEqual({ kept: ['agent.tool-use-input'], isSentAgain: false });
 });
 
 test('it refuses your own client an action, which kernel.forget takes', async () => {
@@ -66,7 +68,10 @@ test.each([
   const ctx = await setupTest();
   const forgotten = await ctx.you().actByName('conversation.forget', input);
 
-  expect(forgotten).toMatchObject({ kind: 'invalid' });
+  expect(forgotten).toMatchObject({
+    kind: 'invalid',
+    issues: [{ message: 'give exactly one of messageID and actionID' }],
+  });
 });
 
 test('it asks you first, on a card that names the tool and the time', async () => {
@@ -95,10 +100,14 @@ test('it asks you first, on a card that names the tool and the time', async () =
   expect(question?.description).toMatchObject({
     kind: 'drawn',
     value: {
-      sentence: 'Forget a tool call, with its input and its result',
+      sentence: 'Forget the record and the result of a tool call',
       fields: [
         { label: 'Tool', value: 'yard_dig' },
         { label: 'Used', value: '2027-01-15T08:00:00.000Z' },
+        {
+          label: 'Stays',
+          value: 'What nixie wrote to make this call, in its own record of the conversation',
+        },
       ],
     },
   });

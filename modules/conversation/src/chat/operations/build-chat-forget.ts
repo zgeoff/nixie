@@ -13,10 +13,10 @@ import type { ChatThread } from './types.ts';
 import { writeMessageForgotten } from './write-message-forgotten.ts';
 
 const DESCRIPTION = [
-  'Forgets one message of this conversation, or one tool call of yours with its input and its result.',
+  'Forgets one message of this conversation, or the record and the result of one tool call of yours.',
   'It erases the words for good, and what was copied from them.',
   'Use it when {{ owner.name }} asks you to forget something that was said or read here.',
-  "It can't be undone, and a memory or a note that quotes the words keeps its own text.",
+  "It can't be undone. What you wrote to make a call stays, and so does a memory or a note that quotes the words.",
 ].join(' ');
 
 // The message keeps its place, its author and its time. A delivered copy leaves its source and names
@@ -68,7 +68,7 @@ export function buildChatForget(
           approveLabel: 'Forget',
         }))
         .with({ kind: 'call' }, async (target) => ({
-          sentence: 'Forget a tool call, with its input and its result',
+          sentence: 'Forget the record and the result of a tool call',
           fields: await readCallFields(options, tx.wired, target.actionID),
           approveLabel: 'Forget',
         }))
@@ -125,6 +125,8 @@ async function readShownText(
     : readMessageWords(wired, message, options);
 }
 
+const CALL_STAYS = 'What nixie wrote to make this call, in its own record of the conversation';
+
 // A result can be very long, so the card names the call.
 async function readCallFields(
   options: Pick<CreateConversationOptions, 'readCalls'>,
@@ -138,5 +140,6 @@ async function readCallFields(
     : [
         { label: 'Tool', value: call.name },
         { label: 'Used', value: new Date(call.atMs).toISOString() },
+        { label: 'Stays', value: CALL_STAYS },
       ];
 }
