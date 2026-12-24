@@ -139,7 +139,7 @@ export interface OwnerClauses {
 }
 
 // A start that tasks let go: what the task waits for came while it was held, or worked.
-export interface TaskSkippedRow {
+interface TaskSkippedRow {
   event_id: string;
   task_id: string;
   wait_id: string;
@@ -148,7 +148,7 @@ export interface TaskSkippedRow {
 }
 
 // Each wait a task has had, so its late times still show once the wait is over.
-export interface TaskWaitRow {
+interface TaskWaitRow {
   wait_id: string;
   task_id: string;
 }

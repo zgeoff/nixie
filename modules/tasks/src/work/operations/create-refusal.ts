@@ -8,7 +8,7 @@ export const nameTakenRefusal = z.object({
   sentence: z.string(),
 });
 
-export const alreadyOpenRefusal = z.object({
+const alreadyOpenRefusal = z.object({
   kind: z.literal('already-open'),
   taskID: field.id('tasks.task'),
   sentence: z.string(),
