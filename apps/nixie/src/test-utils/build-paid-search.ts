@@ -41,7 +41,7 @@ export function buildPaidSearch(dollars: number): AddToNixie {
 
 function formatNoRoom(room: Extract<Room, { kind: 'no-room' }>): string {
   if (room.resetsOn === null) {
-    return 'Web search has stopped. The Spending page says why.';
+    return "Web search has stopped, and a new day won't start it again. The Spending page says why and what to do.";
   }
 
   const used = room.period === 'day' ? "today's allowance" : `its allowance for the ${room.period}`;

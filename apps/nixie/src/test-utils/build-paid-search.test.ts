@@ -118,6 +118,27 @@ test("it stops the assistant's paid tool at its allowance, and lets it go once y
   });
 });
 
+test("it says that no new day helps when one search costs more than the day's allowance", async () => {
+  const ctx = await setupTest();
+
+  await ctx.setDay(1);
+
+  const stopped = await ctx.runSearch();
+
+  await ctx.setDay(2);
+
+  const raised = await ctx.runSearch();
+
+  expect([stopped, raised]).toMatchObject([
+    {
+      kind: 'refused',
+      sentence:
+        "Web search has stopped, and a new day won't start it again. The Spending page says why and what to do.",
+    },
+    { kind: 'done' },
+  ]);
+});
+
 test('it stops at the same place after a restart', async () => {
   const ctx = await setupTest();
 

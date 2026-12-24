@@ -4,6 +4,9 @@ import { z } from 'zod';
 import { CHANGES_SPENDING, MOST_DOLLARS } from '../constants.ts';
 import { toDollars } from '../money/to-dollars.ts';
 import { toMicrosUp } from '../money/to-micros-up.ts';
+import { toZonedDate } from '../period/to-zoned-date.ts';
+import { CHARGES_PROJECTION } from '../projections/charges-projection.ts';
+import { readLimits } from '../settings/read-limits.ts';
 import { spendingSettings } from '../settings/spending-settings.ts';
 import type { PaidTool, SpendingScope } from '../types.ts';
 import { NO_TOOL, PERIOD_FIELD, TOOL_FIELD, buildNoTool, describeNoTool } from './tool-field.ts';
@@ -22,7 +25,11 @@ const setAllowanceInput = z.strictObject({
 
 type SetAllowanceInput = z.infer<typeof setAllowanceInput>;
 
-// Changes what a paid tool may cost. It holds from the next call, and takes nothing back.
+// The zone whose date is the latest anywhere, so no charge made by now has a later one.
+const LATEST_ZONE = 'Pacific/Kiritimati';
+
+// Changes what a paid tool may cost. It holds from the next call, and takes nothing back. It also lets
+// every paid tool go on when nixie can't read what the user set, or a charge, not even at a start.
 export function buildSetAllowance(
   tools: readonly PaidTool[],
 ): Operation<SpendingScope, SetAllowanceInput, null, NoTool> {
@@ -55,15 +62,18 @@ export function buildSetAllowance(
       // Rounded up as a charge is, so no amount but 0 turns the tool off.
       const micros = input.dollars === null ? null : toMicrosUp(input.dollars);
 
-      const read = await spendingSettings.read(tx);
+      const limits = await readLimits(tx);
+      const hasCharges = await tx.readIsWhole([CHARGES_PROJECTION.name]);
 
-      const allowances = read.values.allowances;
+      const isFirstAfterLoss = !hasCharges && limits.lostThrough === null;
 
       await spendingSettings.change(tx, {
         allowances: {
-          ...allowances,
-          [input.tool]: { ...allowances[input.tool], [input.period]: micros },
+          ...limits.set,
+          [input.tool]: { ...limits.set[input.tool], [input.period]: micros },
         },
+        ...(limits.isKnown ? {} : { isSetAgain: true }),
+        ...(isFirstAfterLoss ? { lostThrough: toZonedDate(tx.nowMs, LATEST_ZONE) } : {}),
       });
 
       return done(null);

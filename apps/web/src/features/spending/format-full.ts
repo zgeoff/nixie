@@ -5,7 +5,7 @@ import type { ShownTool } from './types.ts';
 // Why a tool makes no call now, and when it goes on.
 export function formatFull(full: NonNullable<ShownTool['full']>): string {
   if (full.resetsOn === null) {
-    return 'It is off until you raise its allowance.';
+    return `Its allowance for a ${full.period} is 0, so it is off. Raise it to start the tool again.`;
   }
 
   const used = match(full.period)

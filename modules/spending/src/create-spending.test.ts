@@ -5,6 +5,7 @@ import type { WiredRead } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { z } from 'zod';
 import { createSpending } from './create-spending.ts';
+import { seedDamagedEvent } from './test-utils/seed-damaged-event.ts';
 import { seedSkippedEvent } from './test-utils/seed-skipped-event.ts';
 import type { Charge, Rate, Room } from './types.ts';
 
@@ -82,6 +83,20 @@ async function setupTest() {
   });
 
   const you = testHost.capability();
+
+  const readSpending = async (reader: typeof you) => {
+    const read = await reader.act('spending.read', {});
+
+    if (read.kind !== 'done') {
+      throw new Error(`spending.read answered ${read.kind}`);
+    }
+
+    return read.value;
+  };
+
+  // Each start reads the log's first event, which in a real log is no charge.
+  await you.act('spending.read', {});
+
   const search = built.spending.paidFor('orchard.search');
   const drawing = built.spending.paidFor('orchard.draw');
 
@@ -96,6 +111,23 @@ async function setupTest() {
       testHost.host.writePorts((wired) => search.charge(wired, charge)),
     draw: (charge: Charge): Promise<Room> =>
       testHost.host.writePorts((wired) => drawing.charge(wired, charge)),
+
+    // Starts nixie again on the same store, and reads and charges on what then runs.
+    restart: async () => {
+      const next = createFeatures();
+
+      const restarted = await testHost.restart([next.spending.feature, next.orchard]);
+
+      const nextYou = restarted.capability();
+      const nextSearch = next.spending.paidFor('orchard.search');
+
+      return {
+        you: nextYou,
+        charge: (charge: Charge): Promise<Room> =>
+          restarted.host.writePorts((wired) => nextSearch.charge(wired, charge)),
+        read: () => readSpending(nextYou),
+      };
+    },
     settle: (key: string, mayBeBilled: boolean) =>
       testHost.host.writePorts((wired) => search.settle(wired, key, mayBeBilled)),
     readRoom: (dollars: number) =>
@@ -119,15 +151,7 @@ async function setupTest() {
           ...end,
         }),
       ),
-    read: async () => {
-      const read = await you.act('spending.read', {});
-
-      if (read.kind !== 'done') {
-        throw new Error(`spending.read answered ${read.kind}`);
-      }
-
-      return read.value;
-    },
+    read: () => readSpending(you),
   };
 }
 
@@ -260,6 +284,52 @@ test('it holds the day a tool used when the date goes back', async () => {
     room: { kind: 'no-room', period: 'day', resetsOn: '2026-11-06' },
     used: 5,
   });
+});
+
+test('it never holds a day for a charge that a wrong clock dated far ahead', async () => {
+  const ctx = await setupTest();
+
+  const yearMs = 365 * 24 * 60 * 60_000;
+
+  await ctx.charge({ key: 'call-1', dollars: 2 });
+
+  ctx.testHost.clock.advance(yearMs);
+
+  await ctx.charge({ key: 'call-2', dollars: 5 });
+
+  ctx.testHost.clock.setBack(yearMs);
+
+  const fits = await ctx.charge({ key: 'call-3', dollars: 3 });
+  const over = await ctx.charge({ key: 'call-4', dollars: 0.01 });
+
+  // the day counts what it was charged itself, before the jump and after it
+  expect([fits, over]).toStrictEqual([
+    { kind: 'room' },
+    { kind: 'no-room', period: 'day', resetsOn: '2026-11-05' },
+  ]);
+});
+
+test('it gives one more allowance while a clock is set far back, and none once it is right again', async () => {
+  const ctx = await setupTest();
+
+  const yearMs = 365 * 24 * 60 * 60_000;
+
+  await ctx.charge({ key: 'call-1', dollars: 5 });
+
+  ctx.testHost.clock.setBack(yearMs);
+
+  const back = await ctx.charge({ key: 'call-2', dollars: 5 });
+  const backAgain = await ctx.charge({ key: 'call-3', dollars: 0.01 });
+
+  ctx.testHost.clock.advance(yearMs);
+
+  const right = await ctx.charge({ key: 'call-4', dollars: 0.01 });
+
+  expect([back, backAgain, right]).toStrictEqual([
+    { kind: 'room' },
+    { kind: 'no-room', period: 'day', resetsOn: '2025-11-05' },
+    { kind: 'no-room', period: 'day', resetsOn: '2026-11-05' },
+  ]);
 });
 
 test('it charges a key once, so a send that tries again pays once, even at a full allowance', async () => {
@@ -441,10 +511,184 @@ test.each([['charges'], ['settings-settings']])(
 
     expect({ room, issues: read.issues }).toStrictEqual({
       room: { kind: 'no-room', period: 'day', resetsOn: null },
-      issues: [expect.stringContaining('every paid tool waits')],
+      issues: [expect.stringContaining('every paid tool has stopped')],
     });
   },
 );
+
+test('it goes on after a use that costs more than an allowance once you raise that one', async () => {
+  const ctx = await setupTest();
+  const before = await ctx.charge({ key: 'call-1', dollars: 6 });
+
+  await ctx.you.act('spending.set-allowance', {
+    tool: 'orchard.search',
+    period: 'day',
+    dollars: 6,
+  });
+
+  const after = await ctx.charge({ key: 'call-1', dollars: 6 });
+
+  expect([before, after]).toStrictEqual([
+    { kind: 'no-room', period: 'day', resetsOn: null },
+    { kind: 'room' },
+  ]);
+});
+
+test("it shows the app's own allowances before you set one again in place of a damaged one, and then goes on", async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('spending.set-allowance', { tool: 'orchard.draw', period: 'day', dollars: 0 });
+
+  await seedDamagedEvent(ctx.testHost.store, {
+    kind: 'spending.settings-changed',
+    projection: 'settings-settings',
+  });
+
+  const next = await ctx.restart();
+  const stopped = await next.charge({ key: 'call-1', dollars: 1 });
+  const before = await next.read();
+
+  await next.you.act('spending.set-allowance', {
+    tool: 'orchard.search',
+    period: 'day',
+    dollars: 3,
+  });
+
+  const started = await next.charge({ key: 'call-1', dollars: 1 });
+  const after = await next.read();
+
+  expect({
+    stopped,
+    before: { issues: before.issues, days: before.tools.map((tool) => tool.allowances.day) },
+    started,
+    after: { issues: after.issues, days: after.tools.map((tool) => tool.allowances.day) },
+  }).toStrictEqual({
+    stopped: { kind: 'no-room', period: 'day', resetsOn: null },
+    before: {
+      issues: [
+        "nixie can't read the allowances you set, so every paid tool has stopped. Set one again to start them. The others then go back to this app's own, which you see here, so a tool that you turned off can start again.",
+      ],
+      days: [5, 2],
+    },
+    started: { kind: 'room' },
+    after: { issues: [], days: [3, 2] },
+  });
+});
+
+test('it reads every charge again at a restart, and then goes on', async () => {
+  const ctx = await setupTest();
+
+  await ctx.charge({ key: 'call-1', dollars: 3 });
+
+  await seedSkippedEvent(ctx.testHost.store, 'charges');
+
+  const next = await ctx.restart();
+  const room = await next.charge({ key: 'call-2', dollars: 2 });
+  const read = await next.read();
+
+  expect({ room, issues: read.issues, day: read.tools[0]?.used.day }).toStrictEqual({
+    room: { kind: 'room' },
+    issues: [],
+    day: 5,
+  });
+});
+
+test('it stays stopped at each restart with a charge that is damaged for good, and says what to do', async () => {
+  const ctx = await setupTest();
+
+  await ctx.charge({ key: 'call-1', dollars: 5 });
+
+  await seedDamagedEvent(ctx.testHost.store, { kind: 'spending.charged', projection: 'charges' });
+
+  const next = await ctx.restart();
+
+  ctx.testHost.clock.advance(40 * 24 * 60 * 60_000);
+
+  const room = await next.charge({ key: 'call-2', dollars: 1 });
+  const read = await next.read();
+
+  expect({ room, issues: read.issues }).toStrictEqual({
+    room: { kind: 'no-room', period: 'day', resetsOn: null },
+    issues: [
+      "nixie can't read every charge, so every paid tool has stopped. Restart nixie, which reads them all again. If this line is still here after that, save an allowance. Each allowance then starts from its next new day, week or month, and one with no limit doesn't wait.",
+    ],
+  });
+});
+
+test('it goes on past a charge that is damaged for good in the first new month after you save an allowance', async () => {
+  const ctx = await setupTest();
+
+  const dayMs = 24 * 60 * 60_000;
+
+  await ctx.charge({ key: 'call-1', dollars: 5 });
+
+  await seedDamagedEvent(ctx.testHost.store, { kind: 'spending.charged', projection: 'charges' });
+
+  const next = await ctx.restart();
+
+  await next.you.act('spending.set-allowance', {
+    tool: 'orchard.search',
+    period: 'day',
+    dollars: 5,
+  });
+
+  const now = await next.charge({ key: 'call-2', dollars: 1 });
+  const during = await next.read();
+
+  ctx.testHost.clock.advance(27 * dayMs);
+
+  const later = await next.charge({ key: 'call-2', dollars: 5 });
+  const over = await next.charge({ key: 'call-3', dollars: 0.01 });
+  const read = await next.read();
+
+  expect({ now, said: during.issues, later, over, issues: read.issues }).toStrictEqual({
+    now: { kind: 'no-room', period: 'month', resetsOn: '2026-12-01' },
+    said: [
+      "nixie can't read every charge up to 2026-11-05, so each allowance starts from its first new day, week or month after that. Press No limit on one to stop waiting for it.",
+    ],
+    later: { kind: 'room' },
+    over: { kind: 'no-room', period: 'day', resetsOn: '2026-12-02' },
+    issues: [],
+  });
+});
+
+test('it never spends a day twice past a damaged charge, not even with the longer limits off', async () => {
+  const ctx = await setupTest();
+
+  const dayMs = 24 * 60 * 60_000;
+
+  ctx.user.zone = 'Pacific/Kiritimati';
+
+  await ctx.charge({ key: 'call-1', dollars: 5 });
+
+  ctx.user.zone = 'Pacific/Honolulu';
+
+  await seedDamagedEvent(ctx.testHost.store, { kind: 'spending.charged', projection: 'charges' });
+
+  const next = await ctx.restart();
+
+  await next.you.act('spending.set-allowance', {
+    tool: 'orchard.search',
+    period: 'month',
+    dollars: null,
+  });
+
+  const rooms: Room[] = [];
+
+  for (const key of ['call-2', 'call-3', 'call-4']) {
+    const room = await next.charge({ key, dollars: 5 });
+
+    rooms.push(room);
+    ctx.testHost.clock.advance(dayMs);
+  }
+
+  // the damaged charge was made on the 5th, so the 6th is the first day that can't hold it
+  expect(rooms).toStrictEqual([
+    { kind: 'no-room', period: 'day', resetsOn: '2026-11-06' },
+    { kind: 'no-room', period: 'day', resetsOn: '2026-11-06' },
+    { kind: 'room' },
+  ]);
+});
 
 test('it keeps, shows and holds one rounded allowance', async () => {
   const ctx = await setupTest();

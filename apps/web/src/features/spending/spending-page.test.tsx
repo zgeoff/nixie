@@ -281,6 +281,73 @@ test('it sets the second currency, and goes back to dollars alone', async () => 
   });
 });
 
+test('it says what to do when one use costs more than an allowance', async () => {
+  const ctx = setupTest();
+
+  const tools = await ctx.page.findByRole('region', { name: 'Paid tools' });
+
+  expect(tools).toHaveTextContent(
+    'When one use costs more than an allowance, no new day helps: raise that allowance.',
+  );
+});
+
+test("it warns that the other allowances go back to the app's own before you save one, and then shows each new number", async () => {
+  const warning =
+    "nixie can't read the allowances you set. The others then go back to this app's own, which you see here.";
+
+  const tool = { used: { day: 0, week: 0, month: 0 }, full: null };
+
+  const drawing = {
+    ...tool,
+    tool: 'images.draw',
+    label: 'Drawing',
+    allowances: { day: 2, week: null, month: null },
+  };
+
+  const search = { ...tool, tool: 'web.search', label: 'Web search' };
+
+  const ctx = setupTest({
+    tools: [{ ...search, allowances: { day: 5, week: null, month: null } }, drawing],
+    issues: [warning],
+  });
+
+  const form = await ctx.page.findByRole('form', { name: 'Web search, a day' });
+
+  const before = {
+    alert: ctx.page.getByRole('alert').textContent,
+    presses: ctx.readPresses(),
+    drawing: ctx.page.getByRole('listitem', { name: 'Drawing' }).textContent,
+  };
+
+  ctx.stub.updateValue('spending.read', {
+    ...ctx.spending,
+    tools: [{ ...search, allowances: { day: 3, week: null, month: null } }, drawing],
+    issues: [],
+  });
+
+  const field = within(form).getByLabelText('Dollars a day');
+
+  await ctx.user.clear(field);
+  await ctx.user.type(field, '3');
+  await ctx.user.click(within(form).getByRole('button', { name: 'Save' }));
+  await ctx.page.findByText('Today: $0.00 of $3.00');
+
+  expect({
+    before,
+    after: {
+      alert: ctx.page.queryByRole('alert'),
+      drawing: ctx.page.getByRole('listitem', { name: 'Drawing' }).textContent,
+    },
+  }).toStrictEqual({
+    before: {
+      alert: warning,
+      presses: [],
+      drawing: expect.stringContaining('Today: $0.00 of $2.00'),
+    },
+    after: { alert: null, drawing: expect.stringContaining('Today: $0.00 of $2.00') },
+  });
+});
+
 test('it says what nixie can not read, and why paid tools wait', async () => {
   const ctx = setupTest({ issues: ["nixie can't read every charge, so every paid tool waits."] });
 
