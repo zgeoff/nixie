@@ -206,7 +206,9 @@ services:
 - Each runs the operation that the app's button runs, as the host's own actor, so the rules judge it
   and the activity shows it. One rule of the app allows an interrupt, a stop and a raise from the
   host.
-- The host socket takes the operation's name, and refuses any that isn't behind one of these.
+- The host socket takes the operation's name, and refuses any that isn't behind a host command. A
+  command of another feature, such as [spending](spending.md), uses the same call, so the socket
+  needs no new one.
 - v1's `task-restart` and `task-close` stay out, because v2 has no operation for them.
   [Tasks](tasks.md) says why.
 

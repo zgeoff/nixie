@@ -176,6 +176,16 @@ there are more.
 **`spending.show-in`** takes a currency of three letters, or null. When the wallet has no rate for
 it, the page shows dollars alone and says why. An app with no wallet refuses it.
 
+On the host, two commands ask the running nixie, and each prints its answer as one line of JSON:
+
+```sh
+nixie spending # runs spending.read
+nixie spending --charges web.search --period month # runs spending.list-charges, for the day by default
+```
+
+They take the place of v1's `budgets list` and `budgets ledger`, and use the same call as the other
+[host commands](deployment.md#the-host-commands).
+
 ## Charging
 
 - Money is a whole number of millionths of a dollar, rounded up.
