@@ -64,10 +64,9 @@ test('it forgets the whole code run of a file, and names every file that goes', 
       },
       {
         sentence:
-          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and so does a full copy of any output past 32 KiB. They may still hold the words.',
+          'If another code run read one of them, what that run printed goes too, and so does the full copy of a long output. Its files stay until you forget that run, and may still hold the words.',
         items: [],
       },
-      { sentence: 'The program stays, and so does the caption of each file it sent.', items: [] },
     ],
     forget: { operation: 'code.forget', input: { run: 'run-1' } },
   });
@@ -97,7 +96,7 @@ test.each([
       { sentence: 'Each message in which nixie sent it goes too.', items: [] },
       {
         sentence:
-          'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+          'If a code run read it, what that run printed goes too. Its files stay until you forget that run, and may still hold the words.',
         items: [],
       },
       { sentence, items: [] },
@@ -115,7 +114,7 @@ test('it says that the messages which sent a file go with it, when nothing says 
       { sentence: 'Each message in which nixie sent it goes too.', items: [] },
       {
         sentence:
-          'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+          'If a code run read it, what that run printed goes too. Its files stay until you forget that run, and may still hold the words.',
         items: [],
       },
     ],
@@ -128,7 +127,7 @@ test.each([
     'msg-1',
     'The files it brought go too. A message in which nixie sent one of them stays, without the file:',
     [
-      'If a code run read one of them, the run loses what it printed. The files that the run wrote stay, and so does a full copy of any output past 32 KiB. They may still hold its words.',
+      'If a code run read one of them, what that run printed goes too. Its files stay until you forget that run, and so does the full copy of a long output. They may still hold the words. To remove that copy too, forget the file on the Files page first.',
     ],
   ],
   [
@@ -179,10 +178,9 @@ test('it still forgets the whole code run when its other files do not load', asy
       { sentence: 'nixie could not list the files it wrote.', items: [] },
       {
         sentence:
-          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and so does a full copy of any output past 32 KiB. They may still hold the words.',
+          'If another code run read one of them, what that run printed goes too, and so does the full copy of a long output. Its files stay until you forget that run, and may still hold the words.',
         items: [],
       },
-      { sentence: 'The program stays, and so does the caption of each file it sent.', items: [] },
     ],
     forget: { operation: 'code.forget', input: { run: 'run-1' } },
   });

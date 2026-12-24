@@ -71,19 +71,50 @@ test('it says that the whole code run goes before you forget its file, then forg
   ]);
 });
 
-test('it says what stays of a code run before it says what a forget leaves in general', async () => {
+test('it says that the program and the captions stay when a forget takes a whole code run', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
 
   const forget = await ctx.rendered.findByRole('button', { name: 'Forget' });
 
   await user.click(forget);
-  await ctx.rendered.findByText('The program stays, and so does the caption of each file it sent.');
 
-  const dialog = ctx.rendered.getByRole('group', { name: 'Forget this file' });
+  const dialog = await ctx.rendered.findByRole('group', { name: 'Forget this file' });
 
-  expect(dialog.textContent).toMatch(
-    /The program stays, and so does the caption of each file it sent\..*Other text that repeats it stays/u,
+  expect(dialog).toHaveTextContent(
+    'nixie erases its name and its bytes. The program stays, and so does the caption of each file it sent. Other text that repeats it stays,',
+  );
+});
+
+test('it says nothing of a program or a caption when a forget takes an upload', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', {
+    files: [
+      {
+        file: 'file-2',
+        name: 'fence.png',
+        mediaType: 'image/png',
+        bytes: 2048,
+        durationMs: null,
+        savedAtMs: 0,
+        feature: 'threads',
+        threadID: 'conversation',
+        madeWith: { type: 'threads.message', id: 'message-1' },
+      },
+    ],
+    next: null,
+  });
+
+  const forget = await ctx.rendered.findByRole('button', { name: 'Forget' });
+
+  await user.click(forget);
+
+  const dialog = await ctx.rendered.findByRole('group', { name: 'Forget this file' });
+
+  expect(dialog).toHaveTextContent(
+    'nixie erases its name and its bytes. Other text that repeats it stays,',
   );
 });
 
