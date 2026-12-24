@@ -337,9 +337,9 @@ One context source reads `memory.context` for the thread, and its blocks come in
 - **A fact's words are in quotes** in what the assistant reads, on one line, after what nixie says
   of the fact: `[mem_7k2p v2 · 3 May, about Robin, you noted it] "The library …"`. nixie writes the
   words as a JSON string, with each kind of line break escaped, so nothing in them can end the
-  quotes. A stranger's words in a fact then can't pass for a second fact, for a heading or for
-  nixie's own words, whatever letters they use. The same holds for a quote, a gist and a topic. Each
-  block opens with a line that says so.
+  quotes. So a stranger's words in a fact stay apart from a second fact, a heading or nixie's own
+  words. The same holds for a quote, a gist and a topic. Each block opens with a line that says so,
+  because a model could still take a curly quote in the words for their end.
 - **The index** groups unpinned active facts by subject, then topic, newest first. A topic with more
   than 25 facts opens folded. To fit `index.tokens`, fold the biggest open sub-topic, then the
   biggest topic, and then drop the smallest topics into a last line, "and 6 more topics with 11
