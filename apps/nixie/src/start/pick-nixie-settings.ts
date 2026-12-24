@@ -63,10 +63,6 @@ export type PickedSettings =
   | { readonly kind: 'usage'; readonly issue: string | null }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
-// Each setting a start would ignore because this build wires nothing that reads it. Install runs
-// none of them, so only start refuses them.
-const UNWIRED_START_SETTINGS = ['NIXIE_DEFINITIONS_DIR'] as const;
-
 // What install and start run with, from the parsed environment. Each command checks only the
 // settings it reads, in a fixed order.
 export function pickNixieSettings(
@@ -98,25 +94,6 @@ export function pickNixieSettings(
         backup: null,
         network: pickNetworkSettings({}),
       },
-    };
-  }
-
-  if (settings.NIXIE_OWNER_TOKEN_PATH !== undefined) {
-    return {
-      kind: 'refused',
-      reason: 'owner-token',
-      detail:
-        'nixie signs browsers in with enrolment codes now; unset NIXIE_OWNER_TOKEN_PATH, set NIXIE_PORT to serve, and run nixie enrol-code for a code',
-    };
-  }
-
-  const unwired = UNWIRED_START_SETTINGS.filter((name) => settings[name] !== undefined);
-
-  if (unwired.length > 0) {
-    return {
-      kind: 'refused',
-      reason: 'not-wired',
-      detail: `this build reads none of these yet; unset ${unwired.join(', ')}`,
     };
   }
 

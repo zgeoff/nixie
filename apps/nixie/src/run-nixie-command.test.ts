@@ -669,19 +669,6 @@ test('it refuses a start whose model settings are incomplete, before it opens th
   });
 });
 
-test('it refuses a start that sets settings this build does not read, naming each', async () => {
-  const ctx = setupTest();
-
-  await ctx.run(['install']);
-
-  const code = await ctx.run(['start'], { NIXIE_DEFINITIONS_DIR: '/definitions' });
-
-  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
-    code: 1,
-    line: 'refused not-wired: this build reads none of these yet; unset NIXIE_DEFINITIONS_DIR',
-  });
-});
-
 test('it refuses NIXIE_WAKE_AFTER without a model, with the usage line', async () => {
   const ctx = setupTest();
 
@@ -2159,18 +2146,6 @@ test.each([
     { NIXIE_LOCAL_ORIGINS: 'http://localhost:11434 Secret-Marker-91' },
     1,
     /^refused bad-setting: NIXIE_LOCAL_ORIGINS must hold origins, such as http:\/\/localhost:11434, split on commas or spaces$/u,
-  ],
-  [
-    'NIXIE_OWNER_TOKEN_PATH',
-    { NIXIE_OWNER_TOKEN_PATH: 'Secret-Marker-91' },
-    1,
-    /^refused owner-token: nixie signs browsers in with enrolment codes now; unset NIXIE_OWNER_TOKEN_PATH, set NIXIE_PORT to serve, and run nixie enrol-code for a code$/u,
-  ],
-  [
-    'NIXIE_DEFINITIONS_DIR',
-    { NIXIE_DEFINITIONS_DIR: 'Secret-Marker-91' },
-    1,
-    /^refused not-wired: this build reads none of these yet; unset NIXIE_DEFINITIONS_DIR$/u,
   ],
   [
     'NIXIE_MODEL_CONTEXT_WINDOW',
