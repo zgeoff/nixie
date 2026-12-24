@@ -1,0 +1,120 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { css } from '../../styled-system/css';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { PressWait } from '../../system/act/press-wait.tsx';
+import { runOperation } from '../../system/act/run-operation.ts';
+import { usePress } from '../../system/act/use-press.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+
+export interface ConnectFormProps {
+  // the number that takes a new key, or left out to connect one
+  readonly number?: string;
+  readonly onClosed?: () => void;
+}
+
+const FIELDS = [
+  { name: 'number', label: 'Phone number', placeholder: '+15550100002', type: 'tel' },
+  { name: 'accountID', label: 'Account SID', placeholder: 'AC…', type: 'text' },
+  { name: 'keyID', label: 'API key SID', placeholder: 'SK…', type: 'text' },
+  { name: 'keySecret', label: 'API key secret', placeholder: '', type: 'password' },
+] as const;
+
+const EMPTY = { number: '', accountID: '', keyID: '', keySecret: '' };
+
+const field = css({
+  display: 'flex',
+  flexDirection: 'column',
+  fontSize: 'sm',
+  gap: '1',
+  '& input': {
+    backgroundColor: 'surface',
+    borderColor: 'borderStrong',
+    borderWidth: '1px',
+    maxWidth: 'md',
+    padding: '2',
+    width: 'full',
+  },
+});
+
+// Takes the number and an API key of it. The page drops the secret once nixie has it.
+export function ConnectForm(props: ConnectFormProps): ReactNode {
+  const queryClient = useQueryClient();
+  const press = usePress('texts.connect', props.number ?? null);
+  const [draft, setDraft] = useState({ ...EMPTY, number: props.number ?? '' });
+  const shown = FIELDS.filter((one) => one.name !== 'number' || props.number === undefined);
+  const isWhole = Object.values(draft).every((value) => value.trim() !== '');
+
+  const connect = useMutation({
+    mutationFn: () =>
+      runOperation(press, {
+        number: draft.number.trim(),
+        accountID: draft.accountID.trim(),
+        keyID: draft.keyID.trim(),
+        keySecret: draft.keySecret.trim(),
+      }),
+    onSuccess: () => {
+      setDraft({ ...EMPTY, number: props.number ?? '' });
+      props.onClosed?.();
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('texts.list') }),
+  });
+
+  return (
+    <form
+      aria-label={props.number === undefined ? 'Connect a phone number' : 'Replace the key'}
+      className={pageStyles.stack}
+      onSubmit={(event) => {
+        event.preventDefault();
+        connect.mutate();
+      }}
+    >
+      <p>
+        {props.number === undefined
+          ? 'Buy a number that can text at Twilio, and make an API key there. nixie then reads the texts that come to it from now on.'
+          : 'Make a new API key at Twilio. The number and its texts stay.'}
+      </p>
+      {shown.map((one) => (
+        <label className={field} key={one.name}>
+          {one.label}
+          <input
+            autoCapitalize="none"
+            autoComplete="off"
+            onChange={(event) => {
+              setDraft({ ...draft, [one.name]: event.target.value });
+            }}
+            placeholder={one.placeholder}
+            spellCheck={false}
+            type={one.type}
+            value={draft[one.name]}
+          />
+        </label>
+      ))}
+      <div className={pageStyles.actions}>
+        <button
+          className={pageStyles.button}
+          disabled={connect.isPending || !isWhole}
+          type="submit"
+        >
+          {connect.isPending ? 'Connecting…' : 'Connect'}
+        </button>
+        {props.onClosed === undefined ? null : (
+          <button
+            className={pageStyles.button}
+            disabled={connect.isPending}
+            onClick={props.onClosed}
+            type="button"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+      <PressWait press={press} />
+      {connect.isError ? (
+        <p role="alert">{describePressError('The number did not connect.', connect.error)}</p>
+      ) : null}
+    </form>
+  );
+}
