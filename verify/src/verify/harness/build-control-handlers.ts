@@ -133,7 +133,7 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
 function requireBackupJob(parts: Pick<ControlParts, 'backupJob'>): BackupJob {
   if (parts.backupJob === null) {
-    throw new Error('this target makes no backup: check backups on `local`');
+    throw new Error('this nixie makes no backup: start `local` with NIXIE_VERIFY_BACKUPS=1');
   }
 
   return parts.backupJob;

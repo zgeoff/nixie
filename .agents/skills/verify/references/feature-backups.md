@@ -28,8 +28,9 @@ wrong.
 
 ## How to drive it
 
-`action ship-backup` has the job send the copy that waits, and shows nixie the result at once. It
-needs restic on the PATH. nixie stages its first copy as it starts:
+Start the test build with `NIXIE_VERIFY_BACKUPS=1`, or nixie makes no backup. `action ship-backup`
+has the job send the copy that waits, and shows nixie the result at once. It needs restic on the
+PATH. nixie stages its first copy as it starts:
 
 ```wringer
 bun verify action ship-backup
@@ -72,5 +73,5 @@ nixie".
 
 - The first copy holds no message, because nixie stages it before you write one.
 - `ship-backup` moves nixie's clock a minute, so nixie can stage the next copy right after it.
-- Only `local` makes backups. A preview shows that backups are off.
+- A preview shows that backups are off, and so does `local` without `NIXIE_VERIFY_BACKUPS=1`.
 - Storage is a folder on this disk, so you learn nothing here about a real storage provider.
