@@ -55,7 +55,7 @@ A transcript keeps the list it opened with, because a changed tool opens a new t
 model would lose what it read. When functions come or go, such as when a server connects, the turn's
 news names them, and the next transcript lists them. Help and the calls themselves always use what
 is there now. A function whose input changed in an upgrade keeps its old sketch until the next
-transcript. A call in the old form is refused, and the reason names the field.
+transcript.
 
 A connected server writes the names of its fields as well as its descriptions. The list puts all of
 a server's words in quotes on the line of their function, with each quote and line break escaped, so
