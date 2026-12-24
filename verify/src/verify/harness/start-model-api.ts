@@ -1,6 +1,7 @@
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
 import { z } from 'zod';
+import { holdAnswer } from './hold-answer.ts';
 import type { ModelKind, ScriptedBody, ScriptedReply } from './types.ts';
 
 export interface ModelAPI {
@@ -35,7 +36,7 @@ export function startModelAPI(options: ModelAPIOptions): ModelAPI {
   const script: ScriptedReply[] = [];
   const answering = { model: options.model };
 
-  const answerScripted = (request: Request, text: string, body: ScriptedBody) => {
+  const answerScripted = async (request: Request, text: string, body: ScriptedBody) => {
     // A reply with a `when` answers only a request whose body it accepts, so two threads that ask at
     // the same time each get their own reply.
     const index = script.findIndex((entry) => entry.when === undefined || entry.when(body));
@@ -56,7 +57,14 @@ export function startModelAPI(options: ModelAPIOptions): ModelAPI {
           } as const)
         : answer;
 
-    return buildScriptedFetch([scripted]).send(request.url, { method: 'POST', body: text });
+    const sent = await buildScriptedFetch([scripted]).send(request.url, {
+      method: 'POST',
+      body: text,
+    });
+
+    return reply !== undefined && 'text' in reply && reply.holdMs !== undefined
+      ? holdAnswer(sent, reply.holdMs)
+      : sent;
   };
 
   const answerRequest = async (request: Request): Promise<Response> => {

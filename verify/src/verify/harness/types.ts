@@ -14,7 +14,12 @@ interface ScriptedMatch {
 
 export type ScriptedReply = ScriptedMatch &
   (
-    | { readonly text: string }
+    | {
+        readonly text: string;
+
+        // how long the answer stays open once its words have come
+        readonly holdMs?: number;
+      }
     | {
         readonly toolUse: {
           readonly name: string;

@@ -49,7 +49,14 @@ export function buildScriptedReplies(
     ...skillRead,
     ...codeRun,
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
-    { text: reply.text, ...forConversation },
+    ...(reply.forget === undefined
+      ? []
+      : [{ toolUse: { name: 'conversation_forget', input: reply.forget } }]),
+    {
+      text: reply.text,
+      ...(reply.holdSeconds === undefined ? {} : { holdMs: reply.holdSeconds * 1000 }),
+      ...forConversation,
+    },
     ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
   ]);
 }
