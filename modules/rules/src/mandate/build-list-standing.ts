@@ -14,32 +14,37 @@ import {
 import { parseMandateInput } from './parse-mandate-input.ts';
 import { parseRuleIDs } from './parse-rule-ids.ts';
 import { pickMandateState } from './pick-mandate-state.ts';
+import type { RuleWording } from './render-rule-words.ts';
 import { toRuleWords } from './to-rule-words.ts';
 
 export interface ListStandingDeps {
+  // the user, who reads the words with no marks on them
+  readonly you: string;
   readonly readZone: WiredReadPort<[], string>;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
 }
 
 type ListStandingOutput = z.output<typeof listStandingOutputSchema>;
 
-// What the caller may already do without asking: its own newest mandates, and the standing allow
+// What the caller may already do without asking: the newest mandates, whoever
+// started them, and the standing allow
 // and ask rules that apply to it. A mandate's rules show under the mandate while it is in force.
 export function buildListStanding(
   deps: ListStandingDeps,
 ): Operation<RulesScope, Record<string, never>, ListStandingOutput> {
   return {
     description:
-      'Lists what you may do in this conversation without asking, and what you must ask for: the standing allow and ask rules, and your 50 newest mandates, each with its rules in words. Use it before rules_propose_mandate, because a mandate may already cover the calls. A mandate also shows its title, when it ends and its state: pending while it waits for {{ owner.name }}, then active, rejected, lapsed, ended or expired. It gets its ID once it is approved. A rule with a condition shows the condition in words and as written. Rules that deny are left out.',
+      'Lists what you may do in this conversation without asking, and what you must ask for: the standing allow and ask rules, and the 50 newest mandates, whoever started them, each with its rules in words. Use it before rules_propose_mandate, because a mandate may already cover the calls. A mandate also shows its title, when it ends and its state: pending while it waits for {{ owner.name }}, then active, rejected, lapsed, ended or expired. It gets its ID once it is approved. A rule with a condition shows the condition in words and as written. A standing rule also gives its version and its body. Rules that deny are left out.',
     toolName: 'rules_list',
     input: z.strictObject({}),
     output: listStandingOutputSchema,
     impact: () => READ_IMPACT,
-    describe: () => ({ sentence: 'List your mandates and standing rules', fields: [] }),
+    describe: () => ({ sentence: 'List the mandates and standing rules', fields: [] }),
     apply: async (tx) => {
       const zone = await readWordsZone(deps.readZone, tx.wired);
 
       const caller = tx.action.actor.id;
+      const wording = caller === deps.you ? 'plain' : 'marked';
 
       const proposals = await tx.readOwnActions(PROPOSE_MANDATE_OPERATION, {
         limit: MANDATE_READ_LIMIT,
@@ -63,22 +68,22 @@ export function buildListStanding(
           .map((rule) => rule.item.id),
       );
 
-      const own = proposals
-        .filter((action) => action.actorID === caller)
-        .map((action) => ({
-          action,
-          input: parseMandateInput(action.input),
-          opened: opened.find((row) => row.action_id === action.id) ?? null,
-        }));
+      const proposed = proposals.map((action) => ({
+        action,
+        input: parseMandateInput(action.input),
+        opened: opened.find((row) => row.action_id === action.id) ?? null,
+      }));
 
-      const mandates = own
-        .flatMap((proposal) => collectMandate(proposal, { nowMs: tx.nowMs, zone, heldIDs }))
+      const mandates = proposed
+        .flatMap((proposal) =>
+          collectMandate(proposal, { nowMs: tx.nowMs, zone, wording, heldIDs }),
+        )
         .slice(0, MANDATE_LIST_LIMIT);
 
       // A rule lists under its mandate while the mandate holds it and its proposal still says what it
       // asked. Every other rule in force lists as a standing rule.
       const listedIDs = new Set(
-        own.flatMap((proposal) =>
+        proposed.flatMap((proposal) =>
           proposal.input === null || proposal.opened === null || proposal.opened.ended === 'early'
             ? []
             : parseRuleIDs(proposal.opened.rule_ids).filter((ruleID) => heldIDs.has(ruleID)),
@@ -98,9 +103,16 @@ export function buildListStanding(
           return [];
         }
 
-        const words = toRuleWords(body, zone);
-
-        return [{ rule: rule.shortID, name: body.name, ruling: body.ruling, ...words }];
+        return [
+          {
+            rule: rule.shortID,
+            name: body.name,
+            ruling: body.ruling,
+            version: rule.version,
+            body,
+            ...toRuleWords(body, zone, wording),
+          },
+        ];
       });
 
       return done({ mandates, rules });
@@ -119,6 +131,7 @@ interface Proposal {
 interface MandateContext {
   readonly nowMs: number;
   readonly zone: string;
+  readonly wording: RuleWording;
   readonly heldIDs: ReadonlySet<string>;
 }
 
@@ -160,7 +173,7 @@ function collectMandate(
       title: input?.title ?? null,
       state,
       expiresAtMs,
-      rules: rules.map((rule) => toRuleWords(rule, context.zone)),
+      rules: rules.map((rule) => toRuleWords(rule, context.zone, context.wording)),
     },
   ];
 }

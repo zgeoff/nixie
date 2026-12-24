@@ -27,7 +27,9 @@ import { buildProposeMandate } from './mandate/build-propose-mandate.ts';
 import { MANDATE_OPENED_KIND } from './mandate/constants.ts';
 import { createMandates } from './mandate/create-mandates.ts';
 import { mandateNews } from './mandate/mandate-news.ts';
+import { readRuleMandates } from './mandate/read-rule-mandates.ts';
 import { toMandateMoment } from './mandate/to-mandate-moment.ts';
+import { toRuleWords } from './mandate/to-rule-words.ts';
 import { collectRuleIssues } from './match/collect-rule-issues.ts';
 import { isLooserUse } from './match/is-looser-use.ts';
 import { pickRuling } from './match/pick-ruling.ts';
@@ -41,6 +43,7 @@ import { readConditionZone } from './policy/read-condition-zone.ts';
 import { readContacts } from './policy/read-contacts.ts';
 import { readPlaces } from './policy/read-places.ts';
 import { readUses } from './policy/read-uses.ts';
+import { readWordsZone } from './policy/read-words-zone.ts';
 import { toConditionInput, toRuledAction } from './policy/to-ruled-action.ts';
 import type { CardOffer, ConsentOptions, ListKeeper } from './policy/types.ts';
 import { collectArgumentNames } from './propose/collect-argument-names.ts';
@@ -78,7 +81,12 @@ import type { InstalledNames, RuleBody, StoredRule } from './types.ts';
 import { pickWaiting } from './waiting/pick-waiting.ts';
 import type { WaitingRead } from './waiting/pick-waiting.ts';
 
-type ListedRule = StoredRule & { readonly state: 'active' | 'retired' };
+type ListedRule = StoredRule & {
+  readonly state: 'active' | 'retired';
+
+  // why the rule can't be read, or null
+  readonly damage: string | null;
+};
 
 export interface RulesOptions {
   // the longest a mandate may last
@@ -170,7 +178,6 @@ export function createRules(options: RulesOptions) {
     tx: ReadTx<RulesScope>,
     state: 'active' | 'retired' | 'any',
   ): Promise<readonly ListedRule[]> => {
-    const installed = readNames(tx.wired);
     const stored: ListedRule[] = [];
 
     const heads = await items.list(tx, { state });
@@ -193,24 +200,20 @@ export function createRules(options: RulesOptions) {
       };
 
       if (read.kind === 'found') {
-        const issues = collectRuleIssues(read.item.body, installed);
-
         stored.push({
           ...base,
           atMs: read.item.atMs,
           changedSeq: head.changedSeq,
           body: read.item.body,
-          issues,
+          damage: null,
         });
       } else if (read.kind === 'damaged') {
-        const issue = `it can't be read (${read.detail}), so every action asks`;
-
         stored.push({
           ...base,
           atMs: head.changedAtMs,
           changedSeq: head.changedSeq,
           body: null,
-          issues: [issue],
+          damage: read.detail,
         });
       }
     }
@@ -293,6 +296,7 @@ export function createRules(options: RulesOptions) {
 
     'rules.list-standing': kit.operation(
       buildListStanding({
+        you: consent.you,
         readZone,
         readActiveRules: (tx) => readStoredRules(tx, 'active'),
       }),
@@ -302,13 +306,19 @@ export function createRules(options: RulesOptions) {
       // Only the user lists every rule, and the assistant's own list has the shorter name.
       toolName: 'rules_list_all',
       description:
-        "Lists the rules that decide which actions run, ask or are refused, with each rule's version and anything that keeps it from being checked.",
+        'Lists the rules that decide which actions run, ask or are refused, with each rule in words, its version, when it last decided an action and anything that keeps it from being checked.',
       input: listInputSchema,
       output: listOutputSchema,
       impact: () => READ_IMPACT,
       describe: () => ({ sentence: 'List the rules', fields: [] }),
       apply: async (tx, input) => {
         const stored = await readStoredRules(tx, input.state ?? 'active');
+        const zone = await readWordsZone(readZone, tx.wired);
+
+        const names = readNames(tx.wired);
+
+        const mandateIDs = await readRuleMandates(tx, stored);
+        const lastDecided = await tx.readLastCredited(stored.map((rule) => rule.item));
 
         return done(
           stored.map((rule) => ({
@@ -318,7 +328,13 @@ export function createRules(options: RulesOptions) {
             state: rule.state,
             atMs: rule.atMs,
             body: rule.body,
-            issues: [...rule.issues],
+            issues:
+              rule.body === null
+                ? [`it can't be read (${rule.damage ?? 'damaged'}), so every action asks`]
+                : [...collectRuleIssues(rule.body, names)],
+            words: rule.body === null ? null : toRuleWords(rule.body, zone, 'plain'),
+            lastDecidedAtMs: lastDecided.get(rule.item.id) ?? null,
+            mandateID: mandateIDs.get(rule.item.id) ?? null,
           })),
         );
       },

@@ -5,6 +5,14 @@ export const ruleIDSchema = z.string().min(1).describe("The rule's short ID, suc
 const ruleStateSchema = z.enum(['active', 'retired']);
 
 export const listInputSchema = z.object({ state: z.enum(['active', 'retired', 'any']).optional() });
+const conditionWordsSchema = z.object({ note: z.string(), words: z.string(), cel: z.string() });
+
+export const ruleWordsSchema = z.object({
+  words: z.string(),
+
+  // only for a rule with a condition
+  condition: conditionWordsSchema.optional(),
+});
 
 const listedRuleSchema = z.object({
   rule: z.string(),
@@ -14,6 +22,15 @@ const listedRuleSchema = z.object({
   atMs: z.int(),
   body: ruleBodySchema.nullable(),
   issues: z.array(z.string()),
+
+  // null when the rule can't be read
+  words: ruleWordsSchema.nullable(),
+
+  // null when it never decided an action
+  lastDecidedAtMs: z.int().nullable(),
+
+  // the short ID of the mandate that holds the rule, or null
+  mandateID: z.string().nullable(),
 });
 
 export const listOutputSchema = z.array(listedRuleSchema);
@@ -109,6 +126,6 @@ const testedRulingSchema = z.object({
 
 export const testOutputSchema = z.object({
   current: testedRulingSchema,
-  draft: testedRulingSchema,
+  draft: testedRulingSchema.extend({ words: ruleWordsSchema }),
   issues: z.array(z.string()),
 });

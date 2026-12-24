@@ -3,6 +3,7 @@ import { done, invalid, parseImpactPlaces, refuse } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import type { z } from 'zod';
 import { READ_IMPACT } from '../constants.ts';
+import { toRuleWords } from '../mandate/to-rule-words.ts';
 import { collectRuleIssues } from '../match/collect-rule-issues.ts';
 import { pickRuling } from '../match/pick-ruling.ts';
 import type { RulesRuling } from '../match/pick-ruling.ts';
@@ -11,6 +12,7 @@ import { pickUnaskedRuling } from '../policy/pick-unasked-ruling.ts';
 import { readConditionZone } from '../policy/read-condition-zone.ts';
 import { readContacts } from '../policy/read-contacts.ts';
 import { readPlaces } from '../policy/read-places.ts';
+import { readWordsZone } from '../policy/read-words-zone.ts';
 import { toConditionInput } from '../policy/to-ruled-action.ts';
 import type { ConsentOptions, ListKeeper } from '../policy/types.ts';
 import { missingSchema, testInputSchema, testOutputSchema } from '../schema/constants.ts';
@@ -63,7 +65,7 @@ export function buildTestRules(
       const names = deps.readNames(tx.wired);
       const issues = collectRuleIssues(input.draft.body, names);
       const draft = { rule: input.draft.rule ?? null, body: input.draft.body };
-      const drafted = collectDraftRules(stored, draft, issues, tx.nowMs);
+      const drafted = collectDraftRules(stored, draft, tx.nowMs);
 
       if (drafted === null) {
         return refuse({ code: 'missing' as const });
@@ -97,6 +99,8 @@ export function buildTestRules(
 
       const condition = toConditionInput(action);
 
+      const zone = await readWordsZone(deps.readZone, tx.wired);
+
       const always =
         action.actorID === consent.you
           ? null
@@ -126,7 +130,10 @@ export function buildTestRules(
 
       return done({
         current: toTested(decide(stored)),
-        draft: toTested(decide(drafted.rules)),
+        draft: {
+          ...toTested(decide(drafted.rules)),
+          words: toRuleWords(input.draft.body, zone, 'plain'),
+        },
         issues: [
           ...issues,
           ...collectUnknownEffects(input.action.impact, names),

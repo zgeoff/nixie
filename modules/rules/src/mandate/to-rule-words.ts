@@ -1,7 +1,7 @@
 import { checkCondition } from '../condition/check-condition.ts';
 import { renderConditionWords } from '../condition/render-condition-words.ts';
 import { renderRuleWords } from './render-rule-words.ts';
-import type { WordedRule } from './render-rule-words.ts';
+import type { RuleWording, WordedRule } from './render-rule-words.ts';
 
 export interface RuleWords {
   readonly words: string;
@@ -13,8 +13,9 @@ export interface RuleWords {
 export function toRuleWords(
   rule: WordedRule & { readonly note?: string | undefined },
   zone: string,
+  wording: RuleWording = 'marked',
 ): RuleWords {
-  const words = renderRuleWords(rule, zone);
+  const words = renderRuleWords(rule, zone, wording);
 
   if (rule.condition === undefined) {
     return { words };

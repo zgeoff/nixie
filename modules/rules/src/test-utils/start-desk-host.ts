@@ -108,6 +108,7 @@ export async function startDeskHost(options: DeskOptions = {}) {
       'desk.click',
       'desk.mail',
       'desk.print',
+      'desk.clear',
       'web.open',
     ]),
   });
