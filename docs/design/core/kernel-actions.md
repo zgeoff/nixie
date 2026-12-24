@@ -291,12 +291,11 @@ buildFieldSchema(type, 'input');
 - The walk never runs a pattern from a schema, because a schema from outside may hold a pattern that
   never finishes. So a file under a pattern of keys isn't sure.
 - `collectParsedFiles` gives each value that a `field.file()` took as the type parsed, also in a
-  branch that then failed. `isFileNeeded` tells whether the parser took the input by that field.
+  branch that then failed.
 - An input type gives the same value each time it parses an input. The kernel parses a held action's
   input again when you answer, and the file check parses it again to find each file.
 - A template literal never holds a file, because no field in it takes a value of its own. The kernel
   refuses to read the schema of one that does.
-- A schema that reaches itself, or one part by many ways, is walked once for each value.
 - A service's `checkInput` gets the input as it was sent and as the parser gave it. The input as
   sent decides the branch, and still has a file that a transform changes. The parsed input has each
   default.

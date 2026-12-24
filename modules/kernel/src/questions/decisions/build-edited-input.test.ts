@@ -167,3 +167,17 @@ test('#buildEditedInput refuses an editable path that the input does not hold', 
     issues: [{ path: ['cc', 'first'], message: 'this field is not in the input' }],
   });
 });
+
+test('#buildEditedInput refuses a path through a name that every object has', () => {
+  const path = ['__proto__', 'note'];
+
+  const description = {
+    sentence: 'Plant a row',
+    fields: [{ label: 'Note', value: 'shade', edit: { path, kind: 'text' } }],
+  } as const;
+
+  expect(buildEditedInput({}, description, [{ path, value: 'sun' }])).toStrictEqual({
+    kind: 'invalid-edit',
+    issues: [{ path, message: 'this field is not in the input' }],
+  });
+});
