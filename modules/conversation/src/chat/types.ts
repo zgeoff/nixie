@@ -33,8 +33,9 @@ export interface CreateConversationOptions {
 }
 
 export interface ChatTables {
-  // The timer of each wait for a quiet conversation, which comes when its window may be quiet.
-  conversation_quiet: { wait_id: string; timer_key: string };
+  // The timer of each wait for a quiet conversation, which comes when its window may be quiet, and at
+  // least each hour. Nothing up to after_ms counts, such as a window that had its firing.
+  conversation_quiet: { wait_id: string; timer_key: string; after_ms: number };
 }
 
 export interface ChatScope extends Scope {

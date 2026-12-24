@@ -90,7 +90,10 @@ threads.triggers.offer<MailScope, typeof OFFERS>({
 });
 
 interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
-  // …existing: offers, checkWait, onWaitSet, readNextAtMs, onWaitStopped
+  // …existing: offers, checkWait, readNextAtMs, onWaitStopped
+
+  // Gets the wait with its copies. The feature puts them on what it keeps for the wait, such as a timer.
+  onWaitSet?(tx: WriteTx<S>, wait: Wait & { copies: readonly SubjectRef[] }): Promise<void>;
 
   // What a new wait has just missed, newest first. Runs in the commit that sets the wait.
   readRecent?(tx: ReadTx<S>, asked: AskedRecent<Offers>): Promise<readonly RecentOf<Offers>[]>;
@@ -123,7 +126,7 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
 ```ts
 interface Trigger {
   // …existing fields. wait: the firing isn't lost while the waiter's last run still works
-  whileRunning: 'skip' | 'count' | 'wait'; // time.repeats changes from skip to wait
+  whileRunning: 'skip' | 'count' | 'wait'; // time.repeats uses wait
 }
 // onFired may also answer { kind: 'busy' }, for a trigger with wait. Nothing is then delivered or kept,
 // and fire answers the same, so the time feature answers its timer with { kind: 'wait' }. Any other
@@ -242,6 +245,7 @@ Setting and ending:
 - The key that a feature gives `waits.set` or `setForAsker` is kept in the clear, so the feature
   puts no part of the match in it.
 - Every way to set a wait adds what `readCopies` returns to its `copies`.
+- A wait from `threads.wait` copies the cause of the thread it wakes, such as its task.
 - Setting a standing wait again keeps its ID, its start and its last wake, and `isNew` is false.
   When only the end or the window differs, `onWaitSet` is called only for a wait that was broken,
   because its source may have dropped what it kept.

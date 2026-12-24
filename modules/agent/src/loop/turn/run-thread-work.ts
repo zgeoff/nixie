@@ -406,7 +406,9 @@ async function runIdle(run: StepRun): Promise<Moved> {
     return runUnreadTurn(run);
   }
 
-  const isWoken = await run.ctx.write((tx) => writeIdleWake(tx, run.thread.threadID, idleWake));
+  const isWoken = await run.ctx.write((tx) =>
+    writeIdleWake(tx, run.thread.threadID, idleWake, run.runtime.timeZone),
+  );
 
   return isWoken ? 'continue' : runUnreadTurn(run);
 }

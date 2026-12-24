@@ -43,7 +43,7 @@ export async function startCallHost(plan: CallHostPlan) {
   const config = {
     dataPath: plan.dataPath,
     rootKeyPath: join(dirname(plan.dataPath), 'root.key'),
-    zone: 'UTC',
+    homeZone: 'UTC',
     ownerName: 'Robin',
   };
 

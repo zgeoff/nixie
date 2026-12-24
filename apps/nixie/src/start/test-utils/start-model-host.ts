@@ -105,7 +105,7 @@ export async function startModelHost(plan: ModelHostPlan) {
       : await serveClient({ store, clock, webDir: plan.webDir, stack });
 
   const started = await startNixieHost(
-    { ...store, zone: 'UTC' },
+    { ...store, homeZone: 'UTC' },
     {
       ...opened,
       ...(web === null ? {} : { origin: web.url, onUpdate: makePreviewWriter(web.live) }),

@@ -8,6 +8,6 @@ export function buildReminderTimer(occurrence: ReminderOccurrence) {
     key: occurrence.occurrenceID,
     dueAtMs: occurrence.dueAtMs,
     payload: { reminderID: occurrence.reminderID, occurrenceID: occurrence.occurrenceID },
-    copies: { type: REMINDER_SUBJECT_TYPE, id: occurrence.reminderID } as const,
+    copies: [{ type: REMINDER_SUBJECT_TYPE, id: occurrence.reminderID }],
   };
 }

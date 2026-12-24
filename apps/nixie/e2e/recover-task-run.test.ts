@@ -64,7 +64,7 @@ async function setupTest() {
         {
           dataPath: join(folder, 'nixie.db'),
           rootKeyPath: join(folder, 'root.key'),
-          zone: 'UTC',
+          homeZone: 'UTC',
         },
         {
           clock: { ...systemClock, now: () => systemClock.now() - 2 * dayMs },
@@ -76,8 +76,9 @@ async function setupTest() {
       invariant(opened.kind === 'started', `the start was refused: ${JSON.stringify(opened)}`);
       registerTestCleanup(() => opened.nixie.stop({ graceMs: 0 }));
 
-      // half a day away from now, so no time of the task comes while the test runs
-      const at = new Date(systemClock.now() + dayMs / 2).toISOString().slice(11, 16);
+      // Six hours ago, so the overdue time is less than half a day late and still comes, and no time
+      // of the task comes while the test runs.
+      const at = new Date(systemClock.now() - dayMs / 4).toISOString().slice(11, 16);
 
       const created = await opened.nixie.you.act('tasks.create', {
         name: 'Gutters',

@@ -1197,3 +1197,26 @@ test('it writes nothing more for a wait that ended while its source is away, and
 
   expect({ nextAtMs, written: after - before }).toStrictEqual({ nextAtMs: 3_600_000, written: 0 });
 });
+
+test('it ends the wait of a thread once what the thread works for is forgotten', async () => {
+  const ctx = await setupTest();
+
+  const made = await ctx.act('chores.create', {
+    brief: 'Sort the letters.',
+    ongoing: true,
+    when: { on: 'post.rang', match: {} },
+  });
+
+  const choreID = z.object({ value: z.object({ choreID: z.string() }) }).parse(made).value.choreID;
+
+  await ctx.setWait(`chores/${choreID}`, { when: { on: 'post.arrived', match: {} } });
+
+  const before = await ctx.listWaits();
+
+  await ctx.act('chores.forget', { choreID });
+  await ctx.runWaits();
+
+  const after = await ctx.listWaits();
+
+  expect({ before, after }).toStrictEqual({ before: [expect.anything()], after: [] });
+});

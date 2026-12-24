@@ -44,6 +44,7 @@ export function buildMessageTask(
         to: input.to,
         text: input.text,
         wake: input.wake !== false,
+        ...(input.zone === undefined ? {} : { zone: input.zone }),
       });
 
       return sent.kind === 'refused' ? refuse(sent.refusal) : done(sent);

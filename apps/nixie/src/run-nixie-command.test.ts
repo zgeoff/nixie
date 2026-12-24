@@ -227,7 +227,7 @@ function setupTest() {
     // while a host runs, put back once the host has stopped and cleared the log
     leaveStoreLog: async () => {
       const started = await startNixieHost(
-        { dataPath, rootKeyPath, zone: 'UTC' },
+        { dataPath, rootKeyPath, homeZone: 'UTC' },
         {
           clock: systemClock,
           ids: systemIDs,
@@ -262,8 +262,8 @@ function setupTest() {
       });
     },
 
-    // installs the store as a release without the timers' last migration would, so the next start
-    // upgrades it; an install writes no timer, so it runs without that migration
+    // installs the store as a release without the files' last migration would, so the next start
+    // upgrades it; an install stores no file, so it runs without that migration
     installOneMigrationBehind: async () => {
       const key = openRootKeyRing(rootKeyPath);
 
@@ -284,7 +284,7 @@ function setupTest() {
           runMigrations: (owners, atMs) =>
             inner.runMigrations(
               owners.map((owner) =>
-                owner.name === 'timers'
+                owner.name === 'files'
                   ? { ...owner, migrations: owner.migrations.slice(0, -1) }
                   : owner,
               ),
@@ -292,7 +292,7 @@ function setupTest() {
             ),
         },
         key.keyRing,
-        { zone: 'UTC', clock: systemClock, ids: systemIDs, log: () => {} },
+        { homeZone: 'UTC', clock: systemClock, ids: systemIDs, log: () => {} },
         () => [],
       );
 
@@ -435,7 +435,7 @@ function setupTest() {
     // NIXIE_FILES_DIR set
     startFilesHost: async (filesDir: string) => {
       const started = await startNixieHost(
-        { dataPath, rootKeyPath, zone: 'UTC' },
+        { dataPath, rootKeyPath, homeZone: 'UTC' },
         {
           clock: systemClock,
           ids: systemIDs,

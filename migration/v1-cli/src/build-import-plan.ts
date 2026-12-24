@@ -23,7 +23,7 @@ import { collectToolRenames } from './collect-tool-renames.ts';
 type CarriedTask = Parameters<V1TasksOptions['carryTask']>[0];
 
 interface PlanState {
-  zone: string;
+  homeZone: string;
   built: { readonly actors: Actors; readonly nixie: Nixie } | null;
 
   // What the task that the conversion creates next carries over, which the conversion build reads.
@@ -39,7 +39,7 @@ interface PlanState {
 export type ImportPlanDeps = Pick<NixieHostDeps, 'clock' | 'ids'>;
 
 export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
-  const state: PlanState = { zone: 'UTC', built: null, carriedTask: null, taskIDs: new Map() };
+  const state: PlanState = { homeZone: 'UTC', built: null, carriedTask: null, taskIDs: new Map() };
   const readActors = () => state.built?.actors ?? null;
 
   const target = createKernelTarget({
@@ -59,7 +59,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
     },
     build: (actors) => {
       const nixie = buildNixie(actors, {
-        zone: state.zone,
+        homeZone: state.homeZone,
         clock: deps.clock,
         ids: deps.ids,
 
@@ -77,7 +77,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
   return {
     target,
     buildImporters: (settings) => {
-      state.zone = settings.ownerZone ?? 'UTC';
+      state.homeZone = settings.ownerZone ?? 'UTC';
 
       const listed = buildNixieFeatures(LISTED_ACTORS);
       const assistant = listed.assistant;

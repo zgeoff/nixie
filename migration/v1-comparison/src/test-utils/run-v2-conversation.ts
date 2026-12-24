@@ -43,7 +43,7 @@ export async function runV2Conversation(): Promise<Transcript> {
     isClockStill: true,
     isStoreInMemory: true,
     ids: createTestIDs(),
-    zone: 'Australia/Sydney',
+    homeZone: 'Australia/Sydney',
     codeRunner: { runtime: fake.runtime, image: 'code-test' },
   });
 

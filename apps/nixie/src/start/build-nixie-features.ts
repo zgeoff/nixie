@@ -21,7 +21,7 @@ import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistantFeatures } from '../loop/build-nixie-assistant-features.ts';
-import type { NixieAssistantOptions } from '../loop/build-nixie-assistant-features.ts';
+import type { NixieAssistantOptions, ZoneReads } from '../loop/build-nixie-assistant-features.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import type { NixieRuntime } from '../types.ts';
@@ -134,7 +134,7 @@ export type NixieOperations = OperationsOf<
 // With no model, each turn waits for one, and every feature's tables and operations are still there.
 // Search runs on keywords alone, since nothing runs a turn to search.
 const NO_MODEL: NixieFeatureOptions = {
-  zone: () => 'UTC',
+  homeZone: 'UTC',
   ownerName: null,
   model: null,
   encoder: null,
@@ -218,6 +218,7 @@ export function assembleNixieFeatures(
   );
 
   parts.bindTaskGrant(assistant.readTaskGrant);
+  parts.bindZones(assistant.threads);
 
   const features: PlanFeatures = [...parts.features, assistant.tasks];
 
@@ -264,7 +265,22 @@ function pickSandboxRuntime(
 
 // The features that the capabilities table types against, built before it.
 export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOptions) {
-  const held: { readTaskGrant: ReadTaskGrant } = { readTaskGrant: () => Promise.resolve(null) };
+  const held: { readTaskGrant: ReadTaskGrant; zones: ZoneReads | null } = {
+    readTaskGrant: () => Promise.resolve(null),
+    zones: null,
+  };
+
+  // The threads service reads the zone from your messages, and is built after what asks for it.
+  const getZones = () => {
+    invariant(held.zones !== null, 'the zone was read before the threads service was built');
+
+    return held.zones;
+  };
+
+  const zones: ZoneReads = {
+    readZone: (wired) => getZones().readZone(wired),
+    readZoneSource: (wired) => getZones().readZoneSource(wired),
+  };
 
   const signedIn = createDevices({
     sessionKinds: listSessionKinds(actors, options.readerTokenDigests.length > 0),
@@ -283,7 +299,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
       canTap: options.origin !== null,
       isPresent: signedIn.isPresent,
     }),
-    readZone: () => Promise.resolve(options.zone()),
+    readZone: zones.readZone,
     readTask: async (wired, taskID) => {
       const grant = await held.readTaskGrant(wired, taskID);
 
@@ -309,6 +325,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   const assistant = buildNixieAssistantFeatures(actors, {
     ...options,
     files,
+    zones,
     readDeviceName: signedIn.readDeviceName,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
@@ -322,7 +339,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     listKeptFiles: options.fileStorage?.isInStore === false ? files.listKept : null,
   });
 
-  const own = buildNixieServices(options.zone(), {
+  const own = buildNixieServices(zones.readZone, {
     runtime: pickSandboxRuntime(options),
     guestProxies: options.guestProxies,
     scan: makeGuestScan(vault.scanText),
@@ -365,6 +382,11 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     // What the rules read a task from, bound once the tasks feature is built.
     bindTaskGrant: (readTaskGrant: ReadTaskGrant) => {
       held.readTaskGrant = readTaskGrant;
+    },
+
+    // Where every feature reads the zone from, bound once the threads service is built.
+    bindZones: (threading: ZoneReads) => {
+      held.zones = threading;
     },
     features: [
       ruling.feature,

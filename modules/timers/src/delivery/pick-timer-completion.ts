@@ -2,6 +2,7 @@ import type { JsonObject } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { timerEventKinds, timerSubjectType } from '../constants.ts';
 import { buildTimerReferences } from '../timers/build-timer-references.ts';
+import type { FiredClear } from '../timers/parse-fired-clear.ts';
 import type {
   HandlerOutcome,
   TimerDeferredPayload,
@@ -17,6 +18,7 @@ export interface TimerEnd {
   readonly kind: (typeof timerEventKinds)['failed' | 'deferred' | 'fired'];
   readonly subject: { readonly type: typeof timerSubjectType; readonly id: string };
   readonly references: TimerReferences;
+  readonly clear?: JsonObject;
   readonly payload: JsonObject;
 }
 
@@ -27,11 +29,14 @@ export interface TimerCompletion {
   // The timer after the handler ran, or undefined when the handler cancelled or erased it.
   readonly after: Pick<TimerRow, 'setEventID' | 'state'> | undefined;
   readonly outcome: HandlerOutcome;
+
+  // What to keep of a time that came late or passed, or null for one on time.
+  readonly passed: FiredClear['passed'];
   readonly nowMs: number;
 }
 
 // The event that closes one delivery, or null when the handler cancelled, erased or replaced the
-// timer it was given, so its own change stands.
+// timer it was given, so its own change stands. A time that waits stays due, and nothing is kept.
 export function pickTimerCompletion(completion: TimerCompletion): TimerEnd | null {
   const delivered = completion.delivered;
 
@@ -48,6 +53,7 @@ export function pickTimerCompletion(completion: TimerCompletion): TimerEnd | nul
   const references = buildTimerReferences(delivered.copies);
 
   return match(completion.outcome)
+    .returnType<TimerEnd | null>()
     .with({ kind: 'threw' }, (threw): TimerEnd => ({
       kind: timerEventKinds.failed,
       subject,
@@ -76,11 +82,13 @@ export function pickTimerCompletion(completion: TimerCompletion): TimerEnd | nul
       kind: timerEventKinds.fired,
       subject,
       references,
+      clear: { passed: completion.passed } satisfies FiredClear,
       payload: {
         key: delivered.key,
         setEventID: delivered.setEventID,
         attempt,
       } satisfies TimerFiredPayload,
     }))
+    .with({ kind: 'returned', value: { kind: 'wait' } }, () => null)
     .exhaustive();
 }

@@ -6,9 +6,17 @@ import { buildGardenFeature, recordDelivery } from '../test-utils/build-garden-f
 async function setupTest(workers: 'running' | 'manual') {
   const garden = buildGardenFeature();
 
+  const jammed = new Set<string>();
+
   const scheduled = createTimerParts({
     handlers: {
       garden: garden.handler(recordDelivery),
+      jamming: garden.handler((tx, due) =>
+        jammed.has(due.key)
+          ? Promise.resolve({ kind: 'retry', reason: 'the hose is jammed' })
+          : recordDelivery(tx, due),
+      ),
+      busy: garden.handler(() => Promise.resolve({ kind: 'wait' })),
       frozen: garden.handler(() => Promise.resolve({ kind: 'retry', reason: 'the bed is frozen' })),
     },
   });
@@ -18,6 +26,7 @@ async function setupTest(workers: 'running' | 'manual') {
   await waitForQuiet();
 
   return {
+    jammed,
     arm: async (topic: string, timers: readonly (readonly [key: string, dueAtMs: number])[]) => {
       await testHost.write(scheduled.feature, async (tx) => {
         for (const [key, dueAtMs] of timers) {
@@ -28,6 +37,17 @@ async function setupTest(workers: 'running' | 'manual') {
       await waitForQuiet();
     },
     runWork: () => testHost.runWorker('timers.due-timers'),
+    readAttempts: async (key: string) => {
+      const row = await testHost.read(scheduled.feature, (tx) =>
+        tx.db
+          .selectFrom('timers_timers')
+          .select('attempts')
+          .where('key', '=', key)
+          .executeTakeFirst(),
+      );
+
+      return row?.attempts;
+    },
     readDeliveredKeys: async () => {
       const deliveries = await testHost.read(garden.feature, (tx) => garden.readDeliveries(tx));
 
@@ -114,4 +134,40 @@ test('it delivers more due timers than one round of work takes, with the clock s
   const delivered = await ctx.readDeliveredKeys();
 
   expect(delivered).toIncludeSameMembers(keys);
+});
+
+test('it returns a minute from now for a time that waits, and counts no try', async () => {
+  const ctx = await setupTest('manual');
+
+  await ctx.arm('busy', [['busy/a1', 0]]);
+
+  const nextAtMs = await ctx.runWork();
+
+  expect({ nextAtMs, attempts: await ctx.readAttempts('busy/a1') }).toStrictEqual({
+    nextAtMs: 60_000,
+    attempts: 0,
+  });
+});
+
+test('it delivers the times that can come in the order they were due, one that failed before too', async () => {
+  const ctx = await setupTest('manual');
+
+  ctx.jammed.add('jamming/older');
+
+  await ctx.arm('jamming', [
+    ['jamming/older', 1000],
+    ['jamming/newer', 5000],
+  ]);
+
+  await ctx.advance(1000);
+  await ctx.runWork();
+
+  ctx.jammed.clear();
+
+  await ctx.advance(600_000);
+  await ctx.runWork();
+
+  const delivered = await ctx.readDeliveredKeys();
+
+  expect(delivered).toStrictEqual(['jamming/older', 'jamming/newer']);
 });

@@ -19,7 +19,7 @@ export async function readNixieListings(): Promise<readonly WireListing[]> {
 
     writeFileSync(rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
 
-    const config = { dataPath: join(folder, 'nixie.db'), rootKeyPath, zone: 'UTC' };
+    const config = { dataPath: join(folder, 'nixie.db'), rootKeyPath, homeZone: 'UTC' };
 
     const deps = {
       clock: systemClock,

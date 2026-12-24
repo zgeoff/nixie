@@ -69,7 +69,7 @@ test.each([
     },
     '2027-03-09T16:00:00Z',
     '2027-03-09T17:25:00Z',
-    { scheduledFor: '2027-03-09T17:00:00.000Z', skip: 'too-late' },
+    { scheduledFor: '2027-03-09T17:00:00.000Z', skip: 'outside-hours' },
   ],
   [
     'an hourly slot caught up inside the hours',
@@ -95,7 +95,7 @@ test.each([
     },
     '2027-03-09T16:00:00Z',
     '2027-03-09T17:01:00Z',
-    { scheduledFor: '2027-03-09T17:00:00.000Z', skip: 'too-late' },
+    { scheduledFor: '2027-03-09T17:00:00.000Z', skip: 'outside-hours' },
   ],
   [
     'a daily slot caught up overnight past the hours',
@@ -108,7 +108,7 @@ test.each([
     },
     '2027-03-08T16:50:00Z',
     '2027-03-10T03:00:00Z',
-    { scheduledFor: '2027-03-09T16:50:00.000Z', skip: 'too-late' },
+    { scheduledFor: '2027-03-09T16:50:00.000Z', skip: 'outside-hours' },
   ],
   [
     'a one-shot that is not yet due',

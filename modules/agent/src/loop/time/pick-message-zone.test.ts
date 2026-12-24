@@ -1,9 +1,12 @@
 import { expect, test } from 'bun:test';
 import { pickMessageZone } from './pick-message-zone.ts';
 
-test('it picks the zone the message names when the runtime knows it', () => {
-  expect(pickMessageZone('Asia/Tokyo', 'Europe/London')).toBe('Asia/Tokyo');
-});
+test.each([['Asia/Tokyo'], ['US/Eastern'], ['UTC']])(
+  'it picks %s, which the message names and the runtime knows',
+  (zone) => {
+    expect(pickMessageZone(zone, 'Europe/London')).toBe(zone);
+  },
+);
 
 test.each([
   { title: 'a missing zone', zone: undefined },

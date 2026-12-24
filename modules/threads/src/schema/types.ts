@@ -107,6 +107,9 @@ export interface ThreadsTables {
     is_forgotten: 0 | 1;
   };
 
+  // The zone of each message of the user's that carries one, until it is forgotten.
+  threads_zones: { seq: number; event_id: string; zone: string };
+
   // The actions whose step kept that the answer is still to come.
   threads_awaited: { action_id: string };
 

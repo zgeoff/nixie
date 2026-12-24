@@ -117,7 +117,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   const nixie = buildTestNixie(
     installation.actors,
     {
-      zone: 'UTC',
+      homeZone: 'UTC',
       clock: plan.clock,
       ids: systemIDs,
       log: plan.log,

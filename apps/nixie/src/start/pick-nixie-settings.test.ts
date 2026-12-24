@@ -27,7 +27,7 @@ test('it reads the zone as UTC and serves nothing when neither is set', () => {
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,
@@ -58,7 +58,7 @@ test('it reads the owner zone, the port, the address to listen on, the one brows
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'Australia/Sydney',
+      homeZone: 'Australia/Sydney',
       serve: { port: 8080, hostname: '0.0.0.0', origin: 'https://nixie.example' },
       readerTokensPath: null,
       model: null,
@@ -85,7 +85,7 @@ test('it starts with the encoder folder set, which nixie check-encoder reads in 
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,
@@ -112,7 +112,7 @@ test('it starts with the files folder set, so the files keep their bytes there',
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,
@@ -141,7 +141,7 @@ test("it reads what a start's network may reach", () => {
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,
@@ -189,7 +189,7 @@ test('it reads the owner name a start shows the model, with no model set', () =>
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,
@@ -260,7 +260,7 @@ test('it installs with an owner name and an idle wake but no model, since instal
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,
@@ -340,7 +340,7 @@ test('it installs with model and serve settings set, since install runs and serv
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,
@@ -421,7 +421,7 @@ test.each([
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,
@@ -499,7 +499,7 @@ test('it installs with an owner token, an unwired setting and a code image with 
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,

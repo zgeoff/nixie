@@ -10,7 +10,6 @@ function setupTest() {
       version: string | null = '2.1.0',
     ) => {
       const readStatus = makeStatusContext({
-        zone: () => 'Australia/Sydney',
         nowMs: () => Date.parse('2027-05-08T07:00:00Z'),
         ownerName: 'Robin',
         version,
@@ -20,6 +19,7 @@ function setupTest() {
         {
           threadID: 'thread-1',
           text: 'Hi.',
+          zone: 'Australia/Sydney',
           epoch: 'start',
           given: [],
           givenItems: [],

@@ -1,5 +1,6 @@
 import type { ReadDb } from '@heynixie/kernel';
 import type { TimerRow, TimersTables } from '../types.ts';
+import { parseCopies } from './parse-copies.ts';
 
 // Takes a feature transaction's read view or a projection's transaction: both select the same way.
 export async function readTimer(
@@ -22,9 +23,6 @@ export async function readTimer(
         nextTryAtMs: row.next_try_at_ms,
         attempts: row.attempts,
         state: row.state,
-        copies:
-          row.copies_type === null || row.copies_id === null
-            ? null
-            : { type: row.copies_type, id: row.copies_id },
+        copies: parseCopies(row.copies),
       };
 }

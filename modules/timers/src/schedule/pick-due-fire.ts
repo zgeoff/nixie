@@ -1,5 +1,5 @@
 import { buildZoneParts } from '../zone/build-zone-parts.ts';
-import { getIntervalMs } from './get-interval-ms.ts';
+import { getLateLimitMs } from './get-late-limit-ms.ts';
 import { isWithinHours } from './is-within-hours.ts';
 import { pickNextFire } from './pick-next-fire.ts';
 import { pickUnhandledFire } from './pick-unhandled-fire.ts';
@@ -16,15 +16,13 @@ export interface DueFireFacts {
   // the key of the newest slot handled, which no change of zone brings back
   readonly handledKey?: string | null;
 
-  // set for a schedule that catches up however late, in place of within half its interval
-  readonly catchesUpAnyTime?: true;
-
   // the IANA zone: the caller has resolved owner
   readonly zone: string;
   readonly nowMs: number;
 }
 
-export type SkipReason = 'too-late' | 'catch-up-off';
+// Why a time passed. outside-hours: its hours were over by the time it could come.
+export type PassReason = 'too-late' | 'catch-up-off' | 'outside-hours';
 
 export interface DueSlots {
   readonly slot: NextFire;
@@ -39,7 +37,7 @@ export interface DueSlots {
 export type DueFire =
   | { readonly kind: 'none' }
   | ({ readonly kind: 'fire' } & DueSlots)
-  | ({ readonly kind: 'skip'; readonly reason: SkipReason } & DueSlots);
+  | ({ readonly kind: 'skip'; readonly reason: PassReason } & DueSlots);
 
 // What a timing does at one moment. Pure over the runtime's zone data.
 export function pickDueFire(facts: DueFireFacts): DueFire {
@@ -102,30 +100,23 @@ function walkDueSlots(facts: DueFireFacts, schedule: NormalizedSchedule): DueSlo
   return newest === null ? null : { slot: newest, missed, missedCount };
 }
 
-// A fire that runs later than this after its slot is a catch-up.
-const CATCH_UP_THRESHOLD_MS = 60_000;
-
 function pickDecision(facts: DueFireFacts, schedule: NormalizedSchedule, walk: DueSlots): DueFire {
   const nowMs = facts.nowMs;
 
   // however slightly late, a fire that now lies outside the hours is skipped
   if (isOutsideHours(schedule, nowMs, facts.zone)) {
-    return { kind: 'skip', reason: 'too-late', ...walk };
+    return { kind: 'skip', reason: 'outside-hours', ...walk };
   }
 
-  const lateMs = nowMs - walk.slot.scheduledFor;
-
-  if (lateMs <= CATCH_UP_THRESHOLD_MS) {
+  if (nowMs - walk.slot.scheduledFor <= getLateLimitMs(schedule)) {
     return { kind: 'fire', ...walk };
   }
 
-  if (schedule.catchUp === 'skip') {
-    return { kind: 'skip', reason: 'catch-up-off', ...walk };
-  }
-
-  return facts.catchesUpAnyTime === true || lateMs <= getIntervalMs(schedule.repeat) / 2
-    ? { kind: 'fire', ...walk }
-    : { kind: 'skip', reason: 'too-late', ...walk };
+  return {
+    kind: 'skip',
+    reason: schedule.catchUp === 'skip' ? 'catch-up-off' : 'too-late',
+    ...walk,
+  };
 }
 
 // The hours of a schedule in the repeat shape limit when it fires, so a late slot waits for no later

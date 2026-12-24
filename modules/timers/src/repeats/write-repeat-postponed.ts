@@ -35,7 +35,7 @@ export async function writeRepeatPostponed(
     topic: repeat.topic,
     dueAtMs: postponement.untilMs,
     payload: content.payload,
-    ...(timer.copies === null ? {} : { copies: timer.copies }),
+    copies: timer.copies,
   });
 
   await tx.append({

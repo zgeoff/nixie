@@ -1,4 +1,5 @@
 import type { JsonObject, NewEvent, SubjectRef, WiredPort, WiredReadPort } from '@heynixie/kernel';
+import type { PassReason } from './schedule/pick-due-fire.ts';
 import type { RepeatSchedule } from './schedule/types.ts';
 
 export interface TimerDraft {
@@ -10,9 +11,10 @@ export interface TimerDraft {
   // IDs only. The service keeps it until the timer fires and hands it back in Due.
   readonly payload: JsonObject;
 
-  // The caller's subject that this timer serves. Each timer event names it as a copy, so forgetting
-  // that subject erases the timer's events too.
-  readonly copies?: SubjectRef;
+  // The subjects that this timer serves. Each timer event names them as copies, so forgetting one
+  // erases the timer's events too. In a pause of all of nixie the timer comes only when the user let
+  // one of them through.
+  readonly copies?: readonly SubjectRef[];
 }
 
 export type TimerReferences = NonNullable<NewEvent['references']>;
@@ -30,8 +32,9 @@ export interface Timers {
   readonly at: WiredPort<[timer: TimerDraft], SetTimer>;
   readonly cancel: WiredPort<[key: string], CancelTimer>;
 
-  // A time that repeats. The same key again replaces the schedule. The caller checks the schedule
-  // first, so a user hears what is wrong with it.
+  // A time that repeats. The same key with another schedule replaces it. With the same one it keeps
+  // the start date, a skip, a moved time and the next time, and takes the new payload and copies. The
+  // caller checks the schedule first, so a user hears what is wrong with it.
   readonly repeat: WiredPort<[repeat: RepeatDraft], NextTime>;
 
   // Drops the next time, and keeps the ones after it.
@@ -45,15 +48,44 @@ export interface Timers {
 
   // The next times of a repeat, the soonest first, or the one time of a timer that doesn't repeat.
   readonly readNext: WiredReadPort<[key: string, count: number], readonly number[]>;
+
+  // The times of a topic that came late or passed, the newest first, 200 at most.
+  readonly readPassed: WiredReadPort<[query: PassedQuery], readonly PassedTime[]>;
+}
+
+export interface PassedQuery {
+  readonly topic: string;
+
+  // Those due at this time or later.
+  readonly sinceMs: number;
+
+  // Those whose key starts with this, or all.
+  readonly keyPrefix?: string;
+}
+
+// A time that came late, or that passed and never came.
+export interface PassedTime {
+  readonly key: string;
+  readonly dueAtMs: number;
+
+  // null: it never came, and reason says why.
+  readonly cameAtMs: number | null;
+
+  // How many earlier times of a repeat went by unheard with it.
+  readonly missed: number;
+  readonly reason: PassReason | null;
 }
 
 export interface RepeatDraft {
   // As a timer's key, and cancelled as one.
   readonly key: string;
   readonly topic: string;
+
+  // Leave out a start date that the user left out, so the same schedule set on another day is the
+  // same.
   readonly schedule: RepeatSchedule;
   readonly payload: JsonObject;
-  readonly copies?: SubjectRef;
+  readonly copies?: readonly SubjectRef[];
 
   // The time the schedule counts from; now when left out, and never later. Only an import passes an
   // earlier one, so a time missed while the import ran still comes.
@@ -89,12 +121,18 @@ export interface Due {
   readonly attempt: number;
   readonly payload: JsonObject;
 
+  // The subjects the timer serves, for whoever sets another from this one.
+  readonly copies: readonly SubjectRef[];
+
   // How many earlier times of a repeat went by unheard, such as while nixie was off.
   readonly missed: number;
 }
 
+// wait: whoever would hear the time still works, so it stays due, and the timers look at it again
+// within a minute.
 export type DueResult =
   | { readonly kind: 'done' }
+  | { readonly kind: 'wait' }
   | { readonly kind: 'retry'; readonly reason: string };
 
 // The receiving feature's port, run inside the transaction that marks the timer fired. A throw
@@ -149,8 +187,9 @@ interface TimerTable {
   next_try_at_ms: number;
   attempts: number;
   state: TimerState;
-  copies_type: string | null;
-  copies_id: string | null;
+
+  // JSON: the subjects it copies.
+  copies: string;
 }
 
 interface RepeatTable {
@@ -176,11 +215,24 @@ interface RepeatTable {
 
   // The user's zone it was armed in, or null for a schedule in a zone of its own.
   zone: string | null;
-  copies_type: string | null;
-  copies_id: string | null;
+
+  // JSON: the subjects it copies.
+  copies: string;
+}
+
+// The times that came late or passed.
+interface PassedTable {
+  event_id: string;
+  topic: string;
+  key: string;
+  due_at_ms: number;
+  came_at_ms: number | null;
+  missed: number;
+  reason: PassReason | null;
 }
 
 export interface TimersTables {
+  timers_passed: PassedTable;
   timers_timers: TimerTable;
   timers_repeats: RepeatTable;
 }
@@ -200,7 +252,7 @@ export interface TimerRow {
   readonly nextTryAtMs: number;
   readonly attempts: number;
   readonly state: TimerState;
-  readonly copies: SubjectRef | null;
+  readonly copies: readonly SubjectRef[];
 }
 
 // The outcome of one call to a handler, as the delivery saw it.

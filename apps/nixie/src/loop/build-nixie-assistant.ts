@@ -73,6 +73,7 @@ export function buildNixieAssistant(
     wakeLimit: { times: WAKE_LIMIT, tells: CONVERSATION_THREAD_ID },
     isRecordSearchable: true,
     giveFiles: parts.files.give,
+    homeZone: options.homeZone,
   });
 
   const listTools = () =>
@@ -110,11 +111,10 @@ export function buildNixieAssistant(
   const remember = makeMemoryContext({
     includesThread: () => true,
     includesStatus: (threadID) => threadID === CONVERSATION_THREAD_ID,
-    zone: options.zone,
     nowMs: () => options.clock.now(),
   });
 
-  const status = { zone: options.zone, nowMs: () => options.clock.now(), ownerName };
+  const status = { nowMs: () => options.clock.now(), ownerName };
 
   const readContext = async (
     wired: WiredRead,

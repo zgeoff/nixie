@@ -78,10 +78,11 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
   const timing = createTime({
     readZone: () => Promise.resolve('Australia/Sydney'),
+    readZoneSource: () => Promise.resolve('settings'),
     readCarriedAfterMs,
   });
 
-  const features = [working.feature, timing, ...conversing.features] as const;
+  const features = [working.feature, timing.feature, ...conversing.features] as const;
 
   const testHost = await startTestHost({
     features,

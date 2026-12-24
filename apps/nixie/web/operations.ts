@@ -4632,6 +4632,7 @@ declare module '@heynixie/contract' {
         readonly to: string;
         readonly text: string;
         readonly wake?: boolean;
+        readonly zone?: string;
       };
       readonly output: {
         readonly kind: 'sent';
@@ -4920,7 +4921,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Returns the current time as utc, in ISO 8601, and as local, in ISO 8601 with its UTC offset, with the local weekday, timeZone, the IANA zone, and nowMs, the same moment in milliseconds since 1970-01-01T00:00Z. Call it whenever an answer depends on the date or the time, such as today, tomorrow, or how long until a time, and before you set a reminder. local uses the configured zone, which may not be where the owner is.
+    // Returns the current time as utc, in ISO 8601, and as local, in ISO 8601 with its UTC offset, with the local weekday, timeZone, the IANA zone, and nowMs, the same moment in milliseconds since 1970-01-01T00:00Z. Call it whenever an answer depends on the date or the time, such as today, tomorrow, or how long until a time, and before you set a reminder. timeZoneFrom is message when the zone is that of the newest message {{ owner.name }} sent, and settings when no message carried one, so {{ owner.name }} may be elsewhere.
     // effects: time.now
     readonly 'time.now': {
       readonly input: Readonly<Record<string, never>>;
@@ -4929,6 +4930,7 @@ declare module '@heynixie/contract' {
         readonly local: string;
         readonly weekday: string;
         readonly timeZone: string;
+        readonly timeZoneFrom: 'message' | 'settings';
         readonly nowMs: number;
       };
       readonly refusal: {
