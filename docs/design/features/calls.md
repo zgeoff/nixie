@@ -196,7 +196,7 @@ as approval.
 - [Thread steps](../core/thread-steps.md): the long step, `hear`, `forgotten` and a pause.
 - [Background network](../core/background-network.md): the speech socket and its `reaches`.
 - The `tool-surface` design: a fixed list of tools for a runner that isn't the agent.
-- [Asks and reads](../core/agent-asks-and-reads.md): the summary.
+- [Asks and reads](../../architecture/asks-and-reads.md): the summary.
 - [Web connections](../core/web-connections.md): sound both ways, tied to the session.
 - [Devices](../core/devices-and-taps.md) and the [browser lock](../core/browser-lock.md): the end of
   a session, a lock you press, and what a locked browser may run.

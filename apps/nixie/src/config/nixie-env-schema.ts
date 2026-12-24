@@ -78,6 +78,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_FILES_DIR: text,
   NIXIE_BACKUP_DIR: text,
   NIXIE_BACKUP_EVERY: durationOrOff,
+  NIXIE_REQUEST_COPIES_DIR: text,
   NIXIE_MODEL_API: text,
   NIXIE_MODEL: text,
   NIXIE_MODEL_BASE_URL: text,

@@ -84,6 +84,18 @@ function setupTest() {
         };
       },
     },
+    'seeds.open': {
+      listing: { description: 'Opens.', input: {}, output: {}, refusal: null },
+      run: (input) =>
+        isRecord(input) && input['seedID'] === 'bean'
+          ? { kind: 'done', actionID: 'action-3', value: null }
+          : {
+              kind: 'refused',
+              actionID: 'action-3',
+              refusal: { kind: 'no-seed' },
+              sentence: 'No such seed.',
+            },
+    },
     'files.open': {
       listing: { description: 'Opens.', input: {}, output: {}, refusal: null },
       run: (input) =>
@@ -133,6 +145,18 @@ function setupTest() {
     connections: [],
     framePages: [],
     origin: null,
+    downloads: {
+      seeds: {
+        operation: 'seeds.open',
+        toInput: (id) => ({ seedID: id }),
+        readOpened: (id) =>
+          Promise.resolve({
+            kind: 'read',
+            file: { name: `${id}.json`, mediaType: 'application/json' },
+            bytes: new TextEncoder().encode(`the bytes of ${id}`),
+          }),
+      },
+    },
     log: () => {},
   });
 
@@ -272,6 +296,40 @@ test('it sends an opened file to download, never to run as a page, and keeps no 
     bytes: [1, 2, 3, 4],
   });
 });
+
+test("it sends a feature's own download once the operation it names is done", async () => {
+  const ctx = setupTest();
+
+  const response = await ctx.download('seeds/bean');
+  const refused = await ctx.download('seeds/pea');
+  const unknown = await ctx.download('weeds/bean');
+  const text = await response.text();
+
+  expect({
+    text,
+    status: response.status,
+    name: response.headers.get('content-disposition'),
+    refused: refused.status,
+    unknown: unknown.status,
+  }).toStrictEqual({
+    text: 'the bytes of bean',
+    status: 200,
+    name: "attachment; filename*=UTF-8''bean.json",
+    refused: 403,
+    unknown: 404,
+  });
+});
+
+test.each(['constructor', '__proto__', 'toString'])(
+  'it finds no download by the name %s, which every object has',
+  async (name) => {
+    const ctx = setupTest();
+
+    const response = await ctx.download(`${name}/bean`);
+
+    expect({ status: response.status, acts: ctx.acts }).toStrictEqual({ status: 404, acts: [] });
+  },
+);
 
 test('it refuses a file that files.open refuses with 403', async () => {
   const ctx = setupTest();

@@ -8,6 +8,7 @@ import { createKernelPorts } from '@heynixie/kernel';
 import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
+import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
 import { createRules } from '@heynixie/rules';
 import type { RuledTask } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
@@ -22,7 +23,14 @@ import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
-import { MAX_MANDATE_HOURS, READER_KIND, SUGGEST_RULES, WEB_TRANSPORT } from './constants.ts';
+import {
+  MAX_MANDATE_HOURS,
+  READER_KIND,
+  REQUEST_COPY_BYTES,
+  REQUEST_COPY_DAYS,
+  SUGGEST_RULES,
+  WEB_TRANSPORT,
+} from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
 import type { Actors, NixieParts } from './types.ts';
@@ -98,10 +106,21 @@ export function buildNixieFeatures(actors: Actors, parts: NixieParts, reach: Nix
     },
   });
 
-  const modelChoice = buildNixieModels(parts.model ?? null);
+  const requestCopies =
+    parts.requestCopyStorage === undefined
+      ? null
+      : createRequestCopies({
+          storage: parts.requestCopyStorage,
+          days: REQUEST_COPY_DAYS,
+          bytes: REQUEST_COPY_BYTES,
+          scrubText: vault.scrubText,
+        });
+
+  const modelChoice = buildNixieModels(parts.model ?? null, requestCopies);
 
   const assistant = buildNixieAssistant(actors, parts, {
     files,
+    vault,
     ruling,
     modelChoice,
     readDeviceName: signedIn.readDeviceName,
@@ -134,7 +153,8 @@ export function buildNixieFeatures(actors: Actors, parts: NixieParts, reach: Nix
   const logExport = createLogExport({
     ports: parts.logExport ?? null,
     canHoldSecret: vault.canHoldSecret,
-    toKeylessPayload,
+    toKeylessPayload: (event, payload) =>
+      toKeylessCopyPayload(event, toKeylessPayload(event, payload)),
     scrubText: vault.scrubText,
   });
 

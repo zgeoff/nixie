@@ -3,7 +3,8 @@ import { renderCompactionInstruction } from './render-compaction-instruction.ts'
 
 test("it frames the instruction in v1's compaction element, with the owner's name and a word target", () => {
   const rendered = renderCompactionInstruction({
-    summaryTokens: 2000,
+    body: null,
+    words: 1400,
     ownerName: 'robin',
     blockID: 'a1b2c3d4e5f6',
     at: 'Tue 13 Oct, 14:05, Sydney',

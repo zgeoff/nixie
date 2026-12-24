@@ -105,6 +105,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'reminders_list',
       'reminders_reschedule',
       'reminders_set',
+      'results_read',
       'rule_list',
       'rule_propose_mandate',
       'rules_grant_task',
@@ -150,6 +151,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'reminders_list',
       'reminders_reschedule',
       'reminders_set',
+      'results_read',
       'skills_edit',
       'skills_read',
       'skills_retire',
@@ -220,6 +222,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'reminders_list',
       'reminders_reschedule',
       'reminders_set',
+      'results_read',
       'rule_list',
       'rule_propose_mandate',
       'rules_grant_task',
@@ -263,6 +266,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'reminders_list',
       'reminders_reschedule',
       'reminders_set',
+      'results_read',
       'skills_edit',
       'skills_read',
       'skills_retire',
@@ -277,7 +281,7 @@ test("it offers the conversation's model and a task's model their tools by name,
   });
 });
 
-test('it lets a task be granted its tools in the table order, the code ones included, and leaves out the two its own thread adds', () => {
+test('it lets a task be granted its tools in the table order, the code ones included, and leaves out those its own thread adds', () => {
   const ctx = setupTest();
 
   expect(ctx.readTaskToolNames()).toStrictEqual([
@@ -408,6 +412,7 @@ test('it gives the conversation and a task their operations in order, the code o
       'rules.list-standing',
       'rules.propose-mandate',
       'rules.grant-task',
+      'agent.read-results',
       'files.look',
     ],
     tasks: [
@@ -448,6 +453,7 @@ test('it gives the conversation and a task their operations in order, the code o
       'threads.stop-wait',
       'kernel.withdraw',
       'kernel.activity',
+      'agent.read-results',
       'files.look',
     ],
   });
@@ -468,7 +474,7 @@ test('it keeps the code operations from the conversation and a task with no code
   });
 });
 
-test('it keeps from you only what a task, the host command and sign-in do, taking back a question, a rule that nixie suggests, the triggers a wait names, and the look at a picture, which only a model needs', () => {
+test('it keeps from you only what a task, the host command and sign-in do, taking back a question, reading back what tools returned, a rule that nixie suggests, the triggers a wait names, and the look at a picture, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -483,6 +489,7 @@ test('it keeps from you only what a task, the host command and sign-in do, takin
     'tasks.end',
     'kernel.withdraw',
     'rules.suggest',
+    'agent.read-results',
     'files.look',
     'devices.issue-operator-code',
     'devices.sign-out-all',

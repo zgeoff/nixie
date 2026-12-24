@@ -15,6 +15,9 @@ export interface GuardedFolders {
   readonly dataPath: string;
   readonly rootKeyPath: string | null;
 
+  // The folder of the copies of model requests, which no backup may hold, or null when it isn't set.
+  readonly requestCopiesDir: string | null;
+
   // More folders whose files go into those.
   readonly sources: readonly NamedFolder[];
 }
@@ -36,6 +39,25 @@ export function readFoldersIssue(guarded: GuardedFolders): FoldersIssue | null {
     return {
       reason: 'folders-overlap',
       detail: `NIXIE_FILES_DIR names ${filesDir} and NIXIE_BACKUP_DIR names ${backupDir}, and one is inside the other; give each a folder of its own`,
+    };
+  }
+
+  const copiesDir = guarded.requestCopiesDir;
+
+  const backedUp = [
+    { name: 'NIXIE_FILES_DIR', path: filesDir },
+    { name: 'NIXIE_BACKUP_DIR', path: backupDir },
+  ].find(
+    (folder) =>
+      copiesDir !== null &&
+      folder.path !== null &&
+      isInside(resolveRealPath(copiesDir), resolveRealPath(folder.path)),
+  );
+
+  if (backedUp !== undefined) {
+    return {
+      reason: 'request-copies-dir',
+      detail: `NIXIE_REQUEST_COPIES_DIR is in the folder that ${backedUp.name} names, so a backup would hold the copies; give it a folder outside that one`,
     };
   }
 

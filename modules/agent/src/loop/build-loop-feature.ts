@@ -9,18 +9,23 @@ import type {
   WriteTx,
 } from '@heynixie/kernel';
 import { AGENT_SERVICE } from '../constants.ts';
-import type { GuestUse, PricedRequest } from '../types.ts';
+import type { GuestUse } from '../types.ts';
 import { buildInterrupt } from './operations/build-interrupt.ts';
 import type { PassInterrupt } from './operations/build-interrupt.ts';
+import { buildReadResults } from './operations/build-read-results.ts';
 import { buildReadTranscript } from './operations/build-read-transcript.ts';
+import { buildReadTurns } from './operations/build-read-turns.ts';
+import { addRecordReferences } from './state/add-record-references.ts';
+import { buildAsksProjection } from './state/build-asks-projection.ts';
 import { buildRecordsProjection } from './state/build-records-projection.ts';
+import { createAsksTable } from './state/create-asks-table.ts';
 import { createLoopTables } from './state/create-loop-tables.ts';
 import { probeInterrupted } from './state/probe-interrupted.ts';
 import type { LoopTables } from './state/types.ts';
 import { writeFreshStart } from './state/write-fresh-start.ts';
 import type { LoopFeature, LoopScope } from './types.ts';
 
-type HearPriced = (wired: WiredTx, end: PricedRequest) => Promise<void>;
+type TellHook = (wired: WiredTx) => Promise<void>;
 
 export interface BuiltLoop {
   readonly feature: LoopFeature;
@@ -32,15 +37,18 @@ export interface BuiltLoop {
     work: (tx: ReadTx<LoopScope>) => Promise<T>,
   ) => Promise<T>;
 
-  // Tells the hook of a request's end. What the hook wrote is undone when it throws, and the text of
-  // its error comes back.
-  readonly hearPriced: WiredPort<[hear: HearPriced, end: PricedRequest], string | null>;
+  // Runs a hook of the distribution. What the hook wrote is undone when it throws, and the text of its
+  // error comes back.
+  readonly runHook: WiredPort<[tell: TellHook], string | null>;
 
   // The worker that runs when an event is written on one of the subjects, or null for none.
   readonly buildLookWorker: (
     subjectTypes: readonly string[],
     look: Worker<LoopScope>['work'],
   ) => Worker<LoopScope> | null;
+
+  // The worker that looks after the asks, at the start and after each forget.
+  readonly buildAskWorker: (work: Worker<LoopScope>['work']) => Worker<LoopScope>;
   readonly startFresh: WiredPort<[threadID: string], void>;
   readonly probeInterrupted: WiredReadPort<[threadID: string], boolean>;
 }
@@ -53,22 +61,26 @@ export function buildLoopFeature(
   active: ReadonlyMap<string, AbortController>,
   passInterrupt: PassInterrupt,
   guest: GuestUse | null,
+  scrubText: (text: string) => string,
 ): BuiltLoop {
   const kit = defineLoopKit(guest);
 
   return {
     feature: kit.feature({
+      about: 'read back what your own tools returned earlier on this thread.',
       operations: {
         'agent.interrupt': buildInterrupt(kit, active, passInterrupt),
         'agent.transcript': buildReadTranscript(kit),
+        'agent.turns': buildReadTurns(kit),
+        'agent.read-results': buildReadResults(kit, scrubText),
       },
-      projections: [buildRecordsProjection(kit)],
+      projections: [buildRecordsProjection(kit), buildAsksProjection(kit)],
     }),
     runPort: <T>(wired: WiredTx, work: (tx: WriteTx<LoopScope>) => Promise<T>) =>
       kit.port((tx) => work(tx))(wired),
     readPort: <T>(wired: WiredRead, work: (tx: ReadTx<LoopScope>) => Promise<T>) =>
       kit.readPort((tx) => work(tx))(wired),
-    hearPriced: kit.port(runPricedHook),
+    runHook: kit.port(runHook),
     buildLookWorker: (subjectTypes, look) =>
       subjectTypes.length === 0
         ? null
@@ -81,6 +93,16 @@ export function buildLoopFeature(
             wakesOn: { subjectTypes },
             work: look,
           }),
+    buildAskWorker: (work) =>
+      kit.worker({
+        name: 'end-asks',
+        everyMs: LOOK_EVERY_MS,
+
+        // A forget runs in a pause too, and an ask that went out before it is still out.
+        runsWhileHeld: true,
+        wakesOn: { forgets: true },
+        work,
+      }),
     startFresh: kit.port(writeFreshStart),
     probeInterrupted: kit.readPort(probeInterrupted),
   };
@@ -89,15 +111,22 @@ export function buildLoopFeature(
 function defineLoopKit(guest: GuestUse | null) {
   return defineFeature<LoopTables>()({
     name: AGENT_SERVICE,
-    subjects: { thread: { shortIDPrefix: 'agt' } },
-    migrations: [{ name: 'create-records', up: createLoopTables }],
+    subjects: {
+      thread: { shortIDPrefix: 'agt' },
+      ask: { shortIDPrefix: 'ask', neverForgotten: true },
+    },
+    migrations: [
+      { name: 'create-records', up: createLoopTables },
+      { name: 'add-record-references', up: addRecordReferences },
+      { name: 'create-asks', up: createAsksTable },
+    ],
     uses: guest === null ? {} : { guest },
   });
 }
 
-async function runPricedHook(tx: WriteTx<LoopScope>, hear: HearPriced, end: PricedRequest) {
+async function runHook(tx: WriteTx<LoopScope>, tell: TellHook) {
   try {
-    await hear(tx.wired, end);
+    await tell(tx.wired);
 
     return null;
   } catch (error) {

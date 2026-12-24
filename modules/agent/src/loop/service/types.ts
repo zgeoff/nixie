@@ -35,7 +35,17 @@ import type {
 } from '../../types.ts';
 import type { ModelWords } from '../../words/types.ts';
 import type { Outage } from '../turn/types.ts';
-import type { LoopFeature, LoopModel, ModelRetry, ModelWait, WriteUpdate } from '../types.ts';
+import type {
+  HookTransactions,
+  LoopFeature,
+  LoopModel,
+  ModelRetry,
+  ModelWait,
+  OpenedTranscript,
+  SentCopy,
+  WriteUpdate,
+} from '../types.ts';
+import type { AgentReads } from './create-agent-reads.ts';
 
 // The thread that reads a message.
 export interface MessageReader {
@@ -127,6 +137,11 @@ export interface ModelReader {
   readonly inTurn?: ModelChoice;
 }
 
+interface SecretScan {
+  // Whether to look for text shaped like a secret too, beside each one nixie knows.
+  readonly shapes: boolean;
+}
+
 export interface AgentOptions<Profile> {
   // null runs no model, and each turn waits for one.
   readonly harness: Harness<Profile> | null;
@@ -150,6 +165,31 @@ export interface AgentOptions<Profile> {
 
   // The thread whose failing turns the health check tells of, which is the conversation.
   readonly watchedThreadID: string;
+
+  // Hears of each transcript that a thread opens, and of one that was erased, in the transaction that
+  // does it. When it throws, its own writes are undone and the record is kept.
+  readonly onTranscriptOpened?: (wired: WiredTx, opened: OpenedTranscript) => Promise<void>;
+
+  // Gets each request of a thread before its bytes leave, and never an ask. The request leaves even
+  // when it throws.
+  readonly onRequestSent?: (sent: SentCopy, transactions: HookTransactions) => Promise<void>;
+
+  // What the features' asks run on. Left out, each ask answers that it has no model.
+  readonly asks?: {
+    // null when the role has no model, or its model waits for the user.
+    readonly readModel: (
+      wired: WiredRead,
+      feature: string,
+      role: string,
+    ) => Promise<ChosenModel<Profile> | null>;
+
+    // How many run at once. 4 when left out.
+    readonly atOnce?: number;
+  };
+
+  // Both from the secrets service. scrubText cuts out every secret nixie knows, and scanText finds one.
+  readonly scrubText: (text: string) => string;
+  readonly scanText: (text: string, options: SecretScan) => { readonly rule: string } | null;
 
   // A request fails once its model has sent nothing for this long. 15 minutes when left out.
   readonly silentAfterMs?: number;
@@ -190,7 +230,7 @@ export interface AgentOptions<Profile> {
   readonly outage: Outage | null;
 }
 
-export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature> {
+export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature>, AgentReads {
   readonly owner: LoopFeature;
 
   // Not ready once a turn of the conversation gives up, or at the first credential a provider refuses,
@@ -242,6 +282,10 @@ export interface ModelRequestEnd extends Omit<RequestEnded, 'scopeID'> {
   readonly run: SubjectRef | null;
 }
 
+export interface SummaryTarget {
+  readonly words: number;
+}
+
 // How a model runs a feature's threads. Each hook runs in the transaction that keeps what it tells
 // of, as the feature, so a crash keeps both or neither.
 export interface ModelThreadsOptions<S extends Scope> extends Pick<
@@ -251,6 +295,14 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
   // The system prompt, read as each turn begins. A transcript keeps the one it opened with, and a changed
   // one opens the next transcript.
   readonly renderSystem: (tx: ReadTx<S>, threadID: string) => Promise<string>;
+
+  // The words that ask for a summary of about so many words. Left out, the agent's own. Quote nothing
+  // that the user can forget, because a copy of the request names only what the transcript quotes.
+  readonly renderCompaction?: (
+    tx: ReadTx<S>,
+    threadID: string,
+    summary: SummaryTarget,
+  ) => Promise<string>;
 
   // Wakes a thread that sat idle, whose turn may then end with nothing said.
   readonly idleWake?: IdleWake;

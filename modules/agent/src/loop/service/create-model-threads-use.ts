@@ -1,5 +1,5 @@
 import { useKey } from '@heynixie/kernel';
-import type { Scope, ServiceUse, UseBinding, WiredTx } from '@heynixie/kernel';
+import type { Scope, ServiceUse, SubjectRef, UseBinding, WiredTx } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import type { Leave, OwnThreads } from '@heynixie/threads';
 import { AGENT_SERVICE } from '../../constants.ts';
@@ -27,9 +27,16 @@ export function createModelThreadsUse<S extends Scope>(
       }),
   });
 
-  const removeGuestsOfEnded = async (wired: WiredTx, threadID: string, after: Leave) => {
+  const closeEnded = async (
+    wired: WiredTx,
+    threadID: string,
+    run: SubjectRef | null,
+    after: Leave,
+  ) => {
     if (after.leave === 'ended') {
-      await attachment.getPorts().removeGuests(wired, threadID);
+      const feature = attachment.getBinding().feature;
+
+      await attachment.getPorts().closeEnded(wired, { feature, threadID, run });
     }
   };
 
@@ -37,14 +44,18 @@ export function createModelThreadsUse<S extends Scope>(
     open: running.open,
     begin: running.begin,
     finish: async (wired, threadID, after) => {
-      await running.finish(wired, threadID, after);
+      const run = await running.finish(wired, threadID, after);
 
-      await removeGuestsOfEnded(wired, threadID, after);
+      await closeEnded(wired, threadID, run, after);
+
+      return run;
     },
     stop: async (wired, threadID, after) => {
-      await running.stop(wired, threadID, after);
+      const run = await running.stop(wired, threadID, after);
 
-      await removeGuestsOfEnded(wired, threadID, after);
+      await closeEnded(wired, threadID, run, after);
+
+      return run;
     },
     interrupt: running.interrupt,
     lookAgain: running.lookAgain,
@@ -53,7 +64,8 @@ export function createModelThreadsUse<S extends Scope>(
     readAllowed: running.readAllowed,
     readRecord: running.readRecord,
     forgetMessage: running.forgetMessage,
-    eraseTranscript: (wired, threadID) => attachment.getPorts().eraseTranscript(wired, threadID),
+    eraseTranscript: (wired, threadID) =>
+      attachment.getPorts().eraseTranscript(wired, attachment.getBinding().feature, threadID),
     startFresh: (wired, threadID) => attachment.getPorts().startFresh(wired, threadID),
     probeInterrupted: (wired, threadID) => attachment.getPorts().probeInterrupted(wired, threadID),
     service: AGENT_SERVICE,

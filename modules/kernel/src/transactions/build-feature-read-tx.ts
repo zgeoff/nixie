@@ -208,11 +208,11 @@ function toPayloadOpened(eventID: string, read: PayloadRead): PayloadOpened {
   };
 }
 
-// An event that copies a subject carries its words, so reading or writing the event counts the
-// subject too, and a result can name it as a source.
+// An event that copies or quotes a subject repeats its words, so reading or writing the event counts
+// the subject too, and a result can name it as a source.
 export function collectCopied(references: readonly Reference[]): SubjectRef[] {
   return references
-    .filter((reference) => reference.role === 'copies')
+    .filter((reference) => reference.role === 'copies' || reference.role === 'quotes')
     .map((reference) => ({ type: reference.target.type, id: reference.target.id }));
 }
 

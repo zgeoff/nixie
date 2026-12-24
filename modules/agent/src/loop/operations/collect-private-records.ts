@@ -11,8 +11,11 @@ export function collectPrivateRecords(records: readonly LoopRecord[]): ReadonlyS
     return new Set();
   }
 
+  // A provider may count its tool uses from 1 again in a later turn.
   const toolUses = new Set(
-    ends.flatMap((end) => (end.kind === 'tool-use-ended' ? [end.toolUseID] : [])),
+    ends.flatMap((end) =>
+      end.kind === 'tool-use-ended' ? [`${end.turnID}/${end.toolUseID}`] : [],
+    ),
   );
 
   const turnStarts = new Map<string, number>();
@@ -44,7 +47,7 @@ export function collectPrivateRecords(records: readonly LoopRecord[]): ReadonlyS
         return (
           isLaterInTurn ||
           ((record.kind === 'tool-use-input' || record.kind === 'tool-use-ended') &&
-            toolUses.has(record.toolUseID))
+            toolUses.has(`${record.turnID}/${record.toolUseID}`))
         );
       })
       .map((record) => record.eventID),

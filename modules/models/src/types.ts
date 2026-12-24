@@ -3,6 +3,7 @@ import type { FeatureNetwork } from '@heynixie/kernel';
 import type { DefaultSignIn, SecretHandle, Sites } from '@heynixie/secrets';
 import type { SettingsTables } from '@heynixie/settings';
 import type { z } from 'zod';
+import type { CopyRow } from './copies/types.ts';
 import type { modelsValuesSchema } from './settings/models-values-schema.ts';
 
 type ModelRole = 'conversation' | 'task' | 'small';
@@ -222,10 +223,11 @@ export interface SignInRow {
 export type ModelsTables = SettingsTables<'models', 'settings'> & {
   readonly models_providers: ProviderRow;
   readonly models_sign_ins: SignInRow;
+  readonly models_copies: CopyRow;
 };
 
 export interface ModelsScope {
   readonly name: 'models';
   readonly tables: ModelsTables;
-  readonly subjects: 'models.settings' | 'models.provider' | 'models.sign-in';
+  readonly subjects: 'models.settings' | 'models.provider' | 'models.sign-in' | 'models.copy';
 }

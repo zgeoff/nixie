@@ -15,25 +15,39 @@ test.each([
     title: 'everything but its own end to a one-off that was given everything',
     actions: null,
     isOngoing: false,
-    picked: ['web.get', 'notebook.read', 'time.now', 'tasks.send', 'kernel.withdraw'],
+    picked: [
+      'web.get',
+      'notebook.read',
+      'time.now',
+      'tasks.send',
+      'kernel.withdraw',
+      'agent.read-results',
+    ],
   },
   {
     title: "a one-off's choice with time's and tasks' own",
     actions: ['web.get'],
     isOngoing: false,
-    picked: ['web.get', 'time.now', 'tasks.send', 'kernel.withdraw'],
+    picked: ['web.get', 'time.now', 'tasks.send', 'kernel.withdraw', 'agent.read-results'],
   },
   {
     title: 'its own end to an ongoing task',
     actions: ['notebook'],
     isOngoing: true,
-    picked: ['notebook.read', 'time.now', 'tasks.send', 'tasks.end', 'kernel.withdraw'],
+    picked: [
+      'notebook.read',
+      'time.now',
+      'tasks.send',
+      'tasks.end',
+      'kernel.withdraw',
+      'agent.read-results',
+    ],
   },
   {
     title: "only time's and tasks' own to one that was given nothing",
     actions: [],
     isOngoing: false,
-    picked: ['time.now', 'tasks.send', 'kernel.withdraw'],
+    picked: ['time.now', 'tasks.send', 'kernel.withdraw', 'agent.read-results'],
   },
 ])('it gives $title', (row) => {
   const picked = pickRunOperations({ actions: row.actions, isOngoing: row.isOngoing }, [
@@ -43,6 +57,7 @@ test.each([
     'tasks.send',
     'tasks.end',
     'kernel.withdraw',
+    'agent.read-results',
   ]);
 
   expect(picked).toStrictEqual([...row.picked]);

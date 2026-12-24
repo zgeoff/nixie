@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
 import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
@@ -57,6 +58,7 @@ async function setupTest(
   };
 
   const shed = serveScriptedModelAPI(shedAnswers);
+  const copies = createOutsideStorage();
 
   onTestFinished(() => shed.stop());
 
@@ -64,6 +66,7 @@ async function setupTest(
     runtime,
     baseURL: api.baseURL,
     shedURL: `${shed.baseURL}/shed`,
+    requestCopyStorage: copies.storage,
   });
 
   const encoder = new TextEncoder();
@@ -71,6 +74,16 @@ async function setupTest(
   return {
     ...host,
     requests: api.requests,
+
+    // The sealed copies of the requests, by request ID.
+    copies: copies.held,
+
+    // The body of a request's copy, as the page downloads it.
+    downloadCopy: async (requestID: string) => {
+      const read = await host.downloads['request-copies']?.readOpened(requestID);
+
+      return read?.kind === 'read' ? new TextDecoder().decode(read.bytes) : null;
+    },
     shedRequests: shed.requests,
     shedOrigin: new URL(shed.baseURL).origin,
     made,
@@ -569,4 +582,53 @@ test('it answers the message that waited once you connect the first model and ch
   });
 
   expect(texts).toStrictEqual(['When should I sow the peas?', 'Sow the peas in March.']);
+});
+
+test('it keeps a copy of what it sent to the model until the message it quotes is forgotten', async () => {
+  const ctx = await setupTest(['Sow the peas in March.']);
+
+  await ctx.you.act('models.keep-copies', { forHours: 'always' });
+
+  const messageID = await ctx.post('When should I sow the peas?');
+
+  await ctx.waitForTexts(2);
+
+  const listed = await ctx.you.act('models.read-copies', { threadID: CONVERSATION_THREAD_ID });
+
+  invariant(listed.kind === 'done', 'the copies were refused');
+
+  const body = await ctx.downloadCopy(listed.value[0]?.requestID ?? '');
+
+  await ctx.you.act('conversation.forget', { messageID });
+
+  await waitFor(() => {
+    expect(ctx.copies.size).toBe(0);
+  });
+
+  expect({ count: listed.value.length, body }).toStrictEqual({
+    count: 1,
+    body: ctx.requests[0]?.body ?? '',
+  });
+});
+
+test('it removes the copy that quotes a reply once the reply is forgotten', async () => {
+  const ctx = await setupTest(['Sow the peas in March.', 'Plant the onions in April.']);
+
+  await ctx.post('When should I sow the peas?');
+  await ctx.waitForTexts(2);
+  await ctx.you.act('models.keep-copies', { forHours: 'always' });
+  await ctx.post('And the onions?');
+  await ctx.waitForTexts(4);
+
+  const kept = ctx.copies.size;
+
+  const read = await ctx.you.act('conversation.read', {});
+
+  invariant(read.kind === 'done', 'the read was refused');
+
+  await ctx.you.act('conversation.forget', { messageID: read.value[1]?.messageID ?? '' });
+
+  await waitFor(() => {
+    expect({ kept, left: ctx.copies.size }).toStrictEqual({ kept: 1, left: 0 });
+  });
 });

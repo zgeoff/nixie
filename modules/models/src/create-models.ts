@@ -5,9 +5,16 @@ import { pickAskedChoice } from './choices/pick-asked-choice.ts';
 import { readChoices } from './choices/read-choices.ts';
 import { readChosenModel } from './choices/read-chosen-model.ts';
 import { SIGN_IN_KINDS } from './constants.ts';
+import { buildCopiesWorker } from './copies/build-copies-worker.ts';
+import { COPIES_PROJECTION } from './copies/copies-projection.ts';
+import { createCopyPorts } from './copies/create-copy-ports.ts';
+import type { RequestCopies } from './copies/create-request-copies.ts';
 import { buildChoose } from './operations/build-choose.ts';
 import { buildConnect } from './operations/build-connect.ts';
 import { buildDisconnect } from './operations/build-disconnect.ts';
+import { buildKeepCopies } from './operations/build-keep-copies.ts';
+import { buildReadCopies } from './operations/build-read-copies.ts';
+import { buildReadCopy } from './operations/build-read-copy.ts';
 import { buildReadModels } from './operations/build-read-models.ts';
 import { buildReadSignIn } from './operations/build-read-sign-in.ts';
 import { buildCredentials } from './providers/build-credentials.ts';
@@ -27,6 +34,9 @@ export interface ModelsOptions<Profile> {
 
   // What the deployment sets up. Left out, everything waits until the user chooses a model.
   readonly first?: FirstModel;
+
+  // Left out, nixie keeps no copy of any request.
+  readonly copies?: RequestCopies;
 }
 
 // How a request ended, as the agent tells it.
@@ -49,6 +59,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
   const deps = { providers, credentials, first: options.first ?? null };
   const keyTaker = createKeyTaker(deps);
   const signInRunner = createSignInRunner(deps);
+  const copies = options.copies ?? null;
 
   const kit = defineFeature<ModelsTables>()({
     name: 'models',
@@ -56,6 +67,9 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       settings: { shortIDPrefix: 'mdl' },
       provider: { shortIDPrefix: 'prv', neverForgotten: true },
       'sign-in': { shortIDPrefix: 'msi', neverForgotten: true },
+
+      // A copy goes with what it quotes, and never takes that with it.
+      copy: { shortIDPrefix: 'cpy', neverForgotten: true },
     },
     migrations: MODELS_MIGRATIONS,
     uses: credentials,
@@ -90,15 +104,20 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       'models.connect': kit.operation(buildConnect(deps)),
       'models.disconnect': kit.operation(buildDisconnect(deps)),
       'models.choose': kit.operation(buildChoose(deps)),
+      'models.keep-copies': kit.operation(buildKeepCopies(copies)),
+      'models.read-copies': kit.operation(buildReadCopies()),
+      'models.read-copy': kit.operation(buildReadCopy()),
     },
     projections: [
       kit.projection(modelsSettings.projection),
       kit.projection(PROVIDERS_PROJECTION),
       kit.projection(SIGN_INS_PROJECTION),
+      kit.projection(COPIES_PROJECTION),
     ],
     workers: [
       ...(keyTaker.hasSources ? [takeKey] : []),
       ...(signInRunner.hasCodes ? [runSignIns] : []),
+      ...(copies === null ? [] : [buildCopiesWorker(kit, copies)]),
     ],
   });
 
@@ -173,6 +192,9 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     noteRequestEnded,
     readWaiting,
     check,
+
+    // null when nixie keeps no copies.
+    copies: copies === null ? null : createCopyPorts(kit, copies),
   };
 }
 

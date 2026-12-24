@@ -122,7 +122,7 @@ export type ReadRecordOperation = Operation<
 const DESCRIPTION = [
   "Returns one page of what was said on a thread: {{ owner.name }}'s messages and your replies, and the messages of other threads and features when you ask for them, each with its time.",
   'Use it to find what was said earlier, such as a date {{ owner.name }} gave or a reply you sent.',
-  "What your tools returned isn't here; to find it, use kernel_activity, by words with query or by date.",
+  "What your tools returned isn't here; to read it again, use results_read. To find what nixie did, use kernel_activity, by words with query or by date.",
   'It reads your own thread; to read another, pass its ID as thread.',
   'A plain page runs oldest first. A search by query returns the newest match first, and one by about the best match first.',
   'Pass next back as after to read the next page.',

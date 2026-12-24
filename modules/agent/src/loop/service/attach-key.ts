@@ -1,5 +1,13 @@
-import type { ForgetResult, Scope, UseBinding, WiredRead, WiredTx } from '@heynixie/kernel';
+import type {
+  ForgetResult,
+  Scope,
+  SubjectRef,
+  UseBinding,
+  WiredRead,
+  WiredTx,
+} from '@heynixie/kernel';
 import type { Step, StepEnd } from '@heynixie/threads';
+import type { Answered, Ask } from '../asks/types.ts';
 import type { ModelThreadsOptions } from './types.ts';
 
 // Joins a use to the running service. Only this package holds the symbol.
@@ -14,15 +22,27 @@ export interface RunningThreads<S extends Scope> {
   readonly lookAgain: (wired: WiredTx, threadID: string) => Promise<boolean>;
 }
 
+interface EndedThread {
+  readonly feature: string;
+  readonly threadID: string;
+  readonly run: SubjectRef | null;
+}
+
 export interface AgentPorts {
   readonly runTurns: <S extends Scope>(
     step: Step<S>,
     running: RunningThreads<S>,
   ) => Promise<StepEnd | void>;
-  readonly eraseTranscript: (wired: WiredTx, threadID: string) => Promise<ForgetResult>;
+  readonly eraseTranscript: (
+    wired: WiredTx,
+    feature: string,
+    threadID: string,
+  ) => Promise<ForgetResult>;
+  readonly runAsk: (feature: string, ask: Ask) => Promise<Answered>;
 
-  // For a thread that ended, whose requests need no sandbox again.
-  readonly removeGuests: (wired: WiredTx, threadID: string) => Promise<void>;
+  // For a thread that ended: closes the request that was out, whose end no step will write, and gives
+  // up its sandboxes. run is the run that ended with it.
+  readonly closeEnded: (wired: WiredTx, ended: EndedThread) => Promise<void>;
   readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
   readonly probeInterrupted: (wired: WiredRead, threadID: string) => Promise<boolean>;
 }

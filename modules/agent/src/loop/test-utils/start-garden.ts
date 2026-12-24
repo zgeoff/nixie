@@ -1,4 +1,4 @@
-import type { ReadTx, WiredTx } from '@heynixie/kernel';
+import type { JsonObject, ReadTx, WiredTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
@@ -6,18 +6,22 @@ import { z } from 'zod';
 import { AGENT_THREAD_TYPE } from '../../constants.ts';
 import type { PricedRequest } from '../../types.ts';
 import { createModelWords } from '../../words/create-model-words.ts';
+import type { Answered, Ask } from '../asks/types.ts';
+import type { CallQuery } from '../reads/types.ts';
 import { agent } from '../service/agent.ts';
 import type { ChosenModel, ModelRequestEnd, ModelTurnEnd } from '../service/types.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import type { LoopRecord } from '../state/types.ts';
-import type { LoopScope, LoopUpdate } from '../types.ts';
+import type { LoopScope, LoopUpdate, SentCopy } from '../types.ts';
 import { buildFakeFiles } from './build-fake-files.ts';
+import { buildGardenAsks } from './build-garden-asks.ts';
 import { buildGardenSurface } from './build-garden-surface.ts';
 import { buildGarden } from './build-garden.ts';
 import { buildScriptedProvider } from './build-scripted-provider.ts';
 import type { ScriptedReply } from './build-scripted-provider.ts';
 import { buildScriptedSurface } from './build-scripted-surface.ts';
-import { buildGuestHarness } from './create-fake-guests.ts';
+import { pickConnectedSeq } from './pick-connected-seq.ts';
+import { pickGardenHarness } from './pick-garden-harness.ts';
 import type {
   GardenHooks,
   GardenModel,
@@ -25,6 +29,8 @@ import type {
   GardenRecord,
   GardenStart,
 } from './types.ts';
+
+type SendThrough = ChosenModel<unknown>['send'];
 
 // A feature whose threads a scripted model runs through the agent service, on a host that can crash.
 // The bed is a thread that is there for good, and plant starts one with a run.
@@ -39,6 +45,17 @@ export async function startGarden(options: GardenOptions = {}) {
   const turnEnds: ModelTurnEnd[] = [];
   const requestEnds: ModelRequestEnd[] = [];
   const priced: PricedRequest[] = [];
+  const sentBodies: string[] = [];
+  const secret = options.secret;
+  const onRequestSent = options.onRequestSent;
+
+  const sendBytes: SendThrough = async (_network, _url, init) => {
+    const body = await new Response(init.body ?? null).text();
+
+    sentBodies.push(body);
+
+    return new Response('{}');
+  };
 
   // The user's zone, which a test changes as the user would.
   const zone = { name: 'UTC' };
@@ -85,10 +102,9 @@ export async function startGarden(options: GardenOptions = {}) {
 
     const provider = options.provider ?? scripted.provider;
     const guests = options.guests;
-    const harness = guests === undefined ? () => provider : buildGuestHarness(provider);
 
     const running = agent.create<unknown>({
-      harness: options.runsNoModel === true ? null : harness,
+      harness: pickGardenHarness(options, provider),
       ...(guests === undefined ? {} : { guest: guests.guest }),
       readModel: async (_wired, asked) => {
         await hooks.choosing?.();
@@ -123,14 +139,32 @@ export async function startGarden(options: GardenOptions = {}) {
           model: choice.model,
           contextWindow: model.contextWindow,
           canLoadTools: model.canLoadTools,
-          ...pickConnectedSeq(model, choice.provider),
+          ...pickConnectedSeq(model.connectedSeqs, choice.provider),
           isPriced: true,
           ...(options.pictures === undefined ? {} : { pictures: options.pictures }),
           reaches: [{ origin: toOrigin(choice.provider) }],
-          send: () => Promise.reject(new Error('the scripted model sends nothing')),
+          send: sendBytes,
         };
       },
       watchedThreadID: 'bed',
+      asks: buildGardenAsks({ model, send: sendBytes, atOnce: options.asksAtOnce }),
+      scrubText: (text) => (secret === undefined ? text : text.replaceAll(secret, '[secret]')),
+      scanText: (text) =>
+        secret !== undefined && text.includes(secret) ? { rule: 'known-secret' } : null,
+      onTranscriptOpened: (_wired, opened) => {
+        options.onTranscriptOpened?.(opened);
+
+        return Promise.resolve();
+      },
+      ...(onRequestSent === undefined
+        ? {}
+        : {
+            onRequestSent: (sent: SentCopy) => {
+              onRequestSent(sent);
+
+              return Promise.resolve();
+            },
+          }),
       modelWakesOn: ['garden.gate'],
       onRequestPriced: (_wired, end) => {
         priced.push(end);
@@ -315,6 +349,42 @@ export async function startGarden(options: GardenOptions = {}) {
     uses: surface.uses,
     turnEnds,
     requestEnds,
+
+    // The body of each request that sent its bytes.
+    sentBodies,
+
+    // Asks the garden's small question.
+    ask: (question: Partial<Ask> = {}): Promise<Answered> =>
+      parts.questions.ask({
+        role: 'small',
+        system: 'You name what is in a bed.',
+        prompt: 'What is in the bed?',
+        maxTokens: 200,
+        signal: new AbortController().signal,
+        ...question,
+      }),
+
+    // The reads that a distribution hands to other features.
+    readCalls: (query: CallQuery) =>
+      testHost.read(parts.feature, (tx) => parts.running.readCalls(tx.wired, query)),
+    readThreadModel: (threadID: string) =>
+      testHost.read(parts.feature, (tx) => parts.running.readThreadModel(tx.wired, threadID)),
+    readTranscriptRef: (threadID: string | null) =>
+      testHost.read(parts.feature, (tx) =>
+        parts.running.readTranscript(tx.wired, {
+          cause: threadID === null ? [] : [{ type: 'threads.thread', id: threadID }],
+        }),
+      ),
+    readTurns: (sinceMs = 0) =>
+      testHost.capability().actByName('agent.turns', { threadID: 'bed', sinceMs }),
+
+    // Reads results as the assistant does on a thread.
+    readResults: (input: JsonObject, threadID: string | null = 'bed') =>
+      testHost
+        .capability(undefined, {
+          cause: threadID === null ? [] : [{ type: 'threads.thread', id: threadID }],
+        })
+        .actByName('agent.read-results', input),
 
     // Each request's end, as whoever prices it hears of it.
     priced,
@@ -504,15 +574,6 @@ export async function startGarden(options: GardenOptions = {}) {
       return entries.flatMap((entry) => entry.text ?? []);
     },
   };
-}
-
-function pickConnectedSeq(
-  model: GardenModel,
-  provider: string,
-): Pick<ChosenModel<null>, 'connectedSeq'> {
-  const connectedSeq = model.connectedSeqs.get(provider);
-
-  return connectedSeq === undefined ? {} : { connectedSeq };
 }
 
 function toOrigin(provider: string): string {

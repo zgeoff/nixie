@@ -6,7 +6,7 @@ import type {
   WireListing,
   WirePreview,
 } from '@heynixie/contract';
-import type { ActionID, Actor, Clock, JsonValue, Log } from '@heynixie/kernel';
+import type { ActionID, Actor, Clock, JsonObject, JsonValue, Log } from '@heynixie/kernel';
 import type { LiveHub, hubKey } from './live/hub-key.ts';
 
 interface SubjectRef {
@@ -303,6 +303,15 @@ interface UploadRefusal {
   readonly kind: 'no-upload' | 'not-what-it-said' | 'unreadable' | 'too-big' | 'too-long';
 }
 
+// One feature's downloads, whose bytes go round the operation that decides on them.
+export interface DownloadPort {
+  readonly operation: string;
+  readonly toInput: (id: string) => JsonObject;
+
+  // The bytes of one whose operation answered done.
+  readonly readOpened: FilesPort['readOpened'];
+}
+
 // The bytes of files, which go round the two operations that decide on them.
 export interface FilesPort {
   // The name comes with the bytes, so no action holds it.
@@ -484,6 +493,9 @@ export interface HTTPTransportOptions {
 
   // The address that a browser opens nixie at, or null to go by each request's own host.
   readonly origin: string | null;
+
+  // What features let a page download beside files, each at /rpc/files/<name>/<id>.
+  readonly downloads?: Readonly<Record<string, DownloadPort>>;
 
   // Gets a line for each failure that no response explains, such as a failed session check.
   readonly log: Log;

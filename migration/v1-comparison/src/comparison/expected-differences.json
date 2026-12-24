@@ -155,6 +155,29 @@
       ]
     },
     {
+      "what": "v2 offers results_read, which reads back what the thread's own tools returned, as v1's log_read did",
+      "why": {
+        "kind": "decision",
+        "decision": "The assistant can page and search the earlier tool results of its own thread, and the agent owns that read"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool results_read",
+          "digest": "3876a2b5daea",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool results_read",
+          "digest": "3876a2b5daea",
+          "steps": [6]
+        }
+      ]
+    },
+    {
       "what": "v2 offers kernel_status, which tells what is held and what keeps failing",
       "why": {
         "kind": "decision",
@@ -1283,7 +1306,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool log_read",
-          "digest": "c09010741694",
+          "digest": "00c9755e2caa",
           "steps": [6]
         }
       ]
@@ -1475,7 +1498,7 @@
       ]
     },
     {
-      "what": "v1 and v2 describe log_read differently: v2's reads what was said on a thread, and leaves what a tool returned to kernel_activity",
+      "what": "v1 and v2 describe log_read differently: v2's reads what was said on a thread, and leaves what a tool returned to results_read",
       "why": {
         "kind": "decision",
         "decision": "threads.read reads each thread's messages under the tool name log_read"
@@ -1492,7 +1515,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool log_read",
-          "digest": "c09010741694",
+          "digest": "00c9755e2caa",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]

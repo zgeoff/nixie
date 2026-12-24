@@ -1,20 +1,22 @@
 import { frameSystemMessage } from '../render/frame-system-message.ts';
 
 export interface CompactionInstruction {
-  readonly summaryTokens: number;
+  // The feature's own words for the instruction, or null for the loop's.
+  readonly body: string | null;
+  readonly words: number;
   readonly ownerName: string;
   readonly blockID: string;
   readonly at: string;
 }
 
 // The instruction a compaction request ends with, from v1's compaction prompt, in v1's compaction
-// element. A summary of about 0.7 words to a token stays under its token target.
+// element.
 export function renderCompactionInstruction(instruction: CompactionInstruction): string {
-  const words = Math.max(50, Math.round((instruction.summaryTokens * 0.7) / 50) * 50);
+  const words = instruction.words;
   const owner = instruction.ownerName;
   const ownerAtSentenceStart = owner.charAt(0).toUpperCase() + owner.slice(1);
 
-  const body = `nixie is closing this session now. The next session opens with your instructions, the context nixie gives you and the summary you write now. Your newest exchanges may follow the summary word for word. The event log keeps everything.
+  const ownBody = `nixie is closing this session now. The next session opens with your instructions, the context nixie gives you and the summary you write now. Your newest exchanges may follow the summary word for word. The event log keeps everything.
 
 Write the summary to yourself, in your own words, in about ${words} words. Carry forward:
 1. The open threads: what ${owner} asked for that is not done, what you promised, what you wait on, and what is coming up for ${owner}.
@@ -39,6 +41,6 @@ Answer with the summary alone.`;
     type: 'compaction',
     blockID: instruction.blockID,
     at: instruction.at,
-    body,
+    body: instruction.body ?? ownBody,
   });
 }

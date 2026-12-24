@@ -173,6 +173,7 @@ async function writeNixieEnv(options: SpawnNixieOptions, webDir: string) {
     PATH: process.env['PATH'] ?? '',
     NIXIE_DATA_PATH: join(folder, 'nixie.db'),
     NIXIE_ROOT_KEY_PATH: rootKeyPath,
+    NIXIE_REQUEST_COPIES_DIR: join(folder, 'request-copies'),
     NIXIE_WEB_DIR: webDir,
     NIXIE_MODEL_API: 'anthropic-messages',
 

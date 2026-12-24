@@ -4,8 +4,11 @@ import invariant from 'tiny-invariant';
 import { AGENT_SERVICE } from '../../constants.ts';
 import type { ModelChoice, ThreadMessage } from '../../types.ts';
 import { bindShortIDs } from '../../words/bind-short-ids.ts';
+import { ASK_WORK } from '../asks/constants.ts';
+import { createAsker } from '../asks/create-asker.ts';
 import { buildLoopFeature } from '../build-loop-feature.ts';
 import { DEFAULT_LOOP_SETTINGS } from '../constants.ts';
+import { readNewestOpening } from '../state/read-newest-opening.ts';
 import { readRecordsSinceAnswer } from '../state/read-records-since-answer.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import { removeGuests } from '../state/remove-guests.ts';
@@ -18,11 +21,14 @@ import { pickTurnsReport } from '../turn/pick-turns-report.ts';
 import { runThreadWork } from '../turn/run-thread-work.ts';
 import type { KnownTurn, LoopRuntime, ProcessStart, WorkContext } from '../turn/types.ts';
 import { writeInterrupt } from '../turn/write-interrupt.ts';
-import type { LoopModel, ModelWait } from '../types.ts';
+import { writeStoppedRequest } from '../turn/write-stopped-request.ts';
+import type { LoopModel, LoopRequest, ModelWait } from '../types.ts';
 import { attachKey, isAttachable } from './attach-key.ts';
 import type { AgentPorts, RunningThreads } from './attach-key.ts';
 import { buildStepThread } from './build-step-thread.ts';
+import { createAgentReads } from './create-agent-reads.ts';
 import { createGuestHolder } from './create-guest-holder.ts';
+import { createHooks } from './create-hooks.ts';
 import { createWaitingThreads } from './create-waiting-threads.ts';
 import { openChosenProvider } from './open-chosen-provider.ts';
 import { runUntilHeard } from './run-until-heard.ts';
@@ -37,7 +43,7 @@ const NO_MODEL_WAIT: ModelWait = {
 // What the rules know a model's request by.
 const MODEL_WORK = 'models.step';
 
-// The agent as a service: it owns the transcript and agent.thread, and its one worker only wakes turns that wait for a model. A
+// The agent as a service: it owns the transcript and agent.thread, and its own workers only wake turns that wait for a model and end asks. A
 // feature's runner, which the threads service steps, calls it for each step.
 export function createAgentService<Profile>(options: AgentOptions<Profile>): AgentService {
   const active = new Map<string, AbortController>();
@@ -61,6 +67,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
       return false;
     },
     guest,
+    options.scrubText,
   );
 
   const knownTurns = new Map<string, KnownTurn>();
@@ -108,6 +115,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
       return held.reads.wordForUser(wired, message, threadID);
     },
+    ...createAgentReads(loop, options.scrubText),
     access: 'feature-code',
     start: (uses, context) => {
       const words = options.words;
@@ -124,6 +132,16 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
         words,
         newFence: options.newFence,
         read,
+      });
+
+      const hooks = createHooks(options, loop, context);
+
+      const asker = createAsker({
+        options,
+        guest,
+        loop,
+        context,
+        tellPriced: hooks.tellPriced,
       });
 
       const processStart: ProcessStart = {
@@ -230,7 +248,10 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
         const openProvider = async (
           chosen: ChosenModel<Profile>,
           signal: AbortSignal,
+          readRequest: () => LoopRequest,
         ): ReturnType<LoopModel['openProvider']> => {
+          const tellSent = hooks.tellSent;
+
           // Before the look at the rules, so a rule that changes meanwhile is heard.
           waiting.add(threadID, running.lookAgain);
 
@@ -247,6 +268,10 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
                 runsWhileHeld: running.options.runsWhileHeld !== undefined,
                 signal,
               }),
+            tellSent:
+              tellSent === null
+                ? null
+                : (url, init) => tellSent({ feature, threadID, ...readRequest() }, url, init),
           });
 
           if (opened.kind === 'open') {
@@ -271,7 +296,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           // It stays listed until a request goes out, because a pause after refusals waits too.
           return {
             kind: 'ready',
-            openProvider: (signal) => openProvider(chosen, signal),
+            openProvider: (signal, readRequest) => openProvider(chosen, signal, readRequest),
             choice: chosen.choice,
             provider: chosen.provider,
             model: chosen.model,
@@ -289,20 +314,30 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           hearPriced: async (wired, end) => {
             const { scopeID: _scopeID, sentTo, ...ended } = end;
 
-            if (options.onRequestPriced !== undefined) {
-              const failure = await loop.hearPriced(wired, options.onRequestPriced, {
-                ...ended,
-                ...sentTo,
-                feature,
-                threadID,
-                run: step.thread.run,
+            await hooks.tellPriced(wired, {
+              ...ended,
+              ...sentTo,
+              feature,
+              threadID,
+              run: step.thread.run,
+            });
+          },
+          hearOpened: (wired, opened) => hooks.tellOpened(wired, { ...opened, feature, threadID }),
+          readsQuoted: hooks.tellSent !== null,
+          readCompactionBody: (wordCount) =>
+            read(async (wired) => {
+              const render = running.options.renderCompaction;
+
+              if (render === undefined) {
+                return null;
+              }
+
+              const body = await render(running.binding.enterRead(wired), threadID, {
+                words: wordCount,
               });
 
-              if (failure !== null) {
-                context.log('agent.request_hook_failed', { threadID, error: failure }, 'warn');
-              }
-            }
-          },
+              return options.scrubText(body);
+            }),
 
           // Read for each turn, since a step may run several, and the user may change either between them.
           readDefinitions: async (asked) => {
@@ -365,10 +400,33 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
       const ports: AgentPorts = {
         runTurns,
-        eraseTranscript: (wired, threadID) =>
-          loop.runPort(wired, (tx) => removeTranscript(tx, guest, threadID)),
-        removeGuests: (wired, threadID) =>
-          loop.runPort(wired, (tx) => removeGuests(tx, guest, threadID)),
+        eraseTranscript: async (wired, feature, threadID) => {
+          const ended = await loop.readPort(wired, (tx) => readNewestOpening(tx, threadID));
+          const erased = await loop.runPort(wired, (tx) => removeTranscript(tx, guest, threadID));
+
+          if (ended !== null) {
+            await hooks.tellOpened(wired, {
+              feature,
+              threadID,
+              opened: null,
+              endedID: ended.eventID,
+            });
+          }
+
+          return erased;
+        },
+        runAsk: asker.ask,
+        closeEnded: async (wired, ended) => {
+          const request = await loop.runPort(wired, async (tx) => {
+            await removeGuests(tx, guest, ended.threadID);
+
+            return writeStoppedRequest(tx, ended.threadID);
+          });
+
+          if (request !== null) {
+            await hooks.tellPriced(wired, { ...request, ...ended });
+          }
+        },
         startFresh: loop.startFresh,
         probeInterrupted: loop.probeInterrupted,
       };
@@ -390,8 +448,8 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
       const lookAgain = loop.buildLookWorker(options.modelWakesOn ?? [], waiting.lookAgain);
 
       return {
-        works: [MODEL_WORK],
-        workers: lookAgain === null ? [] : [lookAgain],
+        works: [MODEL_WORK, ASK_WORK],
+        workers: [loop.buildAskWorker(asker.runUpkeep), ...(lookAgain === null ? [] : [lookAgain])],
         stop: () => {
           for (const release of releases) {
             release();

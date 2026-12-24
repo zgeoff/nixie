@@ -144,6 +144,7 @@ export async function restoreBackup(
     backupDir,
     dataPath: request.dataPath,
     rootKeyPath: request.rootKeyPath,
+    requestCopiesDir: null,
     sources: hasFiles ? [{ name: "the backup's files folder", path: backupFiles }] : [],
   });
 

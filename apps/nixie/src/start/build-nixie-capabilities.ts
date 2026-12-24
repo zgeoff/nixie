@@ -109,6 +109,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
 
     'agent.interrupt': ['you'],
     'agent.transcript': ['you'],
+    'agent.turns': ['you'],
+    'agent.read-results': threads,
     'rules.list': ['you'],
     'rules.history': ['you'],
     'rules.change': ['you'],
@@ -132,6 +134,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'models.connect': ['you'],
     'models.disconnect': ['you'],
     'models.choose': ['you'],
+    'models.keep-copies': ['you'],
+    'models.read-copies': ['you'],
+    'models.read-copy': ['you'],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you'],

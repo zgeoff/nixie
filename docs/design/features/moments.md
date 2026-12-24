@@ -139,8 +139,8 @@ fetched a page you were discussing.
 ## Core designs it uses
 
 - [Threads](../core/thread-steps.md): the record of any thread, which the distribution hands over.
-- [The agent](../core/agent.md) and [its reads](../core/agent-asks-and-reads.md): a message in your
-  words, the calls between two places, and the model of a thread.
+- [The agent](../core/agent.md) and [its reads](../../architecture/asks-and-reads.md): a message in
+  your words, the calls between two places, and the model of a thread.
 - [Events and forgetting](../core/events-and-forgetting.md): a kept copy that outlives expiry.
 - [Files](../core/files.md): who may open a picture.
 - [The web client](../core/web-client.md): the lines of a forget's confirmation.
