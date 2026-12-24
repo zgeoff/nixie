@@ -2,7 +2,7 @@ import type { FeatureNetwork, SealedSecret, WiredPort, WiredReadPort } from '@he
 import type { SecretHandle, Sites } from '@heynixie/secrets';
 import type { Settings, SettingsTables } from '@heynixie/settings';
 
-export interface Heard {
+interface Heard {
   readonly answer: string;
 
   // Whether the answer stops before its end.

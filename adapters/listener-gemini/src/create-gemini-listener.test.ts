@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { SendRefusedError, sealedSecretMark } from '@heynixie/kernel';
+import { PlaceRefusedError, SendRefusedError, sealedSecretMark } from '@heynixie/kernel';
 import type { FeatureNetwork } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -290,7 +290,23 @@ test.each([400, 429, 500, 503])(
   },
 );
 
-test("it hands on the network's own refusal, from which nixie tells whether the question left", async () => {
+test('it bills nothing and never tries again when a question about an upload opened no connection', async () => {
+  const ctx = setupTest();
+  const send = ctx.line.fetch;
+
+  ctx.line.fetch = (url, init) =>
+    url.endsWith('/interactions')
+      ? Promise.reject(new PlaceRefusedError(url, 'it did not resolve', { canClear: true }))
+      : send(url, init);
+
+  await expect(ctx.ask(ctx.large)).rejects.toMatchObject({
+    message: "the listener couldn't take the recording",
+    mayHaveChanged: false,
+    canClear: false,
+  });
+});
+
+test('it hands on the refusal of a key that is gone, from which nixie tells whether the question left', async () => {
   const ctx = setupTest();
 
   const refusal = new SendRefusedError('nixie did not contact it');

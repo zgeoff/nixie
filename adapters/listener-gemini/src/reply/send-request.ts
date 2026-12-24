@@ -1,4 +1,4 @@
-import { SendRefusedError } from '@heynixie/kernel';
+import { PlaceRefusedError, SendRefusedError } from '@heynixie/kernel';
 import { failures } from '../failures.ts';
 import type { GeminiLine } from '../types.ts';
 import { isKeyRefused } from './is-key-refused.ts';
@@ -55,11 +55,12 @@ async function readReply(line: GeminiLine, request: GeminiRequest) {
       throw error;
     }
 
-    if (!request.isBilled) {
+    // A network that opened no connection sent nothing, whatever an earlier request did.
+    if (!request.isBilled || error instanceof PlaceRefusedError) {
       throw failures.notTaken();
     }
 
-    // The network refuses a request before it left, and also cuts one off once the key goes. Only the
+    // A key that is gone stops a request before it leaves, and also cuts off one that left. Only the
     // kernel knows which, and only by the network's own error, so that one goes on as it is.
     throw error instanceof SendRefusedError && !progress.hasReply ? error : failures.brokeOff();
   }

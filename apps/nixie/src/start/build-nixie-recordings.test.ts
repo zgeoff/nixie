@@ -46,17 +46,16 @@ async function setupTest() {
       rows: { 'shed.hang': [], 'shed.look': [], 'shed.order': [], 'shed.paint': [] },
     }),
 
-    // Gemini's address leads to the stand-in, and nothing else is there.
+    // Gemini's address leads to the stand-in, whatever the path, and nothing else is there.
     network: {
       localOrigins: new Set(),
       fetch: (pass, url, init) => {
         // As the real network does, so nixie knows that a request left.
         checkNetworkPass(pass, url);
 
-        return fetch(
-          url.replace('https://generativelanguage.googleapis.com/v1beta', gemini.url),
-          init,
-        );
+        const asked = new URL(url);
+
+        return fetch(new URL(asked.pathname + asked.search, gemini.url), init);
       },
       connect: () => Promise.reject(new Error('the test opens no socket')),
     },
