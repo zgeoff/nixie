@@ -15,8 +15,8 @@ note to it, and a model can add a reflection.
   tool use opens to the words that the moment kept.
 - retired: "Show retired moments" lists the moments that the assistant retired. Can't be driven: no
   scripted reply retires a moment.
-- forget: a message forgotten from the page leaves a gap in the moment. "Forget this moment" removes
-  the moment, and the conversation stays.
+- forget: when the user forgets a message from the page, the moment shows a gap there. "Forget this
+  moment" removes the moment, and the conversation stays.
 
 ## How a user reaches it
 

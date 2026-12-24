@@ -1,10 +1,10 @@
 # Have nixie reflect on your moments
 
-A moment is a stretch of your conversation that nixie keeps under a title, so that its exact words
-can be read again later. A reflection is a model's own reading of one, written after the
-conversation has moved on. This guide sets up a task that reflects each night on the moments that
-have no reflection yet. It takes at most 3 a night, so that a busy week costs you no more than a
-quiet one.
+A moment is a stretch of your conversation that nixie keeps under a title, so that you and nixie can
+read its exact words again later. A reflection is a model's own reading of a moment, written after
+the conversation has moved on. Set up a task that reflects each night on the moments that have no
+reflection yet. Each night it takes at most 3, the ones kept longest ago first, so the moments from
+a busy week are spread over more nights and no task run gets long or costly.
 
 1. Send nixie this message in the conversation:
 
@@ -18,9 +18,9 @@ quiet one.
 
    Expect: nixie says that the task is set, and "Tasks" shows when it next starts.
 
-2. The next morning, open "Moments" and pick a moment. Expect: its reflection, with the model that
-   wrote it and the date.
+2. The next morning, open "Moments" and pick one that says "1 reflection". Expect: the reflection,
+   with the model that wrote it and the date.
 
 To change the time or the number of moments, tell nixie in the conversation. To end the task, press
-"Stop" beside it on "Tasks". A reflection that you don't want goes when you press "Remove" beside
-it.
+"Stop" beside it on "Tasks". To remove a reflection that you don't want, press "Remove this
+reflection" beside it.
