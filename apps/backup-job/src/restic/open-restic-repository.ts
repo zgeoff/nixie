@@ -197,7 +197,9 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
     // restic takes a pack out of its index before it deletes it, and reports success when storage
     // refuses the delete.
     readHasLeftovers: async () => {
-      const [stored, indexIDs] = await Promise.all([readIDs('packs'), readIDs('index')]);
+      // One after the other, because restic can stall for 5 seconds on two locks at once.
+      const stored = await readIDs('packs');
+      const indexIDs = await readIDs('index');
 
       const unknown = new Set(stored);
 
