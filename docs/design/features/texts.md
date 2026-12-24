@@ -192,8 +192,9 @@ send: {
   number with the same words, sent since the attempt began. It answers `unknown` for none or
   several, while another open send has the same number and words, and always in a restored store. It
   never answers `missing`, because nixie would then send the text again.
-- The provider's own refusal ends the send with its words. A rate limit, a server error or silence
-  is an unknown outcome.
+- The provider's own refusal ends the send with its words. A rate limit is one too, because Twilio
+  [sends no text that it answers with 429](https://www.twilio.com/docs/api/errors/20429). A server
+  error or silence is an unknown outcome.
 - The caller hears that no answer came. With a wait of 5 seconds it heard that the text is still
   going, because an attempt alone may take 15 seconds before nixie asks the provider about it.
 
