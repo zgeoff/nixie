@@ -628,14 +628,15 @@ await parts.work.begin(tx.wired, threadID, {
   came late or were skipped, for every task, with why.
 - **`/tasks/$taskID`** shows the same facts with the whole brief, then the task's thread, drawn as
   the conversation is, with its steps and what it used. The conversation's line for a message links
-  here, through the `describeThread` of the tasks web module. A message box sends `tasks.post`. A
-  message between tasks says when it didn't wake its reader.
+  here, through the `describeThread` of the tasks web module. So does a message of tasks itself,
+  such as one that a task holds at its limit, because tasks delivers it with `about`. A message box
+  sends `tasks.post`. A message between tasks says when it didn't wake its reader.
 - The page asks `threads.read` for you, the assistant and others, so what another task said shows as
   soon as it arrives, read or not. A message between two tasks has a type of its own, `tasks.told`,
   with `hasWords`, because the read leaves out a type without it. The brief shows there too, as a
   message from nixie.
 - What a one-off was sent between its starts is in no thread yet. The page lists it from `unread`,
-  above the message box, with "Its next start reads this".
+  above the message box, under "Waiting for its next start".
 - Its buttons pause, resume, interrupt, stop and forget. After a pause during a step, the page says
   "Pause requested" until the step ends, which `work.isStepping` tells it. Change opens a form for
   every field of `tasks.change`.
@@ -686,6 +687,7 @@ await parts.work.begin(tx.wired, threadID, {
 // Threads
 formatMatch?: (match, zone) => string; // on a trigger: "every Monday at 09:00", for a card or a page
 waits.describe(wired, when); // those words for one wait, or null when nothing offers the trigger
+messages.deliver(wired, threadID, name, { …, about: taskThreadID }); // the thread it tells of, for the link
 messages.readDelivered(wired, threadID, keys); // 'unread' is new, beside 'present' and 'forgotten'
 fired.dueAtMs; // when the start was due, or null, so the page can say how late it came
 work.isStepping(wired, threadID); // a step is under way. The agent's own call below asks it

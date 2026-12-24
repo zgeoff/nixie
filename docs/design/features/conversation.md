@@ -389,7 +389,7 @@ await nixie.act('kernel.activity', { about: thread, fromMs, toMs, limit: 200 });
 
   ```ts
   // conversation.read, on a message
-  { kind: 'sender', sender: 'tasks', threadID: 'tasks/…' } // NEW: threadID, when a thread sent it
+  { kind: 'sender', sender: 'tasks', threadID: 'tasks/…' } // NEW: threadID, the thread that sent it or that it tells of
 
   // A web module, NEW. It gives what describeFile gives, or null for a thread that isn't its own
   describeThread({ threadID, atMs }, read) // → { label: 'Seed prices', to: '/tasks/…' }
