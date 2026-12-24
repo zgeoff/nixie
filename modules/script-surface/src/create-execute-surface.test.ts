@@ -29,7 +29,9 @@ async function setupTest() {
   const engine = await openTestProcess();
 
   const runtime = createFakeRuntime();
-  const place = { zone: 'Australia/Sydney' };
+
+  // isSleepOver: each sleep of the surface ends at once, while no worker's does.
+  const place = { zone: 'Australia/Sydney', isSleepOver: false };
   const planted: string[] = [];
   const fetched: string[] = [];
 
@@ -121,7 +123,8 @@ async function setupTest() {
       },
       clock: {
         now: () => running.host.clock.now(),
-        sleep: (...args) => running.host.clock.sleep(...args),
+        sleep: (...args) =>
+          place.isSleepOver ? Promise.resolve() : running.host.clock.sleep(...args),
       },
       listHiddenOperations: () => ['yard.dig'],
       log: () => {},
@@ -800,6 +803,46 @@ test('it goes on with the script when nixie restarts while a turn waits for it',
   const outcome = await ctx.waitForOutcome();
 
   expect(outcome).toMatchObject({ kind: 'done', text: expect.stringContaining('the page news') });
+});
+
+test('it ends the call of an interrupted turn while nixie can store no stop', async () => {
+  const ctx = await setupTest();
+
+  const turn = new AbortController();
+
+  ctx.turns.signal = turn.signal;
+
+  const replaying = Promise.withResolvers<void>();
+  const goOn = Promise.withResolvers<void>();
+
+  ctx.moments.at = async (moment) => {
+    if (moment === 'replay') {
+      replaying.resolve();
+
+      await goOn.promise;
+    }
+  };
+
+  await ctx.run(['return 1']);
+
+  await replaying.promise;
+
+  ctx.turns.uses = [];
+  ctx.place.isSleepOver = true;
+
+  turn.abort();
+
+  const outcome = await ctx.waitForOutcome();
+  const [script] = await ctx.readScripts();
+
+  goOn.resolve();
+
+  await ctx.settle();
+
+  expect({ kind: outcome.kind, state: script?.state }).toStrictEqual({
+    kind: 'interrupted',
+    state: 'open',
+  });
 });
 
 test('it starts nothing more once the user has interrupted the turn', async () => {

@@ -110,6 +110,10 @@ function refuse(why: string): ToolOutcome {
 // How long a turn waits for a script before it goes on.
 const WAIT_MS = 30_000;
 
+// How long an interrupted turn waits for its script's stop to be stored, which takes a second at most
+// while nixie can write.
+const STOP_WAIT_MS = 5000;
+
 interface BegunScript {
   readonly scriptID: string;
 
@@ -152,8 +156,12 @@ async function waitForScript(
     const isOpen = now.outcome.state === 'running' || now.outcome.state === 'waits';
 
     if (isOpen && use.signal.aborted && !step.stopped.aborted) {
-      // Until the stop is stored, the use stays open, so a restart finds it cut and stops the script.
-      await parts.watch.addStop(scriptID, step.stopped);
+      // Until the stop is stored, the use stays open, so a restart finds it cut and stops the script. A
+      // stop that nixie can't store never holds the turn open.
+      await Promise.race([
+        parts.watch.addStop(scriptID, step.stopped),
+        parts.clock.sleep(STOP_WAIT_MS, over.signal),
+      ]);
 
       return 'interrupted';
     }
