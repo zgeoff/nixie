@@ -1,9 +1,11 @@
 # Code layout
 
 nixie is one Bun workspace. Every package is private and takes the name `@heynixie/<folder>`. Every
-package is consumed as source through an `exports` map whose `.` points at `src/index.ts`. To change
-the package and edge tables below, edit a package's `package.json` or the edges in
-[`.oxlintrc.json`](../../.oxlintrc.json), then run `bun run package-map`, which writes the tables.
+package is consumed as source through an `exports` map whose `.` points at `src/index.ts`. A release
+publishes the API contract and the Pulumi component to npm from a build of their source, so both
+stay private here too. To change the package and edge tables below, edit a package's `package.json`
+or the edges in [`.oxlintrc.json`](../../.oxlintrc.json), then run `bun run package-map`, which
+writes the tables.
 
 ## Folders
 
@@ -15,6 +17,7 @@ the package and edge tables below, edit a package's `package.json` or the edges 
 | `apps/`      | what a person runs: the standard distribution, a smaller one, and the web client          |
 | `guests/`    | what runs inside a sandbox, such as the image for the model's code, outside the workspace |
 | `migration/` | the offline import from v1; removing it as the steps below say leaves a working build     |
+| `deploy/`    | the Compose recipe, and the Pulumi component that runs nixie on Kubernetes                |
 | `verify/`    | the verify CLI, which starts nixie and checks a change in it as the user would            |
 | `preview/`   | the throwaway test build of one pull request, outside the workspace                       |
 | `scripts/`   | repo tooling, such as the boundary checks, outside the workspace                          |
