@@ -10,7 +10,7 @@ export interface FiringFacts {
 
 // Why a task lets a firing go by, busy when the firing should come again once its work ends, or null
 // when it hears it.
-export function pickSkip(facts: FiringFacts): 'held' | 'running' | 'busy' | null {
+export function pickSkip(facts: FiringFacts): 'held' | 'working' | 'busy' | null {
   if (facts.heldBy === 'cause') {
     return 'held';
   }
@@ -19,5 +19,5 @@ export function pickSkip(facts: FiringFacts): 'held' | 'running' | 'busy' | null
     return null;
   }
 
-  return facts.whileRunning === 'wait' ? 'busy' : 'running';
+  return facts.whileRunning === 'wait' ? 'busy' : 'working';
 }

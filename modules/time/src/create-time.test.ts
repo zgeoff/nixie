@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { Actor } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
+import type { When } from '@heynixie/threads';
 import { buildChores } from '@heynixie/threads/test-utils';
 import type { ChoresOptions } from '@heynixie/threads/test-utils';
 import { buildTimerBench } from '@heynixie/timers/test-utils';
@@ -137,6 +138,10 @@ async function setupTest(startAt: string) {
 
       return heard.flatMap((words) => words.slice(1));
     },
+    describeWhen: (when: When) =>
+      running.host.read(current.parts.chores.feature, (tx) =>
+        current.parts.chores.waits.describe(tx.wired, when),
+      ),
     countPending: async () => {
       const lines = await current.parts.bench.readTimers();
 
@@ -1219,3 +1224,45 @@ test.each([
     expect(came).toHaveLength(1);
   },
 );
+
+test.each([
+  {
+    when: { on: 'time.at', match: { at: Date.parse('2027-06-02T09:00Z') } },
+    words: 'once on Wed 2 Jun at 09:00 (UTC)',
+  },
+  {
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { frequency: 'weekly', byDay: ['mon'], at: ['09:00'] } } },
+    },
+    words: 'every Monday at 09:00 (UTC)',
+  },
+  { when: { on: 'time.repeats', match: { schedule: 'weekly' } }, words: null },
+  { when: { on: 'time.never', match: {} }, words: null },
+])('it words what $when.on waits for as $words', async (row) => {
+  const ctx = await setupTest('2027-06-01T10:00Z');
+  const words = await ctx.describeWhen(row.when);
+
+  expect(words).toBe(row.words);
+});
+
+test('it tells a waiter when a time that came late was due', async () => {
+  const ctx = await setupTest('2027-06-01T10:00Z');
+
+  const dueAtMs = Date.parse('2027-06-01T11:00Z');
+  const told: (number | null)[] = [];
+
+  ctx.script.onPicked = (_tx, fired) => {
+    told.push(fired.dueAtMs);
+
+    return Promise.resolve();
+  };
+
+  await ctx.create('time.at', { at: dueAtMs });
+
+  ctx.waitTo('2027-06-01T13:00Z');
+
+  await ctx.passTo('2027-06-01T13:01Z');
+
+  expect(told).toStrictEqual([dueAtMs]);
+});

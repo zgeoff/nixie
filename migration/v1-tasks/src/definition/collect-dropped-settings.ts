@@ -1,7 +1,7 @@
 import { isRecord } from '@zgeoff/std';
 
-// The settings of a v1 task definition that change what its task does and that v2 has no match for,
-// each as a phrase for the import's report. A setting at v1's own default is left out.
+// The settings of a v1 task definition that change what its task does and that the import leaves out,
+// each as a phrase for its report. A setting at v1's own default is left out.
 export function collectDroppedSettings(form: Readonly<Record<string, unknown>>): string[] {
   const model = form['model'];
   const step = form['step'];
@@ -11,13 +11,15 @@ export function collectDroppedSettings(form: Readonly<Record<string, unknown>>):
 
   return [
     ...(typeof model === 'string'
-      ? [`the model ${model}, since v2 sets no model for a single task`]
+      ? [`the model ${model}, so it runs on the usual one until you pick another on its page`]
       : []),
     ...(skills.length > 0
-      ? [`the skills ${skills.join(', ')}, since v2 keeps no list of skills for a task`]
+      ? [
+          `its list of skills (${skills.join(', ')}), so it may use every skill until you give it a list on its page`,
+        ]
       : []),
     ...(form['wakeable'] === true && form['context'] !== 'continuing'
-      ? ['a message starting it between runs, since only an ongoing v2 task takes one']
+      ? ['a message starting it between runs, since v2 keeps the message for its next start']
       : []),
     ...(form['wakeable'] === false && form['context'] === 'continuing'
       ? ['holding a message for its next run, since a message can start an ongoing v2 task at once']
@@ -30,12 +32,6 @@ export function collectDroppedSettings(form: Readonly<Record<string, unknown>>):
       ? [
           `the connections each tool was held to (${connections.map((entry) => formatConnections(entry)).join('; ')}), so in v2 each tool may use any`,
         ]
-      : []),
-    ...(form['report'] === 'none'
-      ? ['sending no report, since every v2 task reports to the conversation']
-      : []),
-    ...(form['report'] === 'next_turn'
-      ? ['holding its report for the next turn, since a v2 report wakes the conversation']
       : []),
     ...(form['reportShape'] === undefined || form['reportShape'] === null
       ? []

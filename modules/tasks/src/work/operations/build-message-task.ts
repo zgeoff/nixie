@@ -19,7 +19,7 @@ export function buildMessageTask(
 ): Operation<TasksScope, z.infer<typeof messageTaskInput>, MessageSent, MessageRefusal> {
   return {
     description:
-      "Sends a message to a task, and returns the message's ID. Use it to answer a task's question, ask it something, change its brief or give an ongoing task more work. A task at work reads the message during its turn, and an ongoing task that rests wakes for it. A task that starts fresh each time takes a message only while it works, and one that has ended takes none, so create a new task instead. When you and a task have passed many messages with none from {{ owner.name }}, the next one arrives without waking it.",
+      "Sends a message to a task, and returns the message's ID. Use it to answer a task's question, ask it something or give an ongoing task more work. To change its brief, use tasks_change. A task at work reads the message during its turn, and an ongoing task that rests wakes for it. A task that starts fresh each time and does not work now reads it at its next start. One that has ended takes none, so create a new task instead. When you and a task have passed many messages with none from {{ owner.name }}, the next one arrives without waking it.",
     toolName: 'tasks_message',
     input: messageTaskInput,
     content: ['text'],
@@ -27,11 +27,11 @@ export function buildMessageTask(
     refusal: messageRefusal,
     describeRefusal: (refusal) => refusal.sentence,
     check: async (input, tx) => {
-      const receiver = await readMessageReceiver(tx, { from: null, to: input.to });
+      const receiver = await readMessageReceiver(tx, parts, { from: null, to: input.to });
 
       return receiver.kind === 'refused' ? receiver : undefined;
     },
-    impact: (input, tx) => readMessageImpact(tx, input.to),
+    impact: (input, tx) => readMessageImpact(tx, parts, input.to),
     describe: async (input, tx) => ({
       sentence: 'Message a task',
       fields: [
@@ -45,6 +45,7 @@ export function buildMessageTask(
         to: input.to,
         text: input.text,
         wake: input.wake !== false,
+        asks: false,
       });
 
       return sent.kind === 'refused' ? refuse(sent.refusal) : done(sent);

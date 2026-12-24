@@ -1,0 +1,189 @@
+import { expect, test } from 'bun:test';
+import { waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { LiveProvider } from '../../system/live/live-provider.tsx';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { UnsentProvider } from '../../system/unsent/unsent-provider.tsx';
+import { TaskPage } from './task-page.tsx';
+import { tasksModule } from './tasks-module.tsx';
+import { buildMockTurn } from './test-utils/build-mock-turn.ts';
+import { buildMockWholeTask } from './test-utils/build-mock-whole-task.ts';
+import type { WholeTask } from './types.ts';
+
+function setupTest(task: WholeTask) {
+  const stub = buildStubNixie({
+    'tasks.read': task,
+    'tasks.runs': { runs: [], passed: [], cursor: null },
+    'kernel.actors': [],
+    'kernel.pause': null,
+    'threads.read': {
+      entries: [
+        {
+          messageID: 'm-2',
+          who: 'assistant',
+          sentBy: { thread: 'tasks/task-1/run-1' },
+          atMs: 200,
+          text: 'Misted.',
+          isCut: false,
+        },
+        {
+          messageID: 'm-1',
+          who: 'others',
+          sentBy: { thread: 'tasks/task-9' },
+          atMs: 100,
+          text: 'Is the moss dry?',
+          isCut: false,
+        },
+      ],
+      next: null,
+    },
+    'agent.turns': [
+      buildMockTurn({
+        endedAtMs: 200,
+        tools: [{ name: 'shed_mist', outcome: 'done', actionID: 'a-1' }],
+      }),
+    ],
+    'tasks.change': {
+      kind: 'changed',
+      firstAtMs: null,
+      rules: { changes: ['Let it use shed_dig'], mayStillAsk: [], refused: [] },
+    },
+    'rules.grant-task': { rules: ['rule-1'] },
+    'tasks.post': {
+      kind: 'sent',
+      messageID: 'm-3',
+      woke: false,
+      note: 'It reads this when it starts next.',
+    },
+  });
+
+  return {
+    stub,
+    user: userEvent.setup(),
+    render: () =>
+      renderWithRouter(
+        <LiveProvider onRefused={() => {}}>
+          <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+            <TaskPage taskID="task-1" />
+          </UnsentProvider>
+        </LiveProvider>,
+        { nixie: stub.nixie, modules: [tasksModule] },
+      ),
+  };
+}
+
+test('it shows what the task read and said, with who said it and what each turn used', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const rendered = ctx.render();
+
+  const messages = await rendered.findByRole('list', { name: 'Messages' });
+
+  await within(messages).findByText('Used 1 tool');
+
+  expect(messages.textContent).toBe(
+    'Another taskIs the moss dry?The taskMisted.Used 1 toolshed_mist — done',
+  );
+});
+
+test.each([
+  [true, /^pause requested/u],
+  [false, /^paused/u],
+])('it shows a pause with a step under way: %p', async (isStepping, text) => {
+  const ctx = setupTest(buildMockWholeTask({ state: 'paused', isStepping }));
+
+  // The pause leaves the turn open, whatever its step does.
+  ctx.stub.updateValue('agent.turns', [buildMockTurn({ endedAtMs: null, outcome: null })]);
+
+  const rendered = ctx.render();
+
+  await expect(rendered.findByText(text)).resolves.toBeInTheDocument();
+});
+
+test('it changes only what you edited, then offers the rules that the change took back', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const rendered = ctx.render();
+
+  const change = await rendered.findByRole('button', { name: 'Change' });
+
+  await ctx.user.click(change);
+
+  const brief = rendered.getByRole('textbox', { name: 'Brief' });
+
+  await ctx.user.clear(brief);
+  await ctx.user.type(brief, 'Mist the moss.');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the change' }));
+
+  const allow = await rendered.findByRole('button', { name: 'Allow these' });
+
+  await ctx.user.click(allow);
+  await rendered.findByText('The task may do these without asking you.');
+
+  expect(ctx.stub.calls).toIncludeAllPartialMembers([
+    { operation: 'tasks.change', input: { taskID: 'task-1', brief: 'Mist the moss.' } },
+    { operation: 'rules.grant-task', input: { taskID: 'task-1' } },
+  ]);
+});
+
+test('it offers the rules of a second change anew after you allowed the first', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const rendered = ctx.render();
+
+  for (const words of ['Mist the moss.', 'Mist the ferns.']) {
+    const change = await rendered.findByRole('button', { name: 'Change' });
+
+    await ctx.user.click(change);
+
+    const brief = rendered.getByRole('textbox', { name: 'Brief' });
+
+    await ctx.user.clear(brief);
+    await ctx.user.type(brief, words);
+    await ctx.user.click(rendered.getByRole('button', { name: 'Save the change' }));
+
+    const allow = await rendered.findByRole('button', { name: 'Allow these' });
+
+    await ctx.user.click(allow);
+    await rendered.findByText('The task may do these without asking you.');
+  }
+
+  const grants = ctx.stub.calls.filter((call) => call.operation === 'rules.grant-task');
+
+  expect(grants).toHaveLength(2);
+});
+
+test('it says what a forget takes with it before you confirm', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const rendered = ctx.render();
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(forget);
+
+  const asked = rendered.getByRole('group', { name: 'Forget this task' });
+
+  await waitFor(() => {
+    expect(within(asked).getByRole('button', { name: 'Forget for good' })).toBeEnabled();
+  });
+
+  expect(asked).toHaveTextContent(
+    /It stops first, and nothing starts it again\..*Its brief, everything it read and said, and its reports go/u,
+  );
+});
+
+test('it posts what you write to the task, and says when the task reads it later', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const rendered = ctx.render();
+
+  const box = await rendered.findByRole('textbox', { name: 'Message to the task' });
+
+  await ctx.user.type(box, 'Mist the moss first.');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Send' }));
+  await rendered.findByText('It reads this when it starts next.');
+
+  expect(ctx.stub.calls).toContainEqual(
+    expect.objectContaining({
+      operation: 'tasks.post',
+      input: expect.objectContaining({ to: 'task-1', text: 'Mist the moss first.' }),
+    }),
+  );
+});

@@ -1,39 +1,33 @@
-import { V1_SDK_PREFIX } from '@heynixie/v1-definitions';
 import type { Refusal } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
 import { collectDisabledNames } from './definition/collect-disabled-names';
-import { collectDroppedSettings } from './definition/collect-dropped-settings';
+import { collectRestingVersions } from './definition/collect-resting-versions';
+import { parseForm } from './definition/parse-form';
+import type { Form } from './definition/parse-form';
 import { parseJson } from './definition/parse-json';
+import { pickMemoryTools } from './tools/pick-memory-tools';
+import { pickTool } from './tools/pick-tool';
+import { pickTools } from './tools/pick-tools';
 import type {
   Excluded,
+  PlannedCap,
   PlannedTask,
   TaskPlan,
+  ToolOptions,
   V1DefinitionChangeRow,
   V1TaskRow,
   V1TaskSource,
   V1VersionRow,
 } from './types';
 
-interface TaskTool {
-  readonly name: string;
-  readonly operation: string;
-}
-
-export interface PlanOptions {
-  // The tools a v2 task may hold, or null when the target has no tasks feature.
-  readonly taskTools: readonly TaskTool[] | null;
-
+export interface PlanOptions extends ToolOptions {
   // The zone a schedule in the owner's zone reads in, or null to refuse such a schedule.
   readonly ownerZone: string | null;
-
-  // The v2 tool name of each v1 tool that v2 renamed, by its v1 name without the SDK prefix, such as
-  // reminder.set to reminders_set.
-  readonly toolRenames: Readonly<Record<string, string>>;
 }
 
-// v1 tasks that still work are refused, never replayed. Each armed task schedule becomes a task,
-// which counts its times from where v1 left off, and keeps the ID of the newest v1 task that schedule
-// alone ran as. Everything else stays in imported history.
+// v1 tasks that still work are refused, never replayed. Each armed schedule becomes a task that counts its
+// times from where v1 left off, and each open task that only a message starts an ongoing one. A task keeps
+// the ID of the newest v1 task that it alone ran as. Everything else stays in imported history.
 export function collectTaskPlan(source: V1TaskSource, options: PlanOptions): TaskPlan {
   const refusals: Refusal[] = [];
 
@@ -60,13 +54,25 @@ export function collectTaskPlan(source: V1TaskSource, options: PlanOptions): Tas
     });
   }
 
+  const resting = options.taskTools === null ? [] : collectRestingVersions(source);
   const tasks: PlannedTask[] = [];
 
   const scheduledTaskIDs = new Set<string>();
   const usedHashes = new Set<string>();
 
-  for (const trigger of armed) {
-    const planned = pickTask(source, trigger, options);
+  const picks = [
+    ...armed.map((trigger) => ({
+      hash: trigger.definition_hash ?? '',
+      planned: pickTask(source, trigger, options),
+    })),
+    ...resting.map((version) => ({
+      hash: version.definition_hash,
+      planned: pickRestingTask(source, version, options),
+    })),
+  ];
+
+  for (const pick of picks) {
+    const planned = pick.planned;
 
     if (planned.kind === 'refused') {
       refusals.push(planned.refusal);
@@ -74,7 +80,7 @@ export function collectTaskPlan(source: V1TaskSource, options: PlanOptions): Tas
     }
 
     tasks.push(planned.task);
-    usedHashes.add(trigger.definition_hash ?? '');
+    usedHashes.add(pick.hash);
 
     if (planned.task.v1TaskID !== null) {
       scheduledTaskIDs.add(planned.task.v1TaskID);
@@ -140,7 +146,7 @@ export function collectTaskPlan(source: V1TaskSource, options: PlanOptions): Tas
   addExcluded(
     excluded,
     'task_definition_versions',
-    "an armed schedule's definition version; its task converts from it",
+    'the definition version that a task converts from',
     source.versions.filter((row) => usedHashes.has(row.definition_hash)).length,
   );
 
@@ -205,7 +211,7 @@ function pickTask(
   }
 
   const version = source.versions.find((row) => row.definition_hash === trigger.definition_hash);
-  const form = version === undefined ? null : parseForm(version);
+  const form = version === undefined ? null : parseForm(version, 'time');
 
   if (form === null) {
     return refuse(
@@ -223,23 +229,6 @@ function pickTask(
     );
   }
 
-  if (form.hasCallCaps) {
-    return refuse(
-      'task-call-caps-unported',
-      `the task schedule ${id} caps how often a run may call each tool (maxCalls), and v2 has no call caps yet, so importing it would lift them. Take maxCalls out of the definition in v1, stop v1, and import again.`,
-    );
-  }
-
-  const tools = pickTools(form.tools, options.taskTools ?? [], options.toolRenames);
-
-  if (tools.kind === 'unknown') {
-    return refuse(
-      'task-tools-unknown',
-      `the task schedule ${id} uses tools v2 has no match for: ${tools.unknown.join(', ')}. Take them out of the definition in v1, stop v1, and import again.`,
-    );
-  }
-
-  const memoryTools = pickMemoryTools(form, options.taskTools ?? [], options.toolRenames);
   const parsedTrigger = parseJson(trigger.trigger);
 
   if (options.ownerZone === null && isOwnerZoneTrigger(parsedTrigger)) {
@@ -258,255 +247,11 @@ function pickTask(
     );
   }
 
-  const task = findNewestTask(source.tasks, id);
-
-  return {
-    kind: 'planned',
-    task: {
-      definitionID: id,
-      v1TaskID: task?.task_id ?? null,
-      name: form.name,
-      brief: form.brief,
-      tools: [...new Set([...tools.operations, ...memoryTools.operations])],
-      isOngoing: form.isOngoing,
-      context: { persona: form.hasPersona, memory: form.memory !== 'none' },
-      limits: form.limits,
-      dropped: [...memoryTools.dropped, ...form.dropped],
-      hasDefaultReport: form.hasDefaultReport,
-      trigger: parsedTrigger,
-      afterMs,
-      definedBy: pickDefinedBy(change?.caller),
-    },
-  };
+  return buildPick(source, { id, form, starts: { trigger: parsedTrigger, afterMs } }, options);
 }
 
 function refuse(code: string, detail: string): TaskPick {
   return { kind: 'refused', refusal: { code, detail } };
-}
-
-type V1Memory = 'none' | 'read' | 'self_notes';
-
-interface Form {
-  readonly name: string;
-  readonly brief: string;
-  readonly tools: readonly string[] | undefined;
-  readonly isOngoing: boolean;
-  readonly hasPersona: boolean;
-  readonly memory: V1Memory;
-  readonly dropped: readonly string[];
-  readonly hasDefaultReport: boolean;
-  readonly limits: PlannedTask['limits'];
-  readonly hasCallCaps: boolean;
-}
-
-// The brief a v1 run read: the form's brief, then the folder's instructions when it holds any.
-function parseForm(version: V1VersionRow): Form | null {
-  const form = parseJson(version.form);
-  const files = parseJson(version.files);
-
-  if (!isRecord(form) || !isRecord(files)) {
-    return null;
-  }
-
-  const name = form['name'];
-  const brief = form['brief'];
-  const tools = form['tools'];
-
-  if (typeof name !== 'string' || typeof brief !== 'string') {
-    return null;
-  }
-
-  if (
-    tools !== undefined &&
-    !(Array.isArray(tools) && tools.every((tool) => typeof tool === 'string'))
-  ) {
-    return null;
-  }
-
-  const limits = parseLimits(form['limits']);
-
-  if (limits === null) {
-    return null;
-  }
-
-  const maxCalls = form['maxCalls'];
-  const path = `tasks/${version.definition_id}/instructions.md`;
-  const instructions = files[path];
-  const body = typeof instructions === 'string' ? normalizeInstructions(instructions) : '';
-
-  return {
-    name,
-    brief: body === '' ? brief : `${brief}\n\n${body}`,
-    tools: tools?.filter((tool) => typeof tool === 'string'),
-    isOngoing: form['context'] === 'continuing',
-    hasPersona: form['persona'] !== 'none',
-    memory: parseMemory(form['memory']),
-    dropped: collectDroppedSettings(form),
-    hasDefaultReport: form['report'] === undefined,
-    limits,
-    hasCallCaps: isRecord(maxCalls) && Object.keys(maxCalls).length > 0,
-  };
-}
-
-// Each limit a v1 definition sets replaces the deployment's default, as v1 read it.
-function parseLimits(value: unknown): PlannedTask['limits'] | null {
-  if (value === undefined) {
-    return {};
-  }
-
-  if (!isRecord(value)) {
-    return null;
-  }
-
-  const turns = value['turns'];
-  const dollars = value['dollars'];
-  const isTurns = turns === undefined || (Number.isInteger(turns) && Number(turns) > 0);
-  const isDollars = dollars === undefined || (typeof dollars === 'number' && dollars > 0);
-
-  if (!isTurns || !isDollars) {
-    return null;
-  }
-
-  return {
-    ...(typeof turns === 'number' ? { turns } : {}),
-    ...(typeof dollars === 'number' ? { dollars } : {}),
-  };
-}
-
-// v1's own clean-up of a definition's instructions file.
-function normalizeInstructions(text: string): string {
-  return text
-    .replace(/^\u{FEFF}/u, '')
-    .replaceAll(/\r\n?/gu, '\n')
-    .normalize('NFC')
-    .replace(/\n+$/u, '');
-}
-
-// v1 gave a task no memory unless its definition asked for some.
-function parseMemory(value: unknown): V1Memory {
-  return value === 'read' || value === 'self_notes' ? value : 'none';
-}
-
-type PickedTools =
-  | { readonly kind: 'operations'; readonly operations: readonly string[] }
-  | { readonly kind: 'unknown'; readonly unknown: readonly string[] };
-
-// v1 gave every task these, as task.list, task.message and task.report. A v2 task gets its own
-// message tool and can't hold the tasks tools, so they carry over to nothing.
-const V1_BASE_TOOLS = new Set(['task_list', 'task_message', 'task_report']);
-
-// v1's tools for a definition that lists none, past the base tools.
-const V1_DEFAULT_TOOLS = new Set(['time_now']);
-
-// A listed v1 name matches the v2 tool of the same name once v1's SDK prefix and dots are gone, and
-// gives its operation. A definition that lists no tools gets the v2 tools that match v1's default set, and no others.
-function pickTools(
-  listed: readonly string[] | undefined,
-  taskTools: readonly TaskTool[],
-  toolRenames: Readonly<Record<string, string>>,
-): PickedTools {
-  if (listed === undefined) {
-    return {
-      kind: 'operations',
-      operations: taskTools
-        .filter((tool) => V1_DEFAULT_TOOLS.has(tool.name))
-        .map((tool) => tool.operation),
-    };
-  }
-
-  const pairs = listed
-    .map((v1Name) => ({ v1Name, bare: toBareToolName(v1Name) }))
-    .filter((pair) => !V1_BASE_TOOLS.has(toV2ToolName(pair.bare)))
-    .map((pair) => ({
-      v1Name: pair.v1Name,
-      operation: pickOperation(pair.bare, taskTools, toolRenames),
-    }));
-
-  const unknown = pairs.filter((pair) => pair.operation === null).map((pair) => pair.v1Name);
-
-  return unknown.length > 0
-    ? { kind: 'unknown', unknown }
-    : {
-        kind: 'operations',
-        operations: [...new Set(pairs.flatMap((pair) => pair.operation ?? []))],
-      };
-}
-
-function toBareToolName(v1Name: string): string {
-  return v1Name.startsWith(V1_SDK_PREFIX) ? v1Name.slice(V1_SDK_PREFIX.length) : v1Name;
-}
-
-function toV2ToolName(bare: string): string {
-  return bare.replaceAll(/[^a-zA-Z0-9_-]/gu, '_');
-}
-
-function pickOperation(
-  bare: string,
-  taskTools: readonly TaskTool[],
-  toolRenames: Readonly<Record<string, string>>,
-): string | null {
-  const name = toolRenames[bare] ?? toV2ToolName(bare);
-
-  return taskTools.find((tool) => tool.name === name)?.operation ?? null;
-}
-
-// v1's tools that only read, of those it kept with memory. Memory read gave a task all of them.
-const V1_MEMORY_READ_TOOLS = [
-  'memory.recall',
-  'memory.list_unused',
-  'moment.find',
-  'moment.read',
-  'proposal.list_pending',
-];
-
-// The tools that write, which self-notes gave past those.
-const V1_SELF_NOTE_TOOLS = ['memory.remember', 'memory.edit', 'memory.retopic', 'memory.retire'];
-
-interface MemoryTools {
-  readonly operations: readonly string[];
-  readonly dropped: readonly string[];
-}
-
-// The v2 tools that match what the memory setting let a v1 task read on top of its own list. No
-// definition listed these, so one with no match is reported and refuses nothing.
-function pickMemoryTools(
-  form: Form,
-  taskTools: readonly TaskTool[],
-  toolRenames: Readonly<Record<string, string>>,
-): MemoryTools {
-  if (form.memory === 'none') {
-    return { operations: [], dropped: [] };
-  }
-
-  const pairs = V1_MEMORY_READ_TOOLS.map((v1Name) => ({
-    v1Name,
-    operation: pickOperation(v1Name, taskTools, toolRenames),
-  }));
-
-  const missing = pairs.filter((pair) => pair.operation === null).map((pair) => pair.v1Name);
-
-  const listed = new Set(form.tools?.map((tool) => toV2ToolName(toBareToolName(tool))));
-
-  // v1 held each write tool to self-notes unless the definition listed it by name, and v2 has no such
-  // limit, so the task goes without it rather than write any memory item.
-  const unheld =
-    form.memory === 'self_notes'
-      ? V1_SELF_NOTE_TOOLS.filter((v1Name) => !listed.has(toV2ToolName(v1Name)))
-      : [];
-
-  return {
-    operations: pairs.flatMap((pair) => pair.operation ?? []),
-    dropped: [
-      ...(missing.length > 0
-        ? [`the tools ${missing.join(', ')}, which v1 gave with memory and v2 has no match for`]
-        : []),
-      ...(unheld.length > 0
-        ? [
-            `the tools ${unheld.join(', ')}, which v1 let write only self-notes, since in v2 they write any memory item`,
-          ]
-        : []),
-    ],
-  };
 }
 
 function isOwnerZoneTrigger(trigger: unknown): boolean {
@@ -533,6 +278,92 @@ function isTriggerShape(trigger: unknown): boolean {
   return typeof trigger['at'] === 'string' || isRecord(trigger['schedule']);
 }
 
+interface Found {
+  readonly id: string;
+  readonly form: Form;
+  readonly starts: Pick<PlannedTask, 'trigger' | 'afterMs'>;
+}
+
+function buildPick(source: V1TaskSource, found: Found, options: PlanOptions): TaskPick {
+  const id = found.id;
+  const form = found.form;
+  const starts = found.starts;
+  const tools = pickTools(form.tools, options);
+
+  if (tools.kind === 'unknown') {
+    return refuse(
+      'task-tools-unknown',
+      `the task ${id} uses tools v2 has no match for: ${tools.unknown.join(', ')}. Take them out of the definition in v1, stop v1, and import again.`,
+    );
+  }
+
+  const memoryTools = pickMemoryTools(form, options);
+  const hasOwnNotes = starts.trigger !== null && memoryTools.canWriteOwnNotes;
+  const operations = [...new Set([...tools.operations, ...memoryTools.operations])];
+  const caps = collectCaps(form.calls, operations, options);
+  const task = findNewestTask(source.tasks, id);
+  const change = source.changes.find((row) => row.definition_id === id && row.state === 'in_force');
+
+  return {
+    kind: 'planned',
+    task: {
+      definitionID: id,
+      v1TaskID: task?.task_id ?? null,
+      name: form.name,
+      brief: form.brief,
+      tools: operations,
+      isOngoing: form.isOngoing,
+      context: { persona: form.hasPersona, memory: form.memory !== 'none' },
+      limits: form.limits,
+      caps: caps.kept,
+      report: form.report,
+      hasOwnNotes,
+      dropped: [
+        ...memoryTools.dropped,
+        ...(memoryTools.canWriteOwnNotes && !hasOwnNotes
+          ? ["writing the assistant's own notes, which v2 gives only to a task with a trigger"]
+          : []),
+        ...(caps.lost.length === 0
+          ? []
+          : [`the caps on ${caps.lost.join(', ')}, which v2 has no such cap for`]),
+        ...form.dropped,
+      ],
+      ...starts,
+      definedBy: pickDefinedBy(change?.caller),
+    },
+  };
+}
+
+interface Caps {
+  readonly kept: readonly PlannedCap[];
+
+  // The v1 names of the tools whose cap has no place in v2, such as the one that every task writes with.
+  readonly lost: readonly string[];
+}
+
+function collectCaps(
+  calls: Form['calls'],
+  operations: readonly string[],
+  options: PlanOptions,
+): Caps {
+  const caps = Object.entries(calls).map(([v1Name, most]) => ({
+    v1Name,
+    most,
+    tool: pickTool(v1Name, options),
+  }));
+
+  const kept = caps.flatMap((cap) =>
+    cap.tool === null || !operations.includes(cap.tool.operation)
+      ? []
+      : [{ tool: cap.tool.name, operation: cap.tool.operation, most: cap.most }],
+  );
+
+  return {
+    kept,
+    lost: caps.filter((cap) => cap.tool === null).map((cap) => cap.v1Name),
+  };
+}
+
 function findNewestTask(tasks: readonly V1TaskRow[], definitionID: string): V1TaskRow | undefined {
   return tasks
     .filter((task) => task.is_conversation === 0 && task.definition_id === definitionID)
@@ -547,6 +378,23 @@ function pickDefinedBy(caller: string | undefined): PlannedTask['definedBy'] {
   }
 
   return caller === 'owner' ? 'owner' : null;
+}
+
+// A definition that no time starts, which a message starts in v2 too.
+function pickRestingTask(
+  source: V1TaskSource,
+  version: V1VersionRow,
+  options: PlanOptions,
+): TaskPick {
+  const id = version.definition_id;
+  const form = parseForm(version, 'message');
+
+  return form === null
+    ? refuse(
+        'task-definition-missing',
+        `v1 can't read the definition of the open task ${id}. Stop the task in v1, stop v1, and import again.`,
+      )
+    : buildPick(source, { id, form, starts: { trigger: null, afterMs: 0 } }, options);
 }
 
 // A message a scheduled task never read would be lost, since v2 starts the task's inbox empty.

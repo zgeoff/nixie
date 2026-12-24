@@ -6,7 +6,7 @@ import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedClear } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
-import { defineFeature, field, toBroughtReach } from '@heynixie/kernel';
+import { toBroughtReach } from '@heynixie/kernel';
 import type { Actor, OperationsOf, Policy, SubjectRef } from '@heynixie/kernel';
 import {
   buildMarket,
@@ -18,9 +18,10 @@ import { createRules, renderHeld } from '@heynixie/rules';
 import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { createTasks } from '@heynixie/tasks';
+import type { NamedModel, TaskAccount } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
 import type { PastedSpan, Recent } from '@heynixie/threads';
-import { buildChores, buildYard } from '@heynixie/threads/test-utils';
+import { buildChores, buildPost, buildYard } from '@heynixie/threads/test-utils';
 import { createTime } from '@heynixie/time';
 import { timers } from '@heynixie/timers';
 import { createToolSurface } from '@heynixie/tool-surface';
@@ -30,6 +31,8 @@ import { TOOL_WORDING } from '../../loop/tool-wording.ts';
 import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
 import { RESULTS_KEPT_MS } from '../../start/constants.ts';
 import type { Actors } from '../../start/types.ts';
+import { buildDevices } from './build-devices.ts';
+import { listTestTaskTools } from './list-test-task-tools.ts';
 import { pickLastInput } from './pick-last-input.ts';
 
 const USER: Actor = { id: 'user', label: 'User' };
@@ -61,14 +64,16 @@ const WORK = [
 
 const DEFAULT_WAKE_LIMIT = 20;
 
-const TASK_TOOLS = new Set(WORK.filter((name) => name !== 'conversation.quiet'));
-
-const TRIGGERS = ['time.at', 'time.repeats'];
+// A letter stands for what comes from outside, as mail does.
+const TRIGGERS = ['time.at', 'time.repeats', 'post.arrived'];
 
 const STEERS_TASKS = [
   'tasks.create',
+  'tasks.change',
   'tasks.stop',
   'tasks.list',
+  'tasks.read',
+  'tasks.runs',
   'tasks.message',
   'tasks.questions',
 ];
@@ -83,7 +88,16 @@ const COLUMNS = new Map([
   ['conversation', [...WORK, ...TRIGGERS, ...WAITS, ...STEERS_TASKS, 'rules.grant-task']],
   [
     'tasks',
-    [...WORK, SERVERS, ...TRIGGERS, ...WAITS, 'tasks.send', 'tasks.end', 'kernel.withdraw'],
+    [
+      ...WORK,
+      SERVERS,
+      ...TRIGGERS,
+      ...WAITS,
+      'tasks.list',
+      'tasks.send',
+      'tasks.end',
+      'kernel.withdraw',
+    ],
   ],
 ]);
 
@@ -130,6 +144,12 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   // The user's zone, which a test changes as the user would.
   const zone = { name: ZONE };
 
+  // The models that the user marked for tasks, which a test sets.
+  const taskModels: NamedModel[] = [];
+
+  // The accounts that are on, which a test sets.
+  const accounts: TaskAccount[] = [];
+
   // What each request of a task costs, or null while its model has no price.
   const prices: { dollarsEach: number | null } = { dollarsEach: 0 };
   let facts: Facts = { outage: null };
@@ -169,7 +189,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     const time = createTime({
       readZone,
       readZoneSource: () => Promise.resolve('settings'),
-    }).feature;
+    });
 
     const shed = createShed({
       at: (moment) => (moment === 'posted' ? post.arrives : Promise.resolve()),
@@ -177,6 +197,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
     const devices = buildDevices();
     const market = buildMarket();
+    const letters = buildPost();
     const chores = buildChores({ workOn: () => 'over' });
 
     const yard = buildYard({
@@ -197,24 +218,13 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     });
 
     const tasks = createTasks({
-      listTools: () => [
-        ...(columns.get('tasks') ?? [])
-          .filter((name) => TASK_TOOLS.has(name))
-          .map((operation) => ({
-            name: operation.replace('.', '_'),
-            operation,
-            broughtBy: null,
-            canRun: true,
-          })),
-        ...(market.features?.() ?? [])
-          .flatMap((stall) => Object.keys(stall.operations))
-          .map((operation) => ({
-            name: operation.replace('.', '_'),
-            operation,
-            broughtBy: market.name,
-            canRun: true,
-          })),
-      ],
+      threadID: 'conversation',
+      toToolName: (operation) => operation.replace('.', '_'),
+      listTriggers: () => TRIGGERS,
+      listModels: () => Promise.resolve(taskModels),
+      accounts: { types: ['mail.account'], list: () => Promise.resolve(accounts) },
+      readPassed: time.readPassed,
+      listTools: () => listTestTaskTools(columns.get('tasks') ?? [], market),
       renderSystem: (_wired, task) => Promise.resolve(`You are the task "${task.name}".`),
       ownerName: 'your human',
       isOwner: (actor) => actor.id === USER.id,
@@ -305,12 +315,13 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       chores,
       devices,
       filing,
+      letters,
       outbox: service.outbox,
       rules,
       running,
       features: [
         chat.feature,
-        time,
+        time.feature,
         shed.feature,
         yard,
         devices.feature,
@@ -318,6 +329,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         tasks.feature,
         rules.feature,
         market,
+        letters.feature,
       ] as const,
       services: [filing, timers.create({ readZone }), searching, service, running] as const,
     };
@@ -411,6 +423,8 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     requests: scripted.requests,
     model,
     prices,
+    taskModels,
+    accounts,
     parcels: post,
     fileReads,
     columns,
@@ -419,6 +433,15 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     act,
     attempt,
     settle: () => waitForQuiet(),
+
+    // Takes in a letter as a source of outside news would, now.
+    takeInLetter: async (box: string, sender: string) => {
+      await testHost.write(parts.letters.feature, (tx) =>
+        parts.letters.takeIn(tx, { box, sender, subject: 'The tiles', takenAtMs: clock.now() }),
+      );
+
+      await waitForQuiet();
+    },
 
     // Every byte of the store, as text.
     readStoredText: () => Buffer.from(testHost.store.readBytes()).toString('latin1'),
@@ -584,23 +607,4 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       await waitForQuiet();
     },
   };
-}
-
-// Declares the session a user's action comes from, whose ID here is the device's name, and sends the
-// conversation words of its own, as a reminder does.
-function buildDevices() {
-  const nudge = threads.messages.type({
-    value: z.object({ atMs: field.time(), about: field.outsideText() }),
-    pickShownAs: () => 'reminder',
-    formatWords: (shown) => `It is ${String(shown.atMs)}. Remember: ${shown.about}`,
-  });
-
-  const kit = defineFeature<object>()({
-    name: 'devices',
-    subjects: { session: { shortIDPrefix: 'ses' } },
-    migrations: [],
-    uses: { messages: threads.messages.use({ nudge }) },
-  });
-
-  return { feature: kit.feature({ operations: {} }), messages: kit.uses.messages };
 }

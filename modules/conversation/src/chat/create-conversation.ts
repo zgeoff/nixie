@@ -16,6 +16,7 @@ import { buildChatRetry } from './operations/build-chat-retry.ts';
 import { buildChatStartFresh } from './operations/build-chat-start-fresh.ts';
 import { buildChatStop } from './operations/build-chat-stop.ts';
 import { CHAT_MIGRATIONS } from './quiet/chat-migrations.ts';
+import { formatQuiet } from './quiet/format-quiet.ts';
 import { parseDuePayload } from './quiet/parse-due-payload.ts';
 import { pickNextQuiet } from './quiet/pick-next-quiet.ts';
 import { quietMatch } from './quiet/quiet-match.ts';
@@ -34,6 +35,7 @@ const OFFERS = {
     match: quietMatch,
     whileRunning: 'skip',
     message: CHAT_MESSAGE_TYPES.wentQuiet,
+    formatMatch: formatQuiet,
   },
 } as const;
 

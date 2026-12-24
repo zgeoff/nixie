@@ -917,12 +917,7 @@ test('it says when the converted task runs, and accounts each task, reminder and
         },
       ],
       pending: [],
-      unrepresentable: [
-        {
-          what: 'when a v1 task reports',
-          detail: expect.stringContaining('a v2 report wakes the conversation at once'),
-        },
-      ],
+      unrepresentable: [],
     },
     accounts: expect.arrayContaining([
       {
@@ -1189,7 +1184,12 @@ test.each([
     'schedule',
     ['reminders.cancel', 'reminders.set'],
   ],
-  ['a deny on policy_widen holds tasks.create', 'deny' as const, 'policy_widen', ['tasks.create']],
+  [
+    'a deny on policy_widen holds tasks.create',
+    'deny' as const,
+    'policy_widen',
+    ['tasks.create', 'tasks.use-guarded-model', 'tasks.give-own-note', 'tasks.change'],
+  ],
   [
     'a deny on memory writes holds every memory change, the gone ones through their successors',
     'deny' as const,
@@ -1215,7 +1215,10 @@ test.each([
       'tasks.message',
       'tasks.send',
       'tasks.create',
+      'tasks.use-guarded-model',
+      'tasks.give-own-note',
       'skills.restore',
+      'tasks.change',
     ],
   ],
   [
@@ -1235,6 +1238,8 @@ test.each([
       'tasks.list',
       'time.now',
       'notebook.list',
+      'tasks.read',
+      'tasks.runs',
     ],
   ],
   [
@@ -1627,9 +1632,11 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'tasks.end',
     'tasks.forget',
     'tasks.limits',
+    'tasks.notices',
     'tasks.post',
     'tasks.raise-limits',
     'tasks.set-limits',
+    'tasks.undo',
     'threads.list-waits',
     'threads.read',
     'threads.read-restored',
@@ -1663,6 +1670,7 @@ test('it keeps the converted quiet-time task waiting while you talk, and runs it
     },
     {
       text: 'Meter read.',
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
       when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
     },
   );

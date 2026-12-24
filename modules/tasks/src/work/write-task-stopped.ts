@@ -1,17 +1,16 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { RUN_SUBJECT_TYPE } from '../constants.ts';
-import type { TaskItemRow, TasksScope } from '../types.ts';
+import type { TasksScope } from '../types.ts';
 import { TASK_KINDS } from './constants.ts';
 import { readOpenRuns } from './state/read-open-runs.ts';
-import { toTaskThreadID } from './state/to-task-thread-id.ts';
-import type { TaskParts } from './types.ts';
+import type { TaskItem, TaskParts } from './types.ts';
 import { writeTaskEnded } from './write-task-ended.ts';
 
 // Calls off each run of the task with what it asked, ends its threads and stops its wait.
 export async function writeTaskStopped(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
-  task: TaskItemRow,
+  task: TaskItem,
 ): Promise<void> {
   const runs = await readOpenRuns(tx, task.task_id);
 
@@ -26,8 +25,8 @@ export async function writeTaskStopped(
   }
 
   // An ongoing task that rests between runs still has its thread.
-  if (task.is_ongoing === 1 && runs.length === 0) {
-    await parts.work.finish(tx.wired, toTaskThreadID(task.task_id, null), { leave: 'ended' });
+  if (task.thread_id !== null && runs.length === 0) {
+    await parts.work.finish(tx.wired, task.thread_id, { leave: 'ended' });
   }
 
   await writeTaskEnded(tx, parts, task.task_id, 'stopped');

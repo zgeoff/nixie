@@ -1,18 +1,12 @@
 import { pickRunOperations } from './pick-run-operations.ts';
 
-const TIME_TRIGGERS = ['time.at', 'time.repeats'];
-
-// What a task's wait may hear, out of the trigger it names and those of time, which every task keeps.
-// Left out for a task that was given everything.
+// What a task's wait may hear, out of the triggers a task may wait for: those it was given, and time,
+// which every task keeps. Left out for a task that was given everything.
 export function pickWaitOperations(
   actions: readonly string[] | null,
-  on: string,
+  triggers: readonly string[],
 ): { readonly operations?: readonly string[] } {
   return actions === null
     ? {}
-    : {
-        operations: pickRunOperations({ actions, isOngoing: true }, [
-          ...new Set([on, ...TIME_TRIGGERS]),
-        ]),
-      };
+    : { operations: pickRunOperations({ actions, isOngoing: true }, triggers) };
 }

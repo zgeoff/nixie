@@ -24,6 +24,10 @@ export function renderLimitNotice(reached: ReachedLimit, ownerName: string | nul
     return `The task "${reached.name}" is held: it has a dollar limit, and nixie doesn't know what its model costs. It goes on once ${owner.chooses} a model with a known price.`;
   }
 
+  if (meter === 'limits-damaged') {
+    return `The task "${reached.name}" is held: nixie can't read your limits for tasks. It goes on once ${owner.sets} them again.`;
+  }
+
   const notice = `The task "${reached.name}" paused: ${renderLimitReason(meter, reached)}. ${renderWayOn(meter, owner)} A limit at the maximum for all tasks needs that maximum raised first.`;
 
   return reached.failure === null ? notice : `${notice}\n\n${reached.failure}`;

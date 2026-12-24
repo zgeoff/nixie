@@ -70,7 +70,10 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'scripts.result': ['you', ...scripters],
     'scripts.stop': ['you', ...scripters],
     'tasks.create': ['you', 'conversation'],
-    'tasks.list': ['you', 'conversation', 'reader'],
+    'tasks.change': ['you', 'conversation'],
+    'tasks.list': ['you', 'conversation', 'reader', 'tasks'],
+    'tasks.read': ['you', 'conversation'],
+    'tasks.runs': ['you', 'conversation'],
     'tasks.stop': ['you', 'conversation'],
 
     // Only what starts a task picks its model.
@@ -81,6 +84,10 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // Each shares its tool name with tasks.message, so only one of the three goes to each caller.
     'tasks.send': ['tasks'],
     'tasks.post': ['you'],
+
+    // What the assistant changed, and the way back, which the conversation shows you.
+    'tasks.notices': ['you'],
+    'tasks.undo': ['you'],
 
     // Only an ongoing task ends itself. Anyone else stops it.
     'tasks.end': ['tasks'],

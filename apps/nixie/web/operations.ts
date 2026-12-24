@@ -5100,8 +5100,109 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Creates a task that works on its own from your brief, and returns its taskID. Its report reaches you as a message after this turn. Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary. When an open task may already cover the work, check tasks_list and send the work to it with tasks_message. When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant_task to offer the rules on one card. To change when an open task starts, create it again with the same name and brief and a new when; nothing else about it changes.
-    // effects: tasks.create
+    // Changes a task that has not ended, and keeps its ID, its thread and all that you leave out. Use it to give a task a new brief, another time or trigger, other tools or limits, or another way to report. An ongoing task gets a new brief as a message and works by it from then on. A task that starts fresh each time works by it from its next start. New limits hold from the next run. When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant_task to offer the rules on one card. To give a task one more piece of work, use tasks_message.
+    // effects: tasks.change, tasks.use-guarded-model, tasks.give-own-note
+    readonly 'tasks.change': {
+      readonly input: {
+        // field: id of tasks.task
+        readonly taskID: string;
+        readonly brief?: string;
+        readonly when?: {
+          readonly on: string;
+          readonly match: unknown;
+        } | null;
+        readonly actions?: readonly string[] | null;
+        readonly context?: {
+          readonly persona?: boolean;
+          readonly memory?: boolean;
+        };
+        readonly limits?: {
+          readonly turns?: number | null;
+          readonly dollars?: number | null;
+          readonly uses?: Readonly<Record<string, number>> | null;
+        };
+        readonly report?: 'wake' | 'next-turn' | 'none';
+        readonly model?: string | null;
+        readonly skills?: readonly string[] | null;
+        readonly accounts?: readonly string[];
+        readonly ownNotes?: boolean;
+      };
+      readonly output: {
+        readonly kind: 'changed';
+        readonly firstAtMs: number | null;
+        readonly rules: {
+          readonly changes: readonly string[];
+          readonly mayStillAsk: readonly string[];
+          readonly refused: readonly string[];
+        } | null;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'unknown-tools';
+            readonly unknown: readonly string[];
+            readonly available: readonly string[];
+            readonly sentence: string;
+          }
+        | {
+            readonly kind: 'over-limit';
+            readonly limit: 'turns' | 'dollars';
+            readonly max: number;
+          }
+        | {
+            readonly kind: 'limits-damaged';
+            readonly sentence: string;
+          }
+        | {
+            readonly kind: 'unknown-model';
+            readonly models: readonly {
+              readonly name: string;
+              readonly about: string;
+            }[];
+          }
+        | {
+            readonly kind: 'unknown-skills';
+            readonly unknown: readonly string[];
+            readonly skills: readonly string[];
+          }
+        | {
+            readonly kind: 'unknown-accounts';
+            readonly unknown: readonly string[];
+            readonly accounts: readonly string[];
+          }
+        | {
+            readonly kind: 'own-notes-need-a-trigger';
+          }
+        | {
+            readonly kind: 'unknown-uses';
+            readonly unknown: readonly string[];
+          }
+        | {
+            readonly kind: 'wait-refused';
+            readonly sentence: string;
+          }
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'ended';
+            readonly state: 'done' | 'failed' | 'stopped' | 'ended' | 'skipped';
+          }
+        | {
+            readonly kind: 'version-forgotten';
+          }
+        | {
+            readonly kind: 'nothing-to-change';
+          }
+        | {
+            readonly kind: 'would-never-start';
+          }
+        | {
+            readonly kind: 'no-next-start';
+          };
+    };
+
+    // Creates a task that works on its own from your brief, and returns its taskID. Its report reaches you as a message after this turn. Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary. When an open task may already cover the work, check tasks_list and send the work to it with tasks_message. For a task that repeats, name its tools in actions, so that {{ owner.name }} can answer for all of them once. When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant_task to offer the rules on one card. To change a task that has not ended, use tasks_change.
+    // effects: tasks.create, tasks.use-guarded-model, tasks.give-own-note
     readonly 'tasks.create': {
       readonly input: {
         readonly name: string;
@@ -5121,7 +5222,13 @@ declare module '@heynixie/contract' {
         readonly limits?: {
           readonly turns?: number;
           readonly dollars?: number;
+          readonly uses?: Readonly<Record<string, number>>;
         };
+        readonly report?: 'wake' | 'next-turn' | 'none';
+        readonly model?: string;
+        readonly skills?: readonly string[];
+        readonly accounts?: readonly string[];
+        readonly ownNotes?: true;
       };
       readonly output: {
         readonly kind: 'created';
@@ -5146,6 +5253,39 @@ declare module '@heynixie/contract' {
             readonly sentence: string;
           }
         | {
+            readonly kind: 'over-limit';
+            readonly limit: 'turns' | 'dollars';
+            readonly max: number;
+          }
+        | {
+            readonly kind: 'limits-damaged';
+            readonly sentence: string;
+          }
+        | {
+            readonly kind: 'unknown-model';
+            readonly models: readonly {
+              readonly name: string;
+              readonly about: string;
+            }[];
+          }
+        | {
+            readonly kind: 'unknown-skills';
+            readonly unknown: readonly string[];
+            readonly skills: readonly string[];
+          }
+        | {
+            readonly kind: 'unknown-accounts';
+            readonly unknown: readonly string[];
+            readonly accounts: readonly string[];
+          }
+        | {
+            readonly kind: 'own-notes-need-a-trigger';
+          }
+        | {
+            readonly kind: 'unknown-uses';
+            readonly unknown: readonly string[];
+          }
+        | {
             readonly kind: 'name-taken';
 
             // field: id of tasks.task
@@ -5158,11 +5298,6 @@ declare module '@heynixie/contract' {
             // field: id of tasks.task
             readonly taskID: string;
             readonly sentence: string;
-          }
-        | {
-            readonly kind: 'over-limit';
-            readonly limit: 'turns' | 'dollars';
-            readonly max: number;
           }
         | {
             readonly kind: 'wait-refused';
@@ -5186,7 +5321,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Returns the default and the most each task run may use, in turns and in dollars, and the version of these limits. A null limit is no limit.
+    // Returns the default and the most each task run may use, in turns and in dollars, and the version of these limits. A null limit is no limit. isDamaged says that the limits that were set can no longer be read, so tasks wait until you set them again.
     // effects: tasks.limits
     readonly 'tasks.limits': {
       readonly input: Readonly<Record<string, never>>;
@@ -5202,11 +5337,12 @@ declare module '@heynixie/contract' {
           };
         };
         readonly version: number;
+        readonly isDamaged: boolean;
       };
       readonly refusal: never;
     };
 
-    // Lists your tasks, each with its ID, name, state, tools, what starts it, when that comes next and its last report. Use it to find a task that already covers some work, to see how your tasks are doing, or to read a report again. To send a task a message, use tasks_message. problem says what keeps a task from working. For a task that ended itself, the report is the reason it gave.
+    // Lists the tasks, each with its ID, name, state, tools, what starts it, when that comes next, whom it waits for and its last report. Use it to find a task that already covers some work, to see how the tasks are doing, or to read a report again. To send a task a message, use tasks_message. problem says what keeps a task from working. For a task that ended itself, the report is the reason it gave.
     // effects: tasks.list
     readonly 'tasks.list': {
       readonly input: {
@@ -5217,6 +5353,7 @@ declare module '@heynixie/contract' {
           // field: id of tasks.task
           readonly taskID: string;
           readonly name: string | null;
+          readonly about: string | null;
           readonly isOngoing: boolean;
           readonly state:
             | 'running'
@@ -5228,16 +5365,79 @@ declare module '@heynixie/contract' {
             | 'stopped'
             | 'ended'
             | 'skipped';
+          readonly isStepping: boolean;
           readonly tools: readonly string[];
           readonly startsOn: string | null;
+          readonly startsWhen: string | null;
           readonly nextAtMs: number | null;
           readonly triggerID: string | null;
           readonly report: string | null;
           readonly problem: string | null;
+          readonly run: {
+            // field: id of tasks.run
+            readonly runID: string;
+
+            // field: time
+            readonly openedAtMs: number;
+            readonly startedBy: {
+              readonly on: string;
+              readonly dueAtMs: number | null;
+              readonly isLate: boolean;
+            } | null;
+            readonly limits: {
+              readonly turns: number | null;
+              readonly dollars: number | null;
+            };
+            readonly used: {
+              readonly turns: number;
+              readonly dollars: number;
+            };
+          } | null;
+          readonly waitsFor: readonly {
+            readonly kind: 'card' | 'answer' | 'trigger';
+            readonly what: string;
+            readonly sinceMs: number | null;
+          }[];
+          readonly waitedForBy: readonly {
+            // field: id of tasks.task
+            readonly taskID: string;
+            readonly name: string;
+          }[];
+          readonly openActions: number;
+
+          // field: time
+          readonly lastActiveAtMs: number;
 
           // field: time
           readonly createdAtMs: number;
           readonly endedAtMs: number | null;
+        }[];
+        readonly otherWork: readonly Readonly<Record<string, unknown>>[];
+      };
+      readonly refusal: never;
+    };
+
+    // Lists what was changed for you about tasks that start by themselves, newest first, each with whether it can be undone.
+    // effects: tasks.notices
+    readonly 'tasks.notices': {
+      readonly input: {
+        readonly limit?: number;
+      };
+      readonly output: {
+        readonly notices: readonly {
+          readonly changeID: string;
+
+          // field: id of tasks.task
+          readonly taskID: string;
+          readonly name: string;
+          readonly isOngoing: boolean;
+
+          // field: time
+          readonly atMs: number;
+          readonly kind: 'scheduled' | 'changed' | 'removed';
+          readonly startsWhen: string | null;
+          readonly nextAtMs: number | null;
+          readonly undo: 'available' | 'undone' | 'changed-since';
         }[];
       };
       readonly refusal: never;
@@ -5265,17 +5465,17 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the proposals that wait for {{ owner.name }}'s review, yours and those of the tasks you started, each with its ID, kind, the task that made it, when it lapses, whether {{ owner.name }} has seen it and the line its card shows. Use it before you propose something, so you never propose what already waits, and to find one to take back with proposals_withdraw. Only {{ owner.name }} approves or declines a proposal.
+    // Lists the proposals that wait for {{ owner.name }}'s review, yours and those of the tasks you started, each with its ID, the tool it would run, the task that made it, when it lapses, whether {{ owner.name }} has seen it and the line its card shows. Use it before you propose something, so you never propose what already waits, and to find one to take back with proposals_withdraw. Only {{ owner.name }} approves or declines a proposal.
     // effects: tasks.questions
     readonly 'tasks.questions': {
       readonly input: {
         readonly by?: 'me' | 'tasks';
-        readonly family?: 'action' | 'skill' | 'rule_change' | 'mcp' | 'prompt';
+        readonly tool?: string;
       };
       readonly output: {
         readonly proposals: readonly {
           readonly shortID: string;
-          readonly family: 'action' | 'skill' | 'rule_change' | 'mcp' | 'prompt';
+          readonly tool: string;
           readonly task: string | null;
           readonly state: 'pending' | 'deferred';
           readonly lapsesAt: string | null;
@@ -5324,7 +5524,170 @@ declare module '@heynixie/contract' {
             readonly kind: 'over-limit';
             readonly limit: 'turns' | 'dollars';
             readonly max: number;
+          }
+        | {
+            readonly kind: 'limits-damaged';
+            readonly sentence: string;
           };
+    };
+
+    // Reads one task in full: its whole brief, what starts it, its tools, limits, skills, model and accounts, how it reports, what it waits for, and the last times that came late or were skipped. Use it before you change a task, or to say what a task does. For its past runs and their reports, use tasks_runs.
+    // effects: tasks.read
+    readonly 'tasks.read': {
+      readonly input: {
+        // field: id of tasks.task
+        readonly taskID: string;
+      };
+      readonly output: {
+        // field: id of tasks.task
+        readonly taskID: string;
+        readonly name: string | null;
+        readonly about: string | null;
+        readonly isOngoing: boolean;
+        readonly state:
+          | 'running'
+          | 'waiting'
+          | 'paused'
+          | 'limited'
+          | 'done'
+          | 'failed'
+          | 'stopped'
+          | 'ended'
+          | 'skipped';
+        readonly isStepping: boolean;
+        readonly tools: readonly string[];
+        readonly startsOn: string | null;
+        readonly startsWhen: string | null;
+        readonly nextAtMs: number | null;
+        readonly triggerID: string | null;
+        readonly report: string | null;
+        readonly problem: string | null;
+        readonly run: {
+          // field: id of tasks.run
+          readonly runID: string;
+
+          // field: time
+          readonly openedAtMs: number;
+          readonly startedBy: {
+            readonly on: string;
+            readonly dueAtMs: number | null;
+            readonly isLate: boolean;
+          } | null;
+          readonly limits: {
+            readonly turns: number | null;
+            readonly dollars: number | null;
+          };
+          readonly used: {
+            readonly turns: number;
+            readonly dollars: number;
+          };
+        } | null;
+        readonly waitsFor: readonly {
+          readonly kind: 'card' | 'answer' | 'trigger';
+          readonly what: string;
+          readonly sinceMs: number | null;
+        }[];
+        readonly waitedForBy: readonly {
+          // field: id of tasks.task
+          readonly taskID: string;
+          readonly name: string;
+        }[];
+        readonly openActions: number;
+
+        // field: time
+        readonly lastActiveAtMs: number;
+
+        // field: time
+        readonly createdAtMs: number;
+        readonly endedAtMs: number | null;
+        readonly brief: string | null;
+        readonly when: {
+          readonly on: string;
+          readonly match: unknown;
+        } | null;
+        readonly actions: readonly string[] | null;
+        readonly limits: {
+          readonly turns: number | null;
+          readonly dollars: number | null;
+          readonly uses: Readonly<Record<string, number>>;
+        };
+        readonly reports: 'wake' | 'next-turn' | 'none';
+        readonly model: string | null;
+        readonly skills: readonly string[] | null;
+        readonly accounts: readonly string[];
+        readonly ownNotes: boolean;
+        readonly context: {
+          readonly persona: boolean;
+          readonly memory: boolean;
+        };
+        readonly threadID: string | null;
+        readonly passed: readonly {
+          // field: time
+          readonly dueAtMs: number;
+          readonly cameAtMs: number | null;
+          readonly missed: number;
+          readonly reason: string | null;
+        }[];
+      };
+      readonly refusal: {
+        readonly kind: 'not-found';
+      };
+    };
+
+    // Lists the past runs of the tasks, newest first, 50 at a time, each with how it ended, what it used, what started it and the first line of its report. passed lists the times that came late or were skipped, and why, from since on, or from the last 7 days. Use it to answer what a task did, or why it didn't run. Give a runID to read that run's whole report.
+    // effects: tasks.runs
+    readonly 'tasks.runs': {
+      readonly input: {
+        // field: id of tasks.task
+        readonly taskID?: string;
+        readonly outcome?: 'done' | 'failed' | 'stopped';
+
+        // field: time
+        readonly since?: number;
+        readonly cursor?: string;
+
+        // field: id of tasks.run
+        readonly runID?: string;
+      };
+      readonly output: {
+        readonly runs: readonly {
+          // field: id of tasks.run
+          readonly runID: string;
+
+          // field: id of tasks.task
+          readonly taskID: string;
+          readonly name: string;
+          readonly threadID: string;
+          readonly outcome: 'open' | 'done' | 'failed' | 'stopped';
+          readonly failure: string | null;
+          readonly turns: number;
+          readonly dollars: number;
+          readonly report: string | null;
+          readonly isReportCut: boolean;
+
+          // field: time
+          readonly openedAtMs: number;
+          readonly endedAtMs: number | null;
+          readonly startedBy: {
+            readonly on: string;
+            readonly dueAtMs: number | null;
+            readonly isLate: boolean;
+          } | null;
+        }[];
+        readonly passed: readonly {
+          // field: time
+          readonly dueAtMs: number;
+          readonly cameAtMs: number | null;
+          readonly missed: number;
+          readonly reason: string | null;
+
+          // field: id of tasks.task
+          readonly taskID: string;
+          readonly name: string;
+        }[];
+        readonly cursor: string | null;
+      };
+      readonly refusal: never;
     };
 
     // Sets the default and the most each task run may use, in turns and in dollars. A meter left out keeps its limit, and null removes it.
@@ -5384,6 +5747,44 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'ended';
             readonly state: 'done' | 'failed' | 'stopped' | 'ended' | 'skipped';
+          };
+    };
+
+    // Takes back the latest change that was made for you to a task that starts by itself.
+    // effects: tasks.undo
+    readonly 'tasks.undo': {
+      readonly input: {
+        readonly changeID: string;
+      };
+      readonly output: {
+        // field: id of tasks.task
+        readonly taskID: string;
+        readonly rules: {
+          readonly changes: readonly string[];
+          readonly mayStillAsk: readonly string[];
+          readonly refused: readonly string[];
+        } | null;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'version-forgotten';
+          }
+        | {
+            readonly kind: 'name-taken';
+
+            // field: id of tasks.task
+            readonly taskID: string;
+            readonly sentence: string;
+          }
+        | {
+            readonly kind: 'wait-refused';
+            readonly sentence: string;
+          }
+        | {
+            readonly kind: 'changed-since';
           };
     };
 

@@ -1,9 +1,9 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { readEventWords } from '../../state/read-event-words.ts';
-import type { TaskItemRow, TasksScope } from '../../types.ts';
-import { parseCreatedPayload } from '../state/parse-created-payload.ts';
-import type { TaskParts } from '../types.ts';
+import type { TasksScope } from '../../types.ts';
+import { parseDefinitionWords } from '../state/parse-definition-words.ts';
+import type { TaskItem, TaskParts } from '../types.ts';
 
 interface BriefDelivery {
   readonly threadID: string;
@@ -14,10 +14,10 @@ interface BriefDelivery {
 export async function writeBrief(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
-  task: TaskItemRow,
+  task: TaskItem,
   brief: BriefDelivery,
 ): Promise<void> {
-  const words = await readEventWords(tx, task.created_event_id, parseCreatedPayload);
+  const words = await readEventWords(tx, task.definition_event_id, parseDefinitionWords);
 
   await parts.messages.deliver(tx.wired, brief.threadID, 'brief', {
     key: 'brief',

@@ -4,21 +4,15 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { CHANGES_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { taskIDInput } from '../../inputs/task-id-input.ts';
-import type { TaskItemRow, TasksScope } from '../../types.ts';
+import type { TasksScope } from '../../types.ts';
 import { readTask } from '../state/read-task.ts';
-import type { TaskParts } from '../types.ts';
+import type { TaskItem, TaskParts } from '../types.ts';
 import { writeTaskStopped } from '../write-task-stopped.ts';
+import { endedRefusal, notFoundRefusal } from './change-refusal.ts';
 import { readNameFields } from './read-name-fields.ts';
 
 const stopTaskOutput = z.object({ kind: z.literal('stopped') });
-
-const stopTaskRefusal = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('not-found') }),
-  z.object({
-    kind: z.literal('ended'),
-    state: z.enum(['done', 'failed', 'stopped', 'ended', 'skipped']),
-  }),
-]);
+const stopTaskRefusal = z.discriminatedUnion('kind', [notFoundRefusal, endedRefusal]);
 
 type StopTaskRefusal = z.infer<typeof stopTaskRefusal>;
 
@@ -70,7 +64,7 @@ export function buildStopTask(
 }
 
 type Stoppable =
-  | { readonly kind: 'found'; readonly task: TaskItemRow }
+  | { readonly kind: 'found'; readonly task: TaskItem }
   | { readonly kind: 'refused'; readonly refusal: StopTaskRefusal };
 
 async function readStoppable(tx: ReadTx<TasksScope>, taskID: string): Promise<Stoppable> {

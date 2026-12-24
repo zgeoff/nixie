@@ -1358,8 +1358,15 @@
         {
           "side": "v2",
           "thread": "task",
+          "part": "the tool tasks_list",
+          "digest": "9589036a8e2f",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
           "part": "the tool tasks_message",
-          "digest": "fa8f68d25dcd",
+          "digest": "f3f0a712ff44",
           "steps": [6]
         },
         {
@@ -1379,7 +1386,7 @@
       ]
     },
     {
-      "what": "v2 creates every task with tasks_create, now or on a trigger, one-off or ongoing, where v1 starts, defines and closes one with a tool for each. Its task and time tools have names and words of their own, a task's rules come as one rules_grant_task card, and v2 has no task_report, because a task's final answer is its report",
+      "what": "v2 creates every task with tasks_create, now or on a trigger, one-off or ongoing, where v1 starts, defines and closes one with a tool for each, and v2 changes one with tasks_change, and reads it and its past runs with tasks_read and tasks_runs. Its task and time tools have names and words of their own, a task's rules come as one rules_grant_task card, and v2 has no task_report, because a task's final answer is its report",
       "why": {
         "kind": "decision",
         "decision": "One operation, tasks.create, makes every task, one-off or ongoing, with a wait that starts it. tasks.stop is v1's task.close"
@@ -1480,14 +1487,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "3a98f254c491",
+          "digest": "1fe1325ef851",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_list",
-          "digest": "5cf92166d684",
+          "digest": "f8c4d8471505",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1500,8 +1507,29 @@
         {
           "side": "v2",
           "thread": "conversation",
+          "part": "the tool tasks_change",
+          "digest": "f2d498efabc5",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool tasks_read",
+          "digest": "11f774c959f8",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool tasks_runs",
+          "digest": "a4fc7f50afdd",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
           "part": "the tool tasks_message",
-          "digest": "1182a96509b6",
+          "digest": "4c944dea1787",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1552,7 +1580,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_list",
-          "digest": "25bf9b79fc1d",
+          "digest": "a7f0708b209a",
           "steps": [6]
         },
         {
@@ -1719,7 +1747,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "606fa09182b4",
+          "digest": "aa70f421cffa",
           "steps": [6]
         },
         {
@@ -2093,7 +2121,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool proposals_list",
-          "digest": "6e4269c6fd3c",
+          "digest": "628a59531ea6",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {

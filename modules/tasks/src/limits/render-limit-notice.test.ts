@@ -27,6 +27,8 @@ test.each([
     goesOn: 'goes on once Robin chooses a model with a known price.',
   },
   { meter: 'no-price', name: null, goesOn: 'goes on once you choose a model with a known price.' },
+  { meter: 'limits-damaged', name: 'Robin', goesOn: 'goes on once Robin sets them again.' },
+  { meter: 'limits-damaged', name: null, goesOn: 'goes on once you set them again.' },
 ] as const)('it says what lets a run held at $meter go on, to a reader with $name', (row) => {
   const notice = renderLimitNotice(
     { name: 'Sow', meter: row.meter, usedTurns: 3, limitTurns: 3, failure: null },

@@ -6,8 +6,7 @@ import { WORK_SCHEMAS } from './work-schemas.ts';
 
 type Schemas = typeof WORK_SCHEMAS;
 
-// What an event of a kind keeps in the clear. A task that ends itself, a wait set again and a wake
-// keep nothing there.
+// What an event of a kind keeps in the clear. A task that ends itself, a wake and a rest keep nothing there.
 export type WorkClear =
   | {
       readonly [Name in keyof Schemas]: {
@@ -15,12 +14,9 @@ export type WorkClear =
         readonly clear: z.infer<Schemas[Name]>;
       };
     }[keyof Schemas]
-  | {
-      readonly kind: typeof TASK_KINDS.ending | typeof TASK_KINDS.waitSet | typeof TASK_KINDS.woken;
-    };
+  | { readonly kind: (typeof TASK_KINDS)['ending' | 'woken'] };
 
-// The one reader of what the events of a task and its runs keep in the clear, in every shape a kept
-// store holds. A missing list of actions or a missing limit is refused, because reading either as none
+// The one reader of what the events of a task and its runs keep in the clear. A missing list of actions or a missing limit is refused, because reading either as none
 // could let the task use or spend more.
 export function parseWorkClear(kind: string, clear: unknown): WorkClear {
   return match(kind)
@@ -28,6 +24,14 @@ export function parseWorkClear(kind: string, clear: unknown): WorkClear {
     .with(TASK_KINDS.created, (named) => ({
       kind: named,
       clear: parseStored(named, WORK_SCHEMAS.created, clear),
+    }))
+    .with(TASK_KINDS.changed, (named) => ({
+      kind: named,
+      clear: parseStored(named, WORK_SCHEMAS.changed, clear),
+    }))
+    .with(TASK_KINDS.undone, (named) => ({
+      kind: named,
+      clear: parseStored(named, WORK_SCHEMAS.undone, clear),
     }))
     .with(TASK_KINDS.runOpened, (named) => ({
       kind: named,
@@ -53,9 +57,17 @@ export function parseWorkClear(kind: string, clear: unknown): WorkClear {
       kind: named,
       clear: parseStored(named, WORK_SCHEMAS.waitBroken, clear),
     }))
+    .with(TASK_KINDS.waitSet, (named) => ({
+      kind: named,
+      clear: parseStored(named, WORK_SCHEMAS.waitSet, clear),
+    }))
     .with(TASK_KINDS.metered, (named) => ({
       kind: named,
       clear: parseStored(named, WORK_SCHEMAS.metered, clear),
+    }))
+    .with(TASK_KINDS.reported, (named) => ({
+      kind: named,
+      clear: parseStored(named, WORK_SCHEMAS.reported, clear),
     }))
     .with(TASK_KINDS.limitReached, (named) => ({
       kind: named,
@@ -73,7 +85,19 @@ export function parseWorkClear(kind: string, clear: unknown): WorkClear {
       kind: named,
       clear: parseStored(named, WORK_SCHEMAS.transcriptErased, clear),
     }))
-    .with(TASK_KINDS.ending, TASK_KINDS.waitSet, TASK_KINDS.woken, (named) => ({ kind: named }))
+    .with(TASK_KINDS.asked, (named) => ({
+      kind: named,
+      clear: parseStored(named, WORK_SCHEMAS.asked, clear),
+    }))
+    .with(TASK_KINDS.askClosed, (named) => ({
+      kind: named,
+      clear: parseStored(named, WORK_SCHEMAS.askClosed, clear),
+    }))
+    .with(TASK_KINDS.messageKept, (named) => ({
+      kind: named,
+      clear: parseStored(named, WORK_SCHEMAS.messageKept, clear),
+    }))
+    .with(TASK_KINDS.ending, TASK_KINDS.woken, (named) => ({ kind: named }))
     .otherwise(() => {
       throw new Error(`${kind} is not a tasks event kind`);
     });

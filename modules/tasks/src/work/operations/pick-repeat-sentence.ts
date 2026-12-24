@@ -1,49 +1,46 @@
-export interface KeptParts {
-  readonly isOngoing: boolean;
+import { match } from 'ts-pattern';
+import type { ChangedField } from '../definition/types.ts';
 
-  // The task's own limits, null for one that takes the user's default.
-  readonly turns: number | null;
-  readonly dollars: number | null;
-
-  // What it was given by name, or null for all that a task may hold.
-  readonly actions: readonly string[] | null;
-  readonly persona: boolean;
-  readonly memory: boolean;
-}
-
-// The parts a call gave. One it left out asks for no change.
-export type AskedParts = {
-  readonly [Name in keyof KeptParts]?: NonNullable<KeptParts[Name]> | undefined;
-};
-
-// What to tell a caller who creates a task again under the same name and brief: each part it gave
-// that differs and stays as it was, or null when none does. No operation changes one of them on a task
-// that is there: a raise of limits reaches only the run that is held at one.
-export function pickRepeatSentence(kept: KeptParts, asked: AskedParts): string | null {
+// What to tell a caller who creates a task again under the same name and brief: each part it gave that
+// differs and stays as it was, or null when none does.
+export function pickRepeatSentence(
+  fields: readonly ChangedField[],
+  isOngoingChanged: boolean,
+): string | null {
   const parts = [
-    ...(isChanged(kept.isOngoing, asked.isOngoing) ? ['whether it is ongoing'] : []),
-    ...(isChanged(toSortedText(kept.actions), toSortedText(asked.actions) ?? undefined)
-      ? ['its tools']
-      : []),
-    ...(isChanged(kept.turns, asked.turns) ? ['its limit of turns'] : []),
-    ...(isChanged(kept.dollars, asked.dollars) ? ['its dollar limit'] : []),
-    ...(isChanged(kept.persona, asked.persona) ? ['whether it reads the persona'] : []),
-    ...(isChanged(kept.memory, asked.memory) ? ['whether it reads the memory'] : []),
+    ...(isOngoingChanged ? ['whether it is ongoing'] : []),
+    ...fields.map((field) => nameField(field)),
   ];
 
-  return parts.length === 0
-    ? null
-    : `This task was already there, and this call did not change ${joinOr(parts)}. To change that, stop the task with tasks_stop, then create it again.`;
+  if (parts.length === 0) {
+    return null;
+  }
+
+  // Whether a task is ongoing is fixed as it is made.
+  const wayOn =
+    isOngoingChanged && fields.length === 0
+      ? 'To change that, stop the task with tasks_stop, then create it again.'
+      : 'To change what a task was given, use tasks_change.';
+
+  return `This task was already there, and this call did not change ${joinOr(parts)}. ${wayOn}`;
 }
 
-type Part = boolean | number | string | null;
-
-function isChanged(kept: Part, asked: Part | undefined): boolean {
-  return asked !== undefined && asked !== kept;
-}
-
-function toSortedText(actions: readonly string[] | null | undefined): string | null {
-  return actions?.toSorted().join('\n') ?? null;
+function nameField(field: ChangedField): string {
+  return match(field)
+    .with('brief', () => 'its brief')
+    .with('when', () => 'what starts it')
+    .with('actions', () => 'its tools')
+    .with('persona', () => 'whether it reads the persona')
+    .with('memory', () => 'whether it reads the memory')
+    .with('turns', () => 'its limit of turns')
+    .with('dollars', () => 'its dollar limit')
+    .with('uses', () => 'its caps on tools')
+    .with('report', () => 'how it reports')
+    .with('model', () => 'its model')
+    .with('skills', () => 'its skills')
+    .with('accounts', () => 'its accounts')
+    .with('ownNotes', () => 'whether it writes your own notes')
+    .exhaustive();
 }
 
 function joinOr(parts: readonly string[]): string {

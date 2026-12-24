@@ -43,6 +43,10 @@ export const CONTEXT_CALLER = 'context';
 // Those reads. They never ask, so a rule that asks before reads takes no memory away from a turn.
 export const CONTEXT_OPERATIONS = ['memory.context', 'models.context'] as const;
 
+// The effects that ask you whatever a rule says: a task gets a model that you marked to ask first, or
+// may write the assistant's own notes.
+export const ALWAYS_ASK_EFFECTS = ['tasks.use-guarded-model', 'tasks.give-own-note'] as const;
+
 // What a task may wait for.
 export const NIXIE_TRIGGERS = ['time.at', 'time.repeats', 'conversation.quiet'] as const;
 

@@ -11,6 +11,9 @@ export interface TaskProblemFacts {
 
   // Its run was interrupted, and waits for a message.
   readonly isInterrupted: boolean;
+
+  // An answer it asked for came past the limit on wakes, and didn't wake it.
+  readonly isUnheard: boolean;
   readonly waitBreak: TaskWaitBreak | null;
 
   // What it was given that has gone.
@@ -25,6 +28,11 @@ export function renderTaskProblem(facts: TaskProblemFacts): string | null {
   const problems = [
     ...(facts.meter === null ? [] : [renderMeter(facts.meter, buildOwnerClauses(facts.ownerName))]),
     ...(facts.isInterrupted ? ['It was interrupted. Send it a message to let it go on.'] : []),
+    ...(facts.isUnheard
+      ? [
+          'What it asked for came, but too many messages in a row had woken it, so it has not read that. Send it a message to let it go on.',
+        ]
+      : []),
     ...(facts.waitBreak === null ? [] : [renderNoStart(facts.waitBreak)]),
     ...facts.gone.map((action) => `${renderGoneAction(action)}.`),
   ];
@@ -55,6 +63,10 @@ function renderMeter(meter: RunMeter, owner: OwnerClauses): string {
       'no-price',
       () =>
         `It has a dollar limit, and nixie doesn't know what its model costs. It goes on once ${owner.chooses} a model with a known price.`,
+    )
+    .with(
+      'limits-damaged',
+      () => `nixie can't read the limits for tasks. It goes on once ${owner.sets} them again.`,
     )
     .exhaustive();
 }

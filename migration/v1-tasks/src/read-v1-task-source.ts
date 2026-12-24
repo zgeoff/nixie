@@ -7,14 +7,15 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
   return {
     tasks: source
       .all(
-        `SELECT task_id, is_conversation, state, definition_id, created_sequence, read_cursor
-        FROM tasks ORDER BY created_sequence`,
+        `SELECT task_id, is_conversation, state, definition_id, definition_hash, created_sequence,
+          read_cursor FROM tasks ORDER BY created_sequence`,
       )
       .map((row) => ({
         task_id: readText(row, 'task_id'),
         is_conversation: readInteger(row, 'is_conversation'),
         state: readText(row, 'state'),
         definition_id: readOptionalText(row, 'definition_id'),
+        definition_hash: readOptionalText(row, 'definition_hash'),
         created_sequence: readInteger(row, 'created_sequence'),
         read_cursor: readInteger(row, 'read_cursor'),
       })),

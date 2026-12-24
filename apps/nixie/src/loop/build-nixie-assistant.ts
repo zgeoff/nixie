@@ -25,6 +25,7 @@ import type { SandboxHost } from '@heynixie/sandboxes';
 import { createExecuteSurface } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
+import { pickTaskTools, pickToolName } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
 import { createTime } from '@heynixie/time';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
@@ -34,12 +35,12 @@ import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
 import {
   CONTEXT_CALLER,
   CONVERSATION_FEATURE,
+  NIXIE_TRIGGERS,
   TASKS_FEATURE,
   WAKE_LIMIT,
 } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
-import { pickTaskTools } from '../tasks/pick-task-tools.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
 import { IDLE_WAKE_SENTENCE, STARTS_LOADED } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
@@ -217,22 +218,36 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const surfaces = needs.listSurfaces(execute);
 
+  const collectOperations = (features: readonly Feature[]) =>
+    Object.fromEntries(
+      [...features, threading.owner].flatMap((feature) => Object.entries(feature.operations)),
+    );
+
   const listTools = () => {
     const features = reach.listFeatures();
 
     return pickTaskTools({
       grantable: reach.listGrantable(),
       usable: reach.forKind(TASKS_FEATURE),
-      operations: Object.fromEntries(
-        [...features, threading.owner].flatMap((feature) => Object.entries(feature.operations)),
-      ),
+      triggers: NIXIE_TRIGGERS,
+      operations: collectOperations(features),
       features,
       surfaces,
     });
   };
 
+  const listTriggers = () => {
+    const usable = reach.forKind(TASKS_FEATURE);
+
+    return NIXIE_TRIGGERS.filter((trigger) => usable.includes(trigger));
+  };
+
   const tasked = buildNixieTasks({
+    threadID: CONVERSATION_THREAD_ID,
     listTools,
+    listTriggers,
+    toToolName: (operation) => pickToolName(operation, collectOperations(reach.listFeatures())),
+    readPassed: telling.readPassed,
     renderSystem: (_wired, task) =>
       Promise.resolve(
         instructing.renderTask({
@@ -241,11 +256,11 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
           hasPersona: task.context.persona,
         }),
       ),
-    renderCompaction,
+    renderCompaction: (wired, _task, summary) => renderCompaction(wired, summary),
     listContextOperations,
     ownerName,
     isOwner,
-    prices: needs.modelChoice,
+    models: needs.modelChoice,
     wakeLimit: WAKE_LIMIT,
     rules: {
       readProposal: (wired, grant) =>

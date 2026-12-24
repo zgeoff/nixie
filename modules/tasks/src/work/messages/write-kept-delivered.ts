@@ -1,0 +1,69 @@
+import type { SubjectRef, WriteTx } from '@heynixie/kernel';
+import { TASK_SUBJECT_TYPE } from '../../constants.ts';
+import type { TasksScope } from '../../types.ts';
+import { readTaskName } from '../state/read-task-name.ts';
+import { readTask } from '../state/read-task.ts';
+import type { TaskItem, TaskParts } from '../types.ts';
+import type { KeptMessage } from './read-kept-messages.ts';
+
+interface KeptDelivery {
+  readonly task: TaskItem;
+  readonly threadID: string;
+  readonly kept: readonly KeptMessage[];
+}
+
+// Gives a task's new start what others wrote since the last one, each from whoever wrote it. The start
+// wakes the thread, so none of them does.
+export async function writeKeptDelivered(
+  tx: WriteTx<TasksScope>,
+  parts: Pick<TaskParts, 'messages' | 'options'>,
+  delivery: KeptDelivery,
+): Promise<void> {
+  for (const message of delivery.kept) {
+    const words = message.words;
+
+    if (words === null) {
+      continue;
+    }
+
+    const sender =
+      message.row.from_task_id === null ? null : await readTask(tx, message.row.from_task_id);
+
+    const shared = {
+      key: `kept/${message.row.event_id}`,
+      copies: [
+        toTaskRef(delivery.task.task_id),
+        ...(sender === null ? [] : [toTaskRef(sender.task_id)]),
+      ],
+      wake: false,
+    };
+
+    if (sender !== null) {
+      await parts.messages.deliver(tx.wired, delivery.threadID, 'said', {
+        ...shared,
+        value: { name: await readTaskName(tx, sender), text: words.text },
+      });
+
+      continue;
+    }
+
+    await parts.messages.deliver(tx.wired, delivery.threadID, 'text', {
+      ...shared,
+      value: { ...words },
+      from:
+        message.row.sent_by === 'user'
+          ? {
+              action: {
+                id: message.row.action_id,
+                actor: { id: message.row.actor_id, label: '' },
+                cause: [],
+              },
+            }
+          : { thread: parts.options.threadID },
+    });
+  }
+}
+
+function toTaskRef(taskID: string): SubjectRef {
+  return { type: TASK_SUBJECT_TYPE, id: taskID };
+}

@@ -14,6 +14,12 @@ export const sendTaskMessageInput = z.object({
       'The ID of the task, or conversation for the chat with {{ owner.name }}. To answer a message, send it to its sender.',
     ),
   text: messageTextField,
+  asks: z
+    .literal(true)
+    .exactOptional()
+    .describe(
+      'true when you need an answer to go on. You then wait, with no turn, until the receiver or {{ owner.name }} writes to you. It always wakes the receiver.',
+    ),
   wake: wakeField
     .optional()
     .describe(

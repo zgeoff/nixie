@@ -1,13 +1,13 @@
 import type { TurnFailure } from '@heynixie/agent';
 import type { WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
-import { CONVERSATION_ID, RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
-import type { TaskItemRow, TasksScope } from '../../types.ts';
+import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import type { TasksScope } from '../../types.ts';
 import { LIMIT_HOLD_REASON } from '../constants.ts';
 import { cutLastError } from '../messages/cut-last-error.ts';
 import { readRun } from '../state/read-run.ts';
 import { readTaskName } from '../state/read-task-name.ts';
-import type { TaskParts } from '../types.ts';
+import type { TaskItem, TaskParts } from '../types.ts';
 
 export interface HeldRun {
   readonly runID: string;
@@ -21,7 +21,7 @@ export interface HeldRun {
 export async function writeRunHeld(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
-  task: TaskItemRow,
+  task: TaskItem,
   held: HeldRun,
 ): Promise<void> {
   const run = await readRun(tx, held.runID);
@@ -34,7 +34,7 @@ export async function writeRunHeld(
 
   const lastError = held.failure?.lastError ?? null;
 
-  await parts.messages.deliver(tx.wired, CONVERSATION_ID, 'limited', {
+  await parts.messages.deliver(tx.wired, parts.options.threadID, 'limited', {
     key: `limited/${held.runID}/${tx.newID()}`,
     value: {
       name,
