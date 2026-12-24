@@ -25,7 +25,10 @@ export function pickHistoryAnchor(records: readonly LoopRecord[]): string | null
     .findLast(
       (record) =>
         record.kind === 'cursor' ||
-        (record.kind === 'input' && !record.wake && record.turnID !== turnID),
+        (record.kind === 'input' &&
+          !record.wake &&
+          record.isReadAgain !== true &&
+          record.turnID !== turnID),
     );
 
   return before?.kind === 'cursor' || (before?.kind === 'input' && !before.wake)

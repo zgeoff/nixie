@@ -1,6 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { LoopScope } from '../types.ts';
-import { probeFilesGone } from './probe-files-gone.ts';
 import { readHasLostWords } from './read-has-lost-words.ts';
 import type { SentIDs, StepRun } from './types.ts';
 
@@ -15,4 +14,26 @@ export async function probeRequestLost(
   const hasLostWords = await readHasLostWords(tx, run, sentIDs.records);
 
   return hasLostWords || probeFilesGone(tx, run, sentIDs.files);
+}
+
+async function probeFilesGone(
+  tx: ReadTx<LoopScope>,
+  run: StepRun,
+  fileIDs: readonly string[],
+): Promise<boolean> {
+  const files = run.runtime.files;
+
+  if (files === null) {
+    return false;
+  }
+
+  for (const fileID of new Set(fileIDs)) {
+    const info = await files.readInfo(run.thread.threadID, fileID, tx.wired);
+
+    if (info === null) {
+      return true;
+    }
+  }
+
+  return false;
 }

@@ -25,9 +25,7 @@ test.each([
   const messages = [ctx.build('m-1', 'abcd'), ctx.build('m-2', 'efgh'), ctx.build('m-3', 'ijkl')];
 
   expect(
-    pickRecentMessages(messages, { end, lostIDs: new Set(), budgetTokens }).map(
-      (message) => message.messageID,
-    ),
+    pickRecentMessages(messages, end, budgetTokens).map((message) => message.messageID),
   ).toStrictEqual([...expected]);
 });
 
@@ -36,23 +34,8 @@ test('it skips a forgotten message', () => {
   const messages = [ctx.build('m-1', 'abcd'), ctx.build('m-2', null)];
 
   expect(
-    pickRecentMessages(messages, {
-      end: { messageID: 'm-2', isIncluded: true },
-      lostIDs: new Set(),
-      budgetTokens: 100,
-    }).map((message) => message.messageID),
+    pickRecentMessages(messages, { messageID: 'm-2', isIncluded: true }, 100).map(
+      (message) => message.messageID,
+    ),
   ).toStrictEqual(['m-1']);
-});
-
-test('it picks a message behind the end that the turn lost its copy of', () => {
-  const ctx = setupTest();
-  const messages = [ctx.build('m-1', 'abcd'), ctx.build('m-2', 'efgh'), ctx.build('m-3', 'ijkl')];
-
-  expect(
-    pickRecentMessages(messages, {
-      end: { messageID: 'm-2', isIncluded: false },
-      lostIDs: new Set(['m-3']),
-      budgetTokens: 100,
-    }).map((message) => message.messageID),
-  ).toStrictEqual(['m-1', 'm-3']);
 });

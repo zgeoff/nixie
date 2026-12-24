@@ -852,6 +852,93 @@ test('it tells an open turn again of a late result whose file the user forgets, 
   ]);
 });
 
+test('it tells an open turn again of a late result that an earlier rebuild left behind, once', async () => {
+  const ctx = await setupTest({ asks: ['threads.read'] });
+  const file = await ctx.upload('orchid-bed.png');
+
+  const thinking = Promise.withResolvers<void>();
+
+  ctx.script(
+    { text: 'Noted.' },
+    { toolUses: [{ name: 'log_read', input: {} }] },
+    { toolUses: [{ name: 'time_now', input: {} }], gate: thinking.promise },
+    { text: 'An orchid.', gate: new Promise(() => {}) },
+    { text: 'Still an orchid.', gate: new Promise(() => {}) },
+    { text: 'It is gone.' },
+    { text: 'Hello.' },
+  );
+
+  await ctx.post({ text: 'Look.', files: [file] });
+
+  const posted = ctx.post({ text: 'What did I send?' });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  const late = ctx.answer('approve');
+
+  await waitFor(async () => {
+    const questions = await ctx.readQuestions();
+
+    expect(questions).toBeEmpty();
+  });
+
+  const extra = ctx.post({ text: 'The gate is open.' });
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toContain('The gate is open.');
+  });
+
+  thinking.resolve();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  const page = await ctx.read();
+
+  const extraID = z
+    .array(z.object({ messageID: z.string(), text: z.string().optional() }))
+    .parse(page)
+    .find((message) => message.text === 'The gate is open.')?.messageID;
+
+  const rebuilding = ctx.act('kernel.forget', {
+    subject: { type: 'threads.message', id: extraID },
+  });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(5);
+  });
+
+  await ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
+  await Promise.all([posted, late, extra, rebuilding]);
+  await ctx.post({ text: 'Hi.' });
+
+  expect({
+    requests: ctx.requests.slice(3).map((request) => {
+      const text = JSON.stringify(request.messages);
+
+      return {
+        results: text.split('An action settled').length - 1,
+        isNamed: text.includes('orchid-bed'),
+        isInOrder: text.indexOf('What did I send?') < text.indexOf('An action settled'),
+      };
+    }),
+    kinds: await ctx.readKindsHolding('orchid-bed'),
+  }).toStrictEqual({
+    requests: [
+      { results: 1, isNamed: true, isInOrder: true },
+      { results: 1, isNamed: true, isInOrder: true },
+      { results: 1, isNamed: false, isInOrder: true },
+      { results: 1, isNamed: false, isInOrder: true },
+    ],
+    kinds: [],
+  });
+});
+
 test('it rebuilds a transcript with no name of a file that is forgotten as the step reads it back', async () => {
   const ctx = await setupTest({ asks: ['threads.read'] });
   const file = await ctx.upload('orchid-bed.png');

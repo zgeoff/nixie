@@ -8,7 +8,7 @@ import type { KeptFiles, RenewalReason } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectEarlierMessageIDs } from './collect-earlier-message-ids.ts';
-import { collectLostMessageIDs } from './collect-lost-message-ids.ts';
+import { collectOpenTurnStart } from './collect-open-turn-start.ts';
 import { collectReplayedNews } from './collect-replayed-news.ts';
 import { pickCacheKey } from './pick-cache-key.ts';
 import { pickDeviceFacts } from './pick-device-facts.ts';
@@ -18,9 +18,10 @@ import { pickMessageTags } from './pick-message-tags.ts';
 import { pickRecentMessages } from './pick-recent-messages.ts';
 import { collectLostRecords, collectOpenTurn } from './pick-step.ts';
 import { pickWords } from './pick-words.ts';
-import { probeNamesGone } from './probe-names-gone.ts';
 import { readCurrentWords } from './read-current-words.ts';
+import { readHasLostName } from './read-has-lost-name.ts';
 import { readKeptFiles } from './read-kept-files.ts';
+import { readThreadMessages } from './read-thread-messages.ts';
 import { toNewsWords } from './to-news-words.ts';
 import { toPastedPayload } from './to-pasted-payload.ts';
 import type { Moved, StepRun } from './types.ts';
@@ -32,11 +33,7 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
   const reason = asked === 'forget' ? await readLossReason(run) : asked;
   const anchor = pickHistoryAnchor(run.records);
   const end = pickHistoryEnd(run.records);
-  const lostIDs = collectLostMessageIDs(run.records);
-
-  const read =
-    end === null ? [] : await readThreadMessages(run, anchor, [end.messageID, ...lostIDs]);
-
+  const read = end === null ? [] : await readThreadMessages(run, anchor, [end.messageID]);
   const earlier = collectEarlierMessageIDs(run.records, run.allRecords);
 
   // The transcript tells of an event as news, and never as a message.
@@ -44,11 +41,16 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
     (message) => !earlier.has(message.messageID) && message.messageType !== EVENTS_TYPE,
   );
 
-  const recent = pickRecentMessages(messages, {
-    end,
-    lostIDs,
-    budgetTokens: run.runtime.settings.rebuildTokens,
-  });
+  // A message that the open turn read again stays with the turn, wherever it came.
+  const heldIDs = new Set(
+    collectOpenTurnStart(run.records).flatMap((record) =>
+      record.kind === 'input' && !record.wake ? [record.messageID] : [],
+    ),
+  );
+
+  const recent = pickRecentMessages(messages, end, run.runtime.settings.rebuildTokens).filter(
+    (message) => !heldIDs.has(message.messageID),
+  );
 
   const replayed = await readReplayedNews(run, recent[0]?.messageID);
 
@@ -63,7 +65,7 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
   const oldKey = pickCacheKey(run.records, run.thread.threadID);
 
   const isKept = await run.ctx.write(async (tx) => {
-    const isStale = await probeNamesGone(tx, run, recent);
+    const isStale = await readHasLostName(tx, run, recent);
 
     if (isStale) {
       return false;
@@ -122,39 +124,6 @@ async function readLossReason(run: StepRun): Promise<RenewalReason> {
   return lostIDs.length > 0 && lostIDs.every((eventID) => expired.has(eventID))
     ? 'expiry'
     : 'forget';
-}
-
-const PAGE_LIMIT = 100;
-
-// Pages after the anchor until each wanted message is read or the thread runs out.
-async function readThreadMessages(
-  run: StepRun,
-  anchor: string | null,
-  wantedIDs: readonly string[],
-): Promise<ThreadMessage[]> {
-  const messages: ThreadMessage[] = [];
-
-  const missing = new Set(wantedIDs);
-
-  let after = anchor;
-  let isDone = false;
-
-  while (!isDone) {
-    const page = await run.thread.step.readPast(after, PAGE_LIMIT);
-
-    messages.push(...page);
-
-    for (const message of page) {
-      missing.delete(message.messageID);
-    }
-
-    const last = page.at(-1);
-
-    isDone = last === undefined || page.length < PAGE_LIMIT || missing.size === 0;
-    after = last?.messageID ?? after;
-  }
-
-  return messages;
 }
 
 async function readReplayedNews(

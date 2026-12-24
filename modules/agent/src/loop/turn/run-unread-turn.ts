@@ -3,9 +3,9 @@ import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
 import { isRunOver } from './is-run-over.ts';
 import { pickTurnGaps } from './pick-turn-gaps.ts';
 import { pickUnread } from './pick-unread.ts';
-import { probeNamesGone } from './probe-names-gone.ts';
 import { readCurrentWords } from './read-current-words.ts';
 import { readFittingFiles } from './read-fitting-files.ts';
+import { readHasLostName } from './read-has-lost-name.ts';
 import { sendUpdate } from './send-update.ts';
 import type { Moved, StepRun } from './types.ts';
 import { writeInputs } from './write-inputs.ts';
@@ -36,12 +36,6 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
       return { kind: 'none' } as const;
     }
 
-    const isStale = await probeNamesGone(tx, run, unread);
-
-    if (isStale) {
-      return { kind: 'stale' } as const;
-    }
-
     const messages = await readCurrentWords(tx, unread);
 
     const plan = pickUnread(messages, {
@@ -65,6 +59,12 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
     }
 
     const batch = plan.batch;
+
+    const isStale = await readHasLostName(tx, run, batch.messages);
+
+    if (isStale) {
+      return { kind: 'stale' } as const;
+    }
 
     await step.take(tx.wired, batch.messages);
 

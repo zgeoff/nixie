@@ -21,6 +21,9 @@ export interface TakenInputs extends Batch {
   // The gaps before the turn, for messages that start one.
   readonly gaps?: TurnGaps;
 
+  // The turn had these messages before, and lost its copies.
+  readonly isReadAgain?: true;
+
   // The files of each message, by the message's ID.
   readonly kept: ReadonlyMap<string, KeptFiles>;
 }
@@ -50,6 +53,7 @@ export async function writeInputs(
         ...(taken.isEnded && message === kept.at(-1) ? { endsBatch: true } : {}),
         ...toFilesClear(taken.kept.get(message.messageID) ?? {}),
         ...(message === kept[0] ? { ...taken.gaps } : {}),
+        ...(taken.isReadAgain === undefined ? {} : { isReadAgain: true }),
         ...pickTurnScope(thread),
       },
       payload: {
