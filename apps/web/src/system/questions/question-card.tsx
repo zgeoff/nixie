@@ -372,7 +372,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       ) : null}
       {isProgram ? <ProgramPart actionID={question.actionID} /> : null}
       {outcome === null && isErasing ? <p className={meta}>{BACKUPS_KEEP_FORGOTTEN_TEXT}</p> : null}
-      {outcome === null ? null : <CardOutcomeText outcome={outcome} questionID={question.id} />}
+      {outcome === null ? null : <CardOutcomeText outcome={outcome} question={question} />}
       {ruleError === null ? null : <p role="alert">{ruleError}</p>}
       {outcome === null &&
       (answer.data?.kind === 'not-run' || answer.data?.kind === 'invalid-edit') ? (

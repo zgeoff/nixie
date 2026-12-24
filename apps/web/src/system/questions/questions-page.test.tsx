@@ -74,7 +74,9 @@ test('it keeps a card above the next one once you answer it', async () => {
   await rendered.findByText('Approved. nixie ran it.');
 
   expect(rendered.getAllByRole('region').map((card) => card.textContent)).toStrictEqual([
-    expect.stringMatching(/^Water the tomato bed.*Approved\. nixie ran it\.$/u),
+    expect.stringMatching(
+      /^Water the tomato bed.*Approved\. nixie ran it\. See it in Activity\.$/u,
+    ),
     expect.stringMatching(/^Water the bean bed/u),
   ]);
 });
@@ -146,7 +148,7 @@ test('it keeps the card of a question that ended elsewhere, with no buttons and 
   }).toStrictEqual({
     height: '',
     words: 'This no longer waits for you. See Activity for how it ended.',
-    link: '/activity',
+    link: '/activity?action=action-1',
     buttons: [],
   });
 });
@@ -470,7 +472,7 @@ test('it shows no buttons, takes no more words and names no ending when a questi
   expect({ early, buttons, ended: ended.textContent }).toStrictEqual({
     early: null,
     buttons: [],
-    ended: 'Approved. nixie ran it.',
+    ended: 'Approved. nixie ran it. See it in Activity.',
   });
 
   expect(within(card).getByRole('definition')).toHaveTextContent(/^Tomatoes and peas$/u);
