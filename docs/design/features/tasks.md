@@ -524,7 +524,10 @@ alone.
 
 - Last words answer only a question that the task run has read. One that arrived without waking it,
   past the limit on waking in a row, stays open until a task run reads it. The next start of a
-  one-off would never hear it, so there the ask closes as in step 4.
+  one-off would never hear it, so there the ask closes as in step 4. Tasks keeps the key of each
+  question with its ask, and asks threads which were read when the task run ends. One that was read
+  is enough.
+- When every question of an ask was forgotten, the ask closes as in step 4.
 - The answer reads as words from outside, as a report does. Last words that weren't meant as an
   answer can reach the task that asked, and it can ask again.
 - When the report already goes to the task that asked, because it started the other one, the report
@@ -681,6 +684,7 @@ await parts.work.begin(tx.wired, threadID, {
 // Threads
 formatMatch?: (match, zone) => string; // on a trigger: "every Monday at 09:00", for a card or a page
 waits.describe(wired, when); // those words for one wait, or null when nothing offers the trigger
+messages.readDelivered(wired, threadID, keys); // 'unread' is new, beside 'present' and 'forgotten'
 fired.dueAtMs; // when the start was due, or null, so the page can say how late it came
 work.isStepping(wired, threadID); // a step is under way. The agent's own call below asks it
 
@@ -691,6 +695,9 @@ work.readTurnState(wired, threadID); // 'open' | 'over' | 'interrupted' | null
 
 - Threads also takes a cap in `maxActions` on a tool that isn't there, and holds it once the tool is
   back. Today a task with such a cap can't start. Tasks checks the names itself.
+- `readDelivered` answers `'unread'` until a step takes the message, so tasks can tell whether the
+  one asked has read the question. A forgotten message still answers `'forgotten'`. Only tests call
+  it today.
 - `readTurnState` takes the place of `probeInterrupted`, which only tasks calls.
 - The kernel doesn't change.
 
