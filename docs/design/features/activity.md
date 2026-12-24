@@ -88,7 +88,7 @@ Everything else stays as in v1. These behaviours are easy to miss:
 - It stays away while a card of the thread waits for you, and for the rest of a turn once anything
   is forgotten.
 - It's written only while a tab shows the thread. When you leave and come back to the same work,
-  nixie asks the model nothing new.
+  nixie shows the same line and asks the model nothing new.
 - The line is never stored, and the assistant never sees it.
 
 ## The detail a builder needs
@@ -169,7 +169,7 @@ await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
   or the turn ends. The page can't clear a task's line by itself, because the live feed carries the
   conversation's turns alone.
 - Two tabs on one thread show the same line, from one request. nixie sends the line again to a tab
-  that opens later, because the live feed replays nothing.
+  that opens later or comes back, because the live feed replays nothing.
 - The conversation draws it beside its spinner, in place of words such as "Thinking…", and draws the
   spinner alone when no line comes. A task's page draws it with the same hook,
   `useWorkingLine(threadID)`, once the [tasks](./tasks.md) feature builds that page.
