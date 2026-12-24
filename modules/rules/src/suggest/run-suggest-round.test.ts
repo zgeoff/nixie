@@ -62,6 +62,12 @@ async function setupTest(options: Partial<RulesOptions> = {}) {
       await desk.answer(asked, 'approve');
     },
 
+    approveRunIn: async (folder: string) => {
+      const asked = await desk.assistant.act('desk.run', { command: 'git status', folder });
+
+      await desk.answer(asked, 'approve');
+    },
+
     // Kills nixie between the suggestion's own record and its card.
     crashAsItAsks: async () => {
       const crashed = Promise.withResolvers<Promise<void>>();
@@ -595,4 +601,122 @@ test('it keeps a suggestion open when a rule covers only one exact command of th
   const ends = await ctx.readEnds();
 
   expect(ends).toStrictEqual([null]);
+});
+
+test('it suggests a rule past an ask rule whose condition let each approval by', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.writeRule({
+    name: 'system folder',
+    ruling: 'ask',
+    effects: ['desk.run'],
+    condition: 'args.folder == "/etc"',
+    note: 'Ask in the system folder.',
+  });
+
+  await ctx.approveRunIn('/srv/garden');
+  await ctx.approveRunIn('/srv/garden');
+  await ctx.approveRunIn('/srv/garden');
+
+  // Each is kept only because no rule decided it.
+  const kept = await ctx.desk.testHost.readKindPayloads('rules.answer-kept');
+  const suggested = await ctx.readSuggested();
+
+  expect([kept.length, suggested.length]).toStrictEqual([3, 1]);
+});
+
+test.each<[string, Pick<RuleBody, 'ruling' | 'checks' | 'except' | 'condition'>]>([
+  ['a deny whose condition reads it', { ruling: 'deny', condition: 'args.folder == "/etc"' }],
+  ['an ask when it is left out', { ruling: 'ask', condition: '!has(args.folder)' }],
+  ['an ask when no such name is given', { ruling: 'ask', condition: '!("folder" in args)' }],
+  [
+    'an ask anywhere but in one folder',
+    { ruling: 'ask', condition: '!(has(args.folder) && args.folder == "/srv/garden")' },
+  ],
+  ['an ask with a check on it', { ruling: 'ask', checks: [{ arg: 'folder', op: 'left-out' }] }],
+  ['an allow with a check on it', { ruling: 'allow', checks: [{ arg: 'folder', op: 'left-out' }] }],
+  [
+    'an ask with a block for it',
+    { ruling: 'ask', except: [{ checks: [{ arg: 'folder', op: 'eq', value: '/srv/garden' }] }] },
+  ],
+])(
+  'it suggests a rule when a kept answer lacks the argument that decides %s',
+  async (_title, rule) => {
+    const ctx = await setupTest();
+
+    await ctx.desk.writeRule({
+      name: 'folders',
+      effects: ['desk.run'],
+      note: 'Turns on the folder.',
+      ...rule,
+    });
+
+    await ctx.approveRunIn('/srv/garden');
+    await ctx.approveRunIn('/srv/garden');
+    await ctx.approveRunIn('/srv/garden');
+
+    const kept = await ctx.desk.testHost.readKindPayloads('rules.answer-kept');
+    const suggested = await ctx.readSuggested();
+
+    expect([kept.length, suggested.length]).toStrictEqual([3, 1]);
+  },
+);
+
+test('it suggests nothing when an ask rule decides the command whatever the folder is', async () => {
+  const ctx = await setupTest();
+
+  await ctx.approveRunIn('/srv/garden');
+  await ctx.approveRunIn('/srv/garden');
+  await ctx.approveRunIn('/srv/garden');
+
+  await ctx.desk.writeRule({
+    name: 'git',
+    ruling: 'ask',
+    effects: ['desk.run'],
+    condition: 'args.folder == "/etc" || args.command.startsWith("git ")',
+    note: 'Ask before git.',
+  });
+
+  const suggested = await ctx.readSuggested();
+
+  expect(suggested).toStrictEqual([]);
+});
+
+test('it suggests nothing when the condition of an ask rule reads an argument that each action left out', async () => {
+  const ctx = await setupTest();
+
+  await ctx.approvePrint(2);
+  await ctx.approvePrint(2);
+  await ctx.approvePrint(2);
+
+  await ctx.desk.writeRule({
+    name: 'large paper',
+    ruling: 'ask',
+    effects: ['desk.print'],
+    condition: 'args.paper == "A3"',
+    note: 'Ask for large paper.',
+  });
+
+  const suggested = await ctx.readSuggested();
+
+  expect(suggested).toStrictEqual([]);
+});
+
+test('it still asks by a rule whose condition fails on the action itself, and keeps no answer', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.writeRule({
+    name: 'system folder',
+    ruling: 'ask',
+    effects: ['desk.run'],
+    condition: 'args.folder == "/etc"',
+    note: 'Ask in the system folder.',
+  });
+
+  await ctx.approveRuns();
+
+  const kept = await ctx.desk.testHost.readKindPayloads('rules.answer-kept');
+  const suggested = await ctx.readSuggested();
+
+  expect([kept.length, suggested.length]).toStrictEqual([0, 0]);
 });
