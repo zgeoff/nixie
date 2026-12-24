@@ -1,3 +1,4 @@
+import type { StandInGemini } from '@heynixie/listener-gemini/test-utils';
 import type { AppClient } from './app-client.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
@@ -25,6 +26,9 @@ export interface ControlParts {
 
   // The stand-in for the provider that a code signs in to, or null where the real one answers.
   readonly signIn: SignInAPI | null;
+
+  // The stand-in for the service that listens to recordings, or null where the real one answers.
+  readonly listener: StandInGemini | null;
   readonly log: Log;
   readonly commit: string | null;
   readonly isNixieRunning: () => boolean;
@@ -96,6 +100,20 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return signIn;
     },
+    answerRecording: (answer) => {
+      requireListener(parts.listener).answerWith(answer.text);
+
+      return answer;
+    },
+    listenerReceived: () => ({
+      questions: requireListener(parts.listener).questions.map((question) => ({
+        model: question.model,
+        prompt: question.prompt,
+        from: question.part.from,
+        to: question.part.to,
+        bytes: question.bytes.length,
+      })),
+    }),
     modelReceived: async (received) => ({
       requests: await countModelRequests(model, received.text),
     }),
@@ -123,6 +141,14 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
       return { devices: names.map((name) => ({ name })) };
     },
   };
+}
+
+function requireListener(listener: StandInGemini | null): StandInGemini {
+  if (listener === null) {
+    throw new Error('on this target the real service listens to recordings');
+  }
+
+  return listener;
 }
 
 // how long a check waits for the model to receive text

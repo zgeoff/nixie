@@ -5,6 +5,7 @@ import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
+import { buildRecordingReplies } from './build-recording-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
@@ -48,6 +49,7 @@ export function buildScriptedReplies(
     ...notebook,
     ...skillRead,
     ...codeRun,
+    ...(reply.askRecording === undefined ? [] : buildRecordingReplies(reply.askRecording)),
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     ...(reply.forget === undefined
       ? []
@@ -81,7 +83,7 @@ function buildReminderInput(reminder: ReminderScript, clock: Pick<WaitClock, 'no
 type TaskScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['task']>;
 
 function buildTaskStart(task: TaskScript): ScriptedReply {
-  const { reply: _reply, memory: _memory, persona, ...start } = task;
+  const { reply: _reply, memory: _memory, askRecording: _asked, persona, ...start } = task;
 
   return {
     toolUse: {
@@ -95,6 +97,9 @@ function buildTaskStart(task: TaskScript): ScriptedReply {
 function buildTaskTurn(task: TaskScript): ScriptedReply[] {
   return [
     ...(task.memory === undefined ? [] : buildMemoryReplies(task.memory, isTaskTurn)),
+    ...(task.askRecording === undefined
+      ? []
+      : buildRecordingReplies(task.askRecording, { when: isTaskTurn })),
     { text: task.reply, when: isTaskTurn },
   ];
 }

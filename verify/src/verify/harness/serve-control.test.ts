@@ -25,6 +25,8 @@ function setupTest() {
     advanceToTask: () => note('advanceToTask', { dueAt: null }),
     updateSandboxHost: (host) => note('updateSandboxHost', host),
     updatePlanSignIn: (signIn) => note('updatePlanSignIn', signIn),
+    answerRecording: (answer) => note('answerRecording', answer),
+    listenerReceived: () => note('listenerReceived', { questions: [] }),
     modelReceived: () => note('modelReceived', { requests: 0 }),
     modelInput: () => note('modelInput', { text: '', system: '' }),
     tasks: () => note('tasks', { tasks: [] }),

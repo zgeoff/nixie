@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@heynixie/contract": "workspace:*",
+    "@heynixie/listener-gemini": "workspace:*",
     "@heynixie/model-provider": "workspace:*",
     "@heynixie/sandbox-docker": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",

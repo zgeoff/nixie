@@ -9,6 +9,7 @@
 ## Conversation
 
 - [chat](feature-chat.md): Send a message, and read the reply
+- [recordings](feature-recordings.md): Send a recording, and let the assistant ask about it
 - [memory](feature-memory.md): Read what memory cites, and browse memory
 - [notebook](feature-notebook.md): Browse, retire and forget notes
 - [reminders](feature-reminders.md): Set a reminder, and see it come due

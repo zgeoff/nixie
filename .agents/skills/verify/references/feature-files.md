@@ -71,4 +71,5 @@ Read the short ID of each file with
   why in the `scripted-model.refused` record.
 - `browser click` shows that the download started with no error on the page. `bun verify` can't open
   the downloaded file, so say so in `--not-reached`.
-- A user can't attach a file to a message in the web client.
+- A press of "Photos" in the conversation attaches an invented picture, and a press of "Recording"
+  an invented recording, as the [recordings map](feature-recordings.md) says.

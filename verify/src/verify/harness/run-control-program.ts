@@ -1,3 +1,4 @@
+import { startStandInGemini } from '@heynixie/listener-gemini/test-utils';
 import { ignoreRejection } from '@zgeoff/std';
 import { createAppClient } from './app-client.ts';
 import { buildControlHandlers } from './build-control-handlers.ts';
@@ -96,6 +97,10 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => signIn?.stop());
 
+  const listener = options.realModelURL === null ? startStandInGemini() : null;
+
+  stack.defer(() => listener?.stop());
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
@@ -104,12 +109,13 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       NIXIE_LOCAL_ORIGINS: new URL(model.url).origin,
     },
     standIns:
-      signIn === null
+      signIn === null || listener === null
         ? {}
         : {
             'https://auth.openai.com': signIn.url,
             'https://chatgpt.com': signIn.url,
             'https://openrouter.ai': model.url,
+            'https://generativelanguage.googleapis.com': new URL(listener.url).origin,
           },
     port: options.nixiePort,
     model: firstModel,
@@ -204,6 +210,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       nixie,
       model,
       signIn,
+      listener,
       log,
       commit: options.commit,
       isNixieRunning: () => running.isRunning,

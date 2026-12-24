@@ -102,7 +102,7 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'script-reply',
       summary:
-        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's newest message, with --reminder it first sets that reminder, due in that many minutes, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --task it first creates that task, whose first turn saves the JSON's memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON's send is true, with --skill-read it first reads each of those skills, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, and with --forget it first asks to forget the message or the tool call that the JSON names. With --say-first the model writes those words before its first call, and with --hold-seconds the reply shows its words, then stays open for that long",
+        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's newest message, with --reminder it first sets that reminder, due in that many minutes, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --task it first creates that task, whose first turn saves the JSON's memory, or asks the JSON's askRecording question, when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON's send is true, with --ask-recording it first asks the question in the JSON about the recording that the user sent last, or about the JSON's fileID, and only about the part between its `from` and `to`, with --skill-read it first reads each of those skills, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, and with --forget it first asks to forget the message or the tool call that the JSON names. With --say-first the model writes those words before its first call, and with --hold-seconds the reply shows its words, then stays open for that long",
       effect: 'write',
       input: controlRoutes.addReply.input,
       data: controlRoutes.addReply.output,
@@ -144,6 +144,15 @@ export function createVerifyRegistry(): Wringer {
       data: controlRoutes.updatePlanSignIn.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updatePlanSignIn, input),
     })
+    .action({
+      name: 'answer-recording',
+      summary:
+        'Say what the stand-in for the service that listens to recordings answers each question with from now on. Only `local` has the stand-in',
+      effect: 'write',
+      input: controlRoutes.answerRecording.input,
+      data: controlRoutes.answerRecording.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.answerRecording, input),
+    })
     .command({
       path: ['conversation', 'turn'],
       summary:
@@ -163,6 +172,15 @@ export function createVerifyRegistry(): Wringer {
       args: z.strictObject({ text: z.string().min(1) }),
       data: controlRoutes.modelReceived.output,
       run: (args, ctx) => readModelReceived(ctx, args.text),
+    })
+    .command({
+      path: ['listener', 'received'],
+      summary:
+        'List the questions about recordings that reached the stand-in for the service that listens, each with the part it named and how many bytes it heard',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.listenerReceived.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.listenerReceived, {}),
     })
     .command({
       path: ['proposals'],
