@@ -1,4 +1,4 @@
-import type { LastCheck, NumberedSet } from '../types.ts';
+import type { LastCheck, NumberedSet, PickedNotice } from '../types.ts';
 
 export interface NoticeFacts {
   readonly nowMs: number;
@@ -17,21 +17,6 @@ export interface NoticeFacts {
 
   // The oldest check that failed since the last good one.
   readonly firstFailedCheck: LastCheck | null;
-}
-
-export interface Notice {
-  readonly cause: 'failed' | 'late' | 'check';
-  readonly sinceMs: number;
-
-  // The oldest set in trouble, so the user hears of one outage once. Null when none was staged.
-  readonly setID: string | null;
-}
-
-export interface PickedNotice {
-  readonly notice: Notice | null;
-
-  // When the answer changes with no event, or null when it doesn't.
-  readonly nextAtMs: number | null;
 }
 
 // The one thing wrong with the backups, or nothing: a set that failed, a set that nobody received for

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
+import type { PickedNotice } from '../types.ts';
 import { pickNotice } from './pick-notice.ts';
-import type { NoticeFacts, PickedNotice } from './pick-notice.ts';
+import type { NoticeFacts } from './pick-notice.ts';
 
 test.each<[string, Partial<NoticeFacts>, PickedNotice]>([
   ['nothing right after a start', {}, { notice: null, nextAtMs: 2000 }],

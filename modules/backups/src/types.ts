@@ -57,6 +57,26 @@ export interface WaitingRead {
   readonly nextAtMs: number | null;
 }
 
+export interface NoticeOptions {
+  readonly everyMs: number;
+  readonly startedAtMs: number;
+}
+
+export interface Notice {
+  readonly cause: 'failed' | 'late' | 'check';
+  readonly sinceMs: number;
+
+  // The oldest set in trouble, so the user hears of one outage once. Null when none was staged.
+  readonly setID: string | null;
+}
+
+export interface PickedNotice {
+  readonly notice: Notice | null;
+
+  // When the answer changes with no event, or null when it doesn't.
+  readonly nextAtMs: number | null;
+}
+
 // State.
 
 // asked: the user asked for a set, and no copy is made yet.

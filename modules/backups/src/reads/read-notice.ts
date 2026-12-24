@@ -2,14 +2,8 @@ import type { ReadTx } from '@heynixie/kernel';
 import { readCopyTakenAtMs } from '../state/read-copy-taken-at-ms.ts';
 import { readFirstFailedCheck } from '../state/read-first-failed-check.ts';
 import { readSet } from '../state/read-set.ts';
-import type { BackupsScope } from '../types.ts';
+import type { BackupsScope, NoticeOptions, PickedNotice } from '../types.ts';
 import { pickNotice } from './pick-notice.ts';
-import type { PickedNotice } from './pick-notice.ts';
-
-export interface NoticeOptions {
-  readonly everyMs: number;
-  readonly startedAtMs: number;
-}
 
 // What is wrong with the backups now. The page, the assistant and the notifications all read it here,
 // so they never disagree.
@@ -21,6 +15,8 @@ export async function readNotice(
 
   const above = lastPublished?.set ?? 0;
 
+  const copyTakenAtMs = await readCopyTakenAtMs(tx);
+
   return pickNotice({
     ...options,
     nowMs: tx.nowMs,
@@ -29,13 +25,13 @@ export async function readNotice(
       states: ['failed'],
       order: 'oldest',
       above,
-      receivedAfterMs: await readCopyTakenAtMs(tx),
+      receivedAfterMs: copyTakenAtMs,
     }),
     firstUnanswered: await readSet(tx, {
       states: ['staged', 'withdrawn'],
       order: 'oldest',
       above,
     }),
-    firstFailedCheck: await readFirstFailedCheck(tx),
+    firstFailedCheck: await readFirstFailedCheck(tx, copyTakenAtMs),
   });
 }
