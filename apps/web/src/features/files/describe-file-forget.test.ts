@@ -64,7 +64,7 @@ test('it forgets the whole code run of a file, and names every file that goes', 
       },
       {
         sentence:
-          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and so does a full copy of any output past 32 KiB, until you forget that run. They may still hold the words.',
+          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and so does a full copy of any output past 32 KiB. They may still hold the words.',
         items: [],
       },
       { sentence: 'The program stays, and so does the caption of each file it sent.', items: [] },
@@ -128,7 +128,7 @@ test.each([
     'msg-1',
     'The files it brought go too. A message in which nixie sent one of them stays, without the file:',
     [
-      'If a code run read one of them, the run loses what it printed. The files that the run wrote stay, and so does a full copy of any output past 32 KiB, until you forget the run. They may still hold its words.',
+      'If a code run read one of them, the run loses what it printed. The files that the run wrote stay, and so does a full copy of any output past 32 KiB. They may still hold its words.',
     ],
   ],
   [
@@ -179,7 +179,7 @@ test('it still forgets the whole code run when its other files do not load', asy
       { sentence: 'nixie could not list the files it wrote.', items: [] },
       {
         sentence:
-          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and so does a full copy of any output past 32 KiB, until you forget that run. They may still hold the words.',
+          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and so does a full copy of any output past 32 KiB. They may still hold the words.',
         items: [],
       },
       { sentence: 'The program stays, and so does the caption of each file it sent.', items: [] },
