@@ -53,6 +53,14 @@ const REQUIRED = ['NIXIE_MODEL', 'NIXIE_MODEL_EFFORT', ...SANDBOX_REQUIRED] as c
 // What nixie holds itself about each provider that it knows.
 const HOME_REQUIRED = ['NIXIE_MODEL_BASE_URL', 'NIXIE_MODEL_CONTEXT_WINDOW'] as const;
 
+// One of these with no address may mean a server of the user's own, whose key a known provider must
+// not get.
+const HOME_ONLY = [
+  'NIXIE_MODEL_CONTEXT_WINDOW',
+  'NIXIE_MODEL_WITHIN',
+  'NIXIE_MODEL_SEES_PICTURES',
+] as const;
+
 // The model's settings from the parsed environment. The sandbox settings let nixie run a model that
 // the user chooses, and NIXIE_MODEL_API sets up a first one with every setting it needs. A refusal
 // names the setting and never repeats a value.
@@ -152,17 +160,12 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     return { kind: 'invalid', issue: `${provider} takes a key, so set NIXIE_MODEL_KEY_PATH too` };
   }
 
-  if (provider !== 'home' && within !== undefined) {
-    return {
-      kind: 'invalid',
-      issue: `NIXIE_MODEL_WITHIN is for a model server of your own, so unset it to use ${provider}`,
-    };
-  }
+  const homeOnly = HOME_ONLY.find((name) => settings[name] !== undefined);
 
-  if (provider !== 'home' && contextWindow !== undefined) {
+  if (provider !== 'home' && homeOnly !== undefined) {
     return {
       kind: 'invalid',
-      issue: `NIXIE_MODEL_CONTEXT_WINDOW is for a model server of your own, so unset it to use ${provider}, or set NIXIE_MODEL_BASE_URL to the address of your server`,
+      issue: `${homeOnly} is for a model server of your own, so unset it to use ${provider}, or set NIXIE_MODEL_BASE_URL to the address of your server`,
     };
   }
 

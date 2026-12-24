@@ -331,6 +331,16 @@ test.each([
     "NIXIE_MODEL_BASE_URL is the address of openrouter, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them, or unset NIXIE_MODEL_BASE_URL to use anthropic-key",
   ],
   [
+    'refuses the address of one provider, written another way, for a model that another lists',
+    (full: Record<string, string>) => ({
+      ...full,
+      NIXIE_MODEL: 'claude-haiku-5-5',
+      NIXIE_MODEL_BASE_URL: 'HTTPS://OpenRouter.ai:443/api/v1/',
+      NIXIE_MODEL_CONTEXT_WINDOW: '',
+    }),
+    "NIXIE_MODEL_BASE_URL is the address of openrouter, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them, or unset NIXIE_MODEL_BASE_URL to use anthropic-key",
+  ],
+  [
     'refuses a plan token at the address of a provider that takes a key',
     (full: Record<string, string>) => ({
       ...full,
@@ -340,6 +350,17 @@ test.each([
       NIXIE_MODEL_CONTEXT_WINDOW: '',
     }),
     "NIXIE_MODEL_BASE_URL is the address of openrouter, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them",
+  ],
+  [
+    'refuses a word about pictures for a provider nixie ships with',
+    (full: Record<string, string>) => ({
+      ...full,
+      NIXIE_MODEL: 'claude-haiku-5-5',
+      NIXIE_MODEL_BASE_URL: '',
+      NIXIE_MODEL_CONTEXT_WINDOW: '',
+      NIXIE_MODEL_SEES_PICTURES: 'yes',
+    }),
+    'NIXIE_MODEL_SEES_PICTURES is for a model server of your own, so unset it to use anthropic-key, or set NIXIE_MODEL_BASE_URL to the address of your server',
   ],
   [
     'refuses a context window for a provider nixie ships with',
@@ -402,7 +423,7 @@ test.each([
       NIXIE_MODEL_WITHIN: '192.168.1.20/32',
       NIXIE_MODEL_CONTEXT_WINDOW: '',
     }),
-    'NIXIE_MODEL_WITHIN is for a model server of your own, so unset it to use anthropic-key',
+    'NIXIE_MODEL_WITHIN is for a model server of your own, so unset it to use anthropic-key, or set NIXIE_MODEL_BASE_URL to the address of your server',
   ],
 ])('it %s', (_name, buildEnv, issue) => {
   const env = buildEnv(setupTest().full);
