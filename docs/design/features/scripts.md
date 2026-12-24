@@ -331,12 +331,17 @@ Such a forget takes the files, what the program printed, and each message that s
 files. The confirmation is the same wherever you start the forget, and its own lines come before the
 general one, which says that replies and memories can still repeat the text:
 
-| When                                     | What the confirmation says                                                                                                                                                                                                                 |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| You forget a code run                    | "The program stays in nixie's own record, and the caption of each file it sent stays too."                                                                                                                                                 |
-| Another code run may have read its files | "If another code run read one of them, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words."                                              |
-| You forget a message with files          | "If a code run read one of them, what that run printed goes too. The files it wrote stay, and so does the full copy of a long output. They may still hold the words. To take the full copy too, forget the file first, on the Files page." |
-| You brought code runs over from v1       | "A code run from version 1 that read one of them may keep what it printed."                                                                                                                                                                |
+| When                                              | What the confirmation says                                                                                                                                                                                                                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| You forget a code run                             | "The program stays in nixie's own record, and the caption of each file it sent stays too."                                                                                                                                                 |
+| Another code run may have read its files          | "If another code run read one of them, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words."                                              |
+| It wrote no file that the Files page lists        | "nixie forgets the whole code run: its output, with the full copy of a long output." The second line then says "read that copy" in place of "read one of them".                                                                            |
+| Its result is private, and you have not opened it | "The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. To take those too, choose Keep, press Show private, and then forget it."        |
+| You forget a message with files                   | "If a code run read one of them, what that run printed goes too. The files it wrote stay, and so does the full copy of a long output. They may still hold the words. To take the full copy too, forget the file first, on the Files page." |
+| You brought code runs over from v1                | "A code run from version 1 that read one of them may keep what it printed."                                                                                                                                                                |
+
+Once you open a private result, the page shows which code run it was, so the forget takes the whole
+code run. The page never opens the result by itself, because nixie notes each time you do.
 
 For a single file, the second line opens with "If a code run read it," and the last one says "that
 read it". The page asks `code.read-imported` whether to show the last line, and shows it when that
@@ -350,15 +355,15 @@ For a file that v1 sent, v1's own record of that call keeps the caption too.
 
 ## When something goes wrong
 
-| What happens                                      | What you and the assistant get                                                                    |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| You forget an input while the program works       | The action fails, says that a forget came, and keeps nothing                                      |
-| You forget an input later                         | What the program printed goes, a kept stream too. The files it wrote stay, and may hold the words |
-| You pause nixie                                   | A program under way finishes, because nothing leaves nixie                                        |
-| nixie crashes                                     | The action fails and never runs again by itself. The next start destroys the sandbox              |
-| The same request comes twice                      | The second gets the result of the first                                                           |
-| The sandbox is slow to go after the program ended | The result still comes. Waiting for the sandbox never uses up the 120 s of the call               |
-| The program names a file in a broken encoding     | That file is left out, and `filesLeftOut` counts it. The output and the other files stay          |
+| What happens                                      | What you and the assistant get                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| You forget an input while the program works       | The action fails, says that a forget came, and keeps nothing                                            |
+| You forget an input later                         | What the program printed goes, a kept stream too. The files it wrote stay, and may still hold the words |
+| You pause nixie                                   | A program under way finishes, because nothing leaves nixie                                              |
+| nixie crashes                                     | The action fails and never runs again by itself. The next start destroys the sandbox                    |
+| The same request comes twice                      | The second gets the result of the first                                                                 |
+| The sandbox is slow to go after the program ended | The result still comes. Waiting for the sandbox never uses up the 120 s of the call                     |
+| The program names a file in a broken encoding     | That file is left out, and `filesLeftOut` counts it. The output and the other files stay                |
 
 ## What a script finds of the conversation
 

@@ -41,7 +41,9 @@ function setupTest(files: readonly Pick<FileFacts, 'name' | 'madeWith'>[], next:
   return {
     read,
     updateValue: stub.updateValue,
-    describe: (type: string, id: string) => describeFileForget({ type, id }, read),
+    calls: stub.calls,
+    describe: (type: string, id: string, openedResult?: OutputOf<'kernel.result'>['result']) =>
+      describeFileForget({ type, id }, read, openedResult),
 
     // Sets the one action that nixie knows, and what came back from it.
     setAction: (
@@ -314,7 +316,7 @@ test.each<{ name: string; sentence: string; result: OutputOf<'kernel.result'>['r
   {
     name: 'is private',
     sentence:
-      'The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.',
+      'The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. To take those too, choose Keep, press Show private, and then forget it.',
     result: { kind: 'done', actionID: 'action-1', value: null, isPrivate: true },
   },
 ])(
@@ -388,6 +390,68 @@ test('it says that files may stay when nixie cannot read what came back from a c
       {
         sentence:
           "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
+        items: [],
+      },
+    ],
+  });
+});
+
+test('it forgets the whole code run from the private result that you opened', async () => {
+  const ctx = setupTest([], null);
+
+  ctx.setAction(
+    { operation: 'code.run', result: 'done' },
+    { kind: 'done', actionID: 'action-1', value: null, isPrivate: true },
+  );
+
+  const described = await ctx.describe('kernel.action', 'action-1', {
+    kind: 'done',
+    actionID: 'action-1',
+    value: { kind: 'ran', run: 'run-1' },
+    isPrivate: true,
+  });
+
+  const reads = ctx.calls.map((call) => call.operation);
+
+  expect({ described, readsResult: reads.includes('kernel.result') }).toStrictEqual({
+    readsResult: false,
+    described: {
+      lines: [
+        {
+          sentence:
+            'nixie forgets the whole code run: its output, with the full copy of a long output.',
+          items: [],
+        },
+        {
+          sentence:
+            'If another code run read that copy, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
+          items: [],
+        },
+      ],
+      forget: { operation: 'code.forget', input: { run: 'run-1' } },
+    },
+  });
+});
+
+test('it says that a private result is closed when what you opened came before the code run ended', async () => {
+  const ctx = setupTest([], null);
+
+  ctx.setAction(
+    { operation: 'code.run', result: 'done' },
+    { kind: 'done', actionID: 'action-1', value: null, isPrivate: true },
+  );
+
+  const described = await ctx.describe('kernel.action', 'action-1', {
+    kind: 'sending',
+    actionID: 'action-1',
+    sendID: 'send-1',
+  });
+
+  expect(described).toStrictEqual({
+    lines: [
+      {
+        sentence:
+          'The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. To take those too, choose Keep, press Show private, and then forget it.',
         items: [],
       },
     ],
