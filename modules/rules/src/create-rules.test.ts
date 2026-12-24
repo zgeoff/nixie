@@ -2869,3 +2869,53 @@ test('it lets a read that never asks run past a rule that asks, and tests it the
     },
   });
 });
+
+test('it gives the cards that wait, without one put off or one that is left out', async () => {
+  const ctx = await startDeskHost();
+
+  const readWaiting = () => ctx.testHost.host.readPorts((wired) => ctx.rules.waiting.read(wired));
+
+  const waits = await ctx.assistant.act('desk.run', { command: 'prune' });
+  const putOff = await ctx.assistant.act('desk.run', { command: 'mow' });
+
+  await ctx.assistant.act('web.open', { url: 'https://seeds.test/' });
+
+  invariant(waits.kind === 'asked' && putOff.kind === 'asked', 'both commands ask');
+
+  const raisedAtMs = ctx.clock.now();
+  const laterUntilMs = raisedAtMs + 60_000;
+
+  await ctx.you.act('kernel.answer', {
+    questionID: putOff.questionID,
+    choice: 'later',
+    seenDescriptionVersion: null,
+    laterUntilMs,
+  });
+
+  const before = await readWaiting();
+
+  ctx.clock.advance(60_000);
+
+  const after = await readWaiting();
+
+  const first = {
+    subject: { type: 'kernel.question', id: waits.questionID },
+    sinceMs: raisedAtMs,
+    level: 'silent',
+  } as const;
+
+  expect({ before, after }).toStrictEqual({
+    before: { items: [first], nextAtMs: laterUntilMs },
+    after: {
+      items: [
+        first,
+        {
+          subject: { type: 'kernel.question', id: putOff.questionID },
+          sinceMs: laterUntilMs,
+          level: 'alert',
+        },
+      ],
+      nextAtMs: null,
+    },
+  });
+});

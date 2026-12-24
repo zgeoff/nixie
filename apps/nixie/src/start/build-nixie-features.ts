@@ -107,6 +107,9 @@ export function buildNixieFeatures(
     maxMandateHours: MAX_MANDATE_HOURS,
     suggest: SUGGEST_RULES,
     news: { threadID: CONVERSATION_THREAD_ID },
+
+    // A card about a push would otherwise send the next push.
+    waiting: { readQuestions: ports.readWaitingQuestions, leavesOut: ['notifications.push'] },
     consent: buildNixieConsent(actors, {
       canTap: origin !== null,
       isPresent: signedIn.isPresent,

@@ -1,4 +1,5 @@
 import type { ActionResult, SubjectID } from '@heynixie/kernel';
+import { createKernelPorts } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import type { RulesOptions } from '../create-rules.ts';
@@ -30,12 +31,14 @@ export async function startDeskHost(options: DeskOptions = {}) {
   const moves = new Map<string, string>();
 
   const contacted: string[] = [];
+  const ports = createKernelPorts();
 
   // Everything a process builds as it starts, so a crash can start the next one on new parts.
   const createParts = () => {
     const rules = createRules({
       maxMandateHours: 24,
       readZone: () => Promise.resolve('UTC'),
+      waiting: { readQuestions: ports.readWaitingQuestions, leavesOut: ['web.open'] },
       ...options,
       consent: {
         you: YOU.id,
@@ -76,6 +79,7 @@ export async function startDeskHost(options: DeskOptions = {}) {
   const testHost = await startTestHost({
     features: running.parts.features,
     actors: [YOU, ASSISTANT],
+    ports,
     policy: (wired, input) => {
       running.onJudged(input.operation);
 
