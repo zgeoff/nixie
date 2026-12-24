@@ -1,25 +1,23 @@
 import { expect, test } from 'bun:test';
-import { pickWaiting } from './pick-waiting.ts';
-import type { WaitingFacts } from './pick-waiting.ts';
+import { pickNotice } from './pick-notice.ts';
+import type { NoticeFacts, PickedNotice } from './pick-notice.ts';
 
-type Expected = readonly [setID: string | null, sinceMs: number | null, nextAtMs: number | null];
-
-test.each<[string, Partial<WaitingFacts>, Expected]>([
-  ['nothing right after a start', {}, [null, null, 2000]],
+test.each<[string, Partial<NoticeFacts>, PickedNotice]>([
+  ['nothing right after a start', {}, { notice: null, nextAtMs: 2000 }],
   [
     'nothing while the set that waits is young',
     { firstUnanswered: { setID: 'young', stagedAtMs: 100 } },
-    [null, null, 1100],
+    { notice: null, nextAtMs: 1100 },
   ],
   [
     'a set that nobody received for an interval',
     { nowMs: 1100, firstUnanswered: { setID: 'late', stagedAtMs: 100 } },
-    ['late', 1100, null],
+    { notice: { cause: 'late', sinceMs: 1100, setID: 'late' }, nextAtMs: null },
   ],
   [
     'nothing for a set that waited while nixie was off',
     { nowMs: 5100, startedAtMs: 5000, firstUnanswered: { setID: 'old', stagedAtMs: 100 } },
-    [null, null, 6000],
+    { notice: null, nextAtMs: 6000 },
   ],
   [
     'the first failed set before a late one',
@@ -28,15 +26,20 @@ test.each<[string, Partial<WaitingFacts>, Expected]>([
       firstFailed: { setID: 'failed', receivedAtMs: 300 },
       firstUnanswered: { setID: 'late', stagedAtMs: 100 },
     },
-    ['failed', 300, null],
+    { notice: { cause: 'failed', sinceMs: 300, setID: 'failed' }, nextAtMs: null },
   ],
   [
     'the first check that failed',
     { firstFailedCheck: { setID: 'checked', outcome: 'broken', atMs: 400 } },
-    ['checked', 400, 2000],
+    { notice: { cause: 'check', sinceMs: 400, setID: 'checked' }, nextAtMs: 2000 },
+  ],
+  [
+    'a set that is due and was never staged',
+    { nowMs: 2000 },
+    { notice: { cause: 'late', sinceMs: 2000, setID: null }, nextAtMs: null },
   ],
 ])('it shows %s', (_name, facts, expected) => {
-  const waiting = pickWaiting({
+  const picked = pickNotice({
     nowMs: 500,
     everyMs: 1000,
     startedAtMs: 0,
@@ -47,9 +50,5 @@ test.each<[string, Partial<WaitingFacts>, Expected]>([
     ...facts,
   });
 
-  const [item] = waiting.items;
-
-  expect([item?.subject.id ?? null, item?.sinceMs ?? null, waiting.nextAtMs]).toStrictEqual([
-    ...expected,
-  ]);
+  expect(picked).toStrictEqual(expected);
 });

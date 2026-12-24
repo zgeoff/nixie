@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { READS_BACKUPS } from '../constants.ts';
 import { pickForgetInBackups } from '../reads/pick-forget-in-backups.ts';
 import type { ForgetInBackups } from '../reads/pick-forget-in-backups.ts';
-import type { BackupsMemory } from '../round/types.ts';
+import { readNotice } from '../reads/read-notice.ts';
+import type { NoticeOptions } from '../reads/read-notice.ts';
 import { parseBackupEvent } from '../state/parse-backup-event.ts';
 import { readIsRestored } from '../state/read-is-restored.ts';
 import { readLastCheck } from '../state/read-last-check.ts';
@@ -17,6 +18,11 @@ const waitingOutput = z.object({ set: z.int(), stagedAtMs: field.time() });
 const checkOutput = z.object({
   outcome: z.enum(['opens', 'broken', 'no-answer']),
   atMs: field.time(),
+});
+
+const noticeOutput = z.object({
+  cause: z.enum(['failed', 'late', 'check']),
+  sinceMs: field.time(),
 });
 
 const onOutput = z.object({
@@ -33,18 +39,29 @@ const onOutput = z.object({
 
   // Whether a restore holds every copy back until the user resumes nixie.
   waitsForResume: z.boolean(),
+
+  // The one thing wrong with the backups, or null: the newest ones failed, storage received none in
+  // time, or the newest one didn't open.
+  notice: noticeOutput.nullable(),
 });
 
 const offOutput = z.object({ state: z.literal('off') });
 const readOutput = z.discriminatedUnion('state', [offOutput, onOutput]);
 
+// What the worker last saw, and what makes a backup late.
+export interface SeenBackups {
+  readonly readIsLookGood: () => boolean;
+  readonly readNoticeOptions: () => NoticeOptions;
+}
+
 // Reads the record and what the worker last saw, and never the folder, which can be slow or gone.
+// Null stands for backups that are off.
 export function buildReadBackups(
-  memory: Pick<BackupsMemory, 'isLookGood'> | null,
+  seen: SeenBackups | null,
 ): Operation<BackupsScope, z.infer<typeof readInput>, z.infer<typeof readOutput>> {
   return {
     description:
-      "Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. waitsForResume is true when nothing is backed up until {{ owner.name }} resumes nixie after a restore.",
+      "Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. waitsForResume is true when nothing is backed up until {{ owner.name }} resumes nixie after a restore. notice is null while all is well, and otherwise says since when the newest backups failed, none was stored in time (late), or a stored one didn't open (check).",
     toolName: 'backups_read',
     input: readInput,
     output: readOutput,
@@ -52,7 +69,7 @@ export function buildReadBackups(
     describe: () => ({ sentence: 'Read how the backups are', fields: [] }),
     sources: () => [],
     apply: async (tx) => {
-      if (memory === null) {
+      if (seen === null) {
         return done({ state: 'off' } as const);
       }
 
@@ -61,7 +78,10 @@ export function buildReadBackups(
       const answered = await readSet(tx, { states: ['published', 'failed'], order: 'newest' });
       const check = await readLastCheck(tx);
       const failure = await readFailure(tx, answered);
-      const forget = await readForgetInBackups(tx, memory);
+      const forget = await readForgetInBackups(tx, seen.readIsLookGood());
+      const picked = await readNotice(tx, seen.readNoticeOptions());
+
+      const notice = picked.notice;
 
       return done({
         state: 'on',
@@ -71,6 +91,7 @@ export function buildReadBackups(
         lastCheck: check === null ? null : { outcome: check.outcome, atMs: check.atMs },
         forget,
         waitsForResume: await readIsRestored(tx),
+        notice: notice === null ? null : { cause: notice.cause, sinceMs: notice.sinceMs },
       } as const);
     },
   };
@@ -91,15 +112,12 @@ async function readFailure(tx: Tx, answered: NumberedSet | null): Promise<string
   return received?.kind === 'backups.received' ? received.payload.failure : null;
 }
 
-async function readForgetInBackups(
-  tx: Tx,
-  memory: Pick<BackupsMemory, 'isLookGood'>,
-): Promise<ForgetInBackups> {
+async function readForgetInBackups(tx: Tx, isLookGood: boolean): Promise<ForgetInBackups> {
   const minLogSeq = await tx.readLastForgetSeq();
   const published = await readSet(tx, { states: ['published'], order: 'newest', minLogSeq });
 
   return pickForgetInBackups({
-    isLookGood: memory.isLookGood,
+    isLookGood,
     hasForgotten: minLogSeq > 0,
     isPublished: published !== null,
     newest: await readSet(tx, { states: ['staged', 'failed'], order: 'newest', minLogSeq }),

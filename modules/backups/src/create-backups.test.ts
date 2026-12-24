@@ -72,6 +72,7 @@ test('it stages a scheduled set at once while no set waits', async () => {
     lastCheck: null,
     forget: 'complete',
     waitsForResume: false,
+    notice: null,
   });
 });
 
@@ -205,6 +206,7 @@ test('it records a set whose start crashed after the marker, with the receipt th
       lastCheck: null,
       forget: 'complete',
       waitsForResume: false,
+      notice: null,
     },
   });
 });
@@ -534,6 +536,7 @@ test.each([
 
   const health = await ctx.readHealth();
   const waiting = await ctx.readWaiting();
+  const read = await ctx.read();
 
   ctx.advanceHours(24);
 
@@ -543,11 +546,13 @@ test.each([
     checks: await ctx.readChecks(),
     health,
     waiting: waiting.items.length,
+    read,
     asked: ctx.staging.readShared().askedAtMs,
   }).toStrictEqual({
     checks: [{ outcome: 'broken', reason: row[3] }],
     health: { isReady: false, reason: "the newest backup doesn't open" },
     waiting: 1,
+    read: expect.objectContaining({ notice: { cause: 'check', sinceMs: ctx.startMs } }),
     asked: ctx.startMs + 24 * 3_600_000,
   });
 });
@@ -614,6 +619,7 @@ test('it raises one notice for a failed receipt, however many sets fail after it
   await ctx.round();
 
   const first = await ctx.readWaiting();
+  const read = await ctx.read();
 
   ctx.advanceHours(1);
 
@@ -646,6 +652,7 @@ test('it raises one notice for a failed receipt, however many sets fail after it
     nextAtMs: null,
   });
 
+  expect(read).toMatchObject({ notice: { cause: 'failed', sinceMs: ctx.startMs } });
   expect(second).toStrictEqual(first);
   expect(fixed.items).toStrictEqual([]);
 });
@@ -665,6 +672,9 @@ test('it raises one notice for an hour with no receipt, though a forget replaced
   ctx.advanceHours(0.5);
 
   const late = await ctx.readWaiting();
+  const read = await ctx.read();
+
+  expect(read).toMatchObject({ notice: { cause: 'late', sinceMs: ctx.startMs + 3_600_000 } });
 
   expect({ waits, late }).toStrictEqual({
     waits: { items: [], nextAtMs: ctx.startMs + 3_600_000 },
