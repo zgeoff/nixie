@@ -30,6 +30,9 @@ await act('instructions.edit', {
 await act('instructions.edit', { prompt: 'session', part: 'safety', version: 7, reset: true });
 await act('instructions.edit', { prompt: 'persona', version: 2, body: 'You are Wren. …' });
 
+await act('instructions.list', {}); // NEW. Each prompt here, and each that you changed
+// → { prompts: [{ prompt: 'session', version: 7, isHere: true, isUsed: true, safety: 'built-in' }, …] }
+
 // Yours alone
 await act('instructions.versions', { prompt: 'session' }); // NEW
 ```
@@ -122,6 +125,7 @@ renderCompaction: async (_tx, _threadID, { words }) =>
   instructing.render('compaction', { 'summary.words': String(words), ...ownerValues }),
 
 // Who may call what
+'instructions.list': ['you', 'conversation'], // NEW
 'instructions.read': ['you', 'conversation'], // NEW: 'conversation', here and below
 'instructions.edit': ['you', 'conversation'],
 'instructions.versions': ['you'],
@@ -132,6 +136,12 @@ renderCompaction: async (_tx, _threadID, { words }) =>
 ### Operations
 
 ```ts
+// instructions.list, which holds no text
+{}
+// → { prompts: { prompt: string; version: number | null; isHere: boolean; isUsed: boolean;
+//     safety: 'built-in' | 'replaced' | 'left-out' | null }[] }
+// isHere is false for one that you changed and this nixie doesn't have
+
 // instructions.read
 { prompt: 'persona' | 'session' | 'task' | /* a key of options.prompts */ string; version?: number }
 // → for the persona
@@ -143,10 +153,14 @@ renderCompaction: async (_tx, _threadID, { words }) =>
   isUsed: boolean; // false when it has issues, and the built-in prompt serves
   issues: { path: string[]; message: string }[];
   safety: 'built-in' | 'replaced' | 'left-out' | null; // null: the prompt has no safety part
-  // The built-in text stays beside yours. values is what {{ … }} may name there
-  parts: { name: string; builtIn: string; yours: string | null; values: string[] }[];
-  template: { builtIn: string; yours: string | null; values: string[] };
+  // The built-in text stays beside yours. values is what {{ … }} may name there. builtIn is null for
+  // a part of yours that the prompt no longer has
+  parts: { name: string; builtIn: string | null; yours: string | null; values: string[] }[];
+  template: { builtIn: string | null; yours: string | null; values: string[] };
 }
+// refuses:
+{ kind: 'no-prompt'; prompts: string[] } // the names it can read
+{ kind: 'no-version'; current: number | null } // forgotten, damaged or never written
 
 // instructions.edit: TextEdit is the shared one that the notebook page shows
 { prompt: string; part?: string; version: number | null; reason?: string }
@@ -158,10 +172,12 @@ renderCompaction: async (_tx, _threadID, { words }) =>
 { kind: 'no-match'; change: number }
 { kind: 'many-matches'; change: number; count: number } // how many times it matched
 { kind: 'too-long' } // the edit passes 1,048,576 characters, v1's limit for a file of prompts
+{ kind: 'issues'; issues: Issue[] } // NEW. The part or the value that the edit names isn't there
+{ kind: 'hidden-character'; codePoint: string } // NEW. Never for you
 { kind: 'damaged'; detail: string }
 
 // instructions.versions
-{ prompt: string }
+{ prompt: string } // refuses as instructions.read does
 // → { versions: { version; atMs; actorID; reason: string | null; isForgotten: boolean }[] }
 ```
 
@@ -177,6 +193,15 @@ renderCompaction: async (_tx, _threadID, { words }) =>
 - **An edit is refused for an issue that it brings, and never for one that was there.** When an
   upgrade drops two parts, you can reset them one after the other. `reset` takes a part that is no
   longer in the prompt. The answer lists the issues that are left.
+- The issues are all of them, not the first kind found, so a reset of one never seems to bring the
+  next.
+- An edit that leaves the text in force as it is, or a reset of a part you never changed, is refused
+  as `unchanged`.
+- **You see every character that you approve.** An edit from anyone but you is refused when its new
+  words or its reason hold a character that shows as nothing or turns the text around, because the
+  card can't show it. Skills refuses the same characters.
+- nixie writes line endings and accents in one form before it checks the edit. The checks, the store
+  and the prompt all use that one text.
 - `reason` is required from everyone but you, through `isOwner`. It is sealed with the version, so
   `instructions.versions` gives it and a forget takes it. The operation lists `reason` and the text
   in `content`, so no rule can read them.
@@ -196,9 +221,10 @@ Add to the end of "conversation" in the prompt of the conversation
   Safety                  This change leaves out the safety part.    only when it does
 ```
 
-The three kinds of edit have the labels of the [card for a skill](skills.md#the-card-for-an-edit). A
-reset shows the text that goes and the built-in text that comes back. The card's `basis` is the
-prompt's version now, so the card is drawn again after any change to it.
+An edit with changes shows "Find" and "Replace it with" for each. A whole new text shows "New text".
+You can change each box that holds new words. A reset shows the text that goes and the built-in text
+that comes back. The card's `basis` is the prompt's version now, so the card is drawn again after
+any change to it.
 
 ### What is stored
 
@@ -248,6 +274,7 @@ agent can't import this package, so it writes the shape without the type.
 
 - A part shows its text, whether it is built in or yours, and an editor. For one of yours, it marks
   what differs from the built-in text and offers a reset.
+- The page lists the prompts from `instructions.list`.
 - A note at the top says when a prompt isn't used and which part or value is gone, with a reset
   beside each.
 - It says when the safety part is replaced or left out.
@@ -257,8 +284,10 @@ agent can't import this package, so it writes the shape without the type.
 ### When something happens in the middle
 
 - **The prompt changes while a card waits.** The card shows the part as it is now, and an answer to
-  the older drawing doesn't count. When the edit can't land any more, the card closes and the
-  assistant hears why.
+  the older drawing doesn't count. A card for a whole new text or a reset closes as soon as its part
+  changes, because it can't land any more. A card with changes or an addition stays, because it may
+  still land. If a passage it looks for is gone, your approval closes it. The assistant hears why
+  each time.
 - **You approve a card during a pause.** The change waits for the pause to end, and is checked again
   then.
 - **nixie stops during an edit.** The old version or the new one is in force, because a change is
