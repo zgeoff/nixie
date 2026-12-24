@@ -1,16 +1,41 @@
 import { expect, test } from 'bun:test';
 import { streamModelAnswer } from '../guest/stream-model-answer.ts';
 import { readListedModels } from '../providers/read-listed-models.ts';
-import type { ModelRequest, ProviderProfile } from '../types.ts';
+import type { AnswerBlock, ModelRequest, ProviderProfile } from '../types.ts';
 import { answerModelGuest } from './answer-model-guest.ts';
 import type { OpenRequest } from './answer-model-guest.ts';
 import { toGuestProfile } from './to-guest-profile.ts';
 
 function setupTest() {
+  // What the assistant said before a tool's result, as each API signs it.
+  const messagesSaid: AnswerBlock[] = [
+    { type: 'reasoning', text: 'A fern.', signature: 'signed' },
+    { type: 'reasoning', text: '', signature: 'sealed', isRedacted: true },
+    { type: 'text', text: 'Let me dig.' },
+    { type: 'tool-use', id: 'call_1', name: 'dig', input: { bed: 'north' } },
+    { type: 'tool-use', id: 'call_2', name: 'dig', input: { bed: 'south' } },
+  ];
+
+  const responsesSaid: AnswerBlock[] = [
+    {
+      type: 'reasoning',
+      text: 'A fern.',
+      signature:
+        '{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"A fern."}],"encrypted_content":"sealed"}',
+    },
+    { type: 'text', text: 'Let me dig.', signature: '{"v":1,"id":"msg_1","phase":"commentary"}' },
+    { type: 'tool-use', id: 'call_1|fc_1', name: 'dig', input: { bed: 'north' } },
+    { type: 'tool-use', id: 'call_2|fc_2', name: 'dig', input: { bed: 'south' } },
+  ];
+
+  const messagesTurn = { said: messagesSaid, useIDs: ['call_1', 'call_2'] } as const;
+  const responsesTurn = { said: responsesSaid, useIDs: ['call_1|fc_1', 'call_2|fc_2'] } as const;
+
   const routes = {
     'anthropic key': {
       list: 'anthropic',
       source: { provider: 'anthropic', api: 'anthropic-messages' },
+      turn: messagesTurn,
       route: {
         api: 'anthropic-messages',
         baseURL: 'https://messages.example.test',
@@ -20,6 +45,7 @@ function setupTest() {
     'claude plan': {
       list: 'anthropic',
       source: { provider: 'anthropic', api: 'anthropic-messages' },
+      turn: messagesTurn,
       route: {
         api: 'anthropic-messages',
         baseURL: 'https://messages.example.test',
@@ -29,6 +55,7 @@ function setupTest() {
     openrouter: {
       list: 'openrouter',
       source: { provider: 'openrouter', api: 'anthropic-messages' },
+      turn: messagesTurn,
       route: {
         api: 'anthropic-messages',
         baseURL: 'https://router.example.test/api',
@@ -38,6 +65,7 @@ function setupTest() {
     'openai key': {
       list: 'openai',
       source: { provider: 'openai', api: 'openai-responses' },
+      turn: responsesTurn,
       route: {
         api: 'openai-responses',
         baseURL: 'https://responses.example.test/v1',
@@ -47,6 +75,7 @@ function setupTest() {
     'chatgpt plan': {
       list: 'chatgpt',
       source: { provider: 'openai-codex', api: 'openai-codex-responses' },
+      turn: responsesTurn,
       route: {
         api: 'openai-responses',
         baseURL: 'https://plan.example.test/codex',
@@ -160,76 +189,26 @@ test.each([
   expect({ status: answer.status, sent }).toStrictEqual({ status: 403, sent: [] });
 });
 
-test.each(['anthropic key', 'claude plan', 'openrouter', 'openai key', 'chatgpt plan'] as const)(
-  'it sends a plain request on the %s route',
-  async (name) => {
-    const ctx = setupTest();
-
-    const answer = await ctx.ask(name, '');
-
-    expect({ answer, sent: ctx.sent.length }).toStrictEqual({
-      answer: { status: 200, text: '{}' },
-      sent: 1,
-    });
-  },
-);
-
 test.each([
-  [
-    'anthropic key',
-    'a tool that the provider runs',
-    ',"tools":[{"type":"web_fetch_20250910","name":"web_fetch"}]',
-  ],
-  [
-    'claude plan',
-    'a tool that the provider runs',
-    ',"tools":[{"type":"web_search_20250305","name":"web_search"}]',
-  ],
-  ['openrouter', 'a tool that the provider runs', ',"tools":[{"type":"openrouter:web_search"}]'],
-  ['openai key', 'a tool that the provider runs', ',"tools":[{"type":"web_search"}]'],
-  [
-    'chatgpt plan',
-    'a tool that the provider runs',
-    ',"tools":[{"type":"code_interpreter","container":{"type":"auto"}}]',
-  ],
-  [
-    'anthropic key',
-    'a list of tool servers',
-    ',"mcp_servers":[{"type":"url","name":"moss","url":"https://moss.example.test"}]',
-  ],
-  [
-    'claude plan',
-    'a list of tool servers',
-    ',"mcp_servers":[{"type":"url","name":"moss","url":"https://moss.example.test"}]',
-  ],
-  [
-    'openrouter',
-    'a list of tool servers',
-    ',"mcp_servers":[{"type":"url","name":"moss","url":"https://moss.example.test"}]',
-  ],
-  [
-    'openai key',
-    'a tool server',
-    ',"tools":[{"type":"mcp","server_label":"moss","server_url":"https://moss.example.test"}]',
-  ],
-  [
-    'chatgpt plan',
-    'a tool server',
-    ',"tools":[{"type":"mcp","server_label":"moss","server_url":"https://moss.example.test"}]',
-  ],
-  ['anthropic key', 'a field that nixie never sends', ',"container":"box-1"'],
-  ['claude plan', 'a field that nixie never sends', ',"metadata":{"user_id":"moss"}'],
-  ['openrouter', 'a field that nixie never sends', ',"plugins":[{"id":"web"}]'],
-  ['openai key', 'a field that nixie never sends', ',"background":true'],
-  ['chatgpt plan', 'a field that nixie never sends', ',"previous_response_id":"resp-1"'],
-] as const)('it sends no request on the %s route that holds %s', async (name, _what, added) => {
+  ['anthropic key', 'https://messages.example.test/v1/messages?beta=true'],
+  ['claude plan', 'https://messages.example.test/v1/messages?beta=true'],
+  ['openrouter', 'https://router.example.test/api/v1/messages?beta=true'],
+  ['openai key', 'https://responses.example.test/v1/responses'],
+  ['chatgpt plan', 'https://plan.example.test/codex/responses'],
+] as const)('it sends a plain request on the %s route to %s', async (name, url) => {
   const ctx = setupTest();
 
-  const answer = await ctx.ask(name, added);
+  const answer = await ctx.ask(name, '');
 
   expect({ answer, sent: ctx.sent }).toStrictEqual({
-    answer: { status: 400, text: expect.stringContaining('from any that nixie sends') },
-    sent: [],
+    answer: { status: 200, text: '{}' },
+    sent: [
+      {
+        url,
+        headers: { 'content-type': 'application/json' },
+        body: expect.stringContaining('Which fern?'),
+      },
+    ],
   });
 });
 
@@ -237,51 +216,152 @@ test.each([
 test.each([
   [
     'anthropic key',
+    'a tool that the provider runs',
+    ',"tools":[{"type":"web_fetch_20250910","name":"moss","description":"Looks up moss.","input_schema":{}}]',
+    'tools.0.type',
+  ],
+  [
+    'claude plan',
+    'a tool that the provider runs',
+    ',"tools":[{"type":"web_search_20250305","name":"moss","description":"Looks up moss.","input_schema":{}}]',
+    'tools.0.type',
+  ],
+  [
+    'openrouter',
+    'a tool that the provider runs',
+    ',"tools":[{"type":"openrouter:web_search","name":"moss","description":"Looks up moss.","input_schema":{}}]',
+    'tools.0.type',
+  ],
+  [
+    'openai key',
+    'a tool that the provider runs',
+    ',"tools":[{"type":"web_search","name":"moss","description":"Looks up moss.","parameters":{},"strict":false}]',
+    'tools.0.type',
+  ],
+  [
+    'chatgpt plan',
+    'a tool that the provider runs',
+    ',"tools":[{"type":"code_interpreter","name":"moss","description":"Looks up moss.","parameters":{},"strict":false}]',
+    'tools.0.type',
+  ],
+  [
+    'anthropic key',
+    'a list of tool servers',
+    ',"mcp_servers":[{"type":"url","name":"moss","url":"https://moss.example.test"}]',
+    'mcp_servers',
+  ],
+  [
+    'claude plan',
+    'a list of tool servers',
+    ',"mcp_servers":[{"type":"url","name":"moss","url":"https://moss.example.test"}]',
+    'mcp_servers',
+  ],
+  [
+    'openrouter',
+    'a list of tool servers',
+    ',"mcp_servers":[{"type":"url","name":"moss","url":"https://moss.example.test"}]',
+    'mcp_servers',
+  ],
+  [
+    'openai key',
+    'a tool server',
+    ',"tools":[{"type":"mcp","server_label":"moss","server_url":"https://moss.example.test"}]',
+    'tools.0.type',
+  ],
+  [
+    'chatgpt plan',
+    'a tool server',
+    ',"tools":[{"type":"mcp","server_label":"moss","server_url":"https://moss.example.test"}]',
+    'tools.0.type',
+  ],
+  ['anthropic key', 'a field that nixie never sends', ',"container":"box-1"', 'container'],
+  ['claude plan', 'a field that nixie never sends', ',"metadata":{"user_id":"moss"}', 'metadata'],
+  ['openrouter', 'a field that nixie never sends', ',"plugins":[{"id":"web"}]', 'plugins'],
+  ['openai key', 'a field that nixie never sends', ',"background":true', 'background'],
+  [
+    'chatgpt plan',
+    'a field that nixie never sends',
+    ',"previous_response_id":"resp-1"',
+    'previous_response_id',
+  ],
+  ['openai key', 'an order to keep the answer', ',"store":true', 'store'],
+  [
+    'anthropic key',
     'a picture at an address',
     ',"messages":[{"role":"user","content":[{"type":"image","source":{"type":"url","url":"https://moss.example.test/fern.png"}}]}]',
+    'messages.0.content.0.source.type',
   ],
   [
     'anthropic key',
     'a picture at an address in the result of a tool',
     ',"messages":[{"role":"user","content":[{"type":"tool_result","tool_use_id":"call-1","content":[{"type":"image","source":{"type":"url","url":"https://moss.example.test/fern.png"}}]}]}]',
+    'messages.0.content.0.content',
   ],
   [
     'anthropic key',
     'a document at an address',
-    ',"messages":[{"role":"user","content":[{"type":"document","source":{"type":"url","url":"https://moss.example.test/fern.pdf"}}]}]',
+    ',"messages":[{"role":"user","content":[{"type":"document","source":{"type":"url","url":"https://moss.example.test/fern.png"}}]}]',
+    'messages.0.content.0.type',
   ],
   [
     'anthropic key',
     'a tool of the provider that is loaded in the middle',
-    ',"messages":[{"role":"system","content":[{"type":"tool_addition","tool":{"type":"tool_definition","definition":{"type":"web_fetch_20250910","name":"web_fetch"}}}]}]',
+    ',"messages":[{"role":"system","content":[{"type":"tool_addition","tool":{"type":"tool_definition","definition":{"type":"web_fetch_20250910","name":"moss","description":"Looks up moss.","input_schema":{}}}}]}]',
+    'messages.0.content.0.tool.definition.type',
   ],
   [
     'openai key',
     'a picture at an address',
     ',"input":[{"role":"user","content":[{"type":"input_image","detail":"auto","image_url":"https://moss.example.test/fern.png"}]}]',
+    'input.0.content.0.image_url',
   ],
   [
     'openai key',
     'a picture at an address in the result of a tool',
     ',"input":[{"type":"function_call_output","call_id":"call-1","output":[{"type":"input_image","detail":"auto","image_url":"https://moss.example.test/fern.png"}]}]',
+    'input.0.output.0.image_url',
   ],
   [
     'openai key',
     'a file at an address',
-    ',"input":[{"role":"user","content":[{"type":"input_file","file_url":"https://moss.example.test/fern.pdf"}]}]',
+    ',"input":[{"role":"user","content":[{"type":"input_file","file_url":"https://moss.example.test/fern.png"}]}]',
+    'input.0',
   ],
   [
     'chatgpt plan',
     'a tool of the provider that is loaded in the middle',
-    ',"input":[{"type":"additional_tools","role":"developer","tools":[{"type":"web_search"}]}]',
+    ',"input":[{"type":"additional_tools","role":"developer","tools":[{"type":"web_search","name":"moss","description":"Looks up moss.","parameters":{},"strict":false}]}]',
+    'input.0',
   ],
-  ['openai key', 'an order to keep the answer', ',"store":true'],
-] as const)('it sends no request on the %s route with %s', async (name, _what, added) => {
+] as const)(
+  'it sends no request on the %s route that holds %s',
+  async (name, _what, added, place) => {
+    const ctx = setupTest();
+
+    const answer = await ctx.ask(name, added);
+
+    expect({ answer, sent: ctx.sent }).toStrictEqual({
+      answer: { status: 400, text: `the request differs at ${place} from any that nixie sends` },
+      sent: [],
+    });
+  },
+);
+
+test('it sends a reasoning item back with only the fields that it knows', async () => {
   const ctx = setupTest();
 
-  const answer = await ctx.ask(name, added);
+  await ctx.ask(
+    'openai key',
+    ',"input":[{"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"sealed","tools":[{"type":"mcp"}]}]',
+  );
 
-  expect({ status: answer.status, sent: ctx.sent }).toStrictEqual({ status: 400, sent: [] });
+  expect(ctx.sent).toStrictEqual([
+    {
+      url: 'https://responses.example.test/v1/responses',
+      headers: { 'content-type': 'application/json' },
+      body: '{"model":"fern-1","input":[{"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"sealed"}],"stream":true,"store":false}',
+    },
+  ]);
 });
 
 test.each([
@@ -348,8 +428,6 @@ test.each(['anthropic key', 'claude plan', 'openrouter', 'openai key', 'chatgpt 
     const ctx = setupTest();
     const row = ctx.routes[name];
     const route = row.route;
-    const isMessages = route.api === 'anthropic-messages';
-    const useID = isMessages ? 'call_1' : 'call_1|fc_1';
     const inputSchema = { type: 'object', properties: { bed: { type: 'string' } } };
     const picture = { mediaType: 'image/png', data: 'Qg==' };
 
@@ -362,21 +440,19 @@ test.each(['anthropic key', 'claude plan', 'openrouter', 'openai key', 'chatgpt 
         {
           role: 'assistant',
           source: { ...row.source, model },
-          content: [
-            {
-              type: 'reasoning',
-              text: 'A fern.',
-              signature: isMessages
-                ? 'signed'
-                : '{"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"sealed"}',
-            },
-            { type: 'text', text: 'Let me dig.' },
-            { type: 'tool-use', id: useID, name: 'dig', input: { bed: 'north' } },
-          ],
+          content: row.turn.said,
         },
         {
           role: 'result',
-          toolUseID: useID,
+          toolUseID: row.turn.useIDs[0],
+          name: 'dig',
+          isError: true,
+          text: 'The bed is frozen.',
+          pictures: [picture],
+        },
+        {
+          role: 'result',
+          toolUseID: row.turn.useIDs[1],
           name: 'dig',
           isError: false,
           text: 'Dug.',

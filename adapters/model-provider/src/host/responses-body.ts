@@ -35,6 +35,18 @@ const outputText = z.strictObject({
 
 const toolOutput = z.union([z.string(), z.array(inputPart)]);
 const effort = z.string();
+const reasoningPart = z.object({ type: z.string(), text: z.string() });
+
+// The provider's own item, which it may give more fields. Those stay here, because a refusal would
+// end every later turn of the conversation.
+const reasoningItem = z.object({
+  type: z.literal('reasoning'),
+  id: z.string().optional(),
+  summary: z.array(reasoningPart).optional(),
+  content: z.array(reasoningPart).nullish(),
+  encrypted_content: z.string().nullish(),
+  status: z.string().nullish(),
+});
 
 const item = z.discriminatedUnion('type', [
   z.strictObject({
@@ -59,8 +71,7 @@ const item = z.discriminatedUnion('type', [
     output: toolOutput,
   }),
 
-  // The provider's own item, which goes back as the provider wrote it, with fields that it may add.
-  z.looseObject({ type: z.literal('reasoning') }),
+  reasoningItem,
   z.strictObject({
     type: z.literal('additional_tools'),
     role: z.literal('developer'),
@@ -73,7 +84,7 @@ const item = z.discriminatedUnion('type', [
 ]);
 
 // Every shape in which nixie sends a request to the Responses API, on any of its routes. Each object
-// but one is strict, so a field that nixie never sends is refused wherever it is.
+// but a reasoning item is strict, so a field that nixie never sends is refused.
 export const responsesBody = z.strictObject({
   model: z.string(),
   input: z.array(z.union([prompt, item])),
