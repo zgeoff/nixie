@@ -459,3 +459,34 @@ test('it says that a model which the list lacks has no price when v1 had none', 
       "v1's config had no price for this model. Set one in the app, because until then no task with a dollar limit runs on it",
   });
 });
+
+test('it brings nothing of a profile that it leaves out', () => {
+  const ctx = setupTest();
+  const own = { ...ctx.daily, model: 'thistle-2', prices: { input: 1, output: 2 } };
+
+  const conversion = collectModelsConversion({
+    profiles: {
+      daily: { ...own, context_window: 256_000 },
+      swift: { ...own, context_window: 512_000, effort: 'low', prices: { input: 9, output: 9 } },
+    },
+    roles: { conversation: 'daily' },
+    selectable: { swift: { profile: 'daily', description: 'For a list.' } },
+  });
+
+  expect(conversion.changes[0]).toStrictEqual({
+    what: 'models.profiles.daily.model',
+    operation: 'models.set-model',
+    input: {
+      provider: 'anthropic-key',
+      id: 'thistle-2',
+      model: {
+        contextWindow: 256_000,
+        efforts: ['high'],
+        prices: { input: 1, output: 2 },
+        pictures: { count: 100, bytes: 25_165_824 },
+        canLoadTools: true,
+      },
+    },
+    provider: 'anthropic-key',
+  });
+});

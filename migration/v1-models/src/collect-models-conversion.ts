@@ -105,6 +105,9 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
     );
   }
 
+  // The profiles whose models come across.
+  const kept = { ...profiles };
+
   // No task could use a profile that nothing names, so it asks first.
   for (const profileID of Object.keys(profiles).filter((id) => !named.has(id))) {
     const what = `models.profiles.${profileID}`;
@@ -117,6 +120,7 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
           "nothing in v1 named this profile, and a model in v1's list has its name, so it didn't come over: add it in the app under another name if you want it",
       });
 
+      delete kept[profileID];
       continue;
     }
 
@@ -140,8 +144,8 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
     unrepresentable.push({ what: `models.profiles.${profileID}`, detail });
   }
 
-  const own = collectOwnModels(profiles);
-  const windows = collectWindowChanges(profiles, roles, selectable);
+  const own = collectOwnModels(kept);
+  const windows = collectWindowChanges(kept, roles, selectable);
 
   return {
     changes: [...own, ...changes, ...windows.changes],
