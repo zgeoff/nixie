@@ -62,7 +62,7 @@ test('it lists a send that nixie gave up on, but may have sent, as maybe sent', 
     },
   });
 
-  const rendered = renderWithRouter(<ActivityPage />, { nixie: stub.nixie });
+  const rendered = renderWithRouter(<ActivityPage actionID={null} />, { nixie: stub.nixie });
 
   const row = await rendered.findByRole('listitem');
 
@@ -71,7 +71,7 @@ test('it lists a send that nixie gave up on, but may have sent, as maybe sent', 
 
 test('it reads what an action was given and returned only once you open its row, and shows it as text', async () => {
   const ctx = setupTest();
-  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
+  const rendered = renderWithRouter(<ActivityPage actionID={null} />, { nixie: ctx.nixie });
 
   const row = await rendered.findByRole('button', { name: /^Run a program/u });
 
@@ -96,7 +96,7 @@ test('it reads what an action was given and returned only once you open its row,
 
 test('it drops what a row held once you close it, and reads it again when you open it', async () => {
   const ctx = setupTest();
-  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
+  const rendered = renderWithRouter(<ActivityPage actionID={null} />, { nixie: ctx.nixie });
 
   const row = await rendered.findByRole('button', { name: /^Run a program/u });
 
@@ -125,7 +125,7 @@ test('it says that an open row was forgotten as soon as it is', async () => {
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
-      <ActivityPage />
+      <ActivityPage actionID={null} />
     </LiveProvider>,
     { nixie: ctx.nixie },
   );
@@ -159,7 +159,7 @@ test('it hides what an open row held as soon as something is forgotten, while it
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
-      <ActivityPage />
+      <ActivityPage actionID={null} />
     </LiveProvider>,
     { nixie: ctx.nixie },
   );
@@ -182,7 +182,7 @@ test('it drops what a row held when you close it while it reads the row again', 
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
-      <ActivityPage />
+      <ActivityPage actionID={null} />
     </LiveProvider>,
     { nixie: ctx.nixie },
   );
@@ -213,7 +213,7 @@ test('it hides what an open row held when nixie fails to read it again after a f
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
-      <ActivityPage />
+      <ActivityPage actionID={null} />
     </LiveProvider>,
     { nixie: ctx.nixie },
   );
@@ -236,7 +236,7 @@ test('it reads an open row again when an action ends, and never after its own re
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
-      <ActivityPage />
+      <ActivityPage actionID={null} />
     </LiveProvider>,
     { nixie: ctx.nixie },
   );
@@ -256,4 +256,46 @@ test('it reads an open row again when an action ends, and never after its own re
   });
 
   expect(ctx.countReads()).toBe(opened + 1);
+});
+
+test('it shows the one action a link names, already open, above a link to the whole list', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<ActivityPage actionID="action-1" />, { nixie: ctx.nixie });
+
+  const result = await rendered.findByRole('region', { name: 'Result' });
+
+  expect({
+    result: result.querySelector('pre')?.textContent,
+    rows: rendered.getAllByRole('listitem').length,
+    asked: ctx.stub.calls
+      .filter((call) => call.operation === 'kernel.activity')
+      .map((call) => call.input),
+    link: rendered.getByRole('link', { name: 'Show everything nixie did' }).getAttribute('href'),
+  }).toStrictEqual({
+    result: 'nine\nten',
+    rows: 1,
+    asked: [{ actionID: 'action-1' }],
+    link: '/activity',
+  });
+});
+
+test('it says that nixie has no record of an action that a link names', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  const rendered = renderWithRouter(<ActivityPage actionID="action-9" />, { nixie: ctx.nixie });
+
+  const status = await rendered.findByRole('status');
+
+  expect({ status: status.textContent, rows: rendered.queryAllByRole('listitem') }).toStrictEqual({
+    status: 'nixie has no record of this action.',
+    rows: [],
+  });
 });

@@ -4,9 +4,11 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  useSearch,
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { ActivityPage } from '../activity/activity-page.tsx';
+import { readActivitySearch } from '../activity/read-activity-search.ts';
 import { FailuresPage } from '../failures/failures-page.tsx';
 import { LockPage } from '../lock/lock-page.tsx';
 import type { WebModule } from '../modules/types.ts';
@@ -33,7 +35,7 @@ const questionsRoute = createRoute({
 const activityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/activity',
-  component: ActivityPage,
+  component: ActivityRoute,
 });
 
 const failuresRoute = createRoute({
@@ -97,5 +99,11 @@ function Root(): ReactNode {
     <AppShell signOut={signOut}>
       <Outlet />
     </AppShell>
+  );
+}
+
+function ActivityRoute(): ReactNode {
+  return (
+    <ActivityPage actionID={readActivitySearch(useSearch({ strict: false })).action ?? null} />
   );
 }
