@@ -215,3 +215,36 @@ test('it scrubs a root key whose 32 bytes are text, as that text', async () => {
     JSON.stringify({ event: 'shed.said', note: 'the key is [secret removed]' }),
   );
 });
+
+test('it scrubs a root key of text where JSON or a URL escapes it, and leaves its words alone', async () => {
+  const key = String.raw`thistle "Barrow"\7731 fennel-Gat`;
+
+  const ctx = await setupTest(new TextEncoder().encode(key));
+  const small = await ctx.start();
+
+  small.log('shed.said', {
+    json: JSON.stringify({ key }),
+    url: `https://shed.test/?key=${encodeURIComponent(key)}`,
+    words: 'thistle, Barrow and fennel by the Gate',
+  });
+
+  expect(ctx.lines.at(-1)).toBe(
+    JSON.stringify({
+      event: 'shed.said',
+      json: '{"key":"[secret removed]"}',
+      url: 'https://shed.test/?key=[secret removed]',
+      words: 'thistle, Barrow and fennel by the Gate',
+    }),
+  );
+});
+
+test('it starts with a root key of text that is too short to scrub', async () => {
+  const ctx = await setupTest(new TextEncoder().encode('thistle'.padEnd(32)));
+  const small = await ctx.start();
+
+  small.log('shed.said', { note: 'a thistle by the gate' });
+
+  expect(ctx.lines.at(-1)).toBe(
+    JSON.stringify({ event: 'shed.said', note: 'a thistle by the gate' }),
+  );
+});

@@ -596,6 +596,27 @@ test.each([
   },
 );
 
+test('#startHost refuses a plan that leaves in an event a root key that JSON escapes', async () => {
+  const ctx = await setupTest();
+
+  await ctx.create();
+
+  const installation = await openInstallation(ctx.store, {
+    ...ctx.platform,
+    roles: ctx.roles,
+    rootKeyTexts: [String.raw`0fb1"thistle\fennel`],
+  });
+
+  invariant(installation.kind === 'opened', 'the installation opens');
+
+  const started = await startHost(
+    installation,
+    buildTestPlan({ features: [ctx.orchard], scrubText: () => '' }),
+  );
+
+  expect(started).toMatchObject({ kind: 'refused', reason: 'installation' });
+});
+
 test('#startHost closes the store when it refuses a plan that leaves the root key in, or when a scrub throws', async () => {
   const ctx = await setupTest();
 

@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import invariant from 'tiny-invariant';
 import { openRootKeyRing } from './open-root-key-ring.ts';
 
 function setupTest() {
@@ -16,6 +17,13 @@ function setupTest() {
       const path = join(folder, 'root.key');
 
       writeFileSync(path, crypto.getRandomValues(new Uint8Array(byteLength)));
+
+      return path;
+    },
+    writeKeyOf: (key: Buffer) => {
+      const path = join(folder, 'root.key');
+
+      writeFileSync(path, key);
 
       return path;
     },
@@ -70,4 +78,40 @@ test('it gives the root key in each way that a text writes bytes', () => {
       key.toString('base64url'),
     ],
   });
+});
+
+test.each([
+  ['letters, digits and hyphens', 'thistle-Barrow-7731-fennel-Gate9'],
+  ['quotes, a backslash and spaces', String.raw`thistle "Barrow"\7731 fennel-Gat`],
+  ['a letter outside ASCII', 'thistle-Bärrow-7731-fennel-Gate'],
+])('it gives a root key of %s as that text too', (_, text) => {
+  const ctx = setupTest();
+  const opened = openRootKeyRing(ctx.writeKeyOf(Buffer.from(text)));
+
+  invariant(opened.kind === 'opened', 'the key ring opens');
+
+  expect(opened.rootKeyTexts.slice(5)).toStrictEqual([text]);
+});
+
+test('it gives a root key of text without the newline that an editor leaves at its end', () => {
+  const ctx = setupTest();
+  const opened = openRootKeyRing(ctx.writeKeyOf(Buffer.from('thistle-Barrow-7731-fennel-Gate\n')));
+
+  invariant(opened.kind === 'opened', 'the key ring opens');
+
+  expect(opened.rootKeyTexts.slice(5)).toStrictEqual(['thistle-Barrow-7731-fennel-Gate']);
+});
+
+test.each([
+  ['a byte that is not UTF-8', Buffer.from('thistle-Barrow-7731-fennel-Gateÿ', 'latin1')],
+  ['a control character', Buffer.from('thistle-Barrow-7731-fennel-Gate\0')],
+  ['spaces alone', Buffer.from(' '.repeat(32))],
+  ['a text too short for the scrub to look for', Buffer.from('thistle'.padEnd(32))],
+])('it gives no text for a root key that holds %s', (_, key) => {
+  const ctx = setupTest();
+  const opened = openRootKeyRing(ctx.writeKeyOf(key));
+
+  invariant(opened.kind === 'opened', 'the key ring opens');
+
+  expect(opened.rootKeyTexts).toHaveLength(5);
 });

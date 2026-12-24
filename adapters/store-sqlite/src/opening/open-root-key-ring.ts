@@ -7,7 +7,8 @@ export type OpenedKeyRing =
       readonly kind: 'opened';
       readonly keyRing: KeyRing;
 
-      // The root key in each way that a text writes bytes, for the vault to scrub.
+      // The root key in each way that a text writes bytes, and as itself when its bytes are text, for
+      // the vault to scrub.
       readonly rootKeyTexts: readonly string[];
     }
   | {
@@ -43,6 +44,7 @@ export function openRootKeyRing(rootKeyPath: string): OpenedKeyRing {
   const key = Buffer.from(bytes);
   const hex = key.toString('hex');
   const base64 = key.toString('base64');
+  const text = parseKeyText(bytes);
 
   return {
     kind: 'opened',
@@ -53,6 +55,24 @@ export function openRootKeyRing(rootKeyPath: string): OpenedKeyRing {
       base64,
       base64.replaceAll('=', ''),
       key.toString('base64url'),
+      ...(text === null ? [] : [text]),
     ],
   };
+}
+
+// The vault looks for no shorter value, and a start refuses a form that the vault leaves in.
+const SHORTEST_KEY_TEXT = 8;
+
+// The key as the text that someone typed or a password generator made, without the spaces or the
+// newline around it. Null for a key of binary bytes, and for a text too short to look for.
+function parseKeyText(bytes: Uint8Array): string | null {
+  let text: string;
+
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).trim();
+  } catch {
+    return null;
+  }
+
+  return text.length < SHORTEST_KEY_TEXT || /\p{Cc}/u.test(text) ? null : text;
 }
