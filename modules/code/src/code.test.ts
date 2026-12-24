@@ -111,6 +111,7 @@ async function setupTest() {
   const capabilityOfUser = () =>
     testHost.host.capability(user, [
       'code.forget',
+      'code.read-sent',
       'files.open',
       'files.list',
       'files.upload',
@@ -199,6 +200,18 @@ async function setupTest() {
         ],
       }),
     writeRun,
+
+    // Which of the files the caller is told were sent to you.
+    readSent: async (
+      by: Pick<ReturnType<typeof capabilityOfUser>, 'actByName'>,
+      fileIDs: readonly string[],
+    ) => {
+      const read = await by.actByName('code.read-sent', { fileIDs });
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return z.strictObject({ sent: z.array(z.string()) }).parse(read.value).sent;
+    },
     readRanFiles: (value: unknown) => ranFiles.parse(value).files,
     writeFile: async (path: string, text: string, threadID?: string) => {
       const written = await writeRun(path, text, threadID);
@@ -294,7 +307,7 @@ async function setupTest() {
 
       const restarted = await testHost.restart();
 
-      return restarted.host.capability(user, ['code.forget', 'files.open']);
+      return restarted.host.capability(user, ['code.forget', 'code.read-sent', 'files.open']);
     },
     damageRun: async (run: string) => {
       const ran = await testHost.store.withReadTransaction((tx) =>
@@ -1098,7 +1111,7 @@ test('it forgets a run with its files and the messages that sent them, and count
       kind: 'done',
       actionID: expect.any(String),
       sources: [],
-      value: { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 2 },
+      value: { kind: 'forgotten', files: 1, erasedEvents: 4, erasedResults: 2 },
       changed: expect.any(String),
     },
     opened: {
@@ -1344,4 +1357,136 @@ test('it keeps the record of a send of a file that a run made, once the user for
   const payloads = await ctx.readActionPayloads(sent.actionID);
 
   expect([payloads.started?.kind, payloads.settled?.kind]).toStrictEqual(['present', 'present']);
+});
+
+test('it lists the files of the newest code run first, in the order of their paths, and returns them in that order', async () => {
+  const ctx = await setupTest();
+
+  const first = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'write out/beans.csv 1\nwrite out/kale.csv 2\nwrite out/leeks.csv 3',
+  });
+
+  invariant(first.kind === 'done', `the run ended ${first.kind}`);
+
+  const newest = await ctx.writeRun('out/chard.csv', '4');
+  const listed = await ctx.user.actByName('files.list', { limit: 30 });
+
+  const ordered = ctx.readRanFiles(first.value);
+  const [beans, kale, leeks] = ordered;
+
+  invariant(
+    beans !== undefined && kale !== undefined && leeks !== undefined,
+    'the first code run wrote 3 files',
+  );
+
+  const facts = {
+    mediaType: 'text/csv',
+    bytes: 1,
+    durationMs: null,
+    savedAtMs: 0,
+    feature: 'code',
+    threadID: 'conversation',
+  };
+
+  const firstRun = {
+    type: 'code.run',
+    id: z.looseObject({ run: z.string() }).parse(first.value).run,
+  };
+
+  expect(listed).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      files: [
+        {
+          ...facts,
+          file: newest.file,
+          name: 'chard.csv',
+          madeWith: { type: 'code.run', id: newest.run },
+        },
+        { ...facts, file: beans, name: 'beans.csv', madeWith: firstRun },
+        { ...facts, file: kale, name: 'kale.csv', madeWith: firstRun },
+        { ...facts, file: leeks, name: 'leeks.csv', madeWith: firstRun },
+      ],
+      next: null,
+    },
+    sources: [
+      { type: 'files.file', id: newest.file },
+      { type: 'code.run', id: newest.run },
+      { type: 'files.file', id: beans },
+      firstRun,
+      { type: 'files.file', id: kale },
+      { type: 'files.file', id: leeks },
+    ],
+  });
+});
+
+test('it says which of the files it is asked about were sent to you', async () => {
+  const ctx = await setupTest();
+  const sent = await ctx.writeFile('out/leek.txt', 'leek');
+  const unsent = await ctx.writeFile('out/kale.txt', 'kale');
+  const gone = await ctx.writeFile('out/chard.txt', 'chard');
+  const picture = await ctx.paint();
+
+  await ctx.conversation.act('code.send-file', { fileID: sent, caption: 'Leeks' });
+  await ctx.conversation.act('code.send-file', { fileID: sent });
+  await ctx.conversation.act('code.send-file', { fileID: picture });
+  await ctx.forget({ type: 'files.file', id: gone });
+
+  const read = await ctx.readSent(ctx.user, [unsent, sent, gone, picture]);
+
+  expect(read).toStrictEqual([sent, picture]);
+});
+
+test('it marks no file that the conversation did not take', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.writeFile('out/leek.txt', 'leek');
+
+  await ctx.endConversation();
+  await ctx.conversation.act('code.send-file', { fileID: file });
+
+  const read = await ctx.readSent(ctx.user, [file]);
+
+  expect(read).toStrictEqual([]);
+});
+
+test('it keeps the mark of a sent file after a rebuild of its tables from the log', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.writeFile('out/leek.txt', 'leek');
+
+  await ctx.conversation.act('code.send-file', { fileID: file });
+
+  const user = await ctx.rebuildForUser();
+  const read = await ctx.readSent(user, [file]);
+
+  expect(read).toStrictEqual([file]);
+});
+
+test('it drops the mark of a sent file with its code run, live and after a rebuild', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeRun('out/leek.txt', 'leek');
+
+  await ctx.conversation.act('code.send-file', { fileID: written.file });
+  await ctx.user.actByName('code.forget', { run: written.run });
+
+  const live = await ctx.readSent(ctx.user, [written.file]);
+  const user = await ctx.rebuildForUser();
+  const rebuilt = await ctx.readSent(user, [written.file]);
+
+  expect([live, rebuilt]).toStrictEqual([[], []]);
+});
+
+test('it drops the mark of a sent file that no code run wrote once you forget the file, live and after a rebuild', async () => {
+  const ctx = await setupTest();
+  const picture = await ctx.paint();
+
+  await ctx.conversation.act('code.send-file', { fileID: picture });
+  await ctx.forget({ type: 'files.file', id: picture });
+
+  const live = await ctx.readSent(ctx.user, [picture]);
+  const user = await ctx.rebuildForUser();
+  const rebuilt = await ctx.readSent(user, [picture]);
+
+  expect([live, rebuilt]).toStrictEqual([[], []]);
 });
