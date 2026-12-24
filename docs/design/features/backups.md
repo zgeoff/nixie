@@ -49,7 +49,7 @@ These work differently:
   swaps them with one rename.
 - **v2 starts two new repositories.** Its job reads no backup that v1 made.
 
-Everything else stays as in v1. A builder could overlook these six:
+Everything else stays as in v1. A builder could overlook these:
 
 - A forget stages a copy at once, even while another waits. A scheduled copy waits until the last
   one is shipped, so a job that is down can't fill the disk.
@@ -152,9 +152,10 @@ From top to bottom, the page shows:
 
 - With backups off, the page says so, and that copies you made by hand may still hold what you
   forgot.
-- A restored nixie sets aside a failure from before its copy was taken, because it can't know what
-  storage received since. When storage still fails, the first backup after you resume shows it
-  again. While the restore waits, the page doesn't say when storage last received a backup.
+- A restored nixie sets aside a failed backup or check from before its copy was taken, because it
+  can't know what storage received since. When storage still fails, the first backup after you
+  resume shows it again. While the restore waits, the page doesn't say when storage last received a
+  backup.
 - While a restore waits for you, the page says that nothing is backed up until you resume, and so
   does the notice once a backup is late. The backup job isn't at fault then.
 - A backup turns late with no event, so the page and the notice read again each minute while the tab
@@ -182,12 +183,15 @@ From top to bottom, the page shows:
 ### The job
 
 - `loop` makes a pass every minute, or as often as `NIXIE_BACKUP_POLL_SECONDS` says (NEW in v2's
-  job). It goes on after a failed pass, and ends between passes when it is told to stop. Compose
-  uses it, because Compose has no schedule. The Pulumi component uses `run`.
+  job). It goes on after a failed pass, and ends between passes when it is told to stop. When the
+  stop reaches restic too, the copy goes out later, and nixie hears of no failure. Compose uses the
+  loop, because Compose has no schedule. The Pulumi component uses `run`.
 - `snapshots` prints one line of JSON for each backup in both repositories, the data first and the
   oldest first: its ID, its time, its copy's number and why it was made. You give the ID of a data
-  snapshot to `fetch`. It leaves out a snapshot that `fetch` would refuse because the job never
-  finished it, or because another program wrote it.
+  snapshot to `fetch`. It leaves out each snapshot that `fetch` would refuse: one the job never
+  finished, one that another program wrote, and one that the newest keys don't open.
+- After a restore, the later backups you left behind stay in the list until the next backup goes
+  out, because its keys replace theirs. To go forward again, restore a later one before you resume.
 - The time of a snapshot is when nixie took the copy, so you pick the hour to go back to by it. The
   job gives restic that time, because a copy can wait for hours while storage is down. The job adds
   the copy's number and why it was made as tags (NEW).
