@@ -34,7 +34,7 @@ interface LockHostOptions {
 export async function startLockHost(options: LockHostOptions = {}) {
   const live = new Set<string>();
   const asks = new Set<string>();
-  const unnamed = new Set<string>();
+  const namedAs = new Map<string, string | null>();
 
   // Runs once, as the service next reads the work behind an action.
   const interruption: { run: (() => void) | null } = { run: null };
@@ -69,7 +69,12 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
             naming.run = null;
             run?.();
-            const named = REFS.parse(input).refs.filter((ref) => !unnamed.has(ref));
+
+            const named = REFS.parse(input).refs.flatMap((ref) => {
+              const name = namedAs.get(ref);
+
+              return name === null ? [] : [name ?? ref];
+            });
 
             return Promise.resolve(named);
           },
@@ -160,8 +165,8 @@ export async function startLockHost(options: LockHostOptions = {}) {
     live,
     asks,
 
-    // The refs that a sign-in fills and the distribution doesn't know that it opens.
-    unnamed,
+    // What the distribution calls a ref that a sign-in opens, or null where it names none.
+    namedAs,
     lines,
     service,
     testHost,

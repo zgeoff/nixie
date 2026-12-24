@@ -183,7 +183,7 @@ test('it types nothing when a sign-in opens a secret of the lock that it does no
 
   await ctx.lock([named, other]);
 
-  ctx.unnamed.add(other);
+  ctx.namedAs.set(other, null);
 
   const ended = await ctx.signIn([named, other]);
 
@@ -191,6 +191,31 @@ test('it types nothing when a sign-in opens a secret of the lock that it does no
     ended: {
       kind: 'sent',
       actionID: expect.any(String),
+      outcome: { kind: 'failed', reason: 'this action does not say that it opens that secret' },
+      sources: [],
+    },
+    typed: [],
+  });
+});
+
+test('it types nothing when the action names the secret in another form', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  ctx.namedAs.set(ref, ref.toUpperCase());
+
+  const asked = await ctx.you.act('safe.sign-in', { refs: [ref] });
+
+  invariant(asked.kind === 'sending', asked.kind);
+
+  const ended = await ctx.readEnded(asked.actionID);
+
+  expect({ ended, typed: ctx.browser.typed }).toStrictEqual({
+    ended: {
+      kind: 'sent',
+      actionID: asked.actionID,
       outcome: { kind: 'failed', reason: 'this action does not say that it opens that secret' },
       sources: [],
     },
@@ -261,14 +286,16 @@ test('it asks again after a restart dropped the key of a sign-in that waits', as
   await ctx.holdKey(ctx.client, 'fern', actionID, ref);
 
   const you = await ctx.restart();
-
-  await you.act('kernel.answer', approval);
+  const answered = await you.act('kernel.answer', approval);
 
   await waitFor(async () => {
     const open = await you.act('kernel.questions', { state: 'open' });
 
-    expect({ open, typed: ctx.browser.typed }).toMatchObject({
-      open: { kind: 'done', value: [{ description: { kind: 'drawn' } }] },
+    const asked = open.kind === 'done' ? open.value.map((question) => question.id) : [];
+
+    expect({ answered: answered.kind, asked, typed: ctx.browser.typed }).toStrictEqual({
+      answered: 'done',
+      asked: [expect.not.stringMatching(approval.questionID)],
       typed: [],
     });
   });
