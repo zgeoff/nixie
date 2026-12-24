@@ -487,6 +487,8 @@ await parts.work.begin(tx.wired, threadID, {
   how nixie starts.
 - `describeTaskFile` links to the task's page in place of the list. A forget of the task names what
   goes, through `describeForget`: its brief, its transcripts and its reports.
+- A task's page draws the [working line](./activity.md) beside its spinner while the task works,
+  with `useWorkingLine(threadID)`. In an app with no working line, it draws the spinner alone.
 - The pages, the card and the notices show a trigger in words, through the trigger's optional
   `formatMatch: (match, zone) => string` (NEW, the threads service's). A trigger without it shows
   its description.
