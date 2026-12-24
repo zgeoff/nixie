@@ -161,7 +161,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Tells which of these files {{ owner.name }} was sent. It leaves the others out.
+    // Returns which of the files named were sent to {{ owner.name }}, in the order you name them. A file that was never sent, or that nixie forgot, is left out.
     // effects: code.read-sent
     readonly 'code.read-sent': {
       readonly input: {
