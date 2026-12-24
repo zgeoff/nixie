@@ -41,7 +41,7 @@ export async function readActions(
     ...rows.flatMap((row) => (row.input_event_id === null ? [] : [row.input_event_id])),
   ]);
 
-  const questions = await readQuestionShortIDs(
+  const questions = await readLatestQuestions(
     ktx,
     rows.map((row) => row.action_id),
   );
@@ -55,7 +55,8 @@ export async function readActions(
     return {
       id: toTagged<ActionID>(row.action_id),
       shortID: row.short_id,
-      questionShortID: questions.get(row.action_id) ?? null,
+      questionShortID: questions.get(row.action_id)?.shortID ?? null,
+      deadlineMs: questions.get(row.action_id)?.deadlineMs ?? null,
       actorID: row.actor_id,
       askedAtMs: row.asked_at_ms,
       state: row.state,
@@ -79,18 +80,25 @@ export async function readActions(
   return { actions, drawnOn };
 }
 
-// The short ID of the latest question each action raised.
-async function readQuestionShortIDs(
+interface LatestQuestion {
+  readonly shortID: string;
+  readonly deadlineMs: number | null;
+}
+
+// The latest question each action raised.
+async function readLatestQuestions(
   ktx: KernelReadTx,
   actionIDs: readonly string[],
-): Promise<ReadonlyMap<string, string>> {
+): Promise<ReadonlyMap<string, LatestQuestion>> {
   const raised = await ktx.db
     .selectFrom('kernel_questions')
-    .select(['action_id', 'short_id'])
+    .select(['action_id', 'short_id', 'deadline_ms'])
     .where('action_id', 'in', actionIDs)
     .orderBy('raised_at_ms', 'asc')
     .orderBy(sql`rowid`, 'asc')
     .execute();
 
-  return new Map(raised.map((row) => [row.action_id, row.short_id]));
+  return new Map(
+    raised.map((row) => [row.action_id, { shortID: row.short_id, deadlineMs: row.deadline_ms }]),
+  );
 }

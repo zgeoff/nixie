@@ -1,5 +1,5 @@
 import type {
-  InvalidInput,
+  AnsweredAsk,
   PolicyInput,
   ReadTx,
   SubjectRef,
@@ -7,22 +7,25 @@ import type {
   WiredReadPort,
   WriteTx,
 } from '@heynixie/kernel';
-import { defineFeature, done, invalid, refuse } from '@heynixie/kernel';
+import { defineFeature, done, refuse } from '@heynixie/kernel';
+import { threads } from '@heynixie/threads';
 import { versioned } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
-import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { isWidening } from './change/is-widening.ts';
-import type { RuleChange } from './change/is-widening.ts';
-import { renderChange } from './change/render-change.ts';
-import { checkCondition } from './condition/check-condition.ts';
-import { LAPSE_EVERY_MS, READ_IMPACT, RULE_LAPSED_KIND } from './constants.ts';
+import { buildChangeRule } from './change/build-change-rule.ts';
+import { READ_IMPACT } from './constants.ts';
 import { buildTestRules } from './draft/build-test-rules.ts';
 import { buildGrantTask } from './grant/build-grant-task.ts';
 import { createTaskGrants } from './grant/create-task-grants.ts';
 import type { RuledTask } from './grant/types.ts';
+import { buildLapseWorker } from './lapse/build-lapse-worker.ts';
+import { buildEndMandate } from './mandate/build-end-mandate.ts';
 import { buildListStanding } from './mandate/build-list-standing.ts';
 import { buildProposeMandate } from './mandate/build-propose-mandate.ts';
+import { MANDATE_OPENED_KIND } from './mandate/constants.ts';
+import { createMandates } from './mandate/create-mandates.ts';
+import { mandateNews } from './mandate/mandate-news.ts';
+import { toMandateMoment } from './mandate/to-mandate-moment.ts';
 import { collectRuleIssues } from './match/collect-rule-issues.ts';
 import { isLooserUse } from './match/is-looser-use.ts';
 import { pickRuling } from './match/pick-ruling.ts';
@@ -37,25 +40,32 @@ import { readUses } from './policy/read-uses.ts';
 import { toConditionInput, toRuledAction } from './policy/to-ruled-action.ts';
 import type { CardOffer, ConsentOptions, ListKeeper } from './policy/types.ts';
 import { collectArgumentNames } from './propose/collect-argument-names.ts';
+import { buildAnswersProjection } from './schema/build-answers-projection.ts';
 import { buildLapsesMigration } from './schema/build-lapses-migration.ts';
 import { buildLapsesProjection } from './schema/build-lapses-projection.ts';
 import { buildMandateRulesMigration } from './schema/build-mandate-rules-migration.ts';
 import { buildMandateRulesProjection } from './schema/build-mandate-rules-projection.ts';
+import { buildMandatesMigration } from './schema/build-mandates-migration.ts';
+import { buildMandatesProjection } from './schema/build-mandates-projection.ts';
+import { buildSuggestionsMigration } from './schema/build-suggestions-migration.ts';
+import { buildSuggestionsProjection } from './schema/build-suggestions-projection.ts';
 import { buildTaskRulesMigration } from './schema/build-task-rules-migration.ts';
 import { buildTaskRulesProjection } from './schema/build-task-rules-projection.ts';
 import {
-  changeInputSchema,
-  changeOutputSchema,
-  changeRefusalSchema,
   historyOutputSchema,
   listInputSchema,
   listOutputSchema,
   missingSchema,
   ruleIDSchema,
 } from './schema/constants.ts';
-import type { ChangeInput } from './schema/constants.ts';
 import { ruleBodySchema } from './schema/rule-body-schema.ts';
 import type { RulesScope, RulesTables } from './schema/rules-tables.ts';
+import { buildSuggestRule } from './suggest/build-suggest-rule.ts';
+import { ANSWER_KEPT_KIND, DAY_MS, DROP_EVERY_MS } from './suggest/constants.ts';
+import { runSuggestRound } from './suggest/run-suggest-round.ts';
+import type { SuggestOptions, SuggestionDeps } from './suggest/types.ts';
+import { writeAnswer } from './suggest/write-answer.ts';
+import { writeOldAnswersDropped } from './suggest/write-old-answers-dropped.ts';
 import { readEffects } from './tables/read-effects.ts';
 import { readListed } from './tables/read-listed.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
@@ -80,6 +90,12 @@ export interface RulesOptions {
 
   // the zone your local time reads in, for a condition, a mandate's end and the words of both
   readonly readZone: WiredReadPort<[], string>;
+
+  // when several alike approvals suggest a rule; left out, nixie suggests none
+  readonly suggest?: SuggestOptions;
+
+  // the thread that hears when a mandate starts and ends; left out, nobody does
+  readonly news?: { readonly threadID: string };
 }
 
 // The rules feature: each rule a versioned item with no undo, its operations, and the policy the
@@ -89,6 +105,7 @@ export function createRules(options: RulesOptions) {
   const consent = options.consent;
   const placeLists = options.placeLists ?? {};
   const readZone = options.readZone;
+  const news = options.news ?? null;
 
   const items = versioned<RulesTables>()({
     owner: 'rules',
@@ -99,13 +116,21 @@ export function createRules(options: RulesOptions) {
 
   const kit = defineFeature<RulesTables>()({
     name: 'rules',
-    subjects: { rule: { shortIDPrefix: 'rul' } },
+    subjects: {
+      rule: { shortIDPrefix: 'rul' },
+      answer: { shortIDPrefix: 'ans' },
+      suggestion: { shortIDPrefix: 'sug' },
+      mandate: { shortIDPrefix: 'man' },
+    },
     migrations: [
       ...items.migrations,
       buildLapsesMigration(),
       buildMandateRulesMigration(),
       buildTaskRulesMigration(),
+      buildSuggestionsMigration(),
+      buildMandatesMigration(),
     ],
+    uses: news === null ? {} : { messages: threads.messages.use({ 'mandate-news': mandateNews }) },
   });
 
   // What a rule's names are checked against, for the issues you see beside it.
@@ -179,49 +204,6 @@ export function createRules(options: RulesOptions) {
     return stored;
   };
 
-  const readChange = async (
-    tx: ReadTx<RulesScope>,
-    input: ChangeInput,
-  ): Promise<RuleChange | null> => {
-    if (input.kind === 'write') {
-      return { kind: 'write', after: input.body };
-    }
-
-    const item = await readRuleRef(tx, input.rule);
-
-    const read = item === null ? null : await items.read(tx, item);
-
-    if (read?.kind !== 'found') {
-      return null;
-    }
-
-    const before = read.item.body;
-
-    return match(input)
-      .with({ kind: 'edit' }, (edit): RuleChange => ({ kind: 'edit', before, after: edit.body }))
-      .with({ kind: 'retire' }, (): RuleChange => ({ kind: 'retire', before }))
-      .with({ kind: 'restore' }, (): RuleChange => ({ kind: 'restore', before }))
-      .exhaustive();
-  };
-
-  const writeChange = async (tx: WriteTx<RulesScope>, input: ChangeInput) => {
-    if (input.kind === 'write') {
-      return items.write(tx, input.body);
-    }
-
-    const item = await readRuleRef(tx, input.rule);
-
-    if (item === null) {
-      return { kind: 'missing' } as const;
-    }
-
-    return match(input)
-      .with({ kind: 'edit' }, (edit) => items.edit(tx, item, { base: edit.base, body: edit.body }))
-      .with({ kind: 'retire' }, (retire) => items.retire(tx, item, retire.base))
-      .with({ kind: 'restore' }, (restore) => items.restore(tx, item, restore.base))
-      .exhaustive();
-  };
-
   const writeRule = async (tx: WriteTx<RulesScope>, body: RuleBody) => {
     const written = await items.write(tx, body);
 
@@ -240,14 +222,61 @@ export function createRules(options: RulesOptions) {
     writeRule,
   });
 
+  const messages = 'messages' in kit.uses ? kit.uses.messages : null;
+
+  const mandates = createMandates({
+    readInForce: async (tx) => {
+      const heads = await items.list(tx, { state: 'active' });
+
+      return new Map(heads.map((head) => [head.item.id, head.version]));
+    },
+    tellNews: async (wired, told) => {
+      if (messages === null || news === null) {
+        return;
+      }
+
+      await messages.deliver(wired, news.threadID, 'mandate-news', {
+        key: `${told.mandateID}:${toMandateMoment(told.event)}`,
+        value: {
+          mandate: told.mandateID,
+          event: told.event,
+          title: told.title,
+          expiresAtMs: told.expiresAtMs,
+        },
+        copies: [{ type: 'kernel.action', id: told.actionID }],
+        wake: false,
+      });
+    },
+  });
+
+  const suggesting: SuggestionDeps = {
+    options: options.suggest ?? null,
+    consent,
+    placeLists,
+    readZone,
+    readShownUses: kit.policyPort((tx, uses: readonly SubjectRef[]) =>
+      readUses(uses, tx.readShortID),
+    ),
+    readActiveRules: (tx) => readStoredRules(tx, 'active'),
+    writeRule,
+  };
+
   const operations = {
     'rules.propose-mandate': kit.operation(
-      buildProposeMandate({ maxHours: maxMandateHours, readZone, writeRule }),
+      buildProposeMandate({
+        maxHours: maxMandateHours,
+        readZone,
+        writeRule,
+        writeOpened: mandates.writeOpened,
+      }),
     ),
+
+    'rules.end-mandate': kit.operation(buildEndMandate({ items, writeEnded: mandates.writeEnded })),
+
+    'rules.suggest': kit.operation(buildSuggestRule({ readZone, writeRule })),
 
     'rules.list-standing': kit.operation(
       buildListStanding({
-        maxHours: maxMandateHours,
         readZone,
         readActiveRules: (tx) => readStoredRules(tx, 'active'),
       }),
@@ -305,44 +334,9 @@ export function createRules(options: RulesOptions) {
       },
     }),
 
-    'rules.change': kit.operation({
-      description:
-        "Writes a rule, or edits, retires or restores one against the version you read. A change that could let more actions through widens access. A rule change can't be undone; change the rule again instead.",
-      input: changeInputSchema,
-      output: changeOutputSchema,
-      refusal: changeRefusalSchema,
-      check: (input) => collectConditionIssues(input),
-      impact: async (input, tx) => {
-        const change = await readChange(tx, input);
-
-        return {
-          changesData: true,
-          undoable: false,
-          destinations: [],
-          widensAccess: change === null || isWidening(change),
-        };
-      },
-      describe: async (input, tx) => {
-        const change = await readChange(tx, input);
-
-        return renderChange(input, change);
-      },
-      apply: async (tx, input) => {
-        const result = await writeChange(tx, input);
-
-        return match(result)
-          .with({ kind: 'applied' }, (applied) =>
-            done({ rule: applied.item.shortID, version: applied.item.version }),
-          )
-          .with({ kind: 'stale' }, (stale) => refuse({ code: 'stale', current: stale.current }))
-          .with({ kind: 'unchanged' }, () => refuse({ code: 'unchanged' }))
-          .with({ kind: 'missing' }, { kind: 'refused' }, () => refuse({ code: 'missing' }))
-          .with({ kind: 'damaged' }, (damaged) =>
-            refuse({ code: 'damaged', detail: damaged.detail }),
-          )
-          .exhaustive();
-      },
-    }),
+    'rules.change': kit.operation(
+      buildChangeRule({ items, writeEmptyEnded: mandates.writeEmptyEnded }),
+    ),
 
     'rules.grant-task': kit.operation(
       buildGrantTask({
@@ -364,37 +358,30 @@ export function createRules(options: RulesOptions) {
     ),
   } as const;
 
-  const lapses = kit.worker({
-    name: 'rule-lapses',
-    runsWhileHeld: true,
-    everyMs: LAPSE_EVERY_MS,
-    work: async (context) => {
-      await context.write(async (tx) => {
-        const lapsed = await tx.db.selectFrom('rules_lapses').selectAll().execute();
-
-        const recorded = new Set(lapsed.map((row) => `${row.item_id}:${String(row.version)}`));
-
-        const stored = await readStoredRules(tx, 'active');
-
-        const due = stored.filter(
-          (rule) =>
-            rule.body !== null &&
-            rule.body.ruling !== 'allow' &&
-            rule.body.expiresAtMs !== undefined &&
-            rule.body.expiresAtMs <= context.atMs &&
-            !recorded.has(`${rule.item.id}:${String(rule.version)}`),
-        );
-
-        for (const rule of due) {
-          await tx.append({
-            kind: RULE_LAPSED_KIND,
-            subject: { type: 'rules.rule', id: rule.item.id },
-            clear: { version: rule.version },
-          });
-        }
-      });
-    },
-  });
+  const workers = [
+    kit.worker(buildLapseWorker((tx) => readStoredRules(tx, 'active'))),
+    kit.worker({
+      name: 'mandate-ends',
+      runsWhileHeld: true,
+      everyMs: DAY_MS,
+      wakesOn: { kinds: [MANDATE_OPENED_KIND] },
+      work: async (context) => ({
+        nextAtMs: await context.write((tx) => mandates.writeExpired(tx)),
+      }),
+    }),
+    kit.worker({
+      name: 'drop-old-answers',
+      runsWhileHeld: true,
+      everyMs: DROP_EVERY_MS,
+      work: (context) => context.write((tx) => writeOldAnswersDropped(tx, suggesting.options)),
+    }),
+    kit.worker({
+      name: 'suggest-round',
+      everyMs: DAY_MS,
+      wakesOn: { kinds: [ANSWER_KEPT_KIND] },
+      work: (context) => runSuggestRound(suggesting, context),
+    }),
+  ];
 
   const feature = kit.feature({
     about: 'ask {{ owner.name }} to let you do more, such as allow a kind of action for a while.',
@@ -404,8 +391,11 @@ export function createRules(options: RulesOptions) {
       buildLapsesProjection(),
       buildMandateRulesProjection(),
       buildTaskRulesProjection(),
+      buildAnswersProjection(),
+      buildSuggestionsProjection(),
+      buildMandatesProjection(),
     ],
-    workers: [lapses],
+    workers,
   });
 
   const policy = kit.policy(async (input, tx) => {
@@ -463,26 +453,14 @@ export function createRules(options: RulesOptions) {
       );
     }),
 
+    // Hears each answer to a card that the rules raised, in the commit that takes it, and keeps what
+    // may suggest a rule.
+    recordAnswer: kit.port((tx, answered: AnsweredAsk) => writeAnswer(suggesting, tx, answered)),
+
     // The rules that would let the task run without asking now, in words. It writes none of them.
     readTaskProposal: kit.readPort(grants.readProposal),
 
     // Takes back what a yes to the task's card added, once the task has ended.
     takeBackTask: kit.port(grants.writeTakenBack),
   };
-}
-
-function collectConditionIssues(input: ChangeInput): readonly InvalidInput[] {
-  if (input.kind !== 'write' && input.kind !== 'edit') {
-    return [];
-  }
-
-  const condition = input.body.condition;
-
-  if (condition === undefined) {
-    return [];
-  }
-
-  const checked = checkCondition({ cel: condition, note: input.body.note });
-
-  return checked.ok ? [] : [invalid(['body', 'condition'], `${checked.fault}: ${checked.detail}`)];
 }

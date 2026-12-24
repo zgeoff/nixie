@@ -75,6 +75,7 @@ async function setupTest() {
     output: z.string(),
     impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
     describe: (input) => ({ sentence: `Graft ${input.crop}`, fields: [] }),
+    expiresAtMs: () => 7000,
     apply: (_tx, input) => done(input.crop),
   });
 
@@ -687,6 +688,7 @@ test('#readOwnActions lists the newest actions of the operation first, up to the
       id: expect.any(String),
       shortID: expect.any(String),
       questionShortID: null,
+      deadlineMs: null,
       actorID: expect.any(String),
       askedAtMs: expect.any(Number),
       state: 'done',
@@ -696,6 +698,7 @@ test('#readOwnActions lists the newest actions of the operation first, up to the
       id: expect.any(String),
       shortID: expect.any(String),
       questionShortID: null,
+      deadlineMs: null,
       actorID: expect.any(String),
       askedAtMs: expect.any(Number),
       state: 'done',
@@ -704,7 +707,7 @@ test('#readOwnActions lists the newest actions of the operation first, up to the
   ]);
 });
 
-test('#readOwnActions gives an action that asked the short ID of the question its caller was given', async () => {
+test('#readOwnActions gives an action that asked the short ID of the question its caller was given, and its end', async () => {
   const ctx = await setupTest();
   const asked = await ctx.graft('apple');
 
@@ -717,6 +720,7 @@ test('#readOwnActions gives an action that asked the short ID of the question it
       id: asked.actionID,
       shortID: expect.any(String),
       questionShortID: asked.shortID,
+      deadlineMs: 7000,
       actorID: expect.any(String),
       askedAtMs: expect.any(Number),
       state: 'asked',
@@ -753,6 +757,7 @@ test("#readOwnActions reads a forgotten action's input as erased, never its old 
     id: expect.any(String),
     shortID: expect.any(String),
     questionShortID: null,
+    deadlineMs: null,
     actorID: expect.any(String),
     askedAtMs: expect.any(Number),
     state: 'done',

@@ -194,6 +194,7 @@ test.each([
     [{ kind: 'file', id: 'my notes.txt' }],
     "the place my notes.txt can't be named exactly",
   ],
+  ['a place with no name', {}, [{ kind: 'email', id: '' }], "the place  can't be named exactly"],
   [
     'a place with a star',
     {},
