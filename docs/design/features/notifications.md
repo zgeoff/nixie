@@ -120,13 +120,13 @@ const notifications = createNotifications({
 
 Each acts for the browser whose session asks. All but `push` run from the page.
 
-| Operation         | Does                                                                                       | Refuses                                                    |
-| ----------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| `read`            | gives what the page shows. `publicKey` is null until the worker's first round              |                                                            |
-| `turn-on`         | keeps the browser's registration, in place of an older one of the same session or endpoint | an endpoint that isn't https, and a session that has ended |
-| `turn-off`        | forgets the browser's registration                                                         |                                                            |
-| `change-settings` | keeps your quiet hours, as two `HH:MM` times in your zone or `null`, and the two waits     | a start that equals the end, and a wait under 1 second     |
-| `push`            | sends one notification to one browser                                                      | a browser that is no longer on                             |
+| Operation         | Does                                                                                       | Refuses                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `read`            | gives what the page shows. `publicKey` is null until the worker's first round              |                                                                                                            |
+| `turn-on`         | keeps the browser's registration, in place of an older one of the same session or endpoint | an endpoint that isn't https, and a session that has ended                                                 |
+| `turn-off`        | forgets the browser's registration                                                         |                                                                                                            |
+| `change-settings` | keeps your quiet hours, as two `HH:MM` times in your zone or `null`, and the two waits     | a start that equals the end, a `batchSeconds` under 1, a `presenceSeconds` under 90, and a wait over a day |
+| `push`            | sends one notification to one browser                                                      | a browser that is no longer on                                                                             |
 
 - `read` changes nothing. The next three change only what nixie keeps, can be undone and widen no
   access, so the starter rules let them run.
@@ -134,6 +134,8 @@ Each acts for the browser whose session asks. All but `push` run from the page.
   is, with the count it shows, and records that it registered again.
 - When `turn-on` adds the first browser, it records what already waits as covered. Your phone then
   doesn't buzz for old cards.
+- A page on screen says so once a minute, and nixie counts each report for 90 seconds. So a shorter
+  `presenceSeconds` could alert you while you look at nixie.
 - If you delete the rule for `push`, a push raises a card: "Send one of your browsers a
   notification", with the push service's host.
 
