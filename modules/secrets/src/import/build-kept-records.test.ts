@@ -84,5 +84,5 @@ test('it refuses a locked entry that would be sent in a request', () => {
       atMs: 1000,
       newID: createTestIDs().uuid,
     }),
-  ).toThrowWithMessage(SecretRefusedError, /“Tide shop” is locked/u);
+  ).toThrowWithMessage(SecretRefusedError, /“Tide shop” is sealed/u);
 });

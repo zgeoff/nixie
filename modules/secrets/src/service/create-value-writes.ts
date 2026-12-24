@@ -69,7 +69,7 @@ export function createValueWrites(plan: ValueWritesPlan) {
 
   const sealSecrets = kit.port(async (tx, refs: readonly SecretRef[], key: ValueKey) => {
     if (refs.length === 0) {
-      throw new SecretRefusedError('name at least one secret to lock');
+      throw new SecretRefusedError('name at least one secret to seal');
     }
 
     const secrets: { ref: SecretRef; value: string }[] = [];
@@ -90,11 +90,11 @@ export function createValueWrites(plan: ValueWritesPlan) {
       }
 
       if (read.kind === 'sealed') {
-        throw new SecretRefusedError('that secret is locked already');
+        throw new SecretRefusedError('that secret is sealed already');
       }
 
       if (read.kind === 'key-pair') {
-        throw new SecretRefusedError('a key pair can’t be locked, because nixie signs with it');
+        throw new SecretRefusedError('a key pair can’t be sealed, because nixie signs with it');
       }
 
       secrets.push({ ref, value: read.value });
@@ -136,7 +136,7 @@ export function createValueWrites(plan: ValueWritesPlan) {
           : openSealedValue(key.key, secret.sealed);
 
       if (value === null) {
-        throw new SecretRefusedError('that key does not open what is locked');
+        throw new SecretRefusedError('that key does not open what is sealed');
       }
 
       await stored.open(tx, secret.ref, value);
@@ -224,7 +224,7 @@ export function createValueWrites(plan: ValueWritesPlan) {
 
         if (keyID !== null && key === undefined) {
           throw new SecretRefusedError(
-            'that secret is locked, so nothing replaces it without its key',
+            'that secret is sealed, so nothing replaces it without its key',
           );
         }
 

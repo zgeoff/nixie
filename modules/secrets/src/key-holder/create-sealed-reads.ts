@@ -29,8 +29,8 @@ export function createSealedReads(plan: SealedReadsPlan) {
 
   const closed =
     holder === null
-      ? 'That secret is locked, and nothing in this nixie opens it.'
-      : `That secret is locked. ${holder.howToOpen}`;
+      ? 'That secret is sealed, and nothing in this nixie opens it.'
+      : `That secret is sealed. ${holder.howToOpen}`;
 
   // The values of these sealed secrets, or null when the action has no key for them now.
   const readOpened = plan.kit.readPort(
@@ -40,11 +40,13 @@ export function createSealedReads(plan: SealedReadsPlan) {
       const [keyID, ...others] = new Set(wanted.map((secret) => secret.keyID));
 
       if (keyID === undefined || wanted.length !== new Set(refs).size) {
-        throw new SecretRefusedError('that secret is not locked any more, so try again');
+        throw new SecretRefusedError('that secret is not sealed any more, so try again');
       }
 
       if (others.length > 0) {
-        throw new SecretRefusedError('one tap opens one lock, and these secrets are under two');
+        throw new SecretRefusedError(
+          'an action opens secrets under one key, and these are sealed under two',
+        );
       }
 
       if (holder === null) {
@@ -63,7 +65,7 @@ export function createSealedReads(plan: SealedReadsPlan) {
         const value = secret.sealed === null ? null : openSealedValue(key, secret.sealed);
 
         if (value === null) {
-          throw new SecretRefusedError('nixie can’t read what is locked there', { why: 'missing' });
+          throw new SecretRefusedError('nixie can’t read what is sealed there', { why: 'missing' });
         }
 
         values.set(secret.ref, value);
@@ -131,7 +133,7 @@ export function createSealedReads(plan: SealedReadsPlan) {
 
       // Another opening of the same action may have used the key up during the read.
       if (opened === null || holder?.takeKey(actionID, opened.keyID) !== true) {
-        throw new NeedsUserError(`This needs something that is locked. ${holder?.howToOpen ?? ''}`);
+        throw new NeedsUserError(`This needs a secret that is sealed. ${holder?.howToOpen ?? ''}`);
       }
 
       return opened.values;

@@ -13,8 +13,8 @@ export function findSealRefusal(
   const signIn = (own.kind === 'own' ? own.signIn : undefined) ?? options?.signIn;
 
   if (sites === null || !isTyped(sites)) {
-    return 'only a secret that nixie types into a page can be locked';
+    return 'only a secret that nixie types into a page can be sealed';
   }
 
-  return signIn === undefined ? null : 'a secret that comes from a sign-in can’t be locked';
+  return signIn === undefined ? null : 'a secret that comes from a sign-in can’t be sealed';
 }

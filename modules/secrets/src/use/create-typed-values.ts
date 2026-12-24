@@ -107,7 +107,7 @@ export function createTypedValues(scrub: SecretScrub): TypedValues {
       findPictureRefusal: (tab) =>
         findTabRefusal(tab) ??
         ([...sealed.values()].some((holding) => tab === null || holding === tab)
-          ? 'the tab holds a locked secret that nixie typed, so pictures wait until the tab leaves the page'
+          ? 'the tab holds a sealed secret that nixie typed, so pictures wait until the tab leaves the page'
           : null),
     },
   };
