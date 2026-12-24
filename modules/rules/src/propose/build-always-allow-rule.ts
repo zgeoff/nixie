@@ -1,5 +1,6 @@
 import type { Pin } from '@heynixie/kernel';
 import { normalizeHost } from '../match/normalize-host.ts';
+import { ruleBodySchema } from '../schema/rule-body-schema.ts';
 import type { RuleBody, RuleCheck, RuledPlace, RuledUse } from '../types.ts';
 import { pickFirstWords } from './pick-first-words.ts';
 
@@ -36,7 +37,7 @@ export type AlwaysAllowProposal =
   | { readonly kind: 'none'; readonly reason: string };
 
 // A rule reads * as any text, and a name that starts with @ as a list of places.
-const UNPINNABLE_PLACE = /[\s*]|^@/u;
+const UNPINNABLE_PLACE = /[\s*]|^@|^$/u;
 
 // The rule "allow from now on" proposes: this actor, each argument as the operation pins it, the
 // places reached or contacted, the things used, and the price as the most it may cost. A part that
@@ -93,18 +94,19 @@ export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowPropos
     ...(places === 'unnamed' ? {} : { destinations: buildDestinations(places) }),
   };
 
-  return {
-    kind: 'rule',
-    body: {
-      name: `always ${facts.operation}`,
-      ruling: 'allow',
-      effects: facts.effects.length === 0 ? [facts.operation] : [...facts.effects],
-      actors: [facts.actorID],
-      ...(checks.checks.length === 0 ? {} : { checks: [...checks.checks] }),
-      ...(uses.length === 0 ? {} : { uses }),
-      ...(Object.keys(impact).length === 0 ? {} : { impact }),
-    },
-  };
+  const body = ruleBodySchema.safeParse({
+    name: `always ${facts.operation}`,
+    ruling: 'allow',
+    effects: facts.effects.length === 0 ? [facts.operation] : [...facts.effects],
+    actors: [facts.actorID],
+    ...(checks.checks.length === 0 ? {} : { checks: [...checks.checks] }),
+    ...(uses.length === 0 ? {} : { uses }),
+    ...(Object.keys(impact).length === 0 ? {} : { impact }),
+  });
+
+  return body.success
+    ? { kind: 'rule', body: body.data }
+    : { kind: 'none', reason: 'no rule can hold every value of it' };
 }
 
 type PickedChecks =

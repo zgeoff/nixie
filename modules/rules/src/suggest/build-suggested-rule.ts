@@ -6,7 +6,7 @@ import type { KeptAnswer } from './types.ts';
 export interface SuggestedRule {
   readonly body: RuleBody;
 
-  // the arguments whose values differ, which the rule checks nothing of
+  // each argument that the rule checks nothing of, such as one whose values differ
   readonly anyArguments: readonly string[];
 }
 
@@ -23,16 +23,22 @@ export function buildSuggestedRule(
     return null;
   }
 
-  const anyArguments = collectDiffering(bodies.map((body) => body?.checks ?? []));
+  const differing = collectDiffering(bodies.map((body) => body?.checks ?? []));
   const prices = kept.flatMap((one) => (one.price === undefined ? [] : [one.price]));
 
   const body = buildOneRule(
     { ...first, ...(prices.length === 0 ? {} : { price: Math.max(...prices) }) },
     taken,
-    new Set(anyArguments),
+    new Set(differing),
   );
 
-  return body === null ? null : { body, anyArguments };
+  if (body === null) {
+    return null;
+  }
+
+  const checked = new Set((body.checks ?? []).map((check) => check.arg));
+
+  return { body, anyArguments: taken.argumentNames.filter((name) => !checked.has(name)) };
 }
 
 function buildOneRule(

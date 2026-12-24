@@ -32,6 +32,9 @@ interface AnswerRow {
 interface SuggestionRow {
   readonly suggestion_id: string;
   readonly event_id: string;
+
+  // the IDs of the kept answers it counts, as JSON
+  readonly answer_ids: string;
   readonly ended: 'approved' | 'rejected' | 'expired' | 'withdrawn' | null;
   readonly ended_at_ms: number | null;
 }

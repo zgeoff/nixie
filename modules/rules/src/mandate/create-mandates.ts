@@ -9,7 +9,7 @@ import {
 } from './constants.ts';
 import { parseMandateInput } from './parse-mandate-input.ts';
 
-interface MandateNews {
+export interface MandateNews {
   readonly mandateID: SubjectID<'rules.mandate'>;
 
   // the proposal, whose forget erases the title in the news too

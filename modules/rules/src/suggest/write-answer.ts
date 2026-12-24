@@ -4,9 +4,9 @@ import { isNamed } from '../policy/is-named.ts';
 import { buildOffer } from '../propose/build-offer.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import { readOperationArguments } from '../tables/read-operation-arguments.ts';
-import { buildSuggestedRule } from './build-suggested-rule.ts';
 import { collectKeptAction } from './collect-kept-action.ts';
 import { ANSWER_KEPT_KIND, SUGGEST_OPERATION, suggestInputSchema } from './constants.ts';
+import { isAlikeSuggestion } from './is-alike-suggestion.ts';
 import { readSuggestions } from './read-suggestions.ts';
 import { toAlikeKey } from './to-alike-key.ts';
 import type { SuggestionDeps } from './types.ts';
@@ -56,7 +56,7 @@ export async function writeAnswer(
     return;
   }
 
-  const kept = collectKeptAction(asked, uses);
+  const kept = collectKeptAction(asked, uses, taken.pins);
 
   await tx.append({
     kind: ANSWER_KEPT_KIND,
@@ -66,18 +66,16 @@ export async function writeAnswer(
     payload: kept,
   });
 
-  const rejected = answered.choice === 'reject' ? buildSuggestedRule([kept], taken) : null;
-
-  if (rejected === null) {
+  if (answered.choice === 'approve') {
     return;
   }
 
-  const key = toAlikeKey(rejected.body);
+  const alike = { key: toAlikeKey(kept, taken), answerIDs: [] };
 
   const open = await readSuggestions(tx, null);
 
   for (const suggestion of open) {
-    if (suggestion.made !== null && toAlikeKey(suggestion.made.body) === key) {
+    if (isAlikeSuggestion(suggestion, alike)) {
       await writeSuggestionEnd(tx, {
         suggestionID: suggestion.suggestionID,
         ended: 'withdrawn',

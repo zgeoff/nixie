@@ -2,12 +2,11 @@ import type { WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { isNamed } from '../policy/is-named.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
-import type { OperationArguments } from '../types.ts';
 import { buildSuggestedRule } from './build-suggested-rule.ts';
 import { canSuggestRule } from './can-suggest-rule.ts';
 import { DAY_MS, SUGGESTION_MADE_KIND } from './constants.ts';
+import { isAlikeSuggestion } from './is-alike-suggestion.ts';
 import { pickQuietUntil } from './pick-quiet-until.ts';
-import { toAlikeKey } from './to-alike-key.ts';
 import { toSuggestInput } from './to-suggest-input.ts';
 import type {
   AlikeGroup,
@@ -37,8 +36,10 @@ export async function writeSuggestions(
   const written: SuggestInput[] = [];
 
   for (const group of facts.groups) {
-    const alike = facts.suggestions.filter(
-      (one) => one.made !== null && toAlikeKey(one.made.body) === group.key,
+    const answerIDs = group.approvals.map((answer) => answer.answerID);
+
+    const alike = facts.suggestions.filter((one) =>
+      isAlikeSuggestion(one, { key: group.key, answerIDs }),
     );
 
     // An approval counts toward one rule, so one you retired isn't suggested again at once.
@@ -59,7 +60,7 @@ export async function writeSuggestions(
       isDecided: group.isDecided,
     });
 
-    const made = canSuggest ? buildMade(deps, approvals, group.taken) : null;
+    const made = canSuggest ? buildMade(deps, group, approvals) : null;
 
     if (made !== null) {
       const subject = tx.newSubject('rules.suggestion');
@@ -67,6 +68,7 @@ export async function writeSuggestions(
       await tx.append({
         kind: SUGGESTION_MADE_KIND,
         subject,
+        clear: { answerIDs: approvals.map((answer) => answer.answerID) },
         references: approvals.map((answer) => ({
           role: 'copies',
           target: { type: 'rules.answer', id: answer.answerID },
@@ -83,12 +85,12 @@ export async function writeSuggestions(
 
 function buildMade(
   deps: Pick<SuggestionDeps, 'consent'>,
+  group: AlikeGroup,
   approvals: AlikeGroup['approvals'],
-  taken: OperationArguments,
 ): MadeSuggestion | null {
   const rule = buildSuggestedRule(
     approvals.map((answer) => answer.kept),
-    taken,
+    group.taken,
   );
 
   const latest = approvals.at(-1)?.kept;
@@ -103,6 +105,7 @@ function buildMade(
   }
 
   return {
+    alikeKey: group.key,
     body: rule.body,
     actor: latest.actor,
     anyArguments: [...rule.anyArguments],

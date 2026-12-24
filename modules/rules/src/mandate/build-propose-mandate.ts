@@ -1,4 +1,4 @@
-import type { Operation, WiredReadPort, WriteTx } from '@heynixie/kernel';
+import type { Operation, ReadTx, WiredReadPort, WriteTx } from '@heynixie/kernel';
 import { done, invalid, refuse } from '@heynixie/kernel';
 import type { z } from 'zod';
 import { checkCondition } from '../condition/check-condition.ts';
@@ -7,7 +7,9 @@ import { readWordsZone } from '../policy/read-words-zone.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import type { RuleBody, WrittenRule } from '../types.ts';
 import {
+  MANDATE_READ_LIMIT,
   MANDATE_RULE_WRITTEN_KIND,
+  PROPOSE_MANDATE_OPERATION,
   mandateInputSchema,
   mandateRefusalSchema,
   proposeMandateOutputSchema,
@@ -15,6 +17,7 @@ import {
 import type { Mandates } from './create-mandates.ts';
 import { formatZonedISO } from './format-zoned-iso.ts';
 import { pickMandateEnd } from './pick-mandate-end.ts';
+import type { MandateEnd } from './pick-mandate-end.ts';
 import { renderRuleWords } from './render-rule-words.ts';
 import { toRuleWords } from './to-rule-words.ts';
 import type { MandateInput, MandateRefusal } from './types.ts';
@@ -100,10 +103,15 @@ export function buildProposeMandate(
     },
     apply: async (tx, input) => {
       const zone = await readConditionZone(deps.readZone, tx.wired);
+      const shownAtMs = await readShownEnd(tx, tx.action.id);
 
-      const end = pickEnd(input, tx.action.askedAtMs, zone);
+      // The yes is to the end on the card, whatever your zone is by now. The card closes at that end,
+      // so a yes never lands past it.
+      const end: MandateEnd =
+        shownAtMs === null
+          ? pickEnd(input, tx.action.askedAtMs, zone)
+          : { kind: 'ends', expiresAtMs: shownAtMs };
 
-      // The card closes at the end, so a yes never lands past it.
       if (end.kind === 'refused') {
         return refuse(end.refusal);
       }
@@ -113,7 +121,8 @@ export function buildProposeMandate(
       const rules = [];
 
       for (const rule of input.rules) {
-        const body: RuleBody = { ...rule, name: input.title, expiresAtMs: end.expiresAtMs };
+        // The title stays out of the rules, because a forget of the proposal leaves them in force.
+        const body: RuleBody = { ...rule, name: 'mandate rule', expiresAtMs: end.expiresAtMs };
 
         const written = await deps.writeRule(tx, body);
 
@@ -167,4 +176,13 @@ function collectConditionFaults(rules: MandateInput['rules']): readonly string[]
 
     return checked.ok ? [] : [`rules.${index + 1}.condition: ${checked.fault}: ${checked.detail}`];
   });
+}
+
+// The end that the card showed, or null for a mandate that took no card.
+async function readShownEnd(tx: ReadTx<RulesScope>, actionID: string): Promise<number | null> {
+  const proposals = await tx.readOwnActions(PROPOSE_MANDATE_OPERATION, {
+    limit: MANDATE_READ_LIMIT,
+  });
+
+  return proposals.find((action) => action.id === actionID)?.deadlineMs ?? null;
 }

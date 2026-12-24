@@ -197,7 +197,7 @@ test('it writes every rule, each ending with the mandate, when you say yes', asy
   });
 });
 
-test('it keeps the rules a yes wrote, by the title and the end', async () => {
+test('it writes the rules when you say yes, each with the end and never the title', async () => {
   const ctx = await setupTest();
 
   await ctx.propose({
@@ -212,7 +212,7 @@ test('it keeps the rules a yes wrote, by the title and the end', async () => {
 
   expect(rules).toStrictEqual([
     {
-      name: 'Notes today',
+      name: 'mandate rule',
       ruling: 'allow',
       effects: ['notebook.write'],
       expiresAtMs: Date.parse('2031-03-03T06:00:00Z'),

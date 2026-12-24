@@ -13,12 +13,10 @@ import {
 } from './constants.ts';
 import { parseMandateInput } from './parse-mandate-input.ts';
 import { parseRuleIDs } from './parse-rule-ids.ts';
-import { pickMandateEnd } from './pick-mandate-end.ts';
 import { pickMandateState } from './pick-mandate-state.ts';
 import { toRuleWords } from './to-rule-words.ts';
 
 export interface ListStandingDeps {
-  readonly maxHours: number;
   readonly readZone: WiredReadPort<[], string>;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
 }
@@ -74,27 +72,16 @@ export function buildListStanding(
         }));
 
       const mandates = own
-        .flatMap((proposal) =>
-          collectMandate(proposal, { nowMs: tx.nowMs, zone, maxHours: deps.maxHours, heldIDs }),
-        )
+        .flatMap((proposal) => collectMandate(proposal, { nowMs: tx.nowMs, zone, heldIDs }))
         .slice(0, MANDATE_LIST_LIMIT);
 
       // A rule lists under its mandate while the mandate holds it and its proposal still says what it
-      // asked. Every other rule in force lists as a standing rule, and one of a mandate whose proposal
-      // a forget erased lists with no name, since its name is the title.
+      // asked. Every other rule in force lists as a standing rule.
       const listedIDs = new Set(
         own.flatMap((proposal) =>
           proposal.input === null || proposal.opened === null || proposal.opened.ended === 'early'
             ? []
             : parseRuleIDs(proposal.opened.rule_ids).filter((ruleID) => heldIDs.has(ruleID)),
-        ),
-      );
-
-      const unnamedIDs = new Set(
-        own.flatMap((proposal) =>
-          proposal.input === null && proposal.opened !== null
-            ? parseRuleIDs(proposal.opened.rule_ids).filter((ruleID) => heldIDs.has(ruleID))
-            : [],
         ),
       );
 
@@ -113,9 +100,7 @@ export function buildListStanding(
 
         const words = toRuleWords(body, zone);
 
-        return unnamedIDs.has(rule.item.id)
-          ? [{ rule: rule.shortID, ruling: body.ruling, ...words }]
-          : [{ rule: rule.shortID, name: body.name, ruling: body.ruling, ...words }];
+        return [{ rule: rule.shortID, name: body.name, ruling: body.ruling, ...words }];
       });
 
       return done({ mandates, rules });
@@ -134,7 +119,6 @@ interface Proposal {
 interface MandateContext {
   readonly nowMs: number;
   readonly zone: string;
-  readonly maxHours: number;
   readonly heldIDs: ReadonlySet<string>;
 }
 
@@ -147,7 +131,7 @@ function collectMandate(
   const action = proposal.action;
   const input = proposal.input;
   const opened = proposal.opened;
-  const expiresAtMs = opened?.expires_at_ms ?? pickProposedEnd(input, action.askedAtMs, context);
+  const expiresAtMs = opened?.expires_at_ms ?? action.deadlineMs;
   const ruleIDs = opened === null ? [] : parseRuleIDs(opened.rule_ids);
   const holdsRule = ruleIDs.some((ruleID) => context.heldIDs.has(ruleID));
 
@@ -179,23 +163,4 @@ function collectMandate(
       rules: rules.map((rule) => toRuleWords(rule, context.zone)),
     },
   ];
-}
-
-function pickProposedEnd(
-  input: ReturnType<typeof parseMandateInput>,
-  askedAtMs: number,
-  context: MandateContext,
-): number | null {
-  if (input === null) {
-    return null;
-  }
-
-  const end = pickMandateEnd({
-    expires: input.expires,
-    nowMs: askedAtMs,
-    zone: context.zone,
-    maxHours: context.maxHours,
-  });
-
-  return end.kind === 'ends' ? end.expiresAtMs : null;
 }

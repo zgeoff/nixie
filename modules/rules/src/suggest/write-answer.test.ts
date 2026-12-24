@@ -110,3 +110,13 @@ test('it keeps and suggests nothing when the distribution leaves suggestions out
 
   expect({ cards, kept }).toStrictEqual({ cards: [], kept: [] });
 });
+
+test('it keeps only the first words of a command', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.answerRun('git status private-memo');
+
+  const [kept] = await ctx.desk.testHost.readKindPayloads('rules.answer-kept');
+
+  expect(kept).toMatchObject({ kind: 'present', payload: { args: { command: 'git status' } } });
+});

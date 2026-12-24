@@ -60,6 +60,9 @@ export type SuggestionEnd = 'approved' | 'rejected' | 'expired' | 'withdrawn';
 // A suggestion as the log holds it. made is null once a forget erased what it holds.
 export interface StoredSuggestion {
   readonly suggestionID: string;
+
+  // the kept answers it counts, which a forget leaves
+  readonly answerIDs: readonly string[];
   readonly made: MadeSuggestion | null;
   readonly ended: { readonly how: SuggestionEnd; readonly atMs: number } | null;
 }

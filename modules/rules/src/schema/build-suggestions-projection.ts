@@ -1,6 +1,7 @@
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import { SUGGESTION_ENDED_KIND, SUGGESTION_MADE_KIND } from '../suggest/constants.ts';
 import { parseSuggestionEndedClear } from './parse-suggestion-ended-clear.ts';
+import { parseSuggestionMadeClear } from './parse-suggestion-made-clear.ts';
 import type { RulesTables } from './rules-tables.ts';
 
 // Reads only the envelope, so a forget leaves how each suggestion ended.
@@ -26,6 +27,7 @@ async function writeRow(db: ProjectionDB, event: EventEnvelope): Promise<void> {
       .values({
         suggestion_id: event.subject.id,
         event_id: event.eventID,
+        answer_ids: JSON.stringify(parseSuggestionMadeClear(event.clear).answerIDs),
         ended: null,
         ended_at_ms: null,
       })

@@ -53,6 +53,8 @@ const countedAnswerSchema = z.object({ answerID: z.string(), atMs: z.int() });
 
 // What a suggestion holds: the rule, and the kept answers it counts.
 export const madeSuggestionSchema = z.object({
+  // what makes later answers alike to the ones it counts
+  alikeKey: z.string(),
   body: ruleBodySchema,
   actor: actorSchema,
   anyArguments: z.array(z.string()),

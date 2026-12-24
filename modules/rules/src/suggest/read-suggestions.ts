@@ -1,6 +1,7 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import { madeSuggestionSchema } from './constants.ts';
+import { parseAnswerIDs } from './parse-answer-ids.ts';
 import type { StoredSuggestion } from './types.ts';
 
 // Each suggestion that is open, and each that ended since the time, or none of those for null.
@@ -30,6 +31,7 @@ export async function readSuggestions(
 
     return {
       suggestionID: row.suggestion_id,
+      answerIDs: parseAnswerIDs(row.answer_ids),
       made: made?.success === true ? made.data : null,
       ended:
         row.ended === null || row.ended_at_ms === null

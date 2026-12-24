@@ -103,9 +103,25 @@ async function setupTest() {
     return { rule: rule.rule, base: rule.version, body: rule.body };
   };
 
+  // Approves the one card that waits.
+  const approve = async () => {
+    const open = await running.owner.act('kernel.questions', { state: 'open' });
+
+    invariant(open.kind === 'done' && open.value[0]?.description.kind === 'drawn', 'it asked');
+
+    const answered = await running.owner.act('kernel.answer', {
+      questionID: open.value[0].id,
+      choice: 'approve',
+      seenDescriptionVersion: open.value[0].description.version,
+    });
+
+    invariant(answered.kind === 'done' && answered.value.kind === 'answered', 'you said yes');
+  };
+
   return {
     clock: testHost.clock,
     zone,
+    approve,
     get owner() {
       return running.owner;
     },
@@ -118,17 +134,9 @@ async function setupTest() {
         ...(expires === undefined ? {} : { expires }),
       });
 
-      const open = await running.owner.act('kernel.questions', { state: 'open' });
+      await approve();
 
-      invariant(open.kind === 'done' && open.value[0]?.description.kind === 'drawn', 'it asked');
-
-      const answered = await running.owner.act('kernel.answer', {
-        questionID: open.value[0].id,
-        choice: 'approve',
-        seenDescriptionVersion: open.value[0].description.version,
-      });
-
-      invariant(asked.kind === 'asked' && answered.kind === 'done', 'you said yes');
+      invariant(asked.kind === 'asked', 'the proposal asked');
 
       const listed = await running.assistant.act('rules.list-standing', {});
 
@@ -409,5 +417,23 @@ test('it refuses a mandate that names no end while the zone can not be read, and
   expect([open, ends]).toMatchObject([
     { kind: 'refused', refusal: { code: 'zone_unknown' } },
     { kind: 'asked' },
+  ]);
+});
+
+test('it ends a mandate at the end its card showed, whatever your zone is once you approve it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.propose();
+
+  ctx.zone.read = () => Promise.resolve('UTC');
+
+  await ctx.approve();
+
+  const rule = await ctx.readRule('notebook.write');
+  const [started] = await ctx.readNews();
+
+  expect([rule.body.expiresAtMs, started?.expiresAtMs]).toStrictEqual([
+    Date.parse('2031-03-03T13:00:00Z'),
+    Date.parse('2031-03-03T13:00:00Z'),
   ]);
 });

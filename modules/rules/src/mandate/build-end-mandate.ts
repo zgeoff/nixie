@@ -34,7 +34,7 @@ export function buildEndMandate(
 > {
   return {
     description:
-      'Ends a mandate before its time and retires its rules, and returns the ones it retired. A rule that was changed since stays in force, and is returned as kept.',
+      'Ends a mandate before its time and retires its rules, and returns the ones it retired. A rule that was changed since, or that nixie can not read, is not retired, and is returned as kept.',
     input: endMandateInputSchema,
     output: endMandateOutputSchema,
     refusal: endMandateRefusalSchema,
@@ -92,9 +92,10 @@ async function writeRulesRetired(
     const head = heads.find((one) => one.item.id === ruleID);
 
     if (head !== undefined && head.version === versions.get(ruleID)) {
-      await deps.items.retire(tx, head.item, head.version);
+      const result = await deps.items.retire(tx, head.item, head.version);
 
-      retired.push(head.shortID);
+      // One that can't be read can't be retired, so it is told apart from those that were.
+      (result.kind === 'applied' ? retired : kept).push(head.shortID);
     } else if (head !== undefined) {
       kept.push(head.shortID);
     }

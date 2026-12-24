@@ -110,9 +110,9 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 | Event                                           | Clear                                          | Sealed                                                                                                                                   |
 | ----------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `rules.answer-kept`, on `rules.answer`          | choice, when                                   | operation, effects, actor, cause types, `changesData`, `undoable`, `widensAccess`, places, contacts, used things, price, plain arguments |
-| `rules.suggestion-made`, on `rules.suggestion`  | nothing                                        | the body, its actor, the arguments that differ, and the kept answers it counts                                                           |
+| `rules.suggestion-made`, on `rules.suggestion`  | the IDs of the kept answers it counts          | the body, its actor, the arguments it leaves open, what makes answers alike, and when each approval came                                 |
 | `rules.suggestion-ended`, on `rules.suggestion` | approved, rejected, expired or withdrawn, when | nothing                                                                                                                                  |
-| `rules.mandate-opened`, on `rules.mandate`      | the proposal's action, each rule, the end      | nothing. The title is in the proposal and on its rules                                                                                   |
+| `rules.mandate-opened`, on `rules.mandate`      | the proposal's action, each rule, the end      | nothing. The title is in the proposal alone                                                                                              |
 | `rules.mandate-ended`, on `rules.mandate`       | whether you ended it early or it ran out       | nothing                                                                                                                                  |
 
 ## Constraints
@@ -133,6 +133,7 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
   as a plain argument, `contacts: 'any'` with no argument pinned by `first-words`, an unknown price,
   a place with a `*` or a space, and a used thing with no short ID each keep nothing.
 - An approval that you edited isn't kept.
+- Of a command, a kept answer holds only the first words that a rule would hold.
 - A kept answer copies its action, so forgetting the action erases it, and it no longer counts.
 - `rules.drop-old-answers`, a worker with `runsWhileHeld`, drops the words of each kept answer that
   is older than the window.
@@ -146,13 +147,15 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
   price or neither does. So a rejected `rm` doesn't stop a suggestion for `git status`, and neither
   does an answer to another command between two approvals.
 - The suggested rule names all of those, with a check on each plain argument as `pins` says, and the
-  highest price among the approvals as `atMost`. An argument whose value differs between them gets
-  no check, and the card names it as "any". An argument pinned by `first-words` never differs,
-  because alike answers share those words. The rule covers every approval it counts.
+  highest price among the approvals as `atMost`. An argument whose value differs between them, free
+  text and an argument that `pins` leaves open get no check, and the card names each as "any". An
+  argument pinned by `first-words` never differs, because alike answers share those words. The rule
+  covers every approval it counts.
 - `rules.suggest-round` runs once a day and at the commit of each kept answer. It doesn't run while
   nixie is held.
 - The round writes `rules.suggestion-made` first and then acts `rules.suggest`. When an approval it
-  counts has gone by then, it raises no card and ends the suggestion as withdrawn.
+  counts was forgotten or is older than the window by then, it raises no card and ends the
+  suggestion as withdrawn.
 - One rejection inside the window stops a suggestion, and withdraws the open one for alike answers
   in the same commit.
 - `recordAnswer` writes the end of a suggestion that you reject, and `rules.suggest` that of one you
@@ -160,9 +163,11 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
   an expiry keep alike answers quiet for `quietDays` from then. A suggestion that was withdrawn
   starts no quiet time.
 - At most one suggestion is open for alike answers. No suggestion is made when the rules in force
-  already decide each of them, whether they allow, ask or deny.
+  already decide each of them, whether they allow, ask or deny. A rule for one task doesn't count,
+  because the suggestion is for every task.
 - An approval counts toward one rule. After you approve a suggestion, only the approvals you give
-  later count toward the next one, even when you retire its rule.
+  later count toward the next one, even when you retire its rule. The suggestion's record names the
+  answers it counted, so a forget of one of them changes neither this nor the quiet time.
 - The row of `rules.suggest` in the table of capabilities is empty. Only the worker acts it.
 
 ### Mandates
@@ -173,11 +178,16 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 - A mandate is active while one of its rules is still at the version it wrote. `rules.list-standing`
   lists those rules under it, the others as standing rules, and gives the `man_` ID, or `null` for
   one that you haven't approved.
+- Each rule is named "mandate rule", never by the title, so a forget of the proposal leaves no copy
+  of the title.
 - `rules.mandate-rule-written` holds the version of each rule that the mandate wrote.
 - A rule you edit leaves the mandate, and keeps the end you gave it.
 - Ending a mandate retires each rule that it still holds, and names the ones you changed. It leaves
-  out a rule that you had already retired. Retiring or editing its last rule ends it too.
+  out a rule that you had already retired, and names one it can't read beside those you changed.
+  Retiring or editing its last rule ends it too.
 - Ending a mandate narrows, so it takes no tap. Its row in the standard distribution names you.
+- A mandate ends at the end that its card showed, also when your zone has changed by the time you
+  approve it.
 - When `readZone` throws, a mandate that names no end is refused, and one that names its end shows
   its times in UTC.
 - News goes out through the threads service's messages with `wake: false`, one type, `mandate-news`,
@@ -185,14 +195,14 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 ### What arrives in the middle
 
-| Arrives                | Keeping an answer, and suggesting                                                                        | A mandate                                                                                     |
-| ---------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| a forget               | The kept answers go with their actions. A suggestion built on one is withdrawn                           | The title goes with the proposal. The rules stay in force, listed with no name, and still end |
-| a pause                | An answer is kept, and old words still go. No suggestion is made until nixie resumes                     | It ends on time. The news waits for the next turn                                             |
-| a crash or restart     | The answer and what is kept are one commit. The next round acts a suggestion that was made and not asked | News of an end that came while nixie was down goes out at the start, once                     |
-| a silent service       | It calls none                                                                                            | It calls none                                                                                 |
-| the same request twice | One question has one answer. A repeat of the round finds its open suggestion                             | A second end answers `ended`                                                                  |
-| a rule changed         | A suggestion that a rule now covers is withdrawn at the next round                                       | A rule you edit leaves the mandate                                                            |
+| Arrives                | Keeping an answer, and suggesting                                                                        | A mandate                                                                                         |
+| ---------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| a forget               | The kept answers go with their actions. A suggestion built on one is withdrawn                           | The title goes with the proposal. The rules stay in force, listed as mandate rules, and still end |
+| a pause                | An answer is kept, and old words still go. No suggestion is made until nixie resumes                     | It ends on time. The news waits for the next turn                                                 |
+| a crash or restart     | The answer and what is kept are one commit. The next round acts a suggestion that was made and not asked | News of an end that came while nixie was down goes out at the start, once                         |
+| a silent service       | It calls none                                                                                            | It calls none                                                                                     |
+| the same request twice | One question has one answer. A repeat of the round finds its open suggestion                             | A second end answers `ended`                                                                      |
+| a rule changed         | A suggestion that a rule now covers is withdrawn at the next round                                       | A rule you edit leaves the mandate                                                                |
 
 ## Contracts shared with other pieces
 
@@ -213,6 +223,9 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 ## Accepted risks
 
+- **A rule from actions with no price also covers a later one that has a price.** An operation that
+  prices some of its actions has to give the others a price of 0, and the rule then holds them to
+  it.
 - **A rule for a command's first words covers whatever that command can start.** A rule for `bash`
   covers every script. The card shows the words before you approve them.
 - **A suggestion can come a little late.** A round that failed runs again the next day, and your

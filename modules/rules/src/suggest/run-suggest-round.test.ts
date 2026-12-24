@@ -43,6 +43,19 @@ async function setupTest(options: Partial<RulesOptions> = {}) {
 
       return listed.value.map((rule) => rule.body);
     },
+    retireRules: async () => {
+      const listed = await desk.you.act('rules.list', {});
+
+      invariant(listed.kind === 'done', 'you can list the rules');
+
+      for (const rule of listed.value) {
+        await desk.you.act('rules.change', {
+          kind: 'retire',
+          rule: rule.rule,
+          base: rule.version,
+        });
+      }
+    },
     approvePrint: async (pages: number) => {
       const asked = await desk.assistant.act('desk.print', { printer: 'hall', pages });
 
@@ -93,6 +106,7 @@ test('it suggests a rule for the first words of a command after three approvals 
   expect(suggested).toStrictEqual([
     [
       'Rule: Allow desk.run when the actor is "the assistant" and command starts with "git status". The command can contact any site and reach anyone.',
+      'With any: folder',
       'Covers: 3 approvals: 3 March',
     ],
   ]);
@@ -465,4 +479,100 @@ test('it keeps answers in a pause, and suggests nothing until nixie resumes', as
   const resumed = await ctx.readSuggested();
 
   expect([paused.length, resumed.length]).toStrictEqual([0, 1]);
+});
+
+test.each([
+  ['reject', 'rejected'],
+  ['approve', 'approved'],
+] as const)(
+  'it still knows which approvals a suggestion counted once you %s it and forget one of them',
+  async (choice, end) => {
+    const ctx = await setupTest();
+    const first = await ctx.approveRuns();
+
+    invariant(first.kind === 'asked', 'the run asked');
+
+    const [card] = await ctx.desk.runSuggestRound();
+
+    invariant(card !== undefined, 'a rule was suggested');
+
+    await ctx.desk.answerCard(card.id, { choice });
+    await ctx.retireRules();
+    await ctx.forget('kernel.action', first.actionID);
+
+    ctx.desk.clock.advance(1);
+
+    await ctx.desk.answerRun('git status src');
+
+    const suggested = await ctx.readSuggested();
+    const ends = await ctx.readEnds();
+
+    expect({ suggested, ends }).toStrictEqual({ suggested: [], ends: [end] });
+  },
+);
+
+test('it asks for no suggestion that a crash left with no card once an approval it counts is too old', async () => {
+  const ctx = await setupTest();
+
+  await ctx.approveRuns();
+  await ctx.crashAsItAsks();
+
+  ctx.passDays(31);
+
+  await ctx.desk.testHost.runWorker('rules.drop-old-answers');
+
+  const suggested = await ctx.readSuggested();
+  const ends = await ctx.readEnds();
+
+  expect({ suggested, ends }).toStrictEqual({ suggested: [], ends: ['withdrawn'] });
+});
+
+test('it withdraws a suggestion once a rule covers each approval it counts, whatever you approved later', async () => {
+  const ctx = await setupTest();
+
+  await ctx.approvePrint(2);
+  await ctx.approvePrint(2);
+  await ctx.approvePrint(2);
+  await ctx.desk.runSuggestRound();
+  await ctx.approvePrint(3);
+
+  await ctx.desk.writeRule({
+    name: 'two pages',
+    ruling: 'allow',
+    effects: ['desk.print'],
+    checks: [{ arg: 'pages', op: 'eq', value: 2 }],
+  });
+
+  await ctx.desk.runSuggestRound();
+
+  const ends = await ctx.readEnds();
+
+  expect(ends).toContain('withdrawn');
+});
+
+test('it suggests a rule for a command while another action reaches a place no rule can name', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.desk.addAccount();
+
+  await ctx.desk.answerMail(account, '');
+  await ctx.desk.answerMail(account, '');
+  await ctx.desk.answerMail(account, '');
+  await ctx.approveRuns();
+
+  const suggested = await ctx.readSuggested();
+
+  expect(suggested).toHaveLength(1);
+});
+
+test('it names each argument that a suggested rule leaves open, also one no approval gave', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.desk.addAccount();
+
+  await ctx.desk.answerMail(account, 'kim@mail.example');
+  await ctx.desk.answerMail(account, 'kim@mail.example');
+  await ctx.desk.answerMail(account, 'kim@mail.example');
+
+  const [suggested] = await ctx.readSuggested();
+
+  expect(suggested).toContain('With any: from, provider, body');
 });

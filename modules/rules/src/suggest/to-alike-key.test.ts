@@ -1,60 +1,84 @@
 import { expect, test } from 'bun:test';
-import type { RuleBody } from '../types.ts';
+import type { OperationArguments } from '../types.ts';
 import { toAlikeKey } from './to-alike-key.ts';
+import type { KeptAnswer } from './types.ts';
 
 function setupTest() {
-  const body: RuleBody = {
-    name: 'desk.mail',
-    ruling: 'allow',
-    effects: ['desk.mail', 'desk.read'],
-    actors: ['assistant'],
-    cause: ['threads.thread', 'tasks.task'],
-    impact: {
-      destinations: [
-        { kind: 'address', in: ['kim@mail.example'] },
-        { kind: 'host', in: ['api.post.example'] },
-      ],
-    },
-    uses: [{ type: 'desk.account', in: ['acc_1', 'acc_2'] }],
-    checks: [{ arg: 'tone', op: 'eq', value: 'warm' }],
+  const taken: OperationArguments = {
+    contentArgs: [],
+    pins: { command: 'first-words' },
+    argumentNames: ['command', 'tone'],
+    isBrought: false,
   };
 
-  return { body };
+  const kept: KeptAnswer = {
+    operation: 'desk.mail',
+    effects: ['desk.mail', 'desk.read'],
+    actor: { id: 'assistant', label: 'the assistant' },
+    causeTypes: ['threads.thread', 'tasks.task'],
+    change: { changesData: true, undoable: false, widensAccess: false },
+    destinations: [{ kind: 'host', id: 'shop.example' }],
+    contacts: [
+      { kind: 'host', id: 'shop.example' },
+      { kind: 'host', id: 'post.example' },
+    ],
+    uses: [
+      { type: 'desk.account', id: 'acc_1' },
+      { type: 'desk.account', id: 'acc_2' },
+    ],
+    price: 2,
+    args: { command: 'git status', tone: 'warm' },
+  };
+
+  return { taken, kept };
 }
 
-test.each<[string, Partial<RuleBody>]>([
+test.each<[string, Partial<KeptAnswer>]>([
   [
-    'its lists in another order',
+    'names the same things in another order',
     {
       effects: ['desk.read', 'desk.mail'],
-      cause: ['tasks.task', 'threads.thread'],
-      impact: {
-        destinations: [
-          { kind: 'host', in: ['api.post.example'] },
-          { kind: 'address', in: ['kim@mail.example'] },
-        ],
-      },
-      uses: [{ type: 'desk.account', in: ['acc_2', 'acc_1'] }],
+      causeTypes: ['tasks.task', 'threads.thread'],
+      contacts: [
+        { kind: 'host', id: 'post.example' },
+        { kind: 'host', id: 'shop.example' },
+      ],
+      uses: [
+        { type: 'desk.account', id: 'acc_2' },
+        { type: 'desk.account', id: 'acc_1' },
+      ],
     },
   ],
-  ['another value for a plain argument', { checks: [{ arg: 'tone', op: 'eq', value: 'cold' }] }],
-])('it gives the same key to a rule with %s', (_title, changed) => {
+  ['gives another value for a plain argument', { args: { command: 'git status', tone: 'cold' } }],
+  [
+    'gives other words after the first words of a command',
+    { args: { command: 'git status --short', tone: 'warm' } },
+  ],
+  ['costs something else', { price: 3 }],
+])('it gives the same key to an action that %s', (_title, changed) => {
   const ctx = setupTest();
 
-  expect(toAlikeKey({ ...ctx.body, ...changed })).toBe(toAlikeKey(ctx.body));
+  expect(toAlikeKey({ ...ctx.kept, ...changed }, ctx.taken)).toBe(toAlikeKey(ctx.kept, ctx.taken));
 });
 
-test.each<[string, Partial<RuleBody>]>([
-  ['another operation', { name: 'desk.post' }],
-  ['another effect', { effects: ['desk.mail'] }],
-  ['another actor', { actors: ['helper'] }],
-  ['another cause type', { cause: ['threads.thread'] }],
-  ['another place', { impact: { destinations: [{ kind: 'address', in: ['mo@mail.example'] }] } }],
-  ['no place', { impact: { destinations: 'none' } }],
-  ['another used thing', { uses: [{ type: 'desk.account', in: ['acc_1'] }] }],
-  ['the first words of a command', { checks: [{ arg: 'run', op: 'first-words', value: 'ls' }] }],
-])('it gives another key to a rule with %s', (_title, changed) => {
+test.each<[string, Partial<KeptAnswer>]>([
+  ['is another operation', { operation: 'desk.post' }],
+  ['has another effect', { effects: ['desk.mail'] }],
+  ['comes from another actor', { actor: { id: 'helper', label: 'a helper' } }],
+  ['has another cause type', { causeTypes: ['threads.thread'] }],
+  [
+    'reaches another place that it also contacts',
+    { destinations: [{ kind: 'host', id: 'post.example' }] },
+  ],
+  ['reaches no place', { destinations: [] }],
+  ['can contact any site', { contacts: 'any' }],
+  ['contacts nothing', { contacts: [] }],
+  ['uses another thing', { uses: [{ type: 'desk.account', id: 'acc_1' }] }],
+  ['starts with other words', { args: { command: 'git push', tone: 'warm' } }],
+])('it gives another key to an action that %s', (_title, changed) => {
   const ctx = setupTest();
 
-  expect(toAlikeKey({ ...ctx.body, ...changed })).not.toBe(toAlikeKey(ctx.body));
+  expect(toAlikeKey({ ...ctx.kept, ...changed }, ctx.taken)).not.toBe(
+    toAlikeKey(ctx.kept, ctx.taken),
+  );
 });

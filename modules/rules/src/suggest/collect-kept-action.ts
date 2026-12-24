@@ -1,11 +1,16 @@
 import type { PolicyFacts } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import { toContactPlace } from '../policy/to-contact-place.ts';
-import type { RuledUse } from '../types.ts';
+import { pickFirstWords } from '../propose/pick-first-words.ts';
+import type { OperationArguments, RuledUse } from '../types.ts';
 import type { KeptAnswer } from './types.ts';
 
 // What an answer keeps of the action it answers: no free text, and nothing that a rule can't name.
-export function collectKeptAction(asked: PolicyFacts, uses: readonly RuledUse[]): KeptAnswer {
+export function collectKeptAction(
+  asked: PolicyFacts,
+  uses: readonly RuledUse[],
+  pins: OperationArguments['pins'],
+): KeptAnswer {
   const impact = asked.impact;
 
   return {
@@ -33,24 +38,38 @@ export function collectKeptAction(asked: PolicyFacts, uses: readonly RuledUse[])
           }),
     uses: uses.flatMap((used) => (used.id === null ? [] : [{ type: used.type, id: used.id }])),
     ...(typeof impact.price === 'number' ? { price: impact.price } : {}),
-    args: collectPlainArguments(asked),
+    args: collectPlainArguments(asked, pins),
   };
 }
 
-// With no argument marked as free text, any of them may be.
-function collectPlainArguments(asked: PolicyFacts): KeptAnswer['args'] {
+// Each argument that a rule can pin, and of a command only the words a rule would hold. With no argument
+// marked as free text, any of them may be.
+function collectPlainArguments(
+  asked: PolicyFacts,
+  pins: OperationArguments['pins'],
+): KeptAnswer['args'] {
   const contentArgs = asked.contentArgs;
 
   if (contentArgs === null || !isRecord(asked.input)) {
     return {};
   }
 
-  return Object.fromEntries(
-    Object.entries(asked.input).flatMap(([name, value]) =>
+  const kept: [string, string | number | boolean][] = [];
+
+  for (const [name, value] of Object.entries(asked.input)) {
+    const pin = Object.hasOwn(pins, name) ? pins[name] : undefined;
+
+    const plain =
+      pin === 'first-words' && typeof value === 'string' ? pickFirstWords(value) : value;
+
+    if (
       !contentArgs.includes(name) &&
-      (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
-        ? [[name, value]]
-        : [],
-    ),
-  );
+      pin !== 'any' &&
+      (typeof plain === 'string' || typeof plain === 'number' || typeof plain === 'boolean')
+    ) {
+      kept.push([name, plain]);
+    }
+  }
+
+  return Object.fromEntries(kept);
 }

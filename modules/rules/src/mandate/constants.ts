@@ -85,8 +85,7 @@ const standingRulingSchema = z.enum(['allow', 'ask']);
 const standingRuleSchema = ruleWordsSchema.extend({
   rule: z.string(),
 
-  // left out for a rule of a mandate whose proposal a forget erased, since the name is its title
-  name: z.string().optional(),
+  name: z.string(),
   ruling: standingRulingSchema,
 });
 
@@ -97,7 +96,7 @@ export const endMandateInputSchema = z.object({
 export const endMandateOutputSchema = z.object({
   retired: z.array(z.string()),
 
-  // the rules you changed since, which stay in force
+  // the rules you changed since, which stay in force, and any that can't be read
   kept: z.array(z.string()),
 });
 

@@ -19,7 +19,12 @@ test('it keeps how a suggestion ended once a forget erases what it holds, live a
   const subject = { type: 'rules.suggestion', id: 's-1' };
 
   const made = await ctx.append(
-    { kind: 'rules.suggestion-made', subject, payload: { body: { name: 'desk.run' } } },
+    {
+      kind: 'rules.suggestion-made',
+      subject,
+      clear: { answerIDs: ['a-1', 'a-2'] },
+      payload: { body: { name: 'desk.run' } },
+    },
     1000,
   );
 
@@ -37,6 +42,7 @@ test('it keeps how a suggestion ended once a forget erases what it holds, live a
   const row = {
     suggestion_id: 's-1',
     event_id: made.eventID,
+    answer_ids: '["a-1","a-2"]',
     ended: 'expired' as const,
     ended_at_ms: 1500,
   };

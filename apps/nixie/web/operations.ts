@@ -3734,7 +3734,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Ends a mandate before its time and retires its rules, and returns the ones it retired. A rule that was changed since stays in force, and is returned as kept.
+    // Ends a mandate before its time and retires its rules, and returns the ones it retired. A rule that was changed since, or that nixie can not read, is not retired, and is returned as kept.
     // effects: rules.end-mandate
     readonly 'rules.end-mandate': {
       readonly input: {
@@ -4096,7 +4096,7 @@ declare module '@heynixie/contract' {
             readonly cel: string;
           };
           readonly rule: string;
-          readonly name?: string;
+          readonly name: string;
           readonly ruling: 'allow' | 'ask';
         }[];
       };

@@ -65,7 +65,7 @@ test('it builds a rule that every counted action matches', () => {
   expect(kept).toSatisfyAll((one: KeptAnswer) => ctx.isCovered(suggested, one));
 
   expect(suggested).toStrictEqual({
-    anyArguments: ['tone'],
+    anyArguments: ['tone', 'body'],
     body: {
       name: 'always desk.mail',
       ruling: 'allow',

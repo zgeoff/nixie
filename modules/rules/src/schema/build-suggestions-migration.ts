@@ -24,6 +24,7 @@ export function buildSuggestionsMigration(): Migration {
         .createTable('rules_suggestions')
         .addColumn('suggestion_id', 'text', (column) => column.primaryKey())
         .addColumn('event_id', 'text', (column) => column.notNull())
+        .addColumn('answer_ids', 'text', (column) => column.notNull())
         .addColumn('ended', 'text')
         .addColumn('ended_at_ms', 'integer')
         .execute();

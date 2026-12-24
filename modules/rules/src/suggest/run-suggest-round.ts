@@ -1,19 +1,18 @@
-import type { NextWake, OwnAction, WorkerContext, WriteTx } from '@heynixie/kernel';
+import type { NextWake, OwnAction, ReadTx, WorkerContext, WriteTx } from '@heynixie/kernel';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import { readOperationArguments } from '../tables/read-operation-arguments.ts';
-import type { StoredRule } from '../types.ts';
+import type { OperationArguments } from '../types.ts';
 import { collectAlikeGroups } from './collect-alike-groups.ts';
 import { DAY_MS, SUGGEST_OPERATION, SUGGEST_READ_LIMIT, suggestInputSchema } from './constants.ts';
 import { pickSuggestionEnd } from './pick-suggestion-end.ts';
 import { readCountedAnswers } from './read-counted-answers.ts';
 import { readIsDecided } from './read-is-decided.ts';
 import { readSuggestions } from './read-suggestions.ts';
-import { toAlikeKey } from './to-alike-key.ts';
 import { toSuggestInput } from './to-suggest-input.ts';
 import type {
   AlikeGroup,
+  CountedAnswer,
   DecidedGroup,
-  MadeSuggestion,
   StoredSuggestion,
   SuggestInput,
   SuggestionDeps,
@@ -54,31 +53,28 @@ interface Round {
 async function writeRound(deps: SuggestionDeps, tx: WriteTx<RulesScope>): Promise<Round> {
   const options = deps.options;
 
-  const rules = await deps.readActiveRules(tx);
-
   const answers =
     options === null ? [] : await readCountedAnswers(tx, tx.nowMs - options.windowDays * DAY_MS);
 
-  const taken = new Map(
-    [...new Set(answers.map((answer) => answer.kept.operation))].flatMap((operation) => {
-      const its = readOperationArguments(tx.wired, operation);
+  const alike = collectAlikeGroups(answers, readTaken(tx, answers));
 
-      return its === null ? [] : [[operation, its] as const];
+  const decidedIDs = await readDecidedIDs(deps, tx, alike);
+
+  const groups = alike.map((group): DecidedGroup =>
+    Object.assign(group, {
+      isDecided:
+        group.approvals.length > 0 &&
+        group.approvals.every((answer) => decidedIDs.has(answer.answerID)),
     }),
   );
-
-  const groups: DecidedGroup[] = [];
-
-  for (const group of collectAlikeGroups(answers, taken)) {
-    const isDecided = await readIsGroupDecided(deps, tx, rules, group);
-
-    groups.push({ ...group, isDecided });
-  }
 
   const longestDays = options === null ? 0 : Math.max(options.windowDays, options.quietDays);
 
   const suggestions = await readSuggestions(tx, tx.nowMs - longestDays * DAY_MS);
-  const going = await writeEnds(deps, tx, suggestions, groups);
+
+  const countedIDs = new Set(answers.map((answer) => answer.answerID));
+
+  const going = await writeEnds(deps, tx, suggestions, { countedIDs, decidedIDs });
 
   const made =
     options === null ? [] : await writeSuggestions(deps, tx, { options, groups, suggestions });
@@ -86,28 +82,67 @@ async function writeRound(deps: SuggestionDeps, tx: WriteTx<RulesScope>): Promis
   return { unasked: [...going.unasked, ...made], expireAtMs: going.expireAtMs };
 }
 
-async function readIsGroupDecided(
-  deps: SuggestionDeps,
-  tx: WriteTx<RulesScope>,
-  rules: readonly StoredRule[],
-  group: AlikeGroup,
-): Promise<boolean> {
-  const decided = await Promise.all(
-    group.approvals.map((answer) =>
-      readIsDecided(deps, tx, rules, { kept: answer.kept, taken: group.taken }),
-    ),
-  );
+// How each operation the answers are about has its arguments now. One that is gone is left out.
+function readTaken(
+  tx: ReadTx<RulesScope>,
+  answers: readonly CountedAnswer[],
+): ReadonlyMap<string, OperationArguments> {
+  const operations = new Set(answers.map((answer) => answer.kept.operation));
 
-  return decided.length > 0 && decided.every(Boolean);
+  return new Map(
+    [...operations].flatMap((operation) => {
+      const its = readOperationArguments(tx.wired, operation);
+
+      return its === null ? [] : [[operation, its] as const];
+    }),
+  );
 }
 
-// Ends each open suggestion whose card is over, whose words a forget erased, or which a rule now
-// covers, and gives the others.
+// The approvals whose actions the rules in force already decide.
+async function readDecidedIDs(
+  deps: SuggestionDeps,
+  tx: ReadTx<RulesScope>,
+  groups: readonly AlikeGroup[],
+): Promise<ReadonlySet<string>> {
+  if (groups.length === 0) {
+    return new Set();
+  }
+
+  const rules = await deps.readActiveRules(tx);
+
+  const decidedIDs = new Set<string>();
+
+  for (const group of groups) {
+    for (const answer of group.approvals) {
+      const answered = { kept: answer.kept, taken: group.taken };
+
+      const isDecided = await readIsDecided(deps, tx, rules, answered);
+
+      if (isDecided) {
+        decidedIDs.add(answer.answerID);
+      }
+    }
+  }
+
+  return decidedIDs;
+}
+
+interface Evidence {
+  // the kept answers in the window whose words are still there
+  readonly countedIDs: ReadonlySet<string>;
+
+  // those that the rules in force already decide
+  readonly decidedIDs: ReadonlySet<string>;
+}
+
+// Ends each open suggestion whose card is over, whose words a forget erased, or whose approvals the
+// rules now decide, and gives the others. One with no card yet also ends when an approval it counts
+// is gone.
 async function writeEnds(
   deps: SuggestionDeps,
   tx: WriteTx<RulesScope>,
   suggestions: readonly StoredSuggestion[],
-  groups: readonly DecidedGroup[],
+  evidence: Evidence,
 ): Promise<Round> {
   const actions = await readSuggestActions(tx);
 
@@ -118,6 +153,12 @@ async function writeEnds(
     const suggestionID = suggestion.suggestionID;
     const made = suggestion.made;
     const action = actions.get(suggestionID);
+    const counted = suggestion.answerIDs.filter((answerID) => evidence.countedIDs.has(answerID));
+
+    const isCovered =
+      counted.length > 0 && counted.every((answerID) => evidence.decidedIDs.has(answerID));
+
+    const isGone = action === undefined && counted.length < suggestion.answerIDs.length;
     const ended = action === undefined ? null : pickSuggestionEnd(action.state);
     const ranOutAtMs = (action?.askedAtMs ?? tx.nowMs) + getLimitMs(deps);
 
@@ -125,7 +166,7 @@ async function writeEnds(
       const atMs = ended === 'expired' ? Math.min(ranOutAtMs, tx.nowMs) : tx.nowMs;
 
       await writeSuggestionEnd(tx, { suggestionID, ended, atMs });
-    } else if (made === null || isCovered(made, groups)) {
+    } else if (made === null || isCovered || isGone) {
       await writeSuggestionEnd(tx, { suggestionID, ended: 'withdrawn', atMs: tx.nowMs });
     } else if (action === undefined) {
       unasked.push(toSuggestInput(suggestionID, made));
@@ -159,10 +200,4 @@ function getLimitMs(deps: SuggestionDeps): number {
   const consent = deps.consent;
 
   return consent.questionLimitByOperationMs?.[SUGGEST_OPERATION] ?? consent.questionLimitMs;
-}
-
-function isCovered(made: MadeSuggestion, groups: readonly DecidedGroup[]): boolean {
-  const key = toAlikeKey(made.body);
-
-  return groups.some((group) => group.key === key && group.isDecided);
 }

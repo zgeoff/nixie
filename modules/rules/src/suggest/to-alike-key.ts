@@ -1,42 +1,36 @@
-import type { RuleBody } from '../types.ts';
+import { pickFirstWords } from '../propose/pick-first-words.ts';
+import type { OperationArguments } from '../types.ts';
+import type { KeptAnswer } from './types.ts';
 
-// The same text for the rules of two alike actions, whatever order they name things in: the same
-// operation, effects, actor, causes, places, contacts, used things and first words of a command. Its
-// other arguments and the price it names stay out.
-export function toAlikeKey(body: RuleBody): string {
-  const destinations = body.impact?.destinations;
-
-  const places =
-    destinations === undefined || destinations === 'none'
-      ? [destinations ?? 'any']
-      : destinations.flatMap((entry) =>
-          (entry.in ?? ['*']).map((place) =>
-            JSON.stringify([entry.kind, entry.within ?? null, place]),
-          ),
-        );
-
-  const uses = (body.uses ?? []).flatMap((entry) =>
-    (entry.in ?? ['*']).map((thing) => JSON.stringify([entry.type, thing])),
-  );
-
-  const commands = (body.checks ?? []).flatMap((check) =>
-    check.op === 'first-words' ? [JSON.stringify([check.arg, check.value])] : [],
+// The same text for two alike actions, whatever order each names things in: the same operation,
+// effects, actor, causes, destinations, contacts, used things and first words of a command. Other
+// arguments and the price stay out, save whether there is one.
+export function toAlikeKey(kept: KeptAnswer, taken: OperationArguments): string {
+  const commands = Object.entries(kept.args).flatMap(([name, value]) =>
+    taken.pins[name] === 'first-words' && typeof value === 'string'
+      ? [JSON.stringify([name, pickFirstWords(value)])]
+      : [],
   );
 
   return JSON.stringify([
-    body.name,
-    toSorted(body.effects ?? []),
-    toSorted(body.actors ?? []),
-    toSorted(body.cause ?? []),
-    toSorted(places),
-    toSorted(uses),
+    kept.operation,
+    toSorted(kept.effects),
+    kept.actor.id,
+    toSorted(kept.causeTypes),
+    toSortedPlaces(kept.destinations),
+    kept.contacts === 'any' ? 'any' : toSortedPlaces(kept.contacts),
+    toSorted(kept.uses.map((used) => JSON.stringify([used.type, used.id]))),
     toSorted(commands),
-
-    // A rule that names a price covers no action that costs nothing.
-    body.impact?.price !== undefined,
+    kept.price !== undefined,
   ]);
 }
 
 function toSorted(names: readonly string[]): readonly string[] {
   return [...new Set(names)].toSorted();
+}
+
+function toSortedPlaces(places: KeptAnswer['destinations']): readonly string[] {
+  return toSorted(
+    places.map((place) => JSON.stringify([place.kind, place.within ?? null, place.id])),
+  );
 }

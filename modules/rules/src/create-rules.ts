@@ -25,6 +25,7 @@ import { buildProposeMandate } from './mandate/build-propose-mandate.ts';
 import { MANDATE_OPENED_KIND } from './mandate/constants.ts';
 import { createMandates } from './mandate/create-mandates.ts';
 import { mandateNews } from './mandate/mandate-news.ts';
+import { toMandateMoment } from './mandate/to-mandate-moment.ts';
 import { collectRuleIssues } from './match/collect-rule-issues.ts';
 import { isLooserUse } from './match/is-looser-use.ts';
 import { pickRuling } from './match/pick-ruling.ts';
@@ -235,7 +236,7 @@ export function createRules(options: RulesOptions) {
       }
 
       await messages.deliver(wired, news.threadID, 'mandate-news', {
-        key: `${told.mandateID}:${told.event === 'started' ? 'start' : 'end'}`,
+        key: `${told.mandateID}:${toMandateMoment(told.event)}`,
         value: {
           mandate: told.mandateID,
           event: told.event,
@@ -276,7 +277,6 @@ export function createRules(options: RulesOptions) {
 
     'rules.list-standing': kit.operation(
       buildListStanding({
-        maxHours: maxMandateHours,
         readZone,
         readActiveRules: (tx) => readStoredRules(tx, 'active'),
       }),

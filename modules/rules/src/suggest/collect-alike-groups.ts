@@ -15,7 +15,7 @@ export function collectAlikeGroups(
 
     return its === undefined || rule === null
       ? []
-      : [{ key: toAlikeKey(rule.body), taken: its, answer }];
+      : [{ key: toAlikeKey(answer.kept, its), taken: its, answer }];
   });
 
   return [...Map.groupBy(keyed, (entry) => entry.key).values()].flatMap((entries) => {
