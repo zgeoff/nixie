@@ -9,7 +9,7 @@ import {
 } from 'node:crypto';
 
 // Whoever can open a copy of the private half. A passkey's ID stands for what it derives.
-export type CopyHolder =
+type CopyHolder =
   | { readonly kind: 'passkey'; readonly passkeyID: string }
   | { readonly kind: 'recovery'; readonly code: string };
 
