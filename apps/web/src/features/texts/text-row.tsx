@@ -45,16 +45,18 @@ export function TextRow(props: TextRowProps): ReactNode {
           subject={{ type: TEXT_SUBJECT_TYPE, id: text.textID }}
         />
       ) : (
-        <button
-          className={pageStyles.button}
-          disabled={isCatchingUp}
-          onClick={() => {
-            setForgetting(true);
-          }}
-          type="button"
-        >
-          Forget
-        </button>
+        <div className={pageStyles.actions}>
+          <button
+            className={pageStyles.button}
+            disabled={isCatchingUp}
+            onClick={() => {
+              setForgetting(true);
+            }}
+            type="button"
+          >
+            Forget
+          </button>
+        </div>
       )}
     </li>
   );

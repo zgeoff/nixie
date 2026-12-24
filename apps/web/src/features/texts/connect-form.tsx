@@ -22,6 +22,22 @@ const FIELDS = [
   { name: 'keySecret', label: 'API key secret', placeholder: '', type: 'password' },
 ] as const;
 
+const CONNECT_WORDS = {
+  title: 'Connect a phone number',
+  asks: 'Buy a number that can text at Twilio, and make an API key there. nixie then reads the texts that come to it from now on.',
+  button: 'Connect',
+  pending: 'Connecting…',
+  failed: 'The number did not connect.',
+} as const;
+
+const REPLACE_WORDS = {
+  title: 'Replace the key',
+  asks: 'Make a new API key at Twilio. The number and its texts stay.',
+  button: 'Save the key',
+  pending: 'Saving…',
+  failed: 'The key did not change.',
+} as const;
+
 const EMPTY = { number: '', accountID: '', keyID: '', keySecret: '' };
 
 const field = css({
@@ -41,6 +57,7 @@ const field = css({
 
 // Takes the number and an API key of it. The page drops the secret once nixie has it.
 export function ConnectForm(props: ConnectFormProps): ReactNode {
+  const words = props.number === undefined ? CONNECT_WORDS : REPLACE_WORDS;
   const queryClient = useQueryClient();
   const press = usePress('texts.connect', props.number ?? null);
   const [draft, setDraft] = useState({ ...EMPTY, number: props.number ?? '' });
@@ -64,18 +81,14 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
 
   return (
     <form
-      aria-label={props.number === undefined ? 'Connect a phone number' : 'Replace the key'}
+      aria-label={words.title}
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
         connect.mutate();
       }}
     >
-      <p>
-        {props.number === undefined
-          ? 'Buy a number that can text at Twilio, and make an API key there. nixie then reads the texts that come to it from now on.'
-          : 'Make a new API key at Twilio. The number and its texts stay.'}
-      </p>
+      <p>{words.asks}</p>
       {shown.map((one) => (
         <label className={field} key={one.name}>
           {one.label}
@@ -98,7 +111,7 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
           disabled={connect.isPending || !isWhole}
           type="submit"
         >
-          {connect.isPending ? 'Connecting…' : 'Connect'}
+          {connect.isPending ? words.pending : words.button}
         </button>
         {props.onClosed === undefined ? null : (
           <button
@@ -113,7 +126,7 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
       </div>
       <PressWait press={press} />
       {connect.isError ? (
-        <p role="alert">{describePressError('The number did not connect.', connect.error)}</p>
+        <p role="alert">{describePressError(words.failed, connect.error)}</p>
       ) : null}
     </form>
   );

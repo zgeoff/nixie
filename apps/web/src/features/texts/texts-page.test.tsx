@@ -174,7 +174,7 @@ test('it replaces the key of the connected number, which it does not ask for aga
   await ctx.user.type(form.getByLabelText('Account SID'), 'AC01');
   await ctx.user.type(form.getByLabelText('API key SID'), 'SK02');
   await ctx.user.type(form.getByLabelText('API key secret'), 'another-invented-secret');
-  await ctx.user.click(form.getByRole('button', { name: 'Connect' }));
+  await ctx.user.click(form.getByRole('button', { name: 'Save the key' }));
   await rendered.findByRole('button', { name: 'Replace the key' });
 
   expect(ctx.readChanges()).toStrictEqual([
