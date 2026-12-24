@@ -489,7 +489,6 @@
 @heynixie/kernel Operation.description
 @heynixie/kernel Operation.effects
 @heynixie/kernel Operation.expiresAtMs
-@heynixie/kernel Operation.grantedWith
 @heynixie/kernel Operation.impact
 @heynixie/kernel Operation.impact.action
 @heynixie/kernel Operation.input
@@ -1155,7 +1154,6 @@
 @heynixie/kernel isMatchingNode.root
 @heynixie/kernel isMatchingNode.textMarks
 @heynixie/kernel isUseAllowed
-@heynixie/kernel listGrantedWith
 @heynixie/kernel listOperations
 @heynixie/kernel listOwnerSchemas
 @heynixie/kernel listOwnerSchemas.migrations
