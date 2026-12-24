@@ -19,7 +19,7 @@ first, each with its reason.
 
 ## How to drive it
 
-Make nixie read its disk as nearly full, then as it is again. No real disk is filled:
+Make nixie read its disk as nearly full, with no real disk filled, then as it is again:
 
 ```wringer
 bun verify browser goto /health
@@ -30,8 +30,8 @@ bun verify browser snapshot --wait-ms 90000 --until-no-text '93% full'
 ```
 
 To check the sandbox host the same way, turn it off with
-`bun verify action sandbox-host --state off` and on again with `--state on`. Its reason says that
-the host does not answer.
+`bun verify action sandbox-host --state off`. The user then sees that the host does not answer. Turn
+it on again with `--state on`.
 
 To see a late backup, start the test build with `NIXIE_VERIFY_BACKUPS=1`. nixie then makes a copy
 each hour, and nothing takes it. Move the clock past two of those hours:
