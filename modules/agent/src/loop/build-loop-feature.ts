@@ -19,6 +19,7 @@ import { addErasedIndex } from './state/add-erased-index.ts';
 import { addRecordReferences } from './state/add-record-references.ts';
 import { buildAsksProjection } from './state/build-asks-projection.ts';
 import { buildRecordsProjection } from './state/build-records-projection.ts';
+import { buildToolUsesProjection } from './state/build-tool-uses-projection.ts';
 import { createAsksTable } from './state/create-asks-table.ts';
 import { createLoopTables } from './state/create-loop-tables.ts';
 import { probeInterrupted } from './state/probe-interrupted.ts';
@@ -75,7 +76,11 @@ export function buildLoopFeature(
         'agent.turns': buildReadTurns(kit),
         'agent.read-results': buildReadResults(kit, scrubText),
       },
-      projections: [buildRecordsProjection(kit), buildAsksProjection(kit)],
+      projections: [
+        buildRecordsProjection(kit),
+        buildAsksProjection(kit),
+        buildToolUsesProjection(kit),
+      ],
     }),
     runPort: <T>(wired: WiredTx, work: (tx: WriteTx<LoopScope>) => Promise<T>) =>
       kit.port((tx) => work(tx))(wired),
@@ -115,6 +120,7 @@ function defineLoopKit(guest: GuestUse | null) {
     subjects: {
       thread: { shortIDPrefix: 'agt' },
       ask: { shortIDPrefix: 'ask', neverForgotten: true },
+      'tool-use': { shortIDPrefix: 'tus', neverForgotten: true },
     },
     migrations: [
       { name: 'create-records', up: createLoopTables },

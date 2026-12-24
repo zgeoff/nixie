@@ -7,6 +7,7 @@ import type { ToolUseRef } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectAnswerText } from './build-model-request.ts';
+import { buildToolUseSubject } from './build-tool-use-subject.ts';
 import { pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickOpenedScope } from './pick-opened-scope.ts';
 import { pickUnkeptAnswer } from './pick-unkept-answer.ts';
@@ -92,6 +93,7 @@ export async function writeAnswer(
       await appendLoopEvent(tx, threadID, LOOP_KINDS.toolUseInput, {
         clear: { turnID, toolUseID },
         payload: { input },
+        references: [{ role: 'quotes', target: buildToolUseSubject(requestID, toolUseID) }],
       });
     }
 

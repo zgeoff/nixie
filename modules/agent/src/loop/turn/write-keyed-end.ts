@@ -12,6 +12,7 @@ import { sendToolUseEnded } from './send-tool-use-ended.ts';
 import { toStoredTool } from './to-stored-tool.ts';
 import type { KeyedUse, Moved, StepRun } from './types.ts';
 import { writeToolUseText } from './write-tool-use-text.ts';
+import { writeUseActed } from './write-use-acted.ts';
 
 export interface KeyedEnd {
   readonly turnID: string;
@@ -53,6 +54,10 @@ async function writeToolUseEnd(run: StepRun, end: KeyedEnd): Promise<Moved> {
     const parts = buildToolUseEnd(turnID, ref.id, { ...used, outcome }, kept);
 
     await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.toolUseEnded, parts);
+
+    if (used.outcome.actionID !== undefined) {
+      await writeUseActed(tx, run.records, ref.id, used.outcome.actionID);
+    }
   });
 
   sendToolUseEnded(run, turnID, ref, used.outcome.kind);
