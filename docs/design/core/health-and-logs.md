@@ -147,8 +147,8 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
   CI or a person runs, and tests.
 - The kernel adds `feature`, and logs each worker's first failure, each change of its error's class
   or code, and its recovery. It also logs each
-  [send whose own code broke](sends.md#when-nobody-knows-whether-it-went). No recovery follows that
-  line, and `kernel.status` doesn't hold its reason.
+  [send that broke](sends.md#when-nobody-knows-whether-it-went). It logs no recovery for such a
+  send, and `kernel.status` doesn't hold the reason that it broke.
 - `StartOptions.onWorkerFailure` goes, because the kernel logs each worker's failure. The store's
   adapter takes `log` in place of `onCommitHookError`, and logs `store.commit_hook_failed` with the
   error's class.

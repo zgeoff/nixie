@@ -259,10 +259,11 @@ send: {
 
 ### When nobody knows whether it went
 
-- When the code of an attempt or a probe breaks, or an answer can't be recorded, nixie logs one
-  `kernel.worker_failed` line. It names the action, the operation and the error's class. An attempt
-  or a probe that is cut off, at its time limit too, writes none, so a bug reads apart from a silent
-  service.
+- When an attempt or a probe throws and nobody can tell what became of the send, as when its code
+  breaks or its connection drops, or when an answer can't be recorded, nixie logs one
+  `kernel.worker_failed` line with the action, the operation and the error's class. It logs none
+  when an attempt or a probe is cut off, including at its time limit, so you can tell a bug from a
+  silent service.
 - A send with a probe is always probed first, `settlesWithinMs` after the attempt ended.
 - The key is the action's ID, the send's place, and the number of plain refusals when there are any,
   because a service may replay a refusal under the old key. A refusal leaves the key alone while an

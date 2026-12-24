@@ -217,7 +217,7 @@ test('it maps a throw, a dropped connection or an abort to unknown', () => {
   const ctx = setupTest();
 
   expect(
-    pickAttemptStep({ kind: 'unknown', error: new Error('socket hang up') }, ctx.first),
+    pickAttemptStep({ kind: 'unknown', thrown: { error: new Error('socket hang up') } }, ctx.first),
   ).toStrictEqual({
     kind: 'unknown',
   });

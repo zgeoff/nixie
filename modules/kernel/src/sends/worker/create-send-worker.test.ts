@@ -172,11 +172,11 @@ async function setupTest() {
     },
     readSend,
 
-    // The database refuses every change to a send under way, until the jam is cleared.
-    jamSends: () =>
+    // The database refuses every change to a send in this state, until the jam is cleared.
+    jamSends: (state: 'attempting' | 'unknown') =>
       testHost.store.withWriteTransaction(async (tx) => {
         await sql`
-          create trigger jam_sends before update on kernel_sends when old.state = 'attempting'
+          create trigger jam_sends before update on kernel_sends when old.state = ${sql.lit(state)}
           begin select raise(abort, 'the letterbox is stuck'); end
         `.execute(KERNEL_OWNER.toTables(tx));
       }),
@@ -619,7 +619,7 @@ test.each([
 
     await waitForQuiet();
 
-    await ctx.jamSends();
+    await ctx.jamSends('attempting');
 
     ctx.reply(200);
 
@@ -880,4 +880,53 @@ test('it writes no line for an attempt that a stop of nixie cuts off', async () 
   await restarting;
 
   expect(ctx.lines).toStrictEqual([]);
+});
+
+test('it writes one line for a send while the store refuses to keep what became of it', async () => {
+  const ctx = await setupTest();
+
+  ctx.moments.probing = () => {
+    throw new TypeError('no stamp for the letter to north');
+  };
+
+  await ctx.owner.act('post.probed', { text: 'north' });
+
+  await waitForQuiet();
+
+  ctx.clock.advance(60_000);
+
+  await waitForQuiet();
+
+  ctx.clock.advance(5000);
+
+  await ctx.sendReaches({ state: 'unknown', attempts: 1 });
+  await ctx.jamSends('unknown');
+
+  ctx.clock.advance(60_000);
+
+  await waitForQuiet();
+
+  ctx.clock.advance(60_000);
+
+  await waitForQuiet();
+
+  ctx.clock.advance(60_000);
+
+  await waitForQuiet();
+
+  expect(ctx.lines).toStrictEqual([
+    {
+      event: 'kernel.worker_failed',
+      worker: 'kernel.sends',
+      actionID: expect.any(String),
+      operation: 'post.probed',
+      error: 'TypeError',
+    },
+    {
+      event: 'kernel.worker_failed',
+      worker: 'kernel.sends',
+      error: expect.any(String),
+      code: expect.any(String),
+    },
+  ]);
 });

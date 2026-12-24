@@ -22,7 +22,7 @@ export function runClaimedAttempt(
       feature: claim.feature,
       limitMs: claim.send.timeLimitMs,
       signal,
-      late: { kind: 'unknown', error: null },
+      late: { kind: 'unknown', thrown: null },
     },
     (access) => {
       // An action that may contact any site has no request of its own.

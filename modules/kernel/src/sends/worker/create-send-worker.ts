@@ -11,7 +11,7 @@ import { readSendHolds } from '../../holds/read-send-holds.ts';
 import type { KernelReadTx } from '../../kernel-parts.ts';
 import type { ActionID, AnyOperation, ProbeResult } from '../../types.ts';
 import type { Waker } from '../../wake/create-waker.ts';
-import { SEND_WORKER, failedWorkBackoffMs, idleSleepMs } from '../constants.ts';
+import { failedWorkBackoffMs, idleSleepMs } from '../constants.ts';
 import { collectEndedWaits } from '../decide/collect-ended-waits.ts';
 import { collectStarts } from '../decide/collect-starts.ts';
 import type { LaneUse } from '../decide/collect-starts.ts';
@@ -33,7 +33,6 @@ import type { SendRow, SendsDeps } from '../types.ts';
 import { readOpenRows } from './read-open-rows.ts';
 import { readProbeResult } from './read-probe-result.ts';
 import { runClaimedAttempt } from './run-claimed-attempt.ts';
-import { writeBrokenLine } from './write-broken-line.ts';
 
 export interface SendWorker {
   readonly start: () => void;
@@ -42,6 +41,9 @@ export interface SendWorker {
   readonly close: () => Promise<void>;
   readonly stop: () => Promise<void>;
 }
+
+// The name its failures show under, beside the workers' names.
+const SEND_WORKER = 'kernel.sends';
 
 type Send = NonNullable<AnyOperation['send']>;
 
@@ -86,6 +88,10 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   // Each send nixie could not work on, and the round when it could not read them. One failure of
   // the worker stands for them all, so it clears only once none is left.
   const brokenWork = new Set<string>();
+
+  // Each send whose break has its line, until a round of it is recorded. While the store refuses to
+  // record one, its probe runs again and again.
+  const brokenLines = new Set<string>();
   const closing = new AbortController();
   const stopping = new AbortController();
 
@@ -125,6 +131,27 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     if (brokenWork.delete(work) && brokenWork.size === 0) {
       deps.context.failures.clearWorker(SEND_WORKER);
     }
+  };
+
+  // Says which send broke, though it goes on as one whose outcome is unknown. The line leaves the
+  // error's message out, because it can quote what was sent.
+  const writeBrokenLine = (row: SendRow, error: unknown): void => {
+    if (brokenLines.has(row.send_id)) {
+      return;
+    }
+
+    brokenLines.add(row.send_id);
+
+    deps.context.writeLine(
+      'kernel.worker_failed',
+      {
+        worker: SEND_WORKER,
+        actionID: row.action_id,
+        operation: row.operation,
+        ...toErrorFields(error),
+      },
+      'warn',
+    );
   };
 
   const recordWaiting = async (row: SendRow, fault: Error): Promise<void> => {
@@ -174,8 +201,8 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     const result = await runClaimedAttempt(deps, claim, signal);
 
     // A stop cuts an attempt off, which is no failure of it.
-    if (result.kind === 'unknown' && result.error !== null && !signal.aborted) {
-      writeBrokenLine(deps, row, result.error);
+    if (result.kind === 'unknown' && result.thrown !== null && !signal.aborted) {
+      writeBrokenLine(row, result.thrown.error);
     }
 
     const writeEnded = (ended: typeof result): Promise<void> =>
@@ -197,15 +224,17 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
         throw error;
       }
 
-      writeBrokenLine(deps, row, error);
+      writeBrokenLine(row, error);
 
       // The service answered and nixie could not record it, so the outcome is unknown, not lost.
-      await writeEnded({ kind: 'unknown', error });
+      await writeEnded({ kind: 'unknown', thrown: { error } });
     }
   };
 
   const runProbe = async (due: SendRow): Promise<void> => {
-    const found = await readProbeResult(deps, due, signal);
+    const found = await readProbeResult(deps, due, signal, (thrown) => {
+      writeBrokenLine(due, thrown);
+    });
 
     if (found === 'held') {
       return;
@@ -232,7 +261,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
         throw error;
       }
 
-      writeBrokenLine(deps, due, error);
+      writeBrokenLine(due, error);
 
       // The probe found the send and nixie could not record it, so the outcome is unknown, not lost.
       const landed: Pick<Probed, 'hasLanded'> = found.kind === 'landed' ? { hasLanded: true } : {};
@@ -264,6 +293,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
       backoffUntilMs.delete(row.send_id);
       policyFaults.delete(row.send_id);
+      brokenLines.delete(row.send_id);
 
       clearBroken(row.send_id);
     } catch (error) {
@@ -397,7 +427,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       clearBroken(sendID);
     }
 
-    for (const known of [lanes, startLimits]) {
+    for (const known of [lanes, startLimits, brokenLines]) {
       for (const sendID of collectEndedWaits(known.keys(), live)) {
         known.delete(sendID);
       }

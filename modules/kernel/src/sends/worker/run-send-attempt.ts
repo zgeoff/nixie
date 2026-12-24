@@ -50,6 +50,6 @@ export async function runSendAttempt(
       };
     }
 
-    return { kind: 'unknown', error };
+    return { kind: 'unknown', thrown: { error } };
   }
 }

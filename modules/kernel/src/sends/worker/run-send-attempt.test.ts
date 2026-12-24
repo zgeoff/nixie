@@ -188,7 +188,7 @@ test('it maps any other throw to unknown, because the service may have acted', a
     ctx.requests,
   );
 
-  expect(result).toStrictEqual({ kind: 'unknown', error });
+  expect(result).toStrictEqual({ kind: 'unknown', thrown: { error } });
 });
 
 test('it maps an attempt cut by an abort to unknown', async () => {
@@ -232,7 +232,7 @@ test('it maps an attempt cut by an abort to unknown', async () => {
     ctx.requests,
   );
 
-  expect(result).toStrictEqual({ kind: 'unknown', error: controller.signal.reason });
+  expect(result).toStrictEqual({ kind: 'unknown', thrown: { error: controller.signal.reason } });
 });
 
 test('it passes the key it is given to the service', async () => {
