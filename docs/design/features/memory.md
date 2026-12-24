@@ -301,7 +301,9 @@ interface Recall {
   When no fact has the whole topic, the part before the first slash takes the spelling of a topic
   that has it. So `health/teeth` becomes `Health/teeth`, and a rule on `Health/*` holds.
 - An ask or a deny catches the topic in any capitals, one that no fact has yet too. An allow covers
-  only the spelling it holds, so write it as memory shows the topic.
+  only the spelling it holds, so write it as memory shows the topic. A condition compares capitals
+  exactly in every rule, and the rule shows no problem, because a topic may hold any capital. To
+  catch each spelling, write `args.topic.lowerAscii() == 'health'`.
 - A move is one transaction and takes sub-topics and retired facts along. When it waited on a card,
   it leaves a fact that joined the topic after the card was made. Order the two by the fact's
   `changedSeq` and `tx.action.startedSeq`.
@@ -330,8 +332,9 @@ One context source reads `memory.context` for the thread, and its blocks come in
 3. **At any turn with text:** up to 3 facts whose triggers match it.
 4. **After a step that changed something:** up to 3 related facts.
 
-- **A fact is one line** in what the assistant reads, with a slash for each line break in its text.
-  Its text then can't pass for another fact or for a heading.
+- **A fact is one line** in what the assistant reads, with a slash for each line break in its text
+  and a round bracket for the square one that opens a fact's ID. Its text then can't pass for
+  another fact or for a heading. The same holds for a quote, a gist and a topic.
 - **The index** groups unpinned active facts by subject, then topic, newest first. A topic with more
   than 25 facts opens folded. To fit `index.tokens`, fold the biggest open sub-topic, then the
   biggest topic, and then drop the smallest topics into a last line, "and 6 more topics with 11
