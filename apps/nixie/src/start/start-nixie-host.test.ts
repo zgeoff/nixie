@@ -403,6 +403,7 @@ test.each(['allow', 'ask', 'deny'] as const)(
       actionID: expect.any(String),
       value: { kind: 'written', noteID: expect.any(String), version: 1 },
       sources: [{ type: 'notebook.note', id: expect.any(String) }],
+      changed: expect.any(String),
     });
   },
 );

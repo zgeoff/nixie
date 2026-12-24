@@ -125,6 +125,7 @@ test('it creates a task with an added operation under the tool name the operatio
       firstAtMs: null,
       rules: null,
     },
+    changed: expect.any(String),
   });
 });
 

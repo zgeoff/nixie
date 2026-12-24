@@ -155,6 +155,7 @@ test('#act hands apply what prepare made, after the policy judged the input as s
       actionID: expect.any(String),
       value: { crop: 'leek seedlings' },
       sources: [],
+      changed: 'leek',
     },
     judged: [{ crop: 'leek' }, { crop: 'leek' }],
     prepared: ['leek'],

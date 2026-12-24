@@ -553,6 +553,7 @@ test('it stops delivery on cancel and keeps the text and history', async () => {
     actionID: expect.any(String),
     value: { kind: 'cancelled' },
     sources: expect.any(Array),
+    changed: expect.any(String),
   });
 
   expect(timers).toStrictEqual([]);
@@ -1015,6 +1016,7 @@ test('it erases a reminder and its timer when the owner forgets it, and keeps th
     actionID: expect.any(String),
     value: { kind: 'forgotten' },
     sources: [],
+    changed: expect.any(String),
   });
 
   expect(timers).toMatchObject([{ key: `reminders/${kept.occurrenceID}` }]);
@@ -1048,6 +1050,7 @@ test('it says something that quotes a forgotten reminder may stay when its recor
     actionID: expect.any(String),
     value: { kind: 'forgotten', mayLeaveQuotes: true },
     sources: [],
+    changed: expect.any(String),
   });
 });
 

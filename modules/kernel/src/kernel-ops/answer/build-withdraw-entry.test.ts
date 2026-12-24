@@ -89,6 +89,7 @@ test('it withdraws a question its own thread asked, and sends no notice back', a
       actionID: expect.any(String),
       value: { status: 'withdrawn' },
       sources: [],
+      changed: expect.any(String),
     },
     states: [{ kind: 'withdrawn', by: { kind: 'asker' }, atMs: 0 }],
     notices: [],
@@ -108,6 +109,7 @@ test('it answers closed for a question already answered', async () => {
     actionID: expect.any(String),
     value: { status: 'closed' },
     sources: [],
+    changed: expect.any(String),
   });
 });
 

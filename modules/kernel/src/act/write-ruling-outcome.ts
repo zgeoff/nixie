@@ -121,6 +121,7 @@ async function writeQuestion(
     description: drawn.description,
     reads: drawn.reads,
     isPrivate: outcome.installed.operation.isPrivate !== undefined,
+    changesData: false,
     touched: uses,
   });
 

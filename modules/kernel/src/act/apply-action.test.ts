@@ -382,6 +382,7 @@ test('#act names each subject the apply appended to as a source by default', asy
     actionID: expect.any(String),
     value: { labelID: expect.any(String) },
     sources: [{ type: 'garden.label', id: expect.any(String) }],
+    changed: 'tomato',
   });
 });
 
@@ -394,6 +395,7 @@ test('#act keeps only the sources the operation names', async () => {
     actionID: expect.any(String),
     value: { labelID: expect.any(String) },
     sources: [],
+    changed: 'tomato',
   });
 });
 

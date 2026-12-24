@@ -484,6 +484,7 @@ test('it stops asking about every action once you forget a rule it could not rea
     actionID: expect.any(String),
     sources: [],
     value: { ok: true },
+    changed: '',
   });
 });
 
@@ -593,6 +594,7 @@ test('it runs an action an allow rule covers', async () => {
     actionID: expect.any(String),
     value: { ok: true },
     sources: [],
+    changed: '',
   });
 });
 
@@ -623,6 +625,7 @@ test('it runs an action an allow covers past a deny that names only an absent ef
     actionID: expect.any(String),
     value: { ok: true },
     sources: [],
+    changed: '',
   });
 });
 
@@ -653,6 +656,7 @@ test.each(['allow', 'ask', 'deny'] as const)(
       actionID: expect.any(String),
       value: { ok: true },
       sources: [],
+      changed: '',
     });
   },
 );

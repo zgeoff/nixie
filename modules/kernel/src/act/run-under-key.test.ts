@@ -59,7 +59,13 @@ test('it answers a repeat of a key still running with what the first became, onc
   const [firstResult, repeatResult] = await Promise.all([first, repeat]);
 
   expect({ firstResult, repeatResult, digs: ctx.outside.digs }).toStrictEqual({
-    firstResult: { kind: 'done', actionID: expect.any(String), value: 'dug', sources: [] },
+    firstResult: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: 'dug',
+      sources: [],
+      changed: 'north',
+    },
     repeatResult: firstResult,
     digs: 1,
   });
@@ -81,7 +87,13 @@ test('it answers failed at once to a call that repeats the key of the action it 
   const outer = await ctx.you.act('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' });
 
   expect({ outer, inner: await inner.promise, digs: ctx.outside.digs }).toStrictEqual({
-    outer: { kind: 'done', actionID: expect.any(String), value: 'dug', sources: [] },
+    outer: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: 'dug',
+      sources: [],
+      changed: 'north',
+    },
     inner: {
       kind: 'failed',
       actionID: expect.any(String),
@@ -124,7 +136,13 @@ test('it answers stopped to a repeat whose caller gives up while it waits, and t
 
   expect({ repeatResult, firstResult: await first, digs: ctx.outside.digs }).toStrictEqual({
     repeatResult: { kind: 'stopped', hasBegun: false },
-    firstResult: { kind: 'done', actionID: expect.any(String), value: 'dug', sources: [] },
+    firstResult: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: 'dug',
+      sources: [],
+      changed: 'north',
+    },
     digs: 1,
   });
 });

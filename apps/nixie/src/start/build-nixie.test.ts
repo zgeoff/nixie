@@ -232,5 +232,6 @@ test('it lets a rule allow an action by the short ID of the thing it uses, on a 
     actionID: expect.any(String),
     value: { kind: 'unlocked' },
     sources: [],
+    changed: expect.any(String),
   });
 });

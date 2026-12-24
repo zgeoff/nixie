@@ -1,6 +1,7 @@
 import { formatMessageTime, renderOutsideText } from '@heynixie/agent';
 import { field } from '@heynixie/kernel';
 import type { ActionResult, LateNotice, Listing } from '@heynixie/kernel';
+import { pick } from '@zgeoff/std';
 import { z } from 'zod';
 import { UNKNOWN_SEND_TEXT } from '../constants.ts';
 import { renderUserEdits } from '../render/render-user-edits.ts';
@@ -70,14 +71,14 @@ async function resolveSettledWords(
     read: (work) => work(reader.wired),
   });
 
-  const shownItems = outcome.shownItems === undefined ? {} : { shownItems: outcome.shownItems };
+  const carried = pick(outcome, ['shownItems', 'changed']);
   const pictured = outcome.pictures === undefined ? {} : { pictures: outcome.pictures };
 
   if (picked.kind === 'result') {
     return {
       text: `Your call to ${late.operation} settled:\n${outcome.text}`,
       messageType: 'outcome',
-      ...shownItems,
+      ...carried,
       ...pictured,
     };
   }
@@ -101,7 +102,7 @@ async function resolveSettledWords(
   return {
     text: lines.join('\n'),
     messageType: 'outcome',
-    ...shownItems,
+    ...carried,
     ...(picked.showsResult && !isPrivate ? pictured : {}),
   };
 }

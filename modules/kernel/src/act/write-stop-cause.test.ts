@@ -236,6 +236,7 @@ test('#stopCause withdraws the questions of the cause and counts its capabilitie
       actionID: expect.any(String),
       value: { withdrawn: 1, abandoned: 0, revoked: 1 },
       sources: [],
+      changed: 'task-1',
     },
     open: 0,
   });
@@ -307,7 +308,13 @@ test('#stopCause in a write transaction that rolls back leaves the questions ope
 
   expect({ open, after }).toStrictEqual({
     open: 1,
-    after: { kind: 'done', actionID: expect.any(String), value: { bed: 'herb' }, sources: [] },
+    after: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { bed: 'herb' },
+      sources: [],
+      changed: 'herb',
+    },
   });
 });
 
@@ -381,5 +388,6 @@ test('it lets a capability in another cause act after a stop', async () => {
     actionID: expect.any(String),
     value: { bed: 'herb' },
     sources: [],
+    changed: 'herb',
   });
 });

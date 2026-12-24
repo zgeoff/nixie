@@ -24,6 +24,7 @@ import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
 import { readUseIssue } from './read-use-issue.ts';
+import { resolveChanged } from './resolve-changed.ts';
 import type { ActDeps, ActionAsker, CardContacts, WaitMarks } from './types.ts';
 import { writeDescribed } from './write-described.ts';
 import { writeSettled, writeSettledAs } from './write-settled.ts';
@@ -146,6 +147,7 @@ export async function applyAction(
           description: drawn.description,
           reads: drawn.reads,
           isPrivate,
+          changesData: request.impact.changesData,
           touched: collectTouched({ reads: uses, writes: wrote }),
         });
 
@@ -262,13 +264,17 @@ export async function applyAction(
 
   const result = buildAppliedResult(request.actionID, applied, sendID);
 
-  return writeSettledAs(ktx, {
+  const settled = await writeSettledAs(ktx, {
     actionID: request.actionID,
     result,
     reads,
     stored: pickStoredForm(request.installed, result),
     ...(result.kind === 'sending' ? { reach: request.asker.reach } : {}),
   });
+
+  return settled.kind === 'done' && request.impact.changesData
+    ? resolveChanged(deps, ktx, settled)
+    : settled;
 }
 
 function isGoingOutside(impact: JudgedImpact): boolean {

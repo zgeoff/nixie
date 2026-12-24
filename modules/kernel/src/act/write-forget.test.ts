@@ -1512,6 +1512,7 @@ test('#forget leaves the action that runs it to finish its own apply', async () 
     actionID: expect.any(String),
     value: { erasedEvents: 1 },
     sources: [],
+    changed: expect.any(String),
   });
 });
 

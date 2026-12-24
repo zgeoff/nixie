@@ -618,7 +618,7 @@ test('#stop lets a prepare under way finish and its action commit within the gra
   const [result, report] = await Promise.all([digging, stopping]);
 
   expect({ result, report }).toStrictEqual({
-    result: { kind: 'done', actionID: expect.any(String), value: null, sources: [] },
+    result: { kind: 'done', actionID: expect.any(String), value: null, sources: [], changed: '' },
     report: { abandoned: [], errors: [] },
   });
 });
