@@ -109,7 +109,7 @@ passkeyHooks.readNeeds(wired, passkeyID); // → ['2 locked secrets']. Anything 
 ### What is stored
 
 ```ts
-// All on one kind of subject, vault.lock, which a forget from outside the vault refuses while the vault is in the app.
+// All on one kind of subject, vault.lock. While the vault is in the app, only the vault can forget it.
 type NewLockEvents = {
   'vault.lock-set-up': { publicKeyDigest: string }; // sealed: the public key and the salt
   'vault.recovery-copy-set': { version: number }; // sealed: the copy
