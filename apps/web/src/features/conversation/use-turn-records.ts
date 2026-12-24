@@ -7,6 +7,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { conversationThreadID } from './constants.ts';
 import { findRefusedAction } from './find-refused-action.ts';
 import { findTurnTrouble } from './find-turn-trouble.ts';
+import { shouldReadRefusal } from './should-read-refusal.ts';
 import { shouldReadTrouble } from './should-read-trouble.ts';
 import type { TurnTrouble } from './types.ts';
 
@@ -34,15 +35,18 @@ export function useTurnRecords(): TurnRecords {
 
   const records = transcript.data ?? [];
   const trouble = findTurnTrouble(records);
-  const latest = useRef(trouble);
+  const refusedActionID = findRefusedAction(records);
+  const latest = useRef({ trouble, refusedActionID });
 
-  latest.current = trouble;
+  latest.current = { trouble, refusedActionID };
 
   useEffect(
     () =>
       feed.addReader({
         operation: 'agent.transcript',
-        shouldRead: (event) => shouldReadTrouble(event, latest.current),
+        shouldRead: (event) =>
+          shouldReadTrouble(event, latest.current.trouble) ||
+          shouldReadRefusal(event, latest.current.refusedActionID),
         read: () => readAgain(queryClient, buildOperationKey('agent.transcript')),
       }),
     [feed, queryClient],
@@ -50,7 +54,7 @@ export function useTurnRecords(): TurnRecords {
 
   return {
     trouble,
-    refusedActionID: findRefusedAction(records),
+    refusedActionID,
     endedTurnIDs: records.flatMap((record) =>
       record.kind === 'turn-ended' && record.turnID !== null ? [record.turnID] : [],
     ),
