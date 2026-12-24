@@ -109,7 +109,8 @@ The importer reads v1's config file, and makes each choice as you would. It brin
   was set, and starts freely where it wasn't. A profile that nothing in v1 named becomes a task
   model that asks first, because no task could use it.
 - A model that the shipped list lacks comes across first, as one that you typed in, with v1's
-  window, prices, pictures and effort. A listed one takes the list's facts.
+  window, prices, pictures and effort. A listed one takes the list's facts. When two of v1's
+  profiles give one model different prices, no price comes across, and the report says so.
 - A role whose window in v1 is smaller than the model's sets `contextWindows`. One below 50,000
   doesn't come across, and the report says so.
 - You can set how long the provider keeps the prompt cache.
@@ -196,7 +197,7 @@ models.buildAgentModel({
 The assistant alone may call `models.list-for-tasks`, because a task can't start a task. Only you,
 in the app, may call the others. `models.connect` widens what nixie can reach, so the rules ask for
 a tap, and a recent one counts. Nothing here puts up a card. `models.context` (NEW) is for the read
-that nixie makes at each turn, as `memory.context` is, and no model sees it as a tool.
+that nixie makes when the conversation's transcript opens, and no model sees it as a tool.
 
 ### Operations
 
