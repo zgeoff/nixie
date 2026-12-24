@@ -97,8 +97,8 @@ type ReadCodeSkill = WiredReadPort<[action: ActionOrigin, name: string], CodeSki
 // The inputs that other features own. One left out is no input of code.run, and nothing the
 // assistant reads names it.
 export interface CodeInputPorts {
-  readonly readNote?: CodeTextPort;
-  readonly readPage?: CodeTextPort;
+  readonly notes?: CodeTextPort;
+  readonly pages?: CodeTextPort;
   readonly readSkill?: ReadCodeSkill;
 }
 

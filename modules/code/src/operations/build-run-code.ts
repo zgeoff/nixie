@@ -86,7 +86,7 @@ export function buildRunCode(
 
   return {
     description: buildDescription(ports),
-    ...(ports.readNote === undefined ? {} : READS_PRIVATE_NOTES),
+    ...(ports.notes === undefined ? {} : READS_PRIVATE_NOTES),
     toolName: 'code_run',
     input: buildCodeRunInput(ports),
     output: codeRunOutput,
