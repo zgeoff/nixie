@@ -82,8 +82,8 @@ bun verify http request --method POST --path /control/devices
   a command runs past its deadline. nixie still counts them, so the next tap fails. Run
   `up --restart` to start with none.
 - You can add a passkey on `preview` too. When the dialog "Add a passkey" never opens there and
-  nixie holds no passkey, the preview runs a build from before passkeys worked on it. Push again,
-  then run `attach --restart` to open the new build.
+  nixie holds no passkey, the preview runs an old build that can't take one. Push a new commit, and
+  open its build as [the preview setup](preview-setup.md) says.
 - Only a browser with no session shows the form. After `up`, the browser has none until the first
   `sign-in` or `enrol-code`. Run `bun verify browser reset` to drop the session. `sign-in --reset`
   drops it and signs in again, so it never shows the form.
