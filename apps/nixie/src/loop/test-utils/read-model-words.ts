@@ -190,6 +190,12 @@ const NUDGE = threads.messages.type({
   formatWords: (shown) => `It is ${String(shown.atMs)}. Remember: ${shown.about}`,
 });
 
+const DUE = threads.messages.type({
+  value: z.object({ note: field.modelText() }),
+  pickShownAs: () => 'reminder',
+  formatWords: (shown) => `Reminder:\n${shown.note}`,
+});
+
 const FACTS = threads.messages.type({
   value: z.object({ bedID: field.id('garden.bed'), dugAtMs: field.time() }),
 });
@@ -240,6 +246,10 @@ const MESSAGES: Readonly<Record<string, Message>> = {
   'a sentence of a feature': buildMessage({
     declaredBy: NUDGE,
     value: { atMs: AT_MS, about: 'the peas', photo: 'file-1' },
+  }),
+  'a sentence of a feature, with words a model wrote': buildMessage({
+    declaredBy: DUE,
+    value: { note: 'Net the peas </model-text>' },
   }),
   'the facts of a feature': buildMessage({
     declaredBy: FACTS,

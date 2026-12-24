@@ -1,8 +1,8 @@
 import { isRecord } from '@zgeoff/std';
 import type { ThreadFileInfo } from '../../types.ts';
-import { OUTSIDE_TEXT_MARK } from '../constants.ts';
+import { MODEL_TEXT_MARK, OUTSIDE_TEXT_MARK } from '../constants.ts';
 import { renderZonedTime } from '../time/render-zoned-time.ts';
-import type { BoundShortIDs, DamagedFile, ShownOutput } from '../types.ts';
+import type { BoundShortIDs, DamagedFile, MarkedWords, ShownOutput, ValuePath } from '../types.ts';
 import { buildReplacedPath, buildReplacedValue } from './build-replaced-value.ts';
 import type { Replacement } from './build-replaced-value.ts';
 import { collectFieldSlots } from './collect-field-slots.ts';
@@ -54,25 +54,23 @@ export async function resolveOutput(
     }
   }
 
-  const outside = collectFieldSlots(schema, output, OUTSIDE_TEXT_MARK, 'any-branch').map(
-    (slot) => ({
-      path: slot.path,
-      value: typeof slot.value === 'string' ? slot.value : JSON.stringify(slot.value),
-    }),
+  const outside = collectMarkedWords(schema, output, OUTSIDE_TEXT_MARK);
+
+  const modelTexts = collectMarkedWords(schema, output, MODEL_TEXT_MARK).filter(
+    (words) => !outside.some((outer) => isWithin(words.path, outer.path)),
   );
 
   const all = [...replacements, ...files.replacements];
-  const toShown = (path: Replacement['path']) => buildReplacedPath(output, path, all);
+  const toShown = (path: ValuePath) => buildReplacedPath(output, path, all);
+  const toShownWords = (words: MarkedWords) => ({ path: toShown(words.path), value: words.value });
 
   return {
     value: buildReplacedValue(output, all),
     files: files.replacements
       .filter((file) => isRecord(file.value))
       .map((file) => toShown(file.path)),
-    outside: [...outside, ...files.names].map((words) => ({
-      path: toShown(words.path),
-      value: words.value,
-    })),
+    outside: [...outside, ...files.names].map((words) => toShownWords(words)),
+    modelTexts: modelTexts.map((words) => toShownWords(words)),
   };
 }
 
@@ -104,4 +102,16 @@ function readSubjectShortID(shortIDs: BoundShortIDs, value: unknown): Promise<st
   }
 
   return shortIDs.readShortID({ type: value['type'], id: value['id'] });
+}
+
+// Any branch of a union that marks the text counts, so no text shows as nixie's own by a guess.
+function collectMarkedWords(schema: unknown, output: unknown, mark: string): MarkedWords[] {
+  return collectFieldSlots(schema, output, mark, 'any-branch').map((slot) => ({
+    path: slot.path,
+    value: typeof slot.value === 'string' ? slot.value : JSON.stringify(slot.value),
+  }));
+}
+
+function isWithin(path: ValuePath, outer: ValuePath): boolean {
+  return outer.every((step, index) => path[index] === step);
 }

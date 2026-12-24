@@ -48,8 +48,8 @@ export type ReadTriggers = (
   threadID: string,
 ) => Promise<readonly TriggerListing[]>;
 
-// Text that came from outside nixie, and where it sits in the value.
-export interface OutsideWords {
+// Text that nixie didn't write, and where it sits in the value.
+export interface MarkedWords {
   readonly path: ValuePath;
   readonly value: string;
 }
@@ -59,7 +59,10 @@ export interface ShownOutput {
 
   // Where the value holds a file that the thread may open or a damaged one, with its short ID.
   readonly files: readonly ValuePath[];
-  readonly outside: readonly OutsideWords[];
+  readonly outside: readonly MarkedWords[];
+
+  // The texts that a model wrote. One that may be from outside too is in `outside` alone.
+  readonly modelTexts: readonly MarkedWords[];
 }
 
 // Turns IDs, times and files into what a model reads, and back, by the marks on a value's schema.

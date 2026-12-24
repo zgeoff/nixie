@@ -197,12 +197,16 @@ interface ModelWords {
     input: unknown,
     at?: { zone?: string; wired?: WiredRead },
   ) => Promise<TranslatedInput>;
-  // outside: each text that came from outside nixie, and where it sits
+  // outside: each text that came from outside nixie. modelTexts: each that a model wrote
   resolveOutput: (
     schema: JsonObject,
     value: unknown,
     reader: WordsReader,
-  ) => Promise<{ value: unknown; outside: readonly { path: Path; value: string }[] }>;
+  ) => Promise<{
+    value: unknown;
+    outside: readonly { path: Path; value: string }[]; // where each sits
+    modelTexts: readonly { path: Path; value: string }[];
+  }>;
   buildSchema: (schema: JsonObject) => JsonObject; // a time field says "local time", and never the zone's name
 }
 

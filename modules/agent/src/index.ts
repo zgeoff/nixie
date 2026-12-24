@@ -24,6 +24,7 @@ export { OWN_TOOL_NAMES } from './loop/constants.ts';
 export { createModelWords } from './words/create-model-words.ts';
 export type { ModelWordsOptions } from './words/create-model-words.ts';
 export { fillOwnerText } from './words/render/fill-owner-text.ts';
+export { renderModelText } from './words/render/render-model-text.ts';
 export { renderOutsideFields } from './words/render/render-outside-fields.ts';
 export { renderOutsideLine } from './words/render/render-outside-line.ts';
 export { renderOutsideText } from './words/render/render-outside-text.ts';
@@ -34,8 +35,8 @@ export { UnwordableError } from './words/unwordable-error.ts';
 
 export type {
   DamagedFile,
+  MarkedWords,
   ModelWords,
-  OutsideWords,
   ReadTriggers,
   SchemaNode,
   ShownOutput,

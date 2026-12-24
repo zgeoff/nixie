@@ -30,7 +30,35 @@ test('it finds text from outside under a key that a file names, by the name it s
     value: { captions: { fle_7q3z: 'a gate' } },
     files: [],
     outside: [{ path: ['captions', 'fle_7q3z'], value: 'a gate' }],
+    modelTexts: [],
   });
+});
+
+test('it finds text a model wrote under a key that a file names, by the name it shows', async () => {
+  const ctx = setupTest();
+  const captions = z.record(field.file(), field.modelText());
+
+  const shown = await ctx.resolve(z.object({ captions }), { captions: { 'file-1': 'a gate' } });
+
+  expect(shown).toStrictEqual({
+    value: { captions: { fle_7q3z: 'a gate' } },
+    files: [],
+    outside: [],
+    modelTexts: [{ path: ['captions', 'fle_7q3z'], value: 'a gate' }],
+  });
+});
+
+test('it takes text that may be a model’s or from outside as text from outside', async () => {
+  const ctx = setupTest();
+  const lines = z.array(z.union([field.modelText(), field.outsideText()]));
+
+  const page = z.object({
+    page: z.union([z.object({ lines }), z.json().meta({ field: 'outside-text' })]),
+  });
+
+  const shown = await ctx.resolve(page, { page: { lines: ['a gate'] } });
+
+  expect(shown.modelTexts).toStrictEqual([]);
 });
 
 test('it reads the branch of a choice before a time in it becomes text', async () => {

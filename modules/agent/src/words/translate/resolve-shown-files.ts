@@ -1,6 +1,6 @@
 import type { ThreadFileInfo } from '../../types.ts';
 import { FILE_SUBJECT_TYPE } from '../constants.ts';
-import type { BoundShortIDs, DamagedFile, OutsideWords } from '../types.ts';
+import type { BoundShortIDs, DamagedFile, MarkedWords } from '../types.ts';
 import type { Replacement } from './build-replaced-value.ts';
 import { collectFileSlots } from './collect-file-slots.ts';
 
@@ -15,7 +15,7 @@ export interface ShownFiles {
   readonly replacements: readonly Replacement[];
 
   // Each file's name, which came from outside nixie, so a model reads it fenced.
-  readonly names: readonly OutsideWords[];
+  readonly names: readonly MarkedWords[];
 }
 
 // Each file a value names reads as its short ID, name, type and size, when the thread may open it. A
@@ -26,7 +26,7 @@ export async function resolveShownFiles(
   read: ShownFilesRead,
 ): Promise<ShownFiles> {
   const replacements: Replacement[] = [];
-  const names: OutsideWords[] = [];
+  const names: MarkedWords[] = [];
 
   for (const slot of collectFileSlots(schema, value)) {
     const fileID = slot.value;

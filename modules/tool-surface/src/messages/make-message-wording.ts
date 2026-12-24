@@ -21,8 +21,8 @@ import type { MessageWords } from './types.ts';
 const UNWORDED_TEXT = 'nixie could not show this message.';
 
 // Words each message of a thread as its model reads it: IDs as short IDs, times in the zone, text from
-// outside fenced, with the files it holds beside the words. Only the user's own words, and those a
-// feature sends in their place, such as a task's brief, read as the user's.
+// outside or by a model fenced, with the files it holds beside the words. Only the user's own words,
+// and those a feature sends in their place, such as a task's brief, read as the user's.
 export function makeMessageWording(parts: SurfaceParts): AgentSurface['wordMessage'] {
   return (wired, message, reader) => {
     const base = {

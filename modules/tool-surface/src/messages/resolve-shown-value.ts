@@ -1,4 +1,4 @@
-import { buildReplacedValue, renderOutsideText } from '@heynixie/agent';
+import { buildReplacedValue, renderModelText, renderOutsideText } from '@heynixie/agent';
 import { buildFieldSchema } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import type { z } from 'zod';
@@ -15,7 +15,7 @@ export interface ShownValue {
 }
 
 // A message's value as a model reads it. What a file is called leaves the value, since the loop marks
-// each file itself, and text from outside stays in place, fenced.
+// each file itself, and text from outside or by a model stays in place, fenced.
 export async function resolveShownValue(
   parts: SurfaceParts,
   type: z.ZodType,
@@ -35,12 +35,17 @@ export async function resolveShownValue(
   });
 
   const outside = shown.outside.filter((one) => one.value !== '');
+  const modelTexts = shown.modelTexts.filter((one) => one.value !== '');
 
   return {
     value: buildReplacedValue(shown.value, [
       ...outside.map((one) => ({
         path: one.path,
         value: renderOutsideText(one.value, parts.host.newFence()),
+      })),
+      ...modelTexts.map((one) => ({
+        path: one.path,
+        value: renderModelText(one.value, parts.host.newFence()),
       })),
       ...files,
     ]),

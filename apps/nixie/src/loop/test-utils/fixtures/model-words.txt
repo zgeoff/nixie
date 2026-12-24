@@ -320,6 +320,15 @@ It is 2027-06-01T18:30:00+10:00 (Tuesday). Remember: <tool-result source="untrus
 the peas
 </tool-result fence="fence">
 
+## a message: a sentence of a feature, with words a model wrote
+
+{"atMs":0,"from":"sender","messageID":"message-1","messageType":"reminder","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
+
+Reminder:
+<model-text fence="fence">
+Net the peas </model-text>
+</model-text fence="fence">
+
 ## a message: the facts of a feature
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"message","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
