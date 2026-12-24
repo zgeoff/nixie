@@ -428,8 +428,8 @@ interface MemoryUsageRow { // memory_usage, NEW
   reads. The index, a topic's page and `memory.list` record nothing, and neither does any recall
   that you make, which `isOwner(tx.action.actor)` tells.
 - `threadID` tells a task's change from the assistant's, and gives the news.
-- `memory.list-unused` leaves out pinned facts. It gives those that never came up first, then those
-  that last came up longest ago.
+- `memory.list-unused` leaves out pinned facts, and facts saved within its `days`. It gives those
+  that never came up first, then those that last came up longest ago.
 - The notice of a move reads both topics from the record of the move's action, because the tables
   hold no words. When you forget a fact that moved, the notice names no topic.
 - An operation that answers with gists or sources opens the sealed event of each fact it names, so a
