@@ -1584,19 +1584,26 @@ test.each([
       expect(waiting).toBe(1);
     });
 
-    ctx.advanceClock(closesAfterMs);
+    ctx.advanceClock(closesAfterMs - 600_000);
 
-    const told = await waitFor(() => {
-      const lapsed = ctx.readHeardTexts().filter((heard) => heard.includes('lapsed'));
+    await waitForQuiet();
 
-      expect(lapsed).not.toBeEmpty();
+    const openBefore = await ctx.readOpenQuestionCount();
 
-      return lapsed;
+    ctx.advanceClock(600_000);
+
+    await waitFor(() => {
+      expect(ctx.readHeardTexts()).toSatisfyAny((heard: string) => heard.includes('lapsed'));
     });
+
+    await waitForQuiet();
+
+    const told = ctx.readHeardTexts().filter((heard) => heard.includes('lapsed'));
 
     const openQuestions = await ctx.readOpenQuestionCount();
 
-    expect({ told, openQuestions }).toStrictEqual({
+    expect({ openBefore, told, openQuestions }).toStrictEqual({
+      openBefore: 1,
       told: [
         expect.stringContaining(
           `(${tool}) lapsed. The time it was for passed before the owner answered, so it did not run.`,
