@@ -5,7 +5,7 @@ import { LOCK_IMPACT } from './constants.ts';
 import { lockInputs } from './lock-inputs.ts';
 import { readLockSalt } from './read-lock-salt.ts';
 import type { LockOptions, LocksKit } from './types.ts';
-import { writeIdleLocksEnd } from './write-idle-locks-end.ts';
+import { writeIdlePairEnd } from './write-idle-pair-end.ts';
 import { writeLockCopy } from './write-lock-copy.ts';
 import { writeLockSetUp } from './write-lock-set-up.ts';
 
@@ -40,7 +40,7 @@ export function buildSetUpLock(kit: LocksKit, options: LockOptions | null) {
       }
 
       // The worker that ends an idle pair waits while nixie is held.
-      await writeIdleLocksEnd(tx);
+      await writeIdlePairEnd(tx);
 
       const pair = await tx.db
         .selectFrom('secrets_lock_pair')

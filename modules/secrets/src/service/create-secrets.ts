@@ -405,7 +405,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
         createRenewals(parts),
         signIns.worker,
         locks.worker,
-        locks.idleWorker,
+        locks.idlePairWorker,
       ],
       projections: [
         kit.projection(stored.projection),

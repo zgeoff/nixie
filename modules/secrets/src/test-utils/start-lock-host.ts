@@ -13,7 +13,7 @@ import type { FillPage } from '../use/types.ts';
 import { createStandInBrowser } from './create-stand-in-browser.ts';
 import type { StandInFill } from './create-stand-in-browser.ts';
 import { readStoreRows } from './read-store-rows.ts';
-import { seedSkippedLocks } from './seed-skipped-locks.ts';
+import { seedSkippedLock } from './seed-skipped-lock.ts';
 
 const REF = z.object({ ref: z.string() });
 const NEW = z.object({ value: z.string(), label: z.string(), lockWith: z.string().optional() });
@@ -374,8 +374,8 @@ export async function startLockHost(options: LockHostOptions = {}) {
     // The last forget in the log, which makes a backup due when it moves.
     readLastForgetSeq: () => testHost.read(safe.feature, (tx) => tx.readLastForgetSeq()),
 
-    // Leaves the store as a rebuild that skipped each locked secret does, until a start rebuilds it.
-    skipLockedSecrets: () => seedSkippedLocks(testHost.store),
+    // Leaves the store as a rebuild that skipped the locked secret does, until a start rebuilds it.
+    skipLockedSecret: (ref: string) => seedSkippedLock(testHost.store, ref),
 
     // How many secrets the store holds as locked.
     readLockedCount: async () => {
@@ -388,16 +388,24 @@ export async function startLockHost(options: LockHostOptions = {}) {
       return read.rows.length;
     },
 
-    // How many parts of the locks the store holds.
-    readLockRows: async () => {
-      const [pairs, recovery, copies, locks] = await testHost.store.withReadTransaction((tx) => {
+    // How many locks have their key in the store.
+    readLockKeyCount: async () => {
+      const read = await testHost.store.withReadTransaction((tx) =>
+        sql`select lock_id from secrets_locks`.execute(EVENTS_OWNER.toTables(tx)),
+      );
+
+      return read.rows.length;
+    },
+
+    // How many parts of the key pair the store holds.
+    readPairRows: async () => {
+      const [pairs, recovery, copies] = await testHost.store.withReadTransaction((tx) => {
         const db = EVENTS_OWNER.toTables(tx);
 
         return Promise.all([
           sql`select * from secrets_lock_pair`.execute(db),
           sql`select * from secrets_recovery_copy`.execute(db),
           sql`select * from secrets_lock_copies`.execute(db),
-          sql`select * from secrets_locks`.execute(db),
         ]);
       });
 
@@ -405,7 +413,6 @@ export async function startLockHost(options: LockHostOptions = {}) {
         pairs: pairs.rows.length,
         recovery: recovery.rows.length,
         copies: copies.rows.length,
-        locks: locks.rows.length,
       };
     },
 

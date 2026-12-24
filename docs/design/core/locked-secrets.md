@@ -220,7 +220,8 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
   needs, so you can set up locks again without waiting for the worker.
 - While a projection of secrets lacks an event, nixie keeps each lock's key and the key pair,
   because a secret that seems gone may still be locked. After a start that rebuilds the projection
-  and skips nothing, the worker ends those that nothing needs.
+  and skips nothing, the worker ends a pair that nothing needs.
+- A forget of a locked secret can leave the key of its lock, sealed and with nothing to open.
 - `add-lock-copy` takes a copy only for a live passkey. It and `replace-recovery-copy` name the
   public key's digest, and the second also names the version it replaces. A stale one changes
   nothing.
@@ -292,17 +293,17 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 
 ### What arrives in the middle
 
-| Arrives                | A locked fill                                                                                   | A change to a lock                                                                           |
-| ---------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| a forget               | The action's words go. A fill under way ends first                                              | One commit, so before it or after it. A worker then ends a lock and a pair that nothing uses |
-| a pause                | The attempt under way ends. A queued one loses its key at once, and asks again after the resume | is your own action, so it runs                                                               |
-| a stop of the work     | A queued one is dropped with its key                                                            | nothing to stop                                                                              |
-| a restore              | asks for your passkey again                                                                     | The copy's locks and passkeys stand together                                                 |
-| a crash or restart     | asks for your passkey again, or ends as unknown after the first key was typed                   | One commit                                                                                   |
-| a silent service       | The send's own limit ends it                                                                    | reaches nothing                                                                              |
-| the same request twice | The key opens once, so a second fill asks again                                                 | A second lock of a locked secret is refused                                                  |
-| an older store         | has none                                                                                        | `lockID` reads as null                                                                       |
-| a rule that now denies | The kernel stops it before the attempt                                                          | The rules judge it as any action                                                             |
+| Arrives                | A locked fill                                                                                   | A change to a lock                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| a forget               | The action's words go. A fill under way ends first                                              | One commit, so before it or after it. A worker then ends a pair that nothing uses |
+| a pause                | The attempt under way ends. A queued one loses its key at once, and asks again after the resume | is your own action, so it runs                                                    |
+| a stop of the work     | A queued one is dropped with its key                                                            | nothing to stop                                                                   |
+| a restore              | asks for your passkey again                                                                     | The copy's locks and passkeys stand together                                      |
+| a crash or restart     | asks for your passkey again, or ends as unknown after the first key was typed                   | One commit                                                                        |
+| a silent service       | The send's own limit ends it                                                                    | reaches nothing                                                                   |
+| the same request twice | The key opens once, so a second fill asks again                                                 | A second lock of a locked secret is refused                                       |
+| an older store         | has none                                                                                        | `lockID` reads as null                                                            |
+| a rule that now denies | The kernel stops it before the attempt                                                          | The rules judge it as any action                                                  |
 
 ## Contracts shared with other pieces
 

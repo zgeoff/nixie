@@ -46,7 +46,7 @@ test('it lets you set up locks again once you forgot the last locked secret and 
   });
 });
 
-test('it leaves nothing of the locks once you forgot the last locked secret and then ended the last passkey', async () => {
+test('it ends the pair and its recovery copy once you forgot the last locked secret and then ended the last passkey', async () => {
   const host = await startLockHost();
 
   host.live.add('fern');
@@ -58,14 +58,14 @@ test('it leaves nothing of the locks once you forgot the last locked secret and 
   await host.lock([ref]);
   await host.forget(ref);
   await host.endPasskey('fern');
-  await host.testHost.runWorker('secrets.end-idle-locks');
+  await host.testHost.runWorker('secrets.end-idle-pair');
 
-  const rows = await host.readLockRows();
+  const rows = await host.readPairRows();
 
-  expect(rows).toStrictEqual({ pairs: 0, recovery: 0, copies: 0, locks: 0 });
+  expect(rows).toStrictEqual({ pairs: 0, recovery: 0, copies: 0 });
 });
 
-test('it leaves nothing of the locks once you ended the last passkey and then forgot the last locked secret', async () => {
+test('it ends the pair and its recovery copy once you ended the last passkey and then forgot the last locked secret', async () => {
   const host = await startLockHost();
 
   host.live.add('fern');
@@ -77,14 +77,14 @@ test('it leaves nothing of the locks once you ended the last passkey and then fo
   await host.lock([ref]);
   await host.endPasskey('fern');
   await host.forget(ref);
-  await host.testHost.runWorker('secrets.end-idle-locks');
+  await host.testHost.runWorker('secrets.end-idle-pair');
 
-  const rows = await host.readLockRows();
+  const rows = await host.readPairRows();
 
-  expect(rows).toStrictEqual({ pairs: 0, recovery: 0, copies: 0, locks: 0 });
+  expect(rows).toStrictEqual({ pairs: 0, recovery: 0, copies: 0 });
 });
 
-test('it leaves nothing of the locks once you ended the last passkey and the feature removed the last locked secret', async () => {
+test('it ends the pair and its recovery copy once you ended the last passkey and the feature removed the last locked secret', async () => {
   const host = await startLockHost();
 
   host.live.add('fern');
@@ -97,9 +97,9 @@ test('it leaves nothing of the locks once you ended the last passkey and the fea
   await host.endPasskey('fern');
   await host.remove(ref);
 
-  const rows = await host.readLockRows();
+  const rows = await host.readPairRows();
 
-  expect(rows).toStrictEqual({ pairs: 0, recovery: 0, copies: 0, locks: 0 });
+  expect(rows).toStrictEqual({ pairs: 0, recovery: 0, copies: 0 });
 });
 
 test('it ends the pair as soon as a forget leaves it without a use', async () => {
@@ -117,9 +117,9 @@ test('it ends the pair as soon as a forget leaves it without a use', async () =>
 
   await waitForQuiet();
 
-  const rows = await host.readLockRows();
+  const rows = await host.readPairRows();
 
-  expect(rows).toStrictEqual({ pairs: 0, recovery: 0, copies: 0, locks: 0 });
+  expect(rows).toStrictEqual({ pairs: 0, recovery: 0, copies: 0 });
 });
 
 test('it keeps the pair while another secret under the same lock is left', async () => {
@@ -135,20 +135,20 @@ test('it keeps the pair while another secret under the same lock is left', async
   await host.lock([gate, door]);
   await host.endPasskey('fern');
   await host.forget(gate);
-  await host.testHost.runWorker('secrets.end-idle-locks');
+  await host.testHost.runWorker('secrets.end-idle-pair');
 
   host.live.add('reed');
 
   const again = await host.setUp(createTestLockClient(), 'reed', 'code-reed');
-  const rows = await host.readLockRows();
+  const rows = await host.readPairRows();
 
   expect({ rows, again: again.kind }).toStrictEqual({
-    rows: { pairs: 1, recovery: 1, copies: 0, locks: 1 },
+    rows: { pairs: 1, recovery: 1, copies: 0 },
     again: 'refused',
   });
 });
 
-test('it opens a secret that is left with the recovery code, after a forget ended the lock beside it', async () => {
+test('it opens a secret that is left with the recovery code, after a forget of the secret beside it', async () => {
   const host = await startLockHost();
 
   const client = createTestLockClient();
@@ -164,7 +164,7 @@ test('it opens a secret that is left with the recovery code, after a forget ende
   await host.lock([door]);
   await host.endPasskey('fern');
   await host.forget(gate);
-  await host.testHost.runWorker('secrets.end-idle-locks');
+  await host.testHost.runWorker('secrets.end-idle-pair');
 
   const view = await host.readView();
 
@@ -185,10 +185,10 @@ test('it opens a secret that is left with the recovery code, after a forget ende
   });
 
   const shown = await host.actWithTap(client, 'reed', 'secrets.reveal', { ref: door });
-  const rows = await host.readLockRows();
+  const rows = await host.readPairRows();
 
   expect({ rows, shown: shown.result }).toMatchObject({
-    rows: { pairs: 1, recovery: 1, copies: 1, locks: 1 },
+    rows: { pairs: 1, recovery: 1, copies: 1 },
     shown: { kind: 'done', value: { value: 'water-at-dusk' } },
   });
 });
@@ -204,11 +204,11 @@ test('it keeps the pair while a passkey has a copy', async () => {
 
   await host.lock([ref]);
   await host.forget(ref);
-  await host.testHost.runWorker('secrets.end-idle-locks');
+  await host.testHost.runWorker('secrets.end-idle-pair');
 
-  const rows = await host.readLockRows();
+  const rows = await host.readPairRows();
 
-  expect(rows).toStrictEqual({ pairs: 1, recovery: 1, copies: 1, locks: 0 });
+  expect(rows).toStrictEqual({ pairs: 1, recovery: 1, copies: 1 });
 });
 
 test('it keeps the pair for a secret that is locked as the one before it is forgotten', async () => {
@@ -226,14 +226,14 @@ test('it keeps the pair for a secret that is locked as the one before it is forg
   await Promise.all([
     host.forget(gate),
     host.lock([door]),
-    host.testHost.runWorker('secrets.end-idle-locks'),
+    host.testHost.runWorker('secrets.end-idle-pair'),
   ]);
 
-  await Promise.all([host.endPasskey('fern'), host.testHost.runWorker('secrets.end-idle-locks')]);
+  await Promise.all([host.endPasskey('fern'), host.testHost.runWorker('secrets.end-idle-pair')]);
 
-  const rows = await host.readLockRows();
+  const rows = await host.readPairRows();
 
-  expect(rows).toStrictEqual({ pairs: 1, recovery: 1, copies: 0, locks: 1 });
+  expect(rows).toStrictEqual({ pairs: 1, recovery: 1, copies: 0 });
 });
 
 test('it keeps the pair through a pause, and ends it after you resume', async () => {
@@ -252,17 +252,17 @@ test('it keeps the pair through a pause, and ends it after you resume', async ()
 
   await waitForQuiet();
 
-  const paused = await host.readLockRows();
+  const paused = await host.readPairRows();
 
   await host.you.act('kernel.resume', {});
 
   await waitForQuiet();
 
-  const resumed = await host.readLockRows();
+  const resumed = await host.readPairRows();
 
   expect({ paused, resumed }).toStrictEqual({
-    paused: { pairs: 1, recovery: 1, copies: 0, locks: 1 },
-    resumed: { pairs: 0, recovery: 0, copies: 0, locks: 0 },
+    paused: { pairs: 1, recovery: 1, copies: 0 },
+    resumed: { pairs: 0, recovery: 0, copies: 0 },
   });
 });
 
@@ -282,17 +282,17 @@ test('it keeps the pair in a restored store until you resume', async () => {
 
   await waitForQuiet();
 
-  const held = await host.readLockRows();
+  const held = await host.readPairRows();
 
   await host.you.act('kernel.resume', {});
 
   await waitForQuiet();
 
-  const resumed = await host.readLockRows();
+  const resumed = await host.readPairRows();
 
   expect({ held, resumed }).toStrictEqual({
-    held: { pairs: 1, recovery: 1, copies: 0, locks: 1 },
-    resumed: { pairs: 0, recovery: 0, copies: 0, locks: 0 },
+    held: { pairs: 1, recovery: 1, copies: 0 },
+    resumed: { pairs: 0, recovery: 0, copies: 0 },
   });
 });
 
@@ -312,12 +312,12 @@ test('it keeps the pair of a restored store whose secret is still locked, once y
 
   await waitForQuiet();
 
-  const rows = await host.readLockRows();
+  const rows = await host.readPairRows();
 
-  expect(rows).toStrictEqual({ pairs: 1, recovery: 1, copies: 0, locks: 1 });
+  expect(rows).toStrictEqual({ pairs: 1, recovery: 1, copies: 0 });
 });
 
-test('it keeps what a locked secret needs while the store lacks its row, which the next start brings back', async () => {
+test('it keeps the pair that a locked secret needs while the store lacks its row, which the next start brings back', async () => {
   const host = await startLockHost();
 
   host.live.add('fern');
@@ -327,9 +327,9 @@ test('it keeps what a locked secret needs while the store lacks its row, which t
   const ref = await host.put('sow-deep-at-dawn');
 
   await host.lock([ref]);
-  await host.skipLockedSecrets();
+  await host.skipLockedSecret(ref);
   await host.endPasskey('fern');
-  await host.testHost.runWorker('secrets.end-idle-locks');
+  await host.testHost.runWorker('secrets.end-idle-pair');
 
   host.live.add('reed');
 
@@ -337,12 +337,12 @@ test('it keeps what a locked secret needs while the store lacks its row, which t
 
   await host.restart();
 
-  const rows = await host.readLockRows();
+  const rows = await host.readPairRows();
   const locked = await host.readLockedCount();
 
   expect({ again: again.kind, rows, locked }).toStrictEqual({
     again: 'refused',
-    rows: { pairs: 1, recovery: 1, copies: 0, locks: 1 },
+    rows: { pairs: 1, recovery: 1, copies: 0 },
     locked: 1,
   });
 });
