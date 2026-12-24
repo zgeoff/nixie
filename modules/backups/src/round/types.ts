@@ -1,5 +1,4 @@
-import type { BackupStaging } from '@heynixie/backup-set';
-import type { BackupsOptions, CheckOutcome } from '../types.ts';
+import type { BackupSource, BackupsOptions, CheckOutcome } from '../types.ts';
 
 // What the worker last saw, for the answers that never wait on the folder.
 export interface BackupsMemory {
@@ -8,11 +7,7 @@ export interface BackupsMemory {
   lastCheck: CheckOutcome | null;
 }
 
-export interface RoundDeps extends Pick<
-  BackupsOptions,
-  'everyMs' | 'copyStore' | 'probeLacksFiles' | 'readLineID' | 'openCopy' | 'listKeptFiles'
-> {
-  readonly staging: BackupStaging;
+export interface RoundDeps extends BackupSource, Pick<BackupsOptions, 'listKeptFiles'> {
   readonly startedAtMs: number;
   readonly memory: BackupsMemory;
 }

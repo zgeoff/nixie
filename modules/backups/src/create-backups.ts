@@ -16,14 +16,13 @@ import type { BackupsOptions, BackupsTables, WaitingRead } from './types.ts';
 // Copies the store on a schedule and after each forget, into a folder that a separate job ships from.
 // Off, it still answers that it is off, and does nothing after a forget either.
 export function createBackups(options: BackupsOptions) {
-  const staging = options.staging;
+  const source = options.source;
   const clock = options.clock;
-  const everyMs = options.everyMs;
   const startedAtMs = clock.now();
   const memory: BackupsMemory = { isLookGood: false, lastReceivedAtMs: null, lastCheck: null };
 
   // Null with backups off, when nothing is ever seen.
-  const seen = staging === null ? null : memory;
+  const seen = source === null ? null : memory;
 
   const kit = defineFeature<BackupsTables>()({
     name: 'backups',
@@ -33,12 +32,12 @@ export function createBackups(options: BackupsOptions) {
 
   const feature = kit.feature({
     operations: {
-      'backups.stage': kit.operation(buildStageBackup(staging !== null)),
+      'backups.stage': kit.operation(buildStageBackup(source !== null)),
       'backups.read': kit.operation(buildReadBackups(seen)),
     },
     projections: [kit.projection(backupProjection)],
     workers:
-      staging === null
+      source === null
         ? []
         : [
             {
@@ -50,8 +49,8 @@ export function createBackups(options: BackupsOptions) {
               runsWhileHeld: true,
               work: (context) =>
                 runRound(context, {
-                  ...options,
-                  staging,
+                  ...source,
+                  listKeptFiles: options.listKeptFiles,
                   startedAtMs,
                   memory,
                 }),
@@ -60,9 +59,9 @@ export function createBackups(options: BackupsOptions) {
   });
 
   const readHealth = (): PartReport =>
-    seen === null
+    source === null
       ? { isReady: true, note: 'backups are off' }
-      : pickHealth({ ...seen, nowMs: clock.now(), everyMs, startedAtMs });
+      : pickHealth({ ...memory, nowMs: clock.now(), everyMs: source.everyMs, startedAtMs });
 
   const check: HealthCheck = {
     part: 'backups',
@@ -74,7 +73,7 @@ export function createBackups(options: BackupsOptions) {
   const waiting = {
     wakesOn: [BACKUP_SET_SUBJECT_TYPE],
     read: kit.readPort(async (tx): Promise<WaitingRead> => {
-      if (staging === null) {
+      if (source === null) {
         return { items: [], nextAtMs: null };
       }
 
@@ -84,7 +83,7 @@ export function createBackups(options: BackupsOptions) {
 
       return pickWaiting({
         nowMs: tx.nowMs,
-        everyMs,
+        everyMs: source.everyMs,
         startedAtMs,
         lastPublished,
         firstFailed: await readSet(tx, { states: ['failed'], order: 'oldest', above }),

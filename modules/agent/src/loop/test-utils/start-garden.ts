@@ -145,7 +145,7 @@ export async function startGarden(options: GardenOptions = {}) {
           bedSuffix: facts.bedSuffix,
         }),
       readContext: () => Promise.resolve(options.readContext?.() ?? []),
-      contextOperations: ['garden.look'],
+      listContextOperations: () => ['garden.look'],
       words: createModelWords({ readZone: () => Promise.resolve(zone.name), files: null }),
       newFence: () => 'c0ffee123456',
       ownerName: 'Robin',

@@ -4,7 +4,7 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createBackups } from '../create-backups.ts';
-import type { BackupsOptions, OpenedCopy } from '../types.ts';
+import type { BackupSource, BackupsOptions, OpenedCopy } from '../types.ts';
 import { createTestStaging } from './create-test-staging.ts';
 
 const HOUR_MS = 3_600_000;
@@ -41,19 +41,23 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
   // The host makes its clock as it starts, after the parts that read it.
   const time: { readNow: () => number } = { readNow: () => START_MS };
 
+  const source: BackupSource = {
+    everyMs: HOUR_MS,
+    staging,
+    copyStore: async (): Promise<CopyMark> => {
+      const logSeq = await store.readHeadSeq();
+
+      return { copyID: 'copy', logSeq, lines: [{ lineID: store.lineID, fromSeq: 0 }] };
+    },
+    probeLacksFiles: () => Promise.resolve(folder.lacksFiles),
+    readLineID: () => Promise.resolve(store.lineID),
+    openCopy: () => Promise.resolve(pair.opened),
+  };
+
   const createParts = () => {
     const parts: BackupsOptions = {
-      everyMs: HOUR_MS,
-      staging: options.isOff === true ? null : staging,
+      source: options.isOff === true ? null : source,
       clock: { now: () => time.readNow(), sleep: () => Promise.resolve() },
-      copyStore: async (): Promise<CopyMark> => {
-        const logSeq = await store.readHeadSeq();
-
-        return { copyID: 'copy', logSeq, lines: [{ lineID: store.lineID, fromSeq: 0 }] };
-      },
-      probeLacksFiles: () => Promise.resolve(folder.lacksFiles),
-      readLineID: () => Promise.resolve(store.lineID),
-      openCopy: () => Promise.resolve(pair.opened),
       listKeptFiles: () => Promise.resolve(pair.keptFiles),
     };
 

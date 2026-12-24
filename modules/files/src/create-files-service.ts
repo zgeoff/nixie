@@ -1,6 +1,7 @@
 import { createContentKey, sealBytes, unsealBytes } from '@heynixie/events';
 import { declined, defineFeature } from '@heynixie/kernel';
 import type { Feature, Service, ServiceContext, SubjectRef, WiredReadPort } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { FilesPorts } from './attach-key.ts';
 import { findAudioInfo } from './audio/find-audio-info.ts';
@@ -58,7 +59,8 @@ import type {
 } from './types.ts';
 
 export interface FilesOptions extends OpenRules {
-  readonly storage: FileStorage;
+  // null keeps no file: staging one throws, and none is ever read.
+  readonly storage: FileStorage | null;
 
   // What a client may upload; nothing when empty.
   readonly uploads: readonly UploadRule[];
@@ -139,6 +141,8 @@ export function createFilesService(options: FilesOptions): FilesService {
   // An upload takes its name and the facts of what was stored only then, so one whose put fails still
   // waits for the bytes it said.
   const writeSealed = async (fileID: string, key: Uint8Array, stored: StoredBytes) => {
+    invariant(storage !== null, 'this nixie keeps no files');
+
     try {
       await storage.write(fileID, sealBytes(key, stored.bytes, ['file', fileID]));
 
@@ -259,8 +263,7 @@ export function createFilesService(options: FilesOptions): FilesService {
     }
 
     const fileID = saved.info.id;
-
-    const sealed = await storage.read(fileID);
+    const sealed = storage === null ? null : await storage.read(fileID);
 
     // No bytes means they were removed since, such as after this store was copied. It isn't damage.
     if (sealed === null) {
@@ -509,32 +512,37 @@ export function createFilesService(options: FilesOptions): FilesService {
 
       const releases = uses.map((installed) => readAttachable(installed)[attachKey](ports));
 
-      const cleanUp = kit.worker({
-        name: 'clean-up',
-        everyMs: CLEAN_UP_EVERY_MS,
-        backOffMs: CLEAN_UP_BACK_OFF_MS,
+      const workers =
+        storage === null
+          ? []
+          : [
+              kit.worker({
+                name: 'clean-up',
+                everyMs: CLEAN_UP_EVERY_MS,
+                backOffMs: CLEAN_UP_BACK_OFF_MS,
 
-        // A drop, a forget or a staged file that waited too long commits on the bytes or the file,
-        // and the bytes go soon after, even while nixie is held.
-        wakesOn: { subjectTypes: [BYTES_SUBJECT_TYPE, FILE_SUBJECT_TYPE] },
-        runsWhileHeld: true,
-        work: async (ctx) => {
-          const nextAtMs = await runCleanUp({
-            storage,
-            heldFiles,
-            writing,
-            nowMs: ctx.atMs,
-            closing: ctx.closing,
-            read: ctx.read,
-            write: ctx.write,
-          });
+                // A drop, a forget or a staged file that waited too long commits on the bytes or the file,
+                // and the bytes go soon after, even while nixie is held.
+                wakesOn: { subjectTypes: [BYTES_SUBJECT_TYPE, FILE_SUBJECT_TYPE] },
+                runsWhileHeld: true,
+                work: async (ctx) => {
+                  const nextAtMs = await runCleanUp({
+                    storage,
+                    heldFiles,
+                    writing,
+                    nowMs: ctx.atMs,
+                    closing: ctx.closing,
+                    read: ctx.read,
+                    write: ctx.write,
+                  });
 
-          return { nextAtMs };
-        },
-      });
+                  return { nextAtMs };
+                },
+              }),
+            ];
 
       return {
-        workers: [cleanUp],
+        workers,
         stop: () => {
           for (const release of releases) {
             release();

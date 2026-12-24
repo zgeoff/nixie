@@ -29,6 +29,13 @@ import { openChosenProvider } from './open-chosen-provider.ts';
 import { runUntilHeard } from './run-until-heard.ts';
 import type { AgentOptions, AgentService, ChosenModel, MessageReader } from './types.ts';
 
+// What a turn waits for on a nixie that runs no model.
+const NO_MODEL_WAIT: ModelWait = {
+  kind: 'model',
+  provider: null,
+  text: 'This nixie runs no model.',
+};
+
 // What the rules know a model's request by.
 const MODEL_WORK = 'models.step';
 
@@ -72,7 +79,8 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
   };
 
   const held: { reads: Reads | null } = { reads: null };
-  const contextOperations = options.contextOperations ?? [];
+  const listContextOperations = options.listContextOperations ?? (() => []);
+  const harness = options.harness;
 
   return {
     key: AGENT_SERVICE,
@@ -176,7 +184,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
         const built = buildStepThread(step, running.options, {
           forStep: surface.forStep,
-          hiddenOperations: contextOperations,
+          hiddenOperations: listContextOperations(),
           wordMessages: (messages) =>
             read(async (wired) => {
               const worded: ThreadMessage[] = [];
@@ -205,14 +213,18 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           },
         };
 
-        const readChosen = (inTurn: ModelChoice | null) =>
-          read((wired) =>
-            options.readModel(wired, {
-              feature,
-              threadID,
-              ...(inTurn === null ? {} : { inTurn }),
-            }),
-          );
+        const readChosen = (
+          inTurn: ModelChoice | null,
+        ): Promise<ChosenModel<Profile> | ModelWait> =>
+          harness === null
+            ? Promise.resolve(NO_MODEL_WAIT)
+            : read((wired) =>
+                options.readModel(wired, {
+                  feature,
+                  threadID,
+                  ...(inTurn === null ? {} : { inTurn }),
+                }),
+              );
 
         const openProvider = async (
           chosen: ChosenModel<Profile>,
@@ -221,8 +233,10 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           // Before the look at the rules, so a rule that changes meanwhile is heard.
           waiting.add(threadID, running.lookAgain);
 
+          invariant(harness !== null, 'a request goes out only on a model that is set');
+
           const opened = await openChosenProvider(chosen, {
-            harness: options.harness,
+            harness,
             openGuest: guests.open,
             openNetwork: () =>
               context.openNetwork({
@@ -307,7 +321,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
           // Each read acts under a key of its own, so a rebuilt transcript never gets an old answer.
           actForContext: async (operation, input) => {
-            if (!contextOperations.includes(operation)) {
+            if (!listContextOperations().includes(operation)) {
               return { kind: 'unreachable', operation };
             }
 
