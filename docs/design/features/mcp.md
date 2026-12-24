@@ -131,14 +131,14 @@ tools in its list.
 A server's tools never start loaded. The assistant finds them by search in the regular tools, and
 calls them by name in `execute`. Neither way of acting needs a line for MCP.
 
-## A choice only you can make
+## Choices only you can make
 
-**Do the protocol's extras wait?** With them, a server could send events that wake a task, run a
-tool for an hour, ask you something in the middle of a call, or show a page of its own. Pick: all of
-them wait, and events come first after that. v1 has none of them. 3. **May CI test against the
-protocol project's own test server?** Pick: yes, with `@modelcontextprotocol/server-everything`
-pinned as a development dependency. A stand-in that nixie wrote can share nixie's own mistakes. v1
-tests against a stand-in.
+1. **Do the protocol's extras wait?** With them, a server could send events that wake a task, run a
+   tool for an hour, ask you something in the middle of a call, or show a page of its own. Pick: all
+   of them wait, and events come first after that. v1 has none of them.
+2. **May CI test against the protocol project's own test server?** Pick: yes, with
+   `@modelcontextprotocol/server-everything` pinned as a development dependency. A stand-in that
+   nixie wrote can share nixie's own mistakes. v1 tests against a stand-in.
 
 ## The detail a builder needs
 
@@ -440,7 +440,7 @@ server connects with a key today, and that goes. No app has it yet.
 
 **A server that somebody else wrote, in CI.** Today that test is skipped unless a variable names a
 running server, and nothing sets it. It moves to `apps/nixie/e2e/`, which runs after each merge, and
-starts the server from the third choice. It lists, calls a text tool and a picture tool, and
+starts the server from the second choice. It lists, calls a text tool and a picture tool, and
 disconnects, in the current form and in the older one. The package, at 2.5.0, serves both forms and
 runs under Bun. It never changes its tools on demand, so the stand-in server covers a change of
 tools.
