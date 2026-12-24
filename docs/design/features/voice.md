@@ -278,16 +278,16 @@ model listens, that it has no memory of earlier questions, and that its times ar
 
 ### When something arrives in the middle
 
-| Arrives                                 | What happens                                                                                                                                                            |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a forget of the file, before it is sent | The attempt finds no file, sends nothing, and the charge goes back                                                                                                      |
-| a forget while the listener works       | The request runs to its end, and no answer is kept. The charge settles as usual                                                                                         |
-| a stop of the turn                      | The request that already left goes on, and its answer arrives late                                                                                                      |
-| a crash before the request left         | The next start sends it                                                                                                                                                 |
-| a crash during the request              | The question ends as failed, says that the file may have been heard, and keeps its charge. An uploaded file may stay with the service for up to 48 hours                |
-| the key is removed during the request   | An answer that had begun is cut off, and the question keeps its charge. An uploaded file may stay with the service for up to 48 hours, because the delete needs the key |
-| the same action twice                   | One request and one charge, under the action's ID                                                                                                                       |
-| the key is removed while it waits       | It ends as failed, and the charge goes back                                                                                                                             |
+| Arrives                                 | What happens                                                                                                                                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| a forget of the file, before it is sent | The attempt finds no file, sends nothing, and the charge goes back                                                                                                                   |
+| a forget while the listener works       | The request runs to its end, and no answer is kept. The charge settles as usual                                                                                                      |
+| a stop of the turn                      | The request that already left goes on, and its answer arrives late                                                                                                                   |
+| a crash before the request left         | The next start sends it                                                                                                                                                              |
+| a crash during the request              | The question ends as failed, says that the file may have been heard, and keeps its charge. An uploaded file may stay with the service for up to 48 hours                             |
+| the key is removed during the request   | The question is cut off and keeps its charge, because the service may have heard it. An uploaded file may stay with the service for up to 48 hours, because the delete needs the key |
+| the same action twice                   | One request and one charge, under the action's ID                                                                                                                                    |
+| the key is removed while it waits       | It ends as failed, and the charge goes back                                                                                                                                          |
 
 ## How it's built
 
