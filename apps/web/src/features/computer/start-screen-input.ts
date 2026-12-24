@@ -4,6 +4,9 @@ type SendBytes = (bytes: Uint8Array<ArrayBuffer>) => void;
 
 export interface ScreenInput {
   readonly setOn: (isOn: boolean) => void;
+
+  // Lifts every key that is still down.
+  readonly releaseKeys: () => void;
   readonly stop: () => void;
 }
 
@@ -114,6 +117,7 @@ export function startScreenInput(canvas: HTMLCanvasElement, send: SendBytes): Sc
       state.isOn = isOn;
       state.buttons = 0;
     },
+    releaseKeys,
     stop: () => {
       listening.abort();
     },

@@ -2,31 +2,7 @@ import { buildPasteKeys } from './build-paste-keys.ts';
 import { drawScreenEvent } from './draw-screen-event.ts';
 import { makeScreenReader } from './make-screen-reader.ts';
 import { buildKeyMessage, startScreenInput } from './start-screen-input.ts';
-
-export interface ViewerEvents {
-  readonly send: (bytes: Uint8Array<ArrayBuffer>) => void;
-
-  // The desktop is on the page.
-  readonly onShown: () => void;
-
-  // Somebody copied text on the desktop.
-  readonly onCopy: (text: string) => void;
-
-  // The bytes come from no desktop, so nothing more is drawn.
-  readonly onBroken: () => void;
-}
-
-export interface ScreenViewer {
-  readonly receive: (bytes: Uint8Array) => void;
-
-  // Sends the keys and the pointer of the page, or stops that. nixie lets them through only for the
-  // page that holds the desktop.
-  readonly setInput: (isOn: boolean) => void;
-
-  // Types the text as keys.
-  readonly paste: (text: string) => void;
-  readonly stop: () => void;
-}
+import type { ScreenViewer, ViewerEvents } from './types.ts';
 
 // Draws the desktop's screen on the canvas, and sends what you do there while input is on.
 export function startScreenViewer(canvas: HTMLCanvasElement, events: ViewerEvents): ScreenViewer {
@@ -72,6 +48,9 @@ export function startScreenViewer(canvas: HTMLCanvasElement, events: ViewerEvent
     },
     setInput: input.setOn,
     paste: (text) => {
+      // The Control of the paste itself is still down, and would turn each character into a shortcut.
+      input.releaseKeys();
+
       for (const keysym of buildPasteKeys(text)) {
         events.send(buildKeyMessage(keysym, true));
         events.send(buildKeyMessage(keysym, false));
