@@ -7,6 +7,7 @@ import { collectRuleIssues } from '../match/collect-rule-issues.ts';
 import { pickRuling } from '../match/pick-ruling.ts';
 import type { RulesRuling } from '../match/pick-ruling.ts';
 import { pickAlwaysAsk } from '../policy/pick-always-ask.ts';
+import { pickUnaskedRuling } from '../policy/pick-unasked-ruling.ts';
 import { readConditionZone } from '../policy/read-condition-zone.ts';
 import { readContacts } from '../policy/read-contacts.ts';
 import { readPlaces } from '../policy/read-places.ts';
@@ -102,7 +103,11 @@ export function buildTestRules(
           : pickAlwaysAsk(consent, { ...action, widensAccess: tested.widensAccess });
 
       const decide = (inForce: readonly StoredRule[]): RulesRuling => {
-        const ruled = pickRuling(inForce, action, () => ({ condition }));
+        const ruled = pickUnaskedRuling(
+          consent,
+          action,
+          pickRuling(inForce, action, () => ({ condition })),
+        );
 
         return always === null || ruled.kind === 'deny'
           ? ruled

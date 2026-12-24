@@ -134,6 +134,22 @@ test('it gives the files of a text as the action that sends it', async () => {
   expect(ctx.given.map((request) => request.from)).toStrictEqual([{ kind: 'action', action }]);
 });
 
+test('it gives the files of the thread that the feature names in its place', async () => {
+  const ctx = await setupTest();
+
+  await ctx.sendText({
+    key: 'look',
+    value: { text: 'look', fileIDs: ['file-1'] },
+    copies: [],
+    wake: true,
+    givenBy: 'home',
+  });
+
+  expect(ctx.given.map((request) => request.from)).toStrictEqual([
+    { kind: 'thread', threadID: 'home' },
+  ]);
+});
+
 test.each(['no-file', 'too-many-files'] as const)(
   'it keeps nothing of a text whose files are refused with %s, and answers why',
   async (kind) => {

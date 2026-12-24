@@ -125,6 +125,11 @@ export interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every offer as one type and hands each only a match its own schema read
   checkWait?(tx: ReadTx<S>, asked: AskedWait<Offers>): Promise<string | null>;
 
+  // The first time at which nobody can wait for this any more, such as one time once it comes, or null
+  // for none. A card that asks for the wait closes then.
+  // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every offer as one type and hands each only a match its own schema read
+  pickTooLateAtMs?(asked: AskedWait<Offers>): number | null;
+
   // What a new wait has just missed, newest first. Runs in the commit that sets the wait, which
   // delivers none of it.
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every offer as one type and hands each only a match its own schema read
@@ -360,6 +365,10 @@ export interface Waits {
     wired: WiredRead,
     wait: NewWait,
   ) => Promise<Extract<SetWait, { readonly kind: 'refused' }> | null>;
+
+  // The first time at which nobody can wait for this any more, or null for none. An operation that sets
+  // the wait expires then.
+  readonly pickTooLateAtMs: (when: When) => number | null;
   readonly stop: (wired: WiredTx, key: string) => Promise<void>;
 
   // null for no wait under the key, one past its end, or one whose match was forgotten.

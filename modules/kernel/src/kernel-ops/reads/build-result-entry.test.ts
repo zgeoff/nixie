@@ -38,7 +38,7 @@ async function setupTest() {
 
   const unlock = kit.operation({
     description: 'Unlocks the case.',
-    input: z.object({ code: z.string() }),
+    input: z.object({ code: z.string().regex(/^[\w-]+$/u) }),
     output: z.null(),
     secret: { input: ['code'] },
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
@@ -316,14 +316,14 @@ test('it says that a forgotten input was forgotten, a private one too', async ()
   expect(input).toStrictEqual({ kind: 'forgotten' });
 });
 
-test('it reads a secret field as its digest', async () => {
+test('it reads a mark in place of a secret field whose schema takes no space', async () => {
   const ctx = await setupTest();
   const actionID = await ctx.unlock('4417');
   const input = await ctx.readInput('owner', actionID);
 
   expect(input).toStrictEqual({
     kind: 'present',
-    value: { code: expect.stringMatching(/^[0-9a-f]{64}$/u) },
+    value: { code: expect.stringMatching(/^nixie-keeps-no-copy/u) },
   });
 });
 

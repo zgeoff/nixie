@@ -22,7 +22,7 @@ export async function readAnsweredTurn(you: NixieClient): Promise<AnsweredTurn> 
 
       return read.value.map((message) => (message.state === 'present' ? message.text : null));
     },
-    { timeoutMs: ANSWER_WAIT_MS, label: 'an answer' },
+    { timeoutMs: ANSWER_WAIT_MS, label: 'an answer', intervalMs: 250 },
   );
 
   const transcript = await you.act('agent.transcript', { threadID: 'conversation' });

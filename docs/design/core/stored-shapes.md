@@ -189,16 +189,16 @@ These rules hold for each shape that a kept store may hold.
 Give each one its projection's new version and its line in `shapes.txt`. One that comes after the
 first kept store needs its reader's default too.
 
-| What is stored                                                                | New field                                      | What a reader takes when it is absent        |
-| ----------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------- |
-| a denied action, in [actions](kernel-actions.md)                              | `canRetry`                                     | the denial used up the call's key            |
-| an action asked or sending, in [actions](kernel-actions.md)                   | `reach`                                        | the caller holds nothing                     |
-| a ruling, in [actions](kernel-actions.md)                                     | `credits`, in clear                            | it counts for no item                        |
-| a judged place, in [the background network](background-network.md)            | `credits`, in clear                            | it counts for no item                        |
-| the result of an action with a secret output, in [actions](kernel-actions.md) | `isDigested`                                   | the operation says so, while it is installed |
-| `agent.request-ended`, in [the agent](agent.md)                               | `cutBy`                                        | a restart cut the request                    |
-| the agent's records that hold a time                                          | the zone each was written in                   | the zone of the read                         |
-| a saved file, in [files](files.md)                                            | what made it, its thread, and if it was shared | unknown, and not shared                      |
+| What is stored                                                                | New field                                      | What a reader takes when it is absent |
+| ----------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------- |
+| a denied action, in [actions](kernel-actions.md)                              | `canRetry`                                     | the denial used up the call's key     |
+| an action asked or sending, in [actions](kernel-actions.md)                   | `reach`                                        | the caller holds nothing              |
+| a ruling, in [actions](kernel-actions.md)                                     | `credits`, in clear                            | it counts for no item                 |
+| a judged place, in [the background network](background-network.md)            | `credits`, in clear                            | it counts for no item                 |
+| the result of an action with a secret output, in [actions](kernel-actions.md) | `omitsSecret`                                  | the result is whole                   |
+| `agent.request-ended`, in [the agent](agent.md)                               | `cutBy`                                        | a restart cut the request             |
+| the agent's records that hold a time                                          | the zone each was written in                   | the zone of the read                  |
+| a saved file, in [files](files.md)                                            | what made it, its thread, and if it was shared | unknown, and not shared               |
 
 ### Opening a store
 

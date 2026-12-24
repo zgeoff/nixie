@@ -1,5 +1,5 @@
-import type { SchemaNode } from '@heynixie/agent';
 import { isRecord } from '@zgeoff/std';
+import type { SchemaNode } from '../types.ts';
 import { DATA_KEYWORDS, SCHEMA_MAP_KEYWORDS } from './constants.ts';
 
 // Every schema node in the value, the value's own included.

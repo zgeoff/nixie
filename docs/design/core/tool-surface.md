@@ -2,8 +2,8 @@
 
 - **Decision records:** [0070](../../decisions/0070-a-distribution-chooses-the-model-tools.md),
   [0071](../../decisions/0071-a-narrow-agent-layer.md)
-- **Read with:** [scripts](scripts.md), the other way to give a model the same operations, and
-  [sends](sends.md), whose outcomes this piece words
+- **Read with:** [scripts](../../architecture/scripts.md), the other way to give a model the same
+  operations, and [sends](sends.md), whose outcomes this piece words
 
 The tool package turns the operations a thread may use into tools for a model, and turns what became
 of each tool use into words. It is `@heynixie/tool-surface`, so that any distribution can use it.
@@ -370,15 +370,15 @@ compaction later opens with the new form.
 
 ## Contracts shared with other pieces
 
-| Contract                                                                                                   | Owner                                  | Who uses it                           |
-| ---------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------- |
-| `ModelWords`, `createModelWords`, `SurfaceHost`, `ToolSurface`, `AssistantTools`, `ToolOutcome`, `actOnce` | [agent](./agent.md)                    | this package, [scripts](./scripts.md) |
-| Keeping `loads` with a result, carrying them over, and the opening block's place                           | agent                                  | this package gives the words          |
-| Sending a form that loads later without a new prompt                                                       | each model provider's adapter          | the agent                             |
-| `listOffered`, `Listing.group`, `about`, `isOffered`, `edits`, `field.file({ isShown })`                   | [kernel](./kernel-actions.md)          | this package, scripts, the prompt     |
-| `readZone`                                                                                                 | [threads](../../architecture/times.md) | `ModelWords`                          |
-| `renderHeld`, for a held action and a denied one                                                           | [rules](./rules.md)                    | this package, as `wordRuling`         |
-| `readInfo`, which answers `damaged`                                                                        | [files](./files.md)                    | `ModelWords`                          |
+| Contract                                                                                                   | Owner                                  | Who uses it                                            |
+| ---------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------ |
+| `ModelWords`, `createModelWords`, `SurfaceHost`, `ToolSurface`, `AssistantTools`, `ToolOutcome`, `actOnce` | [agent](./agent.md)                    | this package, [scripts](../../architecture/scripts.md) |
+| Keeping `loads` with a result, carrying them over, and the opening block's place                           | agent                                  | this package gives the words                           |
+| Sending a form that loads later without a new prompt                                                       | each model provider's adapter          | the agent                                              |
+| `listOffered`, `Listing.group`, `about`, `isOffered`, `edits`, `field.file({ isShown })`                   | [kernel](./kernel-actions.md)          | this package, scripts, the prompt                      |
+| `readZone`                                                                                                 | [threads](../../architecture/times.md) | `ModelWords`                                           |
+| `renderHeld`, for a held action and a denied one                                                           | [rules](./rules.md)                    | this package, as `wordRuling`                          |
+| `readInfo`, which answers `damaged`                                                                        | [files](./files.md)                    | `ModelWords`                                           |
 
 ## Designer's calls and assumptions
 
@@ -434,6 +434,6 @@ The builder writes these tests first:
 - The words for each kind of answer match the recorded ones, and each difference is one that this
   design names.
 - A second, small distribution uses it with other thread names, no rules, no files and no gate.
-- One distribution offers the regular tools and [scripts](./scripts.md) together.
+- One distribution offers the regular tools and [scripts](../../architecture/scripts.md) together.
 - Mail hides its tools until it has a mailbox, and a connected server brings a group.
 - Each v1 test in the table passes on the new package.

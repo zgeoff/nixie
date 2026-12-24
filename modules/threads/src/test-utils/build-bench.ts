@@ -78,6 +78,7 @@ export function buildBench(options: BenchOptions) {
       },
     ],
     uses: {
+      messages: threads.messages.use({}),
       work: threads.runners.use<BenchScope>({
         slots: 1,
         runStep: (step) => (options.runStep ?? runPlantStep)(step),
@@ -113,6 +114,7 @@ export function buildBench(options: BenchOptions) {
 
   return {
     feature,
+    messages: kit.uses.messages,
     work: kit.uses.work,
     runPlantStep,
     readResults: async (tx: Pick<WriteTx<BenchScope>, 'db'>, threadID: string) => {

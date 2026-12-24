@@ -224,7 +224,7 @@ export function createActions(deps: ActDeps): KernelActions {
     readIsInputErased: (ktx, actionID) => readIsInputErased(deps.context.log, ktx, actionID),
     tellRejected: (ktx, marks, rejected) =>
       writeAnsweredAsk(deps, ktx, marks, { ...rejected, given: { choice: 'reject' } }),
-    featureWriteTx: (ktx, feature, touched) =>
+    featureWriteTx: (ktx, feature, recording) =>
       buildFeatureWriteTx(
         ktx.tx,
         buildTxScope(
@@ -233,8 +233,9 @@ export function createActions(deps: ActDeps): KernelActions {
             feature,
             actorID: `system/${feature}`,
             nowMs: ktx.nowMs,
-            reads: touched?.reads ?? null,
-            writes: touched?.writes ?? null,
+            reads: recording?.reads ?? null,
+            writes: recording?.writes ?? null,
+            ...(recording === undefined ? {} : { actionID: recording.actionID }),
           },
         ),
       ),
@@ -377,7 +378,7 @@ async function readJudgement(
     asker: view,
     presence: null,
     value: parsed.value,
-    inputDigest: buildInputDigest(installed.name, parsed.plain, deps.env.fingerprint),
+    inputDigest: buildInputDigest(installed, parsed.plain, deps.env.fingerprint),
     check: request.check,
     signal: deps.context.signal,
     marks: request.marks,

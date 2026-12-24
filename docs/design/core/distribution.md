@@ -197,13 +197,14 @@ says.
 ```ts
 // Both read the same operations of the thread's capability, so no feature writes a line for either.
 const buildSurface = (host: SurfaceHost) =>
-  scripts.addTo(createToolSurface(host, toolOptions), { gate: skills.gate });
+  scripts.addTo(createToolSurface(host, toolOptions), { host, gate: skills.gate });
 ```
 
 `scripts.feature` joins the features. The table gets rows for `scripts.run`, `scripts.result` and
 `scripts.stop` alone, because a script reaches what the thread that started it reaches. Without
-`scripts.addTo`, the model has regular tools. The `tool-surface` design and [scripts](scripts.md)
-own the two calls. This design owns that one distribution uses both.
+`scripts.addTo`, the model has regular tools. The `tool-surface` design and
+[scripts](../../architecture/scripts.md) own the two calls. This design owns that one distribution
+uses both.
 
 ### The small distribution
 
@@ -269,8 +270,10 @@ and resume.
 - `apps/nixie` holds settings, wiring, the starter rules, prompt texts and the commands' arguments.
   It opens no file, socket or process itself, except in its own entry point, `src/main.ts`, which
   passes in what the app's other code needs. The lint rule `nixie/open-in-entry` refuses an open
-  anywhere else in the app. The rule leaves out the programs that build or check the app and never
-  run in it: the release build, the lists that CI compares, and CI's checks of the image.
+  anywhere else in the app. It finds an open by its name, so it misses one that code reaches through
+  a value, such as a value that a function returns. The rule leaves out the programs that build or
+  check the app and never run in it: the release build, the lists that CI compares, and CI's checks
+  of the image.
 - A second distribution never copies a file of the first. When it would have to, the file moves to a
   package.
 
@@ -292,6 +295,7 @@ and resume.
 | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | An operation with no row, or a row for no operation                                            | a type error                                                                     |
 | A feature's port left out                                                                      | a type error                                                                     |
+| A 14-day wait set for an operation that nothing has                                            | a type error. With its feature in, the start refuses too, and names it           |
 | A port called while the parts are made                                                         | an error in the first test that builds the distribution                          |
 | Two features with one name, a tool name used twice for one caller, a wake on a type nobody has | the start refuses, and names both                                                |
 | An older store whose feature was left out                                                      | nothing. Its events stay, its waits go on when it is back, and a forget finishes |

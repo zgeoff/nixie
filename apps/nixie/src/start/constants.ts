@@ -1,3 +1,10 @@
+import type { Tap } from '@heynixie/rules';
+import type { NixieFeatures, NixieOperations } from './build-nixie-features.ts';
+
+// The name of each feature that is in. A list typed by it stops compiling when it names one that is
+// left out.
+export type NixieFeatureName = NixieFeatures['features'][number]['name'];
+
 // The roles every installation stores an actor for, each with its label. The host runs the commands
 // typed on the host, sign-in signs a browser in before it has a session, and a reader is a
 // dashboard or a probe that holds a token of the settings.
@@ -27,14 +34,25 @@ export const APP_KIND = 'app';
 export const READER_KIND = 'reader';
 
 // The kinds of thread, by the feature that runs each, as the capabilities table names them.
-export const CONVERSATION_FEATURE = 'conversation';
+export const CONVERSATION_FEATURE = 'conversation' satisfies NixieFeatureName;
 export const TASKS_FEATURE = 'tasks';
 
 // The caller that the reads nixie makes as a turn begins stand under.
 export const CONTEXT_CALLER = 'context';
 
+// Those reads. They never ask, so a rule that asks before reads takes no memory away from a turn.
+export const CONTEXT_OPERATIONS = ['memory.context'] as const;
+
 // What a task may wait for.
 export const NIXIE_TRIGGERS = ['time.at', 'time.repeats', 'conversation.quiet'] as const;
+
+// What a turn that waits for a model looks again after: a provider, a choice, a key or a rule changes.
+export const MODEL_WAKES = [
+  'models.provider',
+  'models.settings',
+  'secrets.secret',
+  'rules.rule',
+] as const satisfies readonly `${NixieFeatureName | 'secrets'}.${string}`[];
 
 // How many messages in a row threads may wake each other with before one waits for you.
 export const WAKE_LIMIT = 20;
@@ -64,7 +82,7 @@ export const LONG_QUESTION_OPERATIONS = [
   'rules.change',
   'rules.grant-task',
   'instructions.change',
-] as const;
+] as const satisfies readonly (keyof NixieOperations)[];
 
 // The transport that your own client's capability takes, and that every passkey tap names.
 export const WEB_TRANSPORT = 'http';
@@ -80,7 +98,7 @@ export const TAP_LEVELS = {
   'secrets.add-lock-copy': 'fresh',
   'secrets.replace-recovery-copy': 'fresh',
   'secrets.reveal': 'fresh',
-} as const;
+} as const satisfies Partial<Record<keyof NixieOperations, Tap>>;
 
 // How long nixie keeps what each action returned before it erases it.
 export const RESULTS_KEPT_MS = 365 * 24 * 60 * 60 * 1000;

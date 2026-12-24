@@ -77,11 +77,15 @@ export function pickLateNoticeText(
         ? outcome(withNote(`${call} was rejected by the owner, so it did not run.`, rejected.note))
         : approval(withNote(`Declined \`${shortID}\`.`, rejected.note)),
     )
-    .with({ kind: 'expired' }, () =>
-      approval(
-        `Your action ${shortID === undefined ? '' : `${shortID} `}(${settled.toolName}) lapsed.`,
-      ),
-    )
+    .with({ kind: 'expired' }, (expired) => {
+      const lapsed = `Your action ${shortID === undefined ? '' : `${shortID} `}(${settled.toolName}) lapsed.`;
+
+      return expired.source === 'operation'
+        ? approval(
+            `${lapsed} The time it was for passed before the owner answered, so it did not run.`,
+          )
+        : approval(lapsed);
+    })
     .with({ kind: 'asked' }, () => pickLaterText(settled.later, formatTime))
     .with({ kind: 'sending' }, (sending) =>
       outcome(`${call} was approved. ${pickStanding(sending)} You hear how it went when it ends.`),

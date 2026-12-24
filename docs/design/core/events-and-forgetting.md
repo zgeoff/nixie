@@ -126,6 +126,12 @@ await tx.append({
 // A forget of the action, or of an item that the action opened, takes both.
 ```
 
+Whenever nixie stores words or puts them in a prompt, name their source in the record, so that a
+forget of the source reaches every copy. That holds for file names in a tool result, notes given to
+the assistant and kept copies of model requests too. In each feature, prove it with one test that
+calls `forgetAndReadTraces` from `@heynixie/kernel/test-utils`, as
+[the test of request copies](../../../modules/models/src/copies/create-request-copies.test.ts) does.
+
 ## Constraints
 
 ### What a forget reaches

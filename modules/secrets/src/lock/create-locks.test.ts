@@ -545,7 +545,9 @@ test('it keeps a revealed value and the key of its tap in no row, event or log l
     hasKey: false,
 
     // not even a digest, which a short value could be found by
-    kept: { payload: { result: { value: { value: '[not kept]' } } } },
+    kept: {
+      payload: { result: { value: { value: expect.stringMatching(/^nixie-keeps-no-copy/u) } } },
+    },
   });
 });
 

@@ -4576,6 +4576,51 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Reads how a script that you started with execute stands: whether it still runs or waits, what it returned, and what it did. Use it to look sooner: a message comes by itself when the script ends.
+    // effects: scripts.result
+    readonly 'scripts.result': {
+      readonly input: {
+        // field: id of scripts.script
+        readonly scriptID: string;
+      };
+      readonly output: {
+        readonly state: 'running' | 'waits' | 'returned' | 'threw' | 'stopped';
+
+        // field: outside-text
+        readonly result?: unknown;
+
+        // field: outside-text
+        readonly why?: string;
+        readonly actions: readonly {
+          readonly operation: string;
+          readonly became: string;
+          readonly times: number;
+
+          // field: outside-text
+          readonly why?: string;
+        }[];
+        readonly pictures: readonly {
+          // field: file
+          readonly fileID: string;
+        }[];
+        readonly isPrivate: boolean;
+      };
+      readonly refusal: never;
+    };
+
+    // Stops a script that you started with execute. What it did stays done, and a question it asked the user closes. A script that has ended stays as it ended.
+    // effects: scripts.stop
+    readonly 'scripts.stop': {
+      readonly input: {
+        // field: id of scripts.script
+        readonly scriptID: string;
+      };
+      readonly output: {
+        readonly state: 'returned' | 'threw' | 'stopped';
+      };
+      readonly refusal: never;
+    };
+
     // Gives a passkey a copy of the key that opens your locks, which your browser encrypted for that passkey.
     // effects: secrets.add-lock-copy
     readonly 'secrets.add-lock-copy': {

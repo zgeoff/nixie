@@ -30,6 +30,7 @@ import { answerStoryRequest } from './answer-story-request.ts';
 import { buildStoryModel } from './build-story-model.ts';
 import { buildStoryShed } from './build-story-shed.ts';
 import { HOUR_MS, IDLE_WAKE_MS, JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
+import { openStoryScripts } from './open-story-scripts.ts';
 import type { ChangeFeatures, StoryNixie } from './types.ts';
 
 interface StoredNixiePlan {
@@ -114,6 +115,8 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   const scripted = buildScriptedProvider();
   const queued = { count: 0 };
 
+  const scripts = await openStoryScripts(plan.runtime);
+
   const nixie = buildTestNixie(
     installation.actors,
     {
@@ -125,6 +128,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       ...(plan.origin === undefined ? {} : { origin: plan.origin }),
       model: buildStoryModel(scripted.provider, plan.runtime),
       code: { runtime: plan.runtime, image: 'orchard-code' },
+      scripts,
       wakeAfterMs: IDLE_WAKE_MS,
       backups: {
         everyMs: HOUR_MS,

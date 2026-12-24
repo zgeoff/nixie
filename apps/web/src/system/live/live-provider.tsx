@@ -36,6 +36,7 @@ const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.released', operations: ['kernel.status'] },
   { eventKindPrefix: 'kernel.worker-failing', operations: ['kernel.status'] },
   { eventKindPrefix: 'kernel.worker-recovered', operations: ['kernel.status'] },
+  { eventKindPrefix: 'kernel.reach-ruled', operations: ['kernel.status'] },
   { eventKindPrefix: 'kernel.action-edited', operations: ['kernel.result'] },
   { eventKindPrefix: 'kernel.action-settled', operations: ['kernel.result'] },
   { eventKindPrefix: 'events.erased', operations: ['kernel.result'] },

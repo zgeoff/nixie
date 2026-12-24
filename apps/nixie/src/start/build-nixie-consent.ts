@@ -1,5 +1,10 @@
 import type { ConsentOptions } from '@heynixie/rules';
-import { HOST_CODE_OPERATIONS, LONG_QUESTION_OPERATIONS, TAP_LEVELS } from './constants.ts';
+import {
+  CONTEXT_OPERATIONS,
+  HOST_CODE_OPERATIONS,
+  LONG_QUESTION_OPERATIONS,
+  TAP_LEVELS,
+} from './constants.ts';
 import type { Actors } from './types.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -21,6 +26,7 @@ export function buildNixieConsent(actors: Actors, taps: TapSource): ConsentOptio
     widensAccess: 'ask',
     widenByRule: [{ actorID: actors.host.id, operations: [...HOST_CODE_OPERATIONS] }],
     alwaysAsk: [],
+    neverAsk: CONTEXT_OPERATIONS,
     neverStanding: [],
     tapLevels: taps.canTap ? TAP_LEVELS : 'none',
     isPresent: taps.isPresent,

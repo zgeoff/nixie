@@ -96,6 +96,17 @@ test.each([
   });
 });
 
+test('it says that the time a call was for passed before the owner answered', () => {
+  const ctx = setupTest();
+  const expired = { ...buildLateResult('expired'), source: 'operation' } as const;
+
+  expect(ctx.pickText(expired, { question: { shortID: 'q7' } })).toStrictEqual({
+    kind: 'text',
+    text: 'Your action q7 (garden_prune) lapsed. The time it was for passed before the owner answered, so it did not run.',
+    type: 'approval',
+  });
+});
+
 test('it says that a question the owner never answered lapsed, and names the call', () => {
   const ctx = setupTest();
 

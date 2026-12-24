@@ -1,6 +1,6 @@
+import { fillListing } from '@heynixie/agent';
 import type { ToolStep } from '@heynixie/agent';
 import type { Listing, WiredRead } from '@heynixie/kernel';
-import { fillListing } from '../schema/fill-listing.ts';
 import type { SurfaceParts } from '../types.ts';
 import { isStartingLoaded } from './is-starting-loaded.ts';
 

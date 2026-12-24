@@ -80,6 +80,33 @@ test('it answers diverged, naming the operation and the key, when a repeat under
   });
 });
 
+test('it answers a repeat under a key that brings another secret as the first try', async () => {
+  const ctx = await setupTest();
+
+  const key = { once: 'thread-1/call-1' };
+
+  const first = await ctx.you.act('shed.relock', { door: 'north', code: '4417' }, key);
+  const repeat = await ctx.you.act('shed.relock', { door: 'north', code: '9083' }, key);
+
+  expect(repeat).toStrictEqual(first);
+});
+
+test('it answers diverged when a repeat brings the same secret and another open field', async () => {
+  const ctx = await setupTest();
+
+  const key = { once: 'thread-1/call-1' };
+
+  await ctx.you.act('shed.relock', { door: 'north', code: '4417' }, key);
+
+  const repeat = await ctx.you.act('shed.relock', { door: 'south', code: '4417' }, key);
+
+  expect(repeat).toStrictEqual({
+    kind: 'diverged',
+    operation: 'shed.relock',
+    once: 'thread-1/call-1',
+  });
+});
+
 test('it never repeats a prepare that a restart cut off, and answers with the sentence that says it may have run', async () => {
   const ctx = await setupTest();
 
