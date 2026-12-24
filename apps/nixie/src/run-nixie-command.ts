@@ -1,6 +1,7 @@
 import { checkONNXEncoder } from '@heynixie/encoder-onnx';
 import { listKeptInFolder } from '@heynixie/files';
 import {
+  buildDevicesRequests,
   readSocketPath,
   requestBackup,
   requestExport,
@@ -19,6 +20,8 @@ import { runBackup } from './backup/run-backup.ts';
 import { runRestore } from './backup/run-restore.ts';
 import { runStageBackup } from './backup/run-stage-backup.ts';
 import { readNixieSettings } from './config/read-nixie-settings.ts';
+import { parseDevicesArgs } from './devices/parse-devices-args.ts';
+import { runDevicesCommand } from './devices/run-devices-command.ts';
 import { parseExportArgs } from './export/parse-export-args.ts';
 import { runExport } from './export/run-export.ts';
 import { runHealth } from './health/run-health.ts';
@@ -53,7 +56,7 @@ export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGu
 }
 
 const usage =
-  'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie stage-backup | nixie restore --from <folder> --yes | nixie export --to <file> | nixie health [--live], with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client, set NIXIE_PORT, and NIXIE_WEB_DIR as needed; nixie listens on this machine alone until NIXIE_LISTEN names another IP address, such as 0.0.0.0 in a container, and then NIXIE_ORIGIN must hold the https address your browser opens; then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone nixie reads times in until a message of yours brings another; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone; NIXIE_BACKUP_DIR names the folder that nixie shares with the backup job, and NIXIE_BACKUP_EVERY (default 1h, or off) how often nixie backs itself up there';
+  'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie stage-backup | nixie restore --from <folder> --yes | nixie export --to <file> | nixie health [--live] | nixie sessions | nixie session-label <session_id> <label> | nixie passkeys [revoke <passkey_id>], with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client, set NIXIE_PORT, and NIXIE_WEB_DIR as needed; nixie listens on this machine alone until NIXIE_LISTEN names another IP address, such as 0.0.0.0 in a container, and then NIXIE_ORIGIN must hold the https address your browser opens; then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone nixie reads times in until a message of yours brings another; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone; NIXIE_BACKUP_DIR names the folder that nixie shares with the backup job, and NIXIE_BACKUP_EVERY (default 1h, or off) how often nixie backs itself up there';
 
 const COMMANDS = [
   'install',
@@ -65,13 +68,19 @@ const COMMANDS = [
   'restore',
   'export',
   'health',
+  'sessions',
+  'session-label',
+  'passkeys',
 ] as const;
 
+// These list and change the signed-in browsers and the passkeys.
+const DEVICES_COMMANDS = ['sessions', 'session-label', 'passkeys'] as const;
+
 // These read the rest of the command line themselves.
-const FLAG_COMMANDS = ['backup', 'restore', 'export', 'health'] as const;
+const FLAG_COMMANDS = ['backup', 'restore', 'export', 'health', ...DEVICES_COMMANDS] as const;
 
 // These go on past a refused setting, because you may need them to get back in.
-const LENIENT_COMMANDS = ['enrol-code', 'check-encoder', 'health'] as const;
+const LENIENT_COMMANDS = ['enrol-code', 'check-encoder', 'health', ...DEVICES_COMMANDS] as const;
 
 // Returns the process exit code: 0 done, 1 refused, failed or stopped with an error, 2 a usage
 // mistake.
@@ -141,6 +150,26 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
       socketPath,
       print: io.print,
       requestExport: (path) => requestExport(socketPath, io.fetch, path, HOST_EXPORT_TIMEOUT_MS),
+    });
+  }
+
+  if (isOneOf(command, DEVICES_COMMANDS)) {
+    const parsed = parseDevicesArgs(command, args);
+    const dataPath = settings.NIXIE_DATA_PATH;
+
+    if (dataPath === undefined) {
+      io.print(usage);
+
+      return 2;
+    }
+
+    const socketPath = readSocketPath(dataPath);
+
+    return runDevicesCommand({
+      parsed,
+      socketPath,
+      requests: buildDevicesRequests(socketPath, io.fetch),
+      print: io.print,
     });
   }
 
