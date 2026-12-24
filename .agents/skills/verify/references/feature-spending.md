@@ -11,6 +11,8 @@ day, a week or a month. The page is `/spending`.
 - a refused call: at its allowance a paid tool refuses, and a notice above the composer says so
   until a later call ends some other way. Can't be driven: the page lists 4 paid tools, and nixie
   has none of the features that use them yet.
+- a damaged record: when nixie can't read an allowance or a charge, a line at the top says what to
+  do. Can't be driven: the test build has no way to damage a stored record.
 - models: what each model cost today and this month, by provider. A cost that nixie can't tell shows
   as "at least" an amount, or as "cost not known".
 - a second currency: "Also show in". Can't be driven: nixie keeps no exchange rates yet, so the page
