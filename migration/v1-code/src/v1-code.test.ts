@@ -10,7 +10,7 @@ import type { ImportRecord } from '@heynixie/events/import';
 import { createStoreStorage, files } from '@heynixie/files';
 import { writeImportedBytes } from '@heynixie/files/import';
 import { allowAll, field, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
-import type { ScrubPayload } from '@heynixie/kernel';
+import type { ScrubPayload, SubjectRef } from '@heynixie/kernel';
 import {
   activateImport,
   buildTestCapabilities,
@@ -39,9 +39,16 @@ interface V1Result {
   readonly sequence: number;
   readonly thread: string;
   readonly files: readonly V1File[];
+  readonly call?: V1Call;
 
   // what became of the result's content in v1: forgotten by the owner, or lost with its key
   readonly fate?: 'forgotten' | 'discarded' | 'lost';
+}
+
+// The record of a call of v1's code.run, which its tool result names as its parent.
+interface V1Call {
+  readonly sequence: number;
+  readonly files: readonly ({ readonly path: string } & Readonly<Record<string, string>>)[];
 }
 
 interface V1Send {
@@ -58,6 +65,9 @@ interface V1Contents {
   readonly results: readonly V1Result[];
   readonly sends: readonly V1Send[];
 
+  // the v1 ID of each note that an earlier part of the import brought
+  readonly notes?: readonly string[];
+
   // rows the code tables hold beyond the files above, such as a damaged one
   readonly extraSQL?: readonly string[];
 }
@@ -66,6 +76,8 @@ interface V1Contents {
 // the general import writes it, then the code importer, then a kernel host with the code feature
 // on the same store, as nixie starts once the import activates.
 async function setupTest(contents: V1Contents) {
+  const calls = contents.results.flatMap((result) => result.call ?? []);
+
   const sql = [
     'create table tasks (task_id text primary key)',
     ...contents.tasks.map((taskID) => `insert into tasks values ('${taskID}')`),
@@ -87,7 +99,15 @@ async function setupTest(contents: V1Contents) {
   const v1 = createV1TestSource({
     records: [
       ...contents.results.map((result) =>
-        buildV1Record({ sequence: result.sequence, kind: 'tool_result', thread: result.thread }),
+        buildV1Record({
+          sequence: result.sequence,
+          kind: 'tool_result',
+          thread: result.thread,
+          parent: result.call?.sequence ?? null,
+        }),
+      ),
+      ...calls.map((call) =>
+        buildV1Record({ sequence: call.sequence, kind: 'tool_called', thread: 'conversation' }),
       ),
       ...contents.sends.map((send) =>
         buildV1Record({ sequence: send.sequence, kind: 'model.reply', thread: send.thread }),
@@ -169,7 +189,7 @@ async function setupTest(contents: V1Contents) {
   const actors = { ownerID: owner.id, assistantID: assistant.id, systemID: 'system/history' };
 
   const eventIDs = new Map(
-    [...contents.results, ...contents.sends].map((record) => [
+    [...calls, ...contents.results, ...contents.sends].map((record) => [
       record.sequence,
       crypto.randomUUID(),
     ]),
@@ -184,6 +204,21 @@ async function setupTest(contents: V1Contents) {
   };
 
   const history = [
+    ...calls.map((call): ImportRecord => ({
+      eventID: eventIDOf(call.sequence),
+      seq: call.sequence,
+      atMs: call.sequence * 1000,
+      actorID: actors.assistantID,
+      kind: 'history.tool_called',
+      subject: { type: 'history.thread', id: 'conversation' },
+      content: {
+        kind: 'present',
+        payload: {
+          fields: { input: { language: 'bash', program: 'cat *', files: [...call.files] } },
+          payload: { tool: 'code.run' },
+        },
+      },
+    })),
     ...contents.results.map((result): ImportRecord => ({
       eventID: eventIDOf(result.sequence),
       seq: result.sequence,
@@ -238,6 +273,24 @@ async function setupTest(contents: V1Contents) {
   ].toSorted((left, right) => (left.seq ?? 0) - (right.seq ?? 0));
 
   await store.withWriteTransaction((tx) => importEvents(tx, log, history));
+
+  const notes = (contents.notes ?? []).map((shortID) => ({ shortID, id: crypto.randomUUID() }));
+
+  await store.withWriteTransaction((tx) =>
+    importEvents(
+      tx,
+      log,
+      notes.map((note): ImportRecord => ({
+        eventID: crypto.randomUUID(),
+        atMs: 1000,
+        actorID: owner.id,
+        kind: 'garden.note-imported',
+        subject: { type: 'garden.note', id: note.id },
+        shortID: note.shortID,
+        content: { kind: 'present', payload: { text: 'peas' } },
+      })),
+    ),
+  );
 
   // The import probes the log once for each short ID it draws, so the probes count the draws. The
   // spy keeps the log itself, because the event import finds its internals by that object.
@@ -300,6 +353,15 @@ async function setupTest(contents: V1Contents) {
         const subject = await host.shortIDs.resolve(shortID);
 
         return subject === null ? null : field.id('files.file').parse(subject.id);
+      },
+      forget: (subject: SubjectRef) =>
+        host.capability(owner, ['kernel.forget']).act('kernel.forget', { subject }),
+      resolveSubject: async (shortID: string) => {
+        const subject = await host.shortIDs.resolve(shortID);
+
+        invariant(subject !== null, `the store holds ${shortID}`);
+
+        return subject;
       },
       owner: inThread(actors.ownerID, 'conversation'),
       readIsCodeFile: (fileID: string) =>
@@ -491,6 +553,61 @@ test('it lists the files v1 listed in the order of the result, marks the sent on
     areCodeFiles: [true, true],
   });
 });
+
+test.each([
+  { name: 'note', input: { path: 'plan.md', note: 'n3k8p2m6qa' } },
+  { name: 'file', input: { path: 'beds.csv', file: 'k3x9m2p7qa' } },
+])(
+  'it loses an imported stream once the user forgets the $name that the v1 program read',
+  async (row) => {
+    const ctx = await setupTest({
+      tasks: [],
+      notes: ['n3k8p2m6qa'],
+      results: [
+        {
+          sequence: 10,
+          thread: 'conversation',
+          files: [
+            { fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'pea,3', mediaType: 'text/csv' },
+          ],
+        },
+        {
+          sequence: 12,
+          thread: 'conversation',
+          call: { sequence: 11, files: [row.input] },
+          files: [
+            { fileID: 'm8q2w4z1xb', path: 'out/rows.csv', text: 'bean', mediaType: 'text/csv' },
+            {
+              fileID: 'p4r6t8w2ya',
+              path: '',
+              text: 'peas',
+              mediaType: 'text/plain',
+              stream: 'stdout',
+            },
+          ],
+        },
+      ],
+      sends: [],
+    });
+
+    await ctx.runImport();
+
+    const nixie = await ctx.startNixie();
+    const before = await nixie.resolveFile('p4r6t8w2ya');
+    const read = await nixie.resolveSubject(Object.values(row.input)[1] ?? '');
+
+    await nixie.forget(read);
+
+    const stream = await nixie.resolveFile('p4r6t8w2ya');
+    const written = await nixie.resolveFile('m8q2w4z1xb');
+
+    expect({ before, stream, written }).toStrictEqual({
+      before: expect.any(String),
+      stream: null,
+      written: expect.any(String),
+    });
+  },
+);
 
 test("it keeps a task's imported file to that task's thread", async () => {
   const ctx = await setupTest({
@@ -975,6 +1092,7 @@ test('#verify lists a copy with one byte that differs from the history attachmen
         atMs: 10_000,
         actorID: 'assistant-1',
         sourceEventID: ctx.eventIDOf(10),
+        inputs: [],
         files: [
           {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
@@ -1021,6 +1139,7 @@ test('#verify lists a copy open to another thread than the one v1 kept it in', a
         atMs: 10_000,
         actorID: 'assistant-1',
         sourceEventID: ctx.eventIDOf(10),
+        inputs: [],
         files: [
           {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
@@ -1070,6 +1189,7 @@ test('#verify lists a send mark that no v1 send made', async () => {
         atMs: 10_000,
         actorID: 'assistant-1',
         sourceEventID: ctx.eventIDOf(10),
+        inputs: [],
         files: [
           {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
@@ -1128,6 +1248,7 @@ test('#verify lists a v1 send that has no send mark', async () => {
         atMs: 10_000,
         actorID: 'assistant-1',
         sourceEventID: ctx.eventIDOf(10),
+        inputs: [],
         files: [
           {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
@@ -1203,6 +1324,7 @@ test.each([
           atMs: 10_000,
           actorID: 'assistant-1',
           sourceEventID: ctx.eventIDOf(10),
+          inputs: [],
           files: [
             {
               fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
@@ -1401,6 +1523,7 @@ test('#verify lists a send mark in another thread than the one v1 sent the file 
         atMs: 10_000,
         actorID: 'assistant-1',
         sourceEventID: ctx.eventIDOf(10),
+        inputs: [],
         files: [
           {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',

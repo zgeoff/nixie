@@ -1,10 +1,12 @@
 import type { CodeImportRun, CodeImportSend } from '@heynixie/code/import';
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import invariant from 'tiny-invariant';
 import { pickCodeScope } from './pick-code-scope.ts';
 import type {
   CodePlan,
   FileOutcome,
   StagedFile,
+  StagedInputs,
   StagedRecord,
   V1CodeFile,
   V1CodeSource,
@@ -15,6 +17,9 @@ export interface CodePlanInputs {
 
   // what the staged history holds for each v1 file, by its v1 ID
   readonly staged: ReadonlyMap<string, StagedFile>;
+
+  // what each program had read, by the sequence of its tool result
+  readonly stagedInputs: ReadonlyMap<number, StagedInputs>;
 
   // what the staged history holds of each v1 send's own record, by its sequence
   readonly sendRecords: ReadonlyMap<number, StagedRecord>;
@@ -110,6 +115,14 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
     }
 
     if (runFiles.length > 0) {
+      const read = inputs.stagedInputs.get(sequence) ?? { fileIDs: [], subjects: [] };
+
+      const readFiles = read.fileIDs.flatMap((v1FileID) => {
+        const file = copied.get(v1FileID);
+
+        return file === undefined ? [] : [{ type: FILE_SUBJECT_TYPE, id: file.fileID }];
+      });
+
       runs.push({
         runID,
         shortID: inputs.newRunShortID(),
@@ -117,6 +130,7 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
         atMs: record.recordedAtMs,
         actorID: inputs.assistantID,
         sourceEventID: inputs.eventIDOf(sequence),
+        inputs: [...readFiles, ...read.subjects],
         files: runFiles,
       });
     }

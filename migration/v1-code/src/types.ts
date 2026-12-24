@@ -1,4 +1,5 @@
 import type { CodeImportPlan } from '@heynixie/code/import';
+import type { SubjectRef } from '@heynixie/events';
 import type { TableAccount } from '@heynixie/v1-import/extension';
 import type { V1StreamName } from './find-stream-name.ts';
 
@@ -24,6 +25,9 @@ export interface V1CodeRecord {
   readonly sequence: number;
   readonly recordedAtMs: number;
   readonly thread: string | null;
+
+  // the record of the call, for a tool result
+  readonly parent: number | null;
 }
 
 export interface V1CodeSource {
@@ -50,6 +54,12 @@ export type StagedFile =
       readonly stream: V1StreamName | null;
     }
   | { readonly kind: GoneKind };
+
+// What a v1 program had read: the v1 ID of each file, and each note that the import brought.
+export interface StagedInputs {
+  readonly fileIDs: readonly string[];
+  readonly subjects: readonly SubjectRef[];
+}
 
 // Why the staged history holds a v1 record's content no more: the owner forgot it in v1, v1 dropped
 // its key as routine cleanup, or its key is gone with neither behind it.
