@@ -36,8 +36,8 @@ export interface SecretAuditRow {
   readonly actor_id: string;
 }
 
-// What the event seals: the value, and the label the user wrote for it, which is null once a
-// replace finds the version before it damaged.
+// What the event seals: the value, and the label the user wrote for it, which is null once the
+// secret is removed, or a replace finds the version before it damaged.
 export interface SecretPayload {
   readonly value: string;
   readonly label: string | null;

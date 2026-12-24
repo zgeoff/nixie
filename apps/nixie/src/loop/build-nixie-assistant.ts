@@ -12,6 +12,7 @@ import { createReminders } from '@heynixie/reminders';
 import type { createRules } from '@heynixie/rules';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { SandboxHost } from '@heynixie/sandboxes';
+import { createScripts } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
 import { threads } from '@heynixie/threads';
@@ -46,8 +47,8 @@ export interface NixieReach {
   readonly forKind: (kind: string) => readonly string[];
   readonly isKindNamed: (kind: string) => boolean;
 
-  // The tasks column with a code runner set: every tool a task may be given, so an imported task
-  // keeps its choice whether or not a runner is set.
+  // The tasks column with a code runner and scripts: every tool a task may be given, so an imported
+  // task keeps its choice whether or not they are set.
   readonly listGrantable: () => readonly string[];
 
   // Every feature installed, some of which bring tools of their own.
@@ -118,9 +119,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         features: collectFeatureNames(reach.forKind(CONVERSATION_FEATURE)),
       });
 
-      const whole = wakeAfterMs === null ? system : `${system}\n\n${IDLE_WAKE_SENTENCE}`;
+      const text = wakeAfterMs === null ? system.text : `${system.text}\n\n${IDLE_WAKE_SENTENCE}`;
 
-      return Promise.resolve(whole);
+      return Promise.resolve({ text, sources: system.sources });
     },
     ownerName,
     readZone,
@@ -158,6 +159,18 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     threadID: CONVERSATION_THREAD_ID,
     clock: parts.clock,
     onFailure: needs.onCodeFailure,
+  });
+
+  const scripting = createScripts({
+    process: parts.scripts?.process ?? null,
+    words,
+    readZone,
+    clock: parts.clock,
+
+    // A script's thread has no transcript, so it would read no results there.
+    listHiddenOperations: () => [...listContextOperations(), 'agent.read-results'],
+    triggers: threading.readTriggers,
+    log: needs.log,
   });
 
   const listTools = () => {
@@ -233,6 +246,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
     buildSurface: makeSurfaceBuilder({
       skilling,
+      scripting,
       ownerName,
       readTriggers: threading.readTriggers,
       readTaskName: tasked.readTaskName,
@@ -264,6 +278,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       telling.feature,
       reminding.feature,
       coding,
+      scripting.feature,
       tasked.feature,
     ] as const,
   };

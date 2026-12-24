@@ -100,7 +100,7 @@ process.exitCode = await runNixieCommand({
     return buildSwitchedRuntime(buildSplitRuntime({ processes, code, images }), sandboxHostOffPath);
   },
   readText: (path) => readFile(path, 'utf8'),
-  readGuestScript: () => readFile(join(import.meta.dir, 'model-guest.js')),
+  readGuestScript: (program) => readFile(join(import.meta.dir, `${program}.js`)),
 });
 
 process.exit();

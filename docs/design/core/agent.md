@@ -85,6 +85,22 @@ type FailedRequest = {
   retryAtMs?: number;
   isFree?: true; // the provider refused it before it began to answer, or never got it
 };
+
+// Both fields are required, so a feature can't leave out what its words quote.
+interface QuotingText {
+  text: string;
+  sources: readonly SubjectRef[]; // the persona, a prompt override, the task. [] when it quotes nothing
+}
+
+interface ModelThreadsOptions<S extends Scope> {
+  // …existing fields
+  renderSystem: (tx: ReadTx<S>, threadID: string) => Promise<QuotingText>;
+  renderCompaction?: (
+    tx: ReadTx<S>,
+    threadID: string,
+    summary: { words: number },
+  ) => Promise<QuotingText>;
+}
 ```
 
 ```text
@@ -93,7 +109,7 @@ clear part of each event, each field optional but zone
   agent.context          zone, as in agent.news, agent.task-state, agent.heads-up and agent.renewed.
                          afterRequestID, on what the sources gave after a change
   agent.news             restoredCopyID, the newest copy that the model was told of
-  agent.opened           zone, provider, carried (the names of the tools carried in)
+  agent.opened           zone, provider, carried (the names of the tools carried in), sources (what the prompt quotes)
   agent.request-started  choice, the whole ModelChoice. The turn keeps the newest one
   agent.tool-use-ended   actionID, hasChanged, loads (the names of the tools it loaded)
   agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
@@ -205,7 +221,7 @@ interface ModelWords {
 
 interface WordsReader {
   threadID: string | null; // whose files it may name
-  times: 'shown' | 'exact'; // a model reads shown times, and a script exact ones
+  times?: 'shown' | 'exact'; // a model reads shown times, the default, and a script exact ones
   zone?: string;
   wired?: WiredRead;
 }
@@ -313,6 +329,9 @@ sent with.
   and the model's `reaches`, and closes it when the request ends. A runner declares no model site.
   The network opens in the name of `ChosenModel.owner`, so the action that connected the provider
   can cover the place.
+- `agent.opened` copies each source of its prompt. A forget of one erases the opening, so the next
+  request opens another transcript. The forget also removes each
+  [copy of a request](../../architecture/request-copies.md) that opened with those words.
 - A turn keeps the choice it began with, and passes it as `inTurn`. A turn that waits for a model or
   a good key doesn't, so a new choice lets it go on.
 - A request that ends as `auth` ends no turn and counts as no try, in a task too. The hook that

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { P, isMatching } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../act/build-operation-query.ts';
-import { NoAnswerError } from '../act/no-answer-error.ts';
 import { PressWait } from '../act/press-wait.tsx';
 import { runForValue } from '../act/run-for-value.ts';
 import { usePress } from '../act/use-press.ts';
@@ -25,6 +24,7 @@ import type { OfferedRule } from './find-rule-offer.ts';
 import { findRuleOffer } from './find-rule-offer.ts';
 import { formatAnswer } from './format-answer.ts';
 import { formatQuestionReason } from './format-question-reason.ts';
+import { formatRuleFailure } from './format-rule-failure.ts';
 import { pickAnsweredField } from './pick-answered-field.ts';
 import { pickFieldDraft } from './pick-field-draft.ts';
 import type { CardOutcome, PageAnswer } from './pick-question-cards.ts';
@@ -221,13 +221,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
         try {
           await runForValue(rulePress, { kind: 'write', body: given.rule });
         } catch (error) {
-          // the card has no button left to press again
-          const sentence =
-            error instanceof NoAnswerError
-              ? 'Approved. nixie did not answer about the rule, so check Rules for it.'
-              : `Approved, but nixie did not save the rule. ${describeCallError(error)}`;
-
-          setRuleError(sentence);
+          setRuleError(formatRuleFailure(error));
         }
       }
 

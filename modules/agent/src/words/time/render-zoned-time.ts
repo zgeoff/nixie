@@ -3,10 +3,14 @@ import { UnwordableError } from '../unwordable-error.ts';
 // The last moment, either side of 1970, that a date can hold.
 const MAX_DATE_MS = 8.64e15;
 
-// A moment as the model reads it: ISO 8601 in the zone, with its UTC offset, then the weekday, such
-// as 2027-01-01T09:00:00+11:00 (Friday). Milliseconds show when there are any, so the model can copy
-// the time back as an input and name the same millisecond.
-export function renderZonedTime(atMs: number, zone: string): string {
+// A moment in ISO 8601 in the zone, with its UTC offset. A shown one, as a model reads it, adds the
+// weekday, such as 2027-01-01T09:00:00+11:00 (Friday). Milliseconds show when there are any, so the
+// time can be copied back as an input and name the same millisecond.
+export function renderZonedTime(
+  atMs: number,
+  zone: string,
+  style: 'shown' | 'exact' = 'shown',
+): string {
   if (!(Math.abs(atMs) <= MAX_DATE_MS)) {
     throw new UnwordableError('a time falls outside every date there is');
   }
@@ -33,8 +37,9 @@ export function renderZonedTime(atMs: number, zone: string): string {
   const milliseconds = ((atMs % 1000) + 1000) % 1000;
   const fraction = milliseconds === 0 ? '' : `.${String(milliseconds).padStart(3, '0')}`;
 
-  return (
+  const exact =
     `${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}:${part('second')}` +
-    `${fraction}${offset} (${part('weekday')})`
-  );
+    `${fraction}${offset}`;
+
+  return style === 'exact' ? exact : `${exact} (${part('weekday')})`;
 }

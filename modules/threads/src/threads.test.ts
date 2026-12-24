@@ -2216,7 +2216,7 @@ test('it ends what the stop caught half way: the session that was starting is en
 
   expect({ calls: ctx.session.calls, job }).toStrictEqual({
     calls: ['spawn build a shed', 'end session-1'],
-    job: { kind: 'crew', state: 'ended' },
+    job: { kind: 'crew', state: 'ended', startedBy: 'home' },
   });
 });
 
@@ -2263,8 +2263,8 @@ test('it ends a session that finishes starting after the step that the stop gave
 
   expect({ calls: ctx.session.calls, tidied, job }).toStrictEqual({
     calls: ['spawn build a shed', 'end session-1'],
-    tidied: { kind: 'crew', state: 'open' },
-    job: { kind: 'crew', state: 'ended' },
+    tidied: { kind: 'crew', state: 'open', startedBy: 'home' },
+    job: { kind: 'crew', state: 'ended', startedBy: 'home' },
   });
 });
 
@@ -2282,7 +2282,7 @@ test('it runs one step after a stop, which may act, and only for what had begun'
 
   expect({ calls: ctx.session.calls, job }).toStrictEqual({
     calls: ['spawn build a shed', 'end session-1'],
-    job: { kind: 'crew', state: 'ended' },
+    job: { kind: 'crew', state: 'ended', startedBy: 'home' },
   });
 });
 

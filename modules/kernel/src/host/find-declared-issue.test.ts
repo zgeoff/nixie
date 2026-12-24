@@ -29,6 +29,16 @@ function setupTest() {
       }),
       'a pin on a missing argument': kit.operation({ ...parts, pins: loose }),
       'the first words of a number': kit.operation({ ...parts, pins: { turns: 'first-words' } }),
+      'secret fields it has': kit.operation({
+        ...parts,
+        output: z.object({ token: z.string() }).nullable(),
+        secret: { input: ['tool'], output: ['token'] },
+      }),
+      'a secret field that its schema renames': kit.operation({
+        ...parts,
+        input: z.object({ key: z.string() }).transform((input) => ({ code: input.key })),
+        secret: { input: ['code'] },
+      }),
     },
   };
 }
@@ -43,6 +53,11 @@ test.each([
   {
     name: 'the first words of a number',
     issue: 'shed.run pins turns by its first words, which only a text argument has',
+  },
+  { name: 'secret fields it has', issue: null },
+  {
+    name: 'a secret field that its schema renames',
+    issue: "shed.run marks code as secret, which its input doesn't have",
   },
 ] as const)('it says what is wrong with $name', (row) => {
   const ctx = setupTest();

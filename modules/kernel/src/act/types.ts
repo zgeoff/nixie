@@ -2,7 +2,7 @@ import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, SubjectRef, WriteTransaction } from '../core-tier/types.ts';
 import type { StoreHold } from '../holds/types.ts';
 import type { HoldChange } from '../holds/write-hold.ts';
-import type { FeatureTxScope, ForgetRequest, KernelContext, KernelParts } from '../kernel-parts.ts';
+import type { FeatureTxScope, KernelContext, KernelParts } from '../kernel-parts.ts';
 import type { OpenQuestions, QuestionsAbout } from '../questions/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
 import type { WiredRegistry } from '../transactions/create-wired-registry.ts';
@@ -40,7 +40,7 @@ interface OwnActionsOptions {
 }
 
 // One action as its record holds it. The input is the one it ran with, as the log keeps it: each
-// secret field is its digest, and a forgotten input reads as erased.
+// secret field is a mark, and a forgotten input reads as erased.
 export interface OwnAction {
   readonly id: ActionID;
   readonly shortID: string;
@@ -104,6 +104,15 @@ export interface ActRequest extends ActionAsker {
   // Hears the action's ID in the write that starts it, before any of its work runs. A write that is
   // tried again tells of another ID, and the last one counts.
   readonly onStarted: ((actionID: ActionID) => void) | null;
+}
+
+export interface ForgetRequest {
+  readonly subject: SubjectRef;
+  readonly actorID: string;
+  readonly atMs: number;
+
+  // The action whose apply forgets, which the forget leaves to finish; null outside an action.
+  readonly actionID: ActionID | null;
 }
 
 export interface ActionsEnv {

@@ -83,7 +83,7 @@ export function writeNewAction(
 
     const actionID = action.actionID ?? toTagged<ActionID>(ktx.newID());
 
-    const started = await writeStarted(deps, ktx, actionID, action);
+    const started = await writeStarted(ktx, actionID, action);
 
     return writeAfterStart(deps, ktx, { actionID, startedSeq: started.seq, marks }, action);
   });
@@ -122,13 +122,12 @@ export async function readEarlier(
 }
 
 export async function writeStarted(
-  deps: ActDeps,
   ktx: KernelWriteTx,
   actionID: ActionID,
   action: Omit<NewAction, 'before'>,
 ): Promise<EventEnvelope> {
   const once = action.request.once;
-  const input = buildStoredInput(deps, action.installed, action.plain);
+  const input = buildStoredInput(action.installed, action.plain);
   const readQuoted = action.installed.readQuoted;
   const quoted = readQuoted === undefined ? [] : await readQuoted(ktx, action.value);
 

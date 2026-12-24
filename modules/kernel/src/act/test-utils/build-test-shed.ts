@@ -27,8 +27,8 @@ const NOTE = z.object({ text: z.string(), isPrivate: z.boolean() });
 const EVENT = z.object({ eventID: z.string() });
 
 // A shed of test operations: count reads a number the test sets, dig and inspect reach outside in
-// prepare, unlock gives a secret, stop stops a job, label takes a field a test can rename, and a
-// note, pinned or posted, may be private.
+// prepare, unlock gives a secret, relock takes one, stop stops a job, label takes a field a test can
+// rename, and a note, pinned or posted, may be private.
 export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'name') {
   const kit = defineFeature<object>()({
     name: 'shed',
@@ -90,6 +90,16 @@ export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'na
     impact: () => CHANGES,
     describe: () => ({ sentence: 'Give the code.', fields: [] }),
     apply: () => Promise.resolve(done({ code: '4821' })),
+  });
+
+  const relock = kit.operation({
+    description: 'Changes the code of a door.',
+    input: z.object({ door: z.string(), code: z.string() }),
+    output: z.string(),
+    secret: { input: ['code'] },
+    impact: () => CHANGES,
+    describe: () => ({ sentence: 'Change the code.', fields: [] }),
+    apply: (_tx, input) => Promise.resolve(done(input.door)),
   });
 
   const stop = kit.operation({
@@ -170,6 +180,7 @@ export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'na
       'shed.inspect': inspect,
       'shed.dig': dig,
       'shed.unlock': unlock,
+      'shed.relock': relock,
       'shed.stop': stop,
       'shed.label': labelShed,
       'shed.note': note,

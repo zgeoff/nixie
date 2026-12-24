@@ -71,9 +71,13 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
   event that copies it. It also counts each subject that an action read with `readOwnActions` drew
   on. A refused or failed result counts only what the action read. A forget of the subject also
   erases the results drawn from it. It leaves a result drawn only from the feature's own tables.
-- Expect a forget to cut off each action still running when the forget commits, if the action read
-  an erased subject or its cause holds one. The action ends failed, the cause records no stop, and
-  its next action runs. A forget never cuts off the action whose apply runs it.
+- Expect a forget to cut off each action still running when the forget commits, if it erases the
+  action itself, or the action read an erased subject or its cause holds one. The action ends
+  failed, the cause records no stop, and its next action runs. A forget never cuts off the action
+  whose apply runs it.
+- Forget an action with `tx.forget({ type: 'kernel.action', id })` only for the feature's own work:
+  its cause names one of the feature's subjects, or shares one, such as the thread, with the action
+  whose apply forgets. Any other action throws.
 - Test whether an action can go ahead in the operation's one `check`, which reads the input and the
   store before the rules: return `invalid(field, message)`, or a refusal, which asks nobody. When
   something an action names in `uses` changes, call `tx.withdrawQuestions` for it, which

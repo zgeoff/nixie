@@ -1,0 +1,88 @@
+import { expect, test } from 'bun:test';
+import type { NixieClient } from '@heynixie/contract';
+import { createTempDir } from '@zgeoff/testing/fs';
+import invariant from 'tiny-invariant';
+import { createFaultNixie } from '../src/test-utils/recover/create-fault-nixie.ts';
+import { readAnsweredTurn } from '../src/test-utils/recover/read-answered-turn.ts';
+import { startTurnModel } from '../src/test-utils/recover/start-turn-model.ts';
+import { waitForKill } from '../src/test-utils/recover/wait-for-kill.ts';
+
+async function setupTest() {
+  const folder = createTempDir('recover-script').path;
+
+  const model = await startTurnModel(
+    folder,
+    {
+      name: 'execute',
+      input: {
+        code: `let count = 0;
+          for (let round = 0; round < 5; round += 1) {
+            const read = await Promise.all(Array.from({ length: 40 }, () => nixie.time.now({})));
+            count += read.length;
+          }
+          return 'read ' + count + ' times';`,
+      },
+    },
+    'It is noon.',
+  );
+
+  const nixie = await createFaultNixie(folder, model.env);
+
+  return {
+    model,
+    nixie,
+    post: (you: NixieClient) => you.act('conversation.post', { text: 'What time is it?' }),
+
+    // How many reads nixie did, and how each script ended.
+    readWork: async (you: NixieClient) => {
+      const counts = { reads: 0, scripts: 0 };
+      let afterSeq = 0;
+      let hasMore = true;
+
+      while (hasMore) {
+        const page = await you.act('kernel.activity', { afterSeq, limit: 200 });
+
+        invariant(page.kind === 'done', `the activity read ended ${page.kind}`);
+
+        const operations = page.value.records.map((record) => record.operation);
+
+        counts.reads += operations.filter((operation) => operation === 'time.now').length;
+        counts.scripts += operations.filter((operation) => operation === 'scripts.run').length;
+        afterSeq = page.value.nextAfterSeq ?? afterSeq;
+        hasMore = page.value.hasMore;
+      }
+
+      return counts;
+    },
+  };
+}
+
+test('it finishes a script of 200 reads that is killed part way, and reads nothing twice', async () => {
+  // the kill comes once nixie has kept the first answers
+  const faultPoint = 'after-commit:scripts.heard';
+
+  const ctx = await setupTest();
+
+  await using first = await ctx.nixie.start(faultPoint);
+
+  const token = await ctx.nixie.enrol(first);
+
+  // the kill can cut the post too, and its own failure names the fault point
+  const posting = Promise.allSettled([ctx.post(ctx.nixie.connect(first, token))]);
+
+  await waitForKill(first, faultPoint);
+  await posting;
+
+  await using second = await ctx.nixie.start(null);
+
+  const you = ctx.nixie.connect(second, token);
+
+  const turn = await readAnsweredTurn(you);
+  const work = await ctx.readWork(you);
+
+  expect({ turn, work, told: JSON.stringify(ctx.model.requests.at(-1)) }).toStrictEqual({
+    turn: { texts: ['What time is it?', 'It is noon.'], toolUses: ['done'] },
+    work: { reads: 200, scripts: 1 },
+    told: expect.stringContaining('read 200 times'),
+  });
+});

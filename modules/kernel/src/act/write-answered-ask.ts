@@ -167,7 +167,7 @@ async function readPolicyFacts(
     installed,
     asker: view,
     value: parsed.value,
-    inputDigest: buildInputDigest(installed.name, parsed.plain, deps.env.fingerprint),
+    inputDigest: buildInputDigest(installed, parsed.plain, deps.env.fingerprint),
     impact: read.impact,
     answers: read.answers,
     atMs: ktx.nowMs,

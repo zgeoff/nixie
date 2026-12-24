@@ -137,6 +137,7 @@ export function buildPortScope(
     reads: facts?.reads ?? null,
     writes: facts?.writes ?? null,
     recorded: facts?.recorded ?? null,
+    actionID: facts?.actionID ?? null,
     recordsUse,
   });
 }

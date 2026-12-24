@@ -5,11 +5,10 @@ tool, `execute`, and writes JavaScript against nixie's actions. **Running code**
 `code.run`, which runs a program in a sealed sandbox to calculate, convert or draw. A script can
 call `nixie.code.run`, and a program in the sandbox can never call nixie.
 
-A distribution offers the regular tools, scripts or both, as
-[decision 0070](../../decisions/0070-a-distribution-chooses-the-model-tools.md) says. No feature
-needs a line of its own for either. [The design for scripts](../core/scripts.md) is a core design,
-and owns everything about them. This page shows how a distribution offers them, and sketches what
-`code.run` still lacks.
+A distribution offers the regular tools, scripts or both
+([decision 0070](../../decisions/0070-a-distribution-chooses-the-model-tools.md)). No feature needs
+a line of its own for either. [Scripts](../../architecture/scripts.md) are part of the core. Below
+is how a distribution offers them, with a sketch of what `code.run` still lacks.
 
 ## Behaviours
 
@@ -50,18 +49,20 @@ return note.title;
 ```ts
 // the distribution
 const scripts = createScripts({
-  process: createScriptProcess(),
+  process: createScriptProcess({ image, guestScript, clock }),
   words,
   readZone: threading.readZone,
   clock,
-  hiddenOperations: contextOperations,
+  listHiddenOperations: () => contextOperations,
+  triggers: threading.readTriggers,
+  log,
 });
 
 agent.create({
   …
   buildSurface: (host) =>
-    scripts.addTo(createToolSurface(host, toolOptions), { gate: skills.gate }),
-  // { gate: skills.gate, isAlone: true } offers execute and no regular tool
+    scripts.addTo(createToolSurface(host, toolOptions), { host, gate: skills.gate }),
+  // { host, gate: skills.gate, isAlone: true } offers execute and no regular tool
 });
 ```
 
@@ -123,7 +124,7 @@ A script asks `code.run` for a chart of a note. The sandbox is open when somethi
 
 ## The core designs it uses
 
-- [Scripts](../core/scripts.md): `execute`, the replay, the approvals and what the model hears.
+- [Scripts](../../architecture/scripts.md): the replay, the waits and what the model hears.
 - The `tool-surface` design: what `scripts.addTo` adds to.
 - [Kernel actions](../core/kernel-actions.md): `holds`, and an action cut off in `prepare`.
 - [Files](../core/files.md) and [pictures](../core/agent-pictures.md): staged files, and pictures in

@@ -234,7 +234,7 @@ After a restore:
 | ------------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------- |
 | `Step`, `StepEnd`, `Sender`, `hear`, `endsBatch`                          | threads                                                      | the agent, calls, tasks                                                       |
 | `runsWhileHeld` on a runner                                               | threads                                                      | the conversation takes `'user'`, and a call takes `true`                      |
-| `followsStarter`                                                          | threads                                                      | [scripts](./scripts.md)                                                       |
+| `followsStarter`                                                          | threads                                                      | [scripts](../../architecture/scripts.md)                                      |
 | `OverLimit`                                                               | threads                                                      | the agent passes it on, and the assistant's tools word it                     |
 | `step.network`                                                            | the kernel, in [background network](./background-network.md) | runners                                                                       |
 | `readLastForgetSeq`                                                       | [events and forgetting](./events-and-forgetting.md)          | `forgotten`                                                                   |
@@ -267,7 +267,7 @@ After a restore:
 ## Out of scope
 
 - What a turn is, and what it takes from its messages: [the agent](./agent.md).
-- What a script is told at its limit: [scripts](./scripts.md).
+- What a script is told at its limit: [scripts](../../architecture/scripts.md).
 
 ## Build order
 

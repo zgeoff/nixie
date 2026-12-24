@@ -74,3 +74,16 @@ test('#abortRunning leaves a run that ended', () => {
 
   expect(run.signal.aborted).toBe(false);
 });
+
+test('#abortRunning aborts the run of the action it names, and no other', () => {
+  const grants = createCauseGrants();
+  const named = grants.startRun([]);
+  const other = grants.startRun([]);
+
+  named.claimedID = toTagged<ActionID>('action-1');
+  other.claimedID = toTagged<ActionID>('action-2');
+
+  grants.abortRunning([{ type: 'kernel.action', id: 'action-1' }], null);
+
+  expect([named.signal.aborted, other.signal.aborted]).toStrictEqual([true, false]);
+});

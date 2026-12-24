@@ -1,15 +1,20 @@
+import { MIN_WAIT_MS } from './constants.ts';
 import type { Refused, WaitDraft } from './types.ts';
 
-// The shortest window, and the shortest time to the end, that a wait takes.
-const MIN_WAIT_MS = 60_000;
+export interface TimingFacts {
+  readonly nowMs: number;
 
-// Why a wait's window or end is refused at nowMs, or null. A wait with no window takes none, so it
+  // When the one thing it waits for comes, or null when that isn't known ahead.
+  readonly comesAtMs: number | null;
+}
+
+// Why a wait's window or end is refused now, or null. A wait with no window takes none, so it
 // fits any end.
 export function findTimingRefusal(
   wait: Pick<WaitDraft, 'windowMs' | 'untilMs'>,
-  nowMs: number,
+  facts: TimingFacts,
 ): Refused | null {
-  const leftMs = wait.untilMs === undefined ? null : wait.untilMs - nowMs;
+  const leftMs = wait.untilMs === undefined ? null : wait.untilMs - facts.nowMs;
 
   if (leftMs !== null && leftMs < MIN_WAIT_MS) {
     return {
@@ -17,6 +22,15 @@ export function findTimingRefusal(
       path: 'untilMs',
       reason:
         'That end is less than a minute away. Set an end at least a minute from now, or leave it out.',
+    };
+  }
+
+  if (wait.untilMs !== undefined && facts.comesAtMs !== null && facts.comesAtMs >= wait.untilMs) {
+    return {
+      kind: 'refused',
+      path: 'untilMs',
+      reason:
+        'The wait ends before what it waits for comes. Set an end after that time, or leave it out.',
     };
   }
 

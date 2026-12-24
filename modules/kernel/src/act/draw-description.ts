@@ -3,7 +3,7 @@ import type { InstalledOperation } from '../kernel-parts.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type { Description, Question } from '../types.ts';
-import { buildInputDigest } from './build-input-digest.ts';
+import { buildJSONDigest } from './build-json-digest.ts';
 import { parsePlainData } from './parse-plain-data.ts';
 import type { ActDeps, CardContacts } from './types.ts';
 
@@ -80,7 +80,7 @@ export async function drawDescription(
       return { description: { kind: 'failed' }, expiresAtMs, reads };
     }
 
-    const version = buildInputDigest(
+    const version = buildJSONDigest(
       `${installed.name}#describe`,
       plain.input,
       deps.env.fingerprint,

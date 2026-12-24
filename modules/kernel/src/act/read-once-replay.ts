@@ -20,9 +20,9 @@ export type OnceReplay =
 
 const SECRET_RESULT_REASON = 'this ran, and nixie keeps no copy of its secret result';
 
-// Reads the action under the key as it stands now. Other input under the key is diverged; a caller
-// that only looks passes a null digest, so no input is compared. A forget that erased the result
-// reads as failed.
+// Reads the action under the key as it stands now. Other input under the key is diverged, but another
+// secret reads as the same. A caller that only looks passes a null digest, so no input is compared. A
+// forget that erased the result reads as failed.
 export async function readOnceReplay(
   deps: ActDeps,
   ktx: KernelReadTx | KernelWriteTx,
@@ -54,17 +54,13 @@ export async function readOnceReplay(
   }
 
   const result = await readActionResult(deps, ktx, actionID);
-
-  const secretFields = deps.context.operations.get(key.operation)?.operation.secret?.output ?? [];
-
   const settled = await deps.context.log.readEnvelope(ktx.tx, row.settled_event_id);
 
-  // An operation that has gone can't say which of its fields are secret, so the event says it too.
-  const isDigested =
-    settled !== null && parseActionClear(ACTION_SETTLED, settled.clear).isDigested === true;
+  const omitsSecret =
+    settled !== null && parseActionClear(ACTION_SETTLED, settled.clear).omitsSecret === true;
 
-  // The log keeps only digests of a secret output, which would read as the real value.
-  return result.kind === 'done' && (isDigested || secretFields.length > 0)
+  // The log keeps only a mark of a secret output, which would read as the real value.
+  return result.kind === 'done' && omitsSecret
     ? {
         kind: 'result',
         result: {

@@ -56,6 +56,7 @@ import type { KnownTriggers } from '../triggers/collect-triggers.ts';
 import { buildListWaits } from '../triggers/operations/build-list-waits.ts';
 import { buildStopWait } from '../triggers/operations/build-stop-wait.ts';
 import { buildWait } from '../triggers/operations/build-wait.ts';
+import { pickTooLateAtMs } from '../triggers/pick-too-late-at-ms.ts';
 import { readMayStop } from '../triggers/read-may-stop.ts';
 import { readWaitCount } from '../triggers/read-wait-count.ts';
 import { readWaitRefusal } from '../triggers/read-wait-refusal.ts';
@@ -209,6 +210,7 @@ export function createThreadsService(
 
       return readWaitRefusal(tx, triggerDeps, draft);
     }),
+    pickTooLateAtMs: (when) => pickTooLateAtMs(triggerDeps.getKnown(), when),
     stopWait: kit.port((tx, feature, key) =>
       writeOwnedWaitsStopped(tx, triggerDeps, { owner: 'waiter', feature, key }),
     ),
@@ -228,7 +230,9 @@ export function createThreadsService(
     readThread: kit.readPort(async (tx, threadID) => {
       const thread = await readThreadRow(tx, threadID);
 
-      return thread === null ? null : { kind: thread.kind, state: thread.state };
+      return thread === null
+        ? null
+        : { kind: thread.kind, state: thread.state, startedBy: thread.started_by };
     }),
     readDelivered: kit.readPort(readDelivered),
     readThreadsThatMay: kit.readPort((tx, operations) =>

@@ -66,7 +66,7 @@ export function writeRulingOutcome(
     .exhaustive();
 }
 
-// The log keeps only a digest of a secret input field, so an answer could not run the action with
+// The log keeps nothing of a secret input field, so an answer could not run the action with
 // the value it was asked with.
 function hasSecretInput(installed: InstalledOperation): boolean {
   return (installed.operation.secret?.input?.length ?? 0) > 0;

@@ -1,27 +1,20 @@
 import { isRecord } from '@zgeoff/std';
 
-// A copy of a top-level object with each named field swapped for its digest, so the log keeps only
-// the digest. A value that is not an object, or lacks the field, is kept as it is.
-export function buildStoredFields(
-  value: unknown,
-  fields: readonly string[],
-  digest: (text: string) => string,
-): unknown {
+// Long and with no space, so most input schemas still take the record that holds it. A read of an
+// action draws its card again from that record, and hides an input that its schema refuses.
+const NOT_KEPT = 'nixie-keeps-no-copy-of-this-secret-and-no-digest-of-it-only-this-mark';
+
+// A copy of a top-level object with a mark in place of each named field, so the log keeps nothing of a
+// secret. A digest of a short one, such as a card's code, could be matched by trying each. A value
+// that is not an object, or lacks the field, is kept as it is.
+export function buildStoredFields(value: unknown, fields: readonly string[]): unknown {
   if (fields.length === 0 || !isRecord(value)) {
     return value;
   }
 
-  const stored: Record<string, unknown> = { ...value };
+  const marks = fields
+    .filter((field) => value[field] !== undefined)
+    .map((field) => [field, NOT_KEPT] as const);
 
-  for (const field of fields) {
-    const held = stored[field];
-
-    if (held !== undefined) {
-      const text = typeof held === 'string' ? held : JSON.stringify(held);
-
-      stored[field] = digest(text);
-    }
-  }
-
-  return stored;
+  return { ...value, ...Object.fromEntries(marks) };
 }

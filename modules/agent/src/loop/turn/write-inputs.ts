@@ -68,7 +68,7 @@ export async function writeInputs(
       references: [
         { role: 'copies', target: message.source },
         { role: 'quotes', target: message.source },
-        ...(message.namedFiles ?? []).map((target) => ({ role: 'copies', target })),
+        ...(message.named ?? []).map((target) => ({ role: 'copies', target })),
       ],
     });
   }

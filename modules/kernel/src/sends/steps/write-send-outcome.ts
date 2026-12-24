@@ -212,7 +212,10 @@ async function runRecord(
   const touched: TouchedSubjects = { reads: [], writes: [] };
 
   const recorded = await send.record(
-    deps.parts().actions.featureWriteTx(ktx, installed.feature, touched),
+    deps.parts().actions.featureWriteTx(ktx, installed.feature, {
+      ...touched,
+      actionID: toTagged<ActionID>(row.action_id),
+    }),
     intent.value,
     recording.kept,
   );

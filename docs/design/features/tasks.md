@@ -241,8 +241,8 @@ A task compares prices each Monday at 09:00, with a limit of 50 cents.
 - [Times](../../architecture/times.md): how late a repeat may come, and why one went by.
 - [The agent](../core/agent.md) and [model providers](../core/model-providers.md): the model of a
   thread, its price and its waits.
-- [Scripts](../core/scripts.md): the instruction gate, which covers regular tools on a task's thread
-  too.
+- [Scripts](../../architecture/scripts.md): the instruction gate, which covers regular tools on a
+  task's thread too.
 - [Rules](../core/rules.md): `alwaysAsk`, and the rules a task proposes.
 - [The web client](../core/web-client.md): the module, `describeFile` and `describeForget`.
 

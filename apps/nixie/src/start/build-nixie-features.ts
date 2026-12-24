@@ -189,15 +189,18 @@ export function buildNixieFeatures(actors: Actors, parts: NixieParts, reach: Nix
   };
 }
 
-// The one service runs the sandboxes of the model and of its code, so both name one runtime.
-function pickSandboxRuntime(parts: Pick<NixieParts, 'model' | 'code'>): NixieRuntime | null {
-  const forModel = parts.model?.sandboxes?.runtime ?? null;
-  const forCode = parts.code?.runtime ?? null;
-
-  invariant(
-    forModel === null || forCode === null || forModel === forCode,
-    'the model and its code run on one sandbox runtime',
+// The one service runs the sandboxes of the model, of its code and of its scripts, so all name one
+// runtime.
+function pickSandboxRuntime(
+  parts: Pick<NixieParts, 'model' | 'code' | 'scripts'>,
+): NixieRuntime | null {
+  const named = [parts.model?.sandboxes, parts.code, parts.scripts].flatMap((user) =>
+    user === undefined ? [] : [user.runtime],
   );
 
-  return forModel ?? forCode;
+  const runtimes = new Set(named);
+
+  invariant(runtimes.size <= 1, 'the model, its code and its scripts run on one sandbox runtime');
+
+  return named[0] ?? null;
 }

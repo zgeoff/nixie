@@ -1,4 +1,4 @@
-import type { ModelThreads } from '@heynixie/agent';
+import type { ModelThreads, QuotingText } from '@heynixie/agent';
 import type { SubjectRef, WiredPort, WiredRead, WiredReadPort } from '@heynixie/kernel';
 import type { Threads, Waits } from '@heynixie/threads';
 import type { FindPrice, QuestionFamily, TaskTool } from '../types.ts';
@@ -65,7 +65,7 @@ export interface CreateTasksOptions {
   readonly listTools: () => readonly TaskTool[];
 
   // Renders a task's system prompt as each step begins.
-  readonly renderSystem: (wired: WiredRead, task: WorkFrame) => Promise<string>;
+  readonly renderSystem: (wired: WiredRead, task: WorkFrame) => Promise<QuotingText>;
 
   // The operations a task's context sources run, such as the one that reads memory. A task keeps them
   // whatever it was given. It is asked as a run opens, so the distribution may list them later.

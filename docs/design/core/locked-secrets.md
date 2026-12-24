@@ -231,7 +231,9 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
   typed into a page can be locked, and never one that a sign-in renews.
 - All refs under one lock belong to one feature. Removing one removes its value alone, and the
   lock's key goes with the last.
-- Locking forgets the value that nixie could open, and takes it off the scrub's list.
+- Locking forgets the value that nixie could open, and takes it off the scrub's list. The action
+  that first gave nixie the value keeps nothing of it, not even a digest, because its feature marks
+  that field as [secret input](kernel-actions.md#keys).
 - An operation opens one lock at most. When its refs have two, it is refused.
 - A tap's key opens one lock, for one action, in one fill, within 2 minutes. `apply` may use it
   first. A fill opens only the secrets that the action's line in `opens` names, and refuses any
@@ -338,10 +340,6 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
   lock. You reset those passwords at their sites.
 - **A feature's mistake can type the wrong one of its own unlocked cards at the shop you approved.**
   You see it on the card's statement.
-- **The action that first gave nixie a value keeps a keyed digest of its input,** also after you
-  lock that value. Code inside nixie that holds the root key could match a short one, such as a
-  card's code, by trying each. A value that is hard to guess is harder to match. Nobody can work it
-  out from the store alone.
 - **An opened value stays in nixie's memory until its tab leaves the page or closes,** also after
   the attempt ends. The page holds the same value for as long.
 

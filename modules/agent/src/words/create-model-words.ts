@@ -52,6 +52,7 @@ export function createModelWords(options: ModelWordsOptions): ModelWords {
       resolveOutput(schema, value, {
         shortIDs: bindTo(reader.wired),
         readZone: () => readZoneAt(reader),
+        times: reader.times ?? 'shown',
         readFile: (fileID) =>
           reader.threadID === null || options.files === null
             ? Promise.resolve(null)
