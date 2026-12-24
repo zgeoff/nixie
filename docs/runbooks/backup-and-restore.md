@@ -201,7 +201,7 @@ resume nixie. [Fetch it from storage](#fetch-a-backup-from-storage) into a folde
 1. Stop nixie, and move aside the store at `NIXIE_DATA_PATH`, with every file beside it whose name
    starts with the store's. nixie refuses a later backup while the restored store is in place.
 2. [Restore](#restore) the backup that you fetched. Anything you forgot after the newest backup in
-   storage comes back.
+   storage comes back, so forget it again once nixie runs.
 3. Delete the files that you moved aside once nixie runs on the backup you wanted. They hold the
    keys beside the data.
 
