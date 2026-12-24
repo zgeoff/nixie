@@ -316,12 +316,12 @@ test.each([
   {
     name: 'a tool call',
     operation: 'garden.water',
-    text: 'What nixie wrote to make this call stays in its own record of the conversation.',
+    text: 'What nixie wrote to make this call stays in its own record.',
   },
   {
     name: 'a code run',
     operation: 'code.run',
-    text: "The program stays in nixie's own record of the conversation, and the caption of each file it sent stays too.",
+    text: "The program stays in nixie's own record, and the caption of each file it sent stays too.",
   },
 ])('it says what stays of $name before you forget it, ahead of what may repeat it', async (row) => {
   const ctx = setupTest();

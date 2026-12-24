@@ -126,11 +126,11 @@ No rule or grant names the working line, because nobody calls it.
   conversation opens a tool with the same part, so it gets the forget as well. An approval card
   shows the input alone, and offers no forget.
 - The confirmation is the web client's own, and asks each module what goes along. For a call that
-  the assistant made, it also says "What nixie wrote to make this call stays in its own record of
-  the conversation." For a code run it says "The program stays in nixie's own record of the
-  conversation, and the caption of each file it sent stays too." in its place. The line comes before
-  the general one about other text that repeats the words. The confirmation looks up the action
-  itself, so a tool in the conversation shows the same line.
+  the assistant made, it also says "What nixie wrote to make this call stays in its own record." For
+  a code run it says "The program stays in nixie's own record, and the caption of each file it sent
+  stays too." in its place. The line comes before the general one about other text that repeats the
+  words. The confirmation looks up the action itself, so a tool in the conversation shows the same
+  line.
 - Forgetting a code run from its row takes the whole code run, with each file it wrote, as it does
   on the [Files page](./files.md). The files module reads the code run from the action's result, and
   its `describeForget` gives `code.forget` as the action to run. No module owns the actions, so the
