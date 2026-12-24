@@ -7,8 +7,7 @@
 
 A rule can come from you, from a card, or from nixie. After you approve the same thing three times,
 nixie suggests a rule for it. A mandate is a set of rules that the assistant proposes for one piece
-of work, and that ends by itself. Suggestions aren't built. Mandates are, except for their early end
-and their news.
+of work, and that ends by itself. Suggestions and mandates are built.
 
 ## Shape
 
@@ -89,10 +88,12 @@ await context.act('rules.suggest', { suggestionID, body, approvals }, { once: su
         value: words, // the body, in words
         edit: { kind: 'schema', path: ['body'], schema: ruleBodyJSONSchema },
       },
+      { label: 'With any', value: 'pages' }, // the arguments that differ, when some do
       { label: 'Covers', value: '3 approvals: 2, 9 and 11 December' }, // of the body as suggested
     ],
   }),
-  // check: the condition check, on the edited body. apply: writes the rule
+  // check: the suggestion is still open, and the condition check, on the edited body
+  // apply: writes the rule, and ends the suggestion as approved
 }
 ```
 
@@ -106,13 +107,13 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 ### Events
 
-| Event                                           | Clear                                          | Sealed                                                                                        |
-| ----------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `rules.answer-kept`, on `rules.answer`          | choice, when                                   | operation, effects, actor, cause types, places, contacts, used things, price, plain arguments |
-| `rules.suggestion-made`, on `rules.suggestion`  | when                                           | the body, and the kept answers it counts                                                      |
-| `rules.suggestion-ended`, on `rules.suggestion` | approved, rejected, expired or withdrawn, when | nothing                                                                                       |
-| `rules.mandate-opened`, on `rules.mandate`      | the proposal's action, each rule, the end      | nothing. The title is in the proposal and on its rules                                        |
-| `rules.mandate-ended`, on `rules.mandate`       | when you ended it early                        | nothing                                                                                       |
+| Event                                           | Clear                                          | Sealed                                                                                                         |
+| ----------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `rules.answer-kept`, on `rules.answer`          | choice, when                                   | operation, effects, actor, cause types, what it changes, places, contacts, used things, price, plain arguments |
+| `rules.suggestion-made`, on `rules.suggestion`  | when                                           | the body, its actor, the arguments that differ, and the kept answers it counts                                 |
+| `rules.suggestion-ended`, on `rules.suggestion` | approved, rejected, expired or withdrawn, when | nothing                                                                                                        |
+| `rules.mandate-opened`, on `rules.mandate`      | the proposal's action, each rule, the end      | nothing. The title is in the proposal and on its rules                                                         |
+| `rules.mandate-ended`, on `rules.mandate`       | whether you ended it early or it ran out       | nothing                                                                                                        |
 
 ## Constraints
 
@@ -135,16 +136,17 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 - A kept answer copies its action, so forgetting the action erases it, and it no longer counts.
 - `rules.drop-old-answers`, a worker with `runsWhileHeld`, drops the words of each kept answer that
   is older than the window.
+- Only an answer that you give is kept, and never your answer to a suggestion.
 - A throw in `recordAnswer` never undoes your answer.
 
 ### Suggesting
 
-- Two answers are alike when their operation, effects, actor, cause types, destinations, contacts
-  and used things are the same, in any order.
+- Two answers are alike when their operation, effects, actor, cause types, destinations, contacts,
+  used things and the first words of a command are the same, in any order. So a rejected `rm` stops
+  no suggestion for `git status`, and neither does another command in between.
 - The suggested rule names all of those, with a check on each plain argument as `pins` says, and the
   highest price among the approvals as `atMost`. An argument whose value differs between them gets
-  no check, and the card names it as "any". An argument pinned by `first-words` differs only when
-  its first words do. The rule covers every approval it counts.
+  no check, and the card names it as "any". The rule covers every approval it counts.
 - `rules.suggest-round` runs once a day and at the commit of each kept answer. It doesn't run while
   nixie is held.
 - The round writes `rules.suggestion-made` first and then acts `rules.suggest`. When an approval it
@@ -154,38 +156,40 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 - `recordAnswer` writes the end of a suggestion that you answer. The round writes that of one that
   expired, with the time it expired. Both a rejection and an expiry keep alike answers quiet for
   `quietDays` from then. A suggestion that was withdrawn starts no quiet time.
-- At most one suggestion is open for alike answers. No suggestion is made when a rule in force
-  already covers them.
+- At most one suggestion is open for alike answers. No suggestion is made when the rules in force
+  already decide each of them, whether they allow, ask or deny.
+- An approval counts toward one rule. After you approve a suggestion and retire its rule, only later
+  approvals count toward the next one.
 - The row of `rules.suggest` in the table of capabilities is empty. Only the worker acts it.
 
 ### Mandates
 
 - Each rule carries the mandate's end, so it stops then even when nothing runs. Its state is read
-  from that end, with no event.
+  from that end. `rules.mandate-ends`, a worker with `runsWhileHeld`, writes `rules.mandate-ended`
+  and the news in one commit, so a mandate that ran out is told once.
 - A mandate is active while one of its rules is still at the version it wrote. `rules.list-standing`
-  lists those rules under it, the others as standing rules, and gives the `man_` ID. Today it calls
-  the whole mandate ended as soon as one rule differs.
-- The built `rules.mandate-rule-written` stays, and holds the version of each rule that the mandate
-  wrote.
+  lists those rules under it, the others as standing rules, and gives the `man_` ID, or `null` for
+  one that you haven't approved.
+- `rules.mandate-rule-written` holds the version of each rule that the mandate wrote.
 - A rule you edit leaves the mandate, and keeps the end you gave it.
 - Ending a mandate retires each rule that it still holds, and names the ones you changed. It leaves
-  out a rule that you had already retired. Retiring its last rule ends it too.
+  out a rule that you had already retired. Retiring or editing its last rule ends it too.
 - Ending a mandate narrows, so it takes no tap. Its row in the standard distribution names you.
-- When `readZone` throws, a mandate that names no end is refused.
+- When `readZone` throws, a mandate that names no end is refused, and one that names its end shows
+  its times in UTC.
 - News goes out through the threads service's messages with `wake: false`, one type, `mandate-news`,
   keyed by the mandate and its start or end. So each is said once.
 
 ### What arrives in the middle
 
-| Arrives                | Keeping an answer, and suggesting                                                                        | A mandate                                                                                                       |
-| ---------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| a forget               | The kept answers go with their actions. A suggestion built on one is withdrawn                           | The title goes with the proposal. The rules stay in force, listed with no name, and still end                   |
-| a pause                | An answer is kept, and old words still go. No suggestion is made until nixie resumes                     | It ends on time. The news waits for the next turn                                                               |
-| a crash or restart     | The answer and what is kept are one commit. The next round acts a suggestion that was made and not asked | News of an end that came while nixie was down goes out at the start, once                                       |
-| a silent service       | It calls none                                                                                            | It calls none                                                                                                   |
-| the same request twice | One question has one answer. A repeat of the round finds its open suggestion                             | A second end answers `ended`                                                                                    |
-| an older store         | Nothing was kept, so counting starts now                                                                 | One from before has no ID, and lists with `mandate: null`. It runs out within 24 hours, or you retire its rules |
-| a rule changed         | A suggestion that a rule now covers is withdrawn at the next round                                       | A rule you edit leaves the mandate                                                                              |
+| Arrives                | Keeping an answer, and suggesting                                                                        | A mandate                                                                                     |
+| ---------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| a forget               | The kept answers go with their actions. A suggestion built on one is withdrawn                           | The title goes with the proposal. The rules stay in force, listed with no name, and still end |
+| a pause                | An answer is kept, and old words still go. No suggestion is made until nixie resumes                     | It ends on time. The news waits for the next turn                                             |
+| a crash or restart     | The answer and what is kept are one commit. The next round acts a suggestion that was made and not asked | News of an end that came while nixie was down goes out at the start, once                     |
+| a silent service       | It calls none                                                                                            | It calls none                                                                                 |
+| the same request twice | One question has one answer. A repeat of the round finds its open suggestion                             | A second end answers `ended`                                                                  |
+| a rule changed         | A suggestion that a rule now covers is withdrawn at the next round                                       | A rule you edit leaves the mandate                                                            |
 
 ## Contracts shared with other pieces
 
