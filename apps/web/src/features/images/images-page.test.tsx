@@ -431,6 +431,29 @@ test('it opens the settings by itself while no provider is connected', async () 
   expect(invitation.closest('details')).toHaveAttribute('open');
 });
 
+test('it leaves the settings open after the first key, for a second one', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read-settings', {
+    ...ctx.settings,
+    providers: ctx.settings.providers.map((provider) => ({ ...provider, isConnected: false })),
+  });
+
+  const rendered = ctx.show('/images');
+
+  const form = await rendered.findByRole('form', { name: 'Orchard' });
+
+  ctx.updateValue('images.read-settings', ctx.settings);
+
+  await user.type(within(form).getByLabelText('API key'), 'pear-pear-pear-pear');
+  await user.click(within(form).getByRole('button', { name: 'Save' }));
+
+  const connected = await rendered.findByText('Orchard: connected');
+
+  expect(connected.closest('details')).toHaveAttribute('open');
+});
+
 test('it keeps the settings closed once a provider is connected, until you open them', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();

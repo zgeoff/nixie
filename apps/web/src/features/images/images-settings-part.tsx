@@ -8,28 +8,34 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ProfileForm } from './profile-form.tsx';
 import { ProviderForm } from './provider-form.tsx';
+import type { ImagesSettings } from './types.ts';
 
-const summary = css({ cursor: 'pointer', fontSize: 'lg', fontWeight: 'semibold' });
-const body = css({ display: 'flex', flexDirection: 'column', gap: '4', paddingBlock: '3' });
-
-// Who draws, with what, and at what price. It is open while no provider is connected, until you
-// open or close it yourself.
+// Who draws, with what, and at what price.
 export function ImagesSettingsPart(): ReactNode {
   const nixie = useNixieClient();
   const read = useQuery(buildOperationQuery(nixie, 'images.read-settings', {}));
-  const [toggled, setToggled] = useState<boolean | null>(null);
-  const settings = read.data;
 
   if (read.isError) {
     return <p role="alert">The drawing settings did not load. {describeCallError(read.error)}</p>;
   }
 
-  if (settings === undefined) {
-    return null;
-  }
+  return read.data === undefined ? null : <SettingsDetails settings={read.data} />;
+}
 
+const summary = css({ cursor: 'pointer', fontSize: 'lg', fontWeight: 'semibold' });
+const body = css({ display: 'flex', flexDirection: 'column', gap: '4', paddingBlock: '3' });
+
+interface SettingsDetailsProps {
+  readonly settings: ImagesSettings;
+}
+
+function SettingsDetails(props: SettingsDetailsProps): ReactNode {
+  const settings = props.settings;
   const hasProvider = settings.providers.some((provider) => provider.isConnected);
-  const isOpen = toggled ?? !hasProvider;
+
+  // It opens by itself while no provider is connected. The first key you save leaves it open, because
+  // you may have a second one to paste.
+  const [isOpen, setIsOpen] = useState(!hasProvider);
 
   return (
     <details open={isOpen}>
@@ -39,7 +45,7 @@ export function ImagesSettingsPart(): ReactNode {
           // The browser would open it by itself, and this page then couldn't tell your press from its own.
           event.preventDefault();
 
-          setToggled(!isOpen);
+          setIsOpen(!isOpen);
         }}
       >
         Drawing settings
