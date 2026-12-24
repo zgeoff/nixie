@@ -174,8 +174,9 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
 - The thread is always the one that asks, found from the action's cause with `findAskingThread`. A
   thread keeps, or moves the edges of, a stretch of its own alone. You may move the edges of any
   moment, within the thread it is from.
-- A reflection stores the provider and the model of the asking thread, and the date. It may be
-  rewritten when both match.
+- A reflection stores the provider and the model of the asking thread as it is saved, and the date.
+  It may be rewritten when both match. When you change the thread's model while a reflection waits
+  for your approval, nixie credits the new model.
 - `moments.list-holding` counts retired moments too, because they still open.
 - `moments.link` checks the item with `tx.readSubjectState`, so a retired memory can be linked and a
   forgotten one can't.
@@ -185,7 +186,10 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
   its state, its version and its number of reflections. Your page asks for 50 and shows the matches
   of a search newest first, as v1 does.
 - Changes name the moment in `uses` and call `tx.withdrawQuestions`, as the notebook's do. Each card
-  shows the title and the words that change.
+  shows the title and the words that change. A link and its removal withdraw them too.
+- `note`, `reflect` and `edit` name the moment as their source. A forget of the moment then erases
+  the words from the records of those actions. What a model typed into the call stays in its
+  transcript, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md).
 
 ### What a read returns
 
@@ -202,6 +206,7 @@ interface MomentPage {
   last: { subject: SubjectRef | null; atMs: number | null };
   recordCount: number; // the messages and tool uses in the stretch, for the forget's preview
   note: { text: string; atMs: number } | null; // on the first page
+  // text is marked as text from outside, since a task may have written it
   reflections: { reflectionID: string; model: string; text: string; atMs: number }[];
   itemIDs: SubjectRef[]; // the linked memories
   entries: (Said | PassedOn | ToolUse)[];
@@ -215,15 +220,15 @@ interface ToolUse {
   name: string;
   outcome: ToolUseOutcome | null;
   atMs: number;
-  input: string | null;
-  result: string | null; // marked as text from outside
+  input: string | null; // both marked as text from outside
+  result: string | null;
   isCut: boolean;
 }
 ```
 
 - A page holds 20,000 bytes of JSON, about 6,000 tokens. It gives the note first, then the
   reflections, then the entries in the order they happened. Only an entry too long for a page of its
-  own is cut.
+  own is cut, and never for you, so your page and the export hold every word.
 - `conversation` returns the messages alone, and `all` adds the tool uses. The assistant gets
   `conversation` unless it asks.
 - A message of plain words shows its own text. Any other goes through `wordForUser`, whoever asks,
@@ -267,8 +272,8 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
 - `recordCount` is counted when a moment is kept and when an edge moves.
 - Moving an edge copies the tool uses that the stretch gained and has no copy of. A copy that falls
   outside stays stored and is not shown.
-- A tool use that hasn't ended is copied with its input alone. One that is private, forgotten or
-  expired is copied with neither.
+- A tool use that is private, forgotten or expired is copied with no words. So is one that hasn't
+  ended: nixie learns only at its end which action it was and whether it is private.
 
 ### On the page
 
@@ -310,8 +315,9 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
 Both messages set `isForThread: true`, so your own chat never shows them.
 
 - When a task keeps a moment, the conversation gets a message with `wake: false`: "Another of your
-  tasks (Garden plan) kept a moment: "How the garden gets watered". Moment mom_7q3n. Moments kept
-  this week: 3." It copies the moment, so it goes when the moment does.
+  tasks (Garden plan) kept a moment: How the garden gets watered. Moment mom_7q3n. Moments kept this
+  week: 3." The title is marked as a model's words. It copies the moment, so it goes when the moment
+  does.
 - When you forget a moment, the conversation gets "Alex forgot moment mom_7q3n" with `wake: false`,
   in the shape of the conversation's own message about a forgotten message:
   `{ momentID, ownerName }`, shown as `events`. `moments.forget` delivers it in the same
@@ -321,14 +327,14 @@ Both messages set `isForThread: true`, so your own chat never shows them.
 
 ### When something is forgotten
 
-| You forget                          | The moment                                                              |
-| ----------------------------------- | ----------------------------------------------------------------------- |
-| A message in it                     | Shows a gap there. The note and the reflections stay                    |
-| A tool use in it                    | Keeps the tool's name and outcome, and loses the words                  |
-| The task whose thread it is from    | Shows gaps for that thread's messages, and stays until you forget it    |
-| Something that a kept tool use read | Can still hold the kept words. Forget that tool use, or the moment      |
-| A linked memory                     | Loses the link                                                          |
-| The moment                          | Goes with its versions, copies and links. The conversation is untouched |
+| You forget                                   | The moment                                                              |
+| -------------------------------------------- | ----------------------------------------------------------------------- |
+| A message in it                              | Shows a gap there. The note and the reflections stay                    |
+| A tool use in it                             | Keeps the tool's name and outcome, and loses the words                  |
+| The task whose thread it is from             | Shows gaps for that thread's messages, and stays until you forget it    |
+| Something that a kept tool use read or wrote | Can still hold the kept words. Forget that tool use, or the moment      |
+| A linked memory                              | Loses the link                                                          |
+| The moment                                   | Goes with its versions, copies and links. The conversation is untouched |
 
 ## How it's built
 
