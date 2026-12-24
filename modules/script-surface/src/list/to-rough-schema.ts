@@ -31,7 +31,7 @@ export function toRoughSchema(schema: unknown, levels = OBJECT_LEVELS): unknown 
   }
 
   return levels === 0
-    ? { type: 'object' }
+    ? { type: schema['type'] ?? 'object' }
     : {
         ...schema,
         properties: Object.fromEntries(

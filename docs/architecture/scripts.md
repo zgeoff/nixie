@@ -71,8 +71,8 @@ sentence is cut at the same length, because a connected server's description can
 A transcript keeps the list it opened with. A change to the list opens no new transcript, because
 the model would lose what it read. When functions come or go, such as when a server connects, the
 turn's news names them, and the next transcript opens with the new list. Help and each new script go
-by the functions that are there now. A function whose input changed in an upgrade keeps its old
-sketch until the next transcript.
+by the functions that are there now. A function whose input or result changed in an upgrade keeps
+its old sketch until the next transcript.
 
 A connected server writes the names of its fields as well as its descriptions. The list and help put
 both in quotes on the line of their area or function, with each quote and line break escaped, so no

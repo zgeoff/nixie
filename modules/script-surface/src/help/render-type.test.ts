@@ -31,6 +31,10 @@ test.each([
     { anyOf: [{ const: 'dawn', description: 'As the sun rises' }, { type: 'null' }] },
     '"dawn" /* As the sun rises */ | null',
   ],
+  [
+    { type: ['object', 'null'], properties: { bed: { type: 'string' } } },
+    '{ bed?: string } | null',
+  ],
   [true, 'unknown'],
 ])('it writes the schema %j as a short type', (schema, type) => {
   expect(renderType(schema)).toBe(type);

@@ -196,6 +196,7 @@ test.each([
           description: `${forged} for {{ owner.name }}`,
           isFromOutside: true,
           input: { type: 'object', properties: { [forged]: { enum: [forged] } } },
+          output: { type: 'object', properties: { [forged]: { const: forged } } },
         },
       ],
       [],

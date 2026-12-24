@@ -39,6 +39,19 @@ test.each([
     '{ beds: ({ name?: string })[] }',
   ],
   [
+    'that a record further down may be missing',
+    {
+      type: 'object',
+      properties: {
+        bed: {
+          type: 'object',
+          properties: { soil: { type: ['object', 'null'], properties: { depth: {} } } },
+        },
+      },
+    },
+    '{ bed?: { soil?: object | null } }',
+  ],
+  [
     'two alike results once',
     { anyOf: [{ enum: ['ripe'] }, { enum: ['green'] }, { type: 'null' }] },
     'string | null',

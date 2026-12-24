@@ -28,7 +28,10 @@ export function renderType(schema: unknown, hasNotes = true): string {
   }
 
   if (isRecord(schema['properties'])) {
-    return renderFields(schema['properties'], schema['required'], hasNotes);
+    const fields = renderFields(schema['properties'], schema['required'], hasNotes);
+    const types: unknown = schema['type'];
+
+    return Array.isArray(types) && types.includes('null') ? `${fields} | null` : fields;
   }
 
   const type = schema['type'];
