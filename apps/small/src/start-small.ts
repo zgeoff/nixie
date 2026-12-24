@@ -5,6 +5,7 @@ import {
   createBackupSource,
   createDiskCheck,
   createStoreCheck,
+  createUpgradeCopy,
   openInstalledStore,
 } from '@heynixie/store-sqlite';
 import type { KeptFolder, StoreFiles } from '@heynixie/store-sqlite';
@@ -99,11 +100,16 @@ export async function startOnStore<
     return opened;
   }
 
+  const upgrade = createUpgradeCopy(opened.store, { ...parts, dataPath: files.dataPath });
+
   const installation = await openInstallation(opened.store, {
     keyRing: opened.keyRing,
     clock: parts.clock,
     ids: parts.ids,
     roles,
+    rootKeyTexts: opened.rootKeyTexts,
+    beforeUpgrade: upgrade.before,
+    endUpgrade: upgrade.end,
   }).catch(async (error: unknown) => {
     await opened.store.close();
 
@@ -118,6 +124,7 @@ export async function startOnStore<
 
   const built = build(installation.actors, {
     ...options,
+    mountedSecrets: new Set(opened.rootKeyTexts),
     backups:
       backupDir === null
         ? null

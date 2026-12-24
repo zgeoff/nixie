@@ -281,7 +281,12 @@ function setupTest() {
         );
       }
 
-      const installation = await openInstallation(withStore, opening);
+      const installation = await openInstallation(withStore, {
+        ...opening,
+        rootKeyTexts: [],
+        beforeUpgrade: null,
+        endUpgrade: null,
+      });
 
       invariant(installation.kind === 'opened', 'the test installation opens');
 

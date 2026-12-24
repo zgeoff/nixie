@@ -43,6 +43,7 @@ import { collectWorks } from './collect-works.ts';
 import { createHost } from './create-host.ts';
 import type { CreatedHost, NamedService } from './create-host.ts';
 import { findCapabilitiesIssue } from './find-capabilities-issue.ts';
+import { findRootKeyIssue } from './find-root-key-issue.ts';
 import { findWakeTypeIssue } from './find-wake-type-issue.ts';
 import { findWorkIssue } from './find-work-issue.ts';
 import { openKernel } from './open-kernel.ts';
@@ -67,6 +68,7 @@ type Refusal = Extract<StartResult<never>, { kind: 'refused' }>;
 
 // Takes the opened installation's store over, and ends an upgrade only once the host is whole. A
 // refusal closes the store and changes nothing past the step that refused, and stop closes it too.
+// Refuses a plan that doesn't scrub the root key.
 export async function startHost<
   const Features extends readonly Feature[],
   const Services extends readonly Service[] = readonly [],
@@ -75,11 +77,28 @@ export async function startHost<
   plan: HostPlan<Features, Services>,
   options: StartOptions = {},
 ): Promise<StartResult<OperationsOf<Features, Services>>> {
+  const held = installation[installationKey];
+  let rootKeyIssue: string | null;
+
+  try {
+    rootKeyIssue = findRootKeyIssue(held.rootKeyTexts, plan);
+  } catch (error) {
+    await held.store.close().catch(() => {});
+
+    throw error;
+  }
+
+  if (rootKeyIssue !== null) {
+    await held.store.close();
+
+    return { kind: 'refused', reason: 'installation', detail: rootKeyIssue };
+  }
+
   const started = await startKernelHost(toKernelPlan(installation, plan), {
     ...options,
     step: 'start',
     workers: 'running',
-    upgrade: installation[installationKey],
+    upgrade: held,
   });
 
   return started.result;

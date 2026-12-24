@@ -1881,7 +1881,7 @@ test('it refuses a model whose impd token file is missing, naming the settings t
   });
 });
 
-test('it reads the sandbox host token and the root key into the secrets that the vault scrubs', async () => {
+test('it reads the sandbox host token into the secrets that the vault scrubs', async () => {
   const ctx = setupTest();
 
   const imp = await startHostImpd();
@@ -1905,7 +1905,7 @@ test('it reads the sandbox host token and the root key into the secrets that the
     },
   );
 
-  expect(read).toIncludeAllMembers([readFileSync(ctx.rootKeyPath).toString('hex'), imp.token]);
+  expect(read).toContain(imp.token);
 });
 
 test('it refuses a start with a token that impd refuses', async () => {

@@ -4,7 +4,7 @@ import { startHost } from '../host/start-host.ts';
 import type { StartOptions } from '../host/start-host.ts';
 import { createInstallation } from '../installation/create-installation.ts';
 import { openInstallation } from '../installation/open-installation.ts';
-import type { Opening } from '../installation/open-installation.ts';
+import type { InstallationParts, StoreGuards } from '../installation/open-installation.ts';
 import type { Feature, HostPlan, OperationsOf, Service, StartResult } from '../types.ts';
 import { buildTestCapabilities } from './build-test-capabilities.ts';
 
@@ -13,7 +13,8 @@ export interface InstalledHostOptions<
   Services extends readonly Service[],
 >
   extends
-    Opening,
+    InstallationParts,
+    Partial<StoreGuards>,
     StartOptions,
     Partial<Omit<HostPlan<Features, Services>, 'features' | 'services'>> {
   readonly features: Features;
@@ -24,8 +25,8 @@ export interface InstalledHostOptions<
 }
 
 // Opens the installation and starts a host on it as a distribution does, with the worker loops
-// running. Left out, the policy allows all, nothing is scrubbed and every late notice is taken. A
-// refusal closes the store.
+// running. Left out, the policy allows all, nothing is scrubbed, no upgrade is copied and every late
+// notice is taken. A refusal closes the store.
 export async function startInstalledHost<
   const Features extends readonly Feature[],
   const Services extends readonly Service[] = readonly [],
@@ -46,7 +47,12 @@ export async function startInstalledHost<
     }
   }
 
-  const installation = await openInstallation(store, options);
+  const installation = await openInstallation(store, {
+    rootKeyTexts: [],
+    beforeUpgrade: null,
+    endUpgrade: null,
+    ...options,
+  });
 
   if (installation.kind === 'refused') {
     await store.close();

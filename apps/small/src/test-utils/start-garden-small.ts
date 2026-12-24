@@ -85,7 +85,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
         });
 
         const vault = secrets.create({
-          alsoKnown: new Set(),
+          alsoKnown: options.mountedSecrets,
           browsers: {
             isSessionOpen: signedIn.isSessionOpen,
             sessionType: SESSION_SUBJECT_TYPE,

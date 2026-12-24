@@ -22,7 +22,7 @@ export function openNewStore(
     return Promise.resolve(refusal);
   }
 
-  return openKeyedStore(files.dataPath, key.keyRing, options);
+  return openKeyedStore(files.dataPath, key, options);
 }
 
 function createDataFile(dataPath: string): Extract<OpenedKeyedStore, { kind: 'refused' }> | null {

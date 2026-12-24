@@ -38,7 +38,7 @@ export async function startWiredHost(
 
   // This start serves nothing and reads no settings, so it has no web folder and no files folder.
   const places = { dataPath: config.dataPath, webDir: null, filesDir: null };
-  const opening = buildCopiedOpening(opened.store, opened.keyRing, places, deps);
+  const opening = buildCopiedOpening(opened, places, deps);
 
   return openWiredHost(opened.store, { ...wiring, opening }, config, deps);
 }

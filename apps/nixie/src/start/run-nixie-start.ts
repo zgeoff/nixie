@@ -239,7 +239,7 @@ async function openHost(
   };
 
   // Closes the store itself when it refuses or throws.
-  const hosted = await openCopiedHost(opened.store, opened.keyRing, settings, {
+  const hosted = await openCopiedHost(opened, settings, {
     ...deps,
     networkSettings: settings.network,
     readerTokenDigests: readers.digests,

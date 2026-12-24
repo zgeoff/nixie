@@ -1,13 +1,13 @@
-import type { KeyRing } from '@heynixie/events';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import type { SqliteStoreOptions } from '../open-sqlite-store.ts';
+import type { OpenedKeyRing } from './open-root-key-ring.ts';
 import type { OpenedKeyedStore } from './types.ts';
 
 // Opens the store beside the key ring that reads it, and gives each way it can't open as one refusal
 // to print.
 export async function openKeyedStore(
   dataPath: string,
-  keyRing: KeyRing,
+  key: Extract<OpenedKeyRing, { kind: 'opened' }>,
   options: Pick<SqliteStoreOptions, 'log'>,
 ): Promise<OpenedKeyedStore> {
   const opened = await openSqliteStore(dataPath, { log: options.log });
@@ -20,5 +20,10 @@ export async function openKeyedStore(
     };
   }
 
-  return { kind: 'opened', store: opened.store, keyRing };
+  return {
+    kind: 'opened',
+    store: opened.store,
+    keyRing: key.keyRing,
+    rootKeyTexts: key.rootKeyTexts,
+  };
 }

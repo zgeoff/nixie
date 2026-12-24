@@ -160,8 +160,7 @@ async function setupTest() {
       };
 
       const started = await openCopiedHost(
-        store,
-        opened.keyRing,
+        { ...opened, store },
         { ...config, webDir: null, filesDir: null },
         deps,
       );

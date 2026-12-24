@@ -160,7 +160,7 @@ function setupTest() {
           return store.runMigrations(owners, nowMs);
         },
       },
-      opening,
+      { ...opening, rootKeyTexts: [], beforeUpgrade: null, endUpgrade: null },
     );
 
     invariant(installation.kind === 'opened', 'the test installation opens');

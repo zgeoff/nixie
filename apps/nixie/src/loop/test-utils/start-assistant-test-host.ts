@@ -183,5 +183,15 @@ async function startInMemory(options: NixiePlanOptions, deps: NixieHostDeps): Pr
   const installed = await readInstalledStore();
   const store = await createTestStore([], { bytes: installed.data });
 
-  return openNixieHost(store, { keyRing: openLocalKeyRing(installed.rootKey) }, options, deps);
+  return openNixieHost(
+    store,
+    {
+      keyRing: openLocalKeyRing(installed.rootKey),
+      rootKeyTexts: [],
+      beforeUpgrade: null,
+      endUpgrade: null,
+    },
+    options,
+    deps,
+  );
 }
