@@ -34,7 +34,13 @@ import type { Worker } from './host/workers/types.ts';
 import type { ForgetResult } from './kernel-ops/forget/types.ts';
 import type { Send } from './sends/types.ts';
 import type { ServiceUse } from './service/types.ts';
-import type { NoIntent, WiredRead, WiredTx } from './transactions/types.ts';
+import type {
+  NoIntent,
+  WiredPort,
+  WiredRead,
+  WiredReadPort,
+  WiredTx,
+} from './transactions/types.ts';
 
 export type { Log, LogFields } from '@heynixie/logger';
 export type * from './authoring/types.ts';
@@ -417,6 +423,9 @@ interface OperationFields<
   // can tell what that work already sent, so a caller never starts it again unasked.
   readonly startsWork?: true;
 
+  // Another operation of the feature whose grant covers this one too, such as the start of what this one stops.
+  readonly grantedWith?: `${S['name']}.${string}`;
+
   // The subjects a result derives from, which a forget of any of them follows. Each must be one the
   // action read or wrote; by default it is all of them.
   readonly sources?: (output: Output, reads: readonly SubjectRef[]) => readonly SubjectRef[];
@@ -589,13 +598,3 @@ export interface KitBinding<S extends Scope> {
   readonly enterRead: (wired: WiredRead) => ReadTx<S>;
   readonly enterPolicy: (wired: WiredRead) => PolicyTx<S>;
 }
-
-export type WiredPort<Args extends readonly unknown[], R> = (
-  tx: WiredTx,
-  ...args: Args
-) => Promise<R>;
-
-export type WiredReadPort<Args extends readonly unknown[], R> = (
-  tx: WiredRead,
-  ...args: Args
-) => Promise<R>;

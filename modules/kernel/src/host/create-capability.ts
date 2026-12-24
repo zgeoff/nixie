@@ -12,6 +12,7 @@ import type { ActOptions, Actor, Listing, UntypedCapability } from '../types.ts'
 import { buildListing, isEntryResultKept } from './build-listing.ts';
 import { buildToolName } from './build-tool-name.ts';
 import { buildUnknownCauseIssue } from './build-unknown-cause-issue.ts';
+import { collectReach } from './collect-reach.ts';
 import { collectToolNameIssues } from './collect-tool-name-issues.ts';
 import { readIsOffered } from './read-is-offered.ts';
 
@@ -39,11 +40,11 @@ export interface CapabilityGrant {
 // What one actor may do: the operations in its reach, for the causes it acts in. A name outside
 // the reach is unreachable even when a caller gets past the type check, and narrowing never widens.
 // An entry that stands for what a feature brings reaches the operations it brings at each call.
-export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): UntypedCapability {
-  const reach = new Set(grant.reach);
-
+export function createCapability(deps: CapabilityDeps, asked: CapabilityGrant): UntypedCapability {
   const operations = deps.context.operations;
+  const grant = { ...asked, reach: collectReach(operations, asked.reach) };
 
+  const reach = new Set(grant.reach);
   const bringers = new Set(grant.reach.flatMap((name) => operations.findBringer(name) ?? []));
 
   const installed = grant.reach

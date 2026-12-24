@@ -129,8 +129,19 @@ async function setupTest() {
     apply: () => done(null),
   });
 
+  const weed = gardenKit.operation({
+    description: 'Weeds a bed that was planted.',
+    grantedWith: 'garden.plant',
+    input: z.object({}),
+    output: z.null(),
+    impact: () => changes,
+    describe: () => ({ sentence: 'Weed a bed.', fields: [] }),
+    apply: () => done(null),
+  });
+
   const garden = gardenKit.feature({
     operations: {
+      'garden.weed': weed,
       'garden.survey': survey,
       'garden.order': order,
       'garden.automate': automate,
@@ -458,4 +469,30 @@ test('it tells the caller the ID of the action before its work runs, and nothing
   expect(heard).toStrictEqual([
     { actionID: 'actionID' in first ? first.actionID : null, appliedBefore: 0 },
   ]);
+});
+
+test.each([
+  { granted: ['garden.plant'], plants: 'done', weeds: 'done' },
+  { granted: ['garden.weed'], plants: 'unreachable', weeds: 'done' },
+  { granted: ['garden.stop'], plants: 'unreachable', weeds: 'unreachable' },
+])('it plants as $plants and weeds as $weeds with a grant of $granted', async (row) => {
+  const ctx = await setupTest();
+
+  const capability = ctx.capability(row.granted);
+
+  const planted = await capability.actByName('garden.plant', {});
+  const weeded = await capability.actByName('garden.weed', {});
+
+  expect([planted.kind, weeded.kind]).toStrictEqual([row.plants, row.weeds]);
+});
+
+test('it narrows a grant with all that the narrower one covers', async () => {
+  const ctx = await setupTest();
+
+  const narrow = ctx.capability(['garden.plant', 'garden.stop']).narrowByName(['garden.plant'], []);
+
+  const weeded = await narrow.actByName('garden.weed', {});
+  const stopped = await narrow.actByName('garden.stop', { bedID: 'bed-1' });
+
+  expect([weeded.kind, stopped.kind]).toStrictEqual(['done', 'unreachable']);
 });

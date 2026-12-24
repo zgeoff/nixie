@@ -355,6 +355,7 @@ async function runStart<
         work(buildFeatureWriteTx(tx, buildPortScope(owner, bindingDeps))),
       ),
     clock: plan.clock,
+    newID: () => plan.ids.uuid(),
     log: nameLog(plan.log, owner),
     openNetwork: (asked) => {
       const works = running.find((service) => service.name === owner)?.running.works ?? [];
