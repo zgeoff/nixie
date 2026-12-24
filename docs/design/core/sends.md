@@ -308,10 +308,10 @@ send: {
 
 - A send with `runsWhileHeld` goes out during a pause of all nixie. It still waits for a hold on
   what it uses, and for the hold of a restored store.
-- A pause of one task keeps each of its sends waiting until the first attempt. A send that nixie has
-  attempted goes on to its outcome. In a restored copy, a send that nixie never attempted is still
-  probed first, or asked about, while the task is paused. Its first attempt waits until you resume
-  the task, unless you choose "Send it again".
+- A pause of one task holds each of its sends that nixie hasn't attempted. A send that nixie has
+  attempted goes on to its outcome. When a restored copy holds a send that nixie never attempted,
+  its probe and its question don't wait for the task. Its first attempt does, unless you choose
+  "Send it again".
 - A task that finishes leaves its sends going, also those that wait for your yes. Each later outcome
   goes to the thread that started the task. Only a stop withdraws sends that haven't started.
 - A caller that waits for a held send is answered at once with `heldBy`, also when the pause starts

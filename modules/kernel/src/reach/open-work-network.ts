@@ -25,11 +25,16 @@ export interface WorkNetworkDeps extends Pick<ActDeps, 'context' | 'env'> {
   readonly sources: readonly SubjectRef[];
 }
 
+interface AnswerAge {
+  readonly sinceMs: number;
+
+  // Whether the answer has stood for its whole time.
+  isOver: boolean;
+}
+
 interface Standing extends NamedPlace {
   judged: JudgedPlace;
-
-  // When the rules were asked.
-  atMs: number;
+  age: AnswerAge;
 
   // The place of the answer among all that the opening got.
   order: number;
@@ -38,9 +43,7 @@ interface Standing extends NamedPlace {
 interface FoundPlace {
   readonly entry: Standing;
   readonly judged: JudgedPlace;
-
-  // When the answer starts to stand.
-  readonly atMs: number;
+  readonly age: AnswerAge;
 
   // Counts up as the rules are asked, so it tells the newer answer though the clock is set back.
   readonly order: number;
@@ -56,6 +59,11 @@ const NOT_JUDGED: JudgedPlace = {
 // What stands for a place that no request can use, whose words may hold more than a place.
 const MALFORMED = 'a malformed address';
 const MALFORMED_PLACE: ContactPlace = { origin: MALFORMED, within: null };
+
+interface AnswerCount {
+  readonly startAge: () => AnswerAge;
+  readonly nextOrder: () => number;
+}
 
 // Opens a network for work with no action, held to the places that the rules allow it. The rules
 // judge each place alone, so one that is refused stops no other. A ruling stands for a minute, and
@@ -91,21 +99,38 @@ export async function openWorkNetwork(
     refusals.add(MALFORMED_PLACE, reason);
   }
 
+  // Starts the time that an answer stands. It sleeps for that time, because the clock can be set back.
+  const startAge = (): AnswerAge => {
+    const age = { sinceMs: context.clock.now(), isOver: false };
+
+    void (async () => {
+      await context.clock.sleep(RULING_STANDS_MS, ended);
+
+      // The end of the work wakes it early, and the network then refuses in words of its own.
+      age.isOver = !ended.aborted;
+    })();
+
+    return age;
+  };
+
+  let lastOrder = 0;
+
+  const answers: AnswerCount = {
+    startAge,
+    nextOrder: () => {
+      lastOrder += 1;
+
+      return lastOrder;
+    },
+  };
+
   const standings: Standing[] = named.map((entry) => ({
     place: entry.place,
     coveredBy: entry.coveredBy,
     judged: NOT_JUDGED,
-    atMs: context.clock.now(),
+    age: { sinceMs: context.clock.now(), isOver: true },
     order: 0,
   }));
-
-  let lastOrder = 0;
-
-  const nextOrder = (): number => {
-    lastOrder += 1;
-
-    return lastOrder;
-  };
 
   const pass = createNetworkPass([], ended);
   const work = buildFeatureNetwork(context.network, pass);
@@ -115,7 +140,7 @@ export async function openWorkNetwork(
     for (const pair of found) {
       if (pair.entry.order <= pair.order) {
         pair.entry.judged = pair.judged;
-        pair.entry.atMs = pair.atMs;
+        pair.entry.age = pair.age;
         pair.entry.order = pair.order;
       }
 
@@ -143,7 +168,7 @@ export async function openWorkNetwork(
   // Has the rules judge these places. A refusal holds at once, and a new allow only once it is
   // recorded, so nothing goes out that the store could not take the record of.
   const judge = async (entries: readonly Standing[]): Promise<void> => {
-    const found = await readFound(deps, by, entries, nextOrder);
+    const found = await readFound(deps, by, entries, answers);
 
     holdTo(found.filter((pair) => !pair.judged.isAllowed || pair.entry.judged.isAllowed));
 
@@ -175,7 +200,7 @@ export async function openWorkNetwork(
 
     // An answer that took longer than it stands is no answer any more.
     const open = atSite.filter(
-      (entry) => entry.judged.isAllowed && context.clock.now() - entry.atMs < RULING_STANDS_MS,
+      (entry) => entry.judged.isAllowed && !hasPassed(entry.age, context.clock.now()),
     );
 
     const [first] = atSite;
@@ -208,7 +233,7 @@ export async function openWorkNetwork(
       // Which range the socket went to is not known here, so a refusal of any it could have taken
       // closes it.
       readRefusal: async () => {
-        const found = await readFound(deps, by, open, nextOrder);
+        const found = await readFound(deps, by, open, answers);
 
         holdTo(found);
 
@@ -308,28 +333,23 @@ function readFound(
   deps: WorkNetworkDeps,
   by: FeatureWork,
   entries: readonly Standing[],
-  nextOrder: () => number,
+  answers: AnswerCount,
 ): Promise<readonly FoundPlace[]> {
   if (entries.length === 0) {
     return Promise.resolve([]);
   }
 
-  const clock = deps.context.clock;
-
   return deps.context.read(async (ktx) => {
     const found: FoundPlace[] = [];
 
     for (const entry of entries) {
-      const askedAtMs = clock.now();
-      const order = nextOrder();
+      const order = answers.nextOrder();
+      const age = answers.startAge();
 
       const judged = await judgePlace(deps, ktx, by, entry);
 
       // Rules that could not say are left alone for a whole minute.
-      const asked = { atMs: askedAtMs, order };
-      const stands = judged.ruling === null ? { atMs: clock.now(), order: nextOrder() } : asked;
-
-      found.push({ entry, judged, ...stands });
+      found.push({ entry, judged, order, age: judged.ruling === null ? answers.startAge() : age });
     }
 
     return found;
@@ -337,16 +357,20 @@ function readFound(
 }
 
 // Whether the rules must be asked again before a request. What an action covers holds only while the
-// action stands, so that is looked up each time. Rules that could not say are left for a minute. An
-// answer from later than now has an age that nobody can tell, because the clock was set back.
+// action stands, so that is looked up each time. Rules that could not say are left for a minute.
 function isDue(entry: Standing, nowMs: number, isAskedAfresh: boolean): boolean {
-  if (nowMs < entry.atMs || nowMs - entry.atMs >= RULING_STANDS_MS) {
+  if (hasPassed(entry.age, nowMs)) {
     return true;
   }
 
   const isCovered = entry.judged.isAllowed && entry.judged.ruling === 'ask';
 
   return entry.judged.ruling !== null && (isAskedAfresh || isCovered);
+}
+
+// The clock counts too, because a sleep can stop while the machine is suspended.
+function hasPassed(age: AnswerAge, nowMs: number): boolean {
+  return age.isOver || nowMs - age.sinceMs >= RULING_STANDS_MS;
 }
 
 function buildRefusal(entry: Standing): RuledOutError {
