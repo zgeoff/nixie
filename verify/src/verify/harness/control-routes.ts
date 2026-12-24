@@ -40,18 +40,48 @@ const writtenNotesSchema = z.strictObject({
 const maxReminderMinutes = 52_560_000;
 const actionProposalSchema = z.strictObject({ proposalID: z.string(), tool: z.string() });
 const deviceSchema = z.strictObject({ name: z.string() });
+const modelSchema = z.enum(['real', 'scripted']);
 
-// The harness's control routes, which the verify CLI's actions and checks call through the http
-// driver. Each side parses the other's JSON against the one schema here.
+// The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
+// CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 export const controlRoutes = {
   health: {
-    method: 'GET',
     path: '/control/health',
     input: z.strictObject({}),
-    output: z.strictObject({ isNixieRunning: z.boolean() }),
+    output: z.strictObject({
+      isNixieRunning: z.boolean(),
+
+      // what nixie was built from: a commit ID, `worktree`, or null when the build can't tell
+      commit: z.string().nullable(),
+      model: modelSchema,
+    }),
+  },
+  resetData: {
+    path: '/control/reset-data',
+
+    // absent, the model is the one the target starts with
+    input: z.strictObject({ model: modelSchema.optional() }),
+    output: z.strictObject({ model: modelSchema }),
+  },
+  logs: {
+    path: '/control/logs',
+
+    // the lines after a count of them, in the log of one start of the program
+    input: z.strictObject({ start: z.string(), after: z.int().nonnegative() }),
+    output: z.strictObject({
+      start: z.string(),
+      after: z.int().nonnegative(),
+      lines: z.array(z.string()),
+    }),
+  },
+  query: {
+    path: '/control/query',
+
+    // what the database's own client reads on its input, and what it printed
+    input: z.strictObject({ script: z.string().min(1) }),
+    output: z.strictObject({ exitCode: z.int(), stdout: z.string(), stderr: z.string() }),
   },
   addReply: {
-    method: 'POST',
     path: '/control/add-reply',
     input: z.strictObject({
       text: z.string().min(1),
@@ -100,43 +130,36 @@ export const controlRoutes = {
     output: z.strictObject({ replies: z.int().positive() }),
   },
   advanceClock: {
-    method: 'POST',
     path: '/control/advance-clock',
     input: z.strictObject({ minutes: z.int().min(1).max(1440) }),
     output: z.strictObject({ minutes: z.int().positive() }),
   },
   advanceToTask: {
-    method: 'POST',
     path: '/control/advance-to-task',
     input: z.strictObject({ name: z.string().min(1) }),
     output: z.strictObject({ dueAt: z.string().nullable() }),
   },
   updateSandboxHost: {
-    method: 'POST',
     path: '/control/update-sandbox-host',
     input: z.strictObject({ state: z.enum(['on', 'off']) }),
     output: z.strictObject({ state: z.enum(['on', 'off']) }),
   },
   modelReceived: {
-    method: 'POST',
     path: '/control/model-received',
     input: z.strictObject({ text: z.string().min(1) }),
     output: z.strictObject({ requests: z.int().nonnegative() }),
   },
   tasks: {
-    method: 'GET',
     path: '/control/tasks',
     input: z.strictObject({}),
     output: z.strictObject({ tasks: z.array(listedTaskSchema) }),
   },
   actionProposals: {
-    method: 'GET',
     path: '/control/action-proposals',
     input: z.strictObject({}),
     output: z.strictObject({ proposals: z.array(actionProposalSchema) }),
   },
   modelInput: {
-    method: 'GET',
     path: '/control/model-input',
     input: z.strictObject({}),
 
@@ -144,7 +167,6 @@ export const controlRoutes = {
     output: z.strictObject({ text: z.string(), system: z.string() }),
   },
   devices: {
-    method: 'GET',
     path: '/control/devices',
     input: z.strictObject({}),
     output: z.strictObject({ devices: z.array(deviceSchema) }),
@@ -152,8 +174,6 @@ export const controlRoutes = {
 } as const;
 
 export interface ControlRoute<Input extends z.ZodType, Output extends z.ZodType> {
-  // a GET route reads, so a doctor check, which runs read-only, may call it; it takes no body
-  readonly method: 'GET' | 'POST';
   readonly path: string;
   readonly input: Input;
   readonly output: Output;

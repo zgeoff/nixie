@@ -121,7 +121,7 @@ test('#runSignIn enrols a browser with no session through the enrol form', async
       'hover Not now',
       'hover Message',
       'snapshot',
-      'GET /control/devices',
+      'POST /control/devices',
     ],
   });
 });
@@ -159,7 +159,7 @@ test('#runSignIn clears a signed-in browser first when asked to reset, then enro
       'hover Not now',
       'hover Message',
       'snapshot',
-      'GET /control/devices',
+      'POST /control/devices',
     ],
   });
 });

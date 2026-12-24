@@ -50,13 +50,13 @@
     // the verify CLI launches the harness by its path
     "verify": { "entry": ["src/verify/harness/run-verify-harness.ts"] },
     // rig and chex load their configs by path, rig loads the imp lane's start hook by path, and the
-    // preview's start runs its sign-in by its path
+    // preview's image bundles its program by its path
     ".": {
       "entry": [
         "rig.config.ts",
         "chex.config.ts",
         "scripts/test-utils/prepare-imp-lane.ts",
-        "preview/serve-sign-in.ts"
+        "preview/run-preview.ts"
       ]
     }
   }

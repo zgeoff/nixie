@@ -2,8 +2,8 @@
 # loopback that it shares with this proxy.
 :8080 {
 	route {
-		# the commit that the preview runs
-		reverse_proxy /preview/commit 127.0.0.1:8083
+		# the program that runs nixie, for `bun verify` alone: it refuses every request that a page sends
+		reverse_proxy /control/* 127.0.0.1:8083
 
 		# Signs in a browser that opens a page, and only then goes on to nixie. A browser alone sends
 		# this header, so a health check signs nothing in. Another site's form can't sign a browser in,

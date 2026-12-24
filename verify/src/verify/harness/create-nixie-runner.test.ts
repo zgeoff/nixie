@@ -1,0 +1,138 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { readdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createTempDir } from '@zgeoff/testing/fs';
+import { createNixieRunner } from './create-nixie-runner.ts';
+
+async function setupTest() {
+  const folder = createTempDir('nixie-runner').path;
+  const cliPath = join(folder, 'program.js');
+  const dataPath = join(folder, 'data', 'nixie.db');
+  const lines: string[] = [];
+
+  // A stand-in for nixie's program: it writes its store at the install, and says at the start how
+  // far its clock was moved before.
+  const program = `
+const path = process.env.NIXIE_DATA_PATH;
+const command = process.argv[2];
+
+if (command === 'install') {
+  await Bun.write(path, 'empty');
+}
+
+if (command === 'enrol-code') {
+  console.log('enrolment code FERN-42, works once');
+}
+
+if (command === 'start') {
+  process.on('message', () => {});
+  process.once('SIGTERM', () => process.exit(0));
+  console.log('skipped ' + process.env.NIXIE_TEST_SKIPPED_MS);
+  console.log(JSON.stringify({ event: 'nixie.serving', url: 'http://localhost:43210' }));
+  setInterval(() => {}, 1000);
+}
+
+if (command !== 'start') {
+  process.exit(0);
+}
+`;
+
+  await writeFile(cliPath, program);
+
+  return {
+    lines,
+    dataPath,
+
+    // the runner that each start of the program makes
+    createRunner: async () => {
+      const runner = await createNixieRunner({
+        cliPath,
+        env: {
+          PATH: process.env['PATH'],
+          NIXIE_DATA_PATH: dataPath,
+          NIXIE_ROOT_KEY_PATH: join(folder, 'data', 'root.key'),
+          NIXIE_MODEL_KEY_PATH: join(folder, 'data', 'model.key'),
+          NIXIE_IMPD_TOKEN_PATH: join(folder, 'data', 'impd.token'),
+        },
+        port: 0,
+        model: 'real',
+        onLine: (line) => {
+          lines.push(line);
+        },
+      });
+
+      onTestFinished(runner.stop);
+
+      return runner;
+    },
+  };
+}
+
+test('it keeps the store, the model and the moved clock for the next start of the program', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.createRunner();
+
+  await first.reset('scripted');
+
+  await writeFile(ctx.dataPath, 'a conversation');
+
+  await first.start();
+  await first.advanceClock(60_000);
+  await first.stop();
+
+  const next = await ctx.createRunner();
+
+  await next.start();
+
+  expect({
+    model: next.readModel(),
+    store: await Bun.file(ctx.dataPath).text(),
+    skipped: ctx.lines.filter((line) => line.startsWith('skipped')),
+  }).toStrictEqual({
+    model: 'scripted',
+    store: 'a conversation',
+    skipped: ['skipped 0', 'skipped 60000'],
+  });
+});
+
+test('it installs an empty store on the real time at a reset, and keeps nothing of the last one', async () => {
+  const ctx = await setupTest();
+  const runner = await ctx.createRunner();
+
+  await runner.start();
+  await runner.advanceClock(60_000);
+  await runner.updateSandboxHost('off');
+
+  await writeFile(ctx.dataPath, 'a conversation');
+
+  await runner.stop();
+  await runner.reset('scripted');
+
+  const names = await readdir(join(ctx.dataPath, '..'));
+
+  expect({
+    names: names.toSorted(),
+    store: await Bun.file(ctx.dataPath).text(),
+    skippedMs: runner.readSkippedMs(),
+  }).toStrictEqual({
+    names: ['impd.token', 'kept.json', 'model.key', 'nixie.db', 'root.key'],
+    store: 'empty',
+    skippedMs: 0,
+  });
+});
+
+test('it installs again when the last install never ended', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.createRunner();
+
+  await Bun.file(join(ctx.dataPath, '..', 'kept.json')).delete();
+
+  await writeFile(ctx.dataPath, 'half a store');
+
+  await first.stop();
+  await ctx.createRunner();
+
+  const store = await Bun.file(ctx.dataPath).text();
+
+  expect(store).toBe('empty');
+});

@@ -1,0 +1,212 @@
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { ignoreRejection, readOptionalText } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { parseEnrolmentCode } from '../parse-enrolment-code.ts';
+import { advanceNixieClock } from './advance-nixie-clock.ts';
+import { readLines } from './read-lines.ts';
+import type { ModelKind } from './types.ts';
+import { waitForServing } from './wait-for-serving.ts';
+
+const nixieEnvSchema = z
+  .object({
+    NIXIE_DATA_PATH: z.string(),
+    NIXIE_ROOT_KEY_PATH: z.string(),
+    NIXIE_MODEL_KEY_PATH: z.string(),
+    NIXIE_IMPD_TOKEN_PATH: z.string(),
+  })
+  .catchall(z.string());
+
+export interface NixieRunnerOptions {
+  readonly cliPath: string;
+
+  // nixie's settings, and the only environment it has. The folder of its store holds its key files
+  // too, and nothing that a reset may not remove.
+  readonly env: Readonly<Record<string, string | undefined>>;
+
+  // 0 takes a free port at the first start, and keeps it
+  readonly port: number;
+
+  // the model of a store that this makes, until a reset names another
+  readonly model: ModelKind;
+
+  readonly onLine: (line: string) => void;
+}
+
+export interface NixieRunner {
+  readonly dataPath: string;
+  readonly readModel: () => ModelKind;
+
+  // Empties the store's folder and installs a new store, on the real time again. nixie must be down.
+  readonly reset: (model: ModelKind) => Promise<void>;
+
+  // Starts nixie on its store and returns the address it names once it serves.
+  readonly start: () => Promise<string>;
+
+  // the address on this machine, once nixie has started
+  readonly readLocalURL: () => string;
+
+  readonly waitForExit: () => Promise<unknown>;
+  readonly issueCode: () => Promise<string>;
+
+  // how far nixie's clock runs ahead of the real one
+  readonly readSkippedMs: () => number;
+  readonly advanceClock: (skipMs: number) => Promise<void>;
+
+  // Makes nixie's check of the sandbox host fail, or pass again. It holds until a reset.
+  readonly updateSandboxHost: (state: 'on' | 'off') => Promise<void>;
+
+  readonly stop: () => Promise<void>;
+}
+
+const keptSchema = z.object({
+  model: z.enum(['real', 'scripted']),
+  skippedMs: z.number().nonnegative(),
+});
+
+interface RunningNixie extends z.infer<typeof keptSchema> {
+  child: Bun.Subprocess | null;
+  port: number;
+}
+
+// Runs the test build of nixie as a child process on the store in its folder, and installs one when
+// the folder holds none.
+export async function createNixieRunner(options: NixieRunnerOptions): Promise<NixieRunner> {
+  const env = nixieEnvSchema.parse(options.env);
+  const folder = dirname(env.NIXIE_DATA_PATH);
+  const sandboxHostOffPath = join(folder, 'sandbox-host-off');
+
+  // A store outlives this program, and nixie's clock must never run back on it. The file is written
+  // last, so a folder without it holds no whole store.
+  const keptPath = join(folder, 'kept.json');
+
+  const running: RunningNixie = {
+    child: null,
+    port: options.port,
+    model: options.model,
+    skippedMs: 0,
+  };
+
+  const spawn = (command: string) => {
+    // only the start serves
+    const port = command === 'start' ? running.port : 0;
+
+    const child = Bun.spawn([process.execPath, options.cliPath, command], {
+      cwd: folder,
+      env: {
+        ...env,
+        NIXIE_PORT: String(port),
+        NIXIE_TEST_SKIPPED_MS: String(running.skippedMs),
+        NIXIE_TEST_SANDBOX_HOST_OFF_PATH: sandboxHostOffPath,
+      },
+
+      // the channel that moves nixie's clock
+      ipc: () => {},
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+
+    ignoreRejection(
+      writeErrorLines(child.stderr, options.onLine),
+      'the exit of nixie, which its caller waits for, ends its output',
+    );
+
+    return child;
+  };
+
+  const runCommand = async (command: string): Promise<string> => {
+    const child = spawn(command);
+
+    const [printed, exitCode] = await Promise.all([child.stdout.text(), child.exited]);
+
+    invariant(exitCode === 0, `nixie ${command} exited ${String(exitCode)}`);
+
+    return printed;
+  };
+
+  const writeKept = () =>
+    writeFile(keptPath, JSON.stringify({ model: running.model, skippedMs: running.skippedMs }));
+
+  const reset = async (model: ModelKind) => {
+    await mkdir(folder, { recursive: true });
+    await rm(keptPath, { force: true });
+
+    for (const name of await readdir(folder)) {
+      await rm(join(folder, name), { recursive: true, force: true });
+    }
+
+    running.model = model;
+    running.skippedMs = 0;
+
+    await writeFile(env.NIXIE_MODEL_KEY_PATH, 'placeholder', { mode: 0o600 });
+    await writeFile(env.NIXIE_IMPD_TOKEN_PATH, 'placeholder', { mode: 0o600 });
+
+    await writeFile(env.NIXIE_ROOT_KEY_PATH, crypto.getRandomValues(new Uint8Array(32)), {
+      mode: 0o600,
+    });
+
+    await runCommand('install');
+    await writeKept();
+  };
+
+  const kept = await readOptionalText(keptPath);
+
+  if (kept === undefined) {
+    await reset(options.model);
+  } else {
+    Object.assign(running, keptSchema.parse(JSON.parse(kept)));
+  }
+
+  return {
+    dataPath: env.NIXIE_DATA_PATH,
+    readModel: () => running.model,
+    reset,
+    start: async () => {
+      const child = spawn('start');
+
+      running.child = child;
+
+      const url = await waitForServing(child.stdout, options.onLine);
+
+      if (running.port === 0) {
+        running.port = Number(new URL(url).port);
+      }
+
+      return url;
+    },
+    readLocalURL: () => `http://127.0.0.1:${String(running.port)}`,
+    waitForExit: () => running.child?.exited ?? Promise.resolve(),
+    issueCode: async () => {
+      const printed = await runCommand('enrol-code');
+
+      const code = parseEnrolmentCode(printed);
+
+      invariant(code !== null, 'nixie enrol-code printed no code');
+
+      return code;
+    },
+    readSkippedMs: () => running.skippedMs,
+    advanceClock: async (skipMs) => {
+      advanceNixieClock(running, skipMs);
+
+      await writeKept();
+    },
+    updateSandboxHost: (state) =>
+      state === 'off' ? writeFile(sandboxHostOffPath, '') : rm(sandboxHostOffPath, { force: true }),
+    stop: async () => {
+      running.child?.kill('SIGTERM');
+
+      await running.child?.exited;
+    },
+  };
+}
+
+async function writeErrorLines(
+  stderr: ReadableStream<Uint8Array<ArrayBuffer>>,
+  onLine: (line: string) => void,
+): Promise<void> {
+  for await (const line of readLines(stderr)) {
+    onLine(line);
+  }
+}

@@ -1,0 +1,224 @@
+import { ignoreRejection } from '@zgeoff/std';
+import { createAppClient } from './app-client.ts';
+import { buildControlHandlers } from './build-control-handlers.ts';
+import type { AppSession } from './build-control-handlers.ts';
+import { createLog } from './create-log.ts';
+import { createNixieRunner } from './create-nixie-runner.ts';
+import type { NixieRunner } from './create-nixie-runner.ts';
+import { serveControl } from './serve-control.ts';
+import { startModelAPI } from './start-model-api.ts';
+import { superviseNixie } from './supervise-nixie.ts';
+import type { ModelKind, RouteHandler } from './types.ts';
+import { writeRecordLines } from './write-record-lines.ts';
+
+export interface ServingProgram {
+  // the address that nixie names, which a browser opens
+  readonly web: string;
+  readonly control: string;
+  readonly dataPath: string;
+}
+
+export interface ControlProgramOptions {
+  readonly cliPath: string;
+
+  // nixie's settings, without the address of its model
+  readonly env: Readonly<Record<string, string | undefined>>;
+
+  // 0 takes a free port
+  readonly nixiePort: number;
+  readonly controlPort: number;
+
+  // where the real model answers, or null for the scripted model alone
+  readonly realModelURL: string | null;
+
+  // what nixie was built from, or null when the build can't tell
+  readonly commit: string | null;
+
+  // why this nixie can't start fresh, or null when it can
+  readonly resetRefusal: string | null;
+
+  // more routes for the control server, which answer any caller
+  readonly pickRoutes: (
+    nixie: Pick<NixieRunner, 'issueCode' | 'readLocalURL'>,
+  ) => Readonly<Record<string, RouteHandler>>;
+
+  readonly onServing: (serving: ServingProgram) => void;
+
+  // aborted once something stops the program, and nixie with it
+  readonly stopped: AbortController;
+}
+
+// less than a proxy waits for an answer
+const logWaitMs = 20_000;
+
+interface PendingReset {
+  readonly model: ModelKind;
+  readonly done: PromiseWithResolvers<void>;
+}
+
+// Runs nixie, starts it again after each exit, and answers the verify CLI until something stops the
+// program. It prints nixie's own lines, and a line per record of the conversation.
+export async function runControlProgram(options: ControlProgramOptions): Promise<void> {
+  // stops everything when this function ends, after a stop and after a failed start alike
+  await using stack = new AsyncDisposableStack();
+
+  const log = createLog(logWaitMs);
+
+  const writeLine = (line: string): void => {
+    log.add(line);
+    process.stdout.write(`${line}\n`);
+  };
+
+  const firstModel = options.realModelURL === null ? 'scripted' : 'real';
+  const current: { session: AppSession | null } = { session: null };
+
+  // The page says only that the provider refused a request, so the reason goes in with the records.
+  const model = startModelAPI({
+    model: firstModel,
+    realURL: options.realModelURL,
+    onRefused: (reason) => {
+      writeLine(
+        JSON.stringify({
+          event: 'record',
+          sequence: current.session?.seen.sequence ?? 0,
+          kind: 'scripted-model.refused',
+          text: reason,
+        }),
+      );
+    },
+  });
+
+  stack.defer(model.stop);
+
+  const nixie = await createNixieRunner({
+    cliPath: options.cliPath,
+    env: {
+      ...options.env,
+      NIXIE_MODEL_BASE_URL: model.url,
+      NIXIE_LOCAL_ORIGINS: new URL(model.url).origin,
+    },
+    port: options.nixiePort,
+    model: firstModel,
+    onLine: writeLine,
+  });
+
+  stack.defer(nixie.stop);
+  model.reset(nixie.readModel());
+
+  const web = await nixie.start();
+
+  const openSession = async (): Promise<AppSession> => {
+    const code = await nixie.issueCode();
+    const app = await createAppClient(nixie.readLocalURL(), code);
+
+    return { app, seen: { sequence: 0, events: [] } };
+  };
+
+  current.session = await openSession();
+
+  const running = { isRunning: true };
+  const restart: { failure: Error | null } = { failure: null };
+  const reset: { pending: PendingReset | null } = { pending: null };
+
+  ignoreRejection(
+    superviseNixie({
+      stopped: options.stopped.signal,
+      waitForExit: nixie.waitForExit,
+      restart: async () => {
+        const pending = reset.pending;
+
+        if (pending === null) {
+          await nixie.start();
+
+          return;
+        }
+
+        await nixie.reset(pending.model);
+
+        model.reset(pending.model);
+
+        await nixie.start();
+
+        current.session = await openSession();
+
+        reset.pending = null;
+
+        pending.done.resolve();
+      },
+      onRunningChange: (isRunning) => {
+        running.isRunning = isRunning;
+      },
+      onRestartFailed: (error) => {
+        restart.failure = error;
+
+        options.stopped.abort();
+      },
+    }),
+    'onRestartFailed ends the program with the error',
+  );
+
+  // The supervisor alone starts nixie, so a reset stops it and waits for the supervisor's next start.
+  const runReset = async (asked: ModelKind | undefined): Promise<ModelKind> => {
+    const kind = asked ?? firstModel;
+
+    if (options.resetRefusal !== null) {
+      throw new Error(options.resetRefusal);
+    }
+
+    if (kind === 'real' && options.realModelURL === null) {
+      throw new Error('this target runs no real model');
+    }
+
+    if (reset.pending !== null || !running.isRunning) {
+      throw new Error('nixie is starting: wait for it to serve, then run the command again');
+    }
+
+    const pending: PendingReset = { model: kind, done: Promise.withResolvers<void>() };
+
+    reset.pending = pending;
+
+    await nixie.stop();
+
+    await pending.done.promise;
+
+    return kind;
+  };
+
+  const control = serveControl(
+    buildControlHandlers({
+      nixie,
+      model,
+      log,
+      commit: options.commit,
+      isNixieRunning: () => running.isRunning,
+      readSession: () => {
+        if (current.session === null) {
+          throw new Error('nixie is starting');
+        }
+
+        return current.session;
+      },
+      runReset,
+    }),
+    { port: options.controlPort, routes: options.pickRoutes(nixie) },
+  );
+
+  stack.defer(() => control.stop(true));
+  options.onServing({ web, control: control.url.href, dataPath: nixie.dataPath });
+
+  while (!options.stopped.signal.aborted) {
+    const session = current.session;
+
+    try {
+      await writeRecordLines(session.app, options.stopped.signal, session.seen, writeLine);
+    } catch {
+      // the stop signals the whole process group, so nixie stops and the stream fails; a kill stops
+      // nixie too, and the supervisor starts it again
+      await Bun.sleep(250);
+    }
+  }
+
+  if (restart.failure !== null) {
+    throw restart.failure;
+  }
+}
