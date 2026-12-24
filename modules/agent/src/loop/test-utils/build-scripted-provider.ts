@@ -31,6 +31,9 @@ export interface ScriptedReply {
     readonly error: FailureKind;
     readonly detail: string;
     readonly isFree?: true;
+
+    // When the provider takes requests again, as it says itself.
+    readonly retryAtMs?: number;
   };
   readonly gate?: Promise<void>;
 
@@ -110,6 +113,7 @@ async function* streamScriptedReply(
       error: reply.fail.error,
       detail: reply.fail.detail,
       ...(reply.fail.isFree === undefined ? {} : { isFree: reply.fail.isFree }),
+      ...(reply.fail.retryAtMs === undefined ? {} : { retryAtMs: reply.fail.retryAtMs }),
       ...(reply.usage === undefined ? {} : { usage: reply.usage }),
     };
 
