@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
+import { ActionFailureError } from '../act/action-failure-error.ts';
 import { NoAnswerError } from '../act/no-answer-error.ts';
 import { TapEndError } from '../act/tap-end-error.ts';
 import { formatRuleFailure } from './format-rule-failure.ts';
@@ -30,14 +31,35 @@ test.each([
 });
 
 test.each([
-  ['FORBIDDEN', 'Approved, but nixie did not save the rule. This screen may not do that.'],
   [
-    'STOPPED',
-    'Approved, but nixie did not save the rule. nixie is stopping or has not started. Try again in a moment.',
+    { kind: 'invalid', issues: [{ path: [], message: 'the note is too long' }] },
+    'Approved, but nixie did not save the rule. nixie refused it: the note is too long.',
   ],
-])('it never says that nothing changed when nixie answers %s', (code, sentence) => {
-  expect(formatRuleFailure(new ORPCError(code))).toBe(sentence);
+  [
+    {
+      kind: 'withdrawn',
+      actionID: 'act_kettle',
+      by: { kind: 'stop', cause: { type: 'task', id: 'tsk_tides' } },
+    },
+    'Approved, but nixie did not save the rule.',
+  ],
+  [{ kind: 'unreachable' }, 'Approved, but nixie did not save the rule.'],
+  [
+    { kind: 'stopped', hasBegun: true },
+    'Approved. nixie stopped while it saved the rule, so check Rules for it.',
+  ],
+] as const)('it says how the save of the rule ended with %j', (result, sentence) => {
+  expect(formatRuleFailure(new ActionFailureError('rules.change', result))).toBe(sentence);
 });
+
+test.each(['FORBIDDEN', 'SESSION_LOCKED', 'STOPPED', 'CLIENT_ACTION_ID_REUSED'])(
+  'it says only that the rule was not saved when nixie answers %s',
+  (code) => {
+    expect(formatRuleFailure(new ORPCError(code))).toBe(
+      'Approved, but nixie did not save the rule.',
+    );
+  },
+);
 
 test('it sends you to Rules when nixie did not answer about the rule', () => {
   expect(formatRuleFailure(new NoAnswerError('rules.change'))).toBe(
