@@ -10,6 +10,9 @@ export interface ServerList {
   readonly projection: MemoryProjection;
   readonly list: () => readonly ConnectedServer[];
 
+  // Calls the listener after each server that is connected from now on.
+  readonly onConnected: (listener: () => void) => void;
+
   // One for each server whose tools are listed, built once for each listing.
   readonly features: () => readonly Feature[];
 }
@@ -23,8 +26,13 @@ interface Held {
 export function createServerList(keys: Pick<Keys, 'seal'>): ServerList {
   const held = new Map<string, Held>();
 
+  const listeners: (() => void)[] = [];
+
   return {
     list: () => [...held.values()].map((entry) => entry.server),
+    onConnected: (listener) => {
+      listeners.push(listener);
+    },
     features: () =>
       [...held.values()].flatMap((entry) => (entry.feature === null ? [] : [entry.feature])),
     projection: {
@@ -36,6 +44,10 @@ export function createServerList(keys: Pick<Keys, 'seal'>): ServerList {
         match(event.kind)
           .with(MCP_KINDS.connected, () => {
             held.set(id, { server: parseConnected(id, event.data), feature: null });
+
+            for (const listener of listeners) {
+              listener();
+            }
           })
           .with(MCP_KINDS.listed, () => {
             const before = held.get(id);

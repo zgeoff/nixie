@@ -25,7 +25,7 @@ test.each([
   const messages = [ctx.build('m-1', 'abcd'), ctx.build('m-2', 'efgh'), ctx.build('m-3', 'ijkl')];
 
   expect(
-    pickRecentMessages(messages, end, budgetTokens).map((message) => message.messageID),
+    pickRecentMessages(messages, end, budgetTokens, new Set()).map((message) => message.messageID),
   ).toStrictEqual([...expected]);
 });
 
@@ -34,8 +34,23 @@ test('it skips a forgotten message', () => {
   const messages = [ctx.build('m-1', 'abcd'), ctx.build('m-2', null)];
 
   expect(
-    pickRecentMessages(messages, { messageID: 'm-2', isIncluded: true }, 100).map(
+    pickRecentMessages(messages, { messageID: 'm-2', isIncluded: true }, 100, new Set()).map(
       (message) => message.messageID,
     ),
   ).toStrictEqual(['m-1']);
+});
+
+test('it gives the room of a message that the open turn holds to an older one', () => {
+  const ctx = setupTest();
+  const older = ctx.build('m-1', 'abcd');
+
+  const messages = [
+    older,
+    ctx.build('m-2', 'a held text over the budget'),
+    ctx.build('m-3', 'ijkl'),
+  ];
+
+  expect(
+    pickRecentMessages(messages, { messageID: 'm-3', isIncluded: false }, 2, new Set(['m-2'])),
+  ).toStrictEqual([older]);
 });

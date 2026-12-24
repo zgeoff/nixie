@@ -253,3 +253,43 @@ jobs:
         env:
           NIXIE_CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
         run: bun run --silent ci:images:check-code-image
+
+  # Starts the preview recipe as a preview's host starts it, waits until each service is healthy,
+  # then checks nixie through the preview's one origin: its health, its client's page, a sign-in and
+  # the operations it lists. The preview has no model credential here, and the check asks for no turn.
+  preview:
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['preview'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      # the check signs a device in with the distribution's own code on the runner
+      - name: Install
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Build the preview image
+        run: docker compose --file preview/compose.yaml build
+
+      - name: Start the preview
+        run: docker compose --file preview/compose.yaml up --wait --wait-timeout 300
+
+      - name: Check the preview through its origin
+        run: bun run --silent ci:preview:check
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose --file preview/compose.yaml logs --no-color
+
+      - name: Stop the preview
+        if: always()
+        run: docker compose --file preview/compose.yaml down --volumes

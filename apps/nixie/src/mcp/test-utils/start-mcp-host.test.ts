@@ -240,11 +240,22 @@ test('it keeps the key out of the log, the lines, the results and what the model
   await ctx.runTurn([{ name: 'orchard_burn_leaves', input: {} }]);
   await ctx.you.actByName('mcp.disconnect', { server: 'orchard' });
 
+  // An export cuts each key that nixie still knows, so only a host that started after the key went
+  // shows what the log holds.
+  await waitFor(async () => {
+    const early = await ctx.exportLog();
+
+    expect(readFileSync(early).includes('secrets.removed')).toBe(true);
+  });
+
+  await ctx.restart();
+
   const path = await ctx.exportLog();
 
   const exported = readFileSync(path).toString('latin1');
 
   const read = {
+    store: readFileSync(ctx.storePath).toString('latin1'),
     results: JSON.stringify(pruned),
     model: JSON.stringify(ctx.requests),
     lines: ctx.lines.join('\n'),
@@ -396,6 +407,108 @@ test('it refuses a second server of one name, until the first is disconnected', 
   const taken = await ctx.you.actByName('mcp.connect', again);
 
   expect([refused.kind, taken.kind]).toStrictEqual(['refused', 'done']);
+});
+
+test('it lists the tools of a server at once when you connect it again after a wrong key', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.actByName('mcp.connect', {
+    server: 'orchard',
+    url: ctx.server.url,
+    key: 'plum-plum-plum-plum',
+  });
+
+  await waitFor(() => {
+    expect(ctx.lines.join('\n')).toContain('kernel.worker_failed');
+  });
+
+  await ctx.you.actByName('mcp.disconnect', { server: 'orchard' });
+
+  await ctx.you.actByName('mcp.connect', {
+    server: 'orchard',
+    url: ctx.server.url,
+    key: ctx.key,
+  });
+
+  await waitFor(
+    () => {
+      expect(ctx.listTools('orchard')).toStrictEqual([
+        'orchard.count_trees',
+        'orchard.prune_tree',
+        'orchard.burn_leaves',
+      ]);
+    },
+    { timeoutMs: 2000 },
+  );
+});
+
+test('it lists the tools of a server at once while another server refuses its key', async () => {
+  const ctx = await setupTest();
+
+  const other = startStandInServer({
+    key: 'plum-plum-plum-plum',
+    tools: [
+      { listing: { name: 'prune_tree', inputSchema: { type: 'object' } }, answer: () => ({}) },
+    ],
+  });
+
+  const host = await startMCPHost([ctx.server.origin, other.origin]);
+
+  await host.you.actByName('mcp.connect', {
+    server: 'shed',
+    url: ctx.server.url,
+    key: 'fig-fig-fig',
+  });
+
+  await waitFor(() => {
+    expect(host.lines.join('\n')).toContain('kernel.worker_failed');
+  });
+
+  await host.you.actByName('mcp.connect', {
+    server: 'orchard',
+    url: other.url,
+    key: 'plum-plum-plum-plum',
+  });
+
+  await waitFor(
+    () => {
+      expect(host.listTools('orchard')).toStrictEqual(['orchard.prune_tree']);
+    },
+    { timeoutMs: 2000 },
+  );
+});
+
+test('it keeps no key in the log, the lines or the answer when the address holds it', async () => {
+  const ctx = await setupTest();
+
+  const refused = await ctx.you.actByName('mcp.connect', {
+    server: 'orchard',
+    url: `${ctx.server.origin}/${ctx.key}/mcp`,
+    key: ctx.key,
+  });
+
+  await ctx.restart();
+
+  const path = await ctx.exportLog();
+
+  const read = {
+    answer: JSON.stringify(refused),
+    lines: ctx.lines.join('\n'),
+    store: readFileSync(ctx.storePath).toString('latin1'),
+    exported: readFileSync(path).toString('latin1'),
+  };
+
+  expect({
+    kind: refused.kind,
+    answer: read.answer,
+    holding: Object.entries(read)
+      .filter(([, text]) => text.includes(ctx.key))
+      .map(([name]) => name),
+  }).toStrictEqual({
+    kind: 'invalid',
+    answer: expect.stringContaining('leave the key out of the address'),
+    holding: [],
+  });
 });
 
 test.skipIf(HAS_NO_REAL_SERVER)(

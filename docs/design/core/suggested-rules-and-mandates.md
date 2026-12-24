@@ -166,6 +166,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 - At most one suggestion is open for alike answers. No suggestion is made when the rules in force
   already decide each of them, whether they allow, ask or deny. A rule for one task doesn't count,
   because the suggestion is for every task.
+- When a kept answer leaves out the argument that a rule in force turns on, that rule doesn't count
+  as deciding the approval, because nixie asked you about the action and you approved it.
 - An approval counts toward one rule. After you approve a suggestion, only the approvals you give
   later count toward the next one, even when you retire its rule. The suggestion's record names the
   answers it counted, so when you forget one of them, the others don't count again and the quiet

@@ -6,6 +6,7 @@ import { pickTurnRoom } from './pick-turn-room.ts';
 import { pickUnread } from './pick-unread.ts';
 import { readCurrentWords } from './read-current-words.ts';
 import { readFittingFiles } from './read-fitting-files.ts';
+import { readHasLostName } from './read-has-lost-name.ts';
 import { sendUpdate } from './send-update.ts';
 import type { Moved, StepRun } from './types.ts';
 import { writeInputs } from './write-inputs.ts';
@@ -61,6 +62,12 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
 
     const batch = plan.batch;
 
+    const isStale = await readHasLostName(tx, run, batch.messages);
+
+    if (isStale) {
+      return { kind: 'stale' } as const;
+    }
+
     await step.take(tx.wired, batch.messages);
 
     // Each was forgotten since the look, so a later message opens the turn.
@@ -98,7 +105,8 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
     return writeWakeTurn(run);
   }
 
-  if (opened.kind === 'emptied') {
+  // A stale message is read again, now without the name.
+  if (opened.kind === 'stale' || opened.kind === 'emptied') {
     return 'continue';
   }
 
