@@ -1,78 +1,113 @@
 import type { ASTNode } from '@marcbachmann/cel-js';
 import { collectConditionChildren } from './collect-condition-children.ts';
-import { comparedOperandFunctionName } from './constants.ts';
 import { timeMethods } from './pick-refused-construct.ts';
 
 export interface TextLiteral {
   readonly node: ASTNode;
   readonly text: string;
+
+  // whether an address can go on after the text, as with startsWith
+  readonly isCut: boolean;
 }
 
+interface Reading {
+  // the name that holds the destinations here: their own, or a loop's name for one of them
+  readonly place: string | null;
+
+  // whether the text here is compared with a destination
+  readonly isCompared: boolean;
+  readonly isCut: boolean;
+}
+
+const START: Reading = { place: 'destinations', isCompared: false, isCut: false };
+
+const COMPARISONS: ReadonlySet<string> = new Set(['==', '!=', '<', '<=', '>', '>=', 'in']);
+
 // The texts that a condition compares with the destinations, in the order it writes them.
-export function collectPlaceLiterals(node: ASTNode, isPlace = false): readonly TextLiteral[] {
-  const isBesidePlaces = isPlace || (!isJoin(node) && isReadingPlaces(node));
-  const own = isPlace && node.op === 'value' && typeof node.args === 'string' ? [node.args] : [];
+export function collectPlaceLiterals(
+  node: ASTNode,
+  reading: Reading = START,
+): readonly TextLiteral[] {
+  if (node.op === 'value') {
+    return reading.isCompared && typeof node.args === 'string'
+      ? [{ node, text: node.args, isCut: reading.isCut }]
+      : [];
+  }
+
+  // The name of a field, such as args["to"], is compared with nothing.
+  if (node.op === '[]') {
+    return collectPlaceLiterals(node.args[0], reading);
+  }
+
+  if (node.op === 'rcall') {
+    return collectMethodLiterals(node.args, reading);
+  }
+
+  // Each comparison decides for its own sides, so one inside another says nothing of the other.
+  const inner = COMPARISONS.has(node.op)
+    ? { ...reading, isCompared: isReadingPlace(node, reading.place), isCut: false }
+    : reading;
+
+  return collectConditionChildren(node).flatMap((child) => collectPlaceLiterals(child, inner));
+}
+
+type MethodArgs = readonly [string, ASTNode, readonly ASTNode[]];
+
+const LOOPS: ReadonlySet<string> = new Set(['exists', 'all']);
+const TEXT_CHECKS: ReadonlySet<string> = new Set(['startsWith', 'endsWith', 'contains']);
+
+function collectMethodLiterals(args: MethodArgs, reading: Reading): readonly TextLiteral[] {
+  const [name, target, params] = args;
+
+  if (LOOPS.has(name)) {
+    return collectLoopLiterals(target, params, reading);
+  }
+
+  // a time zone is no place
+  if (name in timeMethods) {
+    return collectPlaceLiterals(target, reading);
+  }
+
+  if (!TEXT_CHECKS.has(name)) {
+    return [target, ...params].flatMap((child) => collectPlaceLiterals(child, reading));
+  }
+
+  const isCompared = [target, ...params].some((child) => isReadingPlace(child, reading.place));
+  const inner = { ...reading, isCompared, isCut: false };
 
   return [
-    ...own.map((text) => ({ node, text })),
-    ...collectComparedChildren(node).flatMap((child) =>
-      collectPlaceLiterals(child, isBesidePlaces),
+    ...collectPlaceLiterals(target, inner),
+    ...params.flatMap((param) =>
+      collectPlaceLiterals(param, { ...inner, isCut: name !== 'endsWith' }),
     ),
   ];
 }
 
-// What joins one comparison to another, so a literal on one side says nothing of the other.
-const JOINS: ReadonlySet<string> = new Set(['&&', '||', '!_', '?:']);
-const EQUALS: ReadonlySet<string> = new Set(['==', '!=']);
+// A loop over the destinations gives each of them its own name, which hides any other use of it.
+function collectLoopLiterals(
+  target: ASTNode,
+  params: readonly ASTNode[],
+  reading: Reading,
+): readonly TextLiteral[] {
+  const [variable, ...predicate] = params;
+  const isOverPlaces = isReadingPlace(target, reading.place);
+  const element = variable?.op === 'id' ? variable.args : null;
+  const inner = { ...START, place: isOverPlaces ? element : null };
 
-// An equals joins two answers of yes or no in the same way when a side of it is one.
-function isJoin(node: ASTNode): boolean {
-  return (
-    JOINS.has(node.op) ||
-    (EQUALS.has(node.op) && collectConditionChildren(node).some((child) => isAnswer(child)))
-  );
+  return [
+    ...collectPlaceLiterals(target, reading),
+    ...predicate.flatMap((child) => collectPlaceLiterals(child, inner)),
+  ];
 }
 
-const COMPARISONS: ReadonlySet<string> = new Set([...EQUALS, '<', '<=', '>', '>=', 'in']);
-
-const CHECKS: ReadonlySet<unknown> = new Set([
-  'startsWith',
-  'endsWith',
-  'contains',
-  'matches',
-  'exists',
-  'exists_one',
-  'all',
-]);
-
-// Whether the node says yes or no by the shape of its text. The text that runs wraps each side of a
-// comparison in a count, which says what the side in it says.
-function isAnswer(node: ASTNode): boolean {
-  if (node.op === 'call' && node.args[0] === comparedOperandFunctionName) {
-    return node.args[1].some((operand) => isAnswer(operand));
-  }
-
-  return (
-    JOINS.has(node.op) ||
-    COMPARISONS.has(node.op) ||
-    (node.op === 'rcall' && CHECKS.has(node.args[0]))
-  );
-}
-
-function isReadingPlaces(node: ASTNode): boolean {
-  return (
-    (node.op === 'id' && node.args === 'destinations') ||
-    collectConditionChildren(node).some((child) => isReadingPlaces(child))
-  );
-}
-
-// The children without the text that names a field, such as args["to"], or a time zone.
-function collectComparedChildren(node: ASTNode): readonly ASTNode[] {
+function isReadingPlace(node: ASTNode, place: string | null): boolean {
+  // a place that picks an item of something else, such as args[destinations[0]], is not compared
   if (node.op === '[]') {
-    return [node.args[0]];
+    return isReadingPlace(node.args[0], place);
   }
 
-  return node.op === 'rcall' && node.args[0] in timeMethods
-    ? [node.args[1]]
-    : collectConditionChildren(node);
+  return (
+    (node.op === 'id' && node.args === place) ||
+    collectConditionChildren(node).some((child) => isReadingPlace(child, place))
+  );
 }
