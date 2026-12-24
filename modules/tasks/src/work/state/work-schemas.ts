@@ -42,7 +42,8 @@ export const WORK_SCHEMAS = {
   transcriptErased: z.object({ threadID: text }),
 
   // asked is a task's ID, or the thread that hears reports.
-  asked: z.object({ taskID: text, asked: text }),
+  // messageKey is the key that the question was delivered under.
+  asked: z.object({ taskID: text, asked: text, messageKey: text }),
 
   // isUnheard: the answer came past the limit on wakes, and the task sleeps on.
   askClosed: z.object({

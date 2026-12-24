@@ -127,6 +127,6 @@ async function writeAsked(
   await tx.append({
     kind: TASK_KINDS.asked,
     subject: { type: RUN_SUBJECT_TYPE, id: run.run_id },
-    clear: { taskID: task.task_id, asked },
+    clear: { taskID: task.task_id, asked, messageKey: tx.action.id },
   });
 }

@@ -142,6 +142,7 @@ export const WORK_MIGRATIONS: readonly Migration[] = [
         run_id TEXT NOT NULL,
         task_id TEXT NOT NULL,
         asked TEXT NOT NULL,
+        message_keys TEXT NOT NULL,
         since_ms INTEGER NOT NULL,
         PRIMARY KEY (run_id, asked)
       ) STRICT`.execute(db);

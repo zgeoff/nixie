@@ -39,7 +39,10 @@ test.each<Extract<WorkClear, { readonly clear: unknown }>>([
       startedBy: { on: 'time.at', dueAtMs: 1000, isLate: false },
     },
   },
-  { kind: TASK_KINDS.asked, clear: { taskID: 'task-1', asked: 'conversation' } },
+  {
+    kind: TASK_KINDS.asked,
+    clear: { taskID: 'task-1', asked: 'conversation', messageKey: 'action-1' },
+  },
   { kind: TASK_KINDS.askClosed, clear: { asked: 'task-2', why: 'ended', isUnheard: false } },
   {
     kind: TASK_KINDS.messageKept,

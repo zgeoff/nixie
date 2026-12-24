@@ -533,7 +533,7 @@ skills.skill-restored clear{versions:{change:string,version:number}} payload{} r
 skills.skill-retired clear{versions:{change:string,version:number}} payload{} references[] attachments[]
 skills.skill-written clear{versions:{change:string,version:number}} payload{body:{files:{*:string},name:string}} references[] attachments[]
 tasks.ask-closed clear{asked:string,isUnheard:boolean,why:string} payload{} references[] attachments[]
-tasks.asked clear{asked:string,taskID:string} payload{} references[] attachments[]
+tasks.asked clear{asked:string,messageKey:string,taskID:string} payload{} references[] attachments[]
 tasks.changed clear{definition:{accounts:[],actions:[{name:string,source:string}],context:{memory:boolean,persona:boolean},limits:{dollars:null,turns:null,uses:{}},model:null,onlyUses:[],ownNotes:boolean,report:string,skills:null,startsOn:string},fields:[string]} payload{brief:string,name:string,when:{match:{at:number},on:string}} references[] attachments[]
 tasks.changed clear{definition:{accounts:[],actions:[{name:string,source:string}],context:{memory:boolean,persona:boolean},limits:{dollars:null,turns:number,uses:{*:number}},model:null,onlyUses:[],ownNotes:boolean,report:string,skills:null,startsOn:null},fields:[string]} payload{brief:string,name:string,when:null} references[] attachments[]
 tasks.changed clear{definition:{accounts:[],actions:null,context:{memory:boolean,persona:boolean},limits:{dollars:null,turns:null,uses:{}},model:null,onlyUses:[],ownNotes:boolean,report:string,skills:null,startsOn:string},fields:[string]} payload{brief:string,name:string,when:{match:{at:number},on:string}} references[] attachments[]

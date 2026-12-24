@@ -158,6 +158,9 @@ export interface TaskAskRow {
   run_id: string;
   task_id: string;
   asked: string;
+
+  // JSON: the key that each message with the question was delivered under, the oldest first.
+  message_keys: string;
   since_ms: number;
 }
 

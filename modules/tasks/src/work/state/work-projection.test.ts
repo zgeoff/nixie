@@ -166,7 +166,13 @@ test('it keeps a forgotten task and its runs gone live and after a rebuild, and 
   await ctx.appendRun(TASK_KINDS.runOpened, 'run-2', { ...run, taskID: 'task-2' }, 4000);
 
   // Each of these leaves a row that goes with the task.
-  await ctx.appendRun(TASK_KINDS.asked, 'run-1', { taskID: 'task-1', asked: 'task-2' }, 4100);
+  await ctx.appendRun(
+    TASK_KINDS.asked,
+    'run-1',
+    { taskID: 'task-1', asked: 'task-2', messageKey: 'action-1' },
+    4100,
+  );
+
   await ctx.appendTask(TASK_KINDS.waitSet, 'task-1', { waitID: 'wait-1' }, 4200);
   await ctx.appendTask(TASK_KINDS.skipped, 'task-1', { waitID: 'wait-1', reason: 'held' }, 4300);
 

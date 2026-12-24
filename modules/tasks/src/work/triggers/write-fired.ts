@@ -4,6 +4,7 @@ import invariant from 'tiny-invariant';
 import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TaskRunRow, TasksScope } from '../../types.ts';
 import { writeAskedEnded } from '../asks/write-asked-ended.ts';
+import { writeAsksReplied } from '../asks/write-asks-replied.ts';
 import { LATE_MS, TASK_KINDS } from '../constants.ts';
 import { readEarlierStartMs } from '../runs/read-earlier-start-ms.ts';
 import { writeOneOffOpened } from '../runs/write-one-off-opened.ts';
@@ -98,6 +99,7 @@ async function writeIdleRunEnded(
   run: TaskRunRow,
 ): Promise<void> {
   await writeReport(tx, parts, task, run);
+  await writeAsksReplied(tx, parts, task, run);
   await writeRunClosed(tx, parts, run, { outcome: 'done', failure: null, isThreadOver: true });
   await writeAskedEnded(tx, parts, task.task_id, 'finished');
 }
