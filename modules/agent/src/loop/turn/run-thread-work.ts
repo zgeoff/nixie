@@ -9,8 +9,8 @@ import { writeIdleWake } from '../state/write-idle-wake.ts';
 import type { LoopModel, LoopSettings } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { buildDefinitionsDigest } from './build-definitions-digest.ts';
+import { collectLeftBehind } from './collect-left-behind.ts';
 import { collectLoadedNames } from './collect-loaded-names.ts';
-import { hasLeftBehind } from './has-left-behind.ts';
 import { hasStartedFresh, pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickKnownTurn } from './pick-known-turn.ts';
 import { pickPictureLimit } from './pick-picture-limit.ts';
@@ -158,13 +158,13 @@ export async function runThreadWork(
       readDefinitions,
       records,
       allRecords: read.records,
-      picturesLeftBeforeSeq: null,
+      leftBeforeSeq: null,
       forgetSeq: read.forgetSeq,
     };
 
     const isStuck = step.kind === 'wait' || (model === null && MODEL_STEPS.has(step.kind));
     let isTurnFull = false;
-    let picturesLeftBeforeSeq: number | null = null;
+    let leftBeforeSeq: number | null = null;
 
     if (turn !== null && JOINED_STEPS.has(step.kind)) {
       const isFresh = hasStartedFresh(turn.records);
@@ -174,10 +174,7 @@ export async function runThreadWork(
       const isMoved = joined.kind === 'joined';
 
       isTurnFull = joined.kind === 'full';
-
-      if (joined.kind === 'full') {
-        picturesLeftBeforeSeq = joined.leftBeforeSeq ?? null;
-      }
+      leftBeforeSeq = joined.kind === 'full' ? joined.leftBeforeSeq : null;
 
       // The turn has no room for what the user sent, and still tries again at once for it.
       if (joined.kind === 'full' && joined.askedBy !== null && step.kind === 'wait') {
@@ -232,7 +229,7 @@ export async function runThreadWork(
 
     hasRunTurn ||= turn !== null && !isOnlyEnding;
 
-    const moved = await runStep({ ...run, picturesLeftBeforeSeq }, step);
+    const moved = await runStep({ ...run, leftBeforeSeq }, step);
 
     if (moved === 'recheck') {
       return endForRecheck(ctx, recheckMs, isTurnFull);
@@ -275,8 +272,8 @@ interface ReadThread {
 async function readIdleEnd(thread: LoopThread, read: ReadThread): Promise<ThreadWorkEnd> {
   const unread = await thread.step.readUnread();
 
-  const isLeft = hasLeftBehind(unread, pickTurnRoom(read.records).leftBeforeSeq);
-  const nextAtMs = isLeft ? read.nowMs : pickIdleWakeAtMs(read.records, thread.idleWake);
+  const left = collectLeftBehind(unread, pickTurnRoom(read.records).leftBeforeSeq);
+  const nextAtMs = left.length > 0 ? read.nowMs : pickIdleWakeAtMs(read.records, thread.idleWake);
 
   return buildIdleEnd(nextAtMs);
 }
@@ -490,12 +487,8 @@ async function runIdle(run: StepRun): Promise<Moved> {
     return 'wait';
   }
 
-  // The turn of the user's that the step went on with is over, such as after a crash.
-  if (run.thread.step.isForUser && !(await readHasUserMessage(run))) {
-    return 'wait';
-  }
-
-  if (idleWake === undefined) {
+  // In a pause, an idle wake starts nothing.
+  if (idleWake === undefined || run.thread.step.isForUser) {
     return runUnreadTurn(run);
   }
 
@@ -504,15 +497,6 @@ async function runIdle(run: StepRun): Promise<Moved> {
   );
 
   return isWoken ? 'continue' : runUnreadTurn(run);
-}
-
-async function readHasUserMessage(run: StepRun): Promise<boolean> {
-  const unread = await run.thread.step.readUnread();
-
-  return unread.some(
-    (message) =>
-      message.isFromUser && message.wakesAtMs !== null && message.wakesAtMs <= run.ctx.atMs,
-  );
 }
 
 async function runTurnRequest(run: StepRun, turnID: string, cutBy: string | null): Promise<Moved> {

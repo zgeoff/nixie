@@ -281,9 +281,9 @@ export interface StepRun {
   // Every record of the thread.
   readonly allRecords: readonly LoopRecord[];
 
-  // The place just behind a message whose pictures have no room beside those of the open turn, or null.
-  // The turn's next request keeps it, so the message opens the next turn after a restart too.
-  readonly picturesLeftBeforeSeq: number | null;
+  // The place just behind the newest message that the open turn's next request has no room for, or null.
+  // The request keeps it, so what it left opens the next turn after a restart too.
+  readonly leftBeforeSeq: number | null;
 
   // The log's last forget as the step read the records.
   readonly forgetSeq: number;

@@ -348,7 +348,7 @@ export async function startGarden(options: GardenOptions = {}) {
     sayTo: (threadID: string, words: string) => deliver(threadID, words, true, true),
 
     // A message from the garden itself.
-    tell: (words: string) => deliver('bed', words, true, false),
+    tell: (words: string, wake = true) => deliver('bed', words, wake, false),
 
     // Work that ends the batch it is read in.
     assign: (words: string) =>
@@ -392,8 +392,8 @@ export async function startGarden(options: GardenOptions = {}) {
 
         await crash();
       }),
-    forget: (messageID: string) =>
-      write((wired) => parts.work.forgetMessage(wired, 'bed', messageID)),
+    forget: (messageID: string, threadID = 'bed') =>
+      write((wired) => parts.work.forgetMessage(wired, threadID, messageID)),
     forgetAction: (actionID: string) =>
       testHost
         .capability()

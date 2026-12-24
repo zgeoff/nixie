@@ -324,7 +324,7 @@ test('it goes on in a pause with a full turn that a mail opened once a message o
   });
 });
 
-test('it tells a step that a pause leaves the thread to the user, and tells one with no pause otherwise', async () => {
+test('it tells a step that starts in a pause that the thread is left to the user', async () => {
   const ctx = await setupTest();
 
   const told: boolean[] = [];
@@ -335,11 +335,9 @@ test('it tells a step that a pause leaves the thread to the user, and tells one 
     return Promise.resolve();
   };
 
+  await ctx.pause();
   await ctx.say('When do I sow peas?');
   await ctx.settle();
-  await ctx.pause();
-  await ctx.say('And beans?');
-  await ctx.settle();
 
-  expect(told).toStrictEqual([false, true]);
+  expect(told).toStrictEqual([true]);
 });

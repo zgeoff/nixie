@@ -27,7 +27,7 @@ export function pickTurnRoom(records: readonly LoopRecord[]): TurnRoom {
       sentCount = BATCH_LIMIT;
     }
 
-    // Its pictures had no room, so no record of the turn's messages holds its place.
+    // A message came after the turn was full, or its pictures had no room.
     if (record.kind === 'request-started' && record.leftBeforeSeq !== undefined) {
       sentBeforeSeq = Math.max(sentBeforeSeq, record.leftBeforeSeq);
     }

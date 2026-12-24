@@ -20,8 +20,8 @@ export type Joined =
       readonly kind: 'full';
       readonly askedBy: string | null;
 
-      // The place just behind a message whose pictures had no room. Left out, the records hold the place.
-      readonly leftBeforeSeq?: number;
+      // The place just behind the newest message that waits, or null when none does.
+      readonly leftBeforeSeq: number | null;
     };
 
 // Adds the messages that came since the turn opened, as many as its next request has room for, pictures
@@ -49,9 +49,8 @@ export async function runUnreadJoin(run: StepRun, open: OpenTurn): Promise<Joine
     isOpening: false,
   });
 
-  // No record says that its pictures had no room, so the step must hear it.
   if (oldest !== undefined && !files.fittingIDs.has(oldest.messageID)) {
-    return { ...buildFull(run, open, unread), leftBeforeSeq: oldest.seq + 1 };
+    return buildFull(run, open, unread);
   }
 
   const definitions = await run.readDefinitions();
@@ -102,5 +101,11 @@ function buildFull(run: StepRun, open: OpenTurn, unread: readonly UnreadMessage[
       message.seq > (started?.seq ?? 0),
   );
 
-  return { kind: 'full', askedBy: asking?.messageID ?? null } as const;
+  const newest = unread.at(-1);
+
+  return {
+    kind: 'full',
+    askedBy: asking?.messageID ?? null,
+    leftBeforeSeq: newest === undefined ? null : newest.seq + 1,
+  } as const;
 }

@@ -293,7 +293,10 @@ test('it opens the next turn with a message left behind that wakes nobody, thoug
   await ctx.resume();
   await ctx.settle();
 
-  expect(ctx.readBrought().at(-1)?.last).toBe(66);
+  expect(ctx.readBrought()).toStrictEqual([
+    { first: 1, last: 64, count: 64 },
+    { first: 65, last: 66, count: 2 },
+  ]);
 });
 
 test.each([
@@ -516,4 +519,115 @@ test('it starts no turn in a pause for a mail when the user started afresh as th
   await ctx.settle();
 
   expect({ paused, resumed: ctx.requests.length }).toStrictEqual({ paused: 1, resumed: 2 });
+});
+
+test('it opens the next turn for a message that wakes nobody and came before the full request went out', async () => {
+  const ctx = await setupTest();
+
+  const reached = Promise.withResolvers<void>();
+  const queued = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'One.' }, { text: 'Two.' });
+
+  await ctx.pause();
+  await ctx.sayMany(1, 64);
+
+  // The model of the turn is read once its messages are taken, in a transaction that the write waits for.
+  ctx.hooks.choosing = async () => {
+    delete ctx.hooks.choosing;
+    reached.resolve();
+
+    await queued.promise;
+  };
+
+  await ctx.resume();
+
+  await reached.promise;
+
+  const sent = ctx.sayMany(65, 1, false);
+
+  queued.resolve();
+
+  await sent;
+
+  await ctx.settle();
+
+  expect(ctx.readBrought()).toStrictEqual([
+    { first: 1, last: 64, count: 64 },
+    { first: 65, last: 65, count: 1 },
+  ]);
+});
+
+test('it starts no turn in a pause for a mail when the message of the user that woke the step is forgotten', async () => {
+  const ctx = await setupTest({ runsWhileHeld: 'user' });
+
+  const reached = Promise.withResolvers<void>();
+  const queued = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'One.' });
+
+  await ctx.pause();
+  await ctx.tell('Row 1.');
+
+  // The step reads its messages in a transaction, so the forget commits just after.
+  ctx.hooks.reading = async () => {
+    delete ctx.hooks.reading;
+    reached.resolve();
+
+    await queued.promise;
+  };
+
+  const said = await ctx.say('Row 2.');
+
+  await reached.promise;
+
+  const forgotten = ctx.forget(said);
+
+  queued.resolve();
+
+  await forgotten;
+
+  await ctx.settle();
+
+  const paused = ctx.requests.length;
+
+  await ctx.resume();
+  await ctx.settle();
+
+  expect({ paused, brought: ctx.readBrought() }).toStrictEqual({
+    paused: 0,
+    brought: [{ first: 1, last: 1, count: 1 }],
+  });
+});
+
+test('it ends a run in a pause once the only message of the user that it was to read is forgotten', async () => {
+  const ctx = await setupTest({ runsWhileHeld: 'user' });
+
+  const reached = Promise.withResolvers<void>();
+  const queued = Promise.withResolvers<void>();
+
+  await ctx.plant('tide');
+  await ctx.pause();
+
+  // The step reads its messages in a transaction, so the forget commits just after.
+  ctx.hooks.reading = async () => {
+    delete ctx.hooks.reading;
+    reached.resolve();
+
+    await queued.promise;
+  };
+
+  const said = await ctx.sayTo('tide', 'Check the tide.');
+
+  await reached.promise;
+
+  const forgotten = ctx.forget(said, 'tide');
+
+  queued.resolve();
+
+  await forgotten;
+
+  await ctx.settle();
+
+  expect(ctx.turnEnds.map((end) => end.outcome)).toStrictEqual(['finished']);
 });

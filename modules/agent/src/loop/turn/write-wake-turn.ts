@@ -7,11 +7,11 @@ import { sendUpdate } from './send-update.ts';
 import type { Moved, StepRun } from './types.ts';
 import { writeNews } from './write-news.ts';
 
-// No message to answer: a queued wake opens the turn.
+// No message to answer: a queued wake opens the turn, unless a pause leaves the thread to the user.
 export async function writeWakeTurn(run: StepRun): Promise<Moved> {
   const wakes = collectPendingWakes(run.allRecords);
 
-  if (wakes.length === 0) {
+  if (wakes.length === 0 || run.thread.step.isForUser) {
     return 'wait';
   }
 

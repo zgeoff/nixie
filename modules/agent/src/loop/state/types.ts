@@ -159,7 +159,7 @@ export type LoopRecord = RecordBase &
         // The message that cut the retry's wait short before this request, so it cuts no other.
         readonly cutBy?: string;
 
-        // The place in the log just behind a message whose pictures had no room in it.
+        // The place in the log just behind the newest message that it had no room for.
         readonly leftBeforeSeq?: number;
 
         // The context window of the model it went to.
