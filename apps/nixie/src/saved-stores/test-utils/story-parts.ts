@@ -9,6 +9,7 @@ import { INSTRUCTIONS_STORY } from './instructions-story.ts';
 import { KERNEL_HOST_STORY } from './kernel-host-story.ts';
 import { KERNEL_STORY } from './kernel-story.ts';
 import { LOCKED_SECRETS_STORY } from './locked-secrets-story.ts';
+import { MCP_STORY } from './mcp-story.ts';
 import { MEMORY_STORY } from './memory-story.ts';
 import { MODELS_STORY } from './models-story.ts';
 import { NOTEBOOK_STORY } from './notebook-story.ts';
@@ -41,6 +42,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   RULES_STORY,
   DEVICES_STORY,
   SECRETS_STORY,
+  MCP_STORY,
   LOCKED_SECRETS_STORY,
   FILES_STORY,
   TIMERS_STORY,

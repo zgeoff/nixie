@@ -28,6 +28,7 @@ function setupTest() {
 
       return Promise.resolve('file-1');
     },
+    finishSignIn: () => Promise.reject(new Error('not in this test')),
     signedIn: () =>
       createDevices({
         sessionKinds: [{ name: 'app', actor: { id: 'gardener', label: 'Gardener' } }],

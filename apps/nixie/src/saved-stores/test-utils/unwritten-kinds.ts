@@ -1,9 +1,9 @@
 import type { UnwrittenKinds } from './types.ts';
 
 const NO_SEND =
-  'neither the standard nor the small distribution has an operation that sends, so no store holds one until a feature that sends ships, and the part of that feature writes it';
+  'the only operations of the standard distribution that send are those of a tool server, each sends once at once, and the story runs none while nixie is paused or stopping';
 
-const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in through your browser';
+const ENDED_SIGN_IN = 'nixie drops the words of a sign-in through your browser as it ends';
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
@@ -21,11 +21,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'kernel.notice-waiting':
     'only a thread that could not take a notice makes it wait, and the standard distribution takes each one at once unless a write fails',
   'kernel.send-answered': NO_SEND,
-  'kernel.send-attempt-started': NO_SEND,
   'kernel.send-held': NO_SEND,
-  'kernel.send-outcome': NO_SEND,
   'kernel.send-probed': NO_SEND,
-  'kernel.send-queued': NO_SEND,
   'kernel.send-restored': NO_SEND,
   'kernel.send-retry-scheduled': NO_SEND,
   'kernel.send-unknown': NO_SEND,
@@ -42,10 +39,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
   'notebook.note-restored': 'no operation, worker or import of the notebook restores a note',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
-  'secrets.sign-in-asked': NO_BROWSER_SIGN_IN,
-  'secrets.sign-in-ended': NO_BROWSER_SIGN_IN,
-  'secrets.sign-in-sent': NO_BROWSER_SIGN_IN,
-  'secrets.trouble-changed': NO_BROWSER_SIGN_IN,
+  'secrets.sign-in-ended': ENDED_SIGN_IN,
+  'secrets.sign-in-sent': ENDED_SIGN_IN,
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
   'tasks.tool-gone':
     'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',
