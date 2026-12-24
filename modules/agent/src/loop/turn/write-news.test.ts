@@ -607,3 +607,53 @@ test('it tells the next turn once of a tool that came, on the transcript it has'
     openings: records.filter((record) => record.kind === 'opened').length,
   }).toStrictEqual({ told: 1, openings: 1 });
 });
+
+test('it tells of a pause that held a mail back behind 64 messages that wake nobody', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'One.' }, { text: 'Two.' });
+
+  for (let index = 0; index < 64; index += 1) {
+    await ctx.say(`Row ${String(index)}.`, false);
+  }
+
+  await ctx.pause();
+  await ctx.tell('The seeds shipped.');
+
+  ctx.clock.advance(3_600_000);
+
+  await ctx.resume();
+  await ctx.settle();
+
+  expect(ctx.requests.flatMap((_, index) => ctx.readEvents(index)).flat()).toContain(
+    '- Thu 1 Jan, 01:00, UTC · You were held from 00:00 to 01:00 (1 h).',
+  );
+});
+
+test('it still tells of a restore at the next message when a quiet wake came first', async () => {
+  const ctx = await setupTest({
+    runsWhileHeld: 'user',
+    idleWake: { afterMs: 1000, renderText: () => 'It is quiet.' },
+  });
+
+  ctx.script(
+    { text: 'One.' },
+    { toolUses: [{ name: 'turn_end_silently', input: {} }] },
+    { text: 'Two.' },
+  );
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.writeRestored();
+  await ctx.resume();
+
+  ctx.clock.advance(1000);
+
+  await ctx.settle();
+  await ctx.say('Where were we?');
+  await ctx.settle();
+
+  expect(JSON.stringify(ctx.requests.at(-1)?.messages)).toContain(
+    'nixie was restored from a backup',
+  );
+});

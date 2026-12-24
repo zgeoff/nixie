@@ -253,3 +253,45 @@ test('it tries a full turn again at once when the user writes, and once for each
     ],
   });
 });
+
+test('it starts no turn in a pause for a mail that 64 messages kept out of the turn before', async () => {
+  const ctx = await setupTest({ runsWhileHeld: 'user' });
+
+  const held = ctx.scriptHeld({ text: 'One.' });
+
+  ctx.script({ text: 'Two.' });
+
+  await ctx.sayMany(1, 64, false);
+  await ctx.tell('The seeds shipped.');
+
+  await held.entered;
+
+  await ctx.pause();
+
+  held.release();
+
+  await ctx.settle();
+
+  const paused = ctx.requests.length;
+
+  await ctx.resume();
+  await ctx.settle();
+
+  expect({ paused, resumed: ctx.requests.length }).toStrictEqual({ paused: 1, resumed: 2 });
+});
+
+test('it opens the next turn with a message left behind that wakes nobody, though one before it is for later', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'One.' }, { text: 'Two.' });
+
+  await ctx.pause();
+  await ctx.sayMany(1, 1);
+  await ctx.sayMany(2, 63, false);
+  await ctx.say('Row 65.', { atMs: 9_000_000 });
+  await ctx.sayMany(66, 1, false);
+  await ctx.resume();
+  await ctx.settle();
+
+  expect(ctx.readBrought().at(-1)?.last).toBe(66);
+});
