@@ -1,4 +1,5 @@
 import { toTagged } from '@zgeoff/std';
+import { readIntactEnvelopes } from '../../act/read-intact-envelopes.ts';
 import { readIsActionForgotten } from '../../act/read-is-action-forgotten.ts';
 import type { KernelWriteTx } from '../../kernel-parts.ts';
 import type { ActionID } from '../../types.ts';
@@ -27,27 +28,39 @@ export async function readStanding(
 
   const action = await deps.parts().actions.readActionFacts(ktx, toTagged<ActionID>(row.action_id));
 
-  let stoppedAtMs: number | null = null;
+  const stops: { readonly stopped_at_ms: number; readonly event_id: string }[] = [];
 
   for (const subject of action?.cause ?? []) {
     const stop = await ktx.db
       .selectFrom('kernel_stopped_causes')
-      .select('stopped_at_ms')
+      .select(['stopped_at_ms', 'event_id'])
       .where('cause_type', '=', subject.type)
       .where('cause_id', '=', subject.id)
       .executeTakeFirst();
 
     if (stop !== undefined) {
-      stoppedAtMs = Math.max(stoppedAtMs ?? 0, stop.stopped_at_ms);
+      stops.push(stop);
     }
   }
+
+  const read = await readIntactEnvelopes(
+    deps.context.log,
+    ktx.tx,
+    stops.map((stop) => stop.event_id),
+  );
+
+  // The clock may have moved back since the retry, and the order of the log still shows a stop that
+  // came after the send's latest event.
+  const isStoppedLast = read.envelopes.some((stop) => stop.seq > row.last_seq);
 
   // At the same time as the retry, either may have come first, and the stop is the safe reading.
   return {
     isForgotten,
-    isStopped: stoppedAtMs !== null,
+    isStopped: stops.length > 0,
     isStoppedSinceRetry:
-      stoppedAtMs !== null &&
-      (row.owner_retry_at_ms === null || stoppedAtMs >= row.owner_retry_at_ms),
+      isStoppedLast ||
+      stops.some(
+        (stop) => row.owner_retry_at_ms === null || stop.stopped_at_ms >= row.owner_retry_at_ms,
+      ),
   };
 }

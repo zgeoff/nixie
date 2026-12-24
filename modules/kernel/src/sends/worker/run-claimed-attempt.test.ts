@@ -111,6 +111,52 @@ async function setupTest() {
         seenDescriptionVersion: question.description.version,
       });
     },
+
+    // Loses the answer of a crossing, stops its work, and chooses "Send it again". A pause holds the
+    // next attempt until a second after that word.
+    sendAgainAfterStop: async (tripID: string) => {
+      const cause = { type: 'trips.trip', id: tripID } as const;
+      const cross = harbour.cross;
+
+      harbour.cross = () => Promise.reject(new Error('the radio went quiet'));
+
+      await testHost.capability(undefined, { cause: [cause] }).act('ferry.cross', {
+        route: 'north',
+      });
+
+      await waitFor(async () => {
+        await waitForQuiet();
+
+        testHost.clock.advance(60_000);
+
+        const open = await readQuestions();
+
+        expect(open.map((question) => question.reason.kind)).toStrictEqual(['unknown-send']);
+      });
+
+      const [question] = await readQuestions();
+
+      invariant(question?.description.kind === 'drawn', 'one card is open and drawn');
+
+      harbour.cross = cross;
+
+      await testHost.write(trips, (tx) => tx.stopCause(cause));
+
+      testHost.clock.advance(1000);
+
+      await you.act('kernel.pause', {});
+
+      await you.act('kernel.answer', {
+        questionID: question.id,
+        choice: 'retry',
+        edits: [],
+        seenDescriptionVersion: question.description.version,
+      });
+
+      testHost.clock.advance(1000);
+
+      await you.act('kernel.resume', {});
+    },
   };
 }
 
@@ -712,6 +758,119 @@ test('it gives no new place to an attempt whose work was stopped while it was ou
   };
 
   await ctx.capability(undefined, { cause: [cause] }).act('ferry.cross', { route: 'north' });
+
+  await out.promise;
+
+  await ctx.write(ctx.trips, (tx) => tx.stopCause(cause));
+
+  landing.resolve(undefined);
+
+  await waitForQuiet();
+
+  expect(rulings).toStrictEqual([
+    { kind: 'deny', reason: 'the work was stopped, so it goes to no new place' },
+  ]);
+});
+
+test('it gives no new place to the attempt of "Send it again" stopped after the clock went back', async () => {
+  const ctx = await setupTest();
+
+  const rulings: DestinationRuling[] = [];
+  const out = Promise.withResolvers<undefined>();
+  const landing = Promise.withResolvers<undefined>();
+
+  ctx.harbour.cross = async (_route, context) => {
+    out.resolve(undefined);
+
+    await landing.promise;
+
+    const ruling = await context.checkDestination('https://south.example/tickets');
+
+    rulings.push(ruling);
+
+    return 'crossed';
+  };
+
+  await ctx.sendAgainAfterStop('trip-1');
+
+  await out.promise;
+
+  ctx.clock.setBack(3_600_000);
+
+  await ctx.write(ctx.trips, (tx) => tx.stopCause({ type: 'trips.trip', id: 'trip-1' }));
+
+  landing.resolve(undefined);
+
+  await waitForQuiet();
+
+  expect(rulings).toStrictEqual([
+    { kind: 'deny', reason: 'the work was stopped, so it goes to no new place' },
+  ]);
+});
+
+test('it lets the attempt of "Send it again" go to a new place after an earlier stop', async () => {
+  const ctx = await setupTest();
+
+  const rulings: DestinationRuling[] = [];
+
+  ctx.harbour.cross = async (_route, context) => {
+    const ruling = await context.checkDestination('https://south.example/tickets');
+
+    rulings.push(ruling);
+
+    return 'crossed';
+  };
+
+  await ctx.sendAgainAfterStop('trip-1');
+
+  await waitForQuiet();
+
+  expect(rulings).toStrictEqual([{ kind: 'allow', reason: 'as the test says' }]);
+});
+
+test('it refuses a new place that a rule denies to the attempt of "Send it again"', async () => {
+  const ctx = await setupTest();
+
+  const rulings: DestinationRuling[] = [];
+
+  ctx.denied.add('south.example');
+
+  ctx.harbour.cross = async (_route, context) => {
+    const ruling = await context.checkDestination('https://south.example/tickets');
+
+    rulings.push(ruling);
+
+    return 'crossed';
+  };
+
+  await ctx.sendAgainAfterStop('trip-1');
+
+  await waitForQuiet();
+
+  expect(rulings).toStrictEqual([{ kind: 'deny', reason: 'as the test says' }]);
+});
+
+test('it gives no new place to the attempt of "Send it again" once the work is stopped again', async () => {
+  const ctx = await setupTest();
+
+  const rulings: DestinationRuling[] = [];
+  const out = Promise.withResolvers<undefined>();
+  const landing = Promise.withResolvers<undefined>();
+  const cause = { type: 'trips.trip', id: 'trip-1' } as const;
+
+  ctx.harbour.cross = async (_route, context) => {
+    out.resolve(undefined);
+
+    await landing.promise;
+
+    const ruling = await context.checkDestination('https://south.example/tickets');
+
+    rulings.push(ruling);
+
+    return 'crossed';
+  };
+
+  await ctx.sendAgainAfterStop('trip-1');
 
   await out.promise;
 
