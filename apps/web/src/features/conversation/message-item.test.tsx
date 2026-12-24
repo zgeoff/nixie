@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
-import { conversationModule } from './conversation-module.ts';
+import { conversationModule } from './conversation-module.tsx';
 import { MessageItem } from './message-item.tsx';
 
 test("it shows the last error in a failed task's message without the marks for the model", () => {

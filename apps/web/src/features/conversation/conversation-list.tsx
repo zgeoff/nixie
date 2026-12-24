@@ -10,14 +10,20 @@ import { formatTurnActivity } from './format-turn-activity.ts';
 import { MessageItem } from './message-item.tsx';
 import { pickPostedMessageID } from './pick-posted-message-id.ts';
 import { placeTimelineNotes } from './place-timeline-notes.ts';
-import { TurnSummary } from './turn-summary.tsx';
-import type { EndedTurn, Message, TurnPreview } from './types.ts';
+import { TurnLine } from './turns/turn-line.tsx';
+import type { TurnEntry } from './turns/types.ts';
+import type { Message, TurnPreview } from './types.ts';
 
 export interface ConversationListProps {
   readonly messages: readonly Message[];
   readonly notes: ModuleTimelineNotes['sets'];
   readonly actors: Actors;
-  readonly endedTurns: readonly EndedTurn[];
+
+  // the lines of the turns, by the message they stand after, or null for those before them all
+  readonly lines: ReadonlyMap<string | null, readonly TurnEntry[]>;
+
+  // the actions whose queued sends you stopped
+  readonly stoppedActionIDs: ReadonlySet<string>;
   readonly turn: TurnPreview | null;
   readonly entries: readonly UnsentEntry[];
   readonly isWorking: boolean;
@@ -67,8 +73,6 @@ export function ConversationList(props: ConversationListProps): ReactNode {
     return messageID === null || !shown.has(messageID);
   });
 
-  const placed = new Set(props.endedTurns.map((turn) => turn.afterMessageID));
-
   const activity = props.isWaiting ? null : formatTurnActivity(props.turn);
 
   const notePlacements = props.notes.map((set) => ({
@@ -76,22 +80,25 @@ export function ConversationList(props: ConversationListProps): ReactNode {
     placement: placeTimelineNotes(props.messages, set.notes, props.actors.youID),
   }));
 
+  const renderLines = (messageID: string | null): ReactNode =>
+    (props.lines.get(messageID) ?? []).map((entry) => (
+      <TurnLine
+        entry={entry}
+        key={entry.key}
+        messages={props.messages}
+        stoppedActionIDs={props.stoppedActionIDs}
+        youID={props.actors.youID}
+      />
+    ));
+
   return (
     <>
       <ol aria-label="Conversation" className={css(column, list)}>
-        {props.endedTurns
-          .filter((turn) => turn.afterMessageID === null || !shown.has(turn.afterMessageID))
-          .map((turn) => (
-            <TurnSummary key={turn.turnID} turn={turn} />
-          ))}
+        {renderLines(null)}
         {props.messages.map((message) => (
           <Fragment key={message.messageID}>
             <MessageItem actors={props.actors} message={message} onForgotten={props.onForgotten} />
-            {placed.has(message.messageID)
-              ? props.endedTurns
-                  .filter((turn) => turn.afterMessageID === message.messageID)
-                  .map((turn) => <TurnSummary key={turn.turnID} turn={turn} />)
-              : null}
+            {renderLines(message.messageID)}
             {notePlacements.map((setPlacement) => {
               const notes = setPlacement.placement.get(message.messageID) ?? [];
 

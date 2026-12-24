@@ -17,6 +17,9 @@ export interface StartFreshControlProps {
 
   // reads the line that the press left, and settles once the read ends
   readonly onStarted: () => Promise<void>;
+
+  // what else stands in the row
+  readonly children?: ReactNode;
 }
 
 const row = css({
@@ -81,6 +84,7 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
         >
           Start fresh
         </button>
+        {props.children}
         {start.isError ? (
           <span role="status">
             {describePressError('The fresh start did not go through.', start.error)}

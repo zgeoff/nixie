@@ -1,15 +1,20 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { readAgain } from '../../system/act/read-again.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
+import type { WireEvent } from '../../system/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { conversationThreadID } from './constants.ts';
 import { findTurnTrouble } from './find-turn-trouble.ts';
 import { shouldReadTrouble } from './should-read-trouble.ts';
-import type { TurnTrouble } from './types.ts';
+import { isTurnEvent } from './turns/is-turn-event.ts';
+import type { TranscriptRecord, TurnTrouble } from './types.ts';
 
 export interface TurnRecords {
+  // oldest first
+  readonly records: readonly TranscriptRecord[];
+
   // what went wrong with the conversation's last turns
   readonly trouble: TurnTrouble;
 
@@ -17,14 +22,22 @@ export interface TurnRecords {
   readonly endedTurnIDs: readonly string[];
 }
 
+// The most records that one page of messages asks for.
+const recordsPerPage = 200;
+
 // What the conversation's transcript says of its last turns, read whenever the live feed asks for it.
-export function useTurnRecords(): TurnRecords {
+// pages: how many pages of messages show, each of which asks for more records while the page shows them.
+export function useTurnRecords(showsRecords: boolean, pages: number): TurnRecords {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const feed = useLiveFeed();
 
   const transcript = useQuery({
-    ...buildOperationQuery(nixie, 'agent.transcript', { threadID: conversationThreadID }),
+    ...buildOperationQuery(nixie, 'agent.transcript', {
+      threadID: conversationThreadID,
+      ...(showsRecords ? { limit: recordsPerPage * Math.max(pages, 1) } : {}),
+    }),
+    placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
   });
 
@@ -38,16 +51,24 @@ export function useTurnRecords(): TurnRecords {
     () =>
       feed.addReader({
         operation: 'agent.transcript',
-        shouldRead: (event) => shouldReadTrouble(event, latest.current),
+        shouldRead: (event) =>
+          shouldReadTrouble(event, latest.current) ||
+          isRenewal(event) ||
+          (showsRecords && isTurnEvent(event)),
         read: () => readAgain(queryClient, buildOperationKey('agent.transcript')),
       }),
-    [feed, queryClient],
+    [feed, queryClient, showsRecords],
   );
 
   return {
+    records,
     trouble,
     endedTurnIDs: records.flatMap((record) =>
       record.kind === 'turn-ended' && record.turnID !== null ? [record.turnID] : [],
     ),
   };
+}
+
+function isRenewal(event: WireEvent): boolean {
+  return event.eventKind === 'agent.renewed' && event.subject.id === conversationThreadID;
 }
