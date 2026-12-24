@@ -101,12 +101,16 @@ async function setupTest() {
       const waitForNextTry = async () => {
         const before = host.tries;
 
-        // A try comes after two waits, the second of which starts only once the first ends.
-        await waitFor(() => {
-          clock.advance(10_000);
+        // A try comes after two waits, the second of which starts only once the first ends. Each move
+        // is the longest pause nixie leaves between two tries, so few moves reach the next one.
+        await waitFor(
+          () => {
+            clock.advance(30_000);
 
-          expect(host.tries).toBeGreaterThan(before);
-        });
+            expect(host.tries).toBeGreaterThan(before);
+          },
+          { intervalMs: 5 },
+        );
       };
 
       const model: JourneyModel = {
@@ -183,6 +187,21 @@ async function setupTest() {
       invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
 
       return read.value.map((record) => record.kind).filter((kind) => kind.startsWith('request-'));
+    },
+
+    // Waits on a page of its own until the conversation's turn waits for its model.
+    waitForModelWait: async (you: ReturnType<ServedJourney['client']>) => {
+      const controller = new AbortController();
+
+      const stream = await you.follow({ previews: true }, { signal: controller.signal });
+
+      for await (const event of stream) {
+        if (event.kind === 'preview' && event.preview.kind === 'model-wait') {
+          break;
+        }
+      }
+
+      controller.abort();
     },
 
     // Waits until the conversation holds as many messages.
@@ -665,6 +684,7 @@ test('it starts while the sandbox host is down, shows what keeps failing without
   };
 
   await you.act('conversation.post', { text: 'Which bed did I plant?' });
+  await ctx.waitForModelWait(you);
   await down.waitThroughOutage();
 
   // A page that opens partway through the outage.
@@ -786,28 +806,20 @@ test('it notices that the sandbox host went away with nobody using it, and answe
 
   hosted.host.isSilent = true;
 
-  // The next ping comes within a minute, and nothing else asks the host.
+  // The next ping comes within a minute, and nothing else asks the host. One more wait of a second
+  // can follow, so each look moves the clock on too.
   ctx.clock.advance(60_000);
 
   await waitFor(async () => {
+    ctx.clock.advance(1000);
+
     const status = await you.act('kernel.status', {});
 
     expect(JSON.stringify(status)).toInclude('sandboxes.host');
   });
 
   await you.act('conversation.post', { text: 'And after that?' });
-
-  const controller = new AbortController();
-
-  const stream = await you.follow({ previews: true }, { signal: controller.signal });
-
-  for await (const event of stream) {
-    if (event.kind === 'preview' && event.preview.kind === 'model-wait') {
-      break;
-    }
-  }
-
-  controller.abort();
+  await ctx.waitForModelWait(you);
 
   const whileSilent = await readTexts();
 
@@ -817,6 +829,8 @@ test('it notices that the sandbox host went away with nobody using it, and answe
   ctx.clock.advance(30_000);
 
   await waitFor(async () => {
+    ctx.clock.advance(1000);
+
     const status = await you.act('kernel.status', {});
 
     expect(JSON.stringify(status)).not.toInclude('sandboxes.host');
