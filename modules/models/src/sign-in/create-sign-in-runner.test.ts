@@ -16,6 +16,9 @@ import { buildCodeProvider } from '../test-utils/build-code-provider.ts';
 
 async function setupTest(policy: Policy = allowAll) {
   const lines: string[] = [];
+
+  // The body of each renewal.
+  const renewals: string[] = [];
   const outside = createTestPassNetwork();
 
   // What the login site answers, which a test replaces.
@@ -57,7 +60,18 @@ async function setupTest(policy: Policy = allowAll) {
     features: [built.models.feature],
     services: [built.vault],
     policy,
-    network: outside.network,
+    network: {
+      ...outside.network,
+      fetch: (pass, url, init) => {
+        if (new URL(url).pathname === '/token') {
+          const body = typeof init?.body === 'string' ? init.body : '';
+
+          renewals.push(body);
+        }
+
+        return outside.network.fetch(pass, url, init);
+      },
+    },
     startMs: 1_000_000,
     workers: 'running',
     scrubText: (text) => built.vault.scrubText(text),
@@ -79,6 +93,7 @@ async function setupTest(policy: Policy = allowAll) {
   return {
     login,
     lines,
+    renewals,
     outside,
     act,
     press: () => act('models.connect', { provider: 'orchard' }),
@@ -617,6 +632,63 @@ test('it renews the sign-in for a model request under rules that ask, because th
   expect({ status: answer.status, sent: ctx.outside.requests.slice(-2) }).toStrictEqual({
     status: 200,
     sent: ['https://login.test/token', 'https://orchard.test/v1'],
+  });
+});
+
+test('it waits for a new sign-in once the provider ends the old one, and goes on with the new one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.press();
+
+  ctx.accept('refresh-fern-token');
+
+  await ctx.wait(5000);
+
+  await ctx.act('models.choose', {
+    conversation: { provider: 'orchard', model: 'pear-1', effort: 'high' },
+  });
+
+  const first = await ctx.send();
+
+  ctx.login.renew = () => Response.json({ error: 'invalid_grant' }, { status: 400 });
+
+  await ctx.wait(3_600_000);
+
+  const ended = await ctx.send();
+  const provider = await ctx.readProvider();
+  const held = await ctx.readModel();
+
+  ctx.login.renew = () => Response.json({ access_token: 'access-fern-2', expires_in: 3600 });
+  ctx.login.check = () => Response.json({ kind: 'waiting' });
+
+  await ctx.press();
+  await ctx.wait(5000);
+
+  const heldBeforeCode = await ctx.readModel();
+
+  ctx.accept('refresh-moss-token');
+
+  await ctx.wait(5000);
+
+  const next = await ctx.send();
+
+  expect({
+    statuses: [first.status, ended.status, next.status],
+    state: provider?.state,
+    held,
+    kindBeforeCode: heldBeforeCode?.kind,
+    tokens: ctx.renewals.map((body) => /refresh-\w+-token/u.exec(body)?.[0]),
+  }).toStrictEqual({
+    statuses: [200, 401, 200],
+    state: 'ended',
+    held: {
+      kind: 'waiting',
+      provider: 'orchard',
+      reason: 'sign-in-ended',
+      text: 'The orchard ended its sign-in.',
+    },
+    kindBeforeCode: 'waiting',
+    tokens: ['refresh-fern-token', 'refresh-fern-token', 'refresh-moss-token'],
   });
 });
 
