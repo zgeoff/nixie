@@ -120,14 +120,13 @@ test('it makes a passkey and taps it in the new tab after a reset', async () => 
 
 test('it leaves the browser library as it was after a start, and after a start that fails', async () => {
   const ctx = setupTest();
-  const launch = chromium.launch;
 
   await ctx.startPage(ctx.chromePath);
 
-  const afterStart = chromium.launch;
+  const isWrappedAfterStart = Object.hasOwn(chromium, 'launch');
   const failing = ctx.startPage('/var/empty/no-browser');
 
   await expect(failing).rejects.toThrow();
 
-  expect([afterStart === launch, chromium.launch === launch]).toStrictEqual([true, true]);
+  expect([isWrappedAfterStart, Object.hasOwn(chromium, 'launch')]).toStrictEqual([false, false]);
 });

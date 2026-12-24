@@ -37,12 +37,12 @@ async function startWithPasskeys(start: () => Promise<ServiceInstance>): Promise
   const playwright = await import('playwright-core');
 
   const chromium = playwright.chromium;
-  const original = chromium.launch;
+  const launch = chromium.launch.bind(chromium);
 
   const adding = new Map<Page, Promise<void>>();
 
   chromium.launch = async (options) => {
-    const browser = await original.call(chromium, options);
+    const browser = await launch(options);
 
     // a reset opens a new context, so each one is watched
     browser.on('context', (context) => {
@@ -68,7 +68,8 @@ async function startWithPasskeys(start: () => Promise<ServiceInstance>): Promise
 
     return { ...service, methods: waitForHolders(service.methods, adding) };
   } finally {
-    chromium.launch = original;
+    // the library's own launch is on its class, so it shows again
+    Reflect.deleteProperty(chromium, 'launch');
   }
 }
 
