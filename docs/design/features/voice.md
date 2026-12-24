@@ -156,8 +156,9 @@ connecting is your own act.
   `contacts`. The key may go to that origin alone, in its own header.
 - `change` takes `model`, `dollarsPerSecond` and `dollarsPerQuestion`. It refuses a price for a
   question below the shipped one as `price-too-low`, because the allowance would then let too much
-  through. It changes data and can be undone. A question that already waits keeps the model and the
-  price it was asked with.
+  through. It changes data and can be undone. A question that waits to be sent keeps the model and
+  the price it was asked with. One that still waits on a card uses the new ones, so an approval
+  never holds to an old price.
 - `disconnect` removes the key. Sound files are refused from then on, and the ones you sent stay.
 
 ### The listener
