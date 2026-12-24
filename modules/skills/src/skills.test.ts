@@ -336,7 +336,7 @@ test('it refuses a write against a version another write replaced, and names the
 
   const version = first.kind === 'done' && first.value.kind === 'skill' ? first.value.version : '';
 
-  await ctx.assistant.act('skills.write', {
+  const replaced = await ctx.assistant.act('skills.write', {
     name: 'compost',
     version,
     files: [
@@ -358,10 +358,12 @@ test('it refuses a write against a version another write replaced, and names the
     ],
   });
 
+  invariant(replaced.kind === 'done', 'the skill was written again');
+
   expect(stale).toStrictEqual({
     kind: 'refused',
     actionID: expect.any(String),
-    refusal: { kind: 'stale', name: 'compost', version: expect.not.stringMatching(version) },
+    refusal: { kind: 'stale', name: 'compost', version: replaced.value.version },
   });
 });
 
@@ -379,7 +381,7 @@ test("it refuses the assistant's write as stale once the owner changed the owner
 
   const version = first.kind === 'done' && first.value.kind === 'skill' ? first.value.version : '';
 
-  await ctx.owner.act('skills.write', {
+  const replaced = await ctx.owner.act('skills.write', {
     name: 'garden',
     version,
     files: [
@@ -401,10 +403,12 @@ test("it refuses the assistant's write as stale once the owner changed the owner
     ],
   });
 
+  invariant(replaced.kind === 'done', 'the skill was written again');
+
   expect(stale).toStrictEqual({
     kind: 'refused',
     actionID: expect.any(String),
-    refusal: { kind: 'stale', name: 'garden', version: expect.not.stringMatching(version) },
+    refusal: { kind: 'stale', name: 'garden', version: replaced.value.version },
   });
 });
 
