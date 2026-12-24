@@ -4,6 +4,8 @@ import type { ScriptedReply } from './types.ts';
 const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'code_run',
   'files_send',
+  'memory_list_unused',
+  'memory_move_topic',
   'notebook_forget',
   'notebook_link',
   'notebook_retire',

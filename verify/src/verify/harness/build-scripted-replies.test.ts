@@ -234,6 +234,37 @@ test('it reads each skill before the reply', () => {
   ]);
 });
 
+test("it makes any tool calls in order, and puts the ID of the user's newest message where a call names it", () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'I filed both.',
+      toolUses: [
+        { name: 'memory_remember', input: { text: 'Keeps bees', sourceIDs: ['$message'] } },
+        { name: 'memory_recall', input: { topics: true } },
+      ],
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    {
+      name: 'log_read',
+      input: { threadID: 'conversation' },
+      result: '{"entries":[{"messageID":"msg_b2","who":"user"}]}',
+    },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    {
+      name: 'log_read',
+      input: { threadID: 'conversation', include: ['user'], newestFirst: true, limit: 1 },
+    },
+    { name: 'memory_remember', input: { text: 'Keeps bees', sourceIDs: ['msg_b2'] } },
+    { name: 'memory_recall', input: { topics: true } },
+    'I filed both.',
+  ]);
+});
+
 test('it runs a program, and sends the first file that the run wrote', () => {
   const replies = buildScriptedReplies(
     {
