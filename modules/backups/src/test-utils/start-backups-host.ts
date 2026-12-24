@@ -141,7 +141,8 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
     pause: () => running.host.capability().act('kernel.pause', {}),
     resume: () => running.host.capability().act('kernel.resume', {}),
     round: () => running.host.runWorker('backups.stage'),
-    writeRestored: (copyID: string) => running.host.writeRestored({ copyID, takenAtMs: START_MS }),
+    writeRestored: (copyID: string) =>
+      running.host.writeRestored({ copyID, takenAtMs: started.clock.now() }),
     readKind: (kind: string) => running.host.readKindPayloads(kind),
     readWaiting: () =>
       running.host.read(running.shed, (tx) => running.backups.waiting.read(tx.wired)),

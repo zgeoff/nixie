@@ -5,12 +5,12 @@ import { READS_BACKUPS } from '../constants.ts';
 import { pickForgetInBackups } from '../reads/pick-forget-in-backups.ts';
 import type { ForgetInBackups } from '../reads/pick-forget-in-backups.ts';
 import { readNotice } from '../reads/read-notice.ts';
-import type { NoticeOptions } from '../reads/read-notice.ts';
 import { parseBackupEvent } from '../state/parse-backup-event.ts';
+import { readCopyTakenAtMs } from '../state/read-copy-taken-at-ms.ts';
 import { readIsRestored } from '../state/read-is-restored.ts';
 import { readLastCheck } from '../state/read-last-check.ts';
 import { readSet } from '../state/read-set.ts';
-import type { BackupsScope, NumberedSet } from '../types.ts';
+import type { BackupsScope, NoticeOptions, NumberedSet } from '../types.ts';
 
 const readInput = z.strictObject({});
 const waitingOutput = z.object({ set: z.int(), stagedAtMs: field.time() });
@@ -32,7 +32,8 @@ const onOutput = z.object({
   lastReceivedAtMs: field.time().nullable(),
   waiting: waitingOutput.nullable(),
 
-  // Why the newest set that the job answered for failed, or null when it was published.
+  // Why the newest set that the job answered for failed, or null when it was published, or when it
+  // failed before the copy that nixie was restored from.
   failure: z.string().nullable(),
   lastCheck: checkOutput.nullable(),
   forget: z.enum(['pending', 'failed', 'complete', 'unknown']),
@@ -75,10 +76,17 @@ export function buildReadBackups(
 
       const published = await readSet(tx, { states: ['published'], order: 'newest' });
       const waiting = await readSet(tx, { states: ['staged'], order: 'newest' });
-      const answered = await readSet(tx, { states: ['published', 'failed'], order: 'newest' });
+      const copyTakenAtMs = await readCopyTakenAtMs(tx);
+
+      const answered = await readSet(tx, {
+        states: ['published', 'failed'],
+        order: 'newest',
+        receivedAfterMs: copyTakenAtMs,
+      });
+
       const check = await readLastCheck(tx);
       const failure = await readFailure(tx, answered);
-      const forget = await readForgetInBackups(tx, seen.readIsLookGood());
+      const forget = await readForgetInBackups(tx, seen.readIsLookGood(), copyTakenAtMs);
       const picked = await readNotice(tx, seen.readNoticeOptions());
 
       const notice = picked.notice;
@@ -112,14 +120,24 @@ async function readFailure(tx: Tx, answered: NumberedSet | null): Promise<string
   return received?.kind === 'backups.received' ? received.payload.failure : null;
 }
 
-async function readForgetInBackups(tx: Tx, isLookGood: boolean): Promise<ForgetInBackups> {
+async function readForgetInBackups(
+  tx: Tx,
+  isLookGood: boolean,
+  copyTakenAtMs: number,
+): Promise<ForgetInBackups> {
   const minLogSeq = await tx.readLastForgetSeq();
+  const newest = await readSet(tx, { states: ['staged', 'failed'], order: 'newest', minLogSeq });
+
+  // A failure from before a restore says nothing of what storage received since.
+  const answeredAtMs = newest?.receivedAtMs ?? null;
+  const isOld = answeredAtMs !== null && answeredAtMs <= copyTakenAtMs;
+
   const published = await readSet(tx, { states: ['published'], order: 'newest', minLogSeq });
 
   return pickForgetInBackups({
     isLookGood,
     hasForgotten: minLogSeq > 0,
     isPublished: published !== null,
-    newest: await readSet(tx, { states: ['staged', 'failed'], order: 'newest', minLogSeq }),
+    newest: isOld ? null : newest,
   });
 }

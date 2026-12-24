@@ -4,13 +4,12 @@ import { BACKUP_SET_SUBJECT_TYPE, LOOK_EVERY_MS } from './constants.ts';
 import { buildReadBackups } from './operations/build-read-backups.ts';
 import { buildStageBackup } from './operations/build-stage-backup.ts';
 import { pickHealth } from './reads/pick-health.ts';
-import type { Notice } from './reads/pick-notice.ts';
 import { readNotice } from './reads/read-notice.ts';
 import { runRound } from './round/run-round.ts';
 import type { BackupsMemory } from './round/types.ts';
 import { BACKUP_MIGRATIONS } from './schema/backup-migrations.ts';
 import { backupProjection } from './state/backup-projection.ts';
-import type { BackupsOptions, BackupsTables, WaitingItem, WaitingRead } from './types.ts';
+import type { BackupsOptions, BackupsTables, Notice, WaitingItem, WaitingRead } from './types.ts';
 
 // Copies the store on a schedule and after each forget, into a folder that a separate job ships from.
 // Off, it still answers that it is off, and does nothing after a forget either.

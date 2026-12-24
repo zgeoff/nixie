@@ -39,6 +39,11 @@ export function buildScriptedReplies(
     toolUse: { name: 'skills_read', input: { name } },
   }));
 
+  const backup =
+    reply.backup === true
+      ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
+      : [];
+
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
 
   return addToolSearches([
@@ -47,6 +52,7 @@ export function buildScriptedReplies(
     ...ruleCondition,
     ...notebook,
     ...skillRead,
+    ...backup,
     ...codeRun,
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     { text: reply.text, ...forConversation },

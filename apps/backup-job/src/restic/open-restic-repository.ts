@@ -31,6 +31,7 @@ const HOST = 'nixie';
 
 const listedSnapshot = z.object({
   id: z.string(),
+  time: z.iso.datetime({ offset: true }),
   paths: z.array(z.string()),
   tags: z.array(z.string()).default([]),
 });
@@ -53,6 +54,9 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
         ...options.storageEnv,
         RESTIC_REPOSITORY: options.settings.address,
         RESTIC_PASSWORD: options.settings.password,
+
+        // restic reads the time of a copy in the zone of its environment.
+        TZ: 'UTC',
       },
       stdinPath,
     });
@@ -99,8 +103,22 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
   ): Promise<string> => {
     const tags = formatTags(mark).flatMap((tag) => ['--tag', tag]);
 
+    // The time of the copy, because the set may have waited for storage.
+    const time = ['--time', formatResticTime(mark.takenAtMs)];
+
     const ended = await start(
-      ['backup', '--json', '--quiet', '--host', HOST, '--group-by', 'host', ...tags, ...args],
+      [
+        'backup',
+        '--json',
+        '--quiet',
+        '--host',
+        HOST,
+        '--group-by',
+        'host',
+        ...time,
+        ...tags,
+        ...args,
+      ],
       stdinPath,
     );
 
@@ -128,7 +146,8 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
     }
 
     return listed.map((snapshot) => {
-      const mark = parseTags(snapshot.tags);
+      const tagged = parseTags(snapshot.tags);
+      const mark = tagged === null ? null : { ...tagged, takenAtMs: Date.parse(snapshot.time) };
 
       return {
         snapshotID: snapshot.id,
@@ -290,6 +309,11 @@ function formatStderr(
     .replaceAll(/\/\/[^/\s@]+@/gu, '//<credential>@')
     .trim()
     .slice(0, MAX_FAILURE_CHARACTERS);
+}
+
+// The one form of a time that restic takes, such as 2031-02-03 09:00:00.
+function formatResticTime(atMs: number): string {
+  return new Date(atMs).toISOString().slice(0, 19).replace('T', ' ');
 }
 
 const summarySchema = z.object({ message_type: z.literal('summary'), snapshot_id: z.string() });

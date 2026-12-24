@@ -24,6 +24,8 @@
 - [triggers](feature-triggers.md): Start a task at a time, on a schedule or when it is quiet
 - [models](feature-models.md): Connect a model provider, and choose a model
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
+- [backups](feature-backups.md): See how the backups are, back up now, and go back to an earlier
+  hour
 - [failures](feature-failures.md): See what keeps failing, and that it recovered
 - [health](feature-health.md): See which part of nixie is not well, and why
 - [code](feature-code.md): Run a program in a sandbox, and see its card

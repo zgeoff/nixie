@@ -5,6 +5,7 @@ import { CatchBoundary, RouterProvider } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { YouContext } from '../actors/you-context.ts';
+import { openBrowserSocket } from '../connections/open-browser-socket.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { browserPageView } from '../live/browser-page-view.ts';
 import { LiveProvider } from '../live/live-provider.tsx';
@@ -96,6 +97,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       now: props.now,
       storage: browserTabStorage,
       page: browserPageView,
+      openSocket: openBrowserSocket,
       passkeys: {
         prompts: browserPasskeyPrompts,
         request: desk.request,

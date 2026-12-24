@@ -28,6 +28,13 @@ async function setupTest(options: BackupsHostOptions = {}) {
 
       host.staging.sets.set(set, { manifest, receipt: null });
     },
+    readTrouble: async () => {
+      const read = await host.read();
+
+      invariant(read.state === 'on', 'nixie makes backups');
+
+      return { failure: read.failure, forget: read.forget, cause: read.notice?.cause ?? null };
+    },
     readWhy: () => [...host.staging.sets.values()].map((found) => found.manifest?.why),
     readChecks: async () => {
       const checks = await host.readKind('backups.checked');
@@ -332,6 +339,72 @@ test('it stages nothing after a restore until the resume, then what is due', asy
   expect({ held, resumed: ctx.readWhy() }).toStrictEqual({ held: [], resumed: ['forget'] });
   expect([read, resumed]).toMatchObject([{ waitsForResume: true }, { waitsForResume: false }]);
   expect(answer).toMatchObject({ kind: 'refused', refusal: { code: 'restore-waits' } });
+});
+
+test('it sets aside a failure from before the copy it was restored from, and tells of the next one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.forgetNote();
+  await ctx.round();
+
+  ctx.fail(1, 'no room');
+
+  await ctx.round();
+
+  const failed = await ctx.readTrouble();
+
+  await ctx.writeRestored('older-copy');
+
+  const restored = await ctx.readTrouble();
+
+  await ctx.resume();
+  await ctx.round();
+
+  const resumed = await ctx.readTrouble();
+
+  ctx.advanceHours(1);
+
+  await ctx.round();
+
+  ctx.fail(2, 'still no room');
+
+  await ctx.round();
+
+  const failedAgain = await ctx.readTrouble();
+
+  expect([failed, restored, resumed, failedAgain]).toStrictEqual([
+    { failure: 'no room', forget: 'failed', cause: 'failed' },
+    { failure: null, forget: 'pending', cause: null },
+    { failure: null, forget: 'pending', cause: null },
+    { failure: 'still no room', forget: 'failed', cause: 'failed' },
+  ]);
+});
+
+test('it sets aside a check that failed before the copy it was restored from', async () => {
+  const ctx = await setupTest();
+
+  ctx.pair.opened = { kind: 'broken', reason: 'no mark' };
+
+  await ctx.round();
+
+  ctx.publish(1);
+
+  await ctx.round();
+
+  ctx.staging.answerFetch({ kind: 'pair', folder: '/fetched', fileNames: [] });
+
+  await ctx.round();
+
+  const before = await ctx.readTrouble();
+
+  await ctx.writeRestored('older-copy');
+
+  const after = await ctx.readTrouble();
+
+  expect([before, after]).toStrictEqual([
+    { failure: null, forget: 'complete', cause: 'check' },
+    { failure: null, forget: 'complete', cause: null },
+  ]);
 });
 
 test('it stages a scheduled set while a pause of yours holds', async () => {

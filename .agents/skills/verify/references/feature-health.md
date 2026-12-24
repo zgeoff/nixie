@@ -7,8 +7,7 @@ first, each with its reason.
 
 - parts: each part, such as the disk or the sandbox host, with its reason or its note.
 - last-backup: when storage last took a backup, or that a restore holds the backups back until the
-  user resumes nixie. Can't be driven: a backup that storage took, because `local` runs no backup
-  job, and a restore, because no command makes one.
+  user resumes nixie. To ship a backup or restore one, follow the [backups map](feature-backups.md).
 - providers: how each model provider that the user connected stands. To connect one, follow the
   [models map](feature-models.md).
 

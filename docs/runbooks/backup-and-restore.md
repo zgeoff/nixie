@@ -77,6 +77,8 @@ keys, so no backup in storage opens what you forgot.
    Expect: a log line with `"event":"backup.published"`, and exit code 0. The job makes both
    repositories when it sends its first backup.
 
+   Without a scheduler, keep `nixie-backup loop` running instead.
+
 | Setting for the job                                            | What it holds                                                |
 | -------------------------------------------------------------- | ------------------------------------------------------------ |
 | `NIXIE_BACKUP_DATA_REPOSITORY`                                 | The restic address of the data repository                    |
@@ -84,6 +86,7 @@ keys, so no backup in storage opens what you forgot.
 | `NIXIE_BACKUP_KEY_REPOSITORY`                                  | The restic address of the key repository                     |
 | `NIXIE_BACKUP_KEY_PASSWORD`                                    | Its password                                                 |
 | `NIXIE_BACKUP_RESTIC`                                          | The path of restic, when it isn't on the `PATH`              |
+| `NIXIE_BACKUP_POLL_SECONDS`                                    | Seconds the loop waits between passes: 60 by default         |
 | `NIXIE_BACKUP_KEEP_HOURLY`, `_DAILY`, `_WEEKLY` and `_MONTHLY` | How many backups of the data stay: 24, 7, 4 and 6 by default |
 
 To move to other storage, give both repositories new addresses, then delete the old ones, because
@@ -120,7 +123,15 @@ days.
    Read access to storage is enough. Where nixie or its job already runs, also set
    `NIXIE_BACKUP_DIR` and `NIXIE_FILES_DIR` as the job has them, so that the fetch can refuse a
    folder inside either one.
-2. Fetch the newest backup into a folder that doesn't exist yet, outside `NIXIE_BACKUP_DIR` and
+2. To go back further than the newest backup, list the backups in storage, and copy the `snapshotID`
+   of the one you want from a line whose `repository` is `data`. Its `time` is when nixie took the
+   copy, in UTC.
+
+   ```bash
+   nixie-backup snapshots
+   ```
+
+3. Fetch the newest backup into a folder that doesn't exist yet, outside `NIXIE_BACKUP_DIR` and
    `NIXIE_FILES_DIR`:
 
    ```bash
@@ -128,12 +139,12 @@ days.
    ```
 
    Expect: a log line with `"event":"backup.fetched"`. To go back further, add
-   `--data-snapshot <id>` with the whole ID of an older snapshot in the data repository. The newest
-   keys open that snapshot, so what you forgot since then stays forgotten.
+   `--data-snapshot <snapshot_id>` with the whole ID from the list. The newest keys open that
+   snapshot, so what you forgot since then stays forgotten.
 
-3. Put your copy of the root key at `NIXIE_ROOT_KEY_PATH`, then [restore](#restore) from
+4. Put your copy of the root key at `NIXIE_ROOT_KEY_PATH`, then [restore](#restore) from
    `<backup_folder>`.
-4. Delete `<backup_folder>` once nixie runs on the restored store. It holds the keys beside the
+5. Delete `<backup_folder>` once nixie runs on the restored store. It holds the keys beside the
    data.
 
 When a fetch is cut short, it leaves `<backup_folder>.partial`, and the next one refuses with
@@ -171,12 +182,28 @@ Before you confirm, copy out any set in the warning that you want to keep.
    runs. For the reason, read [decision 0079](../decisions/0079-a-restored-store-starts-held.md).
 5. Sign each device in again with a code from `nixie enrol-code`. The first start signed every
    device out, so a device that you signed out after the backup can't get back in.
-6. To run the held work again, press **Resume nixie** in the banner the web client shows on every
+6. Check that this is the time you want. Soon after you resume, nixie sends a backup whose keys
+   replace the ones in storage, and the backups from after the one you restored can never be opened
+   again. To go to one of those, [go forward to it](#go-forward-to-a-later-backup) before you
+   resume.
+7. To run the held work again, press **Resume nixie** in the banner the web client shows on every
    page.
 
 With a store at the data path, the restore keeps that store's newer keys, so what you forgot since
 the backup stays forgotten. Without one, it uses the keys in the backup, and anything you forgot
 after the backup comes back.
+
+## Go forward to a later backup
+
+After a restore, you can still go to a backup that nixie took after the one you restored, until you
+resume nixie. [Fetch it from storage](#fetch-a-backup-from-storage) into a folder first, then:
+
+1. Stop nixie, and move aside the store at `NIXIE_DATA_PATH`, with every file beside it whose name
+   starts with the store's. nixie refuses a later backup while the restored store is in place.
+2. [Restore](#restore) the backup that you fetched. Anything you forgot after the newest backup in
+   storage comes back, so forget it again once nixie runs.
+3. Delete the files that you moved aside once nixie runs on the backup you wanted. They hold the
+   keys beside the data.
 
 ## Go back after a failed upgrade
 
@@ -194,9 +221,9 @@ When `nixie start` refuses a store because of the release you changed to, read h
   2. Start the release you had. Unless you had paused nixie, it runs its work again at once, and a
      send that waited goes out once.
 
-When the restore's last line says that nixie starts held, nixie ran or was restored after it took
-the copy, or had not started since an earlier restore. Start the release you had, then resume nixie
-as step 6 of [Restore](#restore) says.
+When the restore says that nixie starts held, nixie ran or was restored after it took the copy, or
+had not started since an earlier restore. Start the release you had, then check the time and resume
+nixie, as steps 6 and 7 of [Restore](#restore) say.
 
 ## After a forget
 

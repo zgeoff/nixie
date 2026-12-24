@@ -1,7 +1,7 @@
 import { renameSync, writeFileSync } from 'node:fs';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { ignoreRejection, readOptionalText } from '@zgeoff/std';
+import { ignoreRejection, readOptionalText, toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { parseEnrolmentCode } from '../parse-enrolment-code.ts';
@@ -35,12 +35,21 @@ export interface NixieRunnerOptions {
   readonly onLine: (line: string) => void;
 }
 
+interface RestoreOptions {
+  // moves the store out of the way first, so nixie restores with the backup's own keys
+  readonly setsStoreAside: boolean;
+}
+
 export interface NixieRunner {
   readonly dataPath: string;
   readonly readModel: () => ModelKind;
 
   // Empties the store's folder and installs a new store, on the real time again. nixie must be down.
   readonly reset: (model: ModelKind) => Promise<void>;
+
+  // Puts the backup in the folder in place of the store. nixie must be down. A refused restore throws,
+  // and leaves the store as it was. Set the store aside first for a backup that is newer than it.
+  readonly restore: (folder: string, options: RestoreOptions) => Promise<void>;
 
   // Starts nixie on its store and returns the address it names once it serves.
   readonly start: () => Promise<string>;
@@ -93,11 +102,11 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
     skippedMs: 0,
   };
 
-  const spawn = (command: string) => {
+  const spawn = (...args: readonly string[]) => {
     // only the start serves
-    const port = command === 'start' ? running.port : 0;
+    const port = args[0] === 'start' ? running.port : 0;
 
-    const child = Bun.spawn([process.execPath, options.cliPath, command], {
+    const child = Bun.spawn([process.execPath, options.cliPath, ...args], {
       cwd: folder,
       env: {
         ...env,
@@ -121,12 +130,12 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
     return child;
   };
 
-  const runCommand = async (command: string): Promise<string> => {
-    const child = spawn(command);
+  const runCommand = async (...args: readonly string[]): Promise<string> => {
+    const child = spawn(...args);
 
     const [printed, exitCode] = await Promise.all([child.stdout.text(), child.exited]);
 
-    invariant(exitCode === 0, `nixie ${command} exited ${String(exitCode)}`);
+    invariant(exitCode === 0, `nixie ${args.join(' ')} exited ${String(exitCode)}: ${printed}`);
 
     return printed;
   };
@@ -172,6 +181,27 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
     dataPath: env.NIXIE_DATA_PATH,
     readModel: () => running.model,
     reset,
+    restore: async (from, restoring) => {
+      const asidePath = `${env.NIXIE_DATA_PATH}.aside`;
+
+      if (restoring.setsStoreAside) {
+        renameSync(env.NIXIE_DATA_PATH, asidePath);
+      }
+
+      const restored = await toSettledResult(runCommand('restore', '--from', from, '--yes'));
+
+      if (restored.status === 'fulfilled') {
+        await rm(asidePath, { force: true });
+
+        return;
+      }
+
+      if (restoring.setsStoreAside) {
+        renameSync(asidePath, env.NIXIE_DATA_PATH);
+      }
+
+      throw restored.reason;
+    },
     start: async () => {
       const child = spawn('start');
 
