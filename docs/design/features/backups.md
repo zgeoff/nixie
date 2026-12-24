@@ -175,6 +175,19 @@ From top to bottom, the page shows:
 - It shows while `waitsForResume` is `true` too, with the warning before a resume. The banner with
   the **Resume** button is on every page, so the warning stands straight under the banner, above
   every other notice, and you read it before you press.
+- With backups on, `nixie restore` prints the warning too, after the line that says nixie starts
+  held. So does `nixie stage-backup`, when it refuses because a restore waits.
+- The app says which notice stands first, because the order of its modules is the order of the bar,
+  where Tasks comes before Backups. The notices of modules that it doesn't name follow in the bar's
+  order:
+
+  ```ts
+  startWeb({
+    modules: webModules, // in the bar's order
+    notices: ['backups', 'tasks'], // NEW, optional. The modules whose notices come first, in order
+  });
+  ```
+
 - The web shell draws each module's `Notice` (NEW) with its own lines above the page. A module's
   `Provider` sits outside the shell instead. A line there would push the box where you write below
   the edge of the window, and its link would load the whole app again.
@@ -202,7 +215,8 @@ From top to bottom, the page shows:
   snapshot to `fetch`. `snapshots` leaves out each snapshot that `fetch` would refuse: one the job
   never finished, one that another program wrote, and one that the newest keys don't open.
 - After a restore, the later backups you left behind stay in the list until the next backup goes
-  out, because its keys replace theirs. To go forward again, restore a later one before you resume.
+  out, because its keys replace theirs. To go forward again, restore a later one before you resume,
+  as [the steps for going back](#going-back-to-an-earlier-time) say.
 - Pick the hour to go back to by a snapshot's time, which is when nixie took the copy. The job gives
   restic that time, because a copy can wait for hours while storage is down. The job adds the copy's
   number and why it was made as tags (NEW).
@@ -221,9 +235,12 @@ From top to bottom, the page shows:
 5. Sign in with a new code, and check the listed tasks.
 6. Check that this is the time you want, then resume. The first backup after that replaces the keys.
    The backups that nixie took after the one you restored then never open again. Until then, you can
-   fetch one of those and restore it.
+   fetch one of those and restore it. Move the restored store aside first, with every file whose
+   name starts with the store's, because nixie refuses a later backup while that store is in place.
 
-The newest keys open every older copy, so something you forgot since then stays forgotten.
+The newest keys open every older copy, so something you forgot since then stays forgotten. When you
+move the restored store aside, the restore uses the backup's own keys. Anything you forgot after the
+newest backup in storage then comes back, so forget it again.
 
 The list says for each task whether a step was open and how many actions wait for an outcome. The
 [tasks](tasks.md) web module draws it above every page through its own `Notice`, from
@@ -244,7 +261,7 @@ The schedule, both operations, the health check, the job's `run` and `fetch`, an
 built, with their tests. These steps are left:
 
 1. Add `notice` and `waitsForResume` to `backups.read`, and draw each module's `Notice` in the web
-   shell.
+   shell, in the order that the app gives.
 2. Add the web module: the page, the notice and the line before a forget.
 3. Add `loop` and `snapshots` to the job. The [deployment](deployment.md) builds its image.
 4. Add the list of tasks to check after a restore, in the web module of [tasks](tasks.md).

@@ -536,8 +536,8 @@ await parts.work.begin(tx.wired, threadID, {
   its description.
 - **After a restore**, the module lists above every page the tasks that were in the middle of
   something, from `threads.read-restored`, which is built. Each links to its page, and says whether
-  a step was open and how many actions wait for an outcome. The list goes when you resume nixie.
-  [Backups](backups.md) has the rest of a restore.
+  a step was open and how many actions wait for an outcome. The list goes when you resume nixie. It
+  stands below the warning of [Backups](backups.md), which has the rest of a restore.
 
 ### When something happens in the middle
 
