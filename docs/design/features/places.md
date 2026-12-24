@@ -64,9 +64,10 @@ export function createPlaces(options: PlacesOptions) {
 - **A block is an entry in the list.** v1 rewrites a generated deny rule each time you block a
   place. Here one rule you can read denies `@blocked`, and places never edits a rule.
 - **One tool proposes a place, with or without a name.** v1 has a second tool for one contact. The
-  card shows the name of a new entry alone, because a yes never renames a place you hold already.
-- **Approving a proposal takes no passkey tap, unless it lifts a block.** Marking the same place
-  known on the page takes none either, and you can take a mark back at once.
+  card shows a name only for a new entry, because a yes never renames a place you hold already.
+- **Approving a proposal takes no passkey tap, unless it lifts a block.** You still have to
+  [agree to this](#choices-only-you-can-make). Marking the same place known on the page takes none
+  either, and you can take a mark back at once.
 - **The list lives only in nixie.** v1 also reads a seed file from a repo.
 - **nixie's own phone number stays with [texts](texts.md)**, which hands it to places. v1 keeps it
   as an entry in places.
@@ -79,7 +80,7 @@ export function createPlaces(options: PlacesOptions) {
   a block. A block of a form with a plus part leaves `robin@shop.example` open, so block that
   address to stop them all. A known address still covers itself alone.
 - **You can't block a public suffix**, such as `co.uk`, because a block covers every site under it.
-- **An addition: you can forget an entry for good**, as with every other record in nixie.
+- **v2 lets you forget an entry for good**, as with every other record in nixie.
 
 Everything else stays as in v1. A builder could overlook these:
 
@@ -92,8 +93,9 @@ Everything else stays as in v1. A builder could overlook these:
 - The assistant blocks at once only a place that is on the list already. It proposes any other.
 - The assistant can see who added each place. In v1 it asks for that with a `detail` switch.
 - "Mark known" on a card never lifts a block.
-- Marking a whole mail domain known, such as `@shop.example`, lets nixie write to anyone there
-  without asking. You can mark one address instead.
+- Marking a whole mail domain known, such as `@shop.example`, makes every address there known. A
+  rule that lets nixie write to known places then covers anyone there. You can mark one address
+  instead.
 
 ### What shouldn't come along
 
@@ -114,14 +116,14 @@ takes a tap for every proposal.
 You or the assistant give a place as text. One function, `parsePlace`, reads it, and every operation
 and list uses that function.
 
-| You write                            | Kind                     | Kept as              | Covers                                         |
-| ------------------------------------ | ------------------------ | -------------------- | ---------------------------------------------- |
-| `https://www.Shop.example:8443/cart` | site                     | `shop.example`       | the site. A block also covers its subdomains   |
-| `*.shop.example`                     | site, with subdomains    | `*.shop.example`     | the site and every subdomain                   |
-| `Robin@Shop.example`                 | address                  | `robin@shop.example` | that address                                   |
-| `@shop.example`                      | mail domain              | `@shop.example`      | every address there                            |
-| `@*.shop.example`                    | mail domain, with others | `@*.shop.example`    | every address there and at its subdomains      |
-| `+44 7700 900123`                    | number                   | `+447700900123`      | that number, from 6 to 15 digits after the `+` |
+| You write                            | Kind                     | Kept as              | Covers                                           |
+| ------------------------------------ | ------------------------ | -------------------- | ------------------------------------------------ |
+| `https://www.Shop.example:8443/cart` | site                     | `shop.example`       | the site. A block also covers its subdomains     |
+| `*.shop.example`                     | site, with subdomains    | `*.shop.example`     | the site and every subdomain                     |
+| `Robin@Shop.example`                 | address                  | `robin@shop.example` | that address. A block also covers its plus forms |
+| `@shop.example`                      | mail domain              | `@shop.example`      | every address there                              |
+| `@*.shop.example`                    | mail domain, with others | `@*.shop.example`    | every address there and at its subdomains        |
+| `+44 7700 900123`                    | number                   | `+447700900123`      | that number, from 6 to 15 digits after the `+`   |
 
 - Host names are read as a browser reads them, so a lookalike in another alphabet is another place.
   A URL whose host holds a backslash is unreadable.
@@ -258,8 +260,8 @@ await places.isBlocked(wired, { kind: 'host', id: 'cdn.ads.example' }); // → {
 - A site can be known and blocked by two entries. Both lists then hold it, and the deny wins.
 - `readOffers` gives `{ label: 'Mark shop.example known', operation: 'places.mark', input }` when
   all destinations of the action are one place, and that place isn't known, blocked or yours. The
-  input has `onCard: true`. The offer counts destinations and not contacts, so a mail offers the
-  person and never the mail service.
+  input has `onCard: true`. The offer counts only destinations, so a mail offers the person and
+  never the mail service.
 
 ### What is stored
 
@@ -302,9 +304,9 @@ The module also names a place for other pages, such as the place "Sam" on the ac
   `deny-blocked` does their work.
 - Each entry keeps its ID, its short ID, its name and its time, and who added it. An entry of v1's
   seed file comes in as one of yours.
-- Left out, and counted in the report: an entry you removed, an entry with neither a mark nor a
-  block, a chat handle, text that nixie can't read, and your own places, because the feature that
-  has them names them. One of your own that a rule blocks comes in as blocked.
+- The import leaves out an entry you removed, an entry with neither a mark nor a block, a chat
+  handle, text that nixie can't read, and your own places, because the feature that has them names
+  them. The report counts what it left out. One of your own that a rule blocks comes in as blocked.
 - A blocked place that can't come in, such as a chat handle, stops the import. The report says which
   one it is by its short ID, or by the rule and its place in the rule's list, and never prints it.
 - The key needs nixie's own root key, so `StagedStore` gives an importer `fingerprint`, which makes

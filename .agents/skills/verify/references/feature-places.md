@@ -1,8 +1,8 @@
 # places
 
-The user keeps a list of the sites, addresses and phone numbers that they know or block. Rules read
-the list: nixie never reaches a blocked place, however it is written, and a known one follows the
-rule the user wrote for the places they know.
+The user keeps a list of the sites, addresses and phone numbers that they know or block. nixie never
+reaches a blocked place, however it is written, and treats a known one by the rule the user wrote
+for the places they know.
 
 ## Sub-features
 
@@ -41,8 +41,8 @@ bun verify browser click --role button --name 'Add place'
 
 To see how the rules treat a place, open a rule or "New rule", and test a call under the form. Name
 any operation, untick "Can be undone", and give the place as the call's destination with the kind
-`address`, `host` or `phone-number`. The answer names the rule `deny-blocked` for a blocked place in
-any of its forms, such as `ROBIN@xn--bcher-kva.example.`.
+`address`, `host` or `phone-number`. For a blocked place, expect the rule `deny-blocked` in the
+answer, whichever of its forms you give, such as `ROBIN@xn--bcher-kva.example.`.
 
 Queue a proposal, and send a message as the [chat map](feature-chat.md) says. Queue a second reply
 for the turn that your answer starts, then answer the card in `/approvals`:
