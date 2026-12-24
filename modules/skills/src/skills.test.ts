@@ -367,7 +367,7 @@ test('it refuses a write against a version another write replaced, and names the
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'stale', name: 'compost', version: replaced.value.version },
-    sentence: `compost is now at version ${replaced.value.version}, so nothing was written. Read it again with skills_read.`,
+    sentence: `compost is now at version ${replaced.value.version}, so nothing was written. Read it again before you change it.`,
   });
 });
 
@@ -413,7 +413,7 @@ test("it refuses the assistant's write as stale once the owner changed the owner
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'stale', name: 'garden', version: replaced.value.version },
-    sentence: `garden is now at version ${replaced.value.version}, so nothing was written. Read it again with skills_read.`,
+    sentence: `garden is now at version ${replaced.value.version}, so nothing was written. Read it again before you change it.`,
   });
 });
 

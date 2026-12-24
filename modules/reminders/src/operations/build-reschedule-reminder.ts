@@ -48,17 +48,14 @@ export function buildRescheduleReminder(
     describeRefusal: (refusal) =>
       match(refusal)
         .with({ kind: 'in-the-past' }, () => IN_THE_PAST_TEXT)
-        .with(
-          { kind: 'not-found' },
-          () => 'No reminder has that ID. List them with reminders_list.',
-        )
+        .with({ kind: 'not-found' }, () => 'No reminder has that ID.')
         .with(
           { kind: 'delivered' },
-          () => "That reminder already came, so it can't move. Set a new one with reminders_set.",
+          () => "That reminder already came, so it can't move. Set a new one.",
         )
         .with(
           { kind: 'cancelled' },
-          () => "That reminder was cancelled, so it can't move. Set a new one with reminders_set.",
+          () => "That reminder was cancelled, so it can't move. Set a new one.",
         )
         .exhaustive(),
     check: async (input, tx) => {

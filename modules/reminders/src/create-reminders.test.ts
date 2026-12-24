@@ -783,7 +783,7 @@ test('it never brings back a delivered reminder on reschedule', async () => {
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'delivered' },
-    sentence: "That reminder already came, so it can't move. Set a new one with reminders_set.",
+    sentence: "That reminder already came, so it can't move. Set a new one.",
   });
 });
 
@@ -805,7 +805,7 @@ test('it never brings back a cancelled reminder on reschedule', async () => {
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'cancelled' },
-    sentence: "That reminder was cancelled, so it can't move. Set a new one with reminders_set.",
+    sentence: "That reminder was cancelled, so it can't move. Set a new one.",
   });
 });
 

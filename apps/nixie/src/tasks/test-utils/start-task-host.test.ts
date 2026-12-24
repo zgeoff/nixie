@@ -110,19 +110,19 @@ test('it refuses a repeat with no when as a task that is already open', async ()
       kind: 'refused',
       actionID: expect.any(String),
       refusal: { kind: 'already-open', taskID, sentence: kept },
-      sentence: kept,
+      sentence: 'This task was already there, so nothing was created.',
     },
     less: {
       kind: 'refused',
       actionID: expect.any(String),
       refusal: { kind: 'already-open', taskID, sentence: kept },
-      sentence: kept,
+      sentence: 'This task was already there, so nothing was created.',
     },
     more: {
       kind: 'refused',
       actionID: expect.any(String),
       refusal: { kind: 'already-open', taskID, sentence: capped },
-      sentence: capped,
+      sentence: 'This task was already there, so nothing was created.',
     },
   });
 });

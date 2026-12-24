@@ -43,11 +43,8 @@ export function buildLinkNotes(context: NotebookContext) {
     describeRefusal: (refusal) =>
       match(refusal)
         .with({ kind: 'already-linked' }, () => 'The two are linked that way already.')
-        .with(
-          { kind: 'not-found', which: 'from' },
-          () => 'No note has the ID in fromNoteID. Find it with notebook_find or notebook_list.',
-        )
-        .with({ kind: 'not-found' }, () => 'Nothing has the ID in to.')
+        .with({ kind: 'not-found', which: 'from' }, () => 'The note to link from is not there.')
+        .with({ kind: 'not-found' }, () => 'What the link goes to is not there.')
         .with({ kind: 'same-note' }, () => 'A note cannot link to itself.')
         .with({ kind: 'cycle' }, () => 'A note cannot be part of itself through another note.')
         .exhaustive(),

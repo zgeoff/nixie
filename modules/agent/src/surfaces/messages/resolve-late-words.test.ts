@@ -270,7 +270,7 @@ test('it says what the user changed on the card, for a call that then failed', a
 
   expect(words).toStrictEqual({
     text: expect.stringMatching(
-      /failed: a rule refused it\. Robin approved it at Tue 1 Jun, 08:30, UTC\.\nRobin changed this call before approving it\. The new values are:\n- Text: "Bring gloves"$/u,
+      /failed: a rule refused it\. Robin approved it at Tue 1 Jun, 08:30, UTC\.\nThis call was refused, so it did not run: not on a Sunday\nRobin changed this call before approving it\. The new values are:\n- Text: "Bring gloves"$/u,
     ),
     messageType: 'outcome',
   });

@@ -160,8 +160,6 @@ async function resolveShownOutcome(
         ? (parts.options.listShownItems?.(listing.operation, result.value) ?? [])
         : [];
 
-    const text = rendered.text;
-
     const shownPictures =
       result.kind === 'done' ? collectFileRefs(listing.output, result.value).pictures : [];
 
@@ -171,9 +169,9 @@ async function resolveShownOutcome(
     return {
       ...rendered,
       ...(leftOut === 0
-        ? { text }
+        ? {}
         : {
-            text: `${text}\nYou see the first ${String(MAX_RESULT_PICTURES)} of the ${String(shownPictures.length)} pictures in this result.`,
+            text: `${rendered.text}\nYou see the first ${String(MAX_RESULT_PICTURES)} of the ${String(shownPictures.length)} pictures in this result.`,
           }),
       ...(shownItems.length === 0 ? {} : { shownItems }),
       ...(pictures.length === 0 ? {} : { pictures }),

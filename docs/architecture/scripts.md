@@ -84,7 +84,7 @@ since either guess could act in the wrong place. The regular tools offer both un
 
 A call that waits for a card or a send keeps the script waiting. Every other end is an answer: a
 result, or an error that the program can catch, with the kind of refusal and its reason. A send
-whose end nobody knows is such an error, and its reason tells the program to check before a repeat.
+whose end nobody knows is such an error, and its reason tells the program to look before it repeats.
 When that send settles later, the caller gets one message about it, because the script has gone on.
 
 Answers that come close together are stored and heard together, since each round costs one replay.

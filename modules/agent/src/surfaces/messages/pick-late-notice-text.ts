@@ -81,7 +81,7 @@ export function pickLateNoticeText(
       ...buildFailed('the tool refused it'),
       showsResult: true,
     }))
-    .with({ kind: 'denied' }, () => buildFailed('a rule refused it'))
+    .with({ kind: 'denied' }, () => ({ ...buildFailed('a rule refused it'), showsResult: true }))
     .with({ kind: 'failed' }, (failed) =>
       settled.question?.withdrawnBy === undefined
         ? { ...FAILED, detail: failed.reason }
@@ -104,12 +104,12 @@ export function pickLateNoticeText(
     .with({ kind: 'asked' }, () => pickLaterText(settled.later, ownerAtStart, formatTime))
     .with({ kind: 'sending' }, (sending) =>
       outcome(
-        `${ownerAtStart} approved ${call}${pickStanding(sending, owner)} A message tells you how it went.`,
+        `${ownerAtStart} approved ${proposal}${pickStanding(sending, owner)} A message tells you how it went.`,
       ),
     )
     .with({ kind: 'invalid' }, () => ({
       kind: 'text',
-      text: `${ownerAtStart} approved ${call}, but its input no longer fits.`,
+      text: `${ownerAtStart} approved ${proposal}, but its input no longer fits.`,
       type: 'outcome',
       showsResult: true,
     }))

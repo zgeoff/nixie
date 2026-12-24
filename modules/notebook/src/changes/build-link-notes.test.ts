@@ -328,7 +328,7 @@ test('it names only the from-note when the owner links to a private note', async
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'not-found', which: 'to', noteIDs: [open.noteID] },
-    sentence: 'Nothing has the ID in to.',
+    sentence: 'What the link goes to is not there.',
     isPrivate: true,
   });
 });

@@ -13,7 +13,7 @@ export function describeSkillRefusal(refusal: EditRefusal): string {
     .with(
       { kind: 'stale' },
       (stale) =>
-        `${stale.name} is now at version ${String(stale.version)}, so nothing was written. Read it again with skills_read.`,
+        `${stale.name} is now at version ${String(stale.version)}, so nothing was written. Read it again before you change it.`,
     )
     .with({ kind: 'not-listed' }, () => 'No skill on your list has that name.')
     .with({ kind: 'refused' }, (refused) => refused.problems.join('\n'))

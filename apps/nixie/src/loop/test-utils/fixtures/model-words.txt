@@ -555,36 +555,45 @@ Your call to garden.dig (`act_p2m4`) failed: the tool refused it.
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 Your call to garden_dig (`act_p2m4`) failed: a rule refused it. Your human approved it at Tue 1 Jun, 18:30, Sydney.
+Your human's rules refuse this call, so it did not run: the rule spring decides
 
 ## a late result that is denied
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 Your call to garden_dig (`act_p2m4`) failed: a rule refused it.
+Your human's rules refuse this call, so it did not run: the rule spring decides
 
 ## a late result of a removed operation that is denied
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 Your call to garden.dig (`act_p2m4`) failed: a rule refused it.
+Your human's rules refuse this call, so it did not run: the rule spring decides
 
 ## a late result, approved, that is denied, beside conditions that failed
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 Your call to garden_dig (`act_p2m4`) failed: a rule refused it. Your human approved it at Tue 1 Jun, 18:30, Sydney.
+Your human's rules refuse this call, so it did not run: the rule spring decides
+The rule `spring` needs `season` for its condition, and the call left it out. The condition of the rule `dusk` failed with the error not_bool.
 
 ## a late result that is denied, beside conditions that failed
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 Your call to garden_dig (`act_p2m4`) failed: a rule refused it.
+Your human's rules refuse this call, so it did not run: the rule spring decides
+The rule `spring` needs `season` for its condition, and the call left it out. The condition of the rule `dusk` failed with the error not_bool.
 
 ## a late result of a removed operation that is denied, beside conditions that failed
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 Your call to garden.dig (`act_p2m4`) failed: a rule refused it.
+Your human's rules refuse this call, so it did not run: the rule spring decides
+The rule `spring` needs `season` for its condition, and the call left it out. The condition of the rule `dusk` failed with the error not_bool.
 
 ## a late result, approved, that is rejected
 
@@ -770,7 +779,7 @@ Your human did not answer your call to garden.dig in time, so it did not run.
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your human approved your call to garden_dig, and nixie is still sending it. A message tells you how it went.
+Your human approved your proposal `qst_w8d2` (garden_dig), and nixie is still sending it. A message tells you how it went.
 
 ## a late result that is sending
 
@@ -788,7 +797,7 @@ Your human approved your call to garden.dig, and nixie is still sending it. A me
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your human approved your call to garden_dig. It waits, because nixie is paused, and nixie goes on with it once that ends. A message tells you how it went.
+Your human approved your proposal `qst_w8d2` (garden_dig). It waits, because nixie is paused, and nixie goes on with it once that ends. A message tells you how it went.
 
 ## a late result that is sending, while nixie is paused
 
@@ -806,7 +815,7 @@ Your human approved your call to garden.dig. It waits, because nixie is paused, 
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your human approved your call to garden_dig. It waits, because nixie was restored from a backup and waits for your human, and nixie goes on with it once that ends. A message tells you how it went.
+Your human approved your proposal `qst_w8d2` (garden_dig). It waits, because nixie was restored from a backup and waits for your human, and nixie goes on with it once that ends. A message tells you how it went.
 
 ## a late result that is sending, after a restore
 
@@ -824,7 +833,7 @@ Your human approved your call to garden.dig. It waits, because nixie was restore
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your human approved your call to garden_dig. It waits, because something it uses is on hold, and nixie goes on with it once that ends. A message tells you how it went.
+Your human approved your proposal `qst_w8d2` (garden_dig). It waits, because something it uses is on hold, and nixie goes on with it once that ends. A message tells you how it went.
 
 ## a late result that is sending, while something it uses is held
 
@@ -1055,7 +1064,7 @@ Your call to garden.dig (`act_p2m4`) failed: the work it belonged to stopped.
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your human approved your call to garden_dig, but its input no longer fits.
+Your human approved your proposal `qst_w8d2` (garden_dig), but its input no longer fits.
 This call did not run, because its input doesn't fit:
 - depth: digs into the pipes.
 

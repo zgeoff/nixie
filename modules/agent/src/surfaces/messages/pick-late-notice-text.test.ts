@@ -30,6 +30,16 @@ test.each([
   });
 });
 
+test('it names the proposal that was approved, while its send still goes on', () => {
+  const ctx = setupTest();
+
+  expect(ctx.pickText(buildLateResult('sending'), { question: { shortID: 'q7' } })).toStrictEqual({
+    kind: 'text',
+    text: 'Robin approved your proposal `q7` (garden_prune), and nixie is still sending it. A message tells you how it went.',
+    type: 'outcome',
+  });
+});
+
 test('it words an approved call whose input no longer fits, and shows what is wrong with it', () => {
   const ctx = setupTest();
 
@@ -274,7 +284,7 @@ test.each([
     {
       status: 'failed',
       failure: 'a rule refused it',
-      showsResult: false,
+      showsResult: true,
     },
   ],
   [

@@ -22,8 +22,7 @@ const REFUSALS: Readonly<Record<StageRefusal['code'], string>> = {
   off: 'Backups are turned off, so nixie made none.',
   'restore-waits':
     'nixie was restored from a backup and has not been resumed yet, so it made no backup.',
-  'set-waits':
-    'An earlier backup still waits to be sent, so nixie started no new one. See how it goes with backups_read.',
+  'set-waits': 'An earlier backup still waits to be sent, so nixie started no new one.',
 };
 
 // Asks for a set, which the worker makes, because no copy of the store can be made in a transaction.

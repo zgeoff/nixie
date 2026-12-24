@@ -1,6 +1,7 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { ApplyTx, Operation, ReadTx, WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { CHANGES_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { toSubjectID } from '../../to-subject-id.ts';
@@ -59,7 +60,15 @@ export function buildCreateTask(
     output: createTaskOutput,
     refusal: createRefusal,
     describeRefusal: (refusal) =>
-      refusal.kind === 'over-limit' ? describeOverLimit(refusal) : refusal.sentence,
+      match(refusal)
+        .with({ kind: 'over-limit' }, (over) => describeOverLimit(over))
+        .with({ kind: 'unknown-tools' }, () => 'The task asks for a tool that it may not use.')
+        .with(
+          { kind: 'already-open' },
+          () => 'This task was already there, so nothing was created.',
+        )
+        .with({ kind: 'name-taken' }, { kind: 'wait-refused' }, (refused) => refused.sentence)
+        .exhaustive(),
 
     // Looking for the name opens every open task, and the result holds nothing of the others.
     sources: (output, touched) =>

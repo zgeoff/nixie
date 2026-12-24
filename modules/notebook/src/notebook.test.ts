@@ -6,17 +6,12 @@ function setupTest() {
 }
 
 test.each([
-  [
-    'notebook.edit',
-    { body: 'Changed.' },
-    { isPrivate: true },
-    'No note has that ID. Find it with notebook_find or notebook_list.',
-  ],
-  ['notebook.retire', {}, {}, 'There is no note with that ID.'],
-  ['notebook.forget', { version: 1 }, {}, 'There is no note with that ID.'],
+  ['notebook.edit', { body: 'Changed.' }, { isPrivate: true }],
+  ['notebook.retire', {}, {}],
+  ['notebook.forget', { version: 1 }, {}],
 ] as const)(
   'it answers %s on a private note to the owner as not found, and changes nothing',
-  async (name, extra, recorded, sentence) => {
+  async (name, extra, recorded) => {
     const ctx = await setupTest();
 
     const written = await ctx.asAssistant('notebook.write', {
@@ -35,7 +30,7 @@ test.each([
         kind: 'refused',
         actionID: expect.any(String),
         refusal: { kind: 'not-found' },
-        sentence,
+        sentence: 'There is no note with that ID.',
         ...recorded,
       },
       after: before,
