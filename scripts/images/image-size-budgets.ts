@@ -5,4 +5,5 @@ import type { ImageName } from './image-names.ts';
 export const imageSizeBudgets: Record<ImageName, number> = {
   nixie: 168,
   code: 327,
+  backup: 100,
 };
