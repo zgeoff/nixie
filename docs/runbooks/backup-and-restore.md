@@ -185,8 +185,8 @@ Before you confirm, copy out any set in the warning that you want to keep.
 6. Check that this is the time you want. Soon after you resume, nixie sends a backup whose keys
    replace the ones in storage, and the backups from after the one you restored can never be opened
    again. To go to one of those, stop nixie, move the store at `NIXIE_DATA_PATH` somewhere else, and
-   restore the backup now. nixie refuses a backup that is newer than the store's keys, so the move
-   comes first. Anything you forgot after the newest backup in storage then comes back.
+   restore the backup now. nixie refuses a later backup while the restored store is in place, so the
+   move comes first. Anything you forgot after the newest backup in storage then comes back.
 7. To run the held work again, press **Resume nixie** in the banner the web client shows on every
    page.
 
