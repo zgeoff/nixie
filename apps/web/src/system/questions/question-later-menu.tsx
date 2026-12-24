@@ -27,7 +27,7 @@ const field = css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', ga
 // time of their own, on the clock of the zone nixie is set to.
 export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
   const nixie = useNixieClient();
-  const zone = useNixieZone();
+  const zone = useNixieZone() ?? new Intl.DateTimeFormat().resolvedOptions().timeZone;
   const isCatchingUp = useCatchingUp('kernel.questions');
 
   // The time the offered ones count from, or null while the menu is closed.

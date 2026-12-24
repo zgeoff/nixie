@@ -1,0 +1,52 @@
+import { expect, test } from 'bun:test';
+import { buildEmptyRuleDraft } from '../../system/rule-form/build-empty-rule-draft.ts';
+import { buildMandateInput } from './build-mandate-input.ts';
+
+test('it leaves the end to nixie when the field is empty', () => {
+  const built = buildMandateInput(
+    {
+      title: ' Seed orders ',
+      ends: '',
+      rules: [{ ...buildEmptyRuleDraft(), effects: 'wallet.pay' }],
+    },
+    'Europe/London',
+  );
+
+  expect(built).toStrictEqual({
+    kind: 'built',
+    input: { title: 'Seed orders', rules: [{ ruling: 'allow', effects: ['wallet.pay'] }] },
+  });
+});
+
+test('it gives the instant of the end on the clock of the zone', () => {
+  const built = buildMandateInput(
+    { title: 'Seed orders', ends: '2031-06-04T18:30', rules: [buildEmptyRuleDraft()] },
+    'Europe/London',
+  );
+
+  expect(built).toStrictEqual({
+    kind: 'built',
+    input: {
+      title: 'Seed orders',
+      rules: [{ ruling: 'allow' }],
+      until: Date.UTC(2031, 5, 4, 17, 30),
+    },
+  });
+});
+
+test.each([
+  ['an end that is no date', { ends: 'soon' }, 'Pick a date and a time for the end.'],
+  ['an empty title', { title: ' ' }, 'Give the mandate a title.'],
+  [
+    'a rule that does not read',
+    { rules: [buildEmptyRuleDraft(), { ...buildEmptyRuleDraft(), price: 'ten' }] },
+    'Rule 2: Write the price as a number of dollars.',
+  ],
+])('it refuses %s', (_name, changed, message) => {
+  const built = buildMandateInput(
+    { title: 'Seed orders', ends: '', rules: [buildEmptyRuleDraft()], ...changed },
+    'UTC',
+  );
+
+  expect(built).toStrictEqual({ kind: 'invalid', message });
+});
