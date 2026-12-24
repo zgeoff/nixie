@@ -1,10 +1,10 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
+import { readLostThrough } from '../charge/read-lost-through.ts';
 import { CHANGES_SPENDING, MOST_DOLLARS } from '../constants.ts';
 import { toDollars } from '../money/to-dollars.ts';
 import { toMicrosUp } from '../money/to-micros-up.ts';
-import { toZonedDate } from '../period/to-zoned-date.ts';
 import { CHARGES_PROJECTION } from '../projections/charges-projection.ts';
 import { readLimits } from '../settings/read-limits.ts';
 import { spendingSettings } from '../settings/spending-settings.ts';
@@ -24,9 +24,6 @@ const setAllowanceInput = z.strictObject({
 });
 
 type SetAllowanceInput = z.infer<typeof setAllowanceInput>;
-
-// The zone whose date is the latest anywhere, so no charge made by now has a later one.
-const LATEST_ZONE = 'Pacific/Kiritimati';
 
 // Changes what a paid tool may cost. It holds from the next call, and takes nothing back. It also lets
 // every paid tool go on when nixie can't read what the user set, or a charge, not even at a start.
@@ -65,15 +62,18 @@ export function buildSetAllowance(
       const limits = await readLimits(tx);
       const hasCharges = await tx.readIsWhole([CHARGES_PROJECTION.name]);
 
-      const isFirstAfterLoss = !hasCharges && limits.lostThrough === null;
+      // The first one after the loss counts, so a later save makes no tool wait again.
+      const lostThrough =
+        hasCharges || limits.lostThrough !== null ? limits.lostThrough : await readLostThrough(tx);
 
       await spendingSettings.change(tx, {
         allowances: {
           ...limits.set,
           [input.tool]: { ...limits.set[input.tool], [input.period]: micros },
         },
+        ...limits.healed,
         ...(limits.isKnown ? {} : { isSetAgain: true }),
-        ...(isFirstAfterLoss ? { lostThrough: toZonedDate(tx.nowMs, LATEST_ZONE) } : {}),
+        ...(lostThrough === limits.lostThrough ? {} : { lostThrough }),
       });
 
       return done(null);

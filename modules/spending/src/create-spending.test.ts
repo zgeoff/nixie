@@ -690,6 +690,127 @@ test('it never spends a day twice past a damaged charge, not even with the longe
   ]);
 });
 
+test('it stops again for a charge that is damaged after a save during a fault that a restart healed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.charge({ key: 'call-1', dollars: 1 });
+
+  await seedSkippedEvent(ctx.testHost.store, 'charges');
+
+  await ctx.you.act('spending.set-allowance', {
+    tool: 'orchard.search',
+    period: 'day',
+    dollars: 5,
+  });
+
+  const healed = await ctx.restart();
+
+  ctx.testHost.clock.advance(40 * 24 * 60 * 60_000);
+
+  // a paid read, which says that it changes nothing
+  await healed.you.act('orchard.search', { dollars: 5 });
+
+  await seedDamagedEvent(ctx.testHost.store, { kind: 'spending.charged', projection: 'charges' });
+
+  const next = await ctx.restart();
+  const room = await next.charge({ key: 'call-3', dollars: 5 });
+  const read = await next.read();
+
+  expect({ room, issues: read.issues }).toStrictEqual({
+    room: { kind: 'no-room', period: 'day', resetsOn: null },
+    issues: [expect.stringContaining('Restart nixie')],
+  });
+});
+
+test('it stops again for an allowance that is damaged after a save during a fault that a restart healed', async () => {
+  const ctx = await setupTest();
+
+  const day = { tool: 'orchard.search', period: 'day' } as const;
+
+  await seedSkippedEvent(ctx.testHost.store, 'settings-settings');
+
+  await ctx.you.act('spending.set-allowance', { ...day, dollars: 5 });
+
+  const healed = await ctx.restart();
+
+  await healed.you.act('spending.set-allowance', { ...day, dollars: 4 });
+  await healed.you.act('spending.set-allowance', { ...day, dollars: 1 });
+
+  await seedDamagedEvent(ctx.testHost.store, {
+    kind: 'spending.settings-changed',
+    projection: 'settings-settings',
+  });
+
+  const next = await ctx.restart();
+  const room = await next.charge({ key: 'call-1', dollars: 1 });
+
+  expect(room).toStrictEqual({ kind: 'no-room', period: 'day', resetsOn: null });
+});
+
+test('it never counts a loss as past because the clock was set back before you saved an allowance', async () => {
+  const ctx = await setupTest();
+
+  await ctx.charge({ key: 'call-1', dollars: 1 });
+  await ctx.charge({ key: 'call-2', dollars: 4 });
+
+  await seedDamagedEvent(ctx.testHost.store, { kind: 'spending.charged', projection: 'charges' });
+
+  const next = await ctx.restart();
+
+  ctx.testHost.clock.setBack(25 * 60 * 60_000);
+
+  await next.you.act('spending.set-allowance', {
+    tool: 'orchard.search',
+    period: 'month',
+    dollars: null,
+  });
+
+  const room = await next.charge({ key: 'call-3', dollars: 4 });
+
+  expect(room).toStrictEqual({ kind: 'no-room', period: 'day', resetsOn: '2026-11-05' });
+});
+
+test('it says why the tools wait until a new week and a new month have both started', async () => {
+  const ctx = await setupTest();
+
+  const dayMs = 24 * 60 * 60_000;
+
+  // Wednesday 30 December, so the loss may be dated the 31st, in a week that ends on 3 January
+  ctx.testHost.clock.advance(56 * dayMs);
+
+  await ctx.charge({ key: 'call-1', dollars: 5 });
+
+  await seedDamagedEvent(ctx.testHost.store, { kind: 'spending.charged', projection: 'charges' });
+
+  const next = await ctx.restart();
+
+  await next.you.act('spending.set-allowance', {
+    tool: 'orchard.search',
+    period: 'week',
+    dollars: 5,
+  });
+
+  ctx.testHost.clock.advance(3 * dayMs);
+
+  const within = await next.read();
+
+  ctx.testHost.clock.advance(2 * dayMs);
+
+  const past = await next.read();
+
+  expect([
+    [within.day, within.issues, within.tools[0]?.full],
+    [past.day, past.issues, past.tools[0]?.full],
+  ]).toStrictEqual([
+    [
+      '2027-01-02',
+      [expect.stringContaining('up to 2026-12-31')],
+      { period: 'week', resetsOn: '2027-01-04' },
+    ],
+    ['2027-01-04', [], null],
+  ]);
+});
+
 test('it keeps, shows and holds one rounded allowance', async () => {
   const ctx = await setupTest();
 

@@ -88,7 +88,7 @@ export function createSpending<const Tool extends string>(options: SpendingOptio
 
   const charge = kit.port(
     (tx, tool: PaidTool, asked: Charge) => writeCharge(tx, readZone, tool, asked),
-    { recordsUse: [SPENDING_KINDS.charged] },
+    { recordsUse: [SPENDING_KINDS.charged, 'spending.settings-changed'] },
   );
 
   const settle = kit.port(

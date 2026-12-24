@@ -206,13 +206,15 @@ async function readShown(
 const CHARGES_ISSUE =
   "nixie can't read every charge, so every paid tool has stopped. Restart nixie, which reads them all again. If this line is still here after that, save an allowance. Each allowance then starts from its next new day, week or month, and one with no limit doesn't wait.";
 
-// Once a month has started after the last charge that nixie can't read, no total misses it.
+// Once a week and a month have started after the last charge that nixie can't read, no total misses it.
 function collectLostIssues(lost: LostCharges, today: string): readonly string[] {
   return match(lost)
     .with({ kind: 'none' }, () => [])
     .with({ kind: 'unknown' }, () => [CHARGES_ISSUE])
     .with({ kind: 'through' }, (through) =>
-      through.date < getPeriodBounds(today, 'month').from ? [] : [formatLostIssue(through.date)],
+      PERIODS.every((period) => through.date < getPeriodBounds(today, period).from)
+        ? []
+        : [formatLostIssue(through.date)],
     )
     .exhaustive();
 }
