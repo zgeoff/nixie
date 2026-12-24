@@ -53,11 +53,12 @@ export async function readIsDecided(
     zone: await readConditionZone(deps.readZone, tx.wired),
   };
 
-  const given = Object.fromEntries([...unknown].map((name) => [name, UNKNOWN_ARGUMENT]));
+  const names = unknown === 'all' ? [] : [...unknown];
+  const given = Object.fromEntries(names.map((name) => [name, UNKNOWN_ARGUMENT]));
 
   const readable = rules
     .filter((rule) => rule.body?.checks?.some((check) => isUnknown(check.arg, unknown)) !== true)
-    .map((rule) => openBlocks(rule, unknown));
+    .map((rule) => buildOpenedRule(rule, unknown));
 
   return [known, { ...known, ...given }].every((input) =>
     isDecided(readable, { ...action, input }),
@@ -78,25 +79,30 @@ function toJudgedInput(
   );
 }
 
+type UnknownArguments = ReadonlySet<string> | 'all';
+
 // With no argument marked as free text, a kept answer holds none of them.
 function collectUnknownArguments(
   args: KeptAnswer['args'],
   taken: OperationArguments,
-): ReadonlySet<string> {
-  const open = Object.keys(taken.pins).filter((name) => taken.pins[name] === 'any');
-  const unkept = [...open, ...(taken.contentArgs ?? taken.argumentNames)];
+): UnknownArguments {
+  if (taken.contentArgs === null) {
+    return 'all';
+  }
 
-  return new Set(unkept.filter((name) => !Object.hasOwn(args, name)));
+  const open = Object.keys(taken.pins).filter((name) => taken.pins[name] === 'any');
+
+  return new Set([...open, ...taken.contentArgs].filter((name) => !Object.hasOwn(args, name)));
 }
 
-function isUnknown(path: string, unknown: ReadonlySet<string>): boolean {
+function isUnknown(path: string, unknown: UnknownArguments): boolean {
   const [name = path] = path.split('.');
 
-  return unknown.has(name);
+  return unknown === 'all' || unknown.has(name);
 }
 
 // A block with a check on an unknown argument may spare the action, so it is read without that check.
-function openBlocks(rule: StoredRule, unknown: ReadonlySet<string>): StoredRule {
+function buildOpenedRule(rule: StoredRule, unknown: UnknownArguments): StoredRule {
   if (rule.body?.except === undefined) {
     return rule;
   }

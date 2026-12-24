@@ -49,7 +49,7 @@ test('it counts no rule on an argument of a connected tool that marks no free te
   const ctx = await setupTest();
 
   const isAsked = await ctx.readIsAsked(
-    { arg: 'label', op: 'left-out' },
+    { arg: 'colour', op: 'left-out' },
     { contentArgs: null, pins: {}, argumentNames: ['label'], isBrought: true },
   );
 
