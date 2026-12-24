@@ -48,7 +48,10 @@ export function LockNow(props: LockNowProps): ReactNode {
 
   const hasPasskey = passkeys.data?.some((passkey) => passkey.endedAtMs === null) === true;
 
-  if (!hasPasskey && !(passkeys.isError && passkeys.data === undefined)) {
+  // a read that failed or waits for the network may miss a passkey you just added
+  const isUnknown = passkeys.failureCount > 0 || passkeys.isPaused;
+
+  if (!hasPasskey && !isUnknown) {
     return null;
   }
 
