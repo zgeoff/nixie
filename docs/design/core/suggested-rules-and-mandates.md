@@ -107,13 +107,13 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 ### Events
 
-| Event                                           | Clear                                          | Sealed                                                                                                         |
-| ----------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `rules.answer-kept`, on `rules.answer`          | choice, when                                   | operation, effects, actor, cause types, what it changes, places, contacts, used things, price, plain arguments |
-| `rules.suggestion-made`, on `rules.suggestion`  | when                                           | the body, its actor, the arguments that differ, and the kept answers it counts                                 |
-| `rules.suggestion-ended`, on `rules.suggestion` | approved, rejected, expired or withdrawn, when | nothing                                                                                                        |
-| `rules.mandate-opened`, on `rules.mandate`      | the proposal's action, each rule, the end      | nothing. The title is in the proposal and on its rules                                                         |
-| `rules.mandate-ended`, on `rules.mandate`       | whether you ended it early or it ran out       | nothing                                                                                                        |
+| Event                                           | Clear                                          | Sealed                                                                                                                                   |
+| ----------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `rules.answer-kept`, on `rules.answer`          | choice, when                                   | operation, effects, actor, cause types, `changesData`, `undoable`, `widensAccess`, places, contacts, used things, price, plain arguments |
+| `rules.suggestion-made`, on `rules.suggestion`  | nothing                                        | the body, its actor, the arguments that differ, and the kept answers it counts                                                           |
+| `rules.suggestion-ended`, on `rules.suggestion` | approved, rejected, expired or withdrawn, when | nothing                                                                                                                                  |
+| `rules.mandate-opened`, on `rules.mandate`      | the proposal's action, each rule, the end      | nothing. The title is in the proposal and on its rules                                                                                   |
+| `rules.mandate-ended`, on `rules.mandate`       | whether you ended it early or it ran out       | nothing                                                                                                                                  |
 
 ## Constraints
 
@@ -142,31 +142,34 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 ### Suggesting
 
 - Two answers are alike when their operation, effects, actor, cause types, destinations, contacts,
-  used things and the first words of a command are the same, in any order. So a rejected `rm` stops
-  no suggestion for `git status`, and neither does another command in between.
+  used things and the first words of a command are the same, in any order, and either both have a
+  price or neither does. So a rejected `rm` doesn't stop a suggestion for `git status`, and neither
+  does an answer to another command between two approvals.
 - The suggested rule names all of those, with a check on each plain argument as `pins` says, and the
   highest price among the approvals as `atMost`. An argument whose value differs between them gets
-  no check, and the card names it as "any". The rule covers every approval it counts.
+  no check, and the card names it as "any". An argument pinned by `first-words` never differs,
+  because alike answers share those words. The rule covers every approval it counts.
 - `rules.suggest-round` runs once a day and at the commit of each kept answer. It doesn't run while
   nixie is held.
 - The round writes `rules.suggestion-made` first and then acts `rules.suggest`. When an approval it
   counts has gone by then, it raises no card and ends the suggestion as withdrawn.
 - One rejection inside the window stops a suggestion, and withdraws the open one for alike answers
   in the same commit.
-- `recordAnswer` writes the end of a suggestion that you answer. The round writes that of one that
-  expired, with the time it expired. Both a rejection and an expiry keep alike answers quiet for
-  `quietDays` from then. A suggestion that was withdrawn starts no quiet time.
+- `recordAnswer` writes the end of a suggestion that you reject, and `rules.suggest` that of one you
+  approve. The round writes that of one that expired, with the time it expired. Both a rejection and
+  an expiry keep alike answers quiet for `quietDays` from then. A suggestion that was withdrawn
+  starts no quiet time.
 - At most one suggestion is open for alike answers. No suggestion is made when the rules in force
   already decide each of them, whether they allow, ask or deny.
-- An approval counts toward one rule. After you approve a suggestion and retire its rule, only later
-  approvals count toward the next one.
+- An approval counts toward one rule. After you approve a suggestion, only the approvals you give
+  later count toward the next one, even when you retire its rule.
 - The row of `rules.suggest` in the table of capabilities is empty. Only the worker acts it.
 
 ### Mandates
 
 - Each rule carries the mandate's end, so it stops then even when nothing runs. Its state is read
   from that end. `rules.mandate-ends`, a worker with `runsWhileHeld`, writes `rules.mandate-ended`
-  and the news in one commit, so a mandate that ran out is told once.
+  and the news in one commit, so the assistant hears only once that a mandate ran out.
 - A mandate is active while one of its rules is still at the version it wrote. `rules.list-standing`
   lists those rules under it, the others as standing rules, and gives the `man_` ID, or `null` for
   one that you haven't approved.
