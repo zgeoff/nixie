@@ -14,6 +14,19 @@ slow-tests:
   test-e2e: always
   test-browser: always
   images: always
+  # what the preview image copies in, as preview/Dockerfile.dockerignore lists it. The check's own
+  # code is in apps/. A lockfile, toolchain or workflow change runs every slow test already.
+  preview:
+    run-when-changed:
+      - bunfig.toml
+      - package.json
+      - tsconfig.base.json
+      - tsconfig.json
+      - adapters/**
+      - apps/**
+      - libs/**
+      - modules/**
+      - preview/**
   # the imp tests on a real impd, which boots a VM per sandbox: on the schedule, or when a dispatch
   # names it
   test-imp: daily
