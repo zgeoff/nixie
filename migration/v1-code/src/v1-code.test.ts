@@ -49,6 +49,9 @@ interface V1Result {
 interface V1Call {
   readonly sequence: number;
   readonly files: readonly ({ readonly path: string } & Readonly<Record<string, string>>)[];
+
+  // what the history holds in place of the call's own content
+  readonly content?: ImportRecord['content'];
 }
 
 interface V1Send {
@@ -211,7 +214,7 @@ async function setupTest(contents: V1Contents) {
       actorID: actors.assistantID,
       kind: 'history.tool_called',
       subject: { type: 'history.thread', id: 'conversation' },
-      content: {
+      content: call.content ?? {
         kind: 'present',
         payload: {
           fields: { input: { language: 'bash', program: 'cat *', files: [...call.files] } },
@@ -608,6 +611,40 @@ test.each([
     });
   },
 );
+
+test.each([
+  { name: 'forgotten', content: { kind: 'erased', erasedAtMs: 1 } },
+  {
+    name: 'of another shape',
+    content: { kind: 'present', payload: { fields: { input: 'peas' } } },
+  },
+] as const)('it imports a kept stream whose call record is $name', async (row) => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 12,
+        thread: 'conversation',
+        call: { sequence: 11, files: [], content: row.content },
+        files: [
+          {
+            fileID: 'p4r6t8w2ya',
+            path: '',
+            text: 'peas',
+            mediaType: 'text/plain',
+            stream: 'stdout',
+          },
+        ],
+      },
+    ],
+    sends: [],
+  });
+
+  const report = await ctx.runImport();
+  const mismatches = await ctx.verify();
+
+  expect({ files: report.counts['files'], mismatches }).toStrictEqual({ files: 1, mismatches: [] });
+});
 
 test("it keeps a task's imported file to that task's thread", async () => {
   const ctx = await setupTest({
