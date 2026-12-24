@@ -3,7 +3,7 @@ import { createKernelPorts } from '@heynixie/kernel';
 import type { ActionID, Ruling, UntypedCapability, WiredRead } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
-import type { FillPage, FillRequest } from '@heynixie/secrets';
+import type { FillPage, FillRequest, PutSecret } from '@heynixie/secrets';
 import {
   createStandInBrowser,
   readStoreRows,
@@ -397,6 +397,24 @@ export async function startLockHost(options: LockHostOptions = {}) {
       const tap = await readTap(client, passkeyID, { operation: 'safe.unlock', input: { ref } });
 
       return vault.runWithTapKey(read, tap.given, { actionID }, () => Promise.resolve(true));
+    },
+
+    // Keeps a secret under the lock of another, with whatever key the action holds.
+    putUnder: (secret: PutSecret, lockWith: string, actionID?: ActionID) =>
+      testHost.host.writePorts((wired) =>
+        vault.entries.put(
+          {
+            wired,
+            ...(actionID === undefined ? {} : { action: { id: actionID, widensAccess: false } }),
+          },
+          secret,
+          lockWith,
+        ),
+      ),
+    listKept: async () => {
+      const list = await read((wired) => vault.entries.list({ wired }));
+
+      return list.kept.map((kept) => ({ label: kept.label, isLocked: kept.keyID !== null }));
     },
 
     // Unlocks with whatever key the action holds.

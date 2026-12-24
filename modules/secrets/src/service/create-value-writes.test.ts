@@ -138,3 +138,21 @@ test('it keeps a new value of a sealed secret sealed under its key', async () =>
     scrubbed: ctx.service.scrubText('water-the-beans'),
   }).toStrictEqual({ keyID: 'key-1', isInStore: false, scrubbed: 'water-the-beans' });
 });
+
+test('it refuses to seal a new key pair, and keeps none', async () => {
+  const ctx = await setupTest();
+
+  const tried = await toSettledResult(
+    ctx.write((tx) => ctx.passwords.put(tx, { make: 'key-pair', label: 'gate' }, ctx.first)),
+  );
+
+  const list = await ctx.host.host.readPorts((wired) => ctx.passwords.list({ wired }));
+
+  expect({ tried, kept: list.kept }).toMatchObject({
+    tried: {
+      status: 'rejected',
+      reason: { message: expect.stringContaining('a key pair can’t be locked') },
+    },
+    kept: [],
+  });
+});
