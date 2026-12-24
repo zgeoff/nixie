@@ -56,8 +56,6 @@ export interface LoopRuntime {
   // The zone the step read as it began, in which each time reaches the model.
   readonly timeZone: string;
 
-  // The zone of a record that names none of its own.
-  readonly homeZone: string;
   readonly ownerName: string;
 
   // The abort of what each thread waits on outside, such as a request, so an interrupt can cut it.

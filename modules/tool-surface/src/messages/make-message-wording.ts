@@ -158,10 +158,12 @@ async function resolveWords(
   reader: SaidReader,
 ): Promise<MessageWords> {
   if (lateResult.is(message) && message.value !== null) {
+    const listing = reader.findOperation(message.value.operation);
+
     return resolveLateWords(parts, message.value, {
       ...reader,
       messageID: message.id,
-      listing: reader.findOperation(message.value.operation),
+      listing: listing === null ? null : (parts.tools.word(listing) ?? listing),
     });
   }
 

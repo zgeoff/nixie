@@ -172,6 +172,9 @@ export interface ClearedClear {
 export interface CompactedClear {
   readonly turnID: string | null;
   readonly requestID: string | null;
+
+  // null shows the summary's time in the zone that each transcript opened in.
+  readonly zone: string | null;
 }
 
 export interface CompactedPayload {

@@ -2,6 +2,7 @@ import type { InstructionGate, SurfaceHost } from '@heynixie/agent';
 import type { Log, RulingReason, WiredRead } from '@heynixie/kernel';
 import type { TriggerListing } from '@heynixie/threads';
 import type { WordingFaults } from './create-wording-faults.ts';
+import type { ToolWords } from './list/create-tool-words.ts';
 
 // What to call a thread in a sentence.
 export interface ThreadNames {
@@ -19,10 +20,23 @@ export type ReadTriggers = (
 // full IDs.
 export type ListShownItems = (operation: string, value: unknown) => readonly string[];
 
+// How a model reads the tool of one operation. What is left out reads as the operation says it.
+export interface ToolWording {
+  readonly name?: string;
+  readonly description?: string;
+
+  // The description of each field of the input, by the field's name.
+  readonly fields?: Readonly<Record<string, string>>;
+}
+
 export interface ToolSurfaceOptions {
   // The operations, by full name, whose tools a fixed list holds from the start. The regular list holds
   // every offered tool. all leaves out only those that take a trigger.
   readonly startsLoaded: readonly string[] | 'all';
+
+  // By operation, for one that names no tool and has no words for this distribution's model, such as
+  // the kernel's own.
+  readonly tools?: Readonly<Record<string, ToolWording>>;
 
   // Left out, no tool has instructions to read first.
   readonly gate?: InstructionGate;
@@ -50,6 +64,7 @@ export interface SurfaceParts {
   readonly host: SurfaceHost;
   readonly options: ToolSurfaceOptions;
   readonly faults: WordingFaults;
+  readonly tools: ToolWords;
 }
 
 // Who reads the words, and the transaction and the zone to read in.

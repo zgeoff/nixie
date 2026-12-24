@@ -26,6 +26,7 @@ function setupTest() {
     wake: (): RecordSpec => ({ kind: 'input', turnID: 't-1', wake: true, key: 'clock-1' }),
     input: (): RecordSpec => ({
       kind: 'input',
+      zone: 'UTC',
       turnID: 't-1',
       wake: false,
       messageID: 'm-1',

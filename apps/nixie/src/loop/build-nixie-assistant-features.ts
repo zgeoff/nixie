@@ -30,6 +30,7 @@ import type { Actors } from '../start/types.ts';
 import type { NixieTaskPrices } from '../tasks/build-nixie-tasks.ts';
 import { IDLE_WAKE_SENTENCE } from './constants.ts';
 import { SESSION_PARTS } from './session-parts.ts';
+import { TOOL_WORDING } from './tool-wording.ts';
 
 // Where each request's model comes from: the role's effective profile in the models feature, and
 // how a request on that profile goes out.
@@ -209,6 +210,7 @@ export function buildNixieAssistantFeatures(
     createToolSurface(host, {
       gate: skilling.gate,
       startsLoaded: 'all',
+      tools: TOOL_WORDING,
       threadNames: async (wired, threadID) => {
         if (threadID === CONVERSATION_THREAD_ID) {
           return { other: 'the conversation' };

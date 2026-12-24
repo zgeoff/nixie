@@ -39,7 +39,15 @@ test('it collects only the wakes after the last turn opened or cursor moved', ()
 
   const opened = ctx.build(
     { kind: 'wake', key: 'clock-1' },
-    { kind: 'input', turnID: 't-1', wake: false, messageID: 'm-1', source, sentAtMs: 1 },
+    {
+      kind: 'input',
+      zone: 'UTC',
+      turnID: 't-1',
+      wake: false,
+      messageID: 'm-1',
+      source,
+      sentAtMs: 1,
+    },
     { kind: 'wake', key: 'clock-2' },
   );
 

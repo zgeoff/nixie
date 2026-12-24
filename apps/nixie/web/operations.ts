@@ -628,7 +628,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Lists the actions taken for {{ owner.name }} and why, and returns a page of records: each with a summary of what it did, who asked, under what cause, every ruling with its reason, what it read and drew on, how it ended and its sends. Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember. To read one stretch of time, pass fromMs and toMs. To read what was done for one thing, such as a task, or what read or drew on it, pass it as about. To find an action by the words of what it returned or did, pass them as query, with newestFirst: true to find the latest first. Records come in the order their results last changed, and a record shows again when its result changes. By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq. To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq. Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order. A query reads at most 5,000 actions in one call. When it stops there before the page is full, isStoppedEarly is true, and an empty page means nothing found yet, not nothing to find: read on with the cursor, as for the next page. A record holds no input and no result value, and its summary is null when only whoever asked may read it.
+    // Lists the actions taken for {{ owner.name }} and why, and returns a page of records: each with a summary of what it did, who asked, under what cause, every ruling with its reason, what it read and drew on, how it ended and its sends. Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember. To read one stretch of time, pass fromMs and toMs. To read what was done for one thing, or what read or drew on it, pass it as about. To find an action by the words of what it returned or did, pass them as query, with newestFirst: true to find the latest first. Records come in the order their results last changed, and a record shows again when its result changes. By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq. To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq. Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order. A query reads at most 5,000 actions in one call. When it stops there before the page is full, isStoppedEarly is true, and an empty page means nothing found yet, not nothing to find: read on with the cursor, as for the next page. A record holds no input and no result value, and its summary is null when only whoever asked may read it.
     // effects: kernel.activity
     readonly 'kernel.activity': {
       readonly input: {
@@ -1522,7 +1522,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Pauses nixie: no approved action starts, nothing more is sent and no background work runs until it is resumed. Messages still arrive, the conversation still answers, and what has begun ends on its own. Name one subject, such as a thread, to hold only the approved actions and sends that belong to it or use it. A second pause changes nothing.
+    // Pauses nixie: no approved action starts, nothing more is sent and no background work runs until it is resumed. Messages still arrive, and what has begun ends on its own. Name one subject to hold only the approved actions and sends that belong to it or use it. A second pause changes nothing.
     // effects: kernel.pause
     readonly 'kernel.pause': {
       readonly input: {
@@ -1923,7 +1923,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Resumes nixie after a pause or a restore, and runs each approval that waited for it. Name one subject, such as a thread, to let the approved actions and sends that belong to it or use it go on while the rest stays paused. A hold that a feature set on it, such as a limit, still stands.
+    // Resumes nixie after a pause or a restore, and runs each approval that waited for it. Name one subject to let the approved actions and sends that belong to it or use it go on while the rest stays paused. A hold that a feature set on it, such as a limit, still stands.
     // effects: kernel.resume
     readonly 'kernel.resume': {
       readonly input: {

@@ -4,6 +4,7 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { Step } from '@heynixie/threads';
 import { z } from 'zod';
 import type { ToolOutcome, ToolStep, ToolSurface, ToolUse } from '../../types.ts';
+import { buildScriptedSurface } from '../test-utils/build-scripted-surface.ts';
 import { buildStepThread } from './build-step-thread.ts';
 
 async function setupTest(forStep: (step: ToolStep) => ToolSurface) {
@@ -85,7 +86,11 @@ test('it keeps the short ID of the question that a use waits on, when the surfac
       };
     };
 
-    return { readTools: () => Promise.resolve({ loaded: [] }), use: useTool };
+    return {
+      readTools: () => Promise.resolve({ loaded: [] }),
+      use: useTool,
+      findOperation: () => null,
+    };
   });
 
   const asked = await ctx.step.act('use-1', 'garden.dig', {});
@@ -103,5 +108,23 @@ test('it keeps the short ID of the question that a use waits on, when the surfac
   expect([used?.outcome.kind, used?.questionShortID]).toStrictEqual([
     'asked',
     asked.kind === 'asked' ? asked.shortID : 'not asked',
+  ]);
+});
+
+test('it reads what became of a use by the name that the surface gives the tool', async () => {
+  const ctx = await setupTest((step) => ({
+    ...buildScriptedSurface([]).forStep(step),
+    findOperation: (name) => (name === 'spade' ? 'garden.dig' : null),
+  }));
+
+  await ctx.step.act('use-1', 'garden.dig', {});
+
+  const kept = await ctx.thread.step.readKept('use-1', 'spade');
+  const unknown = await ctx.thread.step.readKept('use-1', 'garden_dig');
+
+  expect([kept?.operation, kept?.result.kind, unknown]).toStrictEqual([
+    'garden.dig',
+    'asked',
+    null,
   ]);
 });

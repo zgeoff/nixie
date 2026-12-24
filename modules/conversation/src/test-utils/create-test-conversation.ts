@@ -66,6 +66,7 @@ export function createTestConversation(options: TestConversationOptions) {
       forStep: () => ({
         readTools: () => Promise.resolve({ loaded: [] }),
         use: useNoTool,
+        findOperation: () => null,
       }),
       wordMessage: (_wired, message) =>
         Promise.resolve({
@@ -79,7 +80,6 @@ export function createTestConversation(options: TestConversationOptions) {
     readContext: () => Promise.resolve([]),
     words: createModelWords({ readZone, files: null }),
     newFence: () => 'c0ffee123456',
-    homeZone: zone,
     ownerName: 'Robin',
     appVersion: '2.0.0',
     outage: null,

@@ -5,11 +5,12 @@ import { renderInput } from './render-input.ts';
 type InputRecord = Extract<LoopRecord, { kind: 'input' }>;
 
 function setupTest() {
-  const frame = { homeZone: 'Australia/Sydney', ownerName: 'Robin' };
+  const frame = { ownerName: 'Robin' };
   const atMs = Date.parse('2026-10-13T04:00:00Z');
 
   const message: InputRecord = {
     kind: 'input',
+    zone: 'Australia/Sydney',
     turnID: 't-1',
     wake: false,
     messageID: 'm-1',

@@ -50,7 +50,7 @@ test('it hides a private tool use, every message and tool use later in its turn,
     { seq: 5, kind: 'tool-use-input', turnID: 't-1', toolUseID: 'c-2' },
     ctx.ended(6, 'c-2', false),
     ctx.message(7, 't-2'),
-    { seq: 8, kind: 'compacted', turnID: 't-2', requestID: 'r-8' },
+    { seq: 8, kind: 'compacted', zone: 'UTC', turnID: 't-2', requestID: 'r-8' },
   );
 
   expect([...collectPrivateRecords(records)]).toStrictEqual([
@@ -99,7 +99,7 @@ test('it hides nothing when no tool use is private', () => {
     ctx.message(1, 't-1'),
     { seq: 2, kind: 'tool-use-input', turnID: 't-1', toolUseID: 'c-1' },
     ctx.ended(3, 'c-1', false),
-    { seq: 4, kind: 'compacted', turnID: 't-1', requestID: 'r-4' },
+    { seq: 4, kind: 'compacted', zone: 'UTC', turnID: 't-1', requestID: 'r-4' },
   );
 
   expect([...collectPrivateRecords(records)]).toStrictEqual([]);
