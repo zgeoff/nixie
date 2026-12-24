@@ -17,7 +17,8 @@ the composer, and needs no key.
   is refused.
 - a forget: when the user forgets the file, the answers from it go, and the questions stay.
 - voice typing: "Turn on voice typing" asks for the microphone, then reads "Voice typing on". Can't
-  be driven: a blocked microphone, and one that doesn't start.
+  be driven: a blocked microphone, and one that doesn't start, because the browser of a check always
+  allows an invented one.
 
 ## How a user reaches it
 
@@ -26,8 +27,9 @@ the composer, and needs no key.
 
 ## How to drive it
 
-Two buttons on the page read "Save", so take the ref of the one in the key's form from the snapshot.
-The first save asks for a passkey, which the browser adds and uses by itself.
+Type a key and take a snapshot. Two buttons on the page read "Save", so press the one in the key's
+form with `browser click --ref <ref>`. At the first save, press "Add a passkey" in the dialog. The
+browser holds the passkey itself.
 
 ```wringer
 bun verify browser goto /recordings
@@ -50,7 +52,8 @@ bun verify browser click --role button --name Send
 bun verify listener received
 ```
 
-Read what the assistant got back with `model input`. For a task, queue `--task` with an
+`listener received` lists each question that the stand-in heard, with its part and the bytes of the
+file. Read what the assistant got back with `model input`. For a task, queue `--task` with an
 `askRecording` of its own, and the `fileID` of the recording. Read the short ID of each file with
 `db query "select short_id from events_short_ids where subject_type = 'files.file'"`.
 
