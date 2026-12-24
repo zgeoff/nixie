@@ -438,6 +438,8 @@ export interface FrameAnswer {
 export interface FramePolicy {
   readonly scripts?: readonly string[];
   readonly styles?: readonly string[];
+
+  // These two also take 'data:', for a picture or a font that a style holds in itself.
   readonly images?: readonly string[];
   readonly fonts?: readonly string[];
   readonly connects?: readonly string[];
