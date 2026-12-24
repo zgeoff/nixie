@@ -36,7 +36,7 @@ async function setupTest() {
       return Promise.resolve({ ...read, calls: read.calls.slice(-query.limit) });
     },
     readWaitingQuestions: () => Promise.resolve(cards),
-    readPersona: () => 'You speak like a gardener.',
+    readPersona: () => Promise.resolve('You speak like a gardener.'),
     watchers: {
       read: (threadID) => pages.get(threadID) ?? 0,
       subscribe: (onChange) => {
@@ -555,6 +555,41 @@ test('it takes the line away while a slow request is out, once a card waits', as
 
   gate.resolve();
 
+  await ctx.round();
+
+  expect(ctx.sent).toStrictEqual([
+    { threadID: 'bed', value: 'Sorting the seeds…' },
+    { threadID: 'bed', value: null },
+  ]);
+});
+
+test('it drops the answer of a request that was out when something was forgotten', async () => {
+  const ctx = await setupTest();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'Sorting the seeds…' }, { text: 'Counting the pots…', gate: gate.promise });
+  ctx.show(1);
+
+  await ctx.startTurn();
+
+  ctx.useTool('sort');
+  ctx.clock.advance(6000);
+
+  await ctx.round();
+  await ctx.waitForLines(1);
+
+  ctx.useTool('count');
+  ctx.clock.advance(15_000);
+
+  await ctx.round();
+  await ctx.waitForRequests(2);
+  await ctx.forgetSomething();
+
+  // The answer lands before any round has heard of the forget.
+  gate.resolve();
+
+  await ctx.waitForLines(2);
   await ctx.round();
 
   expect(ctx.sent).toStrictEqual([

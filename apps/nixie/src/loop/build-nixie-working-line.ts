@@ -1,13 +1,14 @@
 import type { AgentReads, WriteUpdate } from '@heynixie/agent';
 import type { KernelPorts } from '@heynixie/kernel';
 import { WORKING_LINE_NAME, createWorkingLine } from '@heynixie/working-line';
+import type { WorkingLineOptions } from '@heynixie/working-line';
 import type { NixieParts } from '../start/types.ts';
 import { makePreviewWriter } from './make-preview-writer.ts';
 
 export interface NixieWorkingLineNeeds {
   readonly readCalls: AgentReads['readCalls'];
   readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
-  readonly readPersona: () => string;
+  readonly readPersona: WorkingLineOptions['readPersona'];
 }
 
 // For a start that serves no browser.
