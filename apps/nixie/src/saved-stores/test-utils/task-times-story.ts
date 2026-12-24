@@ -49,7 +49,7 @@ async function writeMissed(nixie: StoryNixie): Promise<void> {
 
   await writeMissedTime(nixie, taskID);
 
-  await nixie.act('tasks.message', { to: taskID, text: 'Start with the shelves.' });
+  await nixie.act('tasks.post', { to: taskID, text: 'Start with the shelves.' });
 
   nixie.queueAnswers(
     {

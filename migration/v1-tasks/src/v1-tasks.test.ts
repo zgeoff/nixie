@@ -98,7 +98,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     testHost.host,
     { features, services: conversing.services },
     owner,
-    ['tasks.send'],
+    ['tasks.message', 'tasks.send'],
   );
 
   const acts: Act[] = [];

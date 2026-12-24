@@ -448,6 +448,7 @@ test('it keeps from you only what a task, the host command and sign-in do, takin
     'time.at',
     'time.repeats',
     'conversation.quiet',
+    'tasks.message',
     'tasks.send',
     'tasks.end',
     'kernel.withdraw',

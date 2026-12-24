@@ -22,6 +22,7 @@ import { buildEndTask } from './operations/build-end-task.ts';
 import { buildForgetTask } from './operations/build-forget-task.ts';
 import { buildListTasks } from './operations/build-list-tasks.ts';
 import { buildMessageTask } from './operations/build-message-task.ts';
+import { buildPostToTask } from './operations/build-post-to-task.ts';
 import { buildRaiseLimits } from './operations/build-raise-limits.ts';
 import { buildSendTaskMessage } from './operations/build-send-task-message.ts';
 import { buildStopTask } from './operations/build-stop-task.ts';
@@ -102,6 +103,7 @@ export function createTasks(options: CreateTasksOptions) {
       'tasks.stop': kit.operation(buildStopTask(parts)),
       'tasks.list': kit.operation(buildListTasks(parts)),
       'tasks.message': kit.operation(buildMessageTask(parts)),
+      'tasks.post': kit.operation(buildPostToTask(parts)),
       'tasks.send': kit.operation(buildSendTaskMessage(parts)),
       'tasks.questions': kit.operation(
         buildListQuestions({

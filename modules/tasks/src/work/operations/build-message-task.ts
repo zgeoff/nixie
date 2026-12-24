@@ -12,7 +12,7 @@ import { messageSent } from './message-sent.ts';
 import type { MessageSent } from './message-sent.ts';
 import { readNameFields } from './read-name-fields.ts';
 
-// A message to a task from the conversation or the user.
+// A message to a task from the conversation.
 export function buildMessageTask(
   parts: TaskParts,
 ): Operation<TasksScope, z.infer<typeof messageTaskInput>, MessageSent, MessageRefusal> {
@@ -44,7 +44,6 @@ export function buildMessageTask(
         to: input.to,
         text: input.text,
         wake: input.wake !== false,
-        ...(input.zone === undefined ? {} : { zone: input.zone }),
       });
 
       return sent.kind === 'refused' ? refuse(sent.refusal) : done(sent);

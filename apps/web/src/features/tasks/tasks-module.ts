@@ -31,7 +31,7 @@ export const tasksModule: WebModule = {
   ],
   erasingOperations: ['tasks.forget'],
   sends: [
-    buildMessageSend('tasks.message', (message) => ({
+    buildMessageSend('tasks.post', (message) => ({
       to: message.about?.id ?? '',
       text: message.text,
       zone: message.zone,

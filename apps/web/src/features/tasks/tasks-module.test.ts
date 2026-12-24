@@ -20,7 +20,7 @@ test.each(['agent.turn-ended', 'agent.input', 'threads.delivered'])(
 
 test('it posts a message written on the page of a task to that task', async () => {
   const stub = buildStubNixie({
-    'tasks.message': { kind: 'sent', messageID: 'message-1', woke: false, note: null },
+    'tasks.post': { kind: 'sent', messageID: 'message-1', woke: false, note: null },
   });
 
   const [send] = tasksModule.sends ?? [];
@@ -38,10 +38,10 @@ test('it posts a message written on the page of a task to that task', async () =
   );
 
   expect({ operation: send?.operation, calls: stub.calls }).toStrictEqual({
-    operation: 'tasks.message',
+    operation: 'tasks.post',
     calls: [
       {
-        operation: 'tasks.message',
+        operation: 'tasks.post',
         input: { to: 'task-7', text: 'Plant the beans first.', zone: 'Asia/Tokyo' },
         clientActionID: 'press-1',
       },
