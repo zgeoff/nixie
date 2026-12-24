@@ -298,16 +298,18 @@ made with `kit.readPort`. It is true when `code_outputs` has a row for the file,
 streams and the files of v1's code runs, and stays true after a forget. [Images](images.md) asks it
 to tell a photo of yours from a picture that a program drew.
 
-There is no page for code runs. The activity page shows the program and its output, the
-[Files page](files.md) lists what it wrote, and a sent file shows in the conversation. Forgetting a
-file that a code run wrote forgets the whole code run, and the page says so first.
+There is no page for code runs. The activity page shows the program and its output, under the plain
+names "stdout" and "stderr", the [Files page](files.md) lists what it wrote, and a sent file shows
+in the conversation. Forgetting a file that a code run wrote forgets the whole code run, and the
+page says so first.
 
 Such a forget takes the files, what the program printed, and each message that sent one of the
 files. The confirmation says "The program stays, and so does the caption of each file it sent." The
 line is the same wherever you start the forget, and comes before the general one, which says that
-replies and memories can still repeat the text. The confirmation also says that a later code run
-which read one of the files keeps a full copy of any output past 32 KiB, until you forget that code
-run. Two things stay, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md):
+replies and memories can still repeat the text. Of a later code run that read one of the files, it
+says "What that run printed goes too. Its files stay until you forget that run, and so does the full
+copy of a long output. They may still hold the words." Two things stay, because
+[a forget is narrow](../../decisions/0072-forget-is-narrow.md):
 
 - the caption of a sent file, in the input and the card of the action that sent it;
 - the program and the caption as the model wrote them, in its transcript, with any words of a file
