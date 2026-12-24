@@ -45,6 +45,7 @@
     "@heynixie/search": "workspace:*",
     "@heynixie/secrets": "workspace:*",
     "@heynixie/skills": "workspace:*",
+    "@heynixie/spending": "workspace:*",
     "@heynixie/storage": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
     "@heynixie/tasks": "workspace:*",

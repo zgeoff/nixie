@@ -8,6 +8,7 @@ import {
   notebookModule,
   remindersModule,
   rulesModule,
+  spendingModule,
   tasksModule,
   vaultModule,
 } from '@heynixie/web/modules';
@@ -23,5 +24,6 @@ export const webModules: readonly WebModule[] = [
   memoryModule,
   rulesModule,
   modelsModule,
+  spendingModule,
   vaultModule,
 ];

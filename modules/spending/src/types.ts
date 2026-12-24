@@ -73,7 +73,7 @@ export interface ChargeRow {
   is_credited: number;
 }
 
-export interface RequestRow {
+interface RequestRow {
   date: string;
   provider: string;
   model: string;
