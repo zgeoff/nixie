@@ -426,6 +426,34 @@ test.each([
   expect(step).toStrictEqual(row.step);
 });
 
+test('it waits for the later time when a rate limit and refused keys both hold the request', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input(),
+    ctx.started('r-1'),
+    {
+      kind: 'request-ended',
+      turnID: 't-1',
+      requestID: 'r-1',
+      purpose: 'turn',
+      outcome: 'failed',
+      error: 'rate_limit',
+      retryAtMs: 5000,
+    },
+    ctx.started('r-2'),
+    ctx.failed('r-2', 'auth'),
+    ctx.started('r-3'),
+    ctx.failed('r-3', 'auth'),
+  );
+
+  expect(pickStep(records, { ...ctx.facts, nowMs: 7 })).toStrictEqual({
+    kind: 'wait',
+    untilMs: 5000,
+    reason: 'rate_limit',
+  });
+});
+
 test('it holds a request to the provider that asked for a wait, also after another provider failed since', () => {
   const ctx = setupTest();
   const choice = { provider: 'greenhouse', model: 'greenhouse-1', effort: 'high' };

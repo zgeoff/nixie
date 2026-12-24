@@ -262,7 +262,11 @@ export async function runThreadWork(
       }
 
       return step.kind === 'wait'
-        ? { nextAtMs: step.untilMs, isTurnOpen: true, isTurnFull }
+        ? {
+            nextAtMs: pickLookAtMs(step, read.nowMs, runtime.settings),
+            isTurnOpen: true,
+            isTurnFull,
+          }
         : buildIdleEnd(pickIdleWakeAtMs(read.records, thread.idleWake));
     }
   }
@@ -528,4 +532,16 @@ async function runTurnRequest(run: StepRun, turnID: string, cutBy: string | null
       return 'continue';
     })
     .exhaustive();
+}
+
+// When to look again at a turn that waits to send. One whose key was refused is looked at each minute
+// too, because a restart forgets which turns a new key steps at once.
+function pickLookAtMs(
+  wait: Extract<Step, { readonly kind: 'wait' }>,
+  nowMs: number,
+  settings: Pick<LoopSettings, 'maxRecheckMs'>,
+): number {
+  return wait.reason === 'auth'
+    ? Math.min(wait.untilMs, nowMs + settings.maxRecheckMs)
+    : wait.untilMs;
 }

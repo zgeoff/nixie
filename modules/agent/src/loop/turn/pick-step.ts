@@ -7,12 +7,12 @@ import type {
   ToolUseRef,
 } from '../state/types.ts';
 import type { LoopSettings } from '../types.ts';
+import { collectEndsInUse } from './collect-ends-in-use.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findContextTokens } from './find-context-tokens.ts';
 import { findHeadsUp } from './find-heads-up.ts';
 import { findRefusedUntilMs } from './find-refused-until-ms.ts';
 import { findUnaskedChange } from './find-unasked-change.ts';
-import { isKeyInUse } from './is-key-in-use.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
 import { pickOpening } from './pick-opening.ts';
 import type { OpeningFacts } from './pick-opening.ts';
@@ -426,21 +426,21 @@ function pickRequestStep(
   }
 
   const refusedUntilMs = findRefusedUntilMs(turn, facts);
+  const retry = pickRetryWait(collectEndsInUse(turn, ends, facts), facts);
+  const isEarly = retry !== null && facts.nowMs < retry.untilMs;
+  const cutBy = isEarly ? pickWaitCut(turn, facts) : null;
+  const isHeld = isEarly && cutBy === null;
 
-  if (refusedUntilMs !== null && facts.nowMs < refusedUntilMs) {
+  // When both waits stand, the later one says when the next request can go out.
+  if (
+    refusedUntilMs !== null &&
+    facts.nowMs < refusedUntilMs &&
+    !(isHeld && retry.untilMs > refusedUntilMs)
+  ) {
     return { kind: 'wait', untilMs: refusedUntilMs, reason: 'auth' };
   }
 
-  // A failure holds up no request to another provider, or with a key that came after it.
-  const retry = pickRetryWait(
-    ends.filter((end) => isKeyInUse(turn, end, facts)),
-    facts,
-  );
-
-  const isEarly = retry !== null && facts.nowMs < retry.untilMs;
-  const cutBy = isEarly ? pickWaitCut(turn, facts) : null;
-
-  if (isEarly && cutBy === null) {
+  if (isHeld) {
     return retry;
   }
 

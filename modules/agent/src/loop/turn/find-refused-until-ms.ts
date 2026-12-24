@@ -1,5 +1,5 @@
 import type { LoopRecord } from '../state/types.ts';
-import { isKeyInUse } from './is-key-in-use.ts';
+import { collectEndsInUse } from './collect-ends-in-use.ts';
 import type { StepFacts } from './pick-step.ts';
 
 // The first refused key asks for the model again at once, because the user may have connected a new
@@ -14,7 +14,7 @@ export function findRefusedUntilMs(turn: readonly LoopRecord[], facts: StepFacts
     (record) => record.kind !== 'request-ended' || record.error !== 'auth',
   );
 
-  const refusals = ends.slice(lastOther + 1).filter((end) => isKeyInUse(turn, end, facts));
+  const refusals = collectEndsInUse(turn, ends.slice(lastOther + 1), facts);
   const last = refusals.at(-1);
 
   if (last === undefined || refusals.length < 2) {
