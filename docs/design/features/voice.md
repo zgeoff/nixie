@@ -62,8 +62,12 @@ export function createRecordings(options: RecordingsOptions) {
 
   const kit = defineFeature<RecordingsTables>()({
     name: 'recordings',
-    subjects: { listener: { shortIDPrefix: 'lis' } },
-    migrations: RECORDINGS_MIGRATIONS,
+    subjects: {
+      // Neither holds words of yours, and a forget would leave a key behind.
+      listener: { shortIDPrefix: 'lis', neverForgotten: true },
+      settings: { shortIDPrefix: 'rcs', neverForgotten: true },
+    },
+    migrations: [...settings.migrations, ...RECORDINGS_MIGRATIONS],
     uses: { files: files.use(), keys: secrets.use({ type: 'listener-key' }) },
   });
 
