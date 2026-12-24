@@ -22,8 +22,8 @@ requests run on. The page is `/models`.
 ## How to drive it
 
 After the first snapshot, press "Connect" by its ref, on a provider that takes a key. Type a made-up
-key, because nixie sends it nowhere until a turn runs on that provider. "Save the key" opens the
-dialog "Add a passkey" while nixie holds none, as the [sign-in map](feature-sign-in.md) says:
+key, because nixie sends it nowhere until a turn runs on that provider. "Save the key" takes a
+passkey, so add one first, as the [sign-in map](feature-sign-in.md) says:
 
 ```wringer
 bun verify browser goto /models

@@ -6,7 +6,7 @@ lasts until a time.
 
 ## Sub-features
 
-- list: `/rules` lists each rule.
+- list: `/rules` lists each rule that isn't retired.
 - test: a rule's page says what a draft would rule on a call.
 - save: the user saves a draft. One that gives nixie more freedom takes a passkey.
 - mandate: the user approves a mandate with a passkey, and its rules join the list as "mandate
@@ -51,8 +51,8 @@ To check the condition, test `memory.remember` on the page of the rule "mandate 
 
 ## Gotchas
 
-- A save and a mandate open the dialog "Add a passkey" while nixie holds none, as the
-  [sign-in map](feature-sign-in.md) says.
+- Add a passkey, as the [sign-in map](feature-sign-in.md) says, before you give nixie more freedom
+  or approve a mandate. While nixie holds none, either opens the dialog "Add a passkey".
 - A saved change lasts until `up --restart`.
 - Another rule can still allow a call after you change one. The test's answer names the rules that
   matched.

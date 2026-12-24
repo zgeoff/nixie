@@ -24,7 +24,7 @@ export interface SpawnedNixie {
   readonly readSkippedMs: () => number;
   readonly advanceClock: (skipMs: number) => void;
 
-  // Stops the sandbox host from answering nixie, or lets it answer again. It holds across a restart.
+  // Makes nixie's check of the sandbox host fail, or pass again. It holds across a restart.
   readonly updateSandboxHost: (state: 'on' | 'off') => Promise<void>;
   readonly stop: () => Promise<void>;
 }

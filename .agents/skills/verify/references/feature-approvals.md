@@ -37,14 +37,21 @@ bun verify model received --text 'Approved by your human'
 
 A task's card has "Edit" and "Remember a permission", which a forget has not. To hold one, save the
 rule `allow-tasks` without `tasks.create` in its `effects`, as the [rules map](feature-rules.md)
-says. Queue a task as the [tasks map](feature-tasks.md) says, then press either:
+says. Queue a task as the [tasks map](feature-tasks.md) says, and send a message. Edit the brief,
+and approve the task:
 
 ```wringer
+bun verify browser goto /approvals
 bun verify browser click --role button --name Edit
 bun verify browser type --role textbox --name Brief --value 'Write down the harbour tides.'
+bun verify browser click --role button --name Approve
+bun verify browser snapshot --until-text 'nixie ran it'
 ```
 
+Hold a second task to save a permission from its card:
+
 ```wringer
+bun verify browser goto /approvals
 bun verify browser click --text 'Remember a permission'
 bun verify browser click --role button --name 'Always allow'
 ```
@@ -53,8 +60,7 @@ bun verify browser click --role button --name 'Always allow'
 
 - Each answer, "Ask me later" too, starts a turn of the conversation, so queue its reply before you
   answer.
-- "Always allow" opens the dialog "Add a passkey" while nixie holds none, as the
-  [sign-in map](feature-sign-in.md) says.
+- Add a passkey, as the [sign-in map](feature-sign-in.md) says, before you press "Always allow".
 - Run `up --restart` after you change `allow-tasks` or save a permission, because the other maps
   need the starter rules.
 - "Reject" and "Ask me later" have the same name on every card, so press them by ref when several

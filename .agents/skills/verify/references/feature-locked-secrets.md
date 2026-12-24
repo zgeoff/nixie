@@ -7,8 +7,8 @@ The user sets up locks, so that only a passkey or the recovery code opens a lock
 - set-up: the user sets up locks with a passkey, and nixie shows a recovery code once.
 - new-code: the user replaces the recovery code.
 - open: a passkey opens a locked secret. Can't be driven: nothing in the test build locks a secret.
-- another-passkey: the user adds a second passkey. Can't be driven: each tab's software passkey
-  holder makes only one for nixie.
+- another-passkey: the user adds a second passkey. Can't be driven: the software passkey holder of a
+  tab refuses to make a second one for nixie.
 
 ## How a user reaches it
 
@@ -16,15 +16,15 @@ The user sets up locks, so that only a passkey or the recovery code opens a lock
 
 ## How to drive it
 
-Add a passkey first, as the [sign-in map](feature-sign-in.md) says. While nixie holds none, "Add
-another passkey" on this page opens the dialog too. Then set up locks, and make a new code:
+Add a passkey first, as the [sign-in map](feature-sign-in.md) says. Then set up locks, make a new
+code, and read in the log that nixie holds it:
 
 ```wringer
 bun verify browser goto /locked-secrets
 bun verify browser click --role button --name 'Set up locks'
 bun verify browser snapshot --until-text 'Your recovery code'
 bun verify browser click --role button --name 'Make a new recovery code'
-bun verify db query "select seq, kind from events_log where kind like 'secrets.lock-%' order by seq"
+bun verify db query "select seq, kind from events_log where kind like 'secrets.%' order by seq"
 ```
 
 ## Gotchas

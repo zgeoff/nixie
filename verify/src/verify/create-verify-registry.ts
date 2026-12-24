@@ -114,7 +114,7 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'sandbox-host',
       summary:
-        "Stop the sandbox host from answering nixie with --state off, so nixie's background work fails, or let it answer again with --state on. It moves the clock a minute, so nixie notices at once",
+        "Make nixie's check of its sandbox host fail with --state off, so the failures page has something to show, or pass again with --state on. It moves the clock a minute, so nixie checks at once",
       effect: 'write',
       targets: ['local'],
       input: controlRoutes.updateSandboxHost.input,

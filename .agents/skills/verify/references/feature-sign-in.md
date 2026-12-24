@@ -13,8 +13,8 @@ Enrol. The page then shows the conversation, and nixie keeps the browser signed 
   the user typed.
 - kept-session: when the user reloads the page or returns later, nixie opens the conversation, also
   after nixie itself stopped and started again.
-- passkey: the user adds a passkey right after Enrol, or at the first press that needs one, and taps
-  it at each later press that gives nixie more freedom.
+- passkey: the user adds a passkey right after Enrol, or at the first press that needs one, and
+  nixie asks for it again before later ones.
 - sign-out: "Sign out" in the header ends the session, and the form comes back.
 
 ## How a user reaches it

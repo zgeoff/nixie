@@ -1,8 +1,7 @@
 import { existsSync } from 'node:fs';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 
-// The runtime, whose host stops answering for as long as a file lies at the path. Without a path, it
-// always answers.
+// The runtime, whose ping fails for as long as a file lies at the path. Everything else goes on.
 export function buildSwitchedRuntime(
   runtime: SandboxRuntime,
   offPath: string | undefined,
