@@ -40,7 +40,7 @@ test.each([
   expect(shown).toMatchObject({
     kind: 'refused',
     refusal: { kind: 'locked' },
-    sentence: 'That secret is locked. Open it with the key under the pot.',
+    sentence: 'That secret is sealed. Open it with the key under the pot.',
   });
 });
 
@@ -52,6 +52,6 @@ test('it refuses a sealed secret plainly when the app has nothing that holds key
   expect(shown).toMatchObject({
     kind: 'refused',
     refusal: { kind: 'locked' },
-    sentence: 'That secret is locked, and nothing in this nixie opens it.',
+    sentence: 'That secret is sealed, and nothing in this nixie opens it.',
   });
 });

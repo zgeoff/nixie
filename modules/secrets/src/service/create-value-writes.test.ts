@@ -64,7 +64,7 @@ test('it seals none of several secrets when one of them goes in a request', asyn
   }).toMatchObject({
     tried: {
       status: 'rejected',
-      reason: { message: 'only a secret that nixie types into a page can be locked' },
+      reason: { message: 'only a secret that nixie types into a page can be sealed' },
     },
     keyIDs: [null, null],
   });
