@@ -174,6 +174,7 @@ export function createDevices(options: DevicesOptions): DevicesService & Passkey
           await writeSessionEnds(tx, endParts, {
             sessionIDs: lapsed.map((row) => row.session_id),
             how: 'lapsed',
+            endsDescendants: false,
             by: DEVICES_SERVICE,
           });
         }

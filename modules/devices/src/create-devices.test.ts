@@ -752,23 +752,35 @@ test('it keeps a session when what its end also runs fails', async () => {
   });
 });
 
-test('it signs out the session that asks, with those made from its codes', async () => {
+test('it signs out the session that asks alone, and leaves those made from its codes', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.enrolFirst('Laptop');
+  const phone = await ctx.enrolFrom(laptop.sessionID, 'Phone');
+  const signedOut = await ctx.call('devices.sign-out', {}, laptop.sessionID);
+  const checked = await Promise.all([ctx.check(laptop.token), ctx.check(phone.token)]);
+
+  expect({ signedOut, checked: checked.map((check) => check.kind) }).toStrictEqual({
+    signedOut: { ended: ['Laptop'] },
+    checked: ['refused', 'live'],
+  });
+});
+
+test('it ends the browsers under one that signed itself out when its maker is signed out', async () => {
   const ctx = await setupTest();
   const laptop = await ctx.enrolFirst('Laptop');
 
   ctx.clock.advance(1);
 
   const phone = await ctx.enrolFrom(laptop.sessionID, 'Phone');
-  const signedOut = await ctx.call('devices.sign-out', {}, laptop.sessionID);
-  const checked = await Promise.all([ctx.check(laptop.token), ctx.check(phone.token)]);
 
-  expect({ signedOut, checked }).toStrictEqual({
-    signedOut: { ended: ['Laptop', 'Phone'] },
-    checked: [
-      { kind: 'refused', sessionID: laptop.sessionID },
-      { kind: 'refused', sessionID: phone.sessionID },
-    ],
-  });
+  ctx.clock.advance(1);
+
+  await ctx.enrolFrom(phone.sessionID, 'Porch');
+  await ctx.call('devices.sign-out', {}, phone.sessionID);
+
+  const revoked = await ctx.call('devices.revoke', { sessionID: laptop.sessionID });
+
+  expect(revoked).toStrictEqual({ ended: ['Laptop', 'Porch'] });
 });
 
 test('it refuses to sign out an action that no session asked for', async () => {
