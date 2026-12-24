@@ -6,8 +6,8 @@ export interface RunChoice {
   readonly actions: readonly string[] | null;
   readonly isOngoing: boolean;
 
-  // What it keeps beside its choice: what its context sources run, and what the column calls the
-  // servers' tools it was given some of.
+  // What it keeps beside its choice: what comes with the tools it was given, what its context sources
+  // run, and what the column calls the servers' tools it was given some of.
   readonly kept?: readonly string[];
 }
 

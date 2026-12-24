@@ -220,3 +220,13 @@ test.each([
 
   await expect(starting).rejects.toThrow(row.reason);
 });
+
+test.each(['scripts.run', 'scripts.result', 'scripts.stop'])(
+  'it refuses to start with no row for %s, and names it',
+  async (missingRow) => {
+    const ctx = setupTest();
+    const starting = ctx.start({ listSurfaces: listSmallSurfaces, hasScripts: true, missingRow });
+
+    await expect(starting).rejects.toThrow(`the capabilities table has no row for ${missingRow}`);
+  },
+);

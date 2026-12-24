@@ -423,9 +423,6 @@ interface OperationFields<
   // can tell what that work already sent, so a caller never starts it again unasked.
   readonly startsWork?: true;
 
-  // Another operation of the feature whose grant covers this one too, such as the start of what this one stops.
-  readonly grantedWith?: `${S['name']}.${string}`;
-
   // The subjects a result derives from, which a forget of any of them follows. Each must be one the
   // action read or wrote; by default it is all of them.
   readonly sources?: (output: Output, reads: readonly SubjectRef[]) => readonly SubjectRef[];
