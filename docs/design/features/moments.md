@@ -109,7 +109,7 @@ const moments = createMoments({
 
   readRecord: threading.readRecord,
   readCalls: running.readCalls,
-  readThreadModel: running.readThreadModel, // => { provider, model }, now or at a place in the log
+  readThreadModel: running.readThreadModel, // => { provider, model }
   readTaskName: tasked.readTaskName,
 
   wordForUser: running.wordForUser, // a stored message in words
@@ -167,15 +167,16 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
   short ID. It sees the ID of each message sent to it, and never the ID of its own reply or of a
   tool use. The tool's description points it at `log_read` for a message and at `actions_list` for a
   tool use. A tool use's place comes from `readCalls({ threadID, limit: 1, actionID })`.
-- `itemID`, and each of `itemIDs` in a read, is a `field.subject`, because `linksTo` can name more
+- `itemID`, and each of `items` in a read, is a `field.subject`, because `linksTo` can name more
   than one type.
 - Memory's `damaged` refusal is here too, for a moment whose words no longer open. It can still be
   forgotten.
 - The thread is always the one that asks, found from the action's cause with `findAskingThread`. A
   thread keeps, or moves the edges of, a stretch of its own alone. You may move the edges of any
   moment, within the thread it is from.
-- A reflection stores the provider and the model of the thread as it asked, even when you approve it
-  after another model took over, and the date. It may be rewritten when both match.
+- A reflection stores the provider and the model of the asking thread as it is saved, and the date.
+  It may be rewritten when both match. When you change the thread's model while a reflection waits
+  for your approval, nixie credits the new model.
 - `moments.list-holding` counts retired moments too, because they still open.
 - `moments.link` checks the item with `tx.readSubjectState`, so a retired memory can be linked and a
   forgotten one can't.
@@ -187,7 +188,8 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
 - Changes name the moment in `uses` and call `tx.withdrawQuestions`, as the notebook's do. Each card
   shows the title and the words that change. A link and its removal withdraw them too.
 - `note`, `reflect` and `edit` name the moment as their source. A forget of the moment then erases
-  the words from the records of those actions, and from the transcript of the model that wrote them.
+  the words from the records of those actions. What a model typed into the call stays in its
+  transcript, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md).
 
 ### What a read returns
 
@@ -206,7 +208,7 @@ interface MomentPage {
   note: { text: string; atMs: number } | null; // on the first page
   // text is marked as text from outside, since a task may have written it
   reflections: { reflectionID: string; model: string; text: string; atMs: number }[];
-  itemIDs: SubjectRef[]; // the linked memories
+  items: SubjectRef[]; // the linked memories
   entries: (Said | PassedOn | ToolUse)[];
   next: string | null;
 }
@@ -286,8 +288,10 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
 - The linked memories are left out when the session lacks `memory.recall`, as in an app without
   memory.
 - "Move the edges" reads the thread with `threads.read`, forward and back from the time of `first`.
-  It reads the next messages on either side when you ask for more, however long ago or late they
-  were written. You mark the first message and the last.
+  `from` reads forward, and `to` with `newestFirst` reads back. `include` names all three kinds of
+  speaker, because a moment holds what tasks and features said too. When you ask for more, the page
+  reads the next messages on that side, however far off in time they are. You mark the first message
+  and the last.
 - **Export** reads every moment page by page, the retired ones too, and saves one JSON file from the
   browser. It holds the note, the reflections, the links and the whole stretch, with the rule
   decision beside each tool use from `kernel.activity`. Locking the browser stops it, and a
@@ -347,7 +351,9 @@ first. These steps are left, in order:
    points at them. The conversation importer gives the messages new places in the log, one after the
    other, with no room between them. So an imported tool use takes the place of a message, and its
    `position` orders it there: below 0 before the message, above 0 after it. A tool use that v2 kept
-   has a place of its own, and position 0.
+   has a place of its own, and position 0. A moment that v1 kept on a task's thread arrives with its
+   title, note, reflections and tool uses, and without the messages, because v2 keeps those only in
+   the imported history. The report names each such moment.
 6. The example task that reflects on up to 3 moments a day, from v1's
    `docs/guides/examples/moment-reflection/`, as a guide. It uses `moments.reflect`.
 
