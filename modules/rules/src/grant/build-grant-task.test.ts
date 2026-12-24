@@ -4,6 +4,7 @@ import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createRules } from '../create-rules.ts';
+import { buildStubKeeper } from '../test-utils/build-stub-keeper.ts';
 import { buildTestFetch } from '../test-utils/build-test-fetch.ts';
 import type { RuleBody } from '../types.ts';
 import type { RuledTask } from './types.ts';
@@ -88,6 +89,7 @@ async function setupTest() {
 
   const rules = createRules({
     maxMandateHours: 24,
+    placeLists: { '@blocked': buildStubKeeper(new Map([['kim@shop.example', 0]])) },
     readZone: () => Promise.resolve('UTC'),
     consent: {
       you: 'owner',
@@ -379,6 +381,42 @@ test('it writes nothing when the task got one more place after you saw its card'
   invariant(answered.kind === 'done', 'the answer was heard');
 
   expect({ answered: answered.value.kind, rules }).toStrictEqual({ answered: 'stale', rules: [] });
+});
+
+test('it says once which places your rules refuse, and names no tool for them', async () => {
+  const ctx = await setupTest();
+
+  ctx.places.set('letters', [
+    'address sam@shop.example',
+    'address kim@shop.example',
+    'host seeds.test',
+  ]);
+
+  await ctx.writeRule({
+    name: 'blocked',
+    ruling: 'deny',
+    impact: { destinations: [{ kind: 'address', in: ['@blocked', 'ines@shop.example'] }] },
+  });
+
+  await ctx.writeRule({
+    name: 'no sites',
+    ruling: 'deny',
+    impact: { destinations: [{ kind: 'host' }, { kind: 'origin' }] },
+  });
+
+  const offered = await ctx.offer('letters');
+  const [card] = await ctx.openCards();
+
+  invariant(card?.description.kind === 'drawn', 'a card is open');
+
+  const labels = new Set(['May still ask', 'Your rules still refuse', 'Places your rules refuse']);
+
+  const fields = card.description.value.fields.filter((field) => labels.has(field.label));
+
+  expect({ offered, fields }).toMatchObject({
+    offered: { mayStillAsk: [], refusedPlaces: ['every site', 'address kim@shop.example'] },
+    fields: [{ label: 'Places your rules refuse', value: 'every site, address kim@shop.example' }],
+  });
 });
 
 test('it leaves another card of the assistant open', async () => {
@@ -707,6 +745,7 @@ test('it opens one card by itself for a task that starts later, however often it
       ],
       mayStillAsk: [],
       refused: [],
+      refusedPlaces: [],
       elsewhere:
         'any call that reaches a place outside nixie. To let the task reach one, add it to places with tasks_change',
     },
@@ -757,10 +796,18 @@ test('it closes the card that waits, and opens a new one, once the task is given
   const between = await ctx.readCards();
   const [second, ...others] = await ctx.openCards();
 
-  expect({ between, others, isNew: second?.id !== first?.id }).toStrictEqual({
+  invariant(second?.description.kind === 'drawn', 'the new card is open');
+
+  expect({
+    between,
+    others,
+    isNew: second.id !== first?.id,
+    places: second.description.value.fields.filter((field) => field.label === 'Places'),
+  }).toStrictEqual({
     between: [],
     others: [],
     isNew: true,
+    places: [{ label: 'Places', value: 'address sam@shop.example' }],
   });
 });
 

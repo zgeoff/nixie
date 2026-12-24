@@ -3,23 +3,27 @@ import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
 import type { RuleItems } from '../change/create-rule-items.ts';
+import type { ListKeeper } from '../policy/types.ts';
+import { buildTaskProbe } from '../propose/build-task-probe.ts';
+import { collectRefusedPlaces } from '../propose/collect-refused-places.ts';
 import { collectTaskRuleChanges } from '../propose/collect-task-rule-changes.ts';
-import type {
-  TaskRuleChange,
-  TaskRuleChanges,
-  TaskRuleInput,
-} from '../propose/collect-task-rule-changes.ts';
+import type { TaskRuleChange, TaskRuleInput } from '../propose/collect-task-rule-changes.ts';
 import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
 import type { RuleBody, StoredRule, WrittenRule } from '../types.ts';
 import { collectPlaceReaches } from './collect-place-reaches.ts';
 import type { takeBackTaskOutputSchema } from './constants.ts';
 import { pickTakenBack } from './pick-taken-back.ts';
+import { readListedPlaces } from './read-listed-places.ts';
+import { renderRefusedPlaces } from './render-refused-places.ts';
 import { renderTaskChange } from './render-task-change.ts';
-import type { RuledTask, TaskProposal } from './types.ts';
+import type { GrantChanges, RuledTask, TaskProposal } from './types.ts';
 
 export interface TaskGrantsDeps {
   readonly consent: TaskRuleInput['consent'];
   readonly items: Pick<RuleItems, 'edit' | 'list' | 'read' | 'retire'>;
+
+  // the lists that a rule can name, such as @blocked, by name
+  readonly placeLists: Readonly<Record<string, ListKeeper>>;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
   readonly readEffects: (wired: WiredRead, operation: string) => readonly string[];
   readonly readZone: WiredReadPort<[], string>;
@@ -40,7 +44,7 @@ interface OneTakenBack {
 type TakenBackRules = z.output<typeof takeBackTaskOutputSchema>;
 
 export interface TaskGrants {
-  readonly readChanges: (tx: ReadTx<RulesScope>, task: RuledTask) => Promise<TaskRuleChanges>;
+  readonly readChanges: (tx: ReadTx<RulesScope>, task: RuledTask) => Promise<GrantChanges>;
   readonly readProposal: (tx: ReadTx<RulesScope>, task: RuledTask) => Promise<TaskProposal>;
   readonly writeChange: (tx: WriteTx<RulesScope>, change: TaskRuleChange) => Promise<WrittenRule>;
 
@@ -55,22 +59,37 @@ export interface TaskGrants {
 export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
   const items = deps.items;
 
-  const readChanges = async (tx: ReadTx<RulesScope>, task: RuledTask): Promise<TaskRuleChanges> => {
+  const readChanges = async (tx: ReadTx<RulesScope>, task: RuledTask): Promise<GrantChanges> => {
     const rules = await deps.readActiveRules(tx);
+    const places = await readListedPlaces(tx.wired, task.places, deps.placeLists);
 
-    return collectTaskRuleChanges({
-      consent: deps.consent,
-      rules,
+    const operations = task.operations.map((operation) => ({
+      operation,
+      effects: deps.readEffects(tx.wired, operation),
+    }));
+
+    const probed = {
       task: task.task,
       runType: task.runType,
       actorID: task.actorID,
-      operations: task.operations.map((operation) => ({
-        operation,
-        effects: deps.readEffects(tx.wired, operation),
-      })),
-      reaches: collectPlaceReaches(task.places),
       atMs: tx.nowMs,
+    };
+
+    const collected = collectTaskRuleChanges({
+      ...probed,
+      consent: deps.consent,
+      rules,
+      operations,
+      reaches: collectPlaceReaches(task.places),
     });
+
+    const refused = collectRefusedPlaces({
+      rules: rules.flatMap((rule) => (rule.body === null ? [] : [rule.body])),
+      actions: operations.map((operation) => buildTaskProbe(probed, operation)),
+      places,
+    });
+
+    return { ...collected, refusedPlaces: renderRefusedPlaces(refused) };
   };
 
   // Takes back what the card changed in one rule, as the rule stands now, and says what became of it, or
@@ -129,6 +148,7 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
         changes: proposed.changes.map((change) => renderTaskChange(change, reader)),
         mayStillAsk: proposed.mayStillAsk,
         refused: proposed.refused,
+        refusedPlaces: proposed.refusedPlaces,
         elsewhere:
           task.places.length === 0
             ? 'any call that reaches a place outside nixie. To let the task reach one, add it to places with tasks_change'
