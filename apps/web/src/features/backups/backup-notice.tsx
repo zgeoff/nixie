@@ -1,3 +1,4 @@
+import { resumeWarning } from '@heynixie/backup-set/resume-warning';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -20,6 +21,9 @@ const line = css({
 });
 
 const link = css({ color: 'link', textDecoration: 'underline' });
+
+const GUIDE_URL =
+  'https://github.com/zgeoff/nixie/blob/main/docs/runbooks/backup-and-restore.md#go-forward-to-a-later-backup';
 
 // Says on every page that a backup failed or is late, and before a resume, what the resume ends. It
 // opens the page of the backups.
@@ -54,9 +58,11 @@ export function BackupNotice(): ReactNode {
       )}
       {backups.waitsForResume ? (
         <>
-          Do you want a backup from after the one you restored? Restore it before you resume. Soon
-          after you resume, nixie replaces the keys, and those backups can never be opened
-          again.{' '}
+          {resumeWarning.before}
+          <a className={link} href={GUIDE_URL} rel="noopener noreferrer" target="_blank">
+            {resumeWarning.guide}
+          </a>
+          {resumeWarning.after}{' '}
         </>
       ) : null}
       <Link className={link} to="/backups">

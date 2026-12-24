@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
+import { resumeWarning } from '@heynixie/backup-set/resume-warning';
 import type { BackupRestoreRequest, RestoredBackup } from '@heynixie/store-sqlite';
-import { RESUME_WARNING } from './constants.ts';
 
 export interface RestoreCommand extends Omit<BackupRestoreRequest, 'warn'> {
   readonly print: (line: string) => void;
@@ -32,7 +32,7 @@ export async function runRestore(command: RestoreCommand): Promise<number> {
   print(`restored ${command.dataPath} from ${resolve(command.from)}; ${next}`);
 
   if (restored.isHeld && sendsBackups) {
-    print(RESUME_WARNING);
+    print(resumeWarning.text);
   }
 
   return 0;

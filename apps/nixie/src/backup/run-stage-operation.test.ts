@@ -37,7 +37,7 @@ test.each<[string, Result, Awaited<ReturnType<typeof runStageOperation>>]>([
       kind: 'refused',
       reason: 'restore-waits',
       detail:
-        'nixie was restored and waits for you; resume it in the web app first. Do you want a backup from after the one you restored? Restore it before you resume. Soon after you resume, nixie replaces the keys, and those backups can never be opened again.',
+        'nixie was restored and waits for you; resume it in the web app first. Do you want a later backup from storage instead? Restore it before you resume, as the backup guide says. Soon after you resume, nixie replaces the keys in storage, and the later backups there can never be opened again.',
     },
   ],
 ])('it tells the operator %s', async (_name, result, expected) => {

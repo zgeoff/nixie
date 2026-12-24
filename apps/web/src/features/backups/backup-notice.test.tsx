@@ -43,12 +43,12 @@ test.each([
   [
     'a late backup while a restore waits for you, and blames no job',
     { notice: { cause: 'late', sinceMs: 1_800_000_000_000 }, waitsForResume: true },
-    /^nixie makes no backup until you resume it after the restore\. Do you want a backup from after the one you restored\? .+ See your backups$/u,
+    /^nixie makes no backup until you resume it after the restore\. Do you want a later backup from storage instead\? .+ See your backups$/u,
   ],
   [
     'the backups that a resume ends, while a restore waits for you',
     { waitsForResume: true },
-    /^Do you want a backup from after the one you restored\? Restore it before you resume\. Soon after you resume, nixie replaces the keys, and those backups can never be opened again\. See your backups$/u,
+    /^Do you want a later backup from storage instead\? Restore it before you resume, as the backup guide says\. Soon after you resume, nixie replaces the keys in storage, and the later backups there can never be opened again\. See your backups$/u,
   ],
 ] as const)('it tells of %s, and links to the page', async (_what, backups, text) => {
   const ctx = setupTest();
@@ -99,7 +99,7 @@ test('it comes once a backup is late and goes once one is stored, with no event'
   expect(early).toBeNull();
 });
 
-test('it warns of nothing once you have resumed nixie', async () => {
+test('it links the warning to the backup guide, and warns of nothing once you have resumed nixie', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('backups.read', buildMockBackups({ waitsForResume: true }));
@@ -107,6 +107,8 @@ test('it warns of nothing once you have resumed nixie', async () => {
   const rendered = ctx.open();
 
   const warning = await rendered.findByRole('alert');
+
+  const guide = rendered.getByRole('link', { name: 'as the backup guide says' });
 
   ctx.stub.updateValue('backups.read', buildMockBackups());
 
@@ -117,6 +119,11 @@ test('it warns of nothing once you have resumed nixie', async () => {
   await waitFor(() => {
     expect(warning).not.toBeInTheDocument();
   });
+
+  expect(guide).toHaveAttribute(
+    'href',
+    expect.stringMatching(/\/backup-and-restore\.md#go-forward-to-a-later-backup$/u),
+  );
 });
 
 test('it says nothing with backups off', async () => {

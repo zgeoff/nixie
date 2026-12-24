@@ -1474,7 +1474,9 @@ test.each([
     NIXIE_BACKUP_EVERY: every,
   });
 
-  const told = ctx.lines.filter((line) => line.startsWith('Do you want a backup from after'));
+  const told = ctx.lines.filter((line) =>
+    line.startsWith('Do you want a later backup from storage'),
+  );
 
   expect({ code, warnings: told.length }).toStrictEqual({ code: 0, warnings });
 });

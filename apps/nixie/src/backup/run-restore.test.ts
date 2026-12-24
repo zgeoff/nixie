@@ -34,7 +34,7 @@ test('it warns of the backups that a resume ends, where nixie makes backups', as
 
   expect(ctx.lines).toStrictEqual([
     'restored /data/nixie.db from /backups/saved; nixie starts held, and runs its work again once you resume it',
-    'Do you want a backup from after the one you restored? Restore it before you resume. Soon after you resume, nixie replaces the keys, and those backups can never be opened again.',
+    'Do you want a later backup from storage instead? Restore it before you resume, as the backup guide says. Soon after you resume, nixie replaces the keys in storage, and the later backups there can never be opened again.',
   ]);
 });
 
