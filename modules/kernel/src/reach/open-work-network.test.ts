@@ -620,6 +620,24 @@ test.each([
   },
 );
 
+test('it goes on reaching an allowed place after the clock was set back', async () => {
+  const ctx = await setupTest();
+
+  ctx.clock.advance(3_600_000);
+
+  const opened = await ctx.open([{ origin: 'https://north.example' }]);
+
+  ctx.clock.setBack(3_600_000);
+
+  await opened.network.fetch('https://north.example/feed');
+  await opened.network.fetch('https://north.example/feed');
+
+  expect({ asked: ctx.asked.length, requests: ctx.net.requests.length }).toStrictEqual({
+    asked: 1,
+    requests: 2,
+  });
+});
+
 test('it leaves an open socket alone when the user forgets something else', async () => {
   const ctx = await setupTest();
   const actionID = await ctx.watch();

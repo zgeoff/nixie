@@ -310,7 +310,7 @@ send: {
   what it uses, and for the hold of a restored store.
 - A pause of one task holds each of its sends that nixie hasn't attempted. A send that nixie has
   attempted goes on to its outcome. When a restored copy holds a send that nixie never attempted,
-  its probe and its question don't wait for the task. Its first attempt does, unless you choose
+  its probe and its question don't wait for the task. Its first attempt waits, unless you choose
   "Send it again".
 - A task that finishes leaves its sends going, also those that wait for your yes. Each later outcome
   goes to the thread that started the task. Only a stop withdraws sends that haven't started.
@@ -400,8 +400,8 @@ Each line is a test on a real store and the manual clock.
 - A probe starts `settlesWithinMs` after the attempt ended, and not before.
 - Five attempts, each proven missing, end as `failed` with no question and no `mayHaveGone`.
 - Every cell of the table above ends as written, and each state survives a restart and a restore.
-- A send that a restored copy never attempted waits while its task is paused, also once a probe
-  proves it missing.
+- In a restored copy, a send that nixie never attempted waits while its task is paused, also once a
+  probe proves it missing.
 - A restored payment is never attempted, whichever state the copy held it in.
 - A payment with no answer ends as `failed` with `mayHaveGone`, and asks nothing.
 - After a plain refusal the next attempt has a new key. After a lost attempt, and a refusal that
