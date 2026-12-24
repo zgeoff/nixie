@@ -48,11 +48,11 @@ cause, and its tokens before and after. The question before a stop reads
 end.
 
 The activity page links to "What keeps failing", which lists background work that fails again and
-again, from `kernel.status`. Below that work, "What keeps failing" lists each refused place on its
-own line, with the work it stopped, until the rules allow the place. The line that opens "What keeps
-failing" shows on every page once something has failed for 10 minutes, or at once when only a
-restart will fix it. A refused place never brings that line. The assistant can read both lists when
-you ask, and never raises them by itself.
+again, from `kernel.status`. Below that work, "What keeps failing" lists each place that
+[background work](../core/background-network.md) is refused, on its own line with the work it
+stopped. The line that opens "What keeps failing" shows on every page once something has failed for
+10 minutes, or at once when only a restart will fix it. A refused place never brings that line. The
+assistant can read both lists when you ask, and never raises them by itself.
 
 The working line is a feature with one worker and no operation, table or event:
 

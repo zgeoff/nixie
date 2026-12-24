@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { act, waitForElementToBeRemoved, within } from '@testing-library/react';
+import { act, waitFor, waitForElementToBeRemoved, within } from '@testing-library/react';
 import { LiveProvider } from '../live/live-provider.tsx';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
@@ -13,18 +13,18 @@ test('it says what each kind of failure means for you', async () => {
     'kernel.status': {
       holds: [],
       failing: [
-        { worker: 'kernel.due', times: 2, sinceMs: 0, reason: 'the disk is full' },
+        { worker: 'kernel.due', times: 2, sinceMs: 1_800_000_000_000, reason: 'the disk is full' },
         {
           worker: 'kernel.sends',
           times: 3,
-          sinceMs: 0,
+          sinceMs: 1_800_000_000_000,
           reason: 'the rules were busy',
           send: { actionID: 'action-1', operation: 'courier.mail' },
         },
         {
           worker: 'garden-beds',
           times: 1,
-          sinceMs: 0,
+          sinceMs: 1_800_000_000_000,
           reason: 'the index is full',
           untilRestart: true,
         },
@@ -40,13 +40,13 @@ test('it says what each kind of failure means for you', async () => {
 
   expect(rows.map((row) => row.textContent)).toStrictEqual([
     expect.stringMatching(
-      /^kernel\.due keeps failing since .*1970.*: the disk is full\. nixie keeps trying\.$/u,
+      /^kernel\.due keeps failing since .*2027.*: the disk is full\. nixie keeps trying\.$/u,
     ),
     expect.stringMatching(
-      /^courier\.mail is waiting to go out since .*1970.*, because nixie could not check your rules: the rules were busy\. nixie keeps trying\.$/u,
+      /^courier\.mail is waiting to go out since .*2027.*, because nixie could not check your rules: the rules were busy\. nixie keeps trying\.$/u,
     ),
     expect.stringMatching(
-      /^garden-beds stopped at .*1970.*: the index is full\. It misses anything newer until nixie restarts\.$/u,
+      /^garden-beds stopped at .*2027.*: the index is full\. It misses anything newer until nixie restarts\.$/u,
     ),
   ]);
 });
@@ -57,7 +57,9 @@ test('it shows the latest reason of a worker within a minute, though no event te
   const stub = buildStubNixie({
     'kernel.status': {
       holds: [],
-      failing: [{ worker: 'kernel.due', times: 2, sinceMs: 0, reason: 'the disk is full' }],
+      failing: [
+        { worker: 'kernel.due', times: 2, sinceMs: 1_800_000_000_000, reason: 'the disk is full' },
+      ],
       leftOut: [],
       refusedPlaces: [],
     },
@@ -71,7 +73,9 @@ test('it shows the latest reason of a worker within a minute, though no event te
 
   stub.updateValue('kernel.status', {
     holds: [],
-    failing: [{ worker: 'kernel.due', times: 3, sinceMs: 0, reason: 'the key is lost' }],
+    failing: [
+      { worker: 'kernel.due', times: 3, sinceMs: 1_800_000_000_000, reason: 'the key is lost' },
+    ],
     leftOut: [],
     refusedPlaces: [],
   });
@@ -96,13 +100,13 @@ test('it lists each refused place on one line, apart from what fails, with the w
           work: 'courier.poll',
           origin: 'https://north.example',
           reason: 'no rule covers it',
-          sinceMs: 0,
+          sinceMs: 1_800_000_000_000,
         },
         {
           work: 'ferry.listen',
           origin: 'https://south.example',
           reason: 'the rules gave no answer',
-          sinceMs: 0,
+          sinceMs: 1_800_003_600_000,
         },
       ],
     },
@@ -112,21 +116,21 @@ test('it lists each refused place on one line, apart from what fails, with the w
 
   const places = await rendered.findByRole('list', { name: 'Refused places' });
 
-  const lines = within(places)
-    .getAllByRole('listitem')
-    .map((row) => row.textContent);
-
+  const rows = within(places).getAllByRole('listitem');
+  const lines = rows.map((row) => row.textContent);
+  const times = rows.map((row) => row.querySelector('time')?.dateTime);
   const failing = within(rendered.getByRole('list', { name: 'What keeps failing' }));
 
-  expect({ lines, failing: failing.queryAllByRole('listitem') }).toStrictEqual({
+  expect({ lines, times, failing: failing.queryAllByRole('listitem') }).toStrictEqual({
     lines: [
       expect.stringMatching(
-        /^courier\.poll has been kept from https:\/\/north\.example since .*1970.*: no rule covers it\.$/u,
+        /^courier\.poll has been kept from https:\/\/north\.example since .*2027.*: no rule covers it\.$/u,
       ),
       expect.stringMatching(
-        /^ferry\.listen has been kept from https:\/\/south\.example since .*1970.*: the rules gave no answer\.$/u,
+        /^ferry\.listen has been kept from https:\/\/south\.example since .*2027.*: the rules gave no answer\.$/u,
       ),
     ],
+    times: ['2027-01-15T08:00:00.000Z', '2027-01-15T09:00:00.000Z'],
     failing: [],
   });
 });
@@ -144,7 +148,7 @@ test('it drops the line of a refused place once the rules allow it, with no relo
           work: 'courier.poll',
           origin: 'https://north.example',
           reason: 'no rule covers it',
-          sinceMs: 0,
+          sinceMs: 1_800_000_000_000,
         },
       ],
     },
@@ -169,4 +173,48 @@ test('it drops the line of a refused place once the rules allow it, with no relo
   await waitForElementToBeRemoved(line);
 
   expect(rendered.queryByText('Refused places')).toBeNull();
+});
+
+test('it drops the line of a place that its work no longer names within a minute, though no event tells of it', async () => {
+  const timer = buildStubTimer();
+
+  const north = {
+    work: 'courier.poll',
+    origin: 'https://north.example',
+    reason: 'no rule covers it',
+    sinceMs: 1_800_000_000_000,
+  };
+
+  const south = { ...north, origin: 'https://south.example' };
+
+  const stub = buildStubNixie({
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [north, south] },
+  });
+
+  const rendered = render(<FailuresPage />, {
+    nixie: { ...stub.nixie, startTimer: timer.startTimer },
+  });
+
+  const line = await rendered.findByText(/kept from https:\/\/north\.example/u);
+
+  stub.updateValue('kernel.status', {
+    holds: [],
+    failing: [],
+    leftOut: [],
+    refusedPlaces: [south],
+  });
+
+  act(() => {
+    timer.advance(60_000);
+  });
+
+  await waitFor(() => {
+    expect(line).not.toHaveTextContent('north.example');
+  });
+
+  const places = within(rendered.getByRole('list', { name: 'Refused places' }));
+
+  expect(places.getAllByRole('listitem').map((row) => row.textContent)).toStrictEqual([
+    expect.stringContaining('https://south.example'),
+  ]);
 });

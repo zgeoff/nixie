@@ -138,8 +138,8 @@ interface ServiceContext {
 - The event keeps a `copies` link to what a worker's `reaches` read, and to the action in
   `coveredBy`. A forget of either erases the place from the event.
 - A refused place shows in `refusedPlaces` until it is allowed, or its work no longer names it. It
-  is no failure of the worker. The page "What keeps failing" lists each refused place on its own
-  line, with the work it stopped.
+  is no failure of the worker. You see it in "What keeps failing", which
+  [the activity page](../features/activity.md) links to.
 - A ruling stands for 60 seconds. After that the kernel asks again before a new request. It asks
   before each socket too, and once a minute while the socket is open. A deny closes the socket, and
   so do rules that can't rule.
