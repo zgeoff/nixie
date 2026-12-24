@@ -261,9 +261,9 @@ already began with input that reads differently, it answers what became of the f
 
 - The digest that opens a new transcript covers the prompt and the tools that start loaded. It
   leaves out `carried`, `groups` and each tool's `catalog`.
-- A transcript keeps each `catalog` as it opened. When a name in one comes or goes, the turn's news
-  names it, as it does a tool. A fixed list puts the `catalog` in the tool's description, because
-  its runner keeps no transcript.
+- A transcript keeps each `catalog` it opened with. When a `catalog` gains or loses a name, the
+  turn's news gives that name, as it does for a tool. A fixed list puts the `catalog` in the tool's
+  description, because its runner keeps no transcript.
 - `carried` is what the last transcript opened with as carried and what its results loaded, so a
   tool survives a second compaction too.
 - The opening block gives each group's line, then the waiting names. It sits outside the system

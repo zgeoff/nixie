@@ -44,18 +44,18 @@ With the list, a model calls most functions right the first time. Without it, th
 or more scripts on finding out what there is. nixie builds the list from what each operation already
 has, by the same code that checks a script's calls, so a feature author writes nothing for it, and a
 function can't be listed and then be missing. The list holds every function, however many there are,
-because a function that isn't listed is one that the model rarely looks for.
+because the model rarely looks for a function that isn't listed.
 
-An input whose sketch passes 400 characters shows as `see help`. That is about twice the longest
-sketch of an ordinary operation, and it holds back the few that would take a page.
+An input whose sketch passes 400 characters shows as `see help`. The limit is about twice the
+longest sketch of an ordinary operation, and it holds back the few that would take a page.
 `nixie.scripts.help({ area })` gives a script every field of an area with its description, and what
 each function returns.
 
-A transcript keeps the list as it opened, because a changed tool opens a new transcript, and the
+A transcript keeps the list it opened with, because a changed tool opens a new transcript, and the
 model would lose what it read. When functions come or go, such as when a server connects, the turn's
 news names them, and the next transcript lists them. Help and the calls themselves always use what
-is there now. A function whose input changed in an upgrade keeps its old sketch until then. A call
-in the old form is refused, and the reason names the field.
+is there now. A function whose input changed in an upgrade keeps its old sketch until the next
+transcript. A call in the old form is refused, and the reason names the field.
 
 A connected server writes the names of its fields as well as its descriptions. The list puts all of
 a server's words in quotes on the line of their function, with each quote and line break escaped, so
