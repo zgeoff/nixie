@@ -1,0 +1,178 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { css } from '../../styled-system/css';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
+import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+import { formatOutsideText } from '../../system/text/format-outside-text.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { TASK_SUBJECT_TYPE } from './constants.ts';
+import { isStoppable } from './format-task-state.ts';
+import { PassedList } from './passed-list.tsx';
+import { RuleOffer } from './rule-offer.tsx';
+import { RunRow } from './run-row.tsx';
+import { TaskChangeForm } from './task-change-form.tsx';
+import { TaskControls } from './task-controls.tsx';
+import { TaskFacts } from './task-facts.tsx';
+import { TaskGiven } from './task-given.tsx';
+import { TaskMessageBox } from './task-message-box.tsx';
+import { TaskThread } from './task-thread.tsx';
+import type { OfferedRules, WholeTask } from './types.ts';
+
+export interface TaskPageProps {
+  readonly taskID: string;
+}
+
+// One task: how it stands, what it was given, its runs and its thread, with everything you may do to it.
+export function TaskPage(props: TaskPageProps): ReactNode {
+  const nixie = useNixieClient();
+  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
+
+  const task = useQuery({
+    ...buildOperationQuery(nixie, 'tasks.read', { taskID: props.taskID }),
+    enabled: forgotten === null,
+  });
+
+  if (forgotten !== null) {
+    return (
+      <main className={pageStyles.page}>
+        <p role="status">
+          The task is forgotten.
+          {forgotten.mayLeaveQuotes ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
+        </p>
+        <Link className={pageStyles.link} to="/tasks">
+          Back to the tasks
+        </Link>
+      </main>
+    );
+  }
+
+  return (
+    <main className={pageStyles.page}>
+      <Link className={pageStyles.link} to="/tasks">
+        Tasks
+      </Link>
+      {task.isPending ? <p className={pageStyles.muted}>Loading the task…</p> : null}
+      {task.isError ? (
+        <p role="alert">The task did not load. {describeCallError(task.error)}</p>
+      ) : null}
+      {task.data === undefined ? null : (
+        <TaskView
+          onForgotten={(mayLeaveQuotes) => {
+            setForgotten({ mayLeaveQuotes });
+          }}
+          task={task.data}
+        />
+      )}
+    </main>
+  );
+}
+
+interface TaskViewProps {
+  readonly task: WholeTask;
+  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+}
+
+const words = css({ whiteSpace: 'pre-wrap' });
+
+function TaskView(props: TaskViewProps): ReactNode {
+  const task = props.task;
+  const nixie = useNixieClient();
+  const [open, setOpen] = useState<'change' | 'forget' | null>(null);
+  const [rules, setRules] = useState<OfferedRules | null>(null);
+  const runs = useQuery(buildOperationQuery(nixie, 'tasks.runs', { taskID: task.taskID }));
+  const isOpen = isStoppable(task.state);
+
+  const turns = useQuery({
+    ...buildOperationQuery(nixie, 'agent.turns', { threadID: task.threadID ?? '', sinceMs: 0 }),
+    enabled: task.threadID !== null && task.state === 'paused',
+  });
+
+  const isStepOpen = turns.data?.some((turn) => turn.endedAtMs === null) ?? false;
+
+  return (
+    <>
+      <h1 className={pageStyles.heading}>{task.name ?? 'A forgotten task'}</h1>
+      <TaskFacts isPauseRequested={task.state === 'paused' && isStepOpen} task={task} />
+      <TaskControls shownBy="tasks.read" task={task} threadID={task.threadID} />
+      <p className={words}>{task.brief ?? 'Its brief is forgotten.'}</p>
+      <TaskGiven task={task} />
+      {task.report === null ? null : (
+        <section aria-label="Its last report">
+          <h2 className={pageStyles.subheading}>Its last report</h2>
+          <p className={words}>{formatOutsideText(task.report)}</p>
+        </section>
+      )}
+      {rules === null ? null : (
+        <RuleOffer rules={rules} shownBy="tasks.read" taskID={task.taskID} />
+      )}
+      {open === null ? (
+        <div className={pageStyles.actions}>
+          {isOpen ? (
+            <button
+              className={pageStyles.button}
+              onClick={() => {
+                setOpen('change');
+              }}
+              type="button"
+            >
+              Change
+            </button>
+          ) : null}
+          {task.name === null ? null : (
+            <button
+              className={pageStyles.button}
+              onClick={() => {
+                setOpen('forget');
+              }}
+              type="button"
+            >
+              Forget
+            </button>
+          )}
+        </div>
+      ) : null}
+      {open === 'change' ? (
+        <TaskChangeForm
+          onChanged={setRules}
+          onClosed={() => {
+            setOpen(null);
+          }}
+          task={task}
+        />
+      ) : null}
+      {open === 'forget' ? (
+        <ForgetConfirmation
+          label="Forget this task"
+          onClosed={() => {
+            setOpen(null);
+          }}
+          onForgotten={props.onForgotten}
+          question="Forget this task for good?"
+          shownBy="tasks.read"
+          subject={{ type: TASK_SUBJECT_TYPE, id: task.taskID }}
+        />
+      ) : null}
+      {(runs.data?.runs ?? []).length === 0 ? null : (
+        <section aria-label="Its runs">
+          <h2 className={pageStyles.subheading}>Its runs</h2>
+          <ul className={pageStyles.list}>
+            {runs.data?.runs.map((run) => (
+              <RunRow isNamed={false} key={run.runID} run={run} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {runs.isError ? (
+        <p role="alert">Its runs did not load. {describeCallError(runs.error)}</p>
+      ) : null}
+      <PassedList passed={task.passed} />
+      {task.threadID === null ? null : <TaskThread key={task.threadID} threadID={task.threadID} />}
+      {isOpen ? <TaskMessageBox taskID={task.taskID} /> : null}
+    </>
+  );
+}

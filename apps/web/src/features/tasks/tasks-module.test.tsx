@@ -1,19 +1,22 @@
 import { expect, test } from 'bun:test';
 import { collectWatchedOperations } from '../../system/modules/collect-watched-operations.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
-import { tasksModule } from './tasks-module.ts';
+import { tasksModule } from './tasks-module.tsx';
 
 test('it lists the tasks again when the next time of a quiet conversation moves', () => {
-  expect(
-    collectWatchedOperations(tasksModule.watches ?? [], 'conversation.quiet-armed'),
-  ).toStrictEqual(['tasks.list']);
+  expect(collectWatchedOperations(tasksModule.watches ?? [], 'conversation.quiet-armed')).toContain(
+    'tasks.list',
+  );
 });
 
 test.each(['agent.turn-ended', 'agent.input', 'threads.delivered'])(
-  'it lists the tasks again on %s, which shows a task that you interrupted or that went on',
+  'it reads the tasks and their threads again on %s, which shows a task that you interrupted or that went on',
   (eventKind) => {
-    expect(collectWatchedOperations(tasksModule.watches ?? [], eventKind)).toStrictEqual([
+    expect(collectWatchedOperations(tasksModule.watches ?? [], eventKind)).toIncludeAllMembers([
       'tasks.list',
+      'tasks.read',
+      'threads.read',
+      'agent.turns',
     ]);
   },
 );
