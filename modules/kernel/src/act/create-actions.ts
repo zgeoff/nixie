@@ -377,7 +377,7 @@ async function readJudgement(
     asker: view,
     presence: null,
     value: parsed.value,
-    inputDigest: buildInputDigest(installed.name, parsed.plain, deps.env.fingerprint),
+    inputDigest: buildInputDigest(installed, parsed.plain, deps.env.fingerprint),
     check: request.check,
     signal: deps.context.signal,
     marks: request.marks,

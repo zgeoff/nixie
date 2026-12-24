@@ -104,7 +104,7 @@ async function runApproval(
   const view = approval.view;
   const installed = approval.installed;
   const input = approval.input;
-  const inputDigest = buildInputDigest(installed.name, input.plain, deps.env.fingerprint);
+  const inputDigest = buildInputDigest(installed, input.plain, deps.env.fingerprint);
 
   const judged = await deps.context.read((ktx) =>
     judgeAction(deps, ktx, deps.env.wired.wireRead(ktx.tx), {
@@ -331,7 +331,7 @@ async function writeClaim(
     uses: approved.facts.impact.uses ?? [],
   });
 
-  const isEdited = await writeEditedInput(deps, ktx, {
+  const isEdited = await writeEditedInput(ktx, {
     actionID: request.actionID,
     installed: approved.installed,
     plain: approved.plain,

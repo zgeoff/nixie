@@ -268,6 +268,16 @@ buildFieldSchema(type, 'input');
 - An approval whose commit is refused for a tap leaves the card open. When a `prepare` has begun,
   the card is already claimed, so the action ends as denied with no `canRetry`.
 - Any other deny spends its key, as today.
+- An action's record keeps a keyed digest of its input, to compare a repeat under the same key. The
+  digest covers the operation's name and each field that the operation doesn't mark as secret.
+- In place of each secret field of the input and the result, the record keeps a fixed mark and no
+  digest. Code inside nixie that holds the root key could match the digest of a short secret, such
+  as a card's code, by trying every possible value.
+- nixie refuses to start a feature that marks a field as secret when the input or the result has no
+  field of that name, because the record would keep the secret whole under its real name.
+- An input whose schema refuses the mark can read as private, until you open it.
+- A caller gives a changed secret a new key. The web client never sends two different inputs under
+  one `clientActionID`, also when only a secret field differs.
 - The kernel never reads the evidence of a tap. It keeps it with the action.
 
 ### Who is asking
@@ -412,6 +422,13 @@ buildFieldSchema(type, 'input');
 
 - **A repeat of a refused press is a new action**, so a page that retries without a tap adds one
   refused record each time. They stay out of activity.
+- **A repeat under the same key with another secret gets the answer of the first try,** and the new
+  secret is never kept. The kernel has nothing left to compare it with. No part of nixie does this
+  by itself, because each press, each call of the model and each read of memory for a turn has its
+  own key.
+- **A forgotten action keeps the digest of the fields that aren't secret,** so a repeat under its
+  key still finds it. Code inside nixie that holds the root key could check a guess at the whole
+  input, such as a name.
 
 ## Builder decides
 
