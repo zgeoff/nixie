@@ -15,7 +15,7 @@ const HELP_LINE =
   'await nixie.scripts.help({ area }) gives every function of an area, with each field and what it returns.';
 
 const AREAS_LEAD =
-  'These areas have functions too. Ask help for an area before you call one of its functions:';
+  'These areas have functions too. Call nixie.scripts.help for an area before you call one of its functions:';
 
 // What a script may call: each function that starts loaded, under a line for its area, with a sketch of
 // its input and one sentence of what it does. Every other area has a line alone.

@@ -1709,7 +1709,7 @@ test('it shows what starts loaded with the names a script passes, names the rest
       'nixie.shed.look({ at?: string }) — Says when the shed was last open.',
       'Help has more: nixie.shed.openDoor.',
       '',
-      'These areas have functions too. Ask help for an area before you call one of its functions:',
+      'These areas have functions too. Call nixie.scripts.help for an area before you call one of its functions:',
       'yard:',
     ].join('\n'),
   });

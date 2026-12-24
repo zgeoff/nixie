@@ -42,7 +42,7 @@ reminders: set and change reminders for anything owed by a time.
 nixie.reminders.set({ text: string; dueAt: string }) — Sets a one-time reminder, and returns its reminderID.
 Help has more: nixie.reminders.cancel, nixie.reminders.reschedule.
 
-These areas have functions too. Ask help for an area before you call one of its functions:
+These areas have functions too. Call nixie.scripts.help for an area before you call one of its functions:
 backups: take a backup now, and read how the backups are.
 ```
 
