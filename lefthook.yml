@@ -74,7 +74,9 @@ pre-push:
     # here or at chex-uncommitted after it. A bunfig.toml reaches the job too,
     # because a change to it skips the related tests.
     # The tests stop at their lane's budget in rig.config.ts. This budget is for
-    # rig itself, because with none diet allows the whole host.
+    # rig itself, because with none diet allows the whole host. Under 4 GB rig
+    # starts one worker. The largest changes peak at 1.4 GB with 2 workers and
+    # at 2 GB with 4.
     # A v2 branch starts from v2/standard, and a comparison with main would run
     # nearly every unit test. GITHUB_BASE_REF names another base, and once
     # v2/standard is gone the script falls back to the default branch.
@@ -83,7 +85,9 @@ pre-push:
         unset $(git rev-parse --local-env-vars); GITHUB_BASE_REF="${GITHUB_BASE_REF:-v2/standard}"
         bun node_modules/@zgeoff/chex/src/branch/read-branch-files.ts
       glob: '*.{ts,tsx,toml}'
-      run: '{clear-git-env} bun x --no-install diet --budget 6G -- bun run test:related {files}'
+      run: '{clear-git-env} bun x --no-install diet --budget 2G -- bun run test:related {files}'
+      env:
+        TEST_WORKERS: '2'
     # The baseline's type-aware lint calls oxlint itself, so it misses the
     # TSRS_FAST=1 that lint:full sets, and tsrs-lint's full mode outgrows the
     # hook's memory budget. lefthook merges this env into the baseline's job.

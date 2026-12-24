@@ -1,18 +1,21 @@
 import { defineRig } from '@zgeoff/rig';
 
+// One failed assertion can take the whole host: Bun 1.4 walks the page to print the diff of a DOM
+// node. A host runs several commands at once, and CI runs whole lanes, whose unit lane peaks near
+// 3.5 GB.
+const memory = process.env['CI'] === undefined ? '2G' : '6G';
+
 export default defineRig({
-  // A lane with no memory of its own may take the whole host, and one failed assertion can: Bun 1.4
-  // walks the whole page to print the diff of a DOM node. The whole unit lane peaks near 3.5 GB.
   lanes: {
-    unit: { memory: '6G' },
-    e2e: { memory: '6G' },
-    browser: { memory: '6G' },
-    docker: { memory: '6G' },
+    unit: { memory },
+    e2e: { memory },
+    browser: { memory },
+    docker: { memory },
 
     // tests on a real impd; a test there boots a VM per sandbox
     imp: {
       limit: '60s',
-      memory: '6G',
+      memory,
       start: 'scripts/test-utils/prepare-imp-lane.ts',
       testMemory: '1G',
     },
