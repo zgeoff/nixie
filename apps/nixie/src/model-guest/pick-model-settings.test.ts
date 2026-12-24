@@ -180,7 +180,7 @@ test.each([
   expect(picked).toStrictEqual({
     kind: 'invalid',
     issue:
-      'NIXIE_MODEL_BASE_URL gives the address of no provider that nixie knows, so set NIXIE_MODEL_CONTEXT_WINDOW too for a model server of your own, or unset NIXIE_MODEL_BASE_URL to use anthropic-key',
+      'NIXIE_MODEL_BASE_URL gives the address of no provider that nixie knows, so set NIXIE_MODEL_CONTEXT_WINDOW too for a model server of your own, or unset NIXIE_MODEL_BASE_URL to use anthropic-key, with its key in NIXIE_MODEL_KEY_PATH',
   });
 });
 
@@ -328,7 +328,7 @@ test.each([
       NIXIE_MODEL_BASE_URL: 'https://openrouter.ai/api',
       NIXIE_MODEL_CONTEXT_WINDOW: '',
     }),
-    "NIXIE_MODEL_BASE_URL is the address of openrouter, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them, or unset NIXIE_MODEL_BASE_URL to use anthropic-key",
+    "NIXIE_MODEL_BASE_URL is the address of openrouter, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them, or unset NIXIE_MODEL_BASE_URL to use anthropic-key, with its key in NIXIE_MODEL_KEY_PATH",
   ],
   [
     'refuses the address of one provider, written another way, for a model that another lists',
@@ -338,7 +338,7 @@ test.each([
       NIXIE_MODEL_BASE_URL: 'HTTPS://OpenRouter.ai:443/api/v1/',
       NIXIE_MODEL_CONTEXT_WINDOW: '',
     }),
-    "NIXIE_MODEL_BASE_URL is the address of openrouter, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them, or unset NIXIE_MODEL_BASE_URL to use anthropic-key",
+    "NIXIE_MODEL_BASE_URL is the address of openrouter, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them, or unset NIXIE_MODEL_BASE_URL to use anthropic-key, with its key in NIXIE_MODEL_KEY_PATH",
   ],
   [
     'refuses a plan token at the address of a provider that takes a key',
@@ -441,7 +441,7 @@ test.each([
     baseURL: 'https://api.anthropic.com',
     owner: 'anthropic-key',
     wayBack:
-      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use openai-key',
+      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use openai-key, with its key in NIXIE_MODEL_KEY_PATH',
   },
   {
     api: 'openai-responses',
@@ -449,7 +449,7 @@ test.each([
     baseURL: 'HTTPS://API.Anthropic.COM:443/shed/../v1/',
     owner: 'anthropic-key',
     wayBack:
-      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use openai-key',
+      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use openai-key, with its key in NIXIE_MODEL_KEY_PATH',
   },
   {
     api: 'openai-responses',
@@ -457,7 +457,7 @@ test.each([
     baseURL: 'https://openrouter.ai/shed',
     owner: 'openrouter',
     wayBack:
-      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use openai-key',
+      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use openai-key, with its key in NIXIE_MODEL_KEY_PATH',
   },
   {
     api: 'openai-responses',
@@ -465,7 +465,7 @@ test.each([
     baseURL: 'https://chatgpt.com/backend-api/codex',
     owner: 'chatgpt-plan',
     wayBack:
-      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use openai-key',
+      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use openai-key, with its key in NIXIE_MODEL_KEY_PATH',
   },
   {
     api: 'anthropic-messages',
@@ -473,7 +473,7 @@ test.each([
     baseURL: 'https://api.openai.com/v1',
     owner: 'openai-key',
     wayBack:
-      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use anthropic-key',
+      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use anthropic-key, with its key in NIXIE_MODEL_KEY_PATH',
   },
   {
     api: 'anthropic-messages',
@@ -482,7 +482,7 @@ test.each([
     baseURL: 'https://api.openai.com',
     owner: 'openai-key',
     wayBack:
-      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use claude-plan',
+      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use claude-plan, with its key in NIXIE_MODEL_KEY_PATH',
   },
   {
     api: 'openai-responses',
@@ -529,7 +529,7 @@ test("it refuses another provider's address with no context window, and asks for
   expect(picked).toStrictEqual({
     kind: 'invalid',
     issue:
-      "NIXIE_MODEL_BASE_URL is the address of anthropic-key, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them, or unset NIXIE_MODEL_BASE_URL to use openai-key",
+      "NIXIE_MODEL_BASE_URL is the address of anthropic-key, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them, or unset NIXIE_MODEL_BASE_URL to use openai-key, with its key in NIXIE_MODEL_KEY_PATH",
   });
 });
 

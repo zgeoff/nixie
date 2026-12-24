@@ -1,4 +1,4 @@
-import { pickProviderID } from '@heynixie/model-provider';
+import { pickAddressOwner, pickProviderID } from '@heynixie/model-provider';
 import { isRecord } from '@zgeoff/std';
 
 // What one v1 profile chooses, or why v2 can't hold it.
@@ -33,6 +33,15 @@ export function pickProfileChoice(profile: unknown): ProfileChoice {
     baseURL,
     credential: pickCredential(profile),
   });
+
+  const owner = provider === 'home' ? pickAddressOwner(baseURL) : null;
+
+  if (owner !== null) {
+    return {
+      kind: 'none',
+      detail: `it runs at the address of ${owner}, which doesn't answer its API there: choose a model in the app`,
+    };
+  }
 
   if (provider === 'home') {
     return {

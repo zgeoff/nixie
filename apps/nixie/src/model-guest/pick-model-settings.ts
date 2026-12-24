@@ -149,7 +149,10 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     ...HOME_ONLY.filter((name) => settings[name] !== undefined),
   ].join(', ');
 
-  const wayBack = listed === null ? '' : `, or unset ${unwanted} to use ${listed}`;
+  const wayBack =
+    listed === null
+      ? ''
+      : `, or unset ${unwanted} to use ${listed}, with its key in NIXIE_MODEL_KEY_PATH`;
 
   const isListedThere =
     listedAddress !== null && new URL(listedAddress).origin === new URL(profile.baseURL).origin;
