@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { LETTER_WAIT_MS } from '../../test-utils/build-yard.ts';
 import { startTalkHost } from '../../test-utils/start-talk-host.ts';
 
 function setupTest() {
@@ -141,3 +142,39 @@ test.each(['restart', 'crash'] as const)(
     });
   },
 );
+
+test('it holds a message that comes after a restart until the tool that it cut off has run again', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { toolUses: [{ name: 'yard_mail', input: { to: 'Ana' } }] },
+    { text: 'It is on its way, and Saturday is fine.' },
+  );
+
+  await ctx.post('Mail the seed list to Ana.');
+  await ctx.jobs.get('Ana').begun.promise;
+  await ctx.restart();
+  await ctx.post('Is Saturday fine?');
+  await ctx.settle();
+
+  const requestsBefore = ctx.requests.length;
+
+  // The second run of the tool stops waiting for its letter.
+  ctx.advanceClock(LETTER_WAIT_MS);
+
+  await ctx.settle();
+
+  expect({
+    requestsBefore,
+    texts: await ctx.readTexts(),
+    turns: await ctx.readTurns(),
+  }).toStrictEqual({
+    requestsBefore: 1,
+    texts: [
+      'Mail the seed list to Ana.',
+      'Is Saturday fine?',
+      'It is on its way, and Saturday is fine.',
+    ],
+    turns: [{ outcome: 'finished', tools: [{ name: 'yard_mail', outcome: 'sending' }] }],
+  });
+});

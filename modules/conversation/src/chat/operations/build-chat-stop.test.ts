@@ -247,3 +247,63 @@ test('it keeps a stop that a crash follows at once', async () => {
     open: [],
   });
 });
+
+test('it calls off a letter that a press names with the longest sentence it takes', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ toolUses: [{ name: 'yard_mail', input: { to: 'Ana' } }] }, { text: 'It waits.' });
+
+  await ctx.you().act('kernel.pause', {});
+  await ctx.post('Mail the seed list to Ana.');
+  await ctx.settle();
+
+  const [record] = await ctx.readOpen();
+
+  const [send] = record?.sends ?? [];
+
+  invariant(record !== undefined && send !== undefined, 'the letter is queued');
+
+  const stopped = await ctx.you().act('conversation.stop', {
+    sends: [{ actionID: record.id, sendID: send.sendID, sentence: `${'🌱'.repeat(499)}a\u{FFFD}` }],
+  });
+
+  await ctx.you().act('kernel.resume', {});
+  await ctx.settle();
+
+  expect({ kind: stopped.kind, posted: ctx.jobs.posted }).toStrictEqual({
+    kind: 'done',
+    posted: [],
+  });
+});
+
+test('it drops the line that named a called-off letter you forget, and the letter never goes', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ toolUses: [{ name: 'yard_mail', input: { to: 'Ana' } }] }, { text: 'It waits.' });
+
+  await ctx.you().act('kernel.pause', {});
+  await ctx.post('Write to Ana.');
+  await ctx.settle();
+  await ctx.pressStop();
+
+  const [actionID] = await ctx.readCalls();
+
+  invariant(actionID !== undefined, 'the letter began an action');
+
+  await ctx.you().act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
+  await ctx.you().act('kernel.resume', {});
+  await ctx.settle();
+
+  ctx.script({ text: 'Fine.' });
+
+  await ctx.post('Thanks.');
+  await ctx.settle();
+
+  const words = JSON.stringify(ctx.requests.at(-1)?.messages);
+
+  expect({
+    isNamed: words.includes('Mail the seed list'),
+    posted: ctx.jobs.posted,
+    open: await ctx.readOpen(),
+  }).toStrictEqual({ isNamed: false, posted: [], open: [] });
+});

@@ -87,13 +87,18 @@ export function buildYard(jobs: YardJobs) {
       retry: { kind: 'repeatable' },
       waitMs: LETTER_WAIT_MS,
       lane: () => ({ name: 'post', atOnce: 1 }),
-      attempt: async (intent) => {
+      attempt: async (intent, context) => {
         const job = jobs.get(intent.to);
+        const stopped = Promise.withResolvers<never>();
+
+        context.signal.addEventListener('abort', () => {
+          stopped.reject(new Error('the post stopped'));
+        });
 
         jobs.posted.push(intent.to);
         job.begun.resolve();
 
-        await job.finish.promise;
+        await Promise.race([job.finish.promise, stopped.promise]);
 
         return { to: intent.to };
       },

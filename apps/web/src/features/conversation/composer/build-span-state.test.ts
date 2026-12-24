@@ -114,6 +114,37 @@ test.each(['historyUndo', 'historyRedo'])(
   },
 );
 
+test.each(['historyUndo', 'historyRedo'])(
+  'it labels your own words that %s restores as pasted once the box held a paste',
+  (inputType) => {
+    const typed = 'I wrote this';
+
+    const pasted = buildSpanState(
+      { spans: [{ end: 12, source: 'typed', start: 0 }], text: typed, hadOthersWords: false },
+      buildPendingInput({ inputType: 'insertFromPaste', selectionEnd: 12, selectionStart: 12 }),
+      `${typed} PASTED`,
+    );
+
+    const emptied = buildSpanState(
+      pasted,
+      buildPendingInput({ inputType: 'deleteByCut', selectionEnd: 19, selectionStart: 0 }),
+      '',
+    );
+
+    expect(
+      buildSpanState(
+        emptied,
+        buildPendingInput({ inputType, selectionEnd: 0, selectionStart: 0 }),
+        typed,
+      ),
+    ).toStrictEqual({
+      spans: [{ end: 12, source: 'pasted', start: 0 }],
+      text: typed,
+      hadOthersWords: true,
+    });
+  },
+);
+
 test('it labels what an edit with no input event added as typed when the box never held a paste', () => {
   expect(
     buildSpanState(
