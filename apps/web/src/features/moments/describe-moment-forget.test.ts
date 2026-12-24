@@ -61,7 +61,7 @@ test('it lists every word a moment holds of its own, and forgets the version it 
       reflections: [
         { reflectionID: 'r-1', model: 'claude-test-4', text: 'The order matters.', atMs },
       ],
-      itemIDs: [{ type: 'memory.item', id: 'item-1' }],
+      items: [{ type: 'memory.item', id: 'item-1' }],
     }),
   );
 

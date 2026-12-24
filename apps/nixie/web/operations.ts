@@ -3327,7 +3327,7 @@ declare module '@heynixie/contract' {
           // field: time
           readonly atMs: number;
         }[];
-        readonly itemIDs: readonly {
+        readonly items: readonly {
           readonly type: string;
           readonly id: string;
         }[];

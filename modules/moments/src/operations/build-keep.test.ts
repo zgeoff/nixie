@@ -30,7 +30,7 @@ test('it keeps a stretch under a title, with what each tool returned, and counts
     recordCount: 3,
     note: null,
     reflections: [],
-    itemIDs: [],
+    items: [],
     entries: [
       { messageID: first.id, who: 'user', atMs: 5000, text: 'How is the bean bed?', isCut: false },
       {

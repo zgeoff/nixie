@@ -18,8 +18,8 @@ test('it links an item to a moment and takes the link away, and neither counts a
   const unlinked = await ctx.read(kept.momentID);
 
   expect([linked, unlinked]).toMatchObject([
-    { version: 1, editedAtMs: null, itemIDs: [plant] },
-    { version: 1, editedAtMs: null, itemIDs: [] },
+    { version: 1, editedAtMs: null, items: [plant] },
+    { version: 1, editedAtMs: null, items: [] },
   ]);
 });
 
@@ -64,7 +64,7 @@ test('it loses the link once the item is forgotten, live and after a rebuild', a
 
   const rebuilt = await ctx.read(kept.momentID);
 
-  expect([live.itemIDs, rebuilt.itemIDs]).toStrictEqual([[], []]);
+  expect([live.items, rebuilt.items]).toStrictEqual([[], []]);
 });
 
 test('it closes the card of a held link once you made the same link', async () => {

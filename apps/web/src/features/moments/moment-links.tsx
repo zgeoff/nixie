@@ -31,7 +31,7 @@ function LinkedMemories(props: MomentPartProps): ReactNode {
   const [isPicking, setPicking] = useState(false);
   const change = useMomentChange('moments.unlink', moment);
 
-  const itemIDs = moment.itemIDs
+  const itemIDs = moment.items
     .filter((item) => item.type === MEMORY_SUBJECT_TYPE)
     .map((item) => item.id);
 

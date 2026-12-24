@@ -62,7 +62,7 @@ async function describeWholeMoment(momentID: string, read: ReadAct): Promise<For
 }
 
 function buildDescription(momentID: string, moment: MomentRead): ForgetDescription {
-  const links = moment.itemIDs.length;
+  const links = moment.items.length;
   const records = moment.recordCount;
 
   const items = [

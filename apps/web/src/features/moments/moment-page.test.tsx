@@ -473,7 +473,7 @@ test('it links a memory that you pick from a search, and leaves out one already 
 
   ctx.stub.updateValue(
     'moments.read',
-    buildMockMomentRead({ itemIDs: [{ type: 'memory.item', id: 'item-1' }] }),
+    buildMockMomentRead({ items: [{ type: 'memory.item', id: 'item-1' }] }),
   );
 
   ctx.stub.updateValue('memory.recall', {
@@ -514,7 +514,7 @@ test('it shows a linked memory with its words and a link to it, and removes the 
 
   ctx.stub.updateValue(
     'moments.read',
-    buildMockMomentRead({ itemIDs: [{ type: 'memory.item', id: 'item-1' }] }),
+    buildMockMomentRead({ items: [{ type: 'memory.item', id: 'item-1' }] }),
   );
 
   ctx.stub.updateValue('memory.recall', {
@@ -607,8 +607,66 @@ test('it moves the edges to the messages that you mark', async () => {
   ]);
 
   expect(ctx.listInputs('threads.read')).toIncludeSameMembers([
-    { threadID: 'conversation', to: atMs, newestFirst: true, limit: 10 },
-    { threadID: 'conversation', from: atMs, limit: 50 },
+    {
+      threadID: 'conversation',
+      to: atMs,
+      newestFirst: true,
+      include: ['user', 'assistant', 'others'],
+      limit: 10,
+    },
+    {
+      threadID: 'conversation',
+      from: atMs,
+      include: ['user', 'assistant', 'others'],
+      limit: 50,
+    },
+  ]);
+});
+
+test('it lets you mark a message that a task sent as an edge, beside your words and those of nixie', async () => {
+  const ctx = setupTest();
+  const atMs = Date.UTC(2026, 9, 1, 8);
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [
+      { messageID: 'message-1', who: 'user', atMs, text: 'Which bed first?', isCut: false },
+      { messageID: 'message-2', who: 'assistant', atMs, text: 'I will ask.', isCut: false },
+      {
+        messageID: 'message-3',
+        who: 'others',
+        sentBy: { feature: 'tasks' },
+        atMs,
+        text: 'The ferns are dry.',
+        isCut: false,
+      },
+    ],
+    next: null,
+  });
+
+  const rendered = ctx.open();
+
+  const move = await rendered.findByRole('button', { name: 'Move the edges' });
+
+  await ctx.user.click(move);
+
+  const picker = await rendered.findByRole('list', { name: 'Messages to pick from' });
+
+  const rows = within(picker).getAllByRole('listitem');
+  const report = rendered.getByText('The ferns are dry.').closest('li') ?? rendered.container;
+
+  await ctx.user.click(within(report).getByRole('radio', { name: 'Last' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the edges' }));
+  await rendered.findByRole('button', { name: 'Move the edges' });
+
+  // the stand-in gives both reads the same page, so the order here means nothing
+  expect(rows.map((row) => row.textContent)).toIncludeSameMembers([
+    expect.stringContaining('Which bed first?'),
+    expect.stringContaining('I will ask.'),
+    expect.stringContaining('The ferns are dry.'),
+  ]);
+
+  expect(ctx.listInputs('moments.edit')).toMatchObject([
+    { last: { type: 'threads.message', id: 'message-3' } },
   ]);
 });
 
@@ -818,7 +876,7 @@ test('it reads the memories of a moment with more links than memory looks up at 
 
   ctx.stub.updateValue(
     'moments.read',
-    buildMockMomentRead({ itemIDs: ids.map((id) => ({ type: 'memory.item', id })) }),
+    buildMockMomentRead({ items: ids.map((id) => ({ type: 'memory.item', id })) }),
   );
 
   ctx.open();

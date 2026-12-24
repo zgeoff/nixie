@@ -69,7 +69,7 @@ const readOutput = z.strictObject({
   // The user's own, on the first page alone.
   note: z.strictObject({ text: field.ownerText(), atMs: field.time() }).nullable(),
   reflections: z.array(reflection),
-  itemIDs: z.array(field.subject()),
+  items: z.array(field.subject()),
   entries: z.array(entryOutput),
   next: z.string().nullable(),
 });
@@ -209,7 +209,7 @@ async function readHead(
     first: await readEdge(tx, parts, moment, body.firstSeq),
     last: await readEdge(tx, parts, moment, body.lastSeq),
     recordCount: body.recordCount,
-    itemIDs: links.map((link) => itemID.parse({ type: link.item_type, id: link.item_id })),
+    items: links.map((link) => itemID.parse({ type: link.item_type, id: link.item_id })),
   };
 }
 

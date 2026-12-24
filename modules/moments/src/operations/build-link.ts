@@ -24,7 +24,7 @@ const CHANGES = {
     kind: UNLINKED_KIND,
     refusal: 'not-linked',
     sentence: 'Take the link to an item of memory from',
-    itemText: 'The linked item, by its ID in itemIDs of moments_read.',
+    itemText: 'The linked item, by its ID in items of moments_read.',
   },
 } as const;
 

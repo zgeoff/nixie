@@ -12,7 +12,7 @@ const page = z.looseObject({
   recordCount: z.int(),
   note: note.nullable(),
   reflections: z.array(reflection),
-  itemIDs: z.array(z.unknown()),
+  items: z.array(z.unknown()),
   entries: z.array(entry),
   next: z.string().nullable(),
 });

@@ -16,7 +16,7 @@ export function buildMockMomentRead(overrides: Partial<MomentRead> = {}): Moment
     recordCount: 3,
     note: null,
     reflections: [],
-    itemIDs: [],
+    items: [],
     entries: [
       {
         messageID: 'message-1',
