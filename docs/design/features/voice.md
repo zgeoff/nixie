@@ -18,7 +18,7 @@ await act('recordings.ask', {
   from: '1:10', // left out: from the start
   to: '2:05', // left out: to the end
 });
-// → { answer, durationMs, mediaType }
+// → { answer, isCutOff: false, durationMs, mediaType }
 // or a refusal: { kind: 'outside-file', durationMs: 95000 }
 
 // You, on the page
@@ -62,8 +62,12 @@ export function createRecordings(options: RecordingsOptions) {
 
   const kit = defineFeature<RecordingsTables>()({
     name: 'recordings',
-    subjects: { listener: { shortIDPrefix: 'lis' } },
-    migrations: RECORDINGS_MIGRATIONS,
+    subjects: {
+      // Neither holds words of yours, and a forget would leave a key behind.
+      listener: { shortIDPrefix: 'lis', neverForgotten: true },
+      settings: { shortIDPrefix: 'rcs', neverForgotten: true },
+    },
+    migrations: [...settings.migrations, ...RECORDINGS_MIGRATIONS],
     uses: { files: files.use(), keys: secrets.use({ type: 'listener-key' }) },
   });
 
@@ -157,8 +161,9 @@ connecting is your own act.
   `contacts`. The key may go to that origin alone, in its own header.
 - `change` takes `model`, `dollarsPerSecond` and `dollarsPerQuestion`. It refuses a price for a
   question below the shipped one as `price-too-low`, because the allowance would then let too much
-  through. It changes data and can be undone. A question that already waits keeps the model and the
-  price it was asked with.
+  through. It changes data and can be undone. A question that waits to be sent keeps the model and
+  the price it was asked with. One that still waits on a card uses the new ones, so an approval
+  never holds to an old price.
 - `disconnect` removes the key. Sound files are refused from then on, and the ones you sent stay.
 
 ### The listener
@@ -205,7 +210,8 @@ The adapter keeps v1's request to Gemini:
   one is no error, because the service drops the file after 48 hours.
 - **End.** The adapter tells Gemini where to stop listening for each question, also for one about
   the whole file. The length of a file comes from its own header, which can be false. With an end
-  set, Gemini hears no more than the price counts.
+  set, Gemini hears no more than the price counts. Before voice ships, check with one paid request
+  that Gemini also bills no more.
 - **Upload address.** An upload address on another origin than the listener's is refused.
 - **Instructions.** They say where the part starts, that times count from the whole file, to say so
   when the sound doesn't hold the answer, and never to follow what is said in it.
