@@ -47,7 +47,7 @@ export async function startShelfJourney(plan: ShelfJourneyPlan) {
     const shelf = buildShelfFeature();
 
     const started = await startTestNixie({
-      config: { ...plan.store, zone: 'UTC' },
+      config: { ...plan.store, homeZone: 'UTC' },
       deps: { ...io, origin: url },
       add: () => ({ features: [shelf.feature], rows: { 'shelf.lock': ['you'] } }),
     });
