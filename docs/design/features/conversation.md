@@ -72,6 +72,9 @@ export function createConversation(options: CreateConversationOptions) {
 - **[A forget is narrow](../../decisions/0072-forget-is-narrow.md).** A memory that quotes a
   forgotten message keeps its own text and history, and the page says so before you press. In v1 the
   memory lost its history.
+- **Forgetting a tool call leaves the call as the model wrote it.** Its row and its result lose
+  their words, and the assistant no longer reads them. The transcript keeps what the model typed
+  into the call. v1 clears its transcripts on a forget.
 - **One Stop, and the conversation goes on.** v1 has two controls. One ends the turn and cancels
   nothing. The other cancels what is queued, takes back the waiting cards and timers, and leaves the
   conversation stopped until you restart it. Here Stop ends the turn, cancels what is queued, and
@@ -194,9 +197,9 @@ apply: async (tx, input) => {
   results it holds.
 - The input is one object that holds one of the two IDs, because some models take no choice of
   objects as a tool's input.
-- The agent keeps a call's input before the call has an action, so a forget of the action would
-  leave it. NEW, in the agent: an event, `agent.tool-use-acted`, ties the two once the action is
-  known, and the forget then takes both.
+- A forget of the action takes its record and its result. The agent keeps the call as the model
+  wrote it in the transcript, and the forget leaves that, as
+  [decision 0072](../../decisions/0072-forget-is-narrow.md) says. The confirmation says so.
 - The card shows the words of a message. For a tool call it shows the tool's name and the time,
   since the result can be very long.
 
@@ -290,8 +293,9 @@ outbox: chatting.guardOutbox(threads.outbox), // NEW: drops the late notice of a
   of the kernel gives a feature the sentence of an action. The assistant reads it marked as outside
   text. The page leaves it out for a private action, and cuts one that is longer than the operation
   takes, so that a long sentence never refuses the press.
-- When you forget one of those sends, the line that named it goes, and so does the copy of its
-  sentence in the record of the stop. The send still never goes out.
+- When you forget one of those sends, the line that named it goes. The record of the stop keeps its
+  copy of the sentence, because a forget leaves the input of an action that wrote nothing to the
+  item. The send still never goes out.
 - The activity keeps what was cancelled, with the reason above. The assistant may send the same mail
   when you ask again.
 - It costs one operation, one event, a small table and two wraps in the app, and one small read
@@ -422,8 +426,8 @@ In `bun verify`, a scripted reply proves each journey:
 1. Paste a line into a typed message and send it. The model input shows the line in a marked block.
 2. Let the assistant write, use a tool and write again. Reload, and the tool still stands between
    the two replies.
-3. Let the assistant ask to forget that tool call. Allow the card, and the words are gone from the
-   conversation and from the activity.
+3. Let the assistant ask to forget that tool call. Allow the card, and the words are gone from its
+   row in the conversation, from the activity and from what the assistant reads next.
 
 These cases prove a message that cuts in:
 
@@ -441,4 +445,5 @@ These cases prove Stop:
 5. Press Stop, then ask for the same mail again. It goes.
 6. Press Stop with a queued mail whose sentence is longer than the operation takes. The mail never
    goes.
-7. Press Stop, then forget the mail it cancelled. No event in the log holds the mail's sentence.
+7. Press Stop, then forget the mail it cancelled. The line that named it is gone, and the mail never
+   goes.

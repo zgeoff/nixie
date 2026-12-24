@@ -220,5 +220,6 @@ In the served browser and `bun verify`, these journeys prove it:
    is a time. Move to another page, and the count is 0.
 2. Hold a scripted turn open past 6 seconds with one tool call. The line shows. Forget something,
    and the line goes and stays away until the next turn.
-3. Follow a link to one action, open it and forget it. Its words are gone from the row and from the
-   conversation.
+3. Follow a link to one action, open it and forget it. Its words are gone from the row, and from
+   what the assistant reads next. The call as the model wrote it stays in the transcript, because
+   [a forget is narrow](../../decisions/0072-forget-is-narrow.md).
