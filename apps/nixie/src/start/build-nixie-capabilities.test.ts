@@ -343,6 +343,10 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'places_block',
     'places_remove',
     'places_propose',
+    'texts_send',
+    'texts_list',
+    'texts_read',
+    'texts_forget',
     'files_look',
   ]);
 });
@@ -444,6 +448,11 @@ test('it gives the conversation and a task their operations in order, the code o
       'places.block',
       'places.remove',
       'places.propose',
+      'texts.send',
+      'texts.list',
+      'texts.read',
+      'texts.forget',
+      'texts.arrived',
       'agent.read-results',
       'files.look',
     ],
@@ -490,6 +499,11 @@ test('it gives the conversation and a task their operations in order, the code o
       'places.block',
       'places.remove',
       'places.propose',
+      'texts.send',
+      'texts.list',
+      'texts.read',
+      'texts.forget',
+      'texts.arrived',
       'agent.read-results',
       'files.look',
     ],
@@ -511,7 +525,7 @@ test('it keeps the code operations from the conversation and a task with no code
   });
 });
 
-test('it keeps from you only what a task, the host command and sign-in do, starting a script, taking back a question, proposing a place, reading back what tools returned, the rules that nixie suggests or asks for as a task starts, the triggers a wait names, and the look at a picture, which only a model needs', () => {
+test('it keeps from you only what a task, the host command and sign-in do, starting a script, taking back a question, proposing a place, sending a text, reading back what tools returned, the rules that nixie suggests or asks for as a task starts, the triggers a wait names, and the look at a picture, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -527,6 +541,8 @@ test('it keeps from you only what a task, the host command and sign-in do, start
     'tasks.end',
     'kernel.withdraw',
     'places.propose',
+    'texts.send',
+    'texts.arrived',
     'rules.suggest',
     'rules.grant-task',
     'agent.read-results',
