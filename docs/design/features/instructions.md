@@ -100,7 +100,7 @@ export function instructions(options: InstructionsOptions) {
     renderTask, // ({ owner, task, hasPersona }) → a task's
     // NEW. (prompt, values) → one that options.prompts adds. Its parts may name the persona
     render,
-    readPersona, // NEW. The persona alone, for the working line
+    readPersona, // NEW. (wired) → the persona alone, for the working line
   };
 }
 ```
@@ -201,7 +201,8 @@ renderCompaction: async (_wired, { words }) =>
 - **You see every character that you approve.** An edit from anyone but you is refused when its new
   words or its reason hold a character that shows as nothing or turns the text around, because the
   card can't show it. Half of a character counts, because two changes can join halves into a hidden
-  one. Skills refuses the same characters.
+  one. Skills refuses the same characters. An emoji made of several, such as a family, holds a
+  hidden one, so the assistant can't write one here. You can.
 - nixie writes line endings and accents in one form before it checks the edit. The checks, the store
   and the prompt all use that one text.
 - `reason` is required from everyone but you, through `isOwner`. It is sealed with the version, so
