@@ -51,9 +51,15 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['legacy_charge_kinds', { kind: 'no-feature-yet', feature: 'budgets and spend' }],
   ['locked_wrappers', { kind: 'no-feature-yet', feature: 'vault and credentials' }],
   ['mail_messages', { kind: 'no-feature-yet', feature: 'mail' }],
-  ['mcp_servers', { kind: 'no-feature-yet', feature: 'MCP' }],
-  ['mcp_tool_forms', { kind: 'no-feature-yet', feature: 'MCP' }],
-  ['mcp_tools', { kind: 'no-feature-yet', feature: 'MCP' }],
+  ['mcp_servers', { kind: 'feature', feature: 'MCP' }],
+  [
+    'mcp_tool_forms',
+    { kind: 'derived', reason: 'v2 lists the tools of each server again once you sign in to it' },
+  ],
+  [
+    'mcp_tools',
+    { kind: 'derived', reason: 'v2 lists the tools of each server again once you sign in to it' },
+  ],
   ['memory_change_notices', { kind: 'feature', feature: 'memory' }],
   ['memory_evidence_purges', { kind: 'feature', feature: 'memory' }],
   ['memory_forgotten_evidence', { kind: 'feature', feature: 'memory' }],
