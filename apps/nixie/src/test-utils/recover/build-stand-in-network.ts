@@ -1,5 +1,6 @@
 import { checkNetworkPass } from '@heynixie/kernel';
 import type { Network } from '@heynixie/network';
+import { isOneOf, isRecord } from '@zgeoff/std';
 
 // The given network, but a request to an origin that has a stand-in goes to that one's address with
 // its path. So the test build signs in to a provider, and asks its models, with no account there.
@@ -31,11 +32,29 @@ export function buildStandInNetwork(
       address.pathname = asked.pathname;
       address.search = asked.search;
 
-      const response = await fetch(address, { ...init, signal: AbortSignal.any(signals) });
+      try {
+        // Followed by nobody, as on the real network, because the work never named where it leads.
+        const response = await fetch(address, {
+          ...init,
+          signal: AbortSignal.any(signals),
+          redirect: 'manual',
+        });
 
-      checked.noteHeard();
+        checked.noteHeard();
 
-      return response;
+        return response;
+      } catch (error) {
+        if (isRefusedConnection(error)) {
+          checked.takeBack();
+        }
+
+        throw error;
+      }
     },
   };
+}
+
+// Which of the two names Bun gives it depends on the version.
+function isRefusedConnection(error: unknown): boolean {
+  return isRecord(error) && isOneOf(error['code'], ['ECONNREFUSED', 'ConnectionRefused']);
 }

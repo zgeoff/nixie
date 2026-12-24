@@ -9,7 +9,11 @@ function setupTest() {
     hostname: '127.0.0.1',
     port: 0,
     fetch: async (request) =>
-      new Response(`${request.method} ${new URL(request.url).pathname} ${await request.text()}`),
+      new URL(request.url).pathname === '/moved'
+        ? Response.redirect('https://meadow.test/', 307)
+        : new Response(
+            `${request.method} ${new URL(request.url).pathname} ${await request.text()}`,
+          ),
   });
 
   onTestFinished(() => server.stop(true));
@@ -34,6 +38,12 @@ function setupTest() {
       work.abort();
     },
     hasLeft: opened.hasLeft,
+    stopStandIn: () => server.stop(true),
+    readStatus: async (url: string) => {
+      const answer = await network.fetch(opened.pass, url);
+
+      return answer.status;
+    },
     readUnnamed: (url: string) =>
       network.fetch(createNetworkPass([], new AbortController().signal).pass, url),
     read: async (url: string) => {
@@ -92,4 +102,22 @@ test('it refuses the stand-in to work that has ended', async () => {
   await expect(ctx.read('https://login.orchard.test/oauth/token')).rejects.toThrow(
     PlaceRefusedError,
   );
+});
+
+test('it follows no redirect, whose place the work never named', async () => {
+  const ctx = setupTest();
+
+  const status = await ctx.readStatus('https://login.orchard.test/moved');
+
+  expect(status).toBe(307);
+});
+
+test('it counts no request to a stand-in that is down as one that left', async () => {
+  const ctx = setupTest();
+
+  await ctx.stopStandIn();
+
+  await expect(ctx.read('https://login.orchard.test/oauth/token')).rejects.toThrow();
+
+  expect(ctx.hasLeft()).toBeFalse();
 });
