@@ -203,6 +203,36 @@ test('it starts a mandate of two rules that ends at the next midnight', async ()
   ]);
 });
 
+test('it says no more that a mandate is in force once it has ended', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.propose-mandate', {
+    mandate: 'man_4k2',
+    expiresAtMs: 1_800_003_600_000,
+    rules: [],
+  });
+
+  const rendered = ctx.renderPage();
+
+  const opener = await rendered.findByRole('button', { name: 'Start a mandate' });
+
+  await ctx.user.click(opener);
+
+  const title = await rendered.findByLabelText('Title');
+
+  await ctx.user.type(title, 'Handle my invites');
+
+  ctx.updateValue('rules.list-standing', {
+    mandates: [buildMockListedMandate({ mandate: 'man_4k2', state: 'ended' })],
+    rules: [],
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Start the mandate' }));
+  await rendered.findByText('Other mandates (1)');
+
+  expect(rendered.queryByText(/The mandate is in force until/u)).toBeNull();
+});
+
 test('it keeps the form and says why when nixie refuses the end', async () => {
   const ctx = setupTest();
 

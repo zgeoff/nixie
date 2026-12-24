@@ -12,12 +12,12 @@ import { RuleForm } from '../../system/rule-form/rule-form.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { MandateDraft } from './build-mandate-input.ts';
 import { buildMandateInput } from './build-mandate-input.ts';
-import type { MandateInput } from './types.ts';
+import type { MandateInput, StartedMandate } from './types.ts';
 
 export interface MandateFormProps {
   // the zone that the end is read in
   readonly zone: string;
-  readonly onStarted: (expiresAtMs: number) => void;
+  readonly onStarted: (mandate: StartedMandate) => void;
 }
 
 const MOST_RULES = 10;
@@ -47,7 +47,7 @@ export function MandateForm(props: MandateFormProps): ReactNode {
   const start = useMutation({
     mutationFn: (input: MandateInput) => runForValue(press, input),
     onSuccess: (started) => {
-      props.onStarted(started.expiresAtMs);
+      props.onStarted(started);
     },
     onSettled: () =>
       Promise.all([

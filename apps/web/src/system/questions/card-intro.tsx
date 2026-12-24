@@ -20,6 +20,9 @@ export interface CardIntroProps {
   // whether nixie could draw what the action does
   readonly isDescribed: boolean;
   readonly isPutOff: boolean;
+
+  // whether the question still waits, so the time it lapses matters
+  readonly isWaiting: boolean;
 }
 
 const meta = css({ color: 'textMuted', fontSize: 'sm' });
@@ -68,7 +71,7 @@ export function CardIntro(props: CardIntroProps): ReactNode {
             .
           </>
         )}
-        {question.expiry === null ? null : (
+        {question.expiry === null || !props.isWaiting ? null : (
           <>
             {' '}
             {formatLapsesIn(question.expiry.atMs, nowMs)}, on{' '}

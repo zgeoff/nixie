@@ -83,7 +83,7 @@ function EndMandate(props: EndMandateProps): ReactNode {
   });
 
   return (
-    <>
+    <div>
       <button
         className={pageStyles.button}
         disabled={end.isPending}
@@ -96,7 +96,7 @@ function EndMandate(props: EndMandateProps): ReactNode {
       </button>
       <PressWait press={press} />
       {end.isError ? <p role="alert">{describeEndError(end.error)}</p> : null}
-    </>
+    </div>
   );
 }
 

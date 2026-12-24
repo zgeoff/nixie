@@ -7,6 +7,7 @@ import { useNixieZone } from '../../system/utils/use-nixie-zone.ts';
 import type { RuleGroups } from './collect-mandate-views.ts';
 import { MandateForm } from './mandate-form.tsx';
 import { MandateRow } from './mandate-row.tsx';
+import type { StartedMandate } from './types.ts';
 
 export interface MandatesSectionProps {
   readonly groups: RuleGroups;
@@ -16,8 +17,9 @@ export interface MandatesSectionProps {
 export function MandatesSection(props: MandatesSectionProps): ReactNode {
   const zone = useNixieZone();
   const [isOpen, setOpen] = useState(false);
-  const [startedUntilMs, setStartedUntilMs] = useState<number | null>(null);
+  const [started, setStarted] = useState<StartedMandate | null>(null);
   const others = props.groups.others;
+  const hasEnded = others.some((view) => view.mandate.mandate === started?.mandate);
 
   return (
     <section aria-label="Mandates" className={pageStyles.stack}>
@@ -31,9 +33,9 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
           ))}
         </ul>
       )}
-      {startedUntilMs === null ? null : (
+      {started === null || hasEnded ? null : (
         <p role="status">
-          The mandate is in force until <ShownTime atMs={startedUntilMs} />.
+          The mandate is in force until <ShownTime atMs={started.expiresAtMs} />.
         </p>
       )}
       <button
@@ -41,7 +43,7 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
         className={pageStyles.button}
         onClick={() => {
           setOpen(!isOpen);
-          setStartedUntilMs(null);
+          setStarted(null);
         }}
         type="button"
       >
@@ -49,9 +51,9 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
       </button>
       {isOpen && zone !== null ? (
         <MandateForm
-          onStarted={(expiresAtMs) => {
+          onStarted={(mandate) => {
             setOpen(false);
-            setStartedUntilMs(expiresAtMs);
+            setStarted(mandate);
           }}
           zone={zone}
         />

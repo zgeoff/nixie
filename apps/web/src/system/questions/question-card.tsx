@@ -342,6 +342,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           <CardIntro
             isDescribed={description !== null}
             isPutOff={props.isPutOff === true}
+            isWaiting={outcome === null}
             names={names}
             question={question}
           />
