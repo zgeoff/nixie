@@ -346,7 +346,15 @@ async function setupTest(contents: V1Contents) {
     const inThread = (actorID: string, threadID: string) =>
       host.capability(
         { id: actorID, label: actorID },
-        ['code.run', 'code.send-file', 'code.read-sent', 'code.forget', 'files.open', 'files.list'],
+        [
+          'code.run',
+          'code.send-file',
+          'code.read-sent',
+          'code.read-imported',
+          'code.forget',
+          'files.open',
+          'files.list',
+        ],
         { cause: [{ type: 'threads.thread', id: threadID }] },
       );
 
@@ -511,7 +519,7 @@ test("it reads back an imported file's bytes under the ID v1 gave it, in the con
   });
 });
 
-test('it lists the files v1 listed in the order of the result, marks the sent one, and refuses to send a kept stream', async () => {
+test('it lists the files v1 listed in the order of the result, marks the sent one, refuses to send a kept stream, and says that a code run came over', async () => {
   const ctx = await setupTest({
     tasks: [],
     results: [
@@ -547,6 +555,7 @@ test('it lists the files v1 listed in the order of the result, marks the sent on
     listed: await nixie.owner.actByName('files.list', { limit: 10 }),
     sent: await nixie.owner.actByName('code.read-sent', { fileIDs: [beds, rows, stream] }),
     refused: await nixie.owner.actByName('code.send-file', { fileID: stream }),
+    imported: await nixie.owner.act('code.read-imported', {}),
     areCodeFiles: [await nixie.readIsCodeFile(beds), await nixie.readIsCodeFile(stream)],
   };
 
@@ -554,6 +563,7 @@ test('it lists the files v1 listed in the order of the result, marks the sent on
     listed: { value: { files: [{ file: beds }, { file: rows }] } },
     sent: { value: { sent: [rows] } },
     refused: { kind: 'refused' },
+    imported: { value: { hasImported: true } },
     areCodeFiles: [true, true],
   });
 });
