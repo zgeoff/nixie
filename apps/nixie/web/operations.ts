@@ -3184,6 +3184,7 @@ declare module '@heynixie/contract' {
           readonly item: number | null;
           readonly reason: string | null;
           readonly isReasonDamaged?: true;
+          readonly isReasonHidden?: true;
 
           // field: id of notebook.note
           readonly fromNoteID: string;
@@ -3311,6 +3312,7 @@ declare module '@heynixie/contract' {
               readonly item: number | null;
               readonly reason: string | null;
               readonly isReasonDamaged?: true;
+              readonly isReasonHidden?: true;
 
               // field: subject
               readonly to: {
@@ -3327,6 +3329,7 @@ declare module '@heynixie/contract' {
               readonly item: number | null;
               readonly reason: string | null;
               readonly isReasonDamaged?: true;
+              readonly isReasonHidden?: true;
 
               // field: id of notebook.note
               readonly fromNoteID: string;

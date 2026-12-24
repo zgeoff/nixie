@@ -70,6 +70,7 @@ test('it groups the links by type, with each reason, item and record that is gon
           type: 'part-of',
           item: null,
           reason: null,
+          isReasonHidden: true,
           fromNoteID: 'note-3',
           title: 'Garden plan',
           isPrivate: false,
@@ -104,7 +105,7 @@ test('it groups the links by type, with each reason, item and record that is gon
       'you, 3 May 2031 14:02: "Where is the key?"',
       "Gone (a memory) — its reason can't be read",
     ],
-    linkedFrom: 'Garden plan · Part of this',
+    linkedFrom: 'Garden plan · Part of this — turn on “Show private” to read its reason',
   });
 });
 

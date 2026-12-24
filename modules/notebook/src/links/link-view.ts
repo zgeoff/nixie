@@ -11,6 +11,9 @@ export const linkFields = {
 
   // the reason can't be read, and the link still shows
   isReasonDamaged: z.literal(true).optional(),
+
+  // it points at a forgotten note, which may have been private, and the user didn't ask for private
+  isReasonHidden: z.literal(true).optional(),
 } as const;
 
 // A link of a note, with what it points at.

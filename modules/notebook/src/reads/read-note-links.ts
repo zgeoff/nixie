@@ -11,6 +11,7 @@ import type {
   NotebookScope,
   Reader,
 } from '../types.ts';
+import { hideGoneNoteReason } from './hide-gone-note-reason.ts';
 import type { LinkReason } from './read-link-reasons.ts';
 import { readLinkReasons } from './read-link-reasons.ts';
 import { readNoteContents } from './read-note-contents.ts';
@@ -55,7 +56,7 @@ export async function readNoteLinks(
 
   const contents = await readNoteContents(tx, [...new Set(endIDs)]);
 
-  const words = { action: query.action, rows, contents, reasons };
+  const words = { action: query.action, reader: query.reader, rows, contents, reasons };
   const linkViews: LinkView[] = [];
 
   for (const link of links) {
@@ -74,6 +75,7 @@ export async function readNoteLinks(
 
 interface LinkWords {
   readonly action: ActionOrigin;
+  readonly reader: Reader;
   readonly rows: ReadonlyMap<string, NoteRow>;
   readonly contents: ReadonlyMap<string, NoteContent | null>;
   readonly reasons: ReadonlyMap<string, LinkReason>;
@@ -90,7 +92,7 @@ async function readLinkView(
   const base = {
     type: link.type,
     item: link.item,
-    ...(words.reasons.get(link.event_id) ?? { reason: null }),
+    ...hideGoneNoteReason(words.reader, words.rows, link, words.reasons.get(link.event_id)),
     to,
   };
 

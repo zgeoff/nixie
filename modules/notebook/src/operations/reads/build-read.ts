@@ -11,6 +11,7 @@ import {
 } from '../../constants.ts';
 import { readInput } from '../../inputs/read-input.ts';
 import type { ReadInput } from '../../inputs/read-input.ts';
+import { hasPrivateWords } from '../../links/has-private-words.ts';
 import { backlinkView, linkView } from '../../links/link-view.ts';
 import { getNoteText } from '../../notes/get-note-text.ts';
 import { NOTEBOOK_NOTES } from '../../notes/notebook-notes.ts';
@@ -97,11 +98,21 @@ export function buildRead(
     impact: () => READS_NOTES,
     recordsUse: [NOTE_READ_KIND],
     describe: () => ({ sentence: 'Read a note', fields: [] }),
-    isPrivate: (_input, output) =>
-      output.kind === 'note' &&
-      [output, ...(output.links ?? []), ...(output.linkedFrom ?? [])].some(
-        (shown) => shown.isPrivate,
-      ),
+    isPrivate: (_input, output) => {
+      if (output.kind !== 'note') {
+        return false;
+      }
+
+      const shown = [
+        ...(output.links ?? []).map((link) => ({
+          isPrivate: link.isPrivate,
+          gone: link.isGone ? link.to : null,
+        })),
+        ...(output.linkedFrom ?? []).map((link) => ({ isPrivate: link.isPrivate, gone: null })),
+      ];
+
+      return output.isPrivate || shown.some((link) => hasPrivateWords(link));
+    },
     apply: async (tx, input) => {
       const row = await readNoteRow(tx, input.noteID);
 

@@ -75,7 +75,9 @@ export function NotebookCheckPage(props: NotebookCheckPageProps): ReactNode {
                 link.isPrivate ? 'Private' : null,
                 link.item === null ? null : `Item ${String(link.item)}`,
                 `links to ${formatRecordKind(link.to.type)} that is gone`,
-                link.reason,
+                link.isReasonHidden === true
+                  ? 'turn on “Show private” to read its reason'
+                  : link.reason,
               ]
                 .filter((part) => part !== null)
                 .join(' · ')}

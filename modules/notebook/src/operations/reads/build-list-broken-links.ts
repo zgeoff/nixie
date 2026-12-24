@@ -4,10 +4,12 @@ import { z } from 'zod';
 import { BROKEN_LINKS_SHOWN, READS_NOTES } from '../../constants.ts';
 import { brokenLinksInput } from '../../inputs/broken-links-input.ts';
 import type { BrokenLinksInput } from '../../inputs/broken-links-input.ts';
+import { hasPrivateWords } from '../../links/has-private-words.ts';
 import { linkFields } from '../../links/link-view.ts';
 import { subjectSchema, toSubject } from '../../links/to-subject.ts';
 import { noteIDSchema, toNoteID } from '../../notes/to-note-id.ts';
 import { buildReader } from '../../reads/build-reader.ts';
+import { hideGoneNoteReason } from '../../reads/hide-gone-note-reason.ts';
 import { isNoteShown } from '../../reads/is-note-shown.ts';
 import { pickNoteSources } from '../../reads/pick-note-sources.ts';
 import { readLinkReasons } from '../../reads/read-link-reasons.ts';
@@ -49,7 +51,8 @@ export function buildListBrokenLinks(
     output: brokenLinksOutput,
     impact: () => READS_NOTES,
     describe: () => ({ sentence: 'List broken links', fields: [] }),
-    isPrivate: (_input, output) => output.links.some((link) => link.isPrivate),
+    isPrivate: (_input, output) =>
+      output.links.some((link) => hasPrivateWords({ isPrivate: link.isPrivate, gone: link.to })),
     sources: (output, opened) =>
       pickNoteSources(
         opened,
@@ -90,7 +93,11 @@ export function buildListBrokenLinks(
 
       return done({
         links: page.map((entry) =>
-          buildBrokenLink(entry, contents.get(entry.row.noteID), reasons.get(entry.link.event_id)),
+          buildBrokenLink(
+            entry,
+            contents.get(entry.row.noteID),
+            hideGoneNoteReason(reader, rows, entry.link, reasons.get(entry.link.event_id)),
+          ),
         ),
         total: broken.length,
       });
@@ -126,13 +133,12 @@ interface BrokenEntry {
 function buildBrokenLink(
   entry: BrokenEntry,
   content: NoteContent | null | undefined,
-  reason: LinkReason | undefined,
+  reason: LinkReason,
 ): z.infer<typeof brokenLink> {
   const link = entry.link;
   const row = entry.row;
 
   return {
-    reason: null,
     ...reason,
     fromNoteID: toNoteID(row.noteID),
     title: content?.title ?? null,

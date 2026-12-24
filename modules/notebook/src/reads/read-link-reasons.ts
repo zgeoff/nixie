@@ -6,6 +6,7 @@ import type { LinksTable, NotebookScope } from '../types.ts';
 export interface LinkReason {
   readonly reason: string | null;
   readonly isReasonDamaged?: true;
+  readonly isReasonHidden?: true;
 }
 
 // The reason of each link, by the link's event. One that can't be read is marked, so the link still

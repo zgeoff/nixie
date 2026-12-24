@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startNotebookTestHost } from './test-utils/start-notebook-test-host.ts';
 
 // A private note with a word of its own in each place that can hold one, beside an ordinary note that
@@ -97,6 +98,70 @@ test('it leaves a private note out of the lists and counts of an ordinary note',
     found: [ctx.open.noteID],
   });
 });
+
+test('it keeps the reason of a link closed once the private note it points at is forgotten', async () => {
+  const ctx = await setupTest();
+
+  await ctx.asOwner('notebook.forget', { noteID: ctx.secret.noteID });
+
+  const input = { noteID: ctx.open.noteID };
+
+  const read = await ctx.asOwner('notebook.read', input);
+  const broken = await ctx.asOwner('notebook.list-broken-links', {});
+  const withPrivate = await ctx.asOwner('notebook.read', { ...input, showPrivate: true });
+
+  const link = {
+    type: 'related',
+    item: null,
+    to: { type: 'notebook.note', id: ctx.secret.noteID },
+  } as const;
+
+  const shown = { ...link, title: null, isGone: true, isPrivate: false } as const;
+
+  expect({
+    links: read.kind === 'note' ? read.links : null,
+    broken: broken.links,
+    withPrivate: withPrivate.kind === 'note' ? withPrivate.links : null,
+  }).toStrictEqual({
+    links: [{ ...shown, reason: null, isReasonHidden: true }],
+    broken: [
+      {
+        ...link,
+        reason: null,
+        isReasonHidden: true,
+        fromNoteID: ctx.open.noteID,
+        title: 'Orchard',
+        editedAtMs: ctx.clock.now(),
+        isPrivate: false,
+      },
+    ],
+    withPrivate: [{ ...shown, reason: 'SECRETREASON' }],
+  });
+});
+
+test.each([
+  ['notebook.read', (ctx: Ctx) => ({ noteID: ctx.open.noteID })],
+  ['notebook.list-broken-links', () => ({})],
+] as const)(
+  'it folds what %s gave the assistant about a link to a forgotten private note',
+  async (name, build) => {
+    const ctx = await setupTest();
+
+    await ctx.asOwner('notebook.forget', { noteID: ctx.secret.noteID });
+
+    const given = await ctx.assistant().actByName(name, build(ctx));
+
+    invariant('actionID' in given, 'the read ran');
+
+    const record = await ctx.owner().actByName('kernel.result', { actionID: given.actionID });
+
+    expect({
+      hasReason: JSON.stringify(given).includes('SECRETREASON'),
+      record: record.kind,
+      words: JSON.stringify(record).match(/SECRET[A-Z]+/gu) ?? [],
+    }).toStrictEqual({ hasReason: true, record: 'done', words: [] });
+  },
+);
 
 test.each(['owner', 'assistant'] as const)(
   'it gives %s through its ports only the private notes they may see',

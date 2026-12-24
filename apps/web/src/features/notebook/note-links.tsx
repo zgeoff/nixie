@@ -126,12 +126,16 @@ function LinkTarget(props: LinkTargetProps): ReactNode {
 }
 
 interface LinkReasonProps {
-  readonly link: Pick<NoteLink, 'reason' | 'isReasonDamaged'>;
+  readonly link: Pick<NoteLink, 'reason' | 'isReasonDamaged' | 'isReasonHidden'>;
 }
 
 function LinkReason(props: LinkReasonProps): ReactNode {
   if (props.link.isReasonDamaged === true) {
     return <span className={pageStyles.muted}> — its reason can't be read</span>;
+  }
+
+  if (props.link.isReasonHidden === true) {
+    return <span className={pageStyles.muted}> — turn on “Show private” to read its reason</span>;
   }
 
   return props.link.reason === null ? null : (
