@@ -90,7 +90,7 @@ test.skipIf(isModelMissing || process.platform !== 'linux')(
 
     const ownName = await readFile('/proc/self/comm', 'utf8');
 
-    onTestFinished(() => writeFile('/proc/self/comm', ownName));
+    onTestFinished(() => writeFile('/proc/self/comm', ownName.trimEnd()));
 
     // Bun starts and ends threads of its own at any time, so a count of every thread is off by some.
     // On Linux a new thread takes the name of the thread that starts it, and Bun renames its own.
