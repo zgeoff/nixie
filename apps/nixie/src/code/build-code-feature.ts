@@ -1,5 +1,5 @@
 import { code } from '@heynixie/code';
-import type { CodeOptions } from '@heynixie/code';
+import type { CodeInputPorts, CodeOptions } from '@heynixie/code';
 import type { NixieRuntime } from '../types.ts';
 
 // Where the model's code runs: the runtime the sandboxes service makes each run's sandbox on, which
@@ -9,7 +9,7 @@ export interface NixieCodeRunner {
   readonly image: string;
 }
 
-export interface CodeWiring {
+export interface CodeWiring extends CodeInputPorts {
   readonly runner: NixieCodeRunner | undefined;
 
   // The thread that hears of each file the assistant sends.
@@ -20,13 +20,10 @@ export interface CodeWiring {
   readonly onFailure: CodeOptions['onFailure'];
 }
 
-// The code feature as the distribution wires it. Without a runner it uses no sandboxes, and every
-// run refuses and says that nixie has no code image.
+// The code feature as the distribution wires it. Without a runner it uses no sandboxes: every code
+// run refuses and says that nixie has no code image, and files still send.
 export function buildCodeFeature(wiring: CodeWiring) {
-  return code({
-    image: wiring.runner?.image ?? null,
-    clock: wiring.clock,
-    threadID: wiring.threadID,
-    onFailure: wiring.onFailure,
-  });
+  const { runner, ...options } = wiring;
+
+  return code({ ...options, image: runner?.image ?? null });
 }

@@ -39,6 +39,39 @@ test('it keeps each text field of an input as text and puts the rest together as
   });
 });
 
+test('it keeps the lines of a text inside a field, and leaves the rest of that field in the JSON', () => {
+  const ctx = setupTest();
+
+  const contents = ctx.formatResult({
+    kind: 'done',
+    actionID: 'action-1',
+    value: {
+      stdout: { text: 'kale 4\nbeans 7\n', bytes: 15 },
+      stderr: { text: '', bytes: 0 },
+      about: { type: 'garden.bed', id: 'bed-3' },
+    },
+  });
+
+  expect(contents).toStrictEqual({
+    kind: 'parts',
+    parts: [
+      { label: 'stdout', text: 'kale 4\nbeans 7\n' },
+      {
+        label: 'Other values',
+        text: JSON.stringify(
+          {
+            stdout: { bytes: 15 },
+            stderr: { text: '', bytes: 0 },
+            about: { type: 'garden.bed', id: 'bed-3' },
+          },
+          null,
+          2,
+        ),
+      },
+    ],
+  });
+});
+
 test.each([
   { kind: 'forgotten', text: 'This was forgotten.' },
   { kind: 'private', text: 'This may hold words that the assistant marked private.' },

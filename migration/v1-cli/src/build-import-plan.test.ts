@@ -1581,6 +1581,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'backups.read',
     'backups.stage',
     'code.forget',
+    'code.read-imported',
     'code.read-sent',
     'conversation.forget',
     'conversation.post',

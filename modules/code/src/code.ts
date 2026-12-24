@@ -9,6 +9,7 @@ import {
   SEND_SHORT_ID_PREFIX,
 } from './constants.ts';
 import { buildForgetRun } from './operations/build-forget-run.ts';
+import { buildReadImported } from './operations/build-read-imported.ts';
 import { buildReadSent } from './operations/build-read-sent.ts';
 import { buildRunCode } from './operations/build-run-code.ts';
 import { buildSendFile } from './operations/build-send-file.ts';
@@ -51,10 +52,14 @@ export function code(options: CodeOptions) {
     clock: options.clock,
     files: kit.uses.files,
     onFailure: options.onFailure,
+    ports: options,
   };
 
-  return kit.feature({
-    about: 'run a short program in a sandbox.',
+  const feature = kit.feature({
+    about:
+      options.image === null
+        ? 'show a file in the conversation.'
+        : 'run a short program in a sandbox, and show a file in the conversation.',
     operations: {
       'code.run': kit.operation(buildRunCode(plan)),
       'code.send-file': kit.operation(
@@ -62,11 +67,27 @@ export function code(options: CodeOptions) {
           deliver: kit.uses.messages.deliver,
           threadID: options.threadID,
           files: kit.uses.files,
+          hasCode: options.image !== null,
         }),
       ),
       'code.read-sent': kit.operation(buildReadSent()),
+      'code.read-imported': kit.operation(buildReadImported()),
       'code.forget': kit.operation(buildForgetRun()),
     },
     projections: [kit.projection(codeProjection)],
   });
+
+  // Whether a code run wrote the file, kept streams and imported files too. It stays true after a
+  // forget.
+  const isCodeFile = kit.readPort(async (tx, fileID: string): Promise<boolean> => {
+    const output = await tx.db
+      .selectFrom('code_outputs')
+      .select('file_id')
+      .where('file_id', '=', fileID)
+      .executeTakeFirst();
+
+    return output !== undefined;
+  });
+
+  return { feature, isCodeFile };
 }

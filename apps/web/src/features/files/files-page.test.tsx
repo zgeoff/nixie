@@ -20,6 +20,7 @@ function setupTest() {
   const stub = buildStubNixie({
     'files.list': { files: [], next: null },
     'code.read-sent': { sent: [] },
+    'code.read-imported': { hasImported: false },
     'code.forget': { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 1 },
   });
 
@@ -528,7 +529,7 @@ test('it says that the program and the captions stay when a forget takes a whole
   const dialog = await rendered.findByRole('group', { name: 'Forget this file' });
 
   expect(dialog).toHaveTextContent(
-    "nixie erases its name and its bytes. The program stays in nixie's own record, and the caption of each file it sent stays too. Other text that repeats it stays,",
+    "nixie erases its name and its bytes. The program stays in nixie's own record of the conversation, and the caption of each file it sent stays too. Other text that repeats it stays,",
   );
 });
 

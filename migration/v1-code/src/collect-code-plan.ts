@@ -1,10 +1,12 @@
 import type { CodeImportRun, CodeImportSend } from '@heynixie/code/import';
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import invariant from 'tiny-invariant';
 import { pickCodeScope } from './pick-code-scope.ts';
 import type {
   CodePlan,
   FileOutcome,
   StagedFile,
+  StagedInputs,
   StagedRecord,
   V1CodeFile,
   V1CodeSource,
@@ -15,6 +17,9 @@ export interface CodePlanInputs {
 
   // what the staged history holds for each v1 file, by its v1 ID
   readonly staged: ReadonlyMap<string, StagedFile>;
+
+  // what each program had read, by the sequence of its tool result, with no entry when nothing says
+  readonly stagedInputs: ReadonlyMap<number, StagedInputs>;
 
   // what the staged history holds of each v1 send's own record, by its sequence
   readonly sendRecords: ReadonlyMap<number, StagedRecord>;
@@ -54,6 +59,7 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
 
   let bytesCopied = 0;
   let filesWithoutPath = 0;
+  let streamsWithoutInputs = 0;
 
   for (const [sequence, files] of groupBySequence(inputs.source.files)) {
     const record = inputs.source.records.get(sequence);
@@ -86,13 +92,15 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
         continue;
       }
 
-      const path = staged.path ?? file.fileID;
+      const isStream = staged.stream !== null;
+      const path = isStream ? `.${staged.stream}` : (staged.path ?? file.fileID);
       const fileID = inputs.newID();
 
       runFiles.push({
         fileID,
         shortID: file.fileID,
         path,
+        isStream,
         mediaType: file.mediaType,
         content: staged.content,
       });
@@ -104,10 +112,22 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
       }
 
       bytesCopied += staged.content.byteLength;
-      filesWithoutPath += staged.path === null ? 1 : 0;
+      filesWithoutPath += staged.path === null && !isStream ? 1 : 0;
     }
 
     if (runFiles.length > 0) {
+      const staged = inputs.stagedInputs.get(sequence);
+      const read = staged ?? { fileIDs: [], subjects: [] };
+
+      streamsWithoutInputs +=
+        staged === undefined ? runFiles.filter((file) => file.isStream).length : 0;
+
+      const readFiles = read.fileIDs.flatMap((v1FileID) => {
+        const file = copied.get(v1FileID);
+
+        return file === undefined ? [] : [{ type: FILE_SUBJECT_TYPE, id: file.fileID }];
+      });
+
       runs.push({
         runID,
         shortID: inputs.newRunShortID(),
@@ -115,6 +135,7 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
         atMs: record.recordedAtMs,
         actorID: inputs.assistantID,
         sourceEventID: inputs.eventIDOf(sequence),
+        inputs: [...readFiles, ...read.subjects],
         files: runFiles,
       });
     }
@@ -188,6 +209,7 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
       sends: sends.length,
       bytesCopied,
       filesWithoutPath,
+      streamsWithoutInputs,
       filesForgotten: left.forgotten,
       filesDiscarded: left.discarded,
       filesLost: left.lost,

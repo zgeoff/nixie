@@ -23,6 +23,7 @@ const recordRow = z.object({
   sequence: z.int(),
   recorded_at: z.int(),
   thread: z.string().nullable(),
+  parent: z.int().nullable(),
 });
 
 // Reads v1's code tables and the records they point at. Throws when a row breaks v1's schema, which
@@ -42,7 +43,7 @@ export function readV1CodeSource(source: V1Source): V1CodeSource {
 
   const records = z.array(recordRow).parse(
     source.all(
-      `select sequence, recorded_at, thread from records where sequence in (
+      `select sequence, recorded_at, thread, parent from records where sequence in (
           select sequence from code_files union select sequence from code_file_sends)`,
     ),
   );
@@ -66,7 +67,12 @@ export function readV1CodeSource(source: V1Source): V1CodeSource {
     records: new Map(
       records.map((row): [number, V1CodeRecord] => [
         row.sequence,
-        { sequence: row.sequence, recordedAtMs: row.recorded_at, thread: row.thread },
+        {
+          sequence: row.sequence,
+          recordedAtMs: row.recorded_at,
+          thread: row.thread,
+          parent: row.parent,
+        },
       ]),
     ),
     taskIDs: new Set(tasks.map((row) => row.task_id)),
