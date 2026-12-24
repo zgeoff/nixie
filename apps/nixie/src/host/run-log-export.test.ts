@@ -6,6 +6,7 @@ import { openEventLog } from '@heynixie/events';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { defineFeature } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
+import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import type { RuleBody } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
 import { openInstalledStore } from '@heynixie/store-sqlite';
@@ -250,6 +251,30 @@ test("it leaves a stored secret, a sign-in's client secret and a file's key out 
     { kind: 'secrets.secret-stored', payload: null },
     { kind: 'secrets.sites-changed', payload: null },
   ]);
+});
+
+test("it leaves the address and the keys of a browser's registration out of every byte of the file", async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.start();
+
+  const phone = createTestBrowser('https://push.example.test');
+
+  const session = await signInDevice(nixie, 'Potting shed phone');
+
+  const turnedOn = await nixie
+    .openCapability({ kind: 'session', sessionKind: 'app', sessionID: session.sessionID })
+    .actByName('notifications.turn-on', phone.registration);
+
+  await ctx.exportLog(nixie);
+
+  const bytes = ctx.readBytes();
+
+  expect([
+    turnedOn.kind,
+    bytes.includes(phone.registration.endpoint),
+    bytes.includes(phone.registration.keys.p256dh),
+    bytes.includes(phone.registration.keys.auth),
+  ]).toStrictEqual(['done', false, false, false]);
 });
 
 test('it makes a file only its owner reads, with nothing beside it', async () => {

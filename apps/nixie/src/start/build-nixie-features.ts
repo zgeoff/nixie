@@ -9,7 +9,7 @@ import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
-import { createNotifications } from '@heynixie/notifications';
+import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
 import { createRules } from '@heynixie/rules';
 import type { RuledTask } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
@@ -187,7 +187,10 @@ export function buildNixieFeatures(
 
   const logExport = createLogExport({
     ports: parts.logExport ?? null,
-    canHoldSecret: (event) => secretsService.canHoldSecret(event) || vault.canHoldSecret(event),
+    canHoldSecret: (event) =>
+      secretsService.canHoldSecret(event) ||
+      vault.canHoldSecret(event) ||
+      canHoldRegistration(event),
     toKeylessPayload: (event, payload) =>
       toKeylessCopyPayload(event, toKeylessPayload(event, payload)),
     scrubText: secretsService.scrubText,
