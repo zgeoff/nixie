@@ -69,9 +69,12 @@ interface ConnectionHandlers {
   closed: () => void; // once, whoever ended it
 }
 
-// What a page reads from the close: 4403 refused, 4423 locked, 4401 session ended, 4408 too slow.
-// 1009 is a message past 1 MiB, and 1011 a feature that failed. After any other code, such as 1001
-// when nixie stops, the page opens the connection again.
+// What a page reads from the close. After these it stays closed: 1000 when the feature closed it,
+// 4403 refused, 4423 locked, 4401 session ended, 1009 for a message past 1 MiB, and 1011 for a
+// feature that failed. After 4408, for a page that fell behind, and after any other code, such as
+// 1001 when nixie stops, the page opens the connection again. It also does so after a first message
+// of { kind: 'stopped' }, which nixie sends when it was stopping as the operation ran. The wait
+// between tries grows until a connection has stayed open for 30 seconds.
 ```
 
 ### A page in a frame
@@ -229,6 +232,11 @@ sign-in as the session that started it. No server log held the code.
 
 - **A call drops when a phone reads nothing for about 80 seconds.** You hear it stop, and the page
   joins the call again.
+- **A connection whose session ended while it was down never learns why.** Browsers hide the 401 of
+  a refused opening, so it looks like a lost network. The page's own feed gets the same 401 once the
+  page is on screen, and the page then shows the sign-in.
+- **A connection can look open for minutes after its network died.** The browser says nothing until
+  it gives up, and what the page sends meanwhile is lost.
 - **A client that was behind when its session ended still reads what was sent before the end.** That
   is at most `maxWaitingBytes` and one message, and the connection then closes.
 - **A sign-in started in one browser can't finish in another.** The page says which device to use,
