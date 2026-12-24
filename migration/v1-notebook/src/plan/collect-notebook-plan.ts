@@ -198,7 +198,11 @@ function collectNote(
       );
     }
 
-    const content = pickContent(record, payload, isForgotten);
+    // v1 clears the date on the note alone once it is used, so a note you restored keeps an old one in
+    // its newest version.
+    const isDateUsed = index === versionRows.length - 1 && note.retire_at === null;
+    const retireAtMs = isDateUsed ? undefined : payload['retireAt'];
+    const content = pickContent(record, { payload, retireAtMs }, isForgotten);
 
     if (content.kind === 'refused') {
       return refuse(content.code, `version ${row.version} ${content.detail}`);
@@ -280,9 +284,14 @@ type PickedContent =
   | { readonly kind: 'picked'; readonly content: null }
   | { readonly kind: 'lost' };
 
+interface VersionFacts {
+  readonly payload: Readonly<Record<string, unknown>>;
+  readonly retireAtMs: unknown;
+}
+
 function pickContent(
   record: V1NotebookRecord,
-  payload: Readonly<Record<string, unknown>>,
+  facts: VersionFacts,
   isForgotten: boolean,
 ): PickedContent {
   const sealed = record.sealed;
@@ -323,8 +332,8 @@ function pickContent(
   }
 
   return parseNoteContent(sealed.fields, {
-    isPrivate: payload['isPrivate'] === true,
-    retireAtMs: payload['retireAt'],
+    isPrivate: facts.payload['isPrivate'] === true,
+    retireAtMs: facts.retireAtMs,
     atMs: record.recorded_at,
   });
 }

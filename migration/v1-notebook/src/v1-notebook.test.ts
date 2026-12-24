@@ -1021,6 +1021,7 @@ test('it keeps a link to a note v1 forgot, which reads as gone with its reason',
 
   const read = await started.asOwner('notebook.read', {
     noteID: 'aaaaaaaa-0000-4000-8000-000000000002',
+    showPrivate: true,
   });
 
   expect({ mismatches: imported.mismatches, read }).toMatchObject({
@@ -1784,7 +1785,7 @@ test('it imports a kept note from the version after its lost one, and accounts f
   });
 });
 
-test('it keeps the number of the version after a lost one when a kept note starts there', async () => {
+test('it keeps the number of the version after a lost one, and counts only the versions that came', async () => {
   const source = buildV1NotebookSource(
     [
       {
@@ -1841,12 +1842,19 @@ test('it keeps the number of the version after a lost one when a kept note start
     noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
   });
 
-  expect(versions).toMatchObject({
-    kind: 'done',
-    value: {
-      kind: 'versions',
-      versions: [{ version: 3, atMs: Date.parse('2030-02-03T09:00:00.000Z') }],
+  const read = await started.asOwner('notebook.read', {
+    noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+  });
+
+  expect({ versions, read }).toMatchObject({
+    versions: {
+      kind: 'done',
+      value: {
+        kind: 'versions',
+        versions: [{ version: 3, atMs: Date.parse('2030-02-03T09:00:00.000Z') }],
+      },
     },
+    read: { kind: 'done', value: { version: 3, newestVersion: 3, versionCount: 1 } },
   });
 });
 

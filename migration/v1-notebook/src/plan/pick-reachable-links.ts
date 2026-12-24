@@ -15,6 +15,9 @@ export function pickReachableLinks(
     return plan;
   }
 
+  // a forgotten note lost its rows in v1
+  const rows = missing.filter((link) => !link.isForgotten).length;
+
   return {
     ...plan,
     links: plan.links.filter((link) => !isMissing(link)),
@@ -27,13 +30,16 @@ export function pickReachableLinks(
         ),
       ],
     })),
-    excluded: [
-      ...plan.excluded,
-      {
-        table: 'notebook_links',
-        rows: missing.filter((link) => !link.isForgotten).length,
-        reason: 'links to v1 memories that the import left out',
-      },
-    ],
+    excluded:
+      rows === 0
+        ? plan.excluded
+        : [
+            ...plan.excluded,
+            {
+              table: 'notebook_links',
+              rows,
+              reason: 'links to v1 memories that the import left out',
+            },
+          ],
   };
 }

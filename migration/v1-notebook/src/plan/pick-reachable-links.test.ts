@@ -3,7 +3,7 @@ import { buildV1NotebookSource } from '../test-utils/build-v1-notebook-source';
 import { collectNotebookPlan } from './collect-notebook-plan';
 import { pickReachableLinks } from './pick-reachable-links';
 
-function setupTest() {
+function setupTest(isForgotten = false) {
   const link = { fromNoteID: 'note-1', type: 'related', atMs: 1_800_000_060_000 };
 
   return collectNotebookPlan(
@@ -12,6 +12,7 @@ function setupTest() {
         {
           noteID: 'note-1',
           shortID: 'pondliner1',
+          isForgotten,
           versions: [
             {
               atMs: 1_800_000_000_000,
@@ -50,4 +51,10 @@ test('it changes nothing when every memory came', () => {
   const plan = setupTest();
 
   expect(pickReachableLinks(plan, new Set())).toStrictEqual(plan);
+});
+
+test('it counts no left-out row for a link of a note v1 forgot, which has none', () => {
+  const plan = pickReachableLinks(setupTest(true), new Set(['memory-2']));
+
+  expect(plan.excluded).toStrictEqual([]);
 });

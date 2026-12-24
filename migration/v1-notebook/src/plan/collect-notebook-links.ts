@@ -159,7 +159,7 @@ export function collectNotebookLinks(
     refusals,
     excluded,
     excludedByNote,
-    explained: ended.explained,
+    explained: [...ended.explained, ...collectForgottenMomentLinks(source, forgottenIDs)],
   };
 }
 
@@ -400,7 +400,7 @@ const LINK_RECORD_KEYS: ReadonlySet<string> = new Set(['from', 'item', 'to', 'ty
 
 function parseLinkKey(
   record: V1NotebookRecord,
-): { readonly from: string; readonly text: string } | undefined {
+): { readonly from: string; readonly targetKind: string; readonly text: string } | undefined {
   const payload = parseRecordPayload(record);
   const from = payload?.['from'];
   const to: unknown = payload?.['to'];
@@ -414,13 +414,18 @@ function parseLinkKey(
     typeof from !== 'string' ||
     typeof type !== 'string' ||
     typeof to !== 'object' ||
-    to === null ||
-    Object.keys(to).length !== 1
+    to === null
   ) {
     return undefined;
   }
 
-  return { from, text: JSON.stringify([from, item ?? 0, to, type]) };
+  const [targetKind, ...others] = Object.keys(to);
+
+  if (targetKind === undefined || others.length > 0) {
+    return undefined;
+  }
+
+  return { from, targetKind, text: JSON.stringify([from, item ?? 0, to, type]) };
 }
 
 // The target that a record without a row names, for a link of a forgotten note.
@@ -442,4 +447,22 @@ function parseRecordTarget(value: unknown): ImportedLinkTarget | undefined {
   }
 
   return undefined;
+}
+
+// The records of a forgotten note's links to v1 moments. They hold no reason any more, and nothing
+// of them is imported.
+function collectForgottenMomentLinks(
+  source: V1NotebookSource,
+  forgottenIDs: ReadonlySet<string>,
+): number[] {
+  return source.records.flatMap((record) => {
+    const key = record.kind === 'notebook.linked' ? parseLinkKey(record) : undefined;
+
+    return key !== undefined &&
+      key.targetKind === 'moment' &&
+      forgottenIDs.has(key.from) &&
+      record.sealed.kind !== 'open'
+      ? [record.sequence]
+      : [];
+  });
 }

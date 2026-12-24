@@ -211,6 +211,75 @@ test('#collectNotebookPlan leaves out links to v1 moments and says so', () => {
   });
 });
 
+test('#collectNotebookPlan accounts for a link to a v1 moment from a note v1 forgot', () => {
+  const source = buildV1NotebookSource(
+    [
+      {
+        noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+        shortID: 'pondliner1',
+        versions: [
+          {
+            atMs: 1_800_000_000_000,
+            isByOwner: true,
+            isPrivate: false,
+            title: 'Pond liner',
+            body: 'Measure twice.',
+            tags: [],
+          },
+        ],
+        isForgotten: true,
+      },
+    ],
+    [
+      {
+        fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+        to: { moment: 'moment-1' },
+        type: 'related',
+        reason: 'the day we dug',
+        atMs: 1_800_000_060_000,
+      },
+    ],
+  );
+
+  const plan = collectNotebookPlan(source);
+
+  expect({ refusals: plan.refusals, links: plan.links }).toStrictEqual({ refusals: [], links: [] });
+});
+
+test.each([
+  ['v1 cleared once it was used', null, null],
+  ['v1 still holds', 1_800_000_100_000, { atMs: 1_800_000_100_000, setAtMs: 1_800_000_000_000 }],
+] as const)('#collectNotebookPlan reads a date to retire on that %s', (_what, held, retire) => {
+  const source = buildV1NotebookSource(
+    [
+      {
+        noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+        shortID: 'pondliner1',
+        versions: [
+          {
+            atMs: 1_800_000_000_000,
+            isByOwner: true,
+            isPrivate: false,
+            title: 'Pond liner',
+            body: 'Measure twice.',
+            tags: [],
+            retireAtMs: 1_800_000_100_000,
+          },
+        ],
+      },
+    ],
+    [],
+  );
+
+  const [row] = source.notes;
+
+  invariant(row !== undefined, 'the source has its note');
+
+  const plan = collectNotebookPlan({ ...source, notes: [{ ...row, retire_at: held }] });
+
+  expect(plan.notes.map((note) => note.versions[0]?.content?.retire)).toStrictEqual([retire]);
+});
+
 test('#collectNotebookPlan refuses a note whose ID is another note short ID', () => {
   const source = buildV1NotebookSource(
     [
