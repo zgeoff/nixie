@@ -665,7 +665,7 @@ test('it refuses a start whose model settings are incomplete, before it opens th
 
   expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
     code: 1,
-    line: 'refused model: NIXIE_MODEL_API is set, so set NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
+    line: 'refused model: NIXIE_MODEL_API is set, so set NIXIE_MODEL_EFFORT, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
   });
 });
 
@@ -2009,6 +2009,25 @@ test('it starts while nothing answers at the impd address, and logs that it reac
     code: 0,
     events: ['health.part_unready', 'kernel.worker_failed', 'nixie.running', 'nixie.stopped'],
   });
+});
+
+test('it starts on a provider that nixie knows with no address and no context window', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install']);
+
+  writeFileSync(ctx.modelEnv.NIXIE_IMPD_TOKEN_PATH, 'garden-impd-token');
+
+  const started = await ctx.startRunning({
+    ...ctx.modelEnv,
+    NIXIE_MODEL: 'claude-haiku-5-5',
+    NIXIE_MODEL_BASE_URL: '',
+    NIXIE_MODEL_CONTEXT_WINDOW: '',
+  });
+
+  const code = await started.stop();
+
+  expect(code).toBe(0);
 });
 
 test('it refuses to start a store nobody installed before it reads the model settings files', async () => {

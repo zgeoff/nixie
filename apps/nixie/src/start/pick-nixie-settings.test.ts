@@ -320,7 +320,7 @@ test('it refuses a start whose model settings are incomplete, naming what to set
     kind: 'refused',
     reason: 'model',
     detail:
-      'NIXIE_MODEL_API is set, so set NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
+      'NIXIE_MODEL_API is set, so set NIXIE_MODEL_EFFORT, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
   });
 });
 

@@ -380,6 +380,19 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 | Responses, ChatGPT plan through a gateway | `chatgpt-plan`, not connected |
 | anything else                             | the model at home             |
 
+- nixie finds the provider that lists the model for the API and the credential, so a known provider
+  needs neither `NIXIE_MODEL_BASE_URL` nor `NIXIE_MODEL_CONTEXT_WINDOW`. The adapter holds both.
+  With an API key, nixie finds an OpenRouter model over either API, because no other provider that
+  takes a key lists its ID.
+- A model at home needs both settings. nixie refuses the start when no provider lists the model and
+  either is missing.
+- nixie accepts the address of the provider that lists the model, in any spelling that means the
+  same URL, and sends the key to the adapter's address. It refuses the address of a known provider
+  that doesn't list the model for the API and the credential.
+- nixie refuses any other address with no context window, so a mistyped one doesn't get the key of a
+  known provider. With a context window, nixie takes the model there as a model at home.
+- nixie refuses a context window, `NIXIE_MODEL_WITHIN` or `NIXIE_MODEL_SEES_PICTURES` for a known
+  provider, because you may have meant your own server and left out its address.
 - A profile that no role names becomes a task model of the same name that asks first.
 - A stored choice of a model that the provider doesn't list stays, and waits with `model-gone`. The
   import can't choose such a model, so it reports the choice, and you choose again.
@@ -431,6 +444,11 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
   and your rules still judge each action. You may see it in answers that make no sense.
 - **A disconnected key still works at a provider that can't be told.** The page says to end it
   there.
+- **A release that stops listing the first model stops the start.** The refusal says what to set,
+  and the release before still starts.
+- **The key of a model at home goes to a known provider when you leave out every setting of your
+  server** and that provider lists the same model ID. The provider refuses the key, and you replace
+  it.
 - **A price can be out of date until the next release.** The page dates its list.
 - **A provider that reports too little usage can take a task past its dollar limit.** You see it on
   the provider's bill.
