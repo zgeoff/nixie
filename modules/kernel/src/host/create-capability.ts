@@ -210,6 +210,15 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
 
       return entry === undefined || isEntryResultKept(entry);
     },
+    mayReachOutside: (name) => {
+      const operation = findReached(name)?.operation;
+
+      return (
+        operation?.send !== undefined ||
+        operation?.prepare !== undefined ||
+        operation?.startsWork === true
+      );
+    },
     narrowByName: (narrower, cause, onlyUses = []) => {
       const wider = narrower.filter((name) => !reach.has(name));
 

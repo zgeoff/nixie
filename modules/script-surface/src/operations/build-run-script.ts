@@ -35,6 +35,7 @@ export function buildRunScript(
     input: runInput,
     content: ['code'],
     output: runOutput,
+    startsWork: true,
     check: (_input, tx) => findStartIssue(tx.action.cause, ports.canRun),
     impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
     describe: (input) => ({

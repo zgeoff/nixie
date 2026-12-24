@@ -94,8 +94,46 @@ async function setupTest() {
     apply: () => done(null),
   });
 
+  const survey = gardenKit.operation({
+    description: 'Surveys the garden.',
+    input: z.object({}),
+    output: z.null(),
+    impact: () => changes,
+    describe: () => ({ sentence: 'Survey the garden.', fields: [] }),
+    prepare: () => Promise.resolve('all well'),
+    apply: () => done(null),
+  });
+
+  const order = gardenKit.operation({
+    description: 'Orders seeds.',
+    input: z.object({}),
+    output: z.null(),
+    impact: () => changes,
+    describe: () => ({ sentence: 'Order seeds.', fields: [] }),
+    apply: (tx) => tx.send({}),
+    send: {
+      intent: z.object({}),
+      retry: { kind: 'never' },
+      attempt: () => Promise.resolve(null),
+      record: () => Promise.resolve(),
+    },
+  });
+
+  const automate = gardenKit.operation({
+    description: 'Starts a watering round that goes on by itself.',
+    input: z.object({}),
+    output: z.null(),
+    startsWork: true,
+    impact: () => changes,
+    describe: () => ({ sentence: 'Start a watering round.', fields: [] }),
+    apply: () => done(null),
+  });
+
   const garden = gardenKit.feature({
     operations: {
+      'garden.survey': survey,
+      'garden.order': order,
+      'garden.automate': automate,
       'garden.relock': relock,
       'garden.plant': plant,
       'garden.stop': stop,
@@ -169,6 +207,7 @@ async function setupTest() {
     digestRelock: (gate: string, code: string) => owner.digest('garden.relock', { gate, code }),
     hang: () => owner.actByName('shed.hang', {}),
     isResultKept: (name: string) => owner.isResultKept(name),
+    mayReachOutside: (name: string) => owner.mayReachOutside(name),
     stopBed: (bedID: string) => owner.actByName('garden.stop', { bedID }),
 
     // Follows from the start of the log until the second bed is planted, or until follow ends.
@@ -259,6 +298,18 @@ test.each([
   const ctx = await setupTest();
 
   expect(ctx.isResultKept(row.operation)).toBe(row.isKept);
+});
+
+test.each([
+  { title: 'one that sends', operation: 'garden.order', mayReach: true },
+  { title: 'one that prepares', operation: 'garden.survey', mayReach: true },
+  { title: 'one that starts work', operation: 'garden.automate', mayReach: true },
+  { title: 'one that only changes the store', operation: 'garden.plant', mayReach: false },
+  { title: 'one outside the capability', operation: 'garden.nowhere', mayReach: false },
+])('#mayReachOutside answers $mayReach for $title', async (row) => {
+  const ctx = await setupTest();
+
+  expect(ctx.mayReachOutside(row.operation)).toBe(row.mayReach);
 });
 
 test('#narrow refuses a reach wider than the capability it narrows', async () => {

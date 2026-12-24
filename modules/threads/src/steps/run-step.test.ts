@@ -49,7 +49,7 @@ async function setupTest() {
   const service = threads.create({
     actorID: 'assistant',
     userID: 'user',
-    operationsFor: () => ['yard.dig'],
+    operationsFor: () => ['yard.dig', 'yard.fetch', 'yard.plant'],
     isKindNamed: () => true,
     wakeLimit: { times: 4, tells: 'home' },
   });
@@ -539,4 +539,43 @@ test('it steps again at once when a step finished an earlier turn, left a waking
   await waitForQuiet();
 
   expect(steps).toStrictEqual([1, 1, 1]);
+});
+
+test('it says that an action may have gone out only when it was asked for before a restore, never began here and may reach outside', async () => {
+  const ctx = await setupTest();
+
+  const found: boolean[][] = [];
+
+  ctx.script.runStep = async (step) => {
+    const unread = await step.unread();
+
+    const askedSeq = await step.commit(async (tx) => {
+      await tx.take(unread);
+
+      return tx.readHeadSeq();
+    });
+
+    await step.act('began', 'yard.fetch', { page: 'seeds' });
+
+    const isLostBefore = await step.mayHaveActed('new', 'yard.fetch', askedSeq);
+
+    await ctx.writeRestored({ copyID: 'copy-1', takenAtMs: 0 });
+
+    const laterSeq = await step.commit((tx) => tx.readHeadSeq());
+
+    const after = await Promise.all([
+      step.mayHaveActed('new', 'yard.fetch', askedSeq),
+      step.mayHaveActed('new', 'yard.dig', askedSeq),
+      step.mayHaveActed('new', 'yard.plant', askedSeq),
+      step.mayHaveActed('began', 'yard.fetch', askedSeq),
+      step.mayHaveActed('new', 'yard.fetch', laterSeq),
+    ]);
+
+    found.push([isLostBefore], after);
+  };
+
+  await ctx.call();
+
+  // A send, a prepare, a change inside the store, one that began, and one asked for after the restore.
+  expect(found).toStrictEqual([[false], [true, true, false, false, false]]);
 });

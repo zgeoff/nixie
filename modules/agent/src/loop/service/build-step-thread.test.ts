@@ -48,6 +48,7 @@ async function setupTest(forStep: (step: ToolStep) => ToolSurface) {
     readPast: refuse,
     act: (key, operation, input) => capability.actByName(operation, input, { once: key }),
     findAction: (key, operation) => capability.findAction(operation, key),
+    mayHaveActed: refuse,
     commit: refuse,
     within: refuse,
     network: { fetch: refuse, connect: refuse },

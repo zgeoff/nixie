@@ -47,6 +47,11 @@ export interface Step<S extends Scope = AnyScope> {
   // What an earlier action under the key became, or null when none began. It never acts.
   readonly findAction: (key: string, operation: string) => Promise<ActionResult | null>;
 
+  // Whether an action that was asked for at this place in the log may have gone out already, with
+  // nothing here to show it: nixie was restored since, no action began under the key, and the operation
+  // may reach outside. Never act under the key then, because that could send the same thing twice.
+  readonly mayHaveActed: (key: string, operation: string, askedSeq: number) => Promise<boolean>;
+
   // One transaction, as the runner's feature. It throws StepOverError and writes nothing once the
   // step has returned, the thread has finished or a new run has begun since the step began, its
   // cause was stopped, or the host is stopping.
