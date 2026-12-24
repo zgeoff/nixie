@@ -1,6 +1,6 @@
 import { UnwordableError, actOnce, fillListing } from '@heynixie/agent';
 import type { ModelWords } from '@heynixie/agent';
-import type { ActionResult, Clock, SubjectRef, WriteTx } from '@heynixie/kernel';
+import type { ActionResult, Clock, ReadTx, SubjectRef, WriteTx } from '@heynixie/kernel';
 import type { JsonValue, Want } from '@heynixie/script-replay';
 import type { Message, OverLimit, Step, TriggerListing } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
@@ -41,10 +41,13 @@ export interface CallsParts {
 // things at once is replayed once for them all. A replay costs about 70 ms.
 const GATHER_MS = 200;
 
-// waits: every call that is out waits for an answer from outside, and the messages were read before
-// the last look at them.
+// gone: an answer was forgotten before the script heard it. outdated: a forget came since the answers
+// were read, so nothing more started. waits: every call that is out waits for an answer from outside,
+// and the messages were read before the last look at them.
 type CallsRound =
   | { readonly kind: 'stopping' }
+  | { readonly kind: 'gone' }
+  | { readonly kind: 'outdated' }
   | { readonly kind: 'heard'; readonly heard: readonly HeardCall[] }
   | {
       readonly kind: 'waits';
@@ -52,10 +55,16 @@ type CallsRound =
       readonly isForUser: boolean;
     };
 
+// What the replay heard, and the last forget by the time it was read.
+interface AnswersRead {
+  readonly heard: readonly HeardCall[];
+  readonly forgetSeq: number;
+}
+
 export interface ScriptCalls {
   // Makes the calls that the script wants, and returns once it has something new to hear, which is
   // stored by then.
-  readonly run: (wants: readonly Want[], heard: readonly HeardCall[]) => Promise<CallsRound>;
+  readonly run: (wants: readonly Want[], read: AnswersRead) => Promise<CallsRound>;
 }
 
 type Became = ActionResult | OverLimit;
@@ -65,6 +74,11 @@ interface Landed {
 
   // Null for help and show, which are no actions.
   readonly result: Became | null;
+}
+
+interface KeptCalls {
+  readonly heard: readonly HeardCall[];
+  readonly hasForgotten: boolean;
 }
 
 type CallInput =
@@ -82,8 +96,13 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
 
   const landed: Landed[] = [];
 
-  const state: { hasLooked: boolean; failure: { readonly error: unknown } | null } = {
+  const state: {
+    hasLooked: boolean;
+    isOutdated: boolean;
+    failure: { readonly error: unknown } | null;
+  } = {
     hasLooked: false,
+    isOutdated: false,
     failure: null,
   };
 
@@ -91,12 +110,12 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
   let drained = Promise.withResolvers<void>();
 
   // The calls that go out together have their inputs read in one transaction.
-  const startCalls = (wants: readonly Want[]): void => {
+  const startCalls = (wants: readonly Want[], forgetSeq: number): void => {
     if (wants.length === 0) {
       return;
     }
 
-    const inputs = step.commit((tx) => resolveInputs(tx, parts, wants));
+    const inputs = step.commit((tx) => resolveInputs(tx, parts, wants, forgetSeq));
 
     for (const [index, want] of wants.entries()) {
       void startCall(want, inputs, index);
@@ -105,7 +124,7 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
 
   const startCall = async (
     want: Want,
-    inputs: Promise<readonly CallInput[]>,
+    inputs: Promise<readonly CallInput[] | null>,
     index: number,
   ): Promise<void> => {
     const key = formatKey(want);
@@ -116,6 +135,12 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
       const read = await inputs;
 
       if (parts.stopping.aborted) {
+        return;
+      }
+
+      if (read === null) {
+        state.isOutdated = true;
+
         return;
       }
 
@@ -168,10 +193,7 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
   };
 
   // Keeps what landed, in order, and returns what the script hears of it.
-  const keep = (
-    batch: readonly Landed[],
-    heard: readonly HeardCall[],
-  ): Promise<readonly HeardCall[]> => {
+  const keep = (batch: readonly Landed[], heard: readonly HeardCall[]): Promise<KeptCalls> => {
     const settled = batch.filter((one) => !isOpen(one.result));
 
     for (const one of batch) {
@@ -183,7 +205,7 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
     }
 
     return settled.length === 0
-      ? Promise.resolve([])
+      ? Promise.resolve({ heard: [], hasForgotten: false })
       : step.commit((tx) => writeHeardCalls(tx, parts, settled, heard));
   };
 
@@ -192,8 +214,12 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
     const found = await look([...waiting.values()].map((one) => one.want));
     const kept = await keep(found, heard);
 
-    return kept.length > 0
-      ? { kind: 'heard', heard: kept }
+    if (kept.hasForgotten) {
+      return { kind: 'gone' };
+    }
+
+    return kept.heard.length > 0
+      ? { kind: 'heard', heard: kept.heard }
       : {
           kind: 'waits',
           messages,
@@ -202,7 +228,9 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
   };
 
   return {
-    run: async (wants, heard) => {
+    run: async (wants, read) => {
+      const heard = read.heard;
+
       let queue = wants.filter(
         (want) =>
           !waiting.has(formatKey(want)) &&
@@ -230,7 +258,7 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
 
         const free = Math.max(0, CALLS_AT_ONCE - flying.size - waiting.size - landed.length);
 
-        startCalls(queue.splice(0, free));
+        startCalls(queue.splice(0, free), read.forgetSeq);
 
         if (flying.size > 0) {
           await gather();
@@ -243,12 +271,23 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
           throw state.failure.error;
         }
 
+        // What landed stays for the next round.
+        if (state.isOutdated) {
+          state.isOutdated = false;
+
+          return { kind: 'outdated' };
+        }
+
         const batch = landed.splice(0);
 
         const kept = await keep(batch, heard);
 
-        if (kept.length > 0) {
-          return { kind: 'heard', heard: kept };
+        if (kept.hasForgotten) {
+          return { kind: 'gone' };
+        }
+
+        if (kept.heard.length > 0) {
+          return { kind: 'heard', heard: kept.heard };
         }
 
         if (batch.length === 0 && flying.size === 0 && landed.length === 0) {
@@ -259,11 +298,20 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
   };
 }
 
+// The input of each call, or null once a forget came since the answers that the inputs may repeat were
+// read.
 async function resolveInputs(
   tx: WriteTx<ScriptsScope>,
   parts: CallsParts,
   wants: readonly Want[],
-): Promise<readonly CallInput[]> {
+  forgetSeq: number,
+): Promise<readonly CallInput[] | null> {
+  const lastForgetSeq = await tx.readLastForgetSeq();
+
+  if (lastForgetSeq > forgetSeq) {
+    return null;
+  }
+
   const inputs: CallInput[] = [];
 
   for (const want of wants) {
@@ -338,17 +386,28 @@ function isOpen(result: Became | null): boolean {
 
 const jsonObject = z.record(z.string(), z.json());
 
+// Keeps each answer but those forgotten since they came, because a forget erases only copies already
+// kept. A forget of what an answer came from erases the record of its action too.
 async function writeHeardCalls(
   tx: WriteTx<ScriptsScope>,
   parts: CallsParts,
   settled: readonly Landed[],
   heard: readonly HeardCall[],
-): Promise<readonly HeardCall[]> {
+): Promise<KeptCalls> {
   const kept: HeardCall[] = [];
+  let hasForgotten = false;
 
   for (const one of settled) {
     const want = one.want;
     const result = one.result;
+
+    const isForgotten = await readIsForgotten(tx, result);
+
+    if (isForgotten) {
+      hasForgotten = true;
+      continue;
+    }
+
     const pictures = [...heard, ...kept].filter((call) => call.picture !== undefined).length;
 
     const call = await (result === null
@@ -381,7 +440,13 @@ async function writeHeardCalls(
     kept.push(call);
   }
 
-  return kept;
+  return { heard: kept, hasForgotten };
+}
+
+function readIsForgotten(tx: ReadTx<ScriptsScope>, result: Became | null): Promise<boolean> {
+  return result !== null && 'actionID' in result
+    ? tx.readIsErased({ type: 'kernel.action', id: result.actionID })
+    : Promise.resolve(false);
 }
 
 const helpInput = z.object({ area: z.string().exactOptional() });

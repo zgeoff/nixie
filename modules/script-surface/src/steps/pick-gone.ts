@@ -1,3 +1,4 @@
+import { ANSWER_FORGOTTEN } from '../constants.ts';
 import type { StoredScript } from '../state/read-script.ts';
 import type { ScriptEnd } from '../types.ts';
 
@@ -7,7 +8,5 @@ export function pickGone(stored: StoredScript): ScriptEnd | null {
     return { state: 'stopped', why: 'it was forgotten' };
   }
 
-  return stored.isMissingAnswer
-    ? { state: 'stopped', why: 'something it relied on was forgotten' }
-    : null;
+  return stored.isMissingAnswer ? ANSWER_FORGOTTEN : null;
 }

@@ -24,6 +24,12 @@ export const PICTURES_LIMIT = 4;
 // The one sandbox that every script replays in.
 export const ENGINE_KEY = 'scripts';
 
+// How a script ends once an answer to one of its calls was forgotten.
+export const ANSWER_FORGOTTEN = {
+  state: 'stopped',
+  why: 'something it relied on was forgotten',
+} as const;
+
 // How a script ends whose turn the user interrupted.
 export const INTERRUPTED = {
   state: 'stopped',

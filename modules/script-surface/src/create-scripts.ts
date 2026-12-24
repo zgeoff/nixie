@@ -12,6 +12,7 @@ import { buildReadResult } from './operations/build-read-result.ts';
 import { buildRunScript } from './operations/build-run-script.ts';
 import { buildStopScript } from './operations/build-stop-script.ts';
 import { startMessage } from './operations/start-message.ts';
+import { collectOutcomeReferences } from './outcome/collect-outcome-references.ts';
 import { endedMessage } from './outcome/ended-message.ts';
 import { readOutcome } from './outcome/read-outcome.ts';
 import { settledMessage } from './outcome/settled-message.ts';
@@ -107,7 +108,12 @@ export function createScripts(options: CreateScriptsOptions) {
 
     return {
       outcome: await readOutcome(tx, script, watch.getPhase(scriptID)),
-      sources: row.outcome_id === null ? [] : [{ type: OUTCOME_SUBJECT_TYPE, id: row.outcome_id }],
+
+      // Until a script ends, how it stands repeats words of the answers themselves.
+      sources:
+        row.outcome_id === null
+          ? collectOutcomeReferences(script.heard).map((reference) => reference.target)
+          : [{ type: OUTCOME_SUBJECT_TYPE, id: row.outcome_id }],
       isPrivate: script.heard.some((call) => call.isPrivate),
       isMessage: row.state !== 'open' && row.is_told === 0,
     };

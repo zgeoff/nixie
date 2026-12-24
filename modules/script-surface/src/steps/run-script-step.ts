@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { createScriptCalls } from '../calls/create-script-calls.ts';
 import { toAnswer } from '../calls/to-answer.ts';
 import {
+  ANSWER_FORGOTTEN,
   CALLS_LIMIT,
   HELP_FUNCTION,
   INTERRUPTED,
@@ -92,9 +93,12 @@ async function runEnd(
 
     const stored = await readOwnScript(tx, step.thread.id);
 
+    // What the program gave can repeat an answer that was forgotten since the replay heard it.
+    const gone = end.state === 'stopped' ? null : pickGone(stored);
+
     await writeScriptEnd(tx, parts, {
       script: stored,
-      end,
+      end: gone ?? end,
       ...(knows === 'starter' ? { heardBy: stored.row.starter_id } : {}),
     });
   });
@@ -130,6 +134,13 @@ async function writeSettledTold(
   const actionID = 'actionID' in late.result ? late.result.actionID : null;
 
   if (settled === null || settled.kind === 'unknown' || actionID === null) {
+    return;
+  }
+
+  // Forgotten since the message was read.
+  const isForgotten = await tx.readIsErased({ type: 'kernel.action', id: actionID });
+
+  if (isForgotten) {
     return;
   }
 
@@ -205,11 +216,13 @@ async function goOn(
   });
 
   let heard = opened.stored.heard;
-  let forgotten = step.forgotten(opened.forgetSeq);
+  let forgetSeq = opened.forgetSeq;
+  let forgotten = step.forgotten(forgetSeq);
+  let isOutdated = false;
   let gone = pickGone(opened.stored);
 
   while (true) {
-    if (forgotten.aborted) {
+    if (isOutdated || forgotten.aborted) {
       const again = await step.commit(async (tx) => ({
         stored: await readOwnScript(tx, step.thread.id),
         forgetSeq: await tx.readLastForgetSeq(),
@@ -217,7 +230,9 @@ async function goOn(
 
       heard = again.stored.heard;
       gone = pickGone(again.stored);
-      forgotten = step.forgotten(again.forgetSeq);
+      forgetSeq = again.forgetSeq;
+      forgotten = step.forgotten(forgetSeq);
+      isOutdated = false;
     }
 
     if (gone !== null) {
@@ -254,10 +269,19 @@ async function goOn(
       });
     }
 
-    const round = await calls.run(next.calls, heard);
+    const round = await calls.run(next.calls, { heard, forgetSeq });
 
     if (round.kind === 'stopping') {
       return runEnd(parts, step, INTERRUPTED, 'starter');
+    }
+
+    if (round.kind === 'gone') {
+      return runEnd(parts, step, ANSWER_FORGOTTEN);
+    }
+
+    if (round.kind === 'outdated') {
+      isOutdated = true;
+      continue;
     }
 
     if (round.kind === 'waits') {
