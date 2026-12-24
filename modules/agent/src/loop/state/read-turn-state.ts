@@ -1,10 +1,14 @@
 import type { ReadTx } from '@heynixie/kernel';
+import type { TurnState } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { LoopScope } from '../types.ts';
 import { parseLoopRecord } from './parse-loop-record.ts';
 
-// Whether the thread's last turn was interrupted, and no turn has opened since.
-export async function probeInterrupted(tx: ReadTx<LoopScope>, threadID: string): Promise<boolean> {
+// Where the thread's newest turn stands, or null when it never had one.
+export async function readTurnState(
+  tx: ReadTx<LoopScope>,
+  threadID: string,
+): Promise<TurnState | null> {
   const row = await tx.db
     .selectFrom('agent_records')
     .selectAll()
@@ -16,5 +20,13 @@ export async function probeInterrupted(tx: ReadTx<LoopScope>, threadID: string):
 
   const newest = row === undefined ? null : parseLoopRecord(row);
 
-  return newest?.kind === 'turn-ended' && newest.outcome === 'interrupted';
+  if (newest === null) {
+    return null;
+  }
+
+  if (newest.kind !== 'turn-ended') {
+    return 'open';
+  }
+
+  return newest.outcome === 'interrupted' ? 'interrupted' : 'over';
 }

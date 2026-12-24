@@ -67,7 +67,7 @@ export function createModelThreadsUse<S extends Scope>(
     eraseTranscript: (wired, threadID) =>
       attachment.getPorts().eraseTranscript(wired, attachment.getBinding().feature, threadID),
     startFresh: (wired, threadID) => attachment.getPorts().startFresh(wired, threadID),
-    probeInterrupted: (wired, threadID) => attachment.getPorts().probeInterrupted(wired, threadID),
+    readTurnState: (wired, threadID) => attachment.getPorts().readTurnState(wired, threadID),
     service: AGENT_SERVICE,
     runsOn: running,
     [useKey]: { bind: attachment.bind },

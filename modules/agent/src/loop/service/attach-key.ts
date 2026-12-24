@@ -7,6 +7,7 @@ import type {
   WiredTx,
 } from '@heynixie/kernel';
 import type { Step, StepEnd } from '@heynixie/threads';
+import type { TurnState } from '../../types.ts';
 import type { Answered, Ask } from '../asks/types.ts';
 import type { ModelThreadsOptions } from './types.ts';
 
@@ -44,7 +45,7 @@ export interface AgentPorts {
   // up its sandboxes. run is the run that ended with it.
   readonly closeEnded: (wired: WiredTx, ended: EndedThread) => Promise<void>;
   readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
-  readonly probeInterrupted: (wired: WiredRead, threadID: string) => Promise<boolean>;
+  readonly readTurnState: (wired: WiredRead, threadID: string) => Promise<TurnState | null>;
 }
 
 export interface Attachable {

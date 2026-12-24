@@ -9,7 +9,7 @@ import type {
   WriteTx,
 } from '@heynixie/kernel';
 import { AGENT_SERVICE } from '../constants.ts';
-import type { GuestUse } from '../types.ts';
+import type { GuestUse, TurnState } from '../types.ts';
 import { buildInterrupt } from './operations/build-interrupt.ts';
 import type { PassInterrupt } from './operations/build-interrupt.ts';
 import { buildReadResults } from './operations/build-read-results.ts';
@@ -21,7 +21,7 @@ import { buildAsksProjection } from './state/build-asks-projection.ts';
 import { buildRecordsProjection } from './state/build-records-projection.ts';
 import { createAsksTable } from './state/create-asks-table.ts';
 import { createLoopTables } from './state/create-loop-tables.ts';
-import { probeInterrupted } from './state/probe-interrupted.ts';
+import { readTurnState } from './state/read-turn-state.ts';
 import type { LoopTables } from './state/types.ts';
 import { writeFreshStart } from './state/write-fresh-start.ts';
 import type { LoopFeature, LoopScope } from './types.ts';
@@ -51,7 +51,7 @@ export interface BuiltLoop {
   // The worker that looks after the asks, at the start and after each forget.
   readonly buildAskWorker: (work: Worker<LoopScope>['work']) => Worker<LoopScope>;
   readonly startFresh: WiredPort<[threadID: string], void>;
-  readonly probeInterrupted: WiredReadPort<[threadID: string], boolean>;
+  readonly readTurnState: WiredReadPort<[threadID: string], TurnState | null>;
 }
 
 const LOOK_EVERY_MS = 60 * 60_000;
@@ -105,7 +105,7 @@ export function buildLoopFeature(
         work,
       }),
     startFresh: kit.port(writeFreshStart),
-    probeInterrupted: kit.readPort(probeInterrupted),
+    readTurnState: kit.readPort(readTurnState),
   };
 }
 
