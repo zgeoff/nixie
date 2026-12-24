@@ -176,8 +176,8 @@ export async function startScriptJourney(
       return found.id;
     },
 
-    // Asks you before the assistant does this, or lets it.
-    writeRule: (ruling: 'ask' | 'allow', operation: string) =>
+    // Asks you before the assistant does this, lets it, or refuses it.
+    writeRule: (ruling: 'ask' | 'allow' | 'deny', operation: string) =>
       act('rules.change', {
         kind: 'write',
         body: { name: `${ruling} ${operation}`, ruling, effects: [operation] },

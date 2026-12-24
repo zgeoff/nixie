@@ -24,10 +24,10 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                           | v2                 | v1 test to carry across, or the reason for a change                                        |
-| ------------------------------------------------------ | ------------------ | ------------------------------------------------------------------------------------------ |
-| Types a card at the shop you approved                  | changed, built     | The card names each payment frame's site, and a fill into any other is refused             |
-| Forgets the old password once the site's page moves on | changed, not built | Both stay until a sign-in with the new one works. A site can also move on after it refused |
+| What v1 does                                           | v2              | v1 test to carry across, or the reason for a change |
+| ------------------------------------------------------ | --------------- | --------------------------------------------------- |
+| Types a card at the shop you approved                  | kept, built     | v2 has its tests                                    |
+| Forgets the old password once the site's page moves on | kept, not built | The vault keeps one password for each entry         |
 
 ## Contracts
 
