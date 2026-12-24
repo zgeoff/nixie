@@ -214,7 +214,7 @@ export function createVerifyRegistry(env: Env): Wringer {
     .action({
       name: 'restore-backup',
       summary:
-        'Stop nixie, put the backup whose data has the ID --snapshot in place, and start it again. Until you resume nixie, it refuses a backup later than the last one restored, unless --set-store-aside moves the store out of the way first. It signs every browser out, so run `sign-in` next',
+        'Stop nixie, put the backup whose data has the ID --snapshot in place, and start it again. nixie refuses a backup that the last restore left behind, taken after the restored one, unless --set-store-aside moves the store out of the way first. It signs every browser out, so run `sign-in` next',
       effect: 'write',
       timeoutMs: 120_000,
       input: controlRoutes.restoreBackup.input,
