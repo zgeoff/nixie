@@ -36,9 +36,9 @@ export function QuestionsPage(): ReactNode {
 
   // The list of an earlier visit can hold a question that ended since, or its old words, so the page
   // waits for a read of its own.
-  const readCount = queryClient.getQueryState(query.queryKey)?.dataUpdateCount ?? 0;
-  const [openedReadCount] = useState(readCount);
-  const isRead = questions.isFetchedAfterMount && readCount > openedReadCount;
+  const readAtMs = questions.dataUpdatedAt;
+  const [openedReadAtMs] = useState(readAtMs);
+  const isRead = questions.isFetchedAfterMount && readAtMs !== openedReadAtMs;
 
   // Each question this page showed keeps its card and its place, with how it ended, until the owner
   // leaves.
@@ -61,8 +61,7 @@ export function QuestionsPage(): ReactNode {
 
   // Only a read after the answer says whether nixie drew the question again, or changed it back.
   const isListOlderThanAnswer = (question: Question): boolean =>
-    tracked.findLast((entry) => entry.question.id === question.id)?.listReadAtMs ===
-    questions.dataUpdatedAt;
+    tracked.findLast((entry) => entry.question.id === question.id)?.listReadAtMs === readAtMs;
 
   return (
     <main className={page}>

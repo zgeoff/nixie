@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent } from 'react';
-import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { useNixieClient } from './use-nixie-client.ts';
 
 const MINUTE_MS = 60_000;
 

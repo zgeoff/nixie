@@ -4,9 +4,9 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
+import { useEachMinute } from '../utils/use-each-minute.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { shouldShowFailureNotice } from './should-show-failure-notice.ts';
-import { useEachMinute } from './use-each-minute.ts';
 
 const notice = css({
   borderBottomWidth: '1px',
