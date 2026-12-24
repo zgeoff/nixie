@@ -234,26 +234,32 @@ off, "Always allow", taps and "Approve all routine" are built. These are left:
   shows as its name, as today.
 - **One card by itself.** `/approvals/$question` shows one card, whatever became of it.
 - **A new card pops up.** It shows whole, above any page but this one and the page of one card, with
-  a link that counts the others. The card in front stays until you answer or dismiss it, so a newer
-  one never lands under your finger. Dismissing hides it in this tab, and it still waits on the
-  page. It closes when you answer it on another device. A card that you put off pops up when it
-  returns.
+  a link that counts the others as actions. The card in front stays until you answer or dismiss it,
+  so a newer one never lands under your finger. Dismissing hides it in this tab, and it still waits
+  on the page. It closes when you answer it on another device. A card that you put off pops up when
+  it returns.
 
 **The list** is flat today, with whole cards. It takes v1's parts, in this order:
 
 1. **Did it happen?**, for an action whose outcome nixie can't tell.
 2. **Always asks.** An approved action that has to open a locked secret again stands here too.
 3. **Routine**, with the cards of one task under its name. With two or more, each has a checkbox,
-   for **Approve selected** beside **Approve all routine**. Both send one answer for each card, and
-   list each answer that changed nothing below the cards, where the list moves none. Neither takes a
-   card that came while you looked at the page.
+   for **Approve selected** beside **Approve all routine**. Both send one answer for each card. The
+   answers that changed nothing are listed below the cards, so no card moves.
 4. **Put off**, folded, with a count.
 
-Each card in the last three parts is one line that opens. It folds again once you have answered it,
-unless a card below it is open, which would move under your finger. For the same reason, a card that
-comes while you look at the page, or comes back after you put it off, stands in a part of its own
-after the others, "New since you opened this page". A line stays where a card you put off stood. The
-card takes its own part the next time you open the page.
+Each card in the last three parts is one line that opens. It folds again once you have answered it.
+
+**Nothing moves under your finger** while the page is open:
+
+- An answered card stays unfolded while a card below it is open.
+- A card that comes meanwhile, or comes back after you put it off, stands after all the others in a
+  part of its own, "New since you opened this page". A line stays where a card you put off stood.
+  The card takes its own part the next time you open the page.
+- No card pops up on this page, so a count of the new ones floats over its foot, such as "2 new
+  actions" or "1 new action". Press it to go to them.
+- **Approve all routine** and **Approve selected** leave the new ones out, because you may not have
+  seen them.
 
 **A card** gets back these touches of v1:
 
@@ -265,8 +271,19 @@ card takes its own part the next time you open the page.
 - When the card changes while you look at it, it shows each changed line before and after.
 - A field that its feature marks as a list folds under its count when it holds more than 5 items.
   Text that only looks like a list shows in full, because whoever asks could hide a line in it.
-- The card of a rule change says in its first line what the rule does, such as "Add the rule "seed
-  mail", which lets nixie act", because whoever asks for the rule writes its name.
+- The card of a rule change says in its first line what the rule does, and then gives the rule's
+  name. Whoever asks for the rule writes the name, so a long or misleading one never comes first.
+  `Change`, `Retire` and `Restore` take the same words as `Add`, and a change of the kind says both
+  kinds. The name stays in quotes, and a rule that can't be read shows its short ID alone:
+
+  ```text
+  Add a rule that lets nixie act without asking: "seed mail"
+  Add a rule that makes nixie ask you first: "seed mail"
+  Add a rule that stops nixie from acting: "seed mail"
+  Change a rule that makes nixie ask you first: "notes"
+  Change a rule that makes nixie ask you first into one that lets nixie act without asking: "notes"
+  ```
+
 - A card whose details are gone says so. It keeps **Reject** alone, so you can clear it.
 
 **After you press "Always allow"**, the card says "Rule added", with the rule in words. **Undo**
@@ -354,7 +371,8 @@ The engine, its tables, events and workers are built. Seven steps are left:
    reads as `bücher.example`. The keeper of a list, such as `@blocked`, gets the address in that
    form. A condition reads its `destinations` in that form too, and an address that it compares with
    them takes the same form. Write a part of an address in a condition in lower case, such as
-   `place.startsWith('sam')`.
+   `place.startsWith('sam')`. A part with a capital can never match, so the rule shows that as a
+   problem.
 2. `findNameIssue`, `rules.suggest` on the 14-day list, and `rules.waiting`.
 3. The new fields of `rules.list` and `rules.test`, everyone's mandates in `rules.list-standing`,
    and a policy that works out no problems.
