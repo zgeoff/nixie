@@ -291,7 +291,9 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
   memory.
 - "Move the edges" reads the thread with `threads.read`, forward and back from the time of `first`.
   `from` reads forward, and `to` with `newestFirst` reads back. `include` names all three kinds of
-  speaker, because a moment holds what tasks and features said too. When you ask for more, the page
+  speaker, because a moment holds what tasks and features sent too. The read leaves out a message
+  whose sentence nixie writes from facts, such as a task's report or a reminder, so you can't mark
+  one as the first or the last. A stretch around it still holds it. When you ask for more, the page
   reads the next messages on that side, however far off in time they are. You mark the first message
   and the last.
 - **Export** reads every moment page by page, the retired ones too, and saves one JSON file from the
