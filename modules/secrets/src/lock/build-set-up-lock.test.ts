@@ -10,14 +10,16 @@ test('it makes no second key pair while the store lacks the row of the first, wh
   await host.setUp(createTestLockClient(), 'fern', 'code-moss');
   await host.skipPair();
 
-  const again = await host.setUp(createTestLockClient(), 'fern', 'code-reed').catch(() => null);
+  const again = await host.setUp(createTestLockClient(), 'fern', 'code-reed');
 
   await host.restart();
 
   const rows = await host.readPairRows();
 
-  expect({ again: again?.kind, rows }).toStrictEqual({
-    again: 'refused',
+  const refusal = again.kind === 'refused' ? again.refusal : null;
+
+  expect({ refusal, rows }).toStrictEqual({
+    refusal: { kind: 'missing-record' },
     rows: { pairs: 1, recovery: 1, copies: 1 },
   });
 });

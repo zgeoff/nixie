@@ -4681,7 +4681,7 @@ declare module '@heynixie/contract' {
         readonly recoveryVersion: number;
       };
       readonly refusal: {
-        readonly kind: 'has-lock' | 'bad-key' | 'no-passkey';
+        readonly kind: 'has-lock' | 'missing-record' | 'bad-key' | 'no-passkey';
       };
     };
 

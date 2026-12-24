@@ -11,6 +11,8 @@ import { writeLockSetUp } from './write-lock-set-up.ts';
 
 const SENTENCES = {
   'has-lock': 'Locks are set up already.',
+  'missing-record':
+    'nixie couldn’t read one of its own records, so it can’t tell whether locks are set up. Status shows the fault. Restart nixie, then try again.',
   'bad-key': 'That is no RSA public key of 3072 bits or more.',
   'no-passkey': 'No passkey of yours has that ID.',
 } as const;
@@ -21,7 +23,7 @@ export function buildSetUpLock(kit: LocksKit, options: LockOptions | null) {
       'Sets up locks: keeps the public half of a key pair that your browser made, with its private half encrypted for one passkey and for a recovery code.',
     input: lockInputs.setUp,
     output: z.object({ publicKeyDigest: z.string(), recoveryVersion: z.number() }),
-    refusal: z.object({ kind: z.enum(['has-lock', 'bad-key', 'no-passkey']) }),
+    refusal: z.object({ kind: z.enum(['has-lock', 'missing-record', 'bad-key', 'no-passkey']) }),
     describeRefusal: (refusal) => SENTENCES[refusal.kind],
     secret: { input: ['copy', 'recoveryCopy'] },
     impact: () => LOCK_IMPACT,
@@ -50,7 +52,11 @@ export function buildSetUpLock(kit: LocksKit, options: LockOptions | null) {
       const isWhole = await tx.readIsWhole();
 
       // While a projection lacks an event, a pair that seems gone may come back beside a new one.
-      if (pair !== undefined || !isWhole) {
+      if (pair === undefined && !isWhole) {
+        return refuse({ kind: 'missing-record' as const });
+      }
+
+      if (pair !== undefined) {
         return refuse({ kind: 'has-lock' as const });
       }
 

@@ -143,6 +143,13 @@ test('it flags a payment frame that is no origin, and never one in capitals or a
               'https://*.skim.＊.example',
               'https://skim%2e*',
               'http://skim.example',
+              'https://*.skim.example:99999*',
+              'https://*.skim.example:7*0000',
+              'https://*.skim.example:*08080',
+              'https://10.*.1:8080',
+              'https://*.1.20',
+              'https://[*]',
+              'https://[2001:db8:*]:8443',
             ],
           },
         ],
@@ -160,6 +167,8 @@ test('it flags a payment frame that is no origin, and never one in capitals or a
     'it names the payment frame https://*.skim.example:, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
     'it names the payment frame https://*.skim.＊.example, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
     'it names the payment frame https://skim%2e*, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
-    'it names the payment frame http://skim.example, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+    'it names the payment frame https://*.skim.example:99999*, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+    'it names the payment frame https://*.skim.example:7*0000, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+    'it names the payment frame https://*.skim.example:*08080, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
   ]);
 });

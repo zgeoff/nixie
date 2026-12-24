@@ -60,7 +60,7 @@ export function collectRuleIssues(body: RuleBody, installed: InstalledNames): re
           `it names the origin ${origin}, and ${pickNameFault(origin, 'an origin is a scheme, a host and a port, such as http://192.168.1.20:11434')}, so that name matches no site that nixie can contact`,
       ),
     ...collectPlaceNames(blocks, 'payment-frame')
-      .filter((frame) => !isOriginName(frame) || /^(?:http|ws):/iu.test(frame))
+      .filter((frame) => !isOriginName(frame))
       .map(
         (frame) =>
           `it names the payment frame ${frame}, and ${pickNameFault(frame, 'a payment frame is https and a host, such as https://pay.example')}, so that name matches no frame`,
@@ -104,11 +104,13 @@ function collectPlaceNames(blocks: readonly MatchFields[], kind: string): readon
   return [...new Set(names)];
 }
 
-// A * stands for any text, so a pattern may name a host with a letter or a digit there.
+// What a * may stand for in a host: a letter, or some parts of an IP address.
+const HOST_TEXTS = ['x', '1', '1.1', '1.1.1', ':1', '::1'];
+
 function isHostName(name: string): boolean {
   return (
     PLACE_LIST_NAME.test(name) ||
-    ['x', '1'].some((text) => {
+    HOST_TEXTS.some((text) => {
       const host = normalizeHost(name).replaceAll('*', text);
 
       return URL.parse(`https://${host}`)?.hostname === host;
@@ -122,9 +124,7 @@ function pickNameFault(name: string, usual: string): string {
   return isMixed ? 'a * can’t share a part of a name with a letter outside ASCII' : usual;
 }
 
-// A port never starts with 0.
-const ORIGIN_PATTERN = /^https?:\/\/(?<host>\[[^\]/\s]+\]|[^/\s:]+)(?::(?<port>[1-9*][\d*]*))?$/u;
-const MAX_PORT = 65_535;
+const ORIGIN_PATTERN = /^https?:\/\/(?<host>\[[^\]/\s]+\]|[^/\s:]+)(?::(?<port>[\d*]+))?$/u;
 
 function isOriginName(name: string): boolean {
   if (PLACE_LIST_NAME.test(name)) {
@@ -141,6 +141,14 @@ function isOriginName(name: string): boolean {
   return (
     parts !== undefined &&
     isHostName(parts['host'] ?? '') &&
-    (port === undefined || port.includes('*') || Number(port) <= MAX_PORT)
+    (port === undefined || isPortName(port))
+  );
+}
+
+const MAX_PORT = 65_535;
+
+function isPortName(port: string): boolean {
+  return Array.from({ length: MAX_PORT }, (_, index) => String(index + 1)).some((text) =>
+    isPatternMatch(port, text),
   );
 }

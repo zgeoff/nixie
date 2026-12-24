@@ -108,24 +108,26 @@ function isOriginEntry(entry: Entry): boolean {
   return entry.kind === 'origin' || entry.kind === PAYMENT_FRAME;
 }
 
-const PORTED = /^(?<site>.*(?:\]|[^:\]]+)):(?<port>[\d*]+)$/u;
+const SITE_PATTERN = /^(?<site>[^/]*:\/\/(?:\[[^\]]*\]|[^:[\]]+))(?::(?<port>[\d*]+))?$/u;
 
-// A pattern with a port meets the port apart from the host, whose own digits and colons would else
-// count for it. An origin leaves out its usual port, which such a pattern has to meet.
+// A pattern meets the port apart from the host, whose own digits and colons would else count for it.
+// An origin leaves out its usual port, which a pattern with a port has to meet. Without one, only a
+// pattern that ends in * runs on over any port.
 function isOriginMatch(pattern: string, id: string): boolean {
-  const wanted = PORTED.exec(pattern)?.groups;
+  const wanted = SITE_PATTERN.exec(pattern)?.groups;
   const url = wanted === undefined ? null : URL.parse(id);
+  const port = wanted?.['port'];
 
-  if (wanted === undefined || url === null) {
+  if (wanted === undefined || url === null || (port === undefined && pattern.endsWith('*'))) {
     return isPatternMatch(pattern, id);
   }
 
   const usual = url.protocol === 'https:' ? '443' : '80';
-  const port = url.port === '' ? usual : url.port;
+  const reached = url.port === '' ? usual : url.port;
 
   return (
     isPatternMatch(wanted['site'] ?? '', `${url.protocol}//${url.hostname}`) &&
-    isPatternMatch(wanted['port'] ?? '', port)
+    isPatternMatch(port ?? usual, reached)
   );
 }
 
