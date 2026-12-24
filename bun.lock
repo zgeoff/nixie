@@ -326,6 +326,13 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "libs/computer-wire": {
+      "name": "@heynixie/computer-wire",
+      "version": "0.0.0",
+      "dependencies": {
+        "zod": "catalog:",
+      },
+    },
     "libs/contract": {
       "name": "@heynixie/contract",
       "version": "0.0.0",
@@ -1385,6 +1392,8 @@
     "@heynixie/backups": ["@heynixie/backups@workspace:modules/backups"],
 
     "@heynixie/code": ["@heynixie/code@workspace:modules/code"],
+
+    "@heynixie/computer-wire": ["@heynixie/computer-wire@workspace:libs/computer-wire"],
 
     "@heynixie/contract": ["@heynixie/contract@workspace:libs/contract"],
 
