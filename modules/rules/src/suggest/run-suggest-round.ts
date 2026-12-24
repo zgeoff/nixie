@@ -104,7 +104,7 @@ async function readDecidedIDs(
   tx: ReadTx<RulesScope>,
   groups: readonly AlikeGroup[],
 ): Promise<ReadonlySet<string>> {
-  if (groups.length === 0) {
+  if (groups.every((group) => group.approvals.length === 0)) {
     return new Set();
   }
 

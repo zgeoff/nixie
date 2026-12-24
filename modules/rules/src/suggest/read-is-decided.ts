@@ -40,7 +40,7 @@ export async function readIsDecided(
       ...(kept.uses.length === 0 ? {} : { uses: kept.uses }),
       ...(kept.price === undefined ? {} : { price: kept.price }),
     },
-    input: kept.args,
+    input: toJudgedInput(kept.args, taken.pins),
     contentArgs: taken.contentArgs === null ? 'all' : new Set(taken.contentArgs),
     atMs: tx.nowMs,
     zone: await readConditionZone(deps.readZone, tx.wired),
@@ -50,4 +50,18 @@ export async function readIsDecided(
   const ruled = pickRuling(rules, action, () => ({ condition }));
 
   return ruled.credits.length > 0;
+}
+
+// Only the first words of a command are kept, so each is judged as those words with one more after
+// them. A rule for those words alone, such as an exact one, then doesn't pass for a rule for the rest.
+function toJudgedInput(
+  args: KeptAnswer['args'],
+  pins: OperationArguments['pins'],
+): KeptAnswer['args'] {
+  return Object.fromEntries(
+    Object.entries(args).map(([name, value]) => [
+      name,
+      pins[name] === 'first-words' ? `${String(value)} ...` : value,
+    ]),
+  );
 }

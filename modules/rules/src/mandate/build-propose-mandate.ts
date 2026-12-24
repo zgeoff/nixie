@@ -1,5 +1,6 @@
 import type { Operation, ReadTx, WiredReadPort, WriteTx } from '@heynixie/kernel';
 import { done, invalid, refuse } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import type { z } from 'zod';
 import { checkCondition } from '../condition/check-condition.ts';
 import { readConditionZone } from '../policy/read-condition-zone.ts';
@@ -32,8 +33,7 @@ export interface ProposeMandateDeps {
 type ProposeMandateOutput = z.output<typeof proposeMandateOutputSchema>;
 
 // A mandate goes on one card, and writes its rules only on a yes, all of them or none. Each rule
-// takes the title as its name and the mandate's end as its own, so it stops at the end whether or
-// not anything runs then.
+// takes the mandate's end as its own, so it stops at the end whether or not anything runs then.
 export function buildProposeMandate(
   deps: ProposeMandateDeps,
 ): Operation<RulesScope, MandateInput, ProposeMandateOutput, MandateRefusal> {
@@ -184,5 +184,10 @@ async function readShownEnd(tx: ReadTx<RulesScope>, actionID: string): Promise<n
     limit: MANDATE_READ_LIMIT,
   });
 
-  return proposals.find((action) => action.id === actionID)?.deadlineMs ?? null;
+  const proposal = proposals.find((action) => action.id === actionID);
+
+  // A guess at the end could let the rules outlast the card, so an approval that can't read it fails.
+  invariant(proposal !== undefined, 'the proposal is among the newest');
+
+  return proposal.deadlineMs;
 }

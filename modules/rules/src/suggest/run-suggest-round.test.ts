@@ -576,3 +576,23 @@ test('it names each argument that a suggested rule leaves open, also one no appr
 
   expect(suggested).toContain('With any: from, provider, body');
 });
+
+test('it keeps a suggestion open when a rule covers only one exact command of those it counts', async () => {
+  const ctx = await setupTest();
+
+  await ctx.approveRuns();
+  await ctx.desk.runSuggestRound();
+
+  await ctx.desk.writeRule({
+    name: 'plain status',
+    ruling: 'allow',
+    effects: ['desk.run'],
+    checks: [{ arg: 'command', op: 'eq', value: 'git status' }],
+  });
+
+  await ctx.desk.runSuggestRound();
+
+  const ends = await ctx.readEnds();
+
+  expect(ends).toStrictEqual([null]);
+});

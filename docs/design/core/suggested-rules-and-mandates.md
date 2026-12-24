@@ -112,7 +112,7 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 | `rules.answer-kept`, on `rules.answer`          | choice, when                                   | operation, effects, actor, cause types, `changesData`, `undoable`, `widensAccess`, places, contacts, used things, price, plain arguments |
 | `rules.suggestion-made`, on `rules.suggestion`  | the IDs of the kept answers it counts          | the body, its actor, the arguments it leaves open, what makes answers alike, and when each approval came                                 |
 | `rules.suggestion-ended`, on `rules.suggestion` | approved, rejected, expired or withdrawn, when | nothing                                                                                                                                  |
-| `rules.mandate-opened`, on `rules.mandate`      | the proposal's action, each rule, the end      | nothing. The title is in the proposal alone                                                                                              |
+| `rules.mandate-opened`, on `rules.mandate`      | the proposal's action, each rule, the end      | nothing. The title is in the proposal and in the news                                                                                    |
 | `rules.mandate-ended`, on `rules.mandate`       | whether you ended it early or it ran out       | nothing                                                                                                                                  |
 
 ## Constraints
@@ -133,7 +133,7 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
   as a plain argument, `contacts: 'any'` with no argument pinned by `first-words`, an unknown price,
   a place with a `*` or a space, and a used thing with no short ID each keep nothing.
 - An approval that you edited isn't kept.
-- Of a command, a kept answer holds only the first words that a rule would hold.
+- A kept answer holds only the first words of a command, the same ones that a rule would hold.
 - A kept answer copies its action, so forgetting the action erases it, and it no longer counts.
 - `rules.drop-old-answers`, a worker with `runsWhileHeld`, drops the words of each kept answer that
   is older than the window.
@@ -147,15 +147,15 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
   price or neither does. So a rejected `rm` doesn't stop a suggestion for `git status`, and neither
   does an answer to another command between two approvals.
 - The suggested rule names all of those, with a check on each plain argument as `pins` says, and the
-  highest price among the approvals as `atMost`. An argument whose value differs between them, free
-  text and an argument that `pins` leaves open get no check, and the card names each as "any". An
-  argument pinned by `first-words` never differs, because alike answers share those words. The rule
-  covers every approval it counts.
+  highest price among the approvals as `atMost`. An argument gets no check when its value differs
+  between them, when it is free text, or when `pins` leaves it open, and the card names it as "any".
+  An argument pinned by `first-words` never differs, because alike answers share those words. The
+  rule covers every approval it counts.
 - `rules.suggest-round` runs once a day and at the commit of each kept answer. It doesn't run while
   nixie is held.
-- The round writes `rules.suggestion-made` first and then acts `rules.suggest`. When an approval it
-  counts was forgotten or is older than the window by then, it raises no card and ends the
-  suggestion as withdrawn.
+- The round writes `rules.suggestion-made` first and then acts `rules.suggest`. When an approval
+  that the suggestion counts was forgotten or is older than the window by then, the round raises no
+  card and ends the suggestion as withdrawn.
 - One rejection inside the window stops a suggestion, and withdraws the open one for alike answers
   in the same commit.
 - `recordAnswer` writes the end of a suggestion that you reject, and `rules.suggest` that of one you
@@ -167,7 +167,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
   because the suggestion is for every task.
 - An approval counts toward one rule. After you approve a suggestion, only the approvals you give
   later count toward the next one, even when you retire its rule. The suggestion's record names the
-  answers it counted, so a forget of one of them changes neither this nor the quiet time.
+  answers it counted, so when you forget one of them, the others don't count again and the quiet
+  time holds. Both last until none of the others is left in the window.
 - The row of `rules.suggest` in the table of capabilities is empty. Only the worker acts it.
 
 ### Mandates
@@ -186,7 +187,7 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
   out a rule that you had already retired, and names one it can't read beside those you changed.
   Retiring or editing its last rule ends it too.
 - Ending a mandate narrows, so it takes no tap. Its row in the standard distribution names you.
-- A mandate ends at the end that its card showed, also when your zone has changed by the time you
+- A mandate ends at the time that its card showed, even when your zone has changed before you
   approve it.
 - When `readZone` throws, a mandate that names no end is refused, and one that names its end shows
   its times in UTC.
@@ -223,9 +224,9 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 ## Accepted risks
 
-- **A rule from actions with no price also covers a later one that has a price.** An operation that
-  prices some of its actions has to give the others a price of 0, and the rule then holds them to
-  it.
+- **A rule from actions with no price also covers a later one that has a price.** To prevent this,
+  an operation that prices some of its actions has to give the others a price of 0, which the rule
+  then sets as the most a later one may cost.
 - **A rule for a command's first words covers whatever that command can start.** A rule for `bash`
   covers every script. The card shows the words before you approve them.
 - **A suggestion can come a little late.** A round that failed runs again the next day, and your
