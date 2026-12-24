@@ -1,0 +1,87 @@
+import { match } from 'ts-pattern';
+import { PLACE_LIST_NAME } from '../constants.ts';
+import { collectRuleIssues } from '../match/collect-rule-issues.ts';
+import { normalizeAddress } from '../match/normalize-address.ts';
+import { normalizeHost } from '../match/normalize-host.ts';
+import { normalizeOrigin } from '../match/normalize-origin.ts';
+
+export type ParsedTaskPlaces =
+  | { readonly kind: 'parsed'; readonly places: readonly string[] }
+  | { readonly kind: 'invalid'; readonly sentence: string };
+
+// The places a task may reach, each once and in the one form that rules compare, or why one of them is
+// no place. A line is a kind and a place, or a kind alone for any place of it.
+export function parseTaskPlaces(
+  lines: readonly string[],
+  placeLists: ReadonlySet<string>,
+): ParsedTaskPlaces {
+  const places = new Set<string>();
+
+  for (const line of lines) {
+    const read = parsePlace(line, placeLists);
+
+    if (read.kind === 'invalid') {
+      return read;
+    }
+
+    places.add(read.place);
+  }
+
+  return { kind: 'parsed', places: [...places] };
+}
+
+// A kind, then a place with no break in it.
+const PLACE_LINE =
+  /^(?<kind>[a-z\d]+(?:-[a-z\d]+)*)(?: +(?<id>[^\s\p{C}][^\p{C}\p{Zl}\p{Zp}]*))?$/iu;
+
+type ParsedPlace =
+  | { readonly kind: 'parsed'; readonly place: string }
+  | { readonly kind: 'invalid'; readonly sentence: string };
+
+function parsePlace(line: string, placeLists: ReadonlySet<string>): ParsedPlace {
+  const groups = PLACE_LINE.exec(line.trim())?.groups;
+  const kind = groups?.['kind']?.toLowerCase();
+
+  if (kind === undefined) {
+    return {
+      kind: 'invalid',
+      sentence: `${JSON.stringify(line)} isn't a place. Write its kind first, such as address sam@shop.example or host shop.example.`,
+    };
+  }
+
+  if (kind === 'nowhere') {
+    return {
+      kind: 'invalid',
+      sentence:
+        '"nowhere" isn\'t a place. Leave places out for a task that reaches no place outside nixie.',
+    };
+  }
+
+  const written = groups?.['id'];
+
+  if (written === undefined) {
+    return { kind: 'parsed', place: kind };
+  }
+
+  const id = match(kind)
+    .with('address', () => normalizeAddress(written))
+    .with('host', () => normalizeHost(written))
+    .with('origin', () => normalizeOrigin({ name: written, within: undefined }).origin)
+    .otherwise(() => written);
+
+  if (PLACE_LIST_NAME.test(id) && !placeLists.has(id)) {
+    return {
+      kind: 'invalid',
+      sentence: `No list of places is called ${id}. Write each place out, or use a list that exists.`,
+    };
+  }
+
+  const [issue] = collectRuleIssues(
+    { name: 'places', ruling: 'allow', impact: { destinations: [{ kind, in: [id] }] } },
+    { effects: new Set(), placeLists, causeTypes: new Set() },
+  );
+
+  return issue === undefined
+    ? { kind: 'parsed', place: `${kind} ${id}` }
+    : { kind: 'invalid', sentence: `${JSON.stringify(line)} isn't a place: ${issue}.` };
+}

@@ -11,7 +11,9 @@ import {
   grantTaskOutputSchema,
   grantTaskRefusalSchema,
 } from './constants.ts';
+import { renderPlaces } from './render-places.ts';
 import { renderTaskChange } from './render-task-change.ts';
+import { toOfferSubject } from './to-offer-subject.ts';
 import type { RuledTask } from './types.ts';
 
 export interface GrantTaskDeps {
@@ -34,8 +36,8 @@ const MISSING: GrantTaskRefusal = {
 const NO_CHANGES: TaskRuleChanges = { changes: [], mayStillAsk: [], refused: [] };
 
 // One card with every rule change that lets a task run without asking. A yes writes all or none. The
-// card's basis holds the version of each rule it changes, so a yes to a card that a changed rule left
-// behind writes nothing.
+// card's basis holds what the yes would write, and each tool and place the task has. So a yes to a card
+// that a change left behind writes nothing, even where the card's words stayed the same.
 export function buildGrantTask(
   deps: GrantTaskDeps,
 ): Operation<RulesScope, GrantTaskInput, z.output<typeof grantTaskOutputSchema>, GrantTaskRefusal> {
@@ -54,8 +56,7 @@ export function buildGrantTask(
 
   return {
     description:
-      "Offers {{ owner.name }} one card with the rules that let a task run without asking at each run, and returns the IDs of the rules once they are approved. Use it when tasks_create returns rule changes. It works only for a task that runs more than once and was given its tools by name. A yes writes every rule and a no writes none. The rules cover only that task and end with it, and a rule of {{ owner.name }}'s that denies an action still denies it.",
-    toolName: 'rules_grant_task',
+      'Writes the rules that let a task run without asking, all of them or none. They cover only that task and end with it, and a rule that refuses an action still refuses it.',
     input: grantTaskInputSchema,
     content: [],
     output: grantTaskOutputSchema,
@@ -96,6 +97,9 @@ export function buildGrantTask(
         sentence: `Let the task ${renderQuoted(plan.task.name)} run without asking`,
         fields: [
           { label: 'Tools', value: plan.task.operations.join(', ') },
+          ...(plan.task.places.length === 0
+            ? []
+            : [{ label: 'Places', value: renderPlaces(plan.task.places) }]),
           ...changes.map((change, index) => ({
             label: `Change ${String(index + 1)}`,
             value: renderTaskChange(change, { task: plan.task.task, zone }, 'plain'),
@@ -103,13 +107,26 @@ export function buildGrantTask(
           ...(mayStillAsk.length === 0
             ? []
             : [{ label: 'May still ask', value: mayStillAsk.join(', ') }]),
+          {
+            label: 'Asks you first',
+            value:
+              plan.task.places.length === 0
+                ? 'Before it reaches any place outside nixie'
+                : "Before it reaches any place outside nixie that isn't listed here",
+          },
           ...(refused.length === 0
             ? []
-            : [{ label: 'Your rules still deny', value: refused.join(', ') }]),
+            : [{ label: 'Your rules still refuse', value: refused.join(', ') }]),
         ],
-        basis: JSON.stringify(
-          changes.map((change) => [change.rule?.item.id ?? null, change.rule?.version ?? null]),
-        ),
+        basis: JSON.stringify({
+          operations: plan.task.operations,
+          places: plan.task.places,
+          changes: changes.map((change) => [
+            change.rule?.item.id ?? null,
+            change.rule?.version ?? null,
+            change.body,
+          ]),
+        }),
       };
     },
     apply: async (tx, input) => {
@@ -135,6 +152,7 @@ export function buildGrantTask(
             actionID: tx.action.id,
             change: change.rule === null ? 'added' : 'excepted',
             version: written.version,
+            blocks: change.blocks,
           },
         });
 
@@ -153,10 +171,10 @@ interface GrantPlan {
   readonly proposed: TaskRuleChanges;
 }
 
-const RUNS_ONCE: GrantTaskRefusal = {
+const STARTED_AT_ONCE: GrantTaskRefusal = {
   code: 'nothing_to_change',
   message:
-    'That task runs only once, so there is no rule to offer. The rules decide each action it takes.',
+    'That task started at once, so there is no rule to offer. The rules decide each action it takes.',
 };
 
 const NOTHING_NAMED: GrantTaskRefusal = {
@@ -170,8 +188,8 @@ function findRefusal(plan: GrantPlan | null): GrantTaskRefusal | null {
     return MISSING;
   }
 
-  if (!plan.task.runsAgain) {
-    return RUNS_ONCE;
+  if (!plan.task.startsLater) {
+    return STARTED_AT_ONCE;
   }
 
   if (plan.task.operations.length === 0) {
@@ -184,10 +202,4 @@ function findRefusal(plan: GrantPlan | null): GrantTaskRefusal | null {
         code: 'nothing_to_change',
         message: 'The rules already let the task do all that a rule can allow ahead.',
       };
-}
-
-// What the offers for one task share, so writing the rules of one closes the others. A feature closes
-// cards by subjects of its own alone.
-function toOfferSubject(taskID: string) {
-  return { type: 'rules.rule', id: taskID } as const;
 }

@@ -28,6 +28,9 @@ export interface RuleProposal {
   // Operations that a rule left as it is may still ask about, and those a deny refuses in each run.
   readonly mayStillAsk: readonly string[];
   readonly refused: readonly string[];
+
+  // What asks wherever the rules stand, as words for the assistant.
+  readonly elsewhere: string;
 }
 
 // A task as the rules read it: its own subject, the type of its runs, and the operations it was given
@@ -38,15 +41,20 @@ export interface TaskGrant {
   readonly runType: string;
   readonly operations: readonly string[];
 
-  // false for a one-off that starts once, now or at one time.
-  readonly runsAgain: boolean;
+  // the places outside nixie that its tools may reach
+  readonly places: readonly string[];
+
+  // false for a one-off that started at once
+  readonly startsLater: boolean;
 }
 
 // The rules feature, as far as tasks needs it. The distribution passes its ports.
 export interface TaskRules {
-  readonly readProposal: WiredReadPort<[grant: TaskGrant], RuleProposal>;
+  // Has nixie ask the user for the rules that let the task run without asking, on one card, and says what
+  // it asks. Null when none are due.
+  readonly offer: WiredPort<[grant: TaskGrant], RuleProposal | null>;
 
-  // Takes back what a yes to the task's rules added, once the task has ended.
+  // Takes back what a yes to the task's rules added, once the task has ended, and closes a card that waits.
   readonly takeBack: WiredPort<[task: SubjectRef], void>;
 }
 

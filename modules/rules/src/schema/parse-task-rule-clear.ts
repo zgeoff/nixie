@@ -11,6 +11,9 @@ const storedTaskRule = z.object({
   actionID: z.string(),
   change: z.enum(['added', 'excepted']),
   version: z.int().positive(),
+
+  // how many except blocks the card added at the end of the rule
+  blocks: z.int().nonnegative(),
 });
 
 type TaskRuleClear = z.output<typeof storedTaskRule>;

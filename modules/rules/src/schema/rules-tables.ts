@@ -23,6 +23,15 @@ interface TaskRuleRow {
   readonly action_id: string;
   readonly change: 'added' | 'excepted';
   readonly version: number;
+
+  // how many except blocks the card added at the end of the rule
+  readonly blocks: number;
+}
+
+interface TaskOfferRow {
+  readonly offer_id: string;
+  readonly task_type: string;
+  readonly task_id: string;
 }
 
 interface AnswerRow {
@@ -57,6 +66,7 @@ export type RulesTables = VersionsTables<'rules', 'rule'> & {
   readonly rules_lapses: LapseRow;
   readonly rules_mandate_rules: MandateRuleRow;
   readonly rules_task_rules: TaskRuleRow;
+  readonly rules_task_offers: TaskOfferRow;
   readonly rules_answers: AnswerRow;
   readonly rules_suggestions: SuggestionRow;
   readonly rules_mandates: MandateRow;
@@ -65,5 +75,10 @@ export type RulesTables = VersionsTables<'rules', 'rule'> & {
 export interface RulesScope {
   readonly name: 'rules';
   readonly tables: RulesTables;
-  readonly subjects: 'rules.rule' | 'rules.answer' | 'rules.suggestion' | 'rules.mandate';
+  readonly subjects:
+    | 'rules.rule'
+    | 'rules.answer'
+    | 'rules.suggestion'
+    | 'rules.mandate'
+    | 'rules.task-offer';
 }

@@ -20,12 +20,14 @@ test('it excepts the task from each fixed ask rule its runs meet', () => {
       runType: 'tasks.run',
       actorID: 'assistant',
       operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
+      reaches: ['none'],
       atMs: 0,
     }),
   ).toStrictEqual({
     changes: [
       {
         rule: ask,
+        blocks: 1,
         body: {
           name: 'ask-in-runs',
           ruling: 'ask',
@@ -66,12 +68,14 @@ test('it proposes one allow for the task that lists each operation no standing a
         { operation: 'web.get', effects: [] },
         { operation: 'notebook.edit', effects: ['notebook.write'] },
       ],
+      reaches: ['none'],
       atMs: 0,
     }),
   ).toStrictEqual({
     changes: [
       {
         rule: null,
+        blocks: 0,
         body: {
           name: 'tools of the task tidy-notes',
           ruling: 'allow',
@@ -107,6 +111,7 @@ test.each<[string, Partial<RuleBody>]>([
     runType: 'tasks.run',
     actorID: 'assistant',
     operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
+    reaches: ['none'],
     atMs: 0,
   });
 
@@ -137,6 +142,7 @@ test('it lists an operation that a deny or a rule on impact may still stop, and 
       runType: 'tasks.run',
       actorID: 'assistant',
       operations: [{ operation: 'mail.send', effects: ['mail.send'] }],
+      reaches: ['none'],
       atMs: 0,
     }),
   ).toStrictEqual({ changes: [], mayStillAsk: ['mail.send'], refused: [] });
@@ -159,6 +165,7 @@ test('it lists an operation that a deny on what stays inside nixie stops', () =>
       runType: 'tasks.run',
       actorID: 'assistant',
       operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
+      reaches: ['none'],
       atMs: 0,
     }),
   ).toStrictEqual({ changes: [], mayStillAsk: ['notebook.write'], refused: [] });
@@ -181,6 +188,7 @@ test('it lists nothing for a deny that names places alone', () => {
       runType: 'tasks.run',
       actorID: 'assistant',
       operations: [{ operation: 'mail.send', effects: ['mail.send'] }],
+      reaches: ['none'],
       atMs: 0,
     }),
   ).toStrictEqual({ changes: [], mayStillAsk: [], refused: [] });
@@ -203,6 +211,7 @@ test('it leaves an ask rule on a thing the action uses as it is, and lists the o
       runType: 'tasks.run',
       actorID: 'assistant',
       operations: [{ operation: 'wallet.pay', effects: ['wallet.pay'] }],
+      reaches: ['none'],
       atMs: 0,
     }),
   ).toStrictEqual({ changes: [], mayStillAsk: ['wallet.pay'], refused: [] });
@@ -218,6 +227,7 @@ test('it leaves a rule that cannot be read out of the changes', () => {
     runType: 'tasks.run',
     actorID: 'assistant',
     operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
+    reaches: ['none'],
     atMs: 0,
   });
 
@@ -241,6 +251,7 @@ test('it excepts the task from a fixed ask rule that names the actor its runs ac
     runType: 'tasks.run',
     actorID: 'assistant',
     operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
+    reaches: ['none'],
     atMs: 0,
   });
 
@@ -258,12 +269,14 @@ test('it lists an operation a fixed deny refuses in every run', () => {
       runType: 'tasks.run',
       actorID: 'assistant',
       operations: [{ operation: 'mail.send', effects: ['mail.send'] }],
+      reaches: ['none'],
       atMs: 0,
     }),
   ).toStrictEqual({
     changes: [
       {
         rule: null,
+        blocks: 0,
         body: {
           name: 'tools of the task weekly-mail',
           ruling: 'allow',
@@ -299,10 +312,44 @@ test('it proposes an allow only for what the allow that stands for the task does
       { operation: 'notebook.write', effects: ['notebook.write'] },
       { operation: 'mail.send', effects: ['mail.send'] },
     ],
+    reaches: ['none'],
     atMs: 0,
   });
 
   expect(proposed.changes.map((change) => change.body.effects)).toStrictEqual([['mail.send']]);
+});
+
+test('it gives the task a rule for each reach, and none for one that a rule of its own covers', () => {
+  const standing = buildMockStoredRule({
+    name: 'mail to Sam',
+    ruling: 'allow',
+    effects: ['mail.send'],
+    cause: ['tasks.run'],
+    subjects: [{ type: 'tasks.task', id: 'weekly-mail' }],
+    impact: { destinations: [{ kind: 'address', in: ['sam@shop.example'] }] },
+  });
+
+  const proposed = collectTaskRuleChanges({
+    consent: { alwaysAsk: [], neverStanding: [] },
+    rules: [standing],
+    task: { type: 'tasks.task', id: 'weekly-mail' },
+    runType: 'tasks.run',
+    actorID: 'assistant',
+    operations: [{ operation: 'mail.send', effects: ['mail.send'] }],
+    reaches: [
+      'none',
+      [{ kind: 'host', in: ['shop.example'] }],
+      [{ kind: 'address', in: ['sam@shop.example'] }],
+    ],
+    atMs: 0,
+  });
+
+  expect(
+    proposed.changes.map((change) => [change.body.name, change.body.impact?.destinations]),
+  ).toStrictEqual([
+    ['tools of the task weekly-mail', 'none'],
+    ['tools of the task weekly-mail at its sites', [{ kind: 'host', in: ['shop.example'] }]],
+  ]);
 });
 
 test('it grants no effect that gets no standing rule, and lists what may still ask', () => {
@@ -320,6 +367,7 @@ test('it grants no effect that gets no standing rule, and lists what may still a
       { operation: 'vault.add-site', effects: [] },
       { operation: 'notebook.write', effects: [] },
     ],
+    reaches: ['none'],
     atMs: 0,
   });
 
@@ -327,6 +375,7 @@ test('it grants no effect that gets no standing rule, and lists what may still a
     changes: [
       {
         rule: null,
+        blocks: 0,
         body: {
           name: 'tools of the task tidy-notes',
           ruling: 'allow',

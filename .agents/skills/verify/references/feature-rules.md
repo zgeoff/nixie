@@ -75,11 +75,11 @@ bun verify action script-reply --text 'It is on.'
 To check the condition, open the rule under its mandate, and test `memory.remember` with
 `{"text":"The user keeps bees.","subject":"owner"}` in "Input, as a JSON object".
 
-For a card that gives a task its rules, queue the reply below and send a message. Press "Approve" on
-the card in `/approvals`, then "Undo" on the same card to take the rules back:
+For a card that gives a task its rules, queue the reply below and send a message. The card opens by
+itself. Press "Approve" on it in `/approvals`, then "Undo" on the same card to take the rules back:
 
 ```wringer
-bun verify action script-reply --task '{"name":"Tidy notes","brief":"Forget the old ones.","reply":"Tidied.","ongoing":true,"actions":["notebook_forget"],"grant":true}' --text 'The offer waits for your approval.'
+bun verify action script-reply --task '{"name":"Tidy notes","brief":"Forget the old ones.","reply":"Tidied.","ongoing":true,"actions":["notebook_forget"]}' --text 'The offer waits for your approval.'
 ```
 
 For a suggestion, take `tasks.create` out of the actions of `allow-tasks`. Approve 3 tasks, one at a

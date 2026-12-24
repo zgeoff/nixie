@@ -11,6 +11,7 @@ import type {
 } from '../propose/collect-task-rule-changes.ts';
 import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
 import type { RuleBody, StoredRule, WrittenRule } from '../types.ts';
+import { collectPlaceReaches } from './collect-place-reaches.ts';
 import type { takeBackTaskOutputSchema } from './constants.ts';
 import { pickTakenBack } from './pick-taken-back.ts';
 import { renderTaskChange } from './render-task-change.ts';
@@ -59,6 +60,7 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
         operation,
         effects: deps.readEffects(tx.wired, operation),
       })),
+      reaches: collectPlaceReaches(task.places),
       atMs: tx.nowMs,
     });
   };
@@ -83,6 +85,7 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
 
     const picked = pickTakenBack({
       change: row.change,
+      blocks: row.blocks,
       granted: granted.kind === 'found' ? granted.item.body : null,
       current: current.kind === 'found' ? current.item.body : null,
       isUnchanged: head.version === row.version,
@@ -114,6 +117,10 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
         changes: proposed.changes.map((change) => renderTaskChange(change, reader)),
         mayStillAsk: proposed.mayStillAsk,
         refused: proposed.refused,
+        elsewhere:
+          task.places.length === 0
+            ? 'any call that reaches a place outside nixie. To let the task reach one, add it to places with tasks_change'
+            : "any call that reaches a place outside nixie that isn't in places. To add one, use tasks_change",
       };
     },
     writeChange: async (tx, change) => {
