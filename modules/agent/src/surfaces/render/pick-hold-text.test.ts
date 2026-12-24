@@ -4,7 +4,7 @@ import { pickHoldText } from './pick-hold-text.ts';
 test.each([
   ['nothing for a send that nothing holds', [], null],
   ['the pause', ['kernel.paused'], 'nixie is paused'],
-  ['the restore', ['kernel.restored'], 'nixie came back from a copy and waits for Robin'],
+  ['the restore', ['kernel.restored'], 'nixie was restored from a backup and waits for Robin'],
   ['a hold of a feature', ['desk.in-use'], 'something it uses is on hold'],
   ['the pause before a hold of a feature', ['desk.in-use', 'kernel.paused'], 'nixie is paused'],
 ])('it gives %s', (_name, reasons, text) => {

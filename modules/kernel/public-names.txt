@@ -326,6 +326,7 @@
 @heynixie/kernel Issue.expected
 @heynixie/kernel Issue.format
 @heynixie/kernel Issue.inclusive
+@heynixie/kernel Issue.isOwnMessage
 @heynixie/kernel Issue.maximum
 @heynixie/kernel Issue.message
 @heynixie/kernel Issue.minimum

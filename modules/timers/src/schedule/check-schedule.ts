@@ -55,7 +55,7 @@ export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): Sche
       code: 'NO_FIRE',
       path: 'repeat',
       sentence:
-        'This schedule has no fire in the next 400 days. Check that its days, months and hours ' +
+        'No time of this repeat comes in the next 400 days. Check that its days, months and hours ' +
         'leave a time that exists, such as a byMonthDay that its byMonth reaches, and a time in at ' +
         'that lies inside hours.',
     };
@@ -74,7 +74,7 @@ export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): Sche
       status: 'refused',
       code: 'MIN_GAP',
       path: 'repeat',
-      sentence: `A schedule fires at most every ${facts.minGapMinutes} minutes, and 2 of its next fires lie closer than that. Widen the interval, or drop a time from at.`,
+      sentence: `Times must come at least ${facts.minGapMinutes} minutes apart, and 2 of these are closer. Widen the interval, or drop a time from at.`,
     };
   }
 

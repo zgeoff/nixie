@@ -299,14 +299,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_write",
-          "digest": "cfb56b81d6ed",
+          "digest": "5e26ebc2eb0f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_edit",
-          "digest": "91d71b32f4b3",
+          "digest": "ed97978a5473",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -634,7 +634,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_link",
-          "digest": "27c6a29aa763",
+          "digest": "2a269e44fba5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -952,7 +952,7 @@
       ]
     },
     {
-      "what": "v1 and v2 name a memory write's effect differently in the sentence that says which rule held it: v1 memory_write, and v2 memory.remember",
+      "what": "v1 and v2 name a memory write's effect differently in the sentence that says which rule held it: v1 memory_write, and v2 memory.remember. For good, v2 also says it in plainer words",
       "why": {
         "kind": "feature",
         "feature": "memory, until its port"
@@ -969,13 +969,13 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "3f163d7af882",
+          "digest": "a8d4d7fc063c",
           "steps": [1, 5]
         }
       ]
     },
     {
-      "what": "v1 and v2 name the memory tool and show its result differently in a late result. For good, v2 also names who approved the action, and leaves out v1's message number, attempt and fence round the user's own data",
+      "what": "v1 and v2 name the memory tool and show its result differently in a late result. For good, v2 also gives the outcome as a sentence that names who approved the action, and leaves out v1's message number, attempt and fence round the user's own data",
       "why": {
         "kind": "feature",
         "feature": "memory, until its port"
@@ -992,7 +992,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "b2d358793053",
+          "digest": "225ac296efa5",
           "steps": [2]
         }
       ]
@@ -1049,7 +1049,7 @@
       ]
     },
     {
-      "what": "v1 numbers the message that a question was put off, where v2 gives it no number",
+      "what": "v1 numbers the message that a question was put off, where v2 gives it no number, and names who put it off",
       "why": {
         "kind": "decision",
         "decision": "Short IDs are global, minted by the kernel, so you and the model share one ID for each message"
@@ -1066,7 +1066,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "397c06d0b627",
+          "digest": "2c84b093de90",
           "steps": [6]
         }
       ]
@@ -1124,7 +1124,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_link",
-          "digest": "27c6a29aa763",
+          "digest": "2a269e44fba5",
           "steps": [6]
         },
         {
@@ -1152,14 +1152,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool skills_write",
-          "digest": "cfb56b81d6ed",
+          "digest": "5e26ebc2eb0f",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool skills_edit",
-          "digest": "91d71b32f4b3",
+          "digest": "ed97978a5473",
           "steps": [6]
         },
         {
@@ -1798,7 +1798,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "b2d358793053",
+          "digest": "225ac296efa5",
           "steps": [10]
         },
         {
@@ -1826,7 +1826,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "397c06d0b627",
+          "digest": "2c84b093de90",
           "steps": [10]
         },
         {
@@ -1882,7 +1882,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "59a8743befaf",
+          "digest": "a344c9eae81d",
           "steps": [9]
         },
         {

@@ -27,7 +27,7 @@ export function checkScheduleShape(schedule: RepeatSchedule): ScheduleRefusal | 
     return {
       code: 'AT_REQUIRED',
       path: 'repeat.at',
-      sentence: `A ${repeat.frequency} schedule needs the times of day it fires: add repeat.at, such as 09:00.`,
+      sentence: `A ${repeat.frequency} repeat needs the times of day it comes at: add repeat.at, such as 09:00.`,
     };
   }
 
@@ -35,7 +35,7 @@ export function checkScheduleShape(schedule: RepeatSchedule): ScheduleRefusal | 
     return {
       code: 'AT_NOT_ALLOWED',
       path: 'repeat.at',
-      sentence: `A ${repeat.frequency} schedule fires on a count of ${repeat.frequency === 'hourly' ? 'hours' : 'minutes'}, so drop repeat.at. To limit it to a part of the day, set hours, or use a daily schedule with repeat.at.`,
+      sentence: `A ${repeat.frequency} repeat comes on a count of ${repeat.frequency === 'hourly' ? 'hours' : 'minutes'}, so drop repeat.at. To limit it to a part of the day, set hours, or use a daily repeat with repeat.at.`,
     };
   }
 
@@ -47,7 +47,7 @@ export function checkScheduleShape(schedule: RepeatSchedule): ScheduleRefusal | 
     return {
       code: 'NTH_NOT_ALLOWED',
       path: 'repeat.byDay',
-      sentence: `A ${repeat.frequency} schedule cannot name the nth weekday of a month. Drop nth, or set frequency to monthly.`,
+      sentence: `A ${repeat.frequency} repeat can't name the nth weekday of a month. Drop nth, or set frequency to monthly.`,
     };
   }
 
@@ -56,7 +56,7 @@ export function checkScheduleShape(schedule: RepeatSchedule): ScheduleRefusal | 
       code: 'BY_MONTH_DAY_NOT_ALLOWED',
       path: 'repeat.byMonthDay',
       sentence:
-        'A weekly schedule fires on weekdays, so drop repeat.byMonthDay, or set frequency to monthly.',
+        'A weekly repeat comes on weekdays, so drop repeat.byMonthDay, or set frequency to monthly.',
     };
   }
 
@@ -86,11 +86,11 @@ function checkStartsRequired(repeat: RepeatSchedule['repeat']): ScheduleRefusal 
 
 function pickImplicitDayReason(repeat: RepeatSchedule['repeat'], hasDays: boolean): string | null {
   if (repeat.frequency === 'weekly' && (repeat.byDay ?? []).length === 0) {
-    return 'A weekly schedule with no byDay fires on the weekday of its start date';
+    return 'A weekly repeat with no byDay comes on the weekday of its start date';
   }
 
   if ((repeat.frequency === 'monthly' || repeat.frequency === 'yearly') && !hasDays) {
-    return `A ${repeat.frequency} schedule with no byDay or byMonthDay fires on the day of its start date`;
+    return `A ${repeat.frequency} repeat with no byDay or byMonthDay comes on the day of its start date`;
   }
 
   return null;

@@ -24,7 +24,7 @@ test.each<[string, (actionID: ActionID) => ActionResult, string, string]>([
     'a send that nobody can tell of',
     (actionID) => ({ kind: 'sent', actionID, outcome: { kind: 'unknown', attempts: 2 } }),
     'unknown',
-    'nobody knows whether it happened. Look before you do it again. A message comes if it settles',
+    'nobody knows whether it happened. Check before you do it again. A message comes if it settles',
   ],
   [
     'an answer of no with a note',

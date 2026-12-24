@@ -186,8 +186,8 @@ interface CardOffer {
 
 // Exported for each surface that words a held or refused action. Null when no rule had a part in it.
 // The name is the one you set, as it opens a sentence.
-renderHeld(reason, 'held', 'Robin'); // → 'Held by the rule ask-exports.', and a line for each condition that failed
-renderHeld(reason, 'denied', 'Robin'); // → "Robin's rules refuse this call: …", with the same lines, and never null
+renderHeld(reason, 'held', 'Robin'); // → 'It asks because of the rule `ask-exports`, …', and a line for each condition that failed
+renderHeld(reason, 'denied', 'Robin'); // → "Robin's rule `no-exports` refuses this call, so it did not run: …", with the same lines, and never null
 
 // For the feature that keeps groups. True when, for some action that uses the second in place of
 // the first, an allow in force comes to cover the action, or an ask or a deny in force stops

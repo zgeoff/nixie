@@ -35,7 +35,7 @@ export function buildLinkNotes(context: NotebookContext) {
   return context.kit.operation({
     toolName: 'notebook_link',
     description:
-      'Links a note to another note or to an event. Use it to record what a note rests on, replaces or disputes, because an ID in the text makes no link. A link that already stands comes back as already-linked, with its first reason kept.',
+      'Links a note to another note or to an event. Use it to record what a note rests on, replaces or disputes, because an ID in the text makes no link. A link that already stands stays as it is, with its first reason.',
     input: linkNotesInput,
     content: ['reason'],
     output: linkOutput,
@@ -43,7 +43,8 @@ export function buildLinkNotes(context: NotebookContext) {
     describeRefusal: (refusal) =>
       match(refusal)
         .with({ kind: 'already-linked' }, () => 'The two are linked that way already.')
-        .with({ kind: 'not-found' }, () => 'One end of the link is not there.')
+        .with({ kind: 'not-found', which: 'from' }, () => 'The note to link from is not there.')
+        .with({ kind: 'not-found' }, () => 'What the link goes to is not there.')
         .with({ kind: 'same-note' }, () => 'A note cannot link to itself.')
         .with({ kind: 'cycle' }, () => 'A note cannot be part of itself through another note.')
         .exhaustive(),

@@ -146,8 +146,9 @@ test('it gives a task that may run scripts all three tools of execute', async ()
 
   expect({ ran, read, stopped, found }).toStrictEqual({
     ran: expect.stringContaining('"state":"returned"'),
-    read: 'data/scriptID names no script that you started',
-    stopped: 'data/scriptID names no script that you started',
+    read: "This call did not run, because its input doesn't fit:\n- scriptID names no script that you started.",
+    stopped:
+      "This call did not run, because its input doesn't fit:\n- scriptID names no script that you started.",
     found: 'You have no tool named notebook_find.',
   });
 });

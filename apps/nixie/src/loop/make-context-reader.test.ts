@@ -218,7 +218,7 @@ test('it passes over a daily time that a day off held too long, and brings a rem
     const texts = await ctx.readTexts();
 
     expect(texts).toContain(
-      'Call the plumber\n\nIt was set for Tue 1 Jun, 12:00, Sydney, and fired 8 h late.',
+      'Call the plumber\n\nIt was set for Tue 1 Jun, 12:00, Sydney, and came 8 h late.',
     );
   });
 

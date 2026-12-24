@@ -142,7 +142,7 @@ test('it starts a script with no card, and asks once for the one change it makes
 
 test.each([
   { ruling: 'deny', cards: [], result: /refuse|denied|not allowed/iu },
-  { ruling: 'ask', cards: ['Run a script'], result: /Waiting for approval/u },
+  { ruling: 'ask', cards: ['Run a script'], result: /^Waiting for your human's approval/u },
 ] as const)('it runs no script that you $ruling', async (row) => {
   const ctx = setupTest();
 

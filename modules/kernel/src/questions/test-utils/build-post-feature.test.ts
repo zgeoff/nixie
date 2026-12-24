@@ -301,7 +301,7 @@ test('it takes back a question for the thread that asked it, and for no other', 
     states: closed.kind === 'done' ? closed.value.map((question) => question.state) : [],
     heard: ctx.readNotices(),
   }).toStrictEqual({
-    other: { code: 'not-yours', message: 'you have no proposal with that ID' },
+    other: { code: 'not-yours', message: 'You have no proposal with that ID.' },
     own: { status: 'withdrawn' },
     again: { status: 'closed' },
     states: [{ kind: 'withdrawn', by: { kind: 'asker' }, atMs: 1_000_000 }],

@@ -112,7 +112,7 @@ async function runFound(
   if (result.kind === 'over-limit') {
     return {
       kind: 'over-limit',
-      text: `This run has used its ${formatCallCount(result.max)} to ${use.name}.`,
+      text: `This run may make ${formatCallCount(result.max)} to ${use.name} and has made ${result.max === 1 ? 'it' : 'them all'}, so this one did not run.`,
       isError: true,
       sources: [],
       isPrivate: false,

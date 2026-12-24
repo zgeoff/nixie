@@ -69,7 +69,7 @@ export function buildProposeMandate(
           kind: 'refused',
           refusal: {
             code: 'invalid_condition',
-            message: `The mandate was refused: ${faults.join('; ')}. Fix each fault and propose again. A condition stays inside the subset, and a note says what it means.`,
+            message: `nixie can't use this mandate: ${faults.join('; ')}. Fix each fault and propose it again. Give each rule with a condition a note that says what it means.`,
           },
         };
       }

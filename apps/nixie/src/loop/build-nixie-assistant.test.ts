@@ -816,7 +816,7 @@ test('it shows the model what a code run that waited for you printed once you ap
 
   expect({ heard, sent: ctx.requests[3]?.messages.at(-1) }).toStrictEqual({
     heard: expect.stringMatching(
-      /^<system-message type="outcome"[^>]*>\nAn action settled: \{"actionID":"act_\w+","tool":"code_run","status":"done"\}\nApproved by your human, [^\n]+, UTC\.\n\{[\s\S]*\n<tool-result source="untrusted" field="stdout" [^>]+>\n3 beds\n/u,
+      /^<system-message type="outcome"[^>]*>\nYour call to code_run \(`act_\w+`\) is done\. Your human approved it at [^\n]+, UTC\.\n\{[\s\S]*\n<tool-result source="untrusted" field="stdout" [^>]+>\n3 beds\n/u,
     ),
     sent: expect.objectContaining({
       role: 'result',
@@ -840,7 +840,8 @@ test('it tells the conversation once that the owner rejected a held call, across
     '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
   );
 
-  const notice = /<system-message type="approval"[^>]*>\nDeclined `qst_\w+`\.\n/u;
+  const notice =
+    /<system-message type="approval"[^>]*>\nYour human declined your proposal `qst_\w+` \(skills_write\), so it did not run\.\n/u;
 
   await ctx.answer(held, 'reject');
 
@@ -895,7 +896,7 @@ test('it tells the conversation what the owner decided after a forget renews the
 
   expect({
     hasFerns: texts.some((text) => text.includes('Remind me to water the ferns.')),
-    notices: texts.filter((text) => text.includes('An action settled: ')).length,
+    notices: texts.filter((text) => text.includes('Your human approved it at ')).length,
   }).toStrictEqual({ hasFerns: false, notices: 1 });
 });
 
@@ -1016,7 +1017,9 @@ test('it keeps a held call outcome out of your conversation, page by page, while
 
   const pages = await ctx.readPagedTexts();
 
-  const heard = ctx.readUserTexts(2).filter((text) => text.includes('An action settled: ')).length;
+  const heard = ctx
+    .readUserTexts(2)
+    .filter((text) => text.includes('Your human approved it at ')).length;
 
   expect({ pages, heard }).toStrictEqual({
     pages: [
@@ -1063,7 +1066,7 @@ test('it names the ask rule that outranked a matching allow rule in a held call,
 
   expect({ result: JSON.stringify(ctx.requests[1]?.messages.at(-1)), skill }).toStrictEqual({
     result: expect.stringMatching(
-      /Waiting for approval as `qst_\w+`\. You can keep working; a message brings you the answer\. Held by the rule `ask skills`, which asks for calls with the effects skills\.write; an ask rule outranks any allow rule that also matches\./u,
+      /Waiting for your human's approval as `qst_\w+`\. You can keep working; a message brings you the answer\. It asks because of the rule `ask skills`, which asks before calls with the effects skills\.write, even when another rule allows them\./u,
     ),
     skill: null,
   });
@@ -1088,7 +1091,7 @@ test('it names the ask rule in the held result of a memory write', async () => {
   });
 
   expect(JSON.stringify(ctx.requests[1]?.messages.at(-1))).toMatch(
-    /Waiting for approval as `qst_\w+`\. You can keep working; a message brings you the answer\. Held by the rule `ask-memory-writes`, which asks for calls with the effects memory\.remember; an ask rule outranks any allow rule that also matches\./u,
+    /Waiting for your human's approval as `qst_\w+`\. You can keep working; a message brings you the answer\. It asks because of the rule `ask-memory-writes`, which asks before calls with the effects memory\.remember, even when another rule allows them\./u,
   );
 });
 
@@ -1123,7 +1126,7 @@ test('it keeps a memory out of recall until you approve the held call, then tell
 
   const notices = ctx
     .readUserTexts(2)
-    .filter((text) => text.includes('"tool":"memory_remember","status":"done"}\nApproved by '));
+    .filter((text) => text.includes('is done. Your human approved it at '));
 
   expect({
     whileHeld,
@@ -1165,7 +1168,9 @@ test('it asks you again when the conversation repeats a call you declined', asyn
     expect(ctx.requests).toHaveLength(5);
   });
 
-  expect(JSON.stringify(ctx.requests[4]?.messages.at(-1))).toContain('Waiting for approval as');
+  expect(JSON.stringify(ctx.requests[4]?.messages.at(-1))).toContain(
+    "Waiting for your human's approval as",
+  );
 });
 
 test('it gives the model the refusal of a mandate that ends in the past, in its words', async () => {
@@ -1193,7 +1198,7 @@ test('it gives the model the refusal of a mandate that ends in the past, in its 
   });
 
   expect(JSON.stringify(ctx.requests[1]?.messages.at(-1))).toMatch(
-    /The mandate was refused: expires_past\. now: [\d:T+-]+\. Propose again with until after now, or leave until out for the next midnight\./u,
+    /That end has passed: it is [\d:T+-]+ now\. Propose the mandate again with a later until, or leave until out for the next midnight\./u,
   );
 });
 
@@ -1666,7 +1671,7 @@ test('it asks before a memory read that the model makes, under your rule that as
   const asked = await ctx.readAskedOperations();
 
   expect({ heard, asked }).toStrictEqual({
-    heard: expect.stringContaining('Held by the rule `ask reads`'),
+    heard: expect.stringContaining('It asks because of the rule `ask reads`'),
     asked: ['memory.recall'],
   });
 });
@@ -2015,7 +2020,7 @@ test('it refuses a memory from a short ID nixie never gave, and remembers nothin
       role: 'result',
       name: 'memory_remember',
       isError: true,
-      text: expect.stringContaining('is no short ID nixie knows'),
+      text: expect.stringContaining('is no ID nixie knows'),
     }),
     remembered: [],
   });
@@ -2059,7 +2064,7 @@ test('it refuses a memory from a message you forgot, and remembers nothing', asy
       role: 'result',
       name: 'memory_remember',
       isError: true,
-      text: expect.stringContaining('is no short ID nixie knows'),
+      text: expect.stringContaining('is no ID nixie knows'),
     }),
     remembered: [],
   });

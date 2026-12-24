@@ -1,3 +1,4 @@
+import { toSentenceStart } from '@heynixie/agent';
 import type { SubjectRef } from '@heynixie/kernel';
 import type { ChangeOptions, Versioned, VersionsResult } from '@heynixie/versions';
 import { match } from 'ts-pattern';
@@ -61,18 +62,21 @@ export function pickWriteOutcome(
       kind: 'refused',
       refusal: {
         code: 'STALE_VERSION',
-        message: `item ${shortID} is at version ${stale.current}; recall it and try again`,
+        message: `Item ${shortID} is at version ${stale.current} now, so nothing changed. Read it again with memory_recall.`,
       },
     }))
     .with({ kind: 'missing' }, () => ({
       kind: 'refused',
-      refusal: { code: 'NOT_FOUND', message: `no item ${shortID}; recall to find the item's ID` },
+      refusal: {
+        code: 'NOT_FOUND',
+        message: 'No memory item has that ID. Find it with memory_recall.',
+      },
     }))
-    .with({ kind: 'damaged' }, (damaged) => ({
+    .with({ kind: 'damaged' }, () => ({
       kind: 'refused',
       refusal: {
         code: 'DAMAGED',
-        message: `item ${shortID} can't be read (${damaged.detail}); ${ownerName} can forget it`,
+        message: `That item is damaged, so nixie can't read it. ${toSentenceStart(ownerName)} can still forget it.`,
       },
     }))
     .with({ kind: 'refused' }, (refused) => {

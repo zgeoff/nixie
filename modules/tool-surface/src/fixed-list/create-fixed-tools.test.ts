@@ -304,7 +304,7 @@ test.each([
     row: 'a search with no query',
     name: 'tool_search',
     input: {},
-    text: 'Give a query, and a limit of 1 or more or no limit.',
+    text: 'Give a query. Set limit to 1 or more, or leave it out.',
   },
   {
     row: 'a call that names no tool',

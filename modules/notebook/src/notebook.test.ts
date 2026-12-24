@@ -341,7 +341,7 @@ test('it lists each notebook tool with its tool name, description and input sche
         "toolName": "notebook_versions",
       },
       {
-        "description": "Links a note to another note or to an event. Use it to record what a note rests on, replaces or disputes, because an ID in the text makes no link. A link that already stands comes back as already-linked, with its first reason kept.",
+        "description": "Links a note to another note or to an event. Use it to record what a note rests on, replaces or disputes, because an ID in the text makes no link. A link that already stands stays as it is, with its first reason.",
         "input": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,

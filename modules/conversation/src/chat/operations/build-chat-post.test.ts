@@ -147,7 +147,14 @@ test.each(['', '   '])('it refuses to post the blank text %p', async (text) => {
 
   expect(posted).toStrictEqual({
     kind: 'invalid',
-    issues: [{ code: 'custom', path: ['text'], message: 'set text to the words of the message' }],
+    issues: [
+      {
+        code: 'custom',
+        path: ['text'],
+        message: 'set text to the words of the message',
+        isOwnMessage: true,
+      },
+    ],
   });
 });
 
@@ -172,7 +179,9 @@ test('it refuses a post that names one file twice, and gives nothing', async () 
   expect({ posted, gives: ctx.gives }).toStrictEqual({
     posted: {
       kind: 'invalid',
-      issues: [{ code: 'custom', path: ['files'], message: 'name each file once' }],
+      issues: [
+        { code: 'custom', path: ['files'], message: 'name each file once', isOwnMessage: true },
+      ],
     },
     gives: [],
   });

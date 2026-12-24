@@ -25,3 +25,6 @@ export const CHANGES_REMINDER: Impact = {
 export const READS_REMINDERS: Impact = { ...CHANGES_REMINDER, changesData: false };
 export const CANCELS_REMINDER: Impact = { ...CHANGES_REMINDER, undoable: false };
 export const ERASES_REMINDER: Impact = { ...CHANGES_REMINDER, undoable: false };
+
+// The refusal holds the time now beside it.
+export const IN_THE_PAST_TEXT = 'That time has already passed. Pick a time in the future.';

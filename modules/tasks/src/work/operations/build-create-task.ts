@@ -1,6 +1,7 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { ApplyTx, Operation, ReadTx, WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { CHANGES_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { toSubjectID } from '../../to-subject-id.ts';
@@ -21,6 +22,7 @@ import { readTask } from '../state/read-task.ts';
 import { toTaskThreadID } from '../state/to-task-thread-id.ts';
 import type { TaskAction, TaskParts } from '../types.ts';
 import { createRefusal } from './create-refusal.ts';
+import type { overLimitRefusal } from './create-refusal.ts';
 import { readCreatePlan } from './read-create-plan.ts';
 
 const words = z.array(z.string());
@@ -57,6 +59,16 @@ export function buildCreateTask(
     content: ['name', 'brief'],
     output: createTaskOutput,
     refusal: createRefusal,
+    describeRefusal: (refusal) =>
+      match(refusal)
+        .with({ kind: 'over-limit' }, (over) => describeOverLimit(over))
+        .with({ kind: 'unknown-tools' }, () => 'The task asks for a tool that it may not use.')
+        .with(
+          { kind: 'already-open' },
+          () => 'This task was already there, so nothing was created.',
+        )
+        .with({ kind: 'name-taken' }, { kind: 'wait-refused' }, (refused) => refused.sentence)
+        .exhaustive(),
 
     // Looking for the name opens every open task, and the result holds nothing of the others.
     sources: (output, touched) =>
@@ -124,6 +136,12 @@ export function buildCreateTask(
       } as const);
     },
   };
+}
+
+function describeOverLimit(over: z.infer<typeof overLimitRefusal>): string {
+  const most = over.limit === 'turns' ? `${String(over.max)} turns` : `$${String(over.max)}`;
+
+  return `The limit of a task is at most ${most}, so nothing was created. Create it again with a lower one, or leave it out.`;
 }
 
 // The tools the task will have. A create that repeats a task leaves it the ones it was given. Only

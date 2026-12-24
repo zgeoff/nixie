@@ -467,6 +467,7 @@ test('it refuses a host code when you deny it in a rule that also names an absen
     reason: {
       text: 'the rule no host codes refuses devices.issue-operator-code',
       credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+      detail: { deniedBy: [{ rule: 'no host codes' }] },
     },
   });
 });

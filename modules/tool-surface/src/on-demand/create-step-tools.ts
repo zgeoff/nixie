@@ -70,5 +70,15 @@ function runHeldUse(host: SurfaceHost, step: SurfaceStep, use: ToolUse): Promise
     );
   }
 
+  const canSearch = use.loaded?.some((tool) => tool.name === TOOL_SEARCH_NAME) === true;
+
+  if (canSearch && step.findListing(use.name) === null) {
+    return Promise.resolve(
+      buildInvalidOutcome(
+        `You have no tool named ${use.name}. Search for one with ${TOOL_SEARCH_NAME}.`,
+      ),
+    );
+  }
+
   return step.runToolUse(use);
 }

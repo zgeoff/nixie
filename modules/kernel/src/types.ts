@@ -86,6 +86,9 @@ export interface Issue {
   // The schema library's code for the issue, such as invalid_type, when it gave one.
   readonly code?: string;
 
+  // The schema gives this message itself, in place of the library's general one.
+  readonly isOwnMessage?: true;
+
   // What the schema library found wrong, as values that hold nothing the call sent, so a surface
   // can word the issue itself: the type wanted, a limit and what it limits, or a string format.
   readonly expected?: string;
@@ -392,7 +395,7 @@ interface OperationFields<
   readonly output: z.ZodType<Output>;
   readonly refusal?: z.ZodType<Refusal>;
 
-  // The sentence a client shows the user for a refusal. The model never reads it.
+  // Why it refused, for a client and a model. A model reads the refusal's own sentence or message first.
   readonly describeRefusal?: DescribeRefusal<Refusal>;
 
   // Says whether this call can work, from its input and the store, before the policy is asked, so

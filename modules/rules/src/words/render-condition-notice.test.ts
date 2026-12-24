@@ -10,9 +10,7 @@ test('it names the argument the call omitted when an allow rule could not check 
     renderConditionNotice([
       { rule: 'spring-beds', ruling: 'allow', code: 'no_such_key', missing: 'season' },
     ]),
-  ).toBe(
-    'The rule `spring-beds` could not check its condition (no_such_key). The call omitted `season`.',
-  );
+  ).toBe('The rule `spring-beds` needs `season` for its condition, and the call left it out.');
 });
 
 test.each([
@@ -44,5 +42,5 @@ test('it fences a name that holds a backtick whole', () => {
     renderConditionNotice([
       { rule: 'spring', ruling: 'allow', code: 'no_such_key', missing: 'sea`son' },
     ]),
-  ).toEndWith('The call omitted `` sea`son ``.');
+  ).toStartWith('The rule `spring` needs `` sea`son `` for its condition');
 });

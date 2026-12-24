@@ -16,7 +16,7 @@ export function refuseUnknownTools(unknown: readonly string[], available: readon
     kind: 'unknown-tools',
     unknown: [...unknown],
     available: [...available],
-    sentence: unknown.map((name) => `the tool ${name} is unknown`).join('; '),
+    sentence: `A task can't use ${unknown.join(' or ')}. It can use: ${available.join(', ')}.`,
   };
 
   return refuse(refusal);

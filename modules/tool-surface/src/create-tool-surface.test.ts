@@ -734,7 +734,7 @@ test('it refuses the short ID of another kind of subject, naming the field and n
 
   expect(outcome).toStrictEqual({
     kind: 'invalid',
-    text: 'data/plantID is the ID of something else',
+    text: "This call did not run, because its input doesn't fit:\n- plantID is the ID of something else.",
     isError: true,
     sources: [],
     isPrivate: false,
@@ -806,7 +806,7 @@ test('it refuses the short ID of a record a subject field does not take, and run
 
   expect([outcome.kind, outcome.text]).toStrictEqual([
     'invalid',
-    'data/bed is the ID of something else',
+    "This call did not run, because its input doesn't fit:\n- bed is the ID of something else.",
   ]);
 });
 
@@ -819,7 +819,7 @@ test('it refuses text in a subject field that is no short ID, and runs nothing',
 
   expect([outcome.kind, outcome.text]).toStrictEqual([
     'invalid',
-    'data/source is no short ID nixie knows',
+    "This call did not run, because its input doesn't fit:\n- source is no ID nixie knows. Copy it from the result or message that showed it.",
   ]);
 
   expect(ctx.cited).toStrictEqual([]);
@@ -836,7 +836,7 @@ test('it refuses a time the clocks skip in the zone, and runs nothing', async ()
 
   expect(outcome).toStrictEqual({
     kind: 'invalid',
-    text: 'data/plantedAt is skipped when clocks change in Australia/Sydney; pick another time',
+    text: "This call did not run, because its input doesn't fit:\n- plantedAt is skipped when clocks change in Australia/Sydney; pick another time.",
     isError: true,
     sources: [],
     isPrivate: false,
@@ -856,7 +856,7 @@ test('it refuses input with a key the schema lacks without repeating the key', a
 
   expect(outcome).toStrictEqual({
     kind: 'invalid',
-    text: 'data must NOT have additional properties',
+    text: "This call did not run, because its input doesn't fit:\n- This tool takes only plantID.",
     isError: true,
     sources: [],
     isPrivate: false,
@@ -876,7 +876,7 @@ test('it shows a refusal with short IDs and times in the zone', async () => {
     actionID: expect.any(String),
     kind: 'refused',
     text: `{"plantID":"${shortID}","readyAt":"2027-02-01T09:00:00+11:00 (Monday)"}`,
-    isError: false,
+    isError: true,
     sources: 'untraced',
     isPrivate: false,
   });
@@ -941,8 +941,8 @@ test('it marks the result of a private operation private', async () => {
 });
 
 test.each([
-  [3, 'This run has used its 3 calls to garden_dig.'],
-  [1, 'This run has used its 1 call to garden_dig.'],
+  [3, 'This run may make 3 calls to garden_dig and has made them all, so this one did not run.'],
+  [1, 'This run may make 1 call to garden_dig and has made it, so this one did not run.'],
 ])('it tells the model that its run has used its %i calls to a tool', async (max, text) => {
   const ctx = await setupTest();
 
@@ -974,7 +974,7 @@ test('it tells the model the rules refused a call, copying no subject', async ()
   expect(outcome).toStrictEqual({
     actionID: expect.any(String),
     kind: 'denied',
-    text: 'This call was refused: no digging after dark',
+    text: 'This call was refused, so it did not run: no digging after dark',
     isError: true,
     sources: [],
     isPrivate: false,
@@ -992,7 +992,7 @@ test('it tells the model a call waits for the owner, and why', async () => {
     actionID: expect.any(String),
     kind: 'asked',
     text: expect.stringMatching(
-      /^Waiting for approval as `qst_\w+`\. You can keep working; a message brings you the answer\. Held because pruning cuts what grew\.$/u,
+      /^Waiting for your human's approval as `qst_\w+`\. You can keep working; a message brings you the answer\. It asks because pruning cuts what grew\.$/u,
     ),
     isError: false,
     sources: [],
@@ -1109,7 +1109,7 @@ test('it reads the late notice of a held call the owner rejected as not run', as
   expect(notice).toStrictEqual({
     actionID: expect.any(String),
     kind: 'rejected',
-    text: 'This call was rejected by your human, so it did not run.',
+    text: 'Your human declined this call, so it did not run.',
     isError: true,
     sources: [],
     isPrivate: false,
@@ -1167,9 +1167,7 @@ test('it shows the model a send that waits for the rules by the short ID of its 
       `"send":{"actionID":"${shortID}","operation":"garden.look-up"}`,
     ),
     since: /"since":"(?<since>[^"]+)"/u.exec(status.text)?.groups?.['since'],
-    isFenced: status.text.includes(
-      '">\nthe policy failed: the rules table was busy\n</tool-result',
-    ),
+    isFenced: status.text.includes('">\nthe rules failed: the rules table was busy\n</tool-result'),
   }).toStrictEqual({
     namesAction: true,
     since: expect.stringMatching(/^1970-01-01T10:0\S+\+10:00 /u),
@@ -1209,7 +1207,7 @@ test('it names a sender as its distribution does, and words a ruling and a file 
   );
 
   expect({ denied: denied.text, from: worded.from, text: worded.text }).toStrictEqual({
-    denied: 'This call was refused: no digging after dark',
+    denied: 'This call was refused, so it did not run: no digging after dark',
     from: 'sender',
     text: '1 message from plot north arrived after the exchange reached its limit, so it did not wake you. You woke for work you continued, so a reply from you will wake plot north.\n\nThe beans are up.',
   });

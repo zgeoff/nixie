@@ -18,17 +18,17 @@ export function pickStateRefusal(
   if (change === 'retire') {
     return item.state === 'active'
       ? null
-      : { code: 'NOT_ACTIVE', message: `item ${item.shortID} is already retired` };
+      : { code: 'NOT_ACTIVE', message: `Item ${item.shortID} is already retired.` };
   }
 
   if (item.state !== 'retired') {
-    return { code: 'NOT_RETIRED', message: `item ${item.shortID} is not retired` };
+    return { code: 'NOT_RETIRED', message: `Item ${item.shortID} is not retired.` };
   }
 
   if (item.untilMs !== null && item.untilMs <= nowMs) {
     return {
       code: 'UNTIL_PASSED',
-      message: `item ${item.shortID} has passed its end time; edit until first, then restore it`,
+      message: `Item ${item.shortID} has passed its end time. Set a later until with memory_edit, then restore it.`,
     };
   }
 

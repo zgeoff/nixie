@@ -12,7 +12,7 @@ test.each([
   [
     'an allow with no reason',
     { kind: 'allow' },
-    { kind: 'allow', reason: { text: 'the policy allowed it', credits: [] } },
+    { kind: 'allow', reason: { text: 'the rules allowed it', credits: [] } },
   ],
   [
     'a deny',
@@ -58,12 +58,12 @@ test.each([
   [
     'an ask with no reason',
     { kind: 'ask' },
-    { kind: 'ask', reason: { text: 'the policy gave no reason', credits: [] } },
+    { kind: 'ask', reason: { text: 'the rules gave no reason', credits: [] } },
   ],
   [
     'a deny with a blank reason',
     { kind: 'deny', reason: { text: '  ', credits: [] } },
-    { kind: 'deny', reason: { text: 'the policy gave no reason', credits: [] } },
+    { kind: 'deny', reason: { text: 'the rules gave no reason', credits: [] } },
   ],
   [
     'a reason with one good and one broken credit',
@@ -85,15 +85,15 @@ test.each([
       },
     },
   ],
-  ['undefined', undefined, { kind: 'fault', reason: 'the policy gave no ruling' }],
-  ['true', true, { kind: 'fault', reason: 'the policy gave no ruling' }],
-  ['the string allow', 'allow', { kind: 'fault', reason: 'the policy gave no ruling' }],
-  ['an unknown kind', { kind: 'maybe' }, { kind: 'fault', reason: 'the policy gave no ruling' }],
-  ['an uppercase allow', { kind: 'ALLOW' }, { kind: 'fault', reason: 'the policy gave no ruling' }],
+  ['undefined', undefined, { kind: 'fault', reason: 'the rules gave no answer' }],
+  ['true', true, { kind: 'fault', reason: 'the rules gave no answer' }],
+  ['the string allow', 'allow', { kind: 'fault', reason: 'the rules gave no answer' }],
+  ['an unknown kind', { kind: 'maybe' }, { kind: 'fault', reason: 'the rules gave no answer' }],
+  ['an uppercase allow', { kind: 'ALLOW' }, { kind: 'fault', reason: 'the rules gave no answer' }],
   [
     'a hold from the old shape',
     { kind: 'hold', reason: 'ask' },
-    { kind: 'fault', reason: 'the policy gave no ruling' },
+    { kind: 'fault', reason: 'the rules gave no answer' },
   ],
 ] satisfies [string, unknown, Ruling | PolicyFault][])('it reads %s', (_name, value, ruling) => {
   expect(parseRuling(value)).toStrictEqual(ruling);

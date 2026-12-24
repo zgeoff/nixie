@@ -34,13 +34,13 @@ export function findWhenRefusal(
   };
 }
 
-// Why a trigger the waiter may not wait for is refused, with what would let the waiter wait.
+// Why a trigger the waiter may not wait for is refused, with the ones it may.
 function pickUnknownReason(allowed: readonly string[], offers: ReadonlyMap<string, Offer>): string {
   if (allowed.length > 0) {
     return `That is nothing you can wait for. Wait for one of ${allowed.join(', ')}.`;
   }
 
   return offers.size === 0
-    ? 'No trigger is open to wait for, because no installed feature offers one. A feature that offers triggers must be installed first.'
-    : "No trigger is open to this run, because its kind of thread may wait for none, or its narrowing or the thread that started it leaves none. The capabilities table must let the run's kind wait for a trigger, the run must start without narrowing that trigger away, and the thread that started the run must be allowed it too.";
+    ? 'nixie has nothing to wait for now.'
+    : "You can't wait for anything from here.";
 }

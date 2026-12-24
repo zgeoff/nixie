@@ -115,10 +115,15 @@ async function readChangeable(
 ): Promise<Changeable> {
   const lookup = await readMemoryItem(tx, parts.items, input.itemID);
 
-  const stale = pickItemRefusal(input.itemID, lookup, input.version, parts.ownerName);
+  const stale = pickItemRefusal(lookup, input.version, parts.ownerName);
 
   if (stale !== null || lookup.kind !== 'found') {
-    return refuse(stale ?? { code: 'NOT_FOUND', message: `no item ${input.itemID}` });
+    return refuse(
+      stale ?? {
+        code: 'NOT_FOUND',
+        message: 'No memory item has that ID. Find it with memory_recall.',
+      },
+    );
   }
 
   const item = lookup.item;

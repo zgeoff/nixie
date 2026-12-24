@@ -23,7 +23,7 @@ export async function readRestoredEnd(
   return restoredAtMs.some((atMs) => startedAtMs <= atMs)
     ? {
         state: 'stopped',
-        why: 'nixie was restored from a backup, and part of this may have happened. Look before you do it again',
+        why: 'nixie was restored from a backup, and part of this may have happened. Check before you do it again',
       }
     : null;
 }

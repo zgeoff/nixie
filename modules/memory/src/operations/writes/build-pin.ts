@@ -78,10 +78,15 @@ async function readPinnable(
 ): Promise<Pinnable> {
   const lookup = await readMemoryItem(tx, parts.items, input.itemID);
 
-  const stale = pickItemRefusal(input.itemID, lookup, input.version, parts.ownerName);
+  const stale = pickItemRefusal(lookup, input.version, parts.ownerName);
 
   if (stale !== null || lookup.kind !== 'found') {
-    return refuse(stale ?? { code: 'NOT_FOUND', message: `no item ${input.itemID}` });
+    return refuse(
+      stale ?? {
+        code: 'NOT_FOUND',
+        message: 'No memory item has that ID. Find it with memory_recall.',
+      },
+    );
   }
 
   const item = lookup.item;
@@ -89,14 +94,14 @@ async function readPinnable(
   if (item.state !== 'active') {
     return refuse({
       code: 'NOT_ACTIVE',
-      message: `item ${item.shortID} is retired; restore it before you pin it`,
+      message: `Item ${item.shortID} is retired. Restore it before you pin it.`,
     });
   }
 
   if (item.flags.includes(PINNED_FLAG) === input.isPinned) {
     return refuse({
       code: 'UNCHANGED',
-      message: `item ${item.shortID} is ${input.isPinned ? 'pinned already' : 'not pinned'}, so nothing changed`,
+      message: `Item ${item.shortID} is ${input.isPinned ? 'pinned already' : 'not pinned'}, so nothing changed.`,
     });
   }
 

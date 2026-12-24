@@ -255,7 +255,7 @@ test('it runs code the model started once, ends it and removes its sandbox when 
     requests: model.requests.length,
     timesTold:
       (model.requests[2] ?? '').split(
-        'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+        "This call was interrupted, and nixie doesn't know whether it ran. Check before you do it again.",
       ).length - 1,
     texts,
   }).toStrictEqual({

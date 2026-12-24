@@ -31,7 +31,7 @@ function setupTest() {
       kind: 'failed',
       actionID,
       reason:
-        'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+        "This call was interrupted, and nixie doesn't know whether it ran. Check before you do it again.",
     } satisfies ActionResult,
     failed: { kind: 'failed', actionID, reason: 'no such bed' } satisfies ActionResult,
     forgotten: {
@@ -47,20 +47,20 @@ test('it renders each proposal and action in a line of its own, and claims no ap
 
   const text = renderTaskState(
     [
-      { operation: 'mail.send', result: ctx.asked, shortID: 'act_k7f2', questionShortID: 'k7f2' },
+      { tool: 'mail.send', result: ctx.asked, shortID: 'act_k7f2', questionShortID: 'k7f2' },
       {
-        operation: 'mail.send',
+        tool: 'mail.send',
         result: ctx.rejected,
         shortID: 'act_a1b2',
         questionShortID: 'a1b2',
       },
-      { operation: 'mail.send', result: ctx.expired, shortID: 'act_c3d4', questionShortID: 'c3d4' },
-      { operation: 'mail.send', result: ctx.done, shortID: 'p4t8', questionShortID: 'm3q9' },
-      { operation: 'mail.archive', result: ctx.unknown, shortID: 'w2n6', questionShortID: null },
-      { operation: 'mail.archive', result: ctx.lost, shortID: 'w2n7', questionShortID: null },
-      { operation: 'garden.dig', result: ctx.cut, shortID: null, questionShortID: null },
-      { operation: 'garden.dig', result: ctx.failed, shortID: null, questionShortID: null },
-      { operation: 'garden.dig', result: ctx.forgotten, shortID: null, questionShortID: 'h5j7' },
+      { tool: 'mail.send', result: ctx.expired, shortID: 'act_c3d4', questionShortID: 'c3d4' },
+      { tool: 'mail.send', result: ctx.done, shortID: 'p4t8', questionShortID: 'm3q9' },
+      { tool: 'mail.archive', result: ctx.unknown, shortID: 'w2n6', questionShortID: null },
+      { tool: 'mail.archive', result: ctx.lost, shortID: 'w2n7', questionShortID: null },
+      { tool: 'garden.dig', result: ctx.cut, shortID: null, questionShortID: null },
+      { tool: 'garden.dig', result: ctx.failed, shortID: null, questionShortID: null },
+      { tool: 'garden.dig', result: ctx.forgotten, shortID: null, questionShortID: 'h5j7' },
     ],
     'Rowan',
   );
@@ -70,13 +70,13 @@ test('it renders each proposal and action in a line of its own, and claims no ap
     'Proposals:',
     '- proposal k7f2 (action): still waiting for Rowan’s answer, so do not act as if it were approved',
     '- proposal a1b2 (action): declined by Rowan, so do not act on it',
-    '- proposal c3d4 (action): lapsed with no answer, so do not act on it',
+    '- proposal c3d4 (action): Rowan did not answer in time, so do not act on it',
     '- proposal m3q9 (action): approved by Rowan',
     'Actions:',
     '- action p4t8 (mail.send): done',
-    '- action w2n6 (mail.archive): unknown: it may or may not have happened, so do not report it as done and do not repeat it',
-    '- action w2n7 (mail.archive): unknown: it may or may not have happened, so do not report it as done and do not repeat it',
-    '- action (garden.dig): unknown: it may or may not have happened, so do not report it as done and do not repeat it',
+    "- action w2n6 (mail.archive): nixie doesn't know whether it happened, so do not report it as done. Check before you do it again",
+    "- action w2n7 (mail.archive): nixie doesn't know whether it happened, so do not report it as done. Check before you do it again",
+    "- action (garden.dig): nixie doesn't know whether it happened, so do not report it as done. Check before you do it again",
     '- action (garden.dig): failed',
     '- action (garden.dig): failed',
   ]);
@@ -116,7 +116,7 @@ test.each([
     const text = renderTaskState(
       [
         {
-          operation: 'garden.dig',
+          tool: 'garden.dig',
           result: row.result,
           shortID: 'act_h5j7',
           questionShortID: 'h5j7',

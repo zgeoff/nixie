@@ -18,6 +18,13 @@ const stageRefusal = z.discriminatedUnion('code', [
 
 type StageRefusal = z.infer<typeof stageRefusal>;
 
+const REFUSALS: Readonly<Record<StageRefusal['code'], string>> = {
+  off: 'Backups are turned off, so nixie made none.',
+  'restore-waits':
+    'nixie was restored from a backup and has not been resumed yet, so it made no backup.',
+  'set-waits': 'An earlier backup still waits to be sent, so nixie started no new one.',
+};
+
 // Asks for a set, which the worker makes, because no copy of the store can be made in a transaction.
 export function buildStageBackup(
   isOn: boolean,
@@ -29,6 +36,7 @@ export function buildStageBackup(
     input: stageInput,
     output: stageOutput,
     refusal: stageRefusal,
+    describeRefusal: (refusal) => REFUSALS[refusal.code],
     check: async (_input, tx) => {
       const refusal = await readStageRefusal(tx, isOn);
 

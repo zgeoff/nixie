@@ -102,7 +102,7 @@ test('it never runs a use again that a crash cut inside its action, and the mode
       toolUseID: 'call-1',
       name: 'garden_dig',
       isError: true,
-      text: 'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+      text: "This call was interrupted, and nixie doesn't know whether it ran. Check before you do it again.",
     },
     log: ['said: I will look.', 'turn finished'],
   });
@@ -128,7 +128,7 @@ test('it gives the model the real result of an action that a crash cut off befor
     words: [
       'The north bed is dug.',
       expect.stringMatching(
-        /^<system-message type="task-state" [^>]+>\nThis is where the task stands in nixie’s records, which a summary may have lost\.\nActions:\n- action act_\w+ \(garden\.dig\): done\n<\/system-message [^>]+>$/u,
+        /^<system-message type="task-state" [^>]+>\nThis is where the task stands in nixie’s records, which a summary may have lost\.\nActions:\n- action act_\w+ \(garden_dig\): done\n<\/system-message [^>]+>$/u,
       ),
     ],
   });
@@ -242,7 +242,7 @@ test('it tells a cut turn of a proposal that the user approved, beside the actio
     'Proposals:',
     expect.stringMatching(/^- proposal \w+ \(action\): approved by Robin$/u),
     'Actions:',
-    expect.stringMatching(/^- action act_\w+ \(garden\.dig\): done$/u),
+    expect.stringMatching(/^- action act_\w+ \(garden_dig\): done$/u),
   ]);
 });
 
@@ -804,7 +804,7 @@ test('it orders nothing again for an answer whose actions a restored copy lacks,
     ordered: [],
     results: [
       'The north bed is planted.',
-      'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+      "This call was interrupted, and nixie doesn't know whether it ran. Check before you do it again.",
     ],
   });
 });
@@ -969,7 +969,7 @@ test('it ends an interrupted turn at once while an action is stuck, and the mode
     interrupted: ['turn interrupted'],
     words: [
       '(garden_dig)',
-      'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+      "This call was interrupted, and nixie doesn't know whether it ran. Check before you do it again.",
       expect.stringContaining('Well?'),
     ],
   });

@@ -52,7 +52,7 @@ test('it shows you no words for the assistant when it refuses to pin an item it 
 
   expect(pinned).toMatchObject({
     kind: 'refused',
-    refusal: { code: 'DAMAGED', message: expect.stringContaining('Robin can forget it') },
+    refusal: { code: 'DAMAGED', message: expect.stringContaining('Robin can still forget it') },
     sentence: 'nixie cannot read the item. It can still be forgotten.',
   });
 });
@@ -96,9 +96,9 @@ test('it weighs a pin against 3 pinned items in as many reads as 1, and an edit 
   });
 
   expect([one.result, three.result, edited]).toMatchObject([
-    { kind: 'refused', refusal: { message: expect.stringContaining('needs 15 tokens') } },
-    { kind: 'refused', refusal: { message: expect.stringContaining('needs 20 tokens') } },
-    { kind: 'refused', refusal: { message: expect.stringContaining('needs 13 tokens') } },
+    { kind: 'refused', refusal: { message: expect.stringContaining('would hold 15 tokens') } },
+    { kind: 'refused', refusal: { message: expect.stringContaining('would hold 20 tokens') } },
+    { kind: 'refused', refusal: { message: expect.stringContaining('would hold 13 tokens') } },
   ]);
 
   expect(three.reads).toBe(one.reads);

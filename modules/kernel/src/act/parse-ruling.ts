@@ -2,7 +2,7 @@ import type { Ruling, RulingReason } from '../types.ts';
 import { parsePlainData } from './parse-plain-data.ts';
 import type { PolicyFault } from './types.ts';
 
-const NO_RULING: PolicyFault = { kind: 'fault', reason: 'the policy gave no ruling' };
+const NO_RULING: PolicyFault = { kind: 'fault', reason: 'the rules gave no answer' };
 
 // Only an explicit allow admits an action. An ask or a deny without a usable reason still asks or
 // denies, and any other value is a fault.
@@ -14,7 +14,7 @@ export function parseRuling(value: unknown): Ruling | PolicyFault {
   const reason = 'reason' in value ? parseReason(value.reason) : null;
 
   if (value.kind === 'allow') {
-    return { kind: 'allow', reason: reason ?? buildReason('the policy allowed it') };
+    return { kind: 'allow', reason: reason ?? buildReason('the rules allowed it') };
   }
 
   if (value.kind === 'ask') {
@@ -27,7 +27,7 @@ export function parseRuling(value: unknown): Ruling | PolicyFault {
 
     const ask = {
       kind: 'ask',
-      reason: reason ?? buildReason('the policy gave no reason'),
+      reason: reason ?? buildReason('the rules gave no reason'),
     } as const;
 
     return expiresAtMs === null ? ask : { ...ask, expiresAtMs };
@@ -36,7 +36,7 @@ export function parseRuling(value: unknown): Ruling | PolicyFault {
   if (value.kind === 'deny') {
     const deny = {
       kind: 'deny',
-      reason: reason ?? buildReason('the policy gave no reason'),
+      reason: reason ?? buildReason('the rules gave no reason'),
     } as const;
 
     return 'canRetry' in value && value.canRetry === true ? { ...deny, canRetry: true } : deny;
