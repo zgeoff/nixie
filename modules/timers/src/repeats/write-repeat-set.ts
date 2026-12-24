@@ -56,7 +56,8 @@ export async function writeRepeatSet(
   });
 }
 
-// Whether every field is the same. A start date that was left out matches the one filled in before.
+// Whether every field is the same. A start date that was left out matches the kept one,
+// except for a repeat of every hour, which has none filled in.
 function isSameTiming(draft: RepeatDraft, kept: RepeatDraft['schedule']): boolean {
   const asked = toFilledSchedule(draft.schedule, kept.repeat.starts ?? '');
 
