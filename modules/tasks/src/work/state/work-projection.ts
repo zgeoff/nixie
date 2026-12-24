@@ -186,6 +186,7 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
         })
         .execute();
     })
+    .with({ kind: TASK_KINDS.modelTaken }, (taken) => applyModelTaken(db, id, taken.clear.model))
     .with({ kind: TASK_KINDS.messageUnwoken }, async (unwoken) => {
       await db
         .insertInto('tasks_unwoken')
@@ -398,6 +399,20 @@ async function applyEnded(
       definitionEventID: before.definition_event_id,
       before,
     });
+  }
+}
+
+async function applyModelTaken(db: TasksDb, runID: string, model: string | null): Promise<void> {
+  const run = await db
+    .selectFrom('tasks_runs')
+    .select('definition')
+    .where('run_id', '=', runID)
+    .executeTakeFirst();
+
+  if (run !== undefined) {
+    const definition = { ...parseDefinition(run.definition), model };
+
+    await setRun(db, runID, { definition: JSON.stringify(definition) });
   }
 }
 

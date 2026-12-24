@@ -60,4 +60,7 @@ export const WORK_SCHEMAS = {
 
   // A message that one thread sent another and that woke nobody.
   messageUnwoken: z.object({ messageID: text }),
+
+  // The model a run took in place of one that is gone, or null for the usual one.
+  modelTaken: z.object({ model: text.nullable() }),
 };

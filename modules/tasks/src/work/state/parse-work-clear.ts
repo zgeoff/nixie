@@ -101,6 +101,10 @@ export function parseWorkClear(kind: string, clear: unknown): WorkClear {
       kind: named,
       clear: parseStored(named, WORK_SCHEMAS.messageUnwoken, clear),
     }))
+    .with(TASK_KINDS.modelTaken, (named) => ({
+      kind: named,
+      clear: parseStored(named, WORK_SCHEMAS.modelTaken, clear),
+    }))
     .with(TASK_KINDS.ending, TASK_KINDS.woken, (named) => ({ kind: named }))
     .otherwise(() => {
       throw new Error(`${kind} is not a tasks event kind`);

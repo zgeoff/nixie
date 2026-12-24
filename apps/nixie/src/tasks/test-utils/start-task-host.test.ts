@@ -4282,7 +4282,11 @@ test('it gives a one-off that waits for a model that is gone the new one at once
     brief: 'Sow beans.',
   });
 
+  // A run takes one model, so the model that is back and a later change reach it no more.
   await ctx.act('tasks.change', { taskID, model: 'Plain' });
+
+  const again = await ctx.attempt('tasks.change', { taskID, model: null });
+
   await ctx.settle();
 
   const after = await ctx.readTask(taskID);
@@ -4290,10 +4294,12 @@ test('it gives a one-off that waits for a model that is gone the new one at once
   expect({
     held: held.state,
     refused,
+    again: again.kind,
     after: { state: after.state, report: after.report },
   }).toStrictEqual({
     held: 'limited',
     refused: expect.objectContaining({ refusal: { kind: 'no-next-start' } }),
+    again: 'refused',
     after: { state: 'done', report: 'Sown.' },
   });
 });
@@ -4378,4 +4384,133 @@ test('it says which messages between threads woke nobody, until you forget one',
     before: { unwoken: [quiet?.messageID] },
     after: { unwoken: [] },
   });
+});
+
+test('it gives a one-off whose model goes the one that its task was changed to before', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.taskModels.push({ name: 'Quick', about: 'short work', asksFirst: false });
+
+  ctx.prices.dollarsEach = null;
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    model: 'Quick',
+    limits: { dollars: 1 },
+    when: ctx.daily,
+  });
+
+  ctx.script(
+    { text: 'Noted.', when: ctx.isForConversation },
+    {
+      text: 'Sown.',
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+  await ctx.act('tasks.change', { taskID, model: null });
+
+  ctx.prices.dollarsEach = 0;
+
+  ctx.taskModels.pop();
+
+  const held = await ctx.readTask(taskID);
+
+  await ctx.pass(60_000);
+
+  const after = await ctx.readTask(taskID);
+
+  expect({ held: held.state, after: after.report }).toStrictEqual({
+    held: 'limited',
+    after: 'Sown.',
+  });
+});
+
+test('it lets a one-off that asked go on, and starts it anew only once it has reported', async () => {
+  const ctx = await startTaskHost();
+
+  const isSow = ctx.isFor('Sow');
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: 'conversation', text: 'Which bed?', asks: true } },
+        { name: 'triggers_set', input: { when: { on: 'post.arrived', match: {} } } },
+      ],
+      when: isSow,
+    },
+    { text: 'I wait.', when: isSow },
+    { text: 'Let me think.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  await ctx.pass(3_600_000);
+  await ctx.pass(86_400_000);
+
+  const waiting = {
+    requests: ctx.countTaskRequests('Sow'),
+    threads: await ctx.listTaskThreadIDs(),
+  };
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: shortID, text: 'The long bed.' } }],
+      when: ctx.isForConversation,
+    },
+    { text: 'Told it.', when: ctx.isForConversation },
+    { text: 'Sown in the long bed.', when: isSow },
+    { text: 'Good.', when: ctx.isForConversation },
+    { text: 'Sown again.', when: isSow },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.post({ text: 'The long bed.' });
+  await ctx.pass(60_000);
+
+  const after = await ctx.readRuns({ taskID });
+  const threads = await ctx.listTaskThreadIDs();
+
+  expect({
+    waiting,
+    after: after.runs.map((run) => run['report']),
+    threads: threads.length,
+  }).toStrictEqual({
+    waiting: { requests: 2, threads: [expect.any(String)] },
+    after: ['Sown again.', 'Sown in the long bed.'],
+    threads: 2,
+  });
+});
+
+test('it words the times of a task with no start date unless you chose one', async () => {
+  const ctx = await startTaskHost();
+
+  const repeat = { frequency: 'daily', at: ['09:00'] };
+
+  const plain = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: { on: 'time.repeats', match: { schedule: { repeat } } },
+  });
+
+  const chosen = await ctx.createTask({
+    name: 'Water',
+    brief: 'Water the peas.',
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { ...repeat, starts: '2027-04-05' } } },
+    },
+  });
+
+  const shown = [await ctx.readTask(plain), await ctx.readTask(chosen)];
+
+  expect(shown.map((task) => task.startsWhen)).toStrictEqual([
+    'every day at 09:00 (UTC)',
+    'every day at 09:00 from Mon 5 Apr 2027 (UTC)',
+  ]);
 });

@@ -21,6 +21,7 @@ export const TASK_KINDS = {
   askClosed: 'tasks.ask-closed',
   messageKept: 'tasks.message-kept',
   messageUnwoken: 'tasks.message-unwoken',
+  modelTaken: 'tasks.model-taken',
 } as const;
 
 // Why a run at its limit is held, beside any hold of the user's on the task itself.
