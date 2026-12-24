@@ -1,57 +1,53 @@
 import { defineFeature } from '@heynixie/kernel';
-import type { ReadTx, SealedSecret, ServiceContext, WorkerContext } from '@heynixie/kernel';
+import type { ReadTx, SealedSecret } from '@heynixie/kernel';
 import { makeTextScanner } from '../scan/make-text-scanner.ts';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { createSealedSecret } from '../sealed/create-sealed-secret.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
+import { createSignIns } from '../sign-in/create-sign-ins.ts';
+import { findSharedGrant } from '../sign-in/find-shared-grant.ts';
+import { PENDING_SIGN_INS_MIGRATION } from '../sign-in/pending-sign-ins-migration.ts';
+import { PENDING_SIGN_INS_PROJECTION } from '../sign-in/pending-sign-ins-projection.ts';
+import type { ServiceScope } from '../sign-in/sign-ins-plan.ts';
+import type { SignInHooks } from '../sign-in/types.ts';
 import { parseSecretRef, secretsFor } from '../stored/secrets-for.ts';
-import type { SecretRef, SecretsScope } from '../stored/types.ts';
+import type { SecretRef } from '../stored/types.ts';
 import type { CardPart } from '../types.ts';
 import { createSecretDoor } from '../use/create-secret-door.ts';
-import type { SecretDoor } from '../use/create-secret-door.ts';
-import type { HeldUse, SecretUse } from '../use/types.ts';
+import type { ClientRead, HeldUse, SecretUse } from '../use/types.ts';
 import { SECRETS_SERVICE, attachUse, readAttachable } from './attach-use.ts';
-import type { KeptSecret, PutSecret, PutTx, SecretHandle, SecretOptions } from './attach-use.ts';
+import type { AttachedHandle, KeptSecret, PutSecret, PutTx, SecretOptions } from './attach-use.ts';
 import { buildMountedUse } from './build-mounted-use.ts';
-import { RETRY_FIRST_MS, buildRetry } from './build-retry.ts';
 import { canHoldSecret } from './can-hold-secret.ts';
-import { collectSignInRenewals } from './collect-sign-in-renewals.ts';
-import type { RenewalRetry, SignInRenewals } from './collect-sign-in-renewals.ts';
+import { createRemovals } from './create-removals.ts';
+import { createRenewals } from './create-renewals.ts';
+import { createTroubleNotes } from './create-trouble-notes.ts';
 import { findCardPart } from './find-card-part.ts';
 import { isNarrower } from './is-narrower.ts';
+import { isWithinKept } from './is-within-kept.ts';
 import { makePayloadScrubber } from './make-payload-scrubber.ts';
 import { mergeOwnSites } from './merge-own-sites.ts';
 import { readAllOwnSites, readOwnSites, writeOwnSites } from './own-sites.ts';
 import type { OwnSites, SitesRead } from './own-sites.ts';
+import { parseSignIn } from './parse-sign-in.ts';
 import { pickSites } from './pick-sites.ts';
+import { readBrowserSignIn } from './read-browser-sign-in.ts';
 import { readRepeatedType } from './read-repeated-type.ts';
 import { readSignInAction } from './read-sign-in-action.ts';
+import type { Running } from './service-parts.ts';
 import { SIGN_INS_MIGRATION } from './sign-ins-migration.ts';
-import { SITES_KINDS, SITES_MIGRATION, SITES_PROJECTION } from './sites-projection.ts';
-import type { RemovalOutcome, ServiceTables } from './sites-projection.ts';
+import { SITES_MIGRATION, SITES_PROJECTION } from './sites-projection.ts';
+import type { ServiceTables } from './sites-projection.ts';
+import { toHolderPrefix } from './to-holder-prefix.ts';
 import { toSecretUse } from './to-secret-use.ts';
 import type { SealedFor } from './to-secret-use.ts';
 import type { SecretsOptions, SecretsService } from './types.ts';
-import { waitForTellTimeout } from './wait-for-tell-timeout.ts';
 import { writeSignInAction } from './write-sign-in-action.ts';
-
-type ServiceScope = SecretsScope<typeof SECRETS_SERVICE, 'secret', ServiceTables>;
-
-const REMOVE_EVERY_MS = 60_000;
-const REMOVE_BACK_OFF_MS = 5000;
-
-// The longest the renewal worker sleeps. Each round returns when the next sign-in is due.
-const RENEW_LOOK_EVERY_MS = 60 * 60_000;
 
 interface NewValue {
   readonly value: string;
   readonly label: string;
   readonly shortID?: string | null | undefined;
-}
-
-interface Running {
-  readonly door: SecretDoor;
-  readonly context: ServiceContext;
 }
 
 // The secrets service: it keeps every feature's secrets and hands out sealed secrets for them. Each
@@ -65,6 +61,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
   // By the start of each ref, which names the feature and the type.
   const holders = new Map<string, SecretOptions>();
+  const hooks = new Map<string, SignInHooks>();
 
   const state: { running: Running | null } = { running: null };
 
@@ -78,8 +75,13 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
   const kit = defineFeature<ServiceTables>()({
     name: SECRETS_SERVICE,
-    subjects: { secret: { shortIDPrefix: 'sec' } },
-    migrations: [...stored.migrations, SITES_MIGRATION, SIGN_INS_MIGRATION],
+    subjects: { secret: { shortIDPrefix: 'sec' }, 'sign-in': { shortIDPrefix: 'sgi' } },
+    migrations: [
+      ...stored.migrations,
+      SITES_MIGRATION,
+      SIGN_INS_MIGRATION,
+      PENDING_SIGN_INS_MIGRATION,
+    ],
   });
 
   const readSites = kit.readPort(readOwnSites);
@@ -95,8 +97,6 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
     return withdrawn.filter((ref) => !done.has(ref));
   };
-
-  const listRemoving = kit.readPort(readRemoving);
 
   // The part of a card a secret is now, from the sites a page fill reads it by.
   const findSecretCardPart = (ref: string, own: SitesRead | undefined): CardPart | undefined => {
@@ -123,6 +123,8 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     return head.ref;
   });
 
+  const readVersion = kit.readPort((tx, ref: SecretRef) => stored.readKeptVersion(tx, ref));
+
   const writeSites = kit.port(async (tx, ref: SecretRef, given: OwnSites) => {
     // Before anything reads it, so an error can't repeat it.
     if (given.signIn?.clientSecret !== undefined) {
@@ -133,7 +135,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
     const next = mergeOwnSites(kept, given);
 
-    await writeOwnSites(tx, ref, next);
+    await writeOwnSites(tx, ref, next, kept);
 
     // What is on its way was allowed by the sites and the sign-in before.
     tx.afterCommit(() => {
@@ -172,31 +174,10 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     }
 
     tx.afterCommit(() => {
-      getRunning().door.cut(ref);
+      getRunning().door.cutRemoved(ref);
     });
 
     return true;
-  });
-
-  // The last step, with what the provider answered, in one commit.
-  const writeRemoved = kit.port(async (tx, ref: SecretRef, outcome: RemovalOutcome) => {
-    const row = await tx.db
-      .selectFrom('secrets_sites')
-      .select('subject_id')
-      .where('ref', '=', ref)
-      .executeTakeFirst();
-
-    await stored.erase(tx, ref);
-
-    if (row !== undefined) {
-      await tx.forget({ type: 'secrets.secret', id: row.subject_id });
-    }
-
-    await tx.append({
-      kind: SITES_KINDS.removed,
-      subject: tx.newSubject('secrets.secret'),
-      clear: { ref, outcome },
-    });
   });
 
   const listAll = kit.readPort(async (tx) => ({
@@ -207,22 +188,73 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     sites: await readAllOwnSites(tx),
   }));
 
+  const readGrants = kit.readPort(async (tx) => ({
+    kept: await stored.listRenewedAt(tx),
+    removing: await readRemoving(tx),
+    sites: await readAllOwnSites(tx),
+  }));
+
+  // The secret that a sign-in names as its client's. One that may go anywhere but a token site reads
+  // as one that no site may have.
+  const readClient = kit.readPort(async (tx, ref: string): Promise<ClientRead> => {
+    const own = await readOwnSites(tx, parseSecretRef(ref));
+
+    const sites = pickSites(own, holders.get(toHolderPrefix(ref))?.sites);
+
+    const read = await stored.readValue(tx, parseSecretRef(ref));
+
+    return read.kind === 'missing'
+      ? read
+      : { ...read, origins: sites?.placement.kind === 'client' ? sites.origins : [] };
+  });
+
+  const troubles = createTroubleNotes({ kit, stored, hooks, getRunning });
+
   // Where a secret may go now, and its value when it is read. A removed one has no value to read.
   const readUse = async (target: SealedFor): Promise<SecretUse> => {
     const context = getRunning().context;
 
-    const read = await context.read(async (tx) => ({
-      own: await readSites(tx.wired, target.ref),
-      signedInBy: await findSignInAction(tx.wired, target.ref),
-    }));
+    const read = await context.read(async (tx) => {
+      const own = await readSites(tx.wired, target.ref);
+
+      return {
+        own,
+        signedInBy: await findSignInAction(tx.wired, target.ref),
+      };
+    });
+
+    const signIn = read.own.kind === 'own' ? read.own.signIn : undefined;
+    const clientRef = signIn?.clientRef;
 
     return toSecretUse(target, {
       ...read,
+      client:
+        clientRef === undefined
+          ? null
+          : { read: () => context.read((tx) => readClient(tx.wired, clientRef)) },
       source: stored.source(target.ref, (work) => context.read(work)),
       slot: stored.slot(target.ref, {
         read: (work) => context.read(work),
-        write: (work) => context.write(work),
+        write: (work) =>
+          context.write(async (tx) => {
+            const written = await work(tx);
+
+            await troubles.noteRenewed(tx.wired, target.ref);
+
+            return written;
+          }),
       }),
+      noteFailing: (reason) =>
+        context.write((tx) => troubles.noteFailing(tx.wired, target.ref, reason)),
+      readIsShared: async () => {
+        if (signIn?.account === undefined) {
+          return false;
+        }
+
+        const grants = await context.read((tx) => readGrants(tx.wired));
+
+        return findSharedGrant(grants, signIn, target.ref) !== null;
+      },
       openNetwork: context.openNetwork,
     });
   };
@@ -245,7 +277,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     return found;
   };
 
-  const buildHandle = (prefix: string, own: SecretOptions): SecretHandle => {
+  const buildHandle = (prefix: string, own: SecretOptions): AttachedHandle => {
     const parseOwnRef = (ref: string): SecretRef => {
       if (!ref.startsWith(prefix)) {
         throw new SecretRefusedError(`there is no such ${own.type}`);
@@ -287,7 +319,11 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     };
 
     return {
-      put: async (tx, given) => {
+      begin: (tx, asked) => signIns.begin(prefix, tx, asked),
+      put: async (tx, asked) => {
+        const given =
+          asked.signIn === undefined ? asked : { ...asked, signIn: parseSignIn(asked.signIn) };
+
         const hasSites = given.sites !== undefined || given.signIn !== undefined;
 
         if (given.ref === undefined) {
@@ -371,147 +407,54 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     };
   };
 
-  const tellProvider = async (
-    ref: SecretRef,
-    own: SecretOptions,
-    signal: AbortSignal,
-  ): Promise<RemovalOutcome> => {
-    const running = getRunning();
+  const parts = { kit, stored, holders, getRunning, readUse };
+  const removals = createRemovals({ ...parts, readRemoving });
 
-    // Its sites and sign-in can't be read, so a provider may still hold it, and nobody can be told.
-    const use = await readUse({ ref, options: own }).catch(() => null);
+  const signIns = createSignIns({
+    kit,
+    scrub,
+    browsers: options.browsers ?? null,
+    getContext: () => getRunning().context,
+    findHooks: (holder) => hooks.get(holder),
+    findClientRef: (holder, secret) => {
+      const ref = sealed.get(secret)?.ref;
+      const feature = holder.slice(0, holder.indexOf('/') + 1);
 
-    if (use === null) {
-      return 'unknown';
-    }
+      return ref?.startsWith(feature) === true ? ref : null;
+    },
+    readClient,
+    readGrants,
+    checkReplace: async (tx, holder, ref, next) => {
+      const kept = ref.startsWith(holder) ? await readSites(tx.wired, parseSecretRef(ref)) : null;
+      const version = kept === null ? null : await readVersion(tx.wired, parseSecretRef(ref));
 
-    if (use.grant?.revokeURL === undefined) {
-      return 'not-attempted';
-    }
-
-    const last = stored.lastSource(ref, (work) => running.context.read(work));
-
-    const told = await running.door.revoke(use, last, signal);
-
-    return told === 'ended' ? 'confirmed' : told;
-  };
-
-  // Tells the provider of each removed secret, then erases it. A crash between the two tells it
-  // twice, which changes nothing. A secret whose feature is gone has nobody to tell, so it is only
-  // erased. A removal that fails is tried again next round, after the ones behind it.
-  const removeSecrets = kit.worker({
-    name: 'remove-secrets',
-    everyMs: REMOVE_EVERY_MS,
-    backOffMs: REMOVE_BACK_OFF_MS,
-
-    // A remove commits its withdrawal on the secret's subject, and the provider is told soon after.
-    wakesOn: { subjectTypes: ['secrets.secret'] },
-    work: async (context) => {
-      const refs = await context.read((tx) => listRemoving(tx.wired));
-
-      const failed: unknown[] = [];
-
-      for (const ref of refs) {
-        if (context.closing.aborted) {
-          break;
-        }
-
-        const own = holders.get(toHolderPrefix(ref));
-
-        const late = new AbortController();
-
-        const signal = AbortSignal.any([context.signal, late.signal]);
-
-        const outcome =
-          own === undefined
-            ? 'not-attempted'
-            : await Promise.race([
-                tellProvider(ref, own, signal).catch(() => 'unknown' as const),
-                waitForTellTimeout(getRunning().context.clock, signal),
-              ]);
-
-        late.abort();
-
-        // nixie is stopping, so the next start tells the provider again.
-        if (context.signal.aborted) {
-          return;
-        }
-
-        try {
-          await context.write((tx) => writeRemoved(tx.wired, ref, outcome));
-        } catch (error) {
-          failed.push(error);
-        }
+      if (kept === null || version === null) {
+        throw new SecretRefusedError('the sign-in to renew is gone', { why: 'missing' });
       }
 
-      if (failed.length > 0) {
-        throw new AggregateError(failed, `${failed.length} removals could not be written`);
+      if (!isWithinKept(next, kept) && !tx.action.widensAccess) {
+        throw new SecretRefusedError(
+          'an action that changes where a sign-in may go says that it widens access',
+        );
       }
     },
-  });
+    keep: async (wired, holder, token) => {
+      const ref =
+        token.replaces === undefined
+          ? await add(wired, holder, { value: token.value, label: token.label })
+          : parseSecretRef(token.replaces);
 
-  const listSignIns = kit.readPort(async (tx) => ({
-    kept: await stored.listRenewedAt(tx),
-    sites: await readAllOwnSites(tx),
-  }));
-
-  // In memory, as v1 kept it: a restart tries each failed renewal again at once.
-  const retries = new Map<string, RenewalRetry>();
-
-  const readDueSignIns = async (context: WorkerContext<ServiceScope>): Promise<SignInRenewals> => {
-    const found = await context.read((tx) => listSignIns(tx.wired));
-
-    const nowMs = getRunning().context.clock.now();
-
-    return collectSignInRenewals({ ...found, holders, retries, nowMs });
-  };
-
-  // Renews each sign-in that nobody used for 7 days, as v1 did, so a provider that drops an idle
-  // refresh token keeps this one. A busy or broken provider never ends a sign-in: its renewal is
-  // tried again after a back-off. A failure that is no refusal is reported once the round ends.
-  const renewSignIns = kit.worker({
-    name: 'renew-sign-ins',
-    everyMs: RENEW_LOOK_EVERY_MS,
-    backOffMs: RETRY_FIRST_MS,
-    work: async (context) => {
-      const first = await readDueSignIns(context);
-
-      if (first.due.length === 0) {
-        return { nextAtMs: first.nextAtMs };
+      if (token.replaces !== undefined) {
+        await writeValue(wired, ref, token.value);
       }
 
-      const failed: unknown[] = [];
+      await writeSites(wired, ref, { sites: token.sites, signIn: token.signIn });
+      await noteSignInAction(wired, ref, token.actionID);
+      await readKeptIntoScrub(wired, ref);
 
-      for (const signIn of first.due) {
-        if (context.closing.aborted) {
-          break;
-        }
-
-        try {
-          const use = await readUse(signIn);
-
-          await getRunning().door.renew(use);
-
-          retries.delete(signIn.ref);
-        } catch (error) {
-          const nowMs = getRunning().context.clock.now();
-
-          retries.set(signIn.ref, buildRetry(retries.get(signIn.ref), nowMs));
-
-          if (!(error instanceof SecretRefusedError)) {
-            failed.push(error);
-          }
-        }
-      }
-
-      if (failed.length > 0) {
-        throw new AggregateError(failed, `${failed.length} sign-ins could not be renewed`);
-      }
-
-      const after = await readDueSignIns(context);
-
-      return { nextAtMs: after.nextAtMs };
+      return ref;
     },
+    waitForRemovals: removals.waitFor,
   });
 
   const readEveryOwnSites = kit.readPort(readAllOwnSites);
@@ -531,10 +474,19 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     key: SECRETS_SERVICE,
     owner: kit.feature({
       operations: {},
-      workers: [removeSecrets, renewSignIns],
-      projections: [kit.projection(stored.projection), kit.projection(SITES_PROJECTION)],
+      workers: [removals.worker, createRenewals(parts), signIns.worker],
+      projections: [
+        kit.projection(stored.projection),
+        kit.projection(SITES_PROJECTION),
+        kit.projection(PENDING_SIGN_INS_PROJECTION),
+      ],
     }),
-    check: readRepeatedType,
+
+    // It runs what a feature does when you signed in, inside the write that saves the token.
+    access: 'feature-code',
+    check: (uses) =>
+      readRepeatedType(uses) ?? (options.browsers === undefined ? readBrowserSignIn(uses) : null),
+    finishSignIn: signIns.finish,
     scrubText: scrub.scrubText,
     scrubPayload: makePayloadScrubber(options.alsoKnown),
     scrubBytes: scrub.scrubBytes,
@@ -583,6 +535,10 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
         holders.set(prefix, use.options);
 
+        if (use.hooks !== undefined) {
+          hooks.set(prefix, use.hooks);
+        }
+
         return use.attach(buildHandle(prefix, use.options));
       });
 
@@ -590,7 +546,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       const known = readKnown();
 
       return {
-        works: ['secrets.renew', 'secrets.revoke'],
+        works: ['secrets.renew', 'secrets.revoke', 'secrets.sign-in'],
         ready: known,
         stop: () => {
           for (const release of releases) {
@@ -598,6 +554,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
           }
 
           holders.clear();
+          hooks.clear();
 
           state.running = null;
 
@@ -606,9 +563,4 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       };
     },
   };
-}
-
-// The start of a ref that names its feature and type, as each holder is kept by.
-function toHolderPrefix(ref: string): string {
-  return ref.slice(0, ref.lastIndexOf('/') + 1);
 }

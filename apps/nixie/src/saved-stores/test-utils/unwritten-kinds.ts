@@ -3,6 +3,8 @@ import type { UnwrittenKinds } from './types.ts';
 const NO_SEND =
   'neither the standard nor the small distribution has an operation that sends, so no store holds one until a feature that sends ships, and the part of that feature writes it';
 
+const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in through your browser';
+
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.cursor':
@@ -30,6 +32,10 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
   'notebook.note-restored': 'no operation, worker or import of the notebook restores a note',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
+  'secrets.sign-in-asked': NO_BROWSER_SIGN_IN,
+  'secrets.sign-in-ended': NO_BROWSER_SIGN_IN,
+  'secrets.sign-in-sent': NO_BROWSER_SIGN_IN,
+  'secrets.trouble-changed': NO_BROWSER_SIGN_IN,
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
   'tasks.tool-gone':
     'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',

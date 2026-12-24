@@ -1,3 +1,4 @@
+import { SIGN_IN_RETURN_PATH } from '@heynixie/http-surface';
 import type { AcceptSocket } from '@heynixie/http-surface';
 import { guardBody } from '@heynixie/logger';
 import { PAGE_HEADERS } from '../constants.ts';
@@ -62,6 +63,11 @@ export async function answerWebRequest(
       status: 503,
       headers: { ...PAGE_HEADERS, 'retry-after': '1' },
     });
+  }
+
+  // Only a transport that serves features has a sign-in to come back to.
+  if (pathname === SIGN_IN_RETURN_PATH && web.parts.web !== null) {
+    return web.parts.web.answerRequest(request);
   }
 
   if (web.webDir === null) {

@@ -459,6 +459,7 @@ async function writeApproved(
     asker: view,
     askedAtMs: view.askedAtMs,
     startedSeq: view.startedSeq,
+    approvedBy: request.answerer.cause,
     value: approved.value,
     impact: judged.impact,
     cardContacts: judged.cardContacts,

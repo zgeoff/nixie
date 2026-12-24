@@ -2,11 +2,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
-import { createHTTPTransport, createLiveFeeds } from '@heynixie/http-surface';
+import { buildSignInReturnURL, createHTTPTransport, createLiveFeeds } from '@heynixie/http-surface';
 import type { Caller, FrameAnswer, OpenCapability } from '@heynixie/http-surface';
 import type { UntypedCapability } from '@heynixie/kernel';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import { readSocketPath, serveStarting } from '@heynixie/local-server';
+import { secrets, withSecrets } from '@heynixie/secrets';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -15,9 +16,12 @@ import { ROLES } from '../constants.ts';
 import { decide } from '../decide.ts';
 import { installSmall } from '../install-small.ts';
 import { startOnStore } from '../start-small.ts';
+import { createAccountsStandIn } from './create-accounts-stand-in.ts';
 import { createGardenFeature } from './create-garden-feature.ts';
 
 type SessionKindName = 'app' | 'screen';
+
+const GARDEN_ROWS = ['garden.watch', 'garden.open-page', 'garden.connect'] as const;
 
 // The small distribution with the garden feature and a second kind of session, a screen that stays
 // signed in while it is connected, served on a free port. page is what the garden shows in a frame,
@@ -39,11 +43,18 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
     mkdirSync(webDir);
     writeFileSync(join(webDir, 'index.html'), '<!doctype html><title>garden</title>');
 
+    const lines: string[] = [];
+    const accounts = createAccountsStandIn();
+
     const parts = {
       files: { dataPath: join(folder, 'small.db'), rootKeyPath },
       clock: manualClock(Date.UTC(2031, 2, 3, 9)),
       ids: createTestIDs(),
-      log: throwHookFailure,
+      log: (...line: Parameters<typeof throwHookFailure>) => {
+        lines.push(JSON.stringify(line));
+
+        throwHookFailure(...line);
+      },
     };
 
     const installed = await installSmall(parts);
@@ -65,6 +76,15 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
           transport: 'http',
         });
 
+        const vault = secrets.create({
+          alsoKnown: new Set(),
+          browsers: {
+            isSessionOpen: signedIn.isSessionOpen,
+            sessionType: SESSION_SUBJECT_TYPE,
+            returnURL: buildSignInReturnURL('https://small.garden.test'),
+          },
+        });
+
         const garden = createGardenFeature(signedIn);
 
         const runsFreely = new Set(Object.values(actors).map((actor) => actor.id));
@@ -73,14 +93,18 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
           capabilities: small.capabilities,
           health: small.health,
           signedIn,
+          vault,
           garden,
           plan: {
             ...small.plan,
             features: [...small.plan.features, garden.feature] as const,
-            services: [signedIn] as const,
+            services: [signedIn, vault] as const,
+            scrubText: vault.scrubText,
+            scrubPayload: vault.scrubPayload,
+            network: withSecrets(accounts.network, vault.unsealing),
             capabilities: {
               ...small.capabilities,
-              rows: [...small.capabilities.rows, 'garden.watch', 'garden.open-page'],
+              rows: [...small.capabilities.rows, ...GARDEN_ROWS],
               callers: [...small.capabilities.callers, 'screen'],
             },
             policy: signedIn.guard((_wired, input) => Promise.resolve(decide(input, runsFreely))),
@@ -110,10 +134,10 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
       } as const;
 
       return sessionKind === 'screen'
-        ? host.capability(actors.screen, ['garden.watch', 'garden.open-page'], options)
+        ? host.capability(actors.screen, GARDEN_ROWS, options)
         : host.capability(
             actors.owner,
-            [...built.capabilities.for('you'), 'garden.watch', 'garden.open-page'],
+            [...built.capabilities.for('you'), ...GARDEN_ROWS],
             options,
           );
     };
@@ -158,6 +182,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
         clock: parts.clock,
         sessionRecheckMs: 30_000,
         files: null,
+        finishSignIn: built.vault.finishSignIn,
         connections: [built.garden.live],
         framePages: [
           {
@@ -195,6 +220,11 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
       origin,
       clock: parts.clock,
       watching: built.garden.watching,
+      signIns: built.garden.signIns,
+
+      // What the garden service was asked, and each line of nixie's log.
+      asked: accounts.requests,
+      lines,
 
       // A code for one sign-in in the web client.
       issueCode,
@@ -230,6 +260,15 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
             const locking = await own.act('devices.set-auto-lock', { afterMinutes: 1 });
 
             invariant(locking.kind === 'done', `the setting ended ${JSON.stringify(locking)}`);
+          },
+
+          // Begins a sign-in to the garden service, and gives the state of its return.
+          connect: async (): Promise<string> => {
+            const begun = await makeOwn(sessionID, sessionKind).act('garden.connect', {});
+
+            invariant(begun.kind === 'done', `the sign-in ended ${JSON.stringify(begun)}`);
+
+            return new URL(begun.value.authorizeURL).searchParams.get('state') ?? '';
           },
           openPage: async (): Promise<string> => {
             const opened = await makeOwn(sessionID, sessionKind).act('garden.open-page', {});

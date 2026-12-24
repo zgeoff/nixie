@@ -32,8 +32,8 @@ export function buildPlacedRequest(
 
       headers.set('authorization', `Basic ${pair}`);
     })
-    .with({ kind: 'typed' }, () => {
-      invariant(false, 'a secret that is typed into a page never goes in a request');
+    .with({ kind: 'typed' }, { kind: 'client' }, () => {
+      invariant(false, 'the binding refused a secret that never goes in a request');
     })
     .exhaustive();
 

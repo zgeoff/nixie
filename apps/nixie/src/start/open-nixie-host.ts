@@ -5,7 +5,12 @@ import type { DevicesService } from '@heynixie/devices';
 import { createStoreStorage } from '@heynixie/files';
 import type { FilesWeb } from '@heynixie/files';
 import type { Health } from '@heynixie/health';
-import type { Caller, HTTPTransportOptions, OpenCapability } from '@heynixie/http-surface';
+import type {
+  Caller,
+  FinishSignIn,
+  HTTPTransportOptions,
+  OpenCapability,
+} from '@heynixie/http-surface';
 import type {
   Capability,
   Host,
@@ -75,6 +80,9 @@ export interface NixieHost {
   // The operations that the caller of a request can use now.
   readonly listOffered: HTTPTransportOptions['listOffered'];
   readonly signedIn: DevicesService;
+
+  // Finishes a sign-in to an outside service, for the session that started it.
+  readonly finishSignIn: FinishSignIn;
 
   // The bytes of the files a client uploads and opens.
   readonly files: FilesWeb;
@@ -315,6 +323,7 @@ async function startNixie(
       openCapability: pickCapability,
       listOffered: (caller) => host.readPorts((wired) => pickCapability(caller).listOffered(wired)),
       signedIn: nixie.built.signedIn,
+      finishSignIn: nixie.built.vault.finishSignIn,
       files: nixie.built.files.web,
       readCurrentPreviews: async () => {
         const agent = nixie.built.assistant.agent;

@@ -22,16 +22,16 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                               | v2      | v1 test to carry across, or the reason for a change                                                                                 |
-| -------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Closes a locked browser's private streams                                  | kept    | `it closes a private stream at the idle deadline`                                                                                   |
-| Lets you mute or end a call after the browser locked by itself             | kept    | None found. The builder writes one                                                                                                  |
-| Opens the computer's view with a one-time ticket and the session's cookie  | changed | The connection opens by running its operation, so the rules and the record cover it, and a ticket adds nothing                      |
-| Serves a page in a frame by a ticket, with no session and no client header | kept    | `it serves a page by its frame ticket with no session and no client header`, `it answers 404 for a frame ticket that nobody issued` |
-| Stops serving a frame when the browser locks                               | kept    | `it stops serving a full session’s frame when the browser locks`                                                                    |
-| Names nixie's own address in a frame's policy                              | kept    | `it names its own origin in the policy of a frame`                                                                                  |
-| Finishes an outside sign-in only for the session that started it, once     | kept    | `it forwards the session of the browser to the API as a bearer token`, changed for the new return page                              |
-| Takes a tap, or an open window, to finish the sign-in of a new connection  | changed | The action that begins the sign-in takes it, so you never come back to a prompt                                                     |
+| What v1 does                                                               | v2      | v1 test to carry across, or the reason for a change                                                                                                                                 |
+| -------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Closes a locked browser's private streams                                  | kept    | `it closes a private stream at the idle deadline`                                                                                                                                   |
+| Lets you mute or end a call after the browser locked by itself             | kept    | None found. The builder writes one                                                                                                                                                  |
+| Opens the computer's view with a one-time ticket and the session's cookie  | changed | The connection opens by running its operation, so the rules and the record cover it, and a ticket adds nothing                                                                      |
+| Serves a page in a frame by a ticket, with no session and no client header | kept    | `it serves a page by its frame ticket with no session and no client header`, `it answers 404 for a frame ticket that nobody issued`                                                 |
+| Stops serving a frame when the browser locks                               | kept    | `it stops serving a full session’s frame when the browser locks`                                                                                                                    |
+| Names nixie's own address in a frame's policy                              | kept    | `it names its own origin in the policy of a frame`                                                                                                                                  |
+| Finishes an outside sign-in only for the session that started it, once     | kept    | `it forwards the session of the browser to the API as a bearer token`, changed for the return page to `#session.finishSignIn finishes a sign-in as the session of the %s that asks` |
+| Takes a tap, or an open window, to finish the sign-in of a new connection  | changed | The action that begins the sign-in takes it, so you never come back to a prompt                                                                                                     |
 
 ## Contracts
 
@@ -186,8 +186,8 @@ adds the session.
 - The return page answers without a session and changes nothing. Only `session.finishSignIn` does,
   as the session that started the sign-in, once that session is open.
 - The server logs and stores no part of the return's address.
-- Each reason that secrets gives reaches the page unchanged. After `not-found`, the page opens the
-  connections page, because a return sent twice has already finished.
+- Each reason that secrets gives reaches the page unchanged. After `not-found`, the page says that
+  the sign-in may have finished already, because a return sent twice finishes the first time.
 
 ### What arrives in the middle
 

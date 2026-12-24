@@ -11,6 +11,8 @@ import { hubKey } from './live/hub-key.ts';
 import { readLiveEvents } from './live/read-live-events.ts';
 import { createOperationProcedures } from './operations/create-operation-procedures.ts';
 import { createTurns } from './operations/create-turns.ts';
+import { answerSignInReturn } from './returns/answer-sign-in-return.ts';
+import { SIGN_IN_RETURN_PATH } from './returns/constants.ts';
 import { createPasskeyProcedures } from './sessions/create-passkey-procedures.ts';
 import { createSessionProcedures } from './sessions/create-session-procedures.ts';
 import { readSignIn } from './sessions/read-sign-in.ts';
@@ -105,6 +107,11 @@ export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport 
       // A frame can't send the client header, and its page's own ticket is its permission.
       if (pathname.startsWith(PAGES_PATH)) {
         return answerFrame(ports, request);
+      }
+
+      // An outside service sends the browser here, with no header of nixie's.
+      if (pathname === SIGN_IN_RETURN_PATH) {
+        return answerSignInReturn(request);
       }
 
       if (pathname.startsWith(CONNECT_PATH)) {

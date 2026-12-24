@@ -3,11 +3,11 @@ import type { JsonObject } from '@heynixie/kernel';
 import { z } from 'zod';
 import { bindingSchema } from '../binding/binding-schema.ts';
 import type { OwnSites } from './own-sites.ts';
-import { signInSchema } from './sign-in-schema.ts';
+import { keptSignInSchema } from './sign-in-schema.ts';
 
 const sitesPayloadSchema = z.object({
   sites: bindingSchema.exactOptional(),
-  signIn: signInSchema.exactOptional(),
+  signIn: keptSignInSchema.exactOptional(),
 });
 
 // Where one secret may go, and how it is renewed, as its event seals them.

@@ -282,6 +282,10 @@ export interface ApplyTx<S extends Scope, Intent> extends WriteTx<S> {
     // The log seq of the action's own start, the same when it applies after an answer, so a
     // feature can order a change made while the action waited, even within one millisecond.
     readonly startedSeq: number;
+
+    // The cause of the answer that approved the action, such as your session, or null for one that
+    // waited on no card.
+    readonly approvedBy: readonly SubjectRef[] | null;
   };
   readonly send: [Intent] extends [NoIntent] ? undefined : (intent: Intent) => Sending;
 }

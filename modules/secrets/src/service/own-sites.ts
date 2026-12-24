@@ -1,7 +1,7 @@
 import type { JsonObject, ReadTx, WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import type { SecretRef, SecretsScope } from '../stored/types.ts';
-import type { SignIn, Sites } from './attach-use.ts';
+import type { KeptSignIn, Sites } from './attach-use.ts';
 import { SITES_KINDS } from './sites-projection.ts';
 import type { ServiceTables } from './sites-projection.ts';
 import { toSitesRead } from './to-sites-read.ts';
@@ -11,7 +11,7 @@ type ServiceScope = SecretsScope<'secrets', 'secret', ServiceTables>;
 // What one secret has of its own, in place of its feature's defaults.
 export interface OwnSites {
   readonly sites?: Sites;
-  readonly signIn?: SignIn;
+  readonly signIn?: KeptSignIn;
 }
 
 // lost: it had some of its own, which nixie can no longer read.
@@ -52,11 +52,14 @@ export async function readAllOwnSites(
   );
 }
 
-// Seals them beside the secret. The ones before are forgotten in the same write.
+// Seals them beside the secret, in place of what was kept. A client secret among those is forgotten.
+// Any other only lose their words, because a forget would take the record of each action that read
+// them, and with it the action that lets a sign-in renew.
 export async function writeOwnSites(
   tx: WriteTx<ServiceScope>,
   ref: SecretRef,
   own: OwnSites,
+  kept: SitesRead,
 ): Promise<void> {
   const before = await tx.db
     .selectFrom('secrets_sites')
@@ -73,7 +76,12 @@ export async function writeOwnSites(
     payload,
   });
 
-  if (before !== undefined) {
-    await tx.forget({ type: 'secrets.secret', id: before.subject_id });
+  if (before === undefined) {
+    return;
   }
+
+  const subject = { type: 'secrets.secret', id: before.subject_id } as const;
+  const isPublic = kept.kind === 'own' && kept.signIn?.clientSecret === undefined;
+
+  await (isPublic ? tx.dropWords(subject) : tx.forget(subject));
 }

@@ -875,6 +875,28 @@ test('it tells a provider of a removal once, and erases a sign-in that it never 
   });
 });
 
+test.each([
+  { status: 400, outcome: 'refused' },
+  { status: 503, outcome: 'unknown' },
+])('it records a removal as $outcome when the revoke endpoint answers $status', async (row) => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
+
+  ctx.provider.answer = () =>
+    Promise.resolve(Response.json({ error: 'invalid_token' }, { status: row.status }));
+
+  await ctx.host.runWorker('secrets.remove-secrets');
+
+  const list = await ctx.host.host.readPorts((wired) => ctx.signIn.list({ wired }));
+
+  expect(list).toMatchObject({ kept: [], removed: [{ ref, outcome: row.outcome }] });
+});
+
 test('it tells a provider of a removal as the removal commits, before the next round is due', async () => {
   const ctx = await setupTest({ workers: 'running' });
 
@@ -1117,6 +1139,59 @@ test('it renews a sign-in 7 days after the provider gave it a new refresh token'
   expect({ nextAtMs, renewed: ctx.provider.renewed }).toStrictEqual({
     nextAtMs: rotatedAtMs + 604_800_000,
     renewed: ['refresh-parsnip-1'],
+  });
+});
+
+test('it renews an idle sign-in and tells a provider of a removal while nixie is paused', async () => {
+  const ctx = await setupTest();
+
+  const kept = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  const removed = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-2', label: 'old mail' }),
+  );
+
+  await ctx.host.capability().actByName('kernel.pause', {});
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, removed));
+
+  ctx.host.clock.advance(604_800_000);
+
+  await ctx.host.runWorker('secrets.remove-secrets');
+  await ctx.host.runWorker('secrets.renew-sign-ins');
+
+  const list = await ctx.host.host.readPorts((wired) => ctx.signIn.list({ wired }));
+
+  expect({
+    kept: list.kept.map((each) => each.ref),
+    removed: list.removed,
+    told: ctx.provider.told,
+    renewed: ctx.provider.renewed,
+  }).toStrictEqual({
+    kept: [kept],
+    removed: [{ ref: removed, outcome: 'confirmed' }],
+    told: ['refresh-parsnip-2'],
+    renewed: ['refresh-parsnip-1'],
+  });
+});
+
+test('it keeps a removal for the resume while nixie runs on a restored copy', async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  await ctx.host.writeRestored({ copyID: 'copy-1', takenAtMs: 0 });
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
+  await ctx.host.runWorker('secrets.remove-secrets');
+
+  const list = await ctx.host.host.readPorts((wired) => ctx.signIn.list({ wired }));
+
+  expect({ removed: list.removed, told: ctx.provider.told }).toStrictEqual({
+    removed: [{ ref, outcome: 'pending' }],
+    told: [],
   });
 });
 

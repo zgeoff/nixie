@@ -145,6 +145,9 @@ function setupTest() {
 
   const openCapability = sessions.openOver(you);
 
+  // What the transport passed on of each return from an outside sign-in.
+  const returns: unknown[] = [];
+
   const transport = createHTTPTransport({
     openCapability: (caller) => {
       const capability = openCapability(caller);
@@ -184,6 +187,11 @@ function setupTest() {
     clock,
     sessionRecheckMs: 60_000,
     files: null,
+    finishSignIn: (asked) => {
+      returns.push(asked);
+
+      return Promise.resolve({ kind: 'finished', to: '/garden' });
+    },
     connections: [],
     framePages: [
       {
@@ -282,6 +290,7 @@ function setupTest() {
     you,
     live,
     transport,
+    returns,
     send,
     buildClient,
     signIn,
@@ -1964,5 +1973,69 @@ test('#live.follow ends a stream whose lock nothing told it of, at its next chec
 
   await waitFor(() => {
     expect(live.state.error).toMatchObject({ code: 'SESSION_LOCKED' });
+  });
+});
+
+test('it sends a return from an outside sign-in on to the page that finishes it, with no session and no client header', async () => {
+  const ctx = setupTest();
+
+  const response = await ctx.send(`${ctx.baseURL}/sign-in/return?state=s1&code=c1`, {});
+
+  expect({
+    status: response.status,
+    location: response.headers.get('location'),
+    returns: ctx.returns,
+    lines: ctx.lines,
+  }).toStrictEqual({
+    status: 303,
+    location: '/sign-in/finish#state=s1&code=c1',
+    returns: [],
+    lines: [],
+  });
+});
+
+test.each(['app', 'screen'])(
+  '#session.finishSignIn finishes a sign-in as the session of the %s that asks',
+  async (sessionKind) => {
+    const ctx = setupTest();
+
+    const device = await ctx.signIn('code-1', sessionKind);
+
+    const finished = await device.client.session.finishSignIn({
+      state: 's1',
+      code: 'c1',
+      error: null,
+      issuer: 'https://accounts.test',
+    });
+
+    expect({ finished, returns: ctx.returns }).toStrictEqual({
+      finished: { kind: 'finished', to: '/garden' },
+      returns: [
+        {
+          sessionID: device.sessionID,
+          state: 's1',
+          code: 'c1',
+          error: null,
+          issuer: 'https://accounts.test',
+        },
+      ],
+    });
+  },
+);
+
+test('#session.finishSignIn answers SESSION_LOCKED to a locked browser, and passes nothing on', async () => {
+  const ctx = setupTest();
+
+  const device = await ctx.signIn('code-1');
+
+  ctx.sessions.lock(device.sessionID);
+
+  const failure = await device.client.session
+    .finishSignIn({ state: 's1', code: 'c1', error: null, issuer: null })
+    .catch((error: unknown) => error);
+
+  expect({ failure, returns: ctx.returns }).toStrictEqual({
+    failure: expect.objectContaining({ code: 'SESSION_LOCKED' }),
+    returns: [],
   });
 });

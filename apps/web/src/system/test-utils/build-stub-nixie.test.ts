@@ -201,3 +201,20 @@ test('it counts each sign-out, and each look at what the page may run', async ()
     signOuts: { count: 1 },
   });
 });
+
+test('it answers a page that finishes an outside sign-in with what the test gives', async () => {
+  const stub = buildStubNixie({});
+  const returned = { state: 's1', code: 'c1', error: null, issuer: null };
+
+  const before = await stub.nixie.client.session.finishSignIn(returned);
+
+  stub.updateFinishedSignIn({ kind: 'finished', to: '/garden' });
+
+  const after = await stub.nixie.client.session.finishSignIn(returned);
+
+  expect({ before, after, returns: stub.returns }).toStrictEqual({
+    before: { kind: 'refused', reason: 'not-found' },
+    after: { kind: 'finished', to: '/garden' },
+    returns: [returned, returned],
+  });
+});

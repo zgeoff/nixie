@@ -17,3 +17,19 @@ export type {
 export type { MountedSecret } from './service/build-mounted-use.ts';
 export type { SecretsService } from './service/types.ts';
 export { secrets } from './service/secrets.ts';
+export type { SignInHandle } from './service/build-sign-in-use.ts';
+
+export type {
+  BeginSignIn,
+  BegunSignIn,
+  ChangedSignIn,
+  FailedSignIn,
+  FinishSignIn,
+  FinishedSignIn,
+  SignInBrowsers,
+  SignInFailure,
+  SignInOptions,
+  SignInRefusal,
+  SignInReturn,
+  SignedIn,
+} from './sign-in/types.ts';

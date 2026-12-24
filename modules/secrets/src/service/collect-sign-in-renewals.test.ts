@@ -48,6 +48,18 @@ test.each([
     expected: { due: [], nextAtMs: 604_830_000 },
   },
   {
+    title: 'a sign-in that keeps failing, once its pause is over',
+    kept: { renewedAtMs: 604_000_000, isEnded: false },
+    sites: { kind: 'default' },
+    holder: {
+      type: 'mail',
+      signIn: { tokenURL: 'https://a.test/token', origins: ['https://a.test'], clientID: 'c1' },
+    },
+    retries: [{ failures: 3, retryAtMs: 604_800_000 }],
+    isFailing: true,
+    expected: { due: ['post/mail/r1'], nextAtMs: 604_800_000 },
+  },
+  {
     title: 'a sign-in the provider ended',
     kept: { renewedAtMs: 0, isEnded: true },
     sites: { kind: 'default' },
@@ -80,11 +92,14 @@ test.each([
 ] as const)('it renews $title as its time says', (row) => {
   const ref = parseSecretRef('post/mail/r1');
 
+  const failing = new Set([ref].filter(() => 'isFailing' in row));
+
   const renewals = collectSignInRenewals({
     kept: [{ ref, ...row.kept }],
     sites: new Map([[ref, row.sites]]),
     holders: new Map([['post/mail/', row.holder]]),
     retries: new Map(row.retries.map((retry) => [ref, retry])),
+    failing,
     nowMs: 604_800_000,
   });
 
@@ -110,6 +125,7 @@ test('it leaves alone a sign-in whose feature is gone', () => {
     ]),
     holders: new Map([['post/mail/', { type: 'mail' }]]),
     retries: new Map(),
+    failing: new Set(),
     nowMs: 604_800_000,
   });
 

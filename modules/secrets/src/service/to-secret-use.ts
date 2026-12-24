@@ -2,9 +2,10 @@ import type { ActionID, AskedNetwork, ServiceContext } from '@heynixie/kernel';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { SecretRef } from '../stored/types.ts';
 import type { SecretSource } from '../types.ts';
-import type { GrantAsked, SecretSlot, SecretUse } from '../use/types.ts';
+import type { ClientSource, GrantAsked, OAuthGrant, SecretUse } from '../use/types.ts';
 import type { SecretOptions } from './attach-use.ts';
 import type { SitesRead } from './own-sites.ts';
+import { pickReach } from './pick-reach.ts';
 import { toDefaultSignIn } from './to-default-sign-in.ts';
 
 // What a sealed secret stands for. The options are its feature's, for what the secret has none of
@@ -14,13 +15,15 @@ export interface SealedFor {
   readonly options: SecretOptions;
 }
 
-interface KeptParts {
+interface KeptParts extends Pick<OAuthGrant, 'noteFailing' | 'readIsShared' | 'slot'> {
   readonly own: SitesRead;
 
   // the action that signed in, or null when none did
   readonly signedInBy: ActionID | null;
+
+  // what the sign-in names as its client's secret, or null when it names none
+  readonly client: ClientSource | null;
   readonly source: SecretSource;
-  readonly slot: SecretSlot;
   readonly openNetwork: ServiceContext['openNetwork'];
 }
 
@@ -29,7 +32,9 @@ export function toSecretUse(target: SealedFor, kept: KeptParts): SecretUse {
   const own = kept.own;
   const binding = (own.kind === 'own' ? own.sites : undefined) ?? target.options.sites;
   const ownSignIn = own.kind === 'own' ? own.signIn : undefined;
-  const signIn = ownSignIn === undefined ? target.options.signIn : toDefaultSignIn(ownSignIn);
+
+  const signIn =
+    ownSignIn === undefined ? target.options.signIn : toDefaultSignIn(ownSignIn, kept.client);
 
   if (own.kind === 'lost' || binding === undefined) {
     throw new SecretRefusedError("nixie can't tell where this secret may go, so it goes nowhere");
@@ -48,10 +53,21 @@ export function toSecretUse(target: SealedFor, kept: KeptParts): SecretUse {
     kept.openNetwork({
       feature: target.ref.slice(0, target.ref.indexOf('/')),
       work: asked.work,
-      reaches: [{ origin: asked.origin, ...coverage }],
+      reaches: [
+        pickReach({ origin: asked.origin, sites: binding, within: ownSignIn?.within, ...coverage }),
+      ],
       runsWhileHeld: asked.runsWhileHeld,
       signal: asked.signal,
     });
 
-  return { ...use, grant: { ...signIn, slot: kept.slot, openNetwork: askNetwork } };
+  return {
+    ...use,
+    grant: {
+      ...signIn,
+      slot: kept.slot,
+      readIsShared: kept.readIsShared,
+      noteFailing: kept.noteFailing,
+      openNetwork: askNetwork,
+    },
+  };
 }

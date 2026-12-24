@@ -1,5 +1,11 @@
 import { buildSecretUse } from './build-secret-use.ts';
+import { buildSignInUse } from './build-sign-in-use.ts';
 import { createSecrets } from './create-secrets.ts';
 
-// create turns the service on in the distribution, and use gives a feature its secrets of one type.
-export const secrets = { create: createSecrets, use: buildSecretUse };
+// create turns the service on in the distribution, use gives a feature its secrets of one type, and
+// signIns.use gives it those that you sign in to in your browser.
+export const secrets = {
+  create: createSecrets,
+  use: buildSecretUse,
+  signIns: { use: buildSignInUse },
+};

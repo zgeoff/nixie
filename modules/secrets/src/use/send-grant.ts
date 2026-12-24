@@ -3,9 +3,9 @@ import type { Clock, FeatureNetwork } from '@heynixie/kernel';
 import { toCleanError } from '../fetch/to-clean-error.ts';
 import type { SecretScrub } from '../types.ts';
 import { GrantFailureError } from './grant-failure-error.ts';
-import type { GrantWork, OAuthGrant } from './types.ts';
+import type { GrantSite, GrantWork } from './types.ts';
 
-interface GrantPlan {
+export interface GrantPlan {
   readonly clock: Clock;
   readonly scrub: SecretScrub;
 }
@@ -34,7 +34,7 @@ export interface GrantReply {
 // HTTPS, and only to a site the user signed in with, whatever address a server names later.
 export async function sendGrant(
   plan: GrantPlan,
-  grant: OAuthGrant,
+  grant: GrantSite,
   request: GrantRequest,
 ): Promise<GrantReply> {
   const target = URL.parse(request.url);
@@ -70,15 +70,16 @@ export async function sendGrant(
 
 interface GrantPost extends GrantPlan {
   readonly network: FeatureNetwork;
-  readonly grant: OAuthGrant;
+  readonly grant: GrantSite;
 }
 
 async function postGrant(plan: GrantPost, target: URL, request: GrantRequest): Promise<GrantReply> {
   const grant = plan.grant;
 
-  const client = await readClient(plan, grant, request.signal);
+  const client = await readClient(plan, grant, target, request.signal);
 
-  const body = { ...request.token, ...client };
+  const resource = grant.resource === undefined ? {} : { resource: grant.resource };
+  const body = { ...request.token, ...resource, ...client };
   const isJSON = grant.format === 'json';
   const forms = Object.values(body).flatMap((value) => plan.scrub.buildForms(value));
 
@@ -130,7 +131,8 @@ async function postGrant(plan: GrantPost, target: URL, request: GrantRequest): P
 
 async function readClient(
   plan: Pick<GrantPlan, 'scrub'>,
-  grant: OAuthGrant,
+  grant: GrantSite,
+  target: URL,
   signal: AbortSignal,
 ): Promise<Readonly<Record<string, string>>> {
   if (grant.clientSecret === undefined) {
@@ -139,7 +141,15 @@ async function readClient(
 
   const client = await grant.clientSecret.read(signal);
 
-  if (client.kind === 'missing') {
+  const mayRead = client.kind === 'present' && client.origins?.includes(target.origin) !== false;
+
+  // Another of the provider's sites gets the client's ID alone.
+  if (!mayRead && target.origin !== URL.parse(grant.tokenURL)?.origin) {
+    return { client_id: grant.clientID };
+  }
+
+  // Without the secret, the token site could take a live sign-in for one that ended.
+  if (client.kind === 'missing' || !mayRead) {
     throw new GrantFailureError('nixie holds no client secret for this account', {
       why: 'missing',
       trouble: 'refused',

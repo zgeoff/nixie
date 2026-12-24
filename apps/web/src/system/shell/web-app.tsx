@@ -12,6 +12,9 @@ import { browserPasskeyPrompts } from '../passkeys/browser-passkey-prompts.ts';
 import { EnrolForm } from '../session/enrol-form.tsx';
 import { SessionWait } from '../session/session-wait.tsx';
 import { useSession } from '../session/use-session.ts';
+import { makeSignInFinish } from '../sign-in/make-sign-in-finish.ts';
+import { SignInFinishContext } from '../sign-in/sign-in-finish-context.ts';
+import type { SignInReturn } from '../sign-in/types.ts';
 import type { NixieClient } from '../types.ts';
 import { browserTabStorage } from '../unsent/browser-tab-storage.ts';
 import { startPlatformTimer } from '../utils/start-platform-timer.ts';
@@ -24,6 +27,9 @@ export interface WebAppProps {
 
   // the time in epoch milliseconds
   readonly now: () => number;
+
+  // what an outside service sent this browser back with, or null for a page opened any other way
+  readonly signInReturn: SignInReturn | null;
 }
 
 // The page keeps its scroll and its fields under the cover, and nothing in it shows or takes a key.
@@ -50,6 +56,9 @@ export function WebApp(props: WebAppProps): ReactNode {
     // a locked browser adds no passkey
     passkeys: { prompts: browserPasskeyPrompts, request: () => Promise.resolve('left') },
   }));
+
+  // above the pages, which a lock takes down
+  const [finishSignIn] = useState(() => makeSignInFinish(client, props.signInReturn));
 
   const endSession = (notice: string | null): void => {
     session.markSignedOut(notice);
@@ -109,7 +118,7 @@ export function WebApp(props: WebAppProps): ReactNode {
   return (
     <>
       <div className={isCovered ? underCover : undefined} inert={isCovered}>
-        {page}
+        <SignInFinishContext value={finishSignIn}>{page}</SignInFinishContext>
       </div>
       {cover}
     </>
