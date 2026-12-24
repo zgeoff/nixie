@@ -45,7 +45,7 @@ export function makeMarkKnownOffer(kit: PlacesKit, options: PlacesOptions) {
 }
 
 // The place that every destination names, or null.
-export function pickOnePlace(
+function pickOnePlace(
   destinations: readonly HeldPlace[],
   hostKinds: readonly string[] | undefined,
 ): Place | null {

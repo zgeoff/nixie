@@ -57,7 +57,7 @@ const proposeRefusal = z.object({
 
 type ProposeRefusal = z.output<typeof proposeRefusal>;
 
-export interface ProposedPlace {
+interface ProposedPlace {
   readonly wanted: WantedPlace;
   readonly level: 'known' | 'blocked';
   readonly name: string | null;

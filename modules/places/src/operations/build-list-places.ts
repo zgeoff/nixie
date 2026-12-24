@@ -211,7 +211,7 @@ function isOwnKept(entry: OwnEntry, input: ListInput, place: Place | null): bool
   );
 }
 
-export type ListedPlace = z.output<typeof listedPlace>;
+type ListedPlace = z.output<typeof listedPlace>;
 
 function toOwnListed(entry: OwnEntry): ListedPlace {
   return {

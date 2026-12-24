@@ -7,7 +7,7 @@ export interface Site {
   readonly hasSubdomains: boolean;
 }
 
-export interface MailDomain {
+interface MailDomain {
   readonly kind: 'mail-domain';
   readonly host: string;
   readonly hasSubdomains: boolean;
