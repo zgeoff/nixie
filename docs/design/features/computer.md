@@ -277,8 +277,8 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
 | `browser-fill`       | `viewID`, `control`, `value`, `submit?: true`            | One field. An empty value clears it, and `submit` presses Enter in it. Refuses a value that holds a secret, and names `vault.sign-in` when the control takes a password |
 
 - The words mark each control in its place, such as `[E4 textbox "Search" = "lamp"]`, and
-  `as: 'text'` leaves the marks out. A list beside the words would repeat each name, fenced as
-  outside text once more.
+  `as: 'text'` leaves the marks out. A list beside the words would give each name a second time,
+  with the marks around outside text once more.
 - nixie names a tab once and for all: a new guest counts on from the last tab that nixie knows.
 - Each of them answers with the page that follows. The view keeps the whole text, and a long one
   comes in parts: the result has `part` and `parts`, and `browser-read` gives the next.
