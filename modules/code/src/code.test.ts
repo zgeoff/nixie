@@ -1122,6 +1122,23 @@ test('it says a quote may stay when it forgets a run with a damaged record', asy
   });
 });
 
+test('it lists a forgotten run with a damaged record nowhere, before and after a rebuild', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeRun('out/sorrel.txt', 'sorrel');
+
+  await ctx.damageRun(written.run);
+  await ctx.user.actByName('code.forget', { run: written.run });
+
+  const live = await ctx.user.actByName('code.forget', { run: written.run });
+  const rebuilt = await ctx.rebuildForUser();
+  const again = await rebuilt.actByName('code.forget', { run: written.run });
+
+  expect([live, again]).toMatchObject([
+    { kind: 'refused', refusal: { kind: 'not-found' } },
+    { kind: 'refused', refusal: { kind: 'not-found' } },
+  ]);
+});
+
 test("it counts a run's files after a rebuild of its tables from the log", async () => {
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/chard.txt', 'chard');

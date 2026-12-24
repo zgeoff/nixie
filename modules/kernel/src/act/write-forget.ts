@@ -251,12 +251,15 @@ async function eraseReached(
   return { eventIDs, itemEvents: item.erasedEventIDs.length, results, mayLeaveQuotes };
 }
 
-const RECORD_KINDS = /^kernel\.(?:action-|question-|answer-held$|notice-|send-answered$)/u;
+const RECORD_KINDS = /^kernel\.(?:action-|question-|answer-held$|send-answered$)/u;
 
 const RESULT_KINDS: ReadonlySet<string> = new Set([
   ACTION_SETTLED,
   'kernel.send-outcome',
   'kernel.question-raised',
+
+  // Why a send of the action keeps failing, which can quote the service or the input.
+  'kernel.worker-failing',
 ]);
 
 // Of an action that wrote the subject, its whole record and its questions, because the input and the

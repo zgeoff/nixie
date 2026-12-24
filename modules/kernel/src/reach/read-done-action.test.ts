@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildTestFerry } from '../test-utils/build-test-ferry.ts';
 import type { Harbour } from '../test-utils/build-test-ferry.ts';
@@ -37,7 +38,9 @@ async function setupTest() {
 
   return {
     you,
+    harbour,
     writeRestored: testHost.writeRestored,
+    readActionPayloads: testHost.readActionPayloads,
     act: async (name: 'ferry.watch' | 'ferry.cross', route: string) => {
       const acted = await you.act(name, { route });
 
@@ -89,6 +92,30 @@ test('it gives nothing for an action that was forgotten', async () => {
   await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: watched } });
 
   const contacts = await ctx.readDoneContacts('ferry', watched);
+
+  expect(contacts).toBeNull();
+});
+
+test('it gives nothing for an action that was forgotten while its send was out, once the send ends as done', async () => {
+  const ctx = await setupTest();
+
+  const crossing = Promise.withResolvers<string>();
+
+  ctx.harbour.cross = () => crossing.promise;
+
+  const crossed = await ctx.act('ferry.cross', 'anywhere');
+
+  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: crossed } });
+
+  crossing.resolve('across');
+
+  await waitFor(async () => {
+    const payloads = await ctx.readActionPayloads(crossed);
+
+    expect(payloads.settled?.kind).toBe('present');
+  });
+
+  const contacts = await ctx.readDoneContacts('ferry', crossed);
 
   expect(contacts).toBeNull();
 });

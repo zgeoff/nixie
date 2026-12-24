@@ -17,13 +17,13 @@ opens an older store.
 ## Shape
 
 One case shows how each copy ends. nixie fetched a page, an action read it, and the action's result
-holds its words. The model's transcript quotes that result, and you kept the result in a moment.
+holds its words. You kept that result in a moment, and quoted it in a message to a task.
 
 ```mermaid
 flowchart LR
   drop["tx.dropWords(page)"] -->|erases| page[the page's words]
   expiry[yearly expiry] -->|erases| result[the action's result]
-  expiry -->|follows quotes| quote[the transcript's quote of the result]
+  expiry -->|follows quotes| quote[a quote of the result]
   forget["tx.forget(page)"] -->|erases| page
   forget -->|follows recorded reads| result
   forget -->|follows quotes| quote
@@ -42,7 +42,7 @@ Each v1 test named here is ported with the behaviour, reworded for v2's names.
 | Finishes a forget that a crash cut short                                 | kept           | `it leaves nothing open after a finished erasure`                                                                                                     |
 | Runs one forget once when two arrive together                            | kept           | `it runs one forget once when two retries of it run at the same time`                                                                                 |
 | Leaves a forget open when a step of it fails                             | changed        | A fault in a feature no longer stops a forget                                                                                                         |
-| Removes the keys of model transcripts on a forget                        | changed        | A forget is narrow, and leaves text the model wrote. The agent starts a transcript again when what it read is forgotten                               |
+| Removes the keys of model transcripts on a forget                        | changed        | Forget is narrow, and leaves text the model wrote. The agent starts a transcript again when what it read is forgotten                                 |
 | Never clears a transcript because a result expired                       | changed        | The agent opens a new transcript once a year-old result it holds expires, so the expired words go everywhere. The old words are lost to it either way |
 | Refuses to forget a queued action that has not run                       | changed        | v2 withdraws its question and drops its send, so you don't have to cancel first                                                                       |
 | Checks what a forget removes both before it asks and when it runs        | kept           | `it refuses at run time what became unremovable after the ask, with the same sentence`                                                                |
@@ -154,7 +154,6 @@ item, its own copies and the results that opened it hold.
 - A damaged record that the walk reaches is erased like any other.
 - A send of each action that the forget reaches ends as [sends](sends.md) says, and its question is
   withdrawn. An attempt under way runs to its end. What the send was to say stays.
-- Work under way that opened the item is cut off, and an approval can't bring the words back.
 - It all goes in one transaction. File bytes and the scrub go after the commit, and a sweep finishes
   what a crash left.
 - An answer that approved an action holds a copy of its result, so the answer's own result goes with
@@ -241,8 +240,7 @@ A drop behaves as a forget does here, except that it cuts off no work.
 
 ### What a forget leaves on purpose
 
-- The envelope, which is the kind, time, actor, references, short ID and `clear`. No personal words
-  go there.
+- The envelope: the kind, time, actor, references, short ID and `clear`. No personal words go there.
 - The fact that an action ran or a send left, with its tool name and outcome in `clear`.
 - A short ID that nothing else ever takes, and that resolves to "not found".
 - Words the model wrote itself, such as a summary, a script or the input of an action that only
@@ -276,8 +274,8 @@ A drop behaves as a forget does here, except that it cuts off no work.
 | A send that a forget reaches                       | [sends](sends.md)                        | says what happens to one that is out, or may have gone                                                             |
 
 **A file that a code run made.** The file's event copies the code run. A forget of the code run
-takes the file too, and a forget of the file alone leaves the code run. For such a file,
-`describeForget` answers with the action that forgets the code run.
+takes the file too, and a forget of the file alone leaves the code run. So `describeForget` answers
+with the action that forgets the code run.
 
 **A file that a code run read.** The code run's event quotes each file that it read, so a forget of
 such a file, or of the code run that made it, takes what this code run printed. The files that the
@@ -287,8 +285,7 @@ files, or the code run, by themselves.
 ## Decisions
 
 - **A forget is narrow.** It takes an item, its copies and the results that opened it, by recorded
-  links, and it is best effort. It never chases words the model wrote.
-  [0072](../../decisions/0072-forget-is-narrow.md)
+  links. It never chases words the model wrote. [0072](../../decisions/0072-forget-is-narrow.md)
 - **The kernel mints short IDs, one per subject for all of nixie.**
   [0074](../../decisions/0074-short-ids-are-global.md)
 

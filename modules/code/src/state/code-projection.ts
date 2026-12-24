@@ -5,7 +5,8 @@ import type { CodeTables } from '../types.ts';
 import { parseRunClear } from './parse-run-clear.ts';
 
 // Reads only each event's clear fields, which a forget keeps, so a rebuild gives the same rows. The
-// rows stay after a forget, because the files of a run can outlive its output.
+// rows stay after a forget, because the files of a run can outlive its output, unless the event lost
+// its clear fields.
 export const codeProjection: Projection<CodeTables> = {
   name: 'runs',
   version: 6,

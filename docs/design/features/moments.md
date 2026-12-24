@@ -99,8 +99,8 @@ await tx.append({
 });
 ```
 
-- A copy names the message or the action under `copies` and never under `quotes`, so expiry leaves
-  it and a forget of that message or action erases it. Only that record becomes a gap.
+- A copy names its source under `copies` and never under `quotes`, so expiry leaves it and a forget
+  of the source erases it. Only that record becomes a gap.
 - A forget of the moment never follows its copies back to the messages.
 - Moving an edge copies each record the span gains, and forgets each copy it loses.
 - A call whose words are private, forgotten or expired when the moment is kept is a gap.
