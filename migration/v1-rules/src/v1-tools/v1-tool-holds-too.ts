@@ -13,6 +13,10 @@ export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
     { operations: ['notebook.list'], reason: "v1's notebook.find listed notes without a query" },
   ],
   [
+    'places.block',
+    { operations: ['places.remove'], reason: "v1's place.narrow took a place off the list too" },
+  ],
+  [
     'skills.retire',
     { operations: ['skills.restore'], reason: "v1's skill.retire restored a retired skill too" },
   ],

@@ -1104,3 +1104,72 @@ test('it allows creating a task for a v1 rule that allowed both starting and sch
     { input: { body: { ruling: 'allow', effects: ['tasks.create'] } } },
   ]);
 });
+
+test('it leaves out the two rules that list your blocked places, whatever their state, and counts each once', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'place-blocked', outcome: 'deny', destinations: ['shop.example'] },
+    { id: 'no-notes', outcome: 'deny', tools: ['notebook.write'] },
+  ]);
+
+  const conversion = convertV1Rules(
+    {
+      ...source,
+      rules: [
+        ...source.rules,
+        { rule_id: 'place-blocked-personal', rule_hash: null, origin: 'nixie' },
+      ],
+    },
+    buildMockConversionContext(),
+  );
+
+  expect({
+    changes: conversion.changes.map((change) => change.v1RuleID),
+    left: [...conversion.unrepresentable, ...conversion.matchesNothing],
+    refusals: conversion.refusals,
+    rules: conversion.excluded.filter((entry) => entry.table === 'rules'),
+  }).toStrictEqual({
+    changes: ['no-notes'],
+    left: [],
+    refusals: [],
+    rules: [
+      { table: 'rules', rows: 1, reason: 'a removed rule; its records stay in imported history' },
+      {
+        table: 'rules',
+        rows: 1,
+        reason: 'a list of blocked places; the places importer brings in each place it names',
+      },
+    ],
+  });
+});
+
+test.each([
+  { tool: 'place.list', effects: ['places.list'] },
+  { tool: 'place.propose', effects: ['places.propose'] },
+  { tool: 'contact.mark_known', effects: ['places.propose'] },
+  { tool: 'place.narrow', effects: ['places.block', 'places.remove'] },
+])("it holds what does the work of v1's $tool now, for a deny that named it", (entry) => {
+  const source = buildMockV1RuleSource([{ id: 'no-places', outcome: 'deny', tools: [entry.tool] }]);
+
+  const context = buildMockConversionContext({
+    effects: new Map([
+      ['places.list', []],
+      ['places.propose', []],
+      ['places.block', []],
+      ['places.remove', []],
+    ]),
+  });
+
+  expect(convertV1Rules(source, context).changes).toMatchObject([
+    { input: { body: { ruling: 'deny', effects: entry.effects } } },
+  ]);
+});
+
+test.each(['place-read', 'place-act', 'place-read-personal', 'place-act-personal'])(
+  'it still converts or lists the older rule %s as any other rule',
+  (id) => {
+    const source = buildMockV1RuleSource([{ id, outcome: 'allow', tools: ['notebook.write'] }]);
+    const conversion = convertV1Rules(source, buildMockConversionContext());
+
+    expect(conversion.changes.map((change) => change.v1RuleID)).toStrictEqual([id]);
+  },
+);

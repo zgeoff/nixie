@@ -3,6 +3,7 @@
 // every one, and a hold takes it on any one, so the import never lets more through than v1 did.
 export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
   ['code.run', ['code_run']],
+  ['contact.mark_known', ['policy_widen']],
   ['file.send', ['write']],
   ['log.read_image', ['read']],
   ['memory.edit', ['memory_write']],
@@ -21,6 +22,9 @@ export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
   ['notebook.read_history', ['read']],
   ['notebook.retire', ['write']],
   ['notebook.write', ['write']],
+  ['place.list', ['read']],
+  ['place.narrow', ['policy_narrow']],
+  ['place.propose', ['policy_widen']],
   ['proposal.list_pending', ['read']],
   ['proposal.withdraw', ['write']],
   ['reminder.cancel', ['schedule']],

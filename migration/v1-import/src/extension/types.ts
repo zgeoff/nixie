@@ -49,6 +49,10 @@ export interface StagedStore {
     readonly assistantID: string;
     readonly systemID: string;
   };
+
+  // The digest of the text that the named feature's own transactions make once nixie runs, so an
+  // imported record can hold a key that the feature finds.
+  readonly fingerprint: (feature: string, text: string) => string;
 }
 
 export interface Refusal {

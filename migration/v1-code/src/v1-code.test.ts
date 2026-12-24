@@ -241,6 +241,7 @@ async function setupTest(contents: V1Contents) {
     write: (work) => store.withWriteTransaction((tx) => work(tx, log)),
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf,
+    fingerprint: () => '',
     actors,
   };
 
