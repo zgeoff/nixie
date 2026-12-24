@@ -335,13 +335,20 @@ One context source reads `memory.context` for the thread, and its blocks come in
 3. **At any turn with text:** up to 3 facts whose triggers match it.
 4. **After a step that changed something:** up to 3 related facts.
 
-- **A fact's words are in quotes** in what the assistant reads, on one line, after what nixie says
-  of the fact: `[mem_7k2p v2 · 3 May, about Robin, you noted it] "The library …"`. nixie writes the
-  words as a JSON string, with each kind of line break escaped, so nothing in them can start a line
-  of its own or close the straight quotes. The same holds for a quote, a gist and a topic, and each
-  block opens with a line that says so. **The form isn't settled.** Before memory ships, compare it
-  on real models with other forms, such as an element for each fact, or a block of its own for facts
-  from outside. Keep the shortest one whose answers name the right source.
+- **Facts stand in two parts,** in each block that the assistant reads. The first holds what comes
+  from your own words, and the second, "Noted from other sources", holds everything else. nixie
+  sorts them by the `provenance` that it recorded, never by who saved the fact. So what you told the
+  assistant stays yours, and a fact with mixed sources goes in the second part.
+- **A fact is one line,** with each line break escaped, and its words in straight quotes after what
+  nixie says of it: `[mem_7k2p v2 · 3 May, about Robin, you noted it] "The library …"`. In the
+  words, a plain apostrophe takes the place of every other quote, and a round bracket of every other
+  bracket, so only nixie writes its marks. nixie goes by the Unicode class of each sign, and adds
+  `<` and `>`, which no such class holds. The same holds for a quote, a gist and a topic.
+- **`memory.recall` gives the exact words,** and marks those of the second part as text from
+  outside, as the agent does for a web page. The assistant recalls a fact before it edits it, so an
+  edit never saves the changed signs.
+- A model can still take one person's words for another's. So no rule, card or approval rests on
+  what the assistant says about who said something. They read the recorded sources.
 - **The index** groups unpinned active facts by subject, then topic, newest first. A topic with more
   than 25 facts opens folded. To fit `index.tokens`, fold the biggest open sub-topic, then the
   biggest topic, and then drop the smallest topics into a last line, "and 6 more topics with 11
@@ -509,7 +516,7 @@ worker, search by words and meaning, undo, and a page that only searches.
    spelling of topics, and the refusals.
 2. Add merges, `memory.move-topic`, and the topics and pages of `memory.recall`.
 3. Add the index, news, shown items, `memory_held`, the options, the writer and sources on each
-   line, and an import's quotes.
+   line, the two parts of each block, the marks of a recall, and an import's quotes.
 4. Add usage, `memory.list-unused` and related facts.
 5. Add `memory.list`, `memory.list-citing`, `memory.read-versions`, the forget of many, and the
    page.
