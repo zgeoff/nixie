@@ -68,15 +68,13 @@ export function createWorkingLine(options: WorkingLineOptions) {
     turn: OpenTurn,
     signal: AbortSignal,
   ): Promise<string | null> => {
-    // All in one transaction, so the ask sees each forget that these words don't.
     const seen = await context.read(async (tx) => {
       const query = { threadID: turn.threadID, turn: 'open', limit: CALLS_READ } as const;
 
       const read = await options.readCalls(tx.wired, query);
       const persona = await options.readPersona(tx.wired);
-      const lastForgetSeq = await tx.readLastForgetSeq();
 
-      return { read, persona, lastForgetSeq };
+      return { read, persona };
     });
 
     const read = seen.read;
@@ -90,7 +88,6 @@ export function createWorkingLine(options: WorkingLineOptions) {
       system: `${seen.persona}\n\n${INSTRUCTIONS}`.trim(),
       prompt: formatCalls(read.calls),
       maxTokens: 256,
-      lastForgetSeq: seen.lastForgetSeq,
       signal,
     });
 

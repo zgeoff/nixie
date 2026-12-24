@@ -36,11 +36,9 @@ gets the reason and no words. The question loses every known secret before it le
 shortens text for its question must scrub that text first, because half a secret matches nothing.
 
 The agent doesn't know what a question quotes, so any forget ends every ask that is out. An ask
-notes the log's last forget before it waits for its place, and compares it again in the transactions
-that record its start and its end. A forget in the last instant therefore still drops the answer.
-Moving that last check out of the transaction would leave a gap that a forget fits in. A caller that
-read its words from the log passes the last forget of that read, because the ask can't see a forget
-that landed between the two.
+notes the log's last forget before it waits for its place, and compares it again in the transaction
+that records its end. A forget in the last instant therefore still drops the answer. Moving that
+second check out of the transaction would leave a gap that a forget fits in.
 
 The log holds that an ask began and ended, and never its words. The sandbox it used goes in the
 transaction that records the end, so a crash leaves both or neither. After a crash, the next start

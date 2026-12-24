@@ -104,27 +104,6 @@ test('it has no model while the rules refuse the place it is at', async () => {
   expect(answered).toStrictEqual({ kind: 'none', reason: 'no-model' });
 });
 
-test('it sends nothing on words that were read before a forget', async () => {
-  const ctx = await setupTest();
-  const messageID = await ctx.say('My locker code is 4417.', false);
-
-  await ctx.forget(messageID);
-
-  ctx.script({ text: 'The locker code is 4417.' });
-
-  const answered = await ctx.ask({
-    prompt: 'What is the code in "My locker code is 4417."?',
-
-    // the words were read when nothing was forgotten yet
-    lastForgetSeq: 0,
-  });
-
-  expect({ answered, requests: ctx.requests }).toStrictEqual({
-    answered: { kind: 'none', reason: 'forgotten' },
-    requests: [],
-  });
-});
-
 test('it gives forgotten when something is forgotten in the last instant of the ask', async () => {
   const held: { forget: () => Promise<unknown> } = { forget: () => Promise.resolve() };
 

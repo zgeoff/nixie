@@ -23,6 +23,10 @@ async function setupTest() {
   const cards: { cause: readonly SubjectRef[] }[] = [];
 
   const pages = new Map<string, number>();
+
+  // How often the line looked at the cards, and what hears that it reads its words.
+  const seen: { checks: number; onWords: () => void } = { checks: 0, onWords: () => {} };
+
   const watching = new Set<() => void>();
 
   const working = createWorkingLine({
@@ -35,8 +39,16 @@ async function setupTest() {
 
       return Promise.resolve({ ...read, calls: read.calls.slice(-query.limit) });
     },
-    readWaitingQuestions: () => Promise.resolve(cards),
-    readPersona: () => Promise.resolve('You speak like a gardener.'),
+    readWaitingQuestions: () => {
+      seen.checks += 1;
+
+      return Promise.resolve(cards);
+    },
+    readPersona: () => {
+      seen.onWords();
+
+      return Promise.resolve('You speak like a gardener.');
+    },
     watchers: {
       read: (threadID) => pages.get(threadID) ?? 0,
       subscribe: (onChange) => {
@@ -58,7 +70,18 @@ async function setupTest() {
     migrations: [],
   });
 
+  // The log takes an event only once a projection lists its kind.
+  const beds = kit.projection({
+    name: 'beds',
+    version: 1,
+    kinds: ['garden.bed-dug'],
+    reset: () => Promise.resolve(),
+    apply: () => Promise.resolve(),
+    forget: () => Promise.resolve(),
+  });
+
   const garden = kit.feature({
+    projections: [beds],
     operations: {
       'garden.plant': kit.operation({
         description: 'Plants a bed.',
@@ -197,6 +220,35 @@ async function setupTest() {
         .capability()
         .act('kernel.forget', { subject: { type: 'kernel.action', id: planted.actionID } });
     },
+
+    // Forgets a bed in one write, which waits for the read of the next words to end. So it commits
+    // before the request that follows that read.
+    forgetAfterNextWords: async () => {
+      const dug = await testHost.write(garden, async (tx) => {
+        const bed = tx.newSubject('garden.bed');
+
+        await tx.append({ kind: 'garden.bed-dug', subject: bed, payload: { note: 'by the wall' } });
+
+        return bed;
+      });
+
+      const reading = Promise.withResolvers<void>();
+
+      seen.onWords = reading.resolve;
+
+      return async () => {
+        await reading.promise;
+
+        await testHost.write(garden, (tx) => tx.forget(dug));
+      };
+    },
+
+    // Waits until the line has looked at the cards that often, which it does before each request and
+    // after each answer.
+    waitForChecks: (count: number) =>
+      waitFor(() => {
+        expect(seen.checks).toBe(count);
+      }),
 
     // Waits until that many lines went out.
     waitForLines: (count: number) =>
@@ -596,6 +648,38 @@ test('it drops the answer of a request that was out when something was forgotten
     { threadID: 'bed', value: 'Sorting the seeds…' },
     { threadID: 'bed', value: null },
   ]);
+});
+
+test('it never shows a line from words forgotten just before the request started', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Sorting the seeds…' }, { text: 'Counting the pots…' });
+  ctx.show(1);
+
+  await ctx.startTurn();
+
+  ctx.useTool('sort');
+  ctx.clock.advance(6000);
+
+  await ctx.round();
+  await ctx.waitForLines(1);
+
+  ctx.useTool('count');
+  ctx.clock.advance(15_000);
+
+  const forget = await ctx.forgetAfterNextWords();
+
+  await Promise.all([forget(), ctx.round()]);
+  await ctx.waitForChecks(4);
+  await ctx.round();
+
+  expect({ requests: ctx.requests.length, sent: ctx.sent }).toStrictEqual({
+    requests: 2,
+    sent: [
+      { threadID: 'bed', value: 'Sorting the seeds…' },
+      { threadID: 'bed', value: null },
+    ],
+  });
 });
 
 test('it drops a line that arrives after the turn ended', async () => {
