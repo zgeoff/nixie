@@ -30,7 +30,7 @@ assistant's access.
 ```ts
 // instructions.read, for you and the conversation
 { prompt: 'session' }
-// => { parts: [{ name: 'safety', text, isBuiltIn: true }], template, version: 6 }
+// => { parts: [{ name: 'safety', text, isBuiltIn: true }], template, version: 6, issues: [] }
 
 // instructions.edit, with the shared TextEdit of the notebook sketch
 {
@@ -50,6 +50,9 @@ An edit changes one part and leaves the rest of the override alone, so two edits
 never undo each other. One version still counts the whole override, and a second edit against an old
 version is refused.
 
+- When a release drops a part or a value that your saved override names, nixie uses the built-in
+  prompt, with your persona, in place of the whole override. The override stays as you wrote it, and
+  `instructions.read` says why in `issues`.
 - The card shows the reason, the whole part as it will read, and what it replaces. You can edit the
   words that the assistant sent: the new body, the append or each replacement.
 - When the change leaves out the safety part, the card and the page say so before you agree.

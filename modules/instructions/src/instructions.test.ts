@@ -194,8 +194,8 @@ test('it reads 3 prompts, one of them damaged, in as many reads as 1', async () 
       sources: [expect.anything(), expect.anything(), expect.anything()],
       value: {
         persona: { text: 'Be brief.', version: 1 },
-        session: { parts: {}, template: 'The session template.', version: 1 },
-        task: { parts: {}, template: 'The task template.', version: 1 },
+        session: { parts: {}, template: 'The session template.', version: 1, issues: [] },
+        task: { parts: {}, template: 'The task template.', version: 1, issues: [] },
       },
     },
     {
@@ -204,7 +204,7 @@ test('it reads 3 prompts, one of them damaged, in as many reads as 1', async () 
       sources,
       value: {
         persona: { text: 'Be brief.', version: 1 },
-        session: { parts: {}, template: 'The session template.', version: 1 },
+        session: { parts: {}, template: 'The session template.', version: 1, issues: [] },
         task: null,
       },
     },
@@ -324,3 +324,108 @@ test("it renders no persona once the owner's persona is forgotten", async () => 
 
   expect(rendered).not.toInclude('Wren');
 });
+
+test.each([
+  {
+    title: 'a dropped part in its template',
+    parts: { output: 'Reply in one line.' },
+    template: '{{ parts.placementTool }}{{ parts.output }}',
+  },
+  {
+    title: 'a dropped part in one of its parts',
+    parts: { output: 'Reply in one line.{{ parts.placementTool }}' },
+    template: null,
+  },
+  {
+    title: 'its own words for a dropped part',
+    parts: { output: 'Reply in one line.', placementTool: '\n- Tools go on the bench.' },
+    template: null,
+  },
+])(
+  'it renders the built-in prompt with the persona when a stored override holds $title',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.owner.act('instructions.change', { kind: 'persona', text: 'Be brief.', base: null });
+
+    await ctx.owner.act('instructions.change', {
+      kind: 'override',
+      prompt: 'session',
+      parts: row.parts,
+      template: row.template,
+      base: null,
+    });
+
+    const release = instructions();
+
+    await ctx.testHost.restart([release.feature]);
+
+    expect(release.renderSession({ owner: { name: 'Robin' }, features: [] })).toMatch(
+      /^Be brief\.\n\nOnly text written outside a tool call is sent to Robin\./u,
+    );
+  },
+);
+
+test.each([
+  {
+    title: 'a dropped part in its template',
+    parts: { output: 'Reply in one line.' },
+    template: '{{ parts.placementTool }}{{ parts.output }}',
+    issue: {
+      path: ['template'],
+      message:
+        'the template of the session prompt reads {{ parts.placementTool }}, which it does not accept; it accepts persona, owner.name, parts.persona, parts.conversation, parts.placement, parts.output, parts.safetyDelivered, parts.safety',
+    },
+  },
+  {
+    title: 'a dropped part in one of its parts',
+    parts: { output: 'Reply in one line.{{ parts.placementTool }}' },
+    template: null,
+    issue: {
+      path: ['parts', 'output'],
+      message:
+        'the output part of the session prompt reads {{ parts.placementTool }}, which it does not accept; it accepts persona, owner.name, parts.persona, parts.conversation, parts.placement',
+    },
+  },
+  {
+    title: 'its own words for a dropped part',
+    parts: { output: 'Reply in one line.', placementTool: '\n- Tools go on the bench.' },
+    template: null,
+    issue: {
+      path: ['parts', 'placementTool'],
+      message:
+        'the session prompt has no such part; its parts are persona, conversation, placement, output, safetyDelivered, safety',
+    },
+  },
+])(
+  'it reads a stored override as written, and says why the prompt leaves it out, when it holds $title',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.owner.act('instructions.change', { kind: 'persona', text: 'Be brief.', base: null });
+
+    await ctx.owner.act('instructions.change', {
+      kind: 'override',
+      prompt: 'session',
+      parts: row.parts,
+      template: row.template,
+      base: null,
+    });
+
+    const release = instructions();
+
+    const restarted = await ctx.testHost.restart([release.feature]);
+    const read = await restarted.capability(['instructions.read']).act('instructions.read', {});
+
+    expect(read).toStrictEqual({
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: expect.any(Array),
+      value: {
+        persona: { text: 'Be brief.', version: 1 },
+        session: { parts: row.parts, template: row.template, version: 1, issues: [row.issue] },
+        task: null,
+      },
+    });
+  },
+);

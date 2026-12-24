@@ -39,10 +39,19 @@ export const changeRefusalSchema = z.discriminatedUnion('code', [
   z.strictObject({ code: z.literal('damaged'), detail: z.string() }),
 ]);
 
+const overrideIssueSchema = z.strictObject({
+  path: z.array(z.string()).readonly(),
+  message: z.string(),
+});
+
 const overrideOutputSchema = z.strictObject({
   parts: z.record(z.string(), z.string()),
   template: z.string().nullable(),
   version: z.int(),
+
+  // Why the prompt is the built-in one in place of this override, as a change refuses the same
+  // override now. Empty while the override is in use.
+  issues: z.array(overrideIssueSchema).readonly(),
 });
 
 export const readOutputSchema = z.strictObject({

@@ -687,11 +687,19 @@ declare module '@heynixie/contract' {
           readonly parts: Readonly<Record<string, string>>;
           readonly template: string | null;
           readonly version: number;
+          readonly issues: readonly {
+            readonly path: readonly string[];
+            readonly message: string;
+          }[];
         } | null;
         readonly task: {
           readonly parts: Readonly<Record<string, string>>;
           readonly template: string | null;
           readonly version: number;
+          readonly issues: readonly {
+            readonly path: readonly string[];
+            readonly message: string;
+          }[];
         } | null;
       };
       readonly refusal: never;

@@ -1,7 +1,8 @@
 import type { InstructionsOptions } from '@heynixie/instructions';
 
 // What the session prompt says of this distribution's features. An override names a part by its key
-// here, so a renamed or removed key stops a stored override from fitting.
+// here, so a renamed or removed key puts the built-in prompt in place of a stored override that
+// names it.
 export const SESSION_PARTS = {
   places: {
     placementMemory: {

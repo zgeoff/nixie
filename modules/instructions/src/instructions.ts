@@ -87,7 +87,12 @@ export function instructions(options: InstructionsOptions = {}) {
         const held = new Map(current.list().map((entry) => [entry.itemID, entry]));
 
         // The bodies that the prompts are rendered from, so one that nixie can't read shows here.
-        return done(toReadOutput(stored.flatMap((entry) => held.get(entry.item.id) ?? [])));
+        return done(
+          toReadOutput(
+            registry,
+            stored.flatMap((entry) => held.get(entry.item.id) ?? []),
+          ),
+        );
       },
     }),
 
@@ -148,6 +153,7 @@ export function instructions(options: InstructionsOptions = {}) {
     inMemory: [current.projection],
   });
 
+  // Leaves out an override that a release no longer accepts, so the built-in prompt takes its place.
   const collectHeld = (): { persona: string; overrides: PromptOverrides } => {
     const active = current.list().filter((entry) => entry.state === 'active');
     let persona = '';
@@ -158,7 +164,10 @@ export function instructions(options: InstructionsOptions = {}) {
     for (const entry of active) {
       if (entry.body.kind === 'persona') {
         persona = entry.body.text;
-      } else if (Object.keys(entry.body.parts).length > 0 || entry.body.template !== null) {
+      } else if (
+        (Object.keys(entry.body.parts).length > 0 || entry.body.template !== null) &&
+        collectOverrideIssues(registry, entry.body.prompt, entry.body).length === 0
+      ) {
         overrides[entry.body.prompt] = { parts: entry.body.parts, template: entry.body.template };
       }
     }
@@ -194,7 +203,10 @@ export function instructions(options: InstructionsOptions = {}) {
   };
 }
 
-function toReadOutput(stored: readonly Pick<StoredPrompt, 'version' | 'body'>[]): ReadOutput {
+function toReadOutput(
+  registry: PromptRegistry,
+  stored: readonly Pick<StoredPrompt, 'version' | 'body'>[],
+): ReadOutput {
   const pickOverride = (prompt: 'session' | 'task') => {
     const found = stored.find(
       (entry) => entry.body.kind === 'override' && entry.body.prompt === prompt,
@@ -202,7 +214,15 @@ function toReadOutput(stored: readonly Pick<StoredPrompt, 'version' | 'body'>[])
 
     return found === undefined || found.body.kind !== 'override'
       ? null
-      : { parts: found.body.parts, template: found.body.template, version: found.version };
+      : {
+          parts: found.body.parts,
+          template: found.body.template,
+          version: found.version,
+          issues: collectOverrideIssues(registry, prompt, found.body).map((issue) => ({
+            path: issue.path.map(String),
+            message: issue.message,
+          })),
+        };
   };
 
   const persona = stored.find((entry) => entry.body.kind === 'persona');
