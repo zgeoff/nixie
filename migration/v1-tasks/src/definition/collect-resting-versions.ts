@@ -9,7 +9,10 @@ import { parseJson } from './parse-json';
 export function collectRestingVersions(
   source: Pick<V1TaskSource, 'versions' | 'triggers' | 'changes' | 'tasks'>,
 ): readonly V1VersionRow[] {
-  const scheduledIDs = new Set(source.triggers.map((trigger) => trigger.definition_id));
+  // v1 keeps the row of a schedule that a definition lost, with no version.
+  const armed = source.triggers.filter((trigger) => trigger.definition_hash !== null);
+
+  const scheduledIDs = new Set(armed.map((trigger) => trigger.definition_id));
 
   const waitingIDs = new Set(
     source.tasks.filter((task) => task.state === 'waiting').map((task) => task.definition_id),

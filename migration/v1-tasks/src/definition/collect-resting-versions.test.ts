@@ -8,7 +8,13 @@ import { collectRestingVersions } from './collect-resting-versions';
 test.each([
   { title: 'whose task waits', state: 'waiting', isFound: true },
   { title: 'whose task ended', state: 'done', isFound: false },
-  { title: 'whose task waits, with a schedule', state: 'waiting', isArmed: true, isFound: false },
+  { title: 'whose task waits, with a schedule', state: 'waiting', armedBy: 'h1', isFound: false },
+  {
+    title: 'whose task waits, that lost its schedule',
+    state: 'waiting',
+    armedBy: null,
+    isFound: true,
+  },
   { title: 'whose task waits, turned off', state: 'waiting', isOff: true, isFound: false },
   { title: 'that a change lets a message wake', state: 'done', change: 'h1', isFound: true },
   { title: 'that a change removed', state: 'waiting', change: null, isFound: false },
@@ -31,7 +37,9 @@ test.each([
   }));
 
   const expected = row.isFound ? [version] : [];
-  const armed = row.isArmed === true ? [{ definition_id: 'tides' }] : [];
+
+  const armed =
+    row.armedBy === undefined ? [] : [{ definition_id: 'tides', definition_hash: row.armedBy }];
 
   const found = collectRestingVersions(
     buildMockV1TaskSource({

@@ -624,6 +624,31 @@ test.each<[string, object, PlannedTask['report']]>([
   expect(plan.tasks.map((task) => task.report)).toStrictEqual([report]);
 });
 
+test('it names a cap that v2 has no place for, and own notes that a task with no trigger loses', () => {
+  const version = buildMockV1VersionRow({
+    form: '{"name":"Tides","brief":"b","memory":"self_notes","tools":["memory.remember"],"maxCalls":{"task.message":2}}',
+  });
+
+  const plan = collectTaskPlan(
+    buildMockV1TaskSource({
+      versions: [version],
+      tasks: [buildMockV1TaskRow({ definition_id: version.definition_id, state: 'waiting' })],
+    }),
+    {
+      taskTools: [{ name: 'memory_remember', operation: 'memory.remember' }],
+      ownerZone: null,
+      toolRenames: {},
+    },
+  );
+
+  const dropped = plan.tasks.flatMap((task) => task.dropped);
+
+  expect(dropped).toIncludeAllMembers([
+    "writing the assistant's own notes, which v2 gives only to a task with a trigger",
+    'the caps on task.message, which v2 has no such cap for',
+  ]);
+});
+
 test('it plans an open task that only a message starts as an ongoing one with no trigger', () => {
   const version = buildMockV1VersionRow({
     form: '{"name":"Tides","brief":"Know the tides.","wakeable":true}',

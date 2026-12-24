@@ -298,7 +298,9 @@ function buildPick(source: V1TaskSource, found: Found, options: PlanOptions): Ta
   }
 
   const memoryTools = pickMemoryTools(form, options);
+  const hasOwnNotes = starts.trigger !== null && memoryTools.canWriteOwnNotes;
   const operations = [...new Set([...tools.operations, ...memoryTools.operations])];
+  const caps = collectCaps(form.calls, operations, options);
   const task = findNewestTask(source.tasks, id);
   const change = source.changes.find((row) => row.definition_id === id && row.state === 'in_force');
 
@@ -313,13 +315,52 @@ function buildPick(source: V1TaskSource, found: Found, options: PlanOptions): Ta
       isOngoing: form.isOngoing,
       context: { persona: form.hasPersona, memory: form.memory !== 'none' },
       limits: form.limits,
-      caps: collectCaps(form.calls, operations, options),
+      caps: caps.kept,
       report: form.report,
-      hasOwnNotes: starts.trigger !== null && memoryTools.canWriteOwnNotes,
-      dropped: [...memoryTools.dropped, ...form.dropped],
+      hasOwnNotes,
+      dropped: [
+        ...memoryTools.dropped,
+        ...(memoryTools.canWriteOwnNotes && !hasOwnNotes
+          ? ["writing the assistant's own notes, which v2 gives only to a task with a trigger"]
+          : []),
+        ...(caps.lost.length === 0
+          ? []
+          : [`the caps on ${caps.lost.join(', ')}, which v2 has no such cap for`]),
+        ...form.dropped,
+      ],
       ...starts,
       definedBy: pickDefinedBy(change?.caller),
     },
+  };
+}
+
+interface Caps {
+  readonly kept: readonly PlannedCap[];
+
+  // The v1 names of the tools whose cap has no place in v2, such as the one that every task writes with.
+  readonly lost: readonly string[];
+}
+
+function collectCaps(
+  calls: Form['calls'],
+  operations: readonly string[],
+  options: PlanOptions,
+): Caps {
+  const caps = Object.entries(calls).map(([v1Name, most]) => ({
+    v1Name,
+    most,
+    tool: pickTool(v1Name, options),
+  }));
+
+  const kept = caps.flatMap((cap) =>
+    cap.tool === null || !operations.includes(cap.tool.operation)
+      ? []
+      : [{ tool: cap.tool.name, operation: cap.tool.operation, most: cap.most }],
+  );
+
+  return {
+    kept,
+    lost: caps.filter((cap) => cap.tool === null).map((cap) => cap.v1Name),
   };
 }
 
@@ -328,21 +369,6 @@ function findNewestTask(tasks: readonly V1TaskRow[], definitionID: string): V1Ta
     .filter((task) => task.is_conversation === 0 && task.definition_id === definitionID)
     .toSorted((first, second) => first.created_sequence - second.created_sequence)
     .at(-1);
-}
-
-// A cap on a tool that the task doesn't get caps nothing.
-function collectCaps(
-  calls: Form['calls'],
-  operations: readonly string[],
-  options: PlanOptions,
-): readonly PlannedCap[] {
-  return Object.entries(calls).flatMap(([v1Name, most]) => {
-    const tool = pickTool(v1Name, options);
-
-    return tool === null || !operations.includes(tool.operation)
-      ? []
-      : [{ tool: tool.name, operation: tool.operation, most }];
-  });
 }
 
 // v1 records the assistant's own definitions with the caller conversation.
