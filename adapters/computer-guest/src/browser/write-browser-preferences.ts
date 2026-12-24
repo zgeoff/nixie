@@ -22,7 +22,7 @@ export async function writeBrowserPreferences(profile: string): Promise<void> {
 
 // What the profile never does: offer to save a password or a card, or fill a field of its own
 // accord. The vault is the only place a secret lives, and the server fills it.
-const offPreferences = {
+const OFF_PREFERENCES = {
   credentials_enable_service: false,
   credentials_enable_autosignin: false,
   profile: { password_manager_enabled: false, password_manager_leak_detection: false },
@@ -37,9 +37,9 @@ const offPreferences = {
 };
 
 function buildOffPreferences(held: Record<string, unknown>): Record<string, unknown> {
-  const kept = Object.entries(held).filter(([name]) => !(name in offPreferences));
+  const kept = Object.entries(held).filter(([name]) => !(name in OFF_PREFERENCES));
 
-  const turnedOff = Object.entries(offPreferences).map(([name, off]): [string, unknown] => [
+  const turnedOff = Object.entries(OFF_PREFERENCES).map(([name, off]): [string, unknown] => [
     name,
     buildOffSection(held[name], off),
   ]);

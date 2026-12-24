@@ -43,7 +43,15 @@ export async function startRequestGate(
     handleAuthRequests: true,
   });
 
-  return { findRefusal: (frameID) => refusals.get(frameID) ?? null };
+  return {
+    takeRefusal: (frameID) => {
+      const refusal = refusals.get(frameID) ?? null;
+
+      refusals.delete(frameID);
+
+      return refusal;
+    },
+  };
 }
 
 interface PausedPayload {

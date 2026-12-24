@@ -25,6 +25,7 @@ export interface GateOptions {
 }
 
 export interface RequestGate {
-  // The refusal of the last page load of a frame, or null when it was let go. The ID is Chromium's own.
-  readonly findRefusal: (frameID: string) => GateRefusal | null;
+  // The refusal of the last page load of a frame, given once, or null when it was let go. The ID is
+  // Chromium's own.
+  readonly takeRefusal: (frameID: string) => GateRefusal | null;
 }

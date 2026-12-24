@@ -242,7 +242,7 @@ test('it keeps in a form that posts to another origin, and says so for its frame
   const tree = await session.send('Page.getFrameTree');
 
   await waitFor(() => {
-    expect(ctx.gate.findRefusal(tree.frameTree.frame.id)).toBe('posts-elsewhere');
+    expect(ctx.gate.takeRefusal(tree.frameTree.frame.id)).toBe('posts-elsewhere');
   });
 
   expect(ctx.site.readLines()).toStrictEqual(['GET shop.example/']);
