@@ -293,6 +293,10 @@ What isn't listed here is built, and stays as it is.
   context: { persona: boolean; memory: boolean };
   threadID: string | null; // the thread that works now, or worked last
   passed: Passed[]; // the last 20 times that came late or went by, each with why
+
+  // What a one-off between its starts was sent, oldest first. Its next start reads it.
+  // text is marked as words from outside, as a report is
+  unread: { messageID: string; from: string; text: string | null; atMs: number }[];
 }
 
 // PassedTime is what readPassed gives. The two new reasons are tasks' own.
@@ -525,6 +529,12 @@ await parts.work.begin(tx.wired, threadID, {
   the conversation is, with its steps and what it used. The tasks web module also draws the
   conversation's line for a message, which links here. A message box sends `tasks.post`. A message
   between tasks says when it didn't wake its reader.
+- The page asks `threads.read` for you, the assistant and others, so what another task said shows as
+  soon as it arrives, read or not. A message between two tasks has a type of its own, `tasks.told`,
+  with `hasWords`, because the read leaves out a type without it. The brief shows there too, as a
+  message from nixie.
+- What a one-off was sent between its starts is in no thread yet. The page lists it from `unread`,
+  above the message box, with "Its next start reads this".
 - Its buttons pause, resume, interrupt, stop and forget. After a pause during a step, the page says
   "Pause requested" until the step ends. Change opens a form for every field of `tasks.change`.
 - The page splits its open actions into queued and begun with
