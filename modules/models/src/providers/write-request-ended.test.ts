@@ -139,3 +139,14 @@ test('it drops the cap of a model that you no longer use', async () => {
     cap: 'null',
   });
 });
+
+test('it marks no provider that you disconnected while the request ran', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('models.disconnect', { provider: 'orchard' });
+  await ctx.endRequest({ error: 'billing' });
+
+  const cap = await ctx.readCap();
+
+  expect(cap).toBe('null');
+});

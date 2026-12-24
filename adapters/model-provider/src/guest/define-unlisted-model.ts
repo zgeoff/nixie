@@ -22,6 +22,16 @@ export function defineUnlistedModel(
     input: ['text', 'image'],
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow,
+
+    // Without one, the package sends a lower effort than the user picked, and says nothing.
+    thinkingLevelMap: { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' },
+    ...(isClaude(profile.model) ? { compat: { forceAdaptiveThinking: true } } : {}),
     maxTokens: Math.min(MAX_OUTPUT_TOKENS, Math.floor(contextWindow / 4)),
   };
+}
+
+// The list holds each older Claude, so one it lacks is newer, and takes the effort itself. The
+// package otherwise sends a number of tokens to think with in its place.
+function isClaude(model: string): boolean {
+  return /^(?:~?anthropic\/)?claude-/u.test(model);
 }

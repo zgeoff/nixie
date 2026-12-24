@@ -13,9 +13,17 @@ export function buildStandInNetwork(
 
       const standIn = standIns[asked.origin];
 
-      return standIn === undefined
-        ? given.fetch(pass, url, init)
-        : fetch(new URL(`${asked.pathname}${asked.search}`, standIn), init);
+      if (standIn === undefined) {
+        return given.fetch(pass, url, init);
+      }
+
+      // A path that starts with two slashes would name a host of its own, so only the origin changes.
+      const address = new URL(standIn);
+
+      address.pathname = asked.pathname;
+      address.search = asked.search;
+
+      return fetch(address, init);
     },
   };
 }

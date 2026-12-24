@@ -9,7 +9,6 @@ import type {
   ContextWindows,
   ModelsDeps,
   ModelsScope,
-  OfferedModel,
   ProviderState,
   ReadModel,
   WaitReason,
@@ -18,6 +17,7 @@ import type {
 import { findAdded } from './find-added.ts';
 import { listOffered } from './list-offered.ts';
 import { pickAskedChoice } from './pick-asked-choice.ts';
+import { pickEffort } from './pick-effort.ts';
 import { readChoices } from './read-choices.ts';
 import type { ReadChoices } from './read-choices.ts';
 
@@ -135,13 +135,6 @@ function buildConnectionWait(
     .with('ended', () => buildWait(provider, 'sign-in-ended', `${name} ended its sign-in.`))
     .with('key-refused', () => buildWait(provider, 'key-refused', `${name} refused its key.`))
     .exhaustive();
-}
-
-// The user can take an effort out of an entry that a choice still names.
-function pickEffort(choice: ModelChoice, model: Pick<OfferedModel, 'efforts'>): string {
-  return model.efforts.includes(choice.effort)
-    ? choice.effort
-    : (model.efforts[0] ?? choice.effort);
 }
 
 // A named task model takes the window for tasks.

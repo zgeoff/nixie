@@ -1,7 +1,7 @@
 import type { ConversionItem } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
-import { collectOwnModels } from './collect-own-models.ts';
 import { collectWindowChanges } from './collect-window-changes.ts';
+import { collectOwnModels } from './own-models/collect-own-models.ts';
 import { pickProfileChoice } from './pick-profile-choice.ts';
 import type { ModelChange, ModelsConversion } from './types.ts';
 
@@ -95,7 +95,11 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
   for (const profileID of Object.keys(profiles).filter((id) => !named.has(id))) {
     addUse(`models.profiles.${profileID}`, profileID, (choice) => ({
       taskModels: {
-        [profileID]: { choice, about: `${choice['model'] ?? ''}, from v1.`, asksFirst: true },
+        [profileID]: {
+          choice,
+          about: 'A model that v1 had, and that nothing there named.',
+          asksFirst: true,
+        },
       },
     }));
   }
@@ -104,10 +108,16 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
     unrepresentable.push({ what: `models.profiles.${profileID}`, detail });
   }
 
-  const windows = collectWindowChanges(profiles, roles);
+  const own = collectOwnModels(profiles);
+  const windows = collectWindowChanges(profiles, roles, selectable);
 
   return {
-    changes: [...collectOwnModels(profiles), ...changes, ...windows.changes],
-    unrepresentable: [...unrepresentable, ...windows.unrepresentable, V1_LIMITS],
+    changes: [...own.changes, ...changes, ...windows.changes],
+    unrepresentable: [
+      ...unrepresentable,
+      ...own.unrepresentable,
+      ...windows.unrepresentable,
+      V1_LIMITS,
+    ],
   };
 }

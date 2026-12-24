@@ -46,3 +46,11 @@ test('it sends any other request on', async () => {
 
   expect(text).toBe('the network was asked for https://meadow.test/oauth/token');
 });
+
+test('it reaches the stand-in alone, whatever the path says', async () => {
+  const ctx = setupTest();
+
+  const text = await ctx.read('https://login.orchard.test//meadow.test/token');
+
+  expect(text).toMatch(/^POST \/+meadow\.test\/token plum$/u);
+});

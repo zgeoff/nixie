@@ -2068,3 +2068,23 @@ test.each([
     });
   },
 );
+
+test('it sends a new Claude that you typed in its effort, up to the highest', async () => {
+  const ctx = setupTest([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Peas.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.readEvents({
+    ...ctx.messagesProfile({ kind: 'api_key' }),
+    model: 'claude-thistle-9',
+    effort: 'max',
+    unlisted: { contextWindow: 256_000 },
+  });
+
+  const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? '{}');
+
+  expect(body).toMatchObject({
+    thinking: { type: 'adaptive' },
+    output_config: { effort: 'max' },
+  });
+});

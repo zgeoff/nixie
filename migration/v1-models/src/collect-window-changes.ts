@@ -12,36 +12,66 @@ const LEAST_WINDOW = 50_000;
 export function collectWindowChanges(
   profiles: Readonly<Record<string, unknown>>,
   roles: Readonly<Record<string, unknown>>,
+  selectable: Readonly<Record<string, unknown>>,
 ): ModelsConversion {
   const changes: ModelChange[] = [];
   const unrepresentable: ConversionItem[] = [];
 
   for (const role of ['conversation', 'task'] as const) {
-    const profileID = roles[role] ?? roles['conversation'];
-    const profile = typeof profileID === 'string' ? profiles[profileID] : undefined;
-    const picked = pickProfileChoice(profile);
-    const tokens = isRecord(profile) ? profile['context_window'] : undefined;
-
-    if (picked.kind === 'none' || typeof tokens !== 'number') {
-      continue;
-    }
-
-    const most = pickMostTokens(profiles, picked.provider, picked.choice['model'] ?? '');
+    const window = pickSmallerWindow(profiles, pickRoleProfile(roles, role));
     const what = `models.roles.${role}.context_window`;
 
-    if (tokens < most && tokens < LEAST_WINDOW) {
+    if (window !== null && window.tokens < LEAST_WINDOW) {
       unrepresentable.push({ what, detail: 'v2 takes no window below 50,000 tokens' });
-    } else if (tokens < most) {
+    } else if (window !== null) {
       changes.push({
         what,
         operation: 'models.choose',
-        input: { contextWindows: { [role]: tokens } },
-        provider: picked.provider,
+        input: { contextWindows: { [role]: window.tokens } },
+        provider: window.provider,
+      });
+    }
+  }
+
+  // Every model for tasks takes the one window for tasks.
+  const forTasks = pickSmallerWindow(profiles, pickRoleProfile(roles, 'task'))?.tokens;
+
+  for (const [name, entry] of Object.entries(selectable)) {
+    const profileID = isRecord(entry) ? entry['profile'] : undefined;
+    const window = pickSmallerWindow(profiles, profileID);
+
+    if (window !== null && window.tokens !== forTasks) {
+      unrepresentable.push({
+        what: `models.selectable.${name}.context_window`,
+        detail: 'v2 has one window for all tasks: set that one in the app to keep this smaller one',
       });
     }
   }
 
   return { changes, unrepresentable };
+}
+
+interface SmallerWindow {
+  readonly tokens: number;
+  readonly provider: string;
+}
+
+// The window of a profile when it is less than its model holds.
+function pickSmallerWindow(
+  profiles: Readonly<Record<string, unknown>>,
+  profileID: unknown,
+): SmallerWindow | null {
+  const profile = typeof profileID === 'string' ? profiles[profileID] : undefined;
+  const picked = pickProfileChoice(profile);
+  const tokens = isRecord(profile) ? profile['context_window'] : undefined;
+
+  if (picked.kind === 'none' || typeof tokens !== 'number') {
+    return null;
+  }
+
+  const most = pickMostTokens(profiles, picked.provider, picked.choice['model'] ?? '');
+
+  return tokens < most ? { tokens, provider: picked.provider } : null;
 }
 
 // What the model holds: as the shipped list has it, or the most that a profile of v1's gave it.
@@ -60,4 +90,11 @@ function pickMostTokens(
   });
 
   return findListedModel(provider, model)?.contextWindow ?? Math.max(0, ...windows);
+}
+
+function pickRoleProfile(
+  roles: Readonly<Record<string, unknown>>,
+  role: 'conversation' | 'task',
+): unknown {
+  return roles[role] ?? roles['conversation'];
 }

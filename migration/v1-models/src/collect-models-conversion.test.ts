@@ -81,7 +81,11 @@ test('it turns the roles, each selectable model and a profile that nothing names
         operation: 'models.choose',
         input: {
           taskModels: {
-            spare: { choice: small, about: 'gpt-4.1-mini, from v1.', asksFirst: true },
+            spare: {
+              choice: small,
+              about: 'A model that v1 had, and that nothing there named.',
+              asksFirst: true,
+            },
           },
         },
         provider: 'openai-key',
@@ -272,5 +276,65 @@ test('it reports a window that is too small for v2', () => {
       detail: 'v2 takes no window below 50,000 tokens',
     },
     ctx.limits,
+  ]);
+});
+
+test('it leaves out a price that the profiles of a model disagree on, and says so', () => {
+  const ctx = setupTest();
+
+  const own = {
+    ...ctx.daily,
+    base_url: 'https://openrouter.ai/api',
+    model: 'garden/thistle-2',
+    context_window: 256_000,
+  };
+
+  const conversion = collectModelsConversion({
+    profiles: {
+      cheap: { ...own, provider_pin: 'plot-a', prices: { input: 0.1, output: 0.4 } },
+      dear: { ...own, provider_pin: 'plot-b', prices: { input: 3, output: 15 } },
+    },
+    roles: { conversation: 'cheap', task: 'dear' },
+  });
+
+  expect({
+    model: conversion.changes[0]?.input['model'],
+    unrepresentable: conversion.unrepresentable.map((item) => item.what),
+  }).toStrictEqual({
+    model: expect.not.objectContaining({ prices: expect.anything() }),
+    unrepresentable: ['models.profiles.cheap.prices', 'models.limits'],
+  });
+});
+
+test('it lets a model load tools though a profile that comes first is pinned', () => {
+  const ctx = setupTest();
+
+  const own = {
+    ...ctx.daily,
+    base_url: 'https://openrouter.ai/api',
+    model: 'garden/thistle-2',
+    context_window: 256_000,
+  };
+
+  const conversion = collectModelsConversion({
+    profiles: { pinned: { ...own, provider_pin: 'plot-a', tool_search: false }, free: own },
+    roles: { conversation: 'pinned', task: 'free' },
+  });
+
+  expect(conversion.changes[0]?.input['model']).toMatchObject({ canLoadTools: true });
+});
+
+test('it reports the smaller window of one model for tasks', () => {
+  const ctx = setupTest();
+
+  const conversion = collectModelsConversion({
+    profiles: { daily: ctx.daily, careful: { ...ctx.daily, context_window: 200_000 } },
+    roles: { conversation: 'daily' },
+    selectable: { careful: { profile: 'careful', description: 'For a plan.' } },
+  });
+
+  expect(conversion.unrepresentable.map((item) => item.what)).toStrictEqual([
+    'models.selectable.careful.context_window',
+    'models.limits',
   ]);
 });

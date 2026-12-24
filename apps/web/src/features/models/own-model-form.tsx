@@ -132,7 +132,8 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
         rates={draft.rates}
       />
       <p className={pageStyles.muted}>
-        Leave it empty when you don’t know it. A dollar limit can’t hold a model with no price.
+        Leave it all empty when you don’t know it. A dollar limit can’t hold a model with no price.
+        An empty cache price counts as the input price, though some providers ask more for a write.
       </p>
       <details>
         <summary className={pageStyles.muted}>Long prompts, pictures and tools</summary>

@@ -120,7 +120,7 @@ test('it puts your entry in the place of a listed model, price included, until y
   });
 });
 
-test('it sends the usual effort once your entry no longer has the one that was chosen', async () => {
+test('it sends the usual effort, and shows it, once your entry no longer has the one that was chosen', async () => {
   const ctx = await setupTest();
 
   await ctx.act('models.choose', {
@@ -134,8 +134,12 @@ test('it sends the usual effort once your entry no longer has the one that was c
   });
 
   const model = await ctx.readModel();
+  const shown = await ctx.act('models.read', {});
 
-  expect(model).toMatchObject({ kind: 'ready', profile: { effort: 'low' } });
+  expect({ model, shown }).toMatchObject({
+    model: { kind: 'ready', profile: { effort: 'low' } },
+    shown: { value: { conversation: { choice: { effort: 'low' } } } },
+  });
 });
 
 test('it refuses to remove a model that a choice names, and removes it once none does', async () => {

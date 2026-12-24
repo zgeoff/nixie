@@ -55,6 +55,9 @@ export function RoleForm(props: RoleFormProps): ReactNode {
   const tokens = windowDraft === null ? kept : parseWindow(windowDraft, most);
   const hasWindow = role !== 'small' && most > LEAST_WINDOW;
 
+  // A number typed for another model counts for nothing once the field is gone.
+  const isWindowTyped = hasWindow && windowDraft !== null;
+
   const isSwitch =
     role === 'conversation' &&
     current !== null &&
@@ -70,9 +73,7 @@ export function RoleForm(props: RoleFormProps): ReactNode {
 
         saving.mutate({
           ...(draft === null ? {} : { [role]: picked }),
-          ...(windowDraft === null || tokens === undefined || !hasWindow
-            ? {}
-            : { contextWindows: { [role]: tokens } }),
+          ...(isWindowTyped && tokens !== undefined ? { contextWindows: { [role]: tokens } } : {}),
         });
       }}
     >
@@ -118,7 +119,9 @@ export function RoleForm(props: RoleFormProps): ReactNode {
       <button
         className={pageStyles.button}
         disabled={
-          (draft === null && windowDraft === null) || tokens === undefined || saving.isPending
+          (draft === null && !isWindowTyped) ||
+          (isWindowTyped && tokens === undefined) ||
+          saving.isPending
         }
         type="submit"
       >

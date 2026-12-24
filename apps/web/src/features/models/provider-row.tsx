@@ -25,7 +25,7 @@ export function ProviderRow(props: ProviderRowProps): ReactNode {
         {provider.connect === 'code' ? <CodeSignIn provider={provider} /> : null}
         <DisconnectControl provider={provider} />
       </div>
-      <OfferedModels provider={provider} />
+      {provider.models.length === 0 ? null : <OfferedModels provider={provider} />}
     </li>
   );
 }

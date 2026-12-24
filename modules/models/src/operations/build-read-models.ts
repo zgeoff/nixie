@@ -5,6 +5,7 @@ import { P, match } from 'ts-pattern';
 import { z } from 'zod';
 import { listOffered } from '../choices/list-offered.ts';
 import type { ShownModel } from '../choices/list-offered.ts';
+import { pickEffort } from '../choices/pick-effort.ts';
 import { readChoices } from '../choices/read-choices.ts';
 import type { ReadChoices } from '../choices/read-choices.ts';
 import { readChosenModel } from '../choices/read-chosen-model.ts';
@@ -158,7 +159,7 @@ export function buildReadModels<Profile>(
       };
 
       const readRole = async (role: 'conversation' | 'task' | 'small') => ({
-        choice: toChoiceOutput(choices[role]),
+        choice: choices[role] === null ? null : toRunningChoice(deps, read, choices[role]),
         waiting: await readWait({ role }),
       });
 
@@ -167,7 +168,11 @@ export function buildReadModels<Profile>(
       for (const [name, model] of Object.entries(choices.taskModels)) {
         taskModels.push([
           name,
-          { ...model, choice: { ...model.choice }, waiting: await readWait({ taskModel: name }) },
+          {
+            ...model,
+            choice: toRunningChoice(deps, read, model.choice),
+            waiting: await readWait({ taskModel: name }),
+          },
         ] as const);
       }
 
@@ -185,8 +190,17 @@ export function buildReadModels<Profile>(
   };
 }
 
-function toChoiceOutput(choice: ModelChoice | null) {
-  return choice === null ? null : { ...choice };
+// The choice with the effort that it runs at, so the page sends back one that models.choose takes.
+function toRunningChoice<Profile>(
+  deps: Pick<ModelsDeps<Profile>, 'providers'>,
+  read: Pick<ReadChoices, 'added'>,
+  choice: ModelChoice,
+): z.infer<typeof choiceOutput> {
+  const provider = deps.providers.find((candidate) => candidate.id === choice.provider);
+  const offered = provider === undefined ? [] : listOffered(provider, read.added);
+  const model = offered.find((candidate) => candidate.id === choice.model);
+
+  return { ...choice, effort: pickEffort(choice, model) };
 }
 
 type ProviderOutput = z.infer<typeof providerOutput>;

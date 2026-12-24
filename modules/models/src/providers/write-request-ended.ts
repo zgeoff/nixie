@@ -42,8 +42,8 @@ async function writeCapReached<Profile>(
   const row = await readRow(tx, end.provider);
   const read = await readChoices(tx, deps);
 
-  // An earlier key's cap says nothing of the key that is there now.
-  if ((row?.connected_seq ?? 0) > end.startedSeq) {
+  // An earlier key's cap says nothing of the key that is there now, or of none.
+  if (row?.is_connected === 0 || (row?.connected_seq ?? 0) > end.startedSeq) {
     return;
   }
 
@@ -60,7 +60,14 @@ async function writeCapReached<Profile>(
 async function readRow(tx: WriteTx<ModelsScope>, provider: string) {
   const row = await tx.db
     .selectFrom('models_providers')
-    .select(['provider', 'connected_seq', 'capped_at_ms', 'capped_model', 'capped_by'])
+    .select([
+      'provider',
+      'is_connected',
+      'connected_seq',
+      'capped_at_ms',
+      'capped_model',
+      'capped_by',
+    ])
     .where('provider', '=', provider)
     .executeTakeFirst();
 

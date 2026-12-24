@@ -111,18 +111,24 @@ export function ChoiceFields(props: ChoiceFieldsProps): ReactNode {
                 </select>
               </label>
               {found.model.canPinUpstream ? (
-                <label className={fieldStyles.label}>
-                  Only from this provider behind {found.provider.name}
-                  <input
-                    className={fieldStyles.field}
-                    onChange={(event) => {
-                      props.onPick(toPinned(picked, event.target.value));
-                    }}
-                    placeholder="Any"
-                    type="text"
-                    value={picked.upstream ?? ''}
-                  />
-                </label>
+                <div className={fieldStyles.group}>
+                  <label className={fieldStyles.label}>
+                    Only from this provider behind {found.provider.name}
+                    <input
+                      className={fieldStyles.field}
+                      onChange={(event) => {
+                        props.onPick(toPinned(picked, event.target.value));
+                      }}
+                      placeholder="Any"
+                      type="text"
+                      value={picked.upstream ?? ''}
+                    />
+                  </label>
+                  <p className={pageStyles.muted}>
+                    nixie counts the price that this page shows for the model. When this provider
+                    asks another, change the price under Models and prices.
+                  </p>
+                </div>
               ) : null}
             </div>
           </details>

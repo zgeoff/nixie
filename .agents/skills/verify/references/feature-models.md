@@ -53,20 +53,25 @@ wait on the same form when its provider isn't connected.
 
 To add a model, open "Models and prices" under "Your own model server" by its ref, and press "Add a
 model". Type any ID, because the scripted model answers to each one. Choose the model for the
-conversation with `End`, queue a reply, send a message, and read which model and window the request
-had:
+conversation with `End`, queue a reply with `action script-reply`, send a message, and read which
+model and window the request had:
 
 ```wringer
 bun verify db query "select clear from events_log where kind = 'agent.request-started' order by seq desc limit 1"
 ```
 
-To end a sign-in, press "Connect" on the ChatGPT plan, and approve the code. Choose one of the
-plan's models for the conversation, end the sign-in, then send a message. Read what the conversation
-says it waits for, and how the plan stands on the page:
+To end a sign-in, press "Connect" on the ChatGPT plan, approve the code, and wait for the page to
+show the plan as connected:
 
 ```wringer
 bun verify action plan-sign-in --state approved
 bun verify browser snapshot --until-text 'Sign in again'
+```
+
+Choose one of the plan's models for the conversation. Then end the sign-in, and send a message. Read
+what the conversation says it waits for, and how the plan stands on the page:
+
+```wringer
 bun verify action plan-sign-in --state ended
 ```
 
@@ -74,9 +79,9 @@ Move the conversation back to "Your own model server", and the waiting turn goes
 
 ## Gotchas
 
-- The scripted model answers on "Your own model server", and on OpenRouter with a made-up key. Move
-  the conversation back to one of them before you send a message. A key for any other provider goes
-  to the real provider, which refuses it.
+- The scripted model answers on "Your own model server", and on OpenRouter with a made-up key. To
+  get an answer, move the conversation back to one of them. A key for any other provider goes to the
+  real provider, which refuses it.
 - The stand-in for the ChatGPT plan runs no model, so a message on it gets no answer while the
   sign-in stands.
 - The snapshot is long, because it lists every model of every provider. Read it from its evidence

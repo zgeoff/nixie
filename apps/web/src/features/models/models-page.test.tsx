@@ -620,3 +620,46 @@ test('it offers no copies where the deployment keeps none', async () => {
 
   expect(ctx.page.queryByRole('heading', { name: 'Copies of requests' })).toBeNull();
 });
+
+test('it saves a model that holds too little for a window, whatever you typed in the field before', async () => {
+  const ctx = setupTest({
+    providers: [
+      buildMockProvider({
+        state: 'connected',
+        models: [
+          buildMockModel(),
+          buildMockModel({ id: 'moss-mini', name: 'Moss Mini', contextWindow: 50_000 }),
+        ],
+      }),
+    ],
+    conversation: {
+      choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
+      waiting: null,
+    },
+  });
+
+  const section = await ctx.page.findByRole('form', { name: 'Conversation' });
+
+  const form = within(section);
+
+  await ctx.user.type(form.getByLabelText(/^Most tokens/u), '400000');
+  await ctx.user.selectOptions(form.getByLabelText('Model'), 'Moss Mini');
+  await ctx.user.click(form.getByRole('button', { name: 'Use it' }));
+
+  expect(ctx.readPresses()).toStrictEqual([
+    {
+      operation: 'models.choose',
+      input: { conversation: { provider: 'orchard', model: 'moss-mini', effort: 'medium' } },
+    },
+  ]);
+});
+
+test('it offers no form for a model at a provider that this release lacks', async () => {
+  const ctx = setupTest({
+    providers: [buildMockProvider({ connect: 'none', asks: null, models: [] })],
+  });
+
+  await ctx.page.findByRole('listitem', { name: 'The orchard' });
+
+  expect(ctx.page.queryByText('Add a model')).toBeNull();
+});
