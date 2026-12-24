@@ -370,8 +370,10 @@ test('it says that older backups keep the text when you ask to forget a message,
 
   const asked = await page.waitForText('Forget for good');
 
+  expect(asked).toInclude('Forget this message for good? nixie erases its text.');
+
   expect(asked).toInclude(
-    "Forget this message for good? nixie erases its text. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.",
+    "Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.",
   );
 });
 
@@ -711,8 +713,10 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
 
   const conversation = await page.waitForText('I sent you the plan.');
 
+  expect(asked).toInclude('Forget this file for good? nixie erases its name and its bytes.');
+
   expect(asked).toInclude(
-    "Forget this file for good? nixie erases its name and its bytes. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.",
+    "Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.",
   );
 
   expect(asked).toInclude(
