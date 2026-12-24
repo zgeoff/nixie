@@ -69,6 +69,7 @@ test.each<[repository: 'data' | 'keys', call: RepositoryCall, nth: number]>([
   ['keys', 'listSnapshots', 1],
   ['keys', 'removeSnapshots', 1],
   ['keys', 'listSnapshots', 2],
+  ['keys', 'readHasLeftovers', 1],
   ['keys', 'check', 1],
 ])(
   'it leaves one key snapshot that opens the newest data when a forget lands at each step: %s %s %d',
@@ -762,6 +763,107 @@ test('it fails a set while storage keeps the data of one that was cut short', as
     outcome: 'failed',
     failure: 'the data repository kept data of a set that was cut short',
   });
+});
+
+test('it fails a set while storage keeps the bytes of the older keys, and publishes the next once they go', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(1, 100);
+
+  await ctx.run();
+
+  ctx.stage(2, 200);
+  ctx.keys.setRefusesDeletes(true);
+
+  await ctx.run();
+
+  ctx.stage(3, 300);
+  ctx.keys.setRefusesDeletes(false);
+
+  await ctx.run();
+
+  expect([ctx.readReceipt(2), ctx.readReceipt(3)]).toStrictEqual([
+    {
+      format: 1,
+      set: 2,
+      outcome: 'failed',
+      failure:
+        'storage still holds keys that the job removed; let the job delete from the key repository',
+    },
+    { format: 1, set: 3, outcome: 'published', publish: 3 },
+  ]);
+});
+
+test('it publishes a set while storage keeps the bytes of older data', async () => {
+  const ctx = setupTest();
+
+  ctx.data.add({
+    snapshotID: 'stray',
+    paths: [],
+    isUnfinished: true,
+    mark: { publish: 1, copyID: 'copy-1', logSeq: 100, lines: [{ lineID: 'first', fromSeq: 0 }] },
+  });
+
+  ctx.data.setRefusesDeletes(true);
+  ctx.stage(2, 200);
+
+  await ctx.run();
+
+  expect(ctx.readReceipt(2)).toStrictEqual({
+    format: 1,
+    set: 2,
+    outcome: 'published',
+    publish: 2,
+  });
+});
+
+test('it fails the withdraw of a set while storage keeps the bytes of its keys, and each set until they go', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(1, 100);
+  ctx.keys.setRefusesDeletes(true);
+
+  ctx.data.setHookAt('writePaths', 1, () => {
+    ctx.writeFloor(1);
+  });
+
+  await expect(ctx.run()).rejects.toThrow('storage still holds keys that the job removed');
+
+  ctx.stage(2, 200);
+
+  await ctx.run();
+
+  ctx.stage(3, 300);
+  ctx.keys.setRefusesDeletes(false);
+
+  await ctx.run();
+
+  expect([1, 2, 3].map((set) => ctx.readReceipt(set)?.outcome)).toStrictEqual([
+    undefined,
+    'failed',
+    'published',
+  ]);
+});
+
+test('it fails the withdraw of a set whose key snapshot storage kept', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(1, 100);
+
+  ctx.data.setHookAt('writePaths', 1, () => {
+    ctx.writeFloor(1);
+  });
+
+  const running = runPublish(
+    { data: ctx.data, keys: { ...ctx.keys, removeSnapshots: () => Promise.resolve() } },
+    {
+      backupDir: ctx.backupDir,
+      filesDir: ctx.filesDir,
+      retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
+    },
+  );
+
+  await expect(running).rejects.toThrow('storage still holds keys that the job removed');
 });
 
 test('it fails a first set whose key repository could not be pruned', async () => {

@@ -186,7 +186,7 @@ async function removeWithdrawn(
 
   // One that fails doesn't keep the other.
   const removals = await Promise.allSettled([
-    repositories.keys.removeSnapshots([own.keysID]),
+    removeKeys(repositories.keys, [own.keysID]),
     own.dataID === null ? null : repositories.data.removeSnapshots([own.dataID]),
   ]);
 
@@ -197,6 +197,26 @@ async function removeWithdrawn(
   }
 
   return true;
+}
+
+// Removes the snapshots, and resolves to the ones left. It throws unless every byte went, because the
+// keys open what was forgotten.
+async function removeKeys(
+  keys: Repository,
+  snapshotIDs: readonly string[],
+): Promise<readonly Snapshot[]> {
+  // With no snapshot to remove, a removal that was cut short may still have left the bytes of its keys.
+  await (snapshotIDs.length === 0 ? keys.prune() : keys.removeSnapshots(snapshotIDs));
+
+  const [left, hasLeftovers] = await Promise.all([keys.listSnapshots(), keys.readHasLeftovers()]);
+
+  if (hasLeftovers || left.some((snapshot) => snapshotIDs.includes(snapshot.snapshotID))) {
+    throw new RepositoryError(
+      'storage still holds keys that the job removed; let the job delete from the key repository',
+    );
+  }
+
+  return left;
 }
 
 // Removes the data that sets cut short left behind, once the set's own is listed as finished.
@@ -243,10 +263,7 @@ async function removeOlderKeys(repositories: Repositories, newestID: string): Pr
 
   const olderIDs = listed.map((snapshot) => snapshot.snapshotID).filter((id) => id !== newestID);
 
-  // With no older snapshot, a removal that was cut short may still have left the bytes of its keys.
-  await (olderIDs.length === 0 ? keys.prune() : keys.removeSnapshots(olderIDs));
-
-  const left = await keys.listSnapshots();
+  const left = await removeKeys(keys, olderIDs);
 
   if (left.length !== 1 || left[0]?.snapshotID !== newestID) {
     throw new RepositoryError(

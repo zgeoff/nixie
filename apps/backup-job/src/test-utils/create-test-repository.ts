@@ -18,6 +18,9 @@ export interface TestRepository extends Repository {
 
   // Runs the hook once, as the nth of these calls from now on starts. Returns whether it ran.
   readonly setHookAt: (call: RepositoryCall, nth: number, hook: () => void) => () => boolean;
+
+  // Whether storage refuses to delete bytes, as it does with no error.
+  readonly setRefusesDeletes: (refuses: boolean) => void;
 }
 
 interface Held extends Snapshot {
@@ -28,6 +31,7 @@ interface Held extends Snapshot {
 // A repository in memory. Null snapshots stand for a storage where none was made yet.
 export function createTestRepository(name: string): TestRepository {
   const held: { snapshots: readonly Held[] | null; count: number } = { snapshots: null, count: 0 };
+  const storage = { refusesDeletes: false, hasLeftovers: false };
   const hooks: { hook: (call: RepositoryCall) => Promise<void> | void } = { hook: () => {} };
 
   const requireSnapshots = (): readonly Held[] => {
@@ -67,6 +71,9 @@ export function createTestRepository(name: string): TestRepository {
     }));
 
   return {
+    setRefusesDeletes: (refuses) => {
+      storage.refusesDeletes = refuses;
+    },
     readMarks: () => (held.snapshots ?? []).map((snapshot) => snapshot.mark),
     readIDs: () => (held.snapshots ?? []).map((snapshot) => snapshot.snapshotID),
     add: (snapshot) => {
@@ -145,9 +152,18 @@ export function createTestRepository(name: string): TestRepository {
       held.snapshots = requireSnapshots().filter(
         (snapshot) => !snapshotIDs.includes(snapshot.snapshotID),
       );
+
+      storage.hasLeftovers = storage.refusesDeletes;
     },
     prune: async () => {
       await hooks.hook('prune');
+
+      storage.hasLeftovers &&= storage.refusesDeletes;
+    },
+    readHasLeftovers: async () => {
+      await hooks.hook('readHasLeftovers');
+
+      return storage.hasLeftovers;
     },
     removeOldSnapshots: async () => {
       await hooks.hook('removeOldSnapshots');
