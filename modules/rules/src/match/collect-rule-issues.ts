@@ -60,7 +60,7 @@ export function collectRuleIssues(body: RuleBody, installed: InstalledNames): re
           `it names the origin ${origin}, and ${pickNameFault(origin, 'an origin is a scheme, a host and a port, such as http://192.168.1.20:11434')}, so that name matches no site that nixie can contact`,
       ),
     ...collectPlaceNames(blocks, 'payment-frame')
-      .filter((frame) => !isOriginName(frame))
+      .filter((frame) => !isOriginName(frame) || /^(?:http|ws):/iu.test(frame))
       .map(
         (frame) =>
           `it names the payment frame ${frame}, and ${pickNameFault(frame, 'a payment frame is https and a host, such as https://pay.example')}, so that name matches no frame`,
@@ -122,15 +122,25 @@ function pickNameFault(name: string, usual: string): string {
   return isMixed ? 'a * can’t share a part of a name with a letter outside ASCII' : usual;
 }
 
-function isOriginName(name: string): boolean {
-  return (
-    PLACE_LIST_NAME.test(name) ||
-    ['x', '1'].some((text) => {
-      const plain = normalizeOrigin({ name, within: undefined })
-        .origin.replace(/:[\d*]*\*[\d*]*$/u, ':1')
-        .replaceAll('*', text);
+// A port never starts with 0.
+const ORIGIN_PATTERN = /^https?:\/\/(?<host>\[[^\]/\s]+\]|[^/\s:]+)(?::(?<port>[1-9*][\d*]*))?$/u;
+const MAX_PORT = 65_535;
 
-      return /^[ -~]+$/u.test(plain) && parseContact(plain).kind === 'parsed';
-    })
+function isOriginName(name: string): boolean {
+  if (PLACE_LIST_NAME.test(name)) {
+    return true;
+  }
+
+  if (!name.includes('*')) {
+    return parseContact(name).kind === 'parsed';
+  }
+
+  const parts = ORIGIN_PATTERN.exec(normalizeOrigin({ name, within: undefined }).origin)?.groups;
+  const port = parts?.['port'];
+
+  return (
+    parts !== undefined &&
+    isHostName(parts['host'] ?? '') &&
+    (port === undefined || port.includes('*') || Number(port) <= MAX_PORT)
   );
 }

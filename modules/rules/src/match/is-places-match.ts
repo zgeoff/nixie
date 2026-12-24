@@ -86,11 +86,11 @@ function isListed(entry: Entry, id: string, lists: readonly HeldList[] | undefin
     entry.in === undefined ||
     entry.in.some((name) => {
       const pattern = toPattern(entry, name);
-      const named = isOriginEntry(entry) && hasPort(pattern) ? toPortedID(id) : id;
+      const isWritten = isOriginEntry(entry) ? isOriginMatch : isPatternMatch;
 
       return PLACE_LIST_NAME.test(name)
         ? lists?.some((list) => list.name === name) === true
-        : isPatternMatch(pattern, named);
+        : isWritten(pattern, id);
     })
   );
 }
@@ -108,15 +108,25 @@ function isOriginEntry(entry: Entry): boolean {
   return entry.kind === 'origin' || entry.kind === PAYMENT_FRAME;
 }
 
-function hasPort(pattern: string): boolean {
-  return /:[\d*]+$/u.test(pattern);
-}
+const PORTED = /^(?<site>.*(?:\]|[^:\]]+)):(?<port>[\d*]+)$/u;
 
-// An origin leaves out its usual port, which a pattern with a port has to meet.
-function toPortedID(id: string): string {
-  const url = URL.parse(id);
+// A pattern with a port meets the port apart from the host, whose own digits and colons would else
+// count for it. An origin leaves out its usual port, which such a pattern has to meet.
+function isOriginMatch(pattern: string, id: string): boolean {
+  const wanted = PORTED.exec(pattern)?.groups;
+  const url = wanted === undefined ? null : URL.parse(id);
 
-  return url === null || url.port !== '' ? id : `${id}:${url.protocol === 'https:' ? '443' : '80'}`;
+  if (wanted === undefined || url === null) {
+    return isPatternMatch(pattern, id);
+  }
+
+  const usual = url.protocol === 'https:' ? '443' : '80';
+  const port = url.port === '' ? usual : url.port;
+
+  return (
+    isPatternMatch(wanted['site'] ?? '', `${url.protocol}//${url.hostname}`) &&
+    isPatternMatch(wanted['port'] ?? '', port)
+  );
 }
 
 function toOrigin(place: RuledPlace): string {

@@ -24,7 +24,8 @@ export function normalizeOrigin(written: WrittenOrigin): ContactPlace {
   };
 }
 
-const PATTERN = /^(?<scheme>https?|wss?):\/\/(?<host>[^/\s:]+)(?<port>:[\d*]+)?$/u;
+const PATTERN =
+  /^(?<scheme>https?|wss?):\/\/(?<host>\[[^\]/\s]+\]|[^/\s:]+)(?::(?<port>[\d*]+))?$/u;
 
 // A pattern keeps its port, also the usual one, because without it a host that ends in * would match
 // every port.
@@ -37,6 +38,8 @@ function normalizePattern(name: string): string {
   }
 
   const scheme = (parts['scheme'] ?? '').replace(/^ws/u, 'http');
+  const port = parts['port'];
+  const written = port === undefined ? '' : `:${/^\d+$/u.test(port) ? Number(port) : port}`;
 
-  return `${scheme}://${normalizeHost(parts['host'] ?? '')}${parts['port'] ?? ''}`;
+  return `${scheme}://${normalizeHost(parts['host'] ?? '')}${written}`;
 }

@@ -14,5 +14,8 @@ export function normalizeHost(host: string): string {
   const hasOpenLabel = lower.split('.').some((label) => /\*/u.test(label) && /[^ -~]/u.test(label));
   const ascii = hasOpenLabel || /[\s\p{Cc}/\\?#@%:[\]]/u.test(lower) ? '' : domainToASCII(lower);
 
-  return ascii === '' ? lower : ascii.replace(/\.$/u, '');
+  // A letter that ASCII writes as * would become a wildcard that nobody wrote.
+  const isWidened = ascii.split('*').length > lower.split('*').length;
+
+  return ascii === '' || isWidened ? lower : ascii.replace(/\.$/u, '');
 }

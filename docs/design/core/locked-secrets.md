@@ -221,6 +221,8 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - While a projection of secrets lacks an event, nixie keeps each lock's key and the key pair,
   because a secret that seems gone may still be locked. After a start that rebuilds the projection
   and skips nothing, the worker ends a pair that nothing needs.
+- `set-up-lock` is refused while a projection of secrets lacks an event, because a pair that seems
+  gone may come back beside the new one.
 - A forget of a locked secret can leave the key of its lock, sealed and with nothing to open.
 - `add-lock-copy` takes a copy only for a live passkey. It and `replace-recovery-copy` name the
   public key's digest, and the second also names the version it replaces. A stale one changes

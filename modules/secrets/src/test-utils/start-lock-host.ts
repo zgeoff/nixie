@@ -14,6 +14,7 @@ import { createStandInBrowser } from './create-stand-in-browser.ts';
 import type { StandInFill } from './create-stand-in-browser.ts';
 import { readStoreRows } from './read-store-rows.ts';
 import { seedSkippedLock } from './seed-skipped-lock.ts';
+import { seedSkippedPair } from './seed-skipped-pair.ts';
 
 const REF = z.object({ ref: z.string() });
 const NEW = z.object({ value: z.string(), label: z.string(), lockWith: z.string().optional() });
@@ -376,6 +377,8 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
     // Leaves the store as a rebuild that skipped the locked secret does, until a start rebuilds it.
     skipLockedSecret: (ref: string) => seedSkippedLock(testHost.store, ref),
+
+    skipPair: () => seedSkippedPair(testHost.store),
 
     // How many secrets the store holds as locked.
     readLockedCount: async () => {

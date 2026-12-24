@@ -1,0 +1,23 @@
+import { expect, test } from 'bun:test';
+import { startLockHost } from '../test-utils/start-lock-host.ts';
+import { createTestLockClient } from './cipher/test-utils/create-test-lock-client.ts';
+
+test('it makes no second key pair while the store lacks the row of the first, which the next start brings back', async () => {
+  const host = await startLockHost();
+
+  host.live.add('fern');
+
+  await host.setUp(createTestLockClient(), 'fern', 'code-moss');
+  await host.skipPair();
+
+  const again = await host.setUp(createTestLockClient(), 'fern', 'code-reed').catch(() => null);
+
+  await host.restart();
+
+  const rows = await host.readPairRows();
+
+  expect({ again: again?.kind, rows }).toStrictEqual({
+    again: 'refused',
+    rows: { pairs: 1, recovery: 1, copies: 1 },
+  });
+});

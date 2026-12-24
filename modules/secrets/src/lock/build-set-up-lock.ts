@@ -47,7 +47,10 @@ export function buildSetUpLock(kit: LocksKit, options: LockOptions | null) {
         .select('event_id')
         .executeTakeFirst();
 
-      if (pair !== undefined) {
+      const isWhole = await tx.readIsWhole();
+
+      // While a projection lacks an event, a pair that seems gone may come back beside a new one.
+      if (pair !== undefined || !isWhole) {
         return refuse({ kind: 'has-lock' as const });
       }
 
