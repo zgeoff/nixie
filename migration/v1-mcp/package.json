@@ -14,7 +14,6 @@
     "@heynixie/mcp": "workspace:*",
     "@heynixie/v1-import": "workspace:*",
     "@zgeoff/std": "catalog:",
-    "tiny-invariant": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

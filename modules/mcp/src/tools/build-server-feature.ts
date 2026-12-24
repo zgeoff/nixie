@@ -1,7 +1,6 @@
 import type { Files } from '@heynixie/files';
 import { SendRefusedError, defineFeature, done, field, refuse } from '@heynixie/kernel';
 import type { Clock, Feature, JsonObject, JsonValue, Operation, Scope } from '@heynixie/kernel';
-import { P, match } from 'ts-pattern';
 import { z } from 'zod';
 import { toServerContact } from '../address/to-server-contact.ts';
 import type { Picture } from '../call/build-reply.ts';
@@ -182,33 +181,12 @@ function buildTool(
           staged,
         };
       },
-      record: async (tx, intent, outcome) => {
-        const sent = match(outcome)
-          .with({ kind: 'done' }, (ended) => ended.sent)
-          .with({ kind: P.union('failed', 'abandoned') }, () => null)
-          .exhaustive();
+      record: (tx, intent, outcome) => {
+        const sent = outcome.kind === 'done' ? outcome.sent : null;
 
-        if (sent === null) {
-          return;
-        }
-
-        const pictures: string[] = [];
-
-        for (const staged of sent.staged) {
-          const saved = await parts.files.save(
-            tx.wired,
-            { staged },
-            { copies: [{ type: 'kernel.action', id: intent.actionID }] },
-          );
-
-          pictures.push(saved.id);
-        }
-
-        return done({
-          text: sent.text,
-          ...(sent.data === undefined ? {} : { data: sent.data }),
-          pictures,
-        });
+        return sent === null
+          ? Promise.resolve()
+          : writeReply(parts.files, tx.wired, intent.actionID, sent);
       },
     },
   };
@@ -268,4 +246,30 @@ const EXTENSIONS: Readonly<Record<PictureType, string>> = {
 
 function buildPictureName(toolName: string, index: number, picture: Picture): string {
   return `${toolName}-${index + 1}.${EXTENSIONS[picture.mediaType]}`;
+}
+
+// Keeps the pictures with the call, so forgetting the call forgets them.
+async function writeReply(
+  files: Pick<Files, 'save'>,
+  wired: Parameters<Files['save']>[0],
+  actionID: string,
+  sent: SentReply,
+) {
+  const pictures: string[] = [];
+
+  for (const staged of sent.staged) {
+    const saved = await files.save(
+      wired,
+      { staged },
+      { copies: [{ type: 'kernel.action', id: actionID }] },
+    );
+
+    pictures.push(saved.id);
+  }
+
+  return done({
+    text: sent.text,
+    ...(sent.data === undefined ? {} : { data: sent.data }),
+    pictures,
+  });
 }

@@ -1,6 +1,5 @@
 import { SendRefusedError, done, refuse } from '@heynixie/kernel';
-import type { Clock, Operation } from '@heynixie/kernel';
-import { P, match } from 'ts-pattern';
+import type { ApplyTx, Clock, NoIntent, Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { toServerContact } from '../address/to-server-contact.ts';
 import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
@@ -114,35 +113,37 @@ export function buildFindSignIn(
               });
             }),
         ),
-      record: async (tx, intent, outcome) => {
-        const site = match(outcome)
-          .with({ kind: 'done' }, (ended) => ended.sent)
-          .with({ kind: P.union('failed', 'abandoned') }, () => null)
-          .exhaustive();
+      record: (tx, intent, outcome) => {
+        const site = outcome.kind === 'done' ? outcome.sent : null;
 
-        if (site === null) {
-          return;
-        }
-
-        const server = list.findByID(intent.id);
-
-        // It can be gone or changed by the time that it answered.
-        if (
-          server?.access.kind !== 'sign-in' ||
-          server.address.url !== intent.address.url ||
-          server.address.within !== intent.address.within
-        ) {
-          return refuse({ kind: 'not-connected' as const, server: server?.name ?? '' });
-        }
-
-        await tx.append({
-          kind: MCP_KINDS.signInFound,
-          subject: { type: SERVER_SUBJECT_TYPE, id: intent.id },
-          payload: { site: { ...site } },
-        });
-
-        return done({ site: new URL(site.authorizeURL).host });
+        return site === null ? Promise.resolve() : writeSite(tx, list, intent, site);
       },
     },
   };
+}
+
+async function writeSite(
+  tx: Pick<ApplyTx<MCPScope, NoIntent>, 'append'>,
+  list: ServerList,
+  intent: z.output<typeof intentSchema>,
+  site: SignInSite,
+) {
+  const server = list.findByID(intent.id);
+
+  // It can be gone or changed by the time that it answered.
+  if (
+    server?.access.kind !== 'sign-in' ||
+    server.address.url !== intent.address.url ||
+    server.address.within !== intent.address.within
+  ) {
+    return refuse({ kind: 'not-connected' as const, server: server?.name ?? '' });
+  }
+
+  await tx.append({
+    kind: MCP_KINDS.signInFound,
+    subject: { type: SERVER_SUBJECT_TYPE, id: intent.id },
+    payload: { site: { ...site } },
+  });
+
+  return done({ site: new URL(site.authorizeURL).host });
 }
