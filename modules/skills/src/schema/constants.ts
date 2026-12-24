@@ -68,6 +68,8 @@ export const writeInputSchema = z.strictObject({
     ),
 });
 
+export type WriteInput = z.infer<typeof writeInputSchema>;
+
 const appliedSchema = z.strictObject({
   kind: z.literal('applied'),
   name: z.string(),
@@ -91,14 +93,17 @@ const refusedSchema = z.strictObject({
   problems: z.array(z.string()).readonly(),
 });
 
-export const writeOutputSchema = z.discriminatedUnion('kind', [
-  appliedSchema,
+export const writeOutputSchema = appliedSchema;
+
+export type WriteOutput = z.infer<typeof writeOutputSchema>;
+
+export const writeRefusalSchema = z.discriminatedUnion('kind', [
   unchangedSchema,
   staleSchema,
   refusedSchema,
 ]);
 
-export type WriteOutput = z.infer<typeof writeOutputSchema>;
+export type WriteRefusal = z.infer<typeof writeRefusalSchema>;
 
 export const editInputSchema = z.strictObject({
   name: listedNameSchema,
@@ -123,13 +128,14 @@ export const editInputSchema = z.strictObject({
 
 export type EditInput = z.infer<typeof editInputSchema>;
 
-export const editOutputSchema = z.discriminatedUnion('kind', [
-  appliedSchema,
+export const editRefusalSchema = z.discriminatedUnion('kind', [
   unchangedSchema,
   staleSchema,
   refusedSchema,
   z.strictObject({ kind: z.literal('not-listed'), skill: z.string() }),
 ]);
+
+export type EditRefusal = z.infer<typeof editRefusalSchema>;
 
 export const retireInputSchema = z.strictObject({
   name: z.string().describe('The name of a skill you wrote, such as invoice-format.'),
@@ -142,10 +148,14 @@ export const retireInputSchema = z.strictObject({
 export const retireOutputSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('retired'), name: z.string() }),
   z.strictObject({ kind: z.literal('restored'), name: z.string() }),
-  z.strictObject({ kind: z.literal('refused'), reason: z.string() }),
 ]);
 
 export type RetireOutput = z.infer<typeof retireOutputSchema>;
+
+export const retireRefusalSchema = z.strictObject({
+  kind: z.literal('refused'),
+  reason: z.string(),
+});
 
 const listedSkillSchema = z.strictObject({
   name: z.string(),

@@ -15,6 +15,8 @@ export async function writeWaitStopped(
   const offering = deps.getKnown().offers.get(row.trigger_name)?.offering;
   const subject = { type: WAIT_SUBJECT_TYPE, id: row.wait_id } as const;
 
+  await tx.withdrawQuestions(subject);
+
   if (offering === undefined) {
     if (row.is_forgotten === 0 && row.until_ms !== OVER_UNTIL_MS) {
       await tx.append({ kind: WAIT_KINDS.untilSet, subject, clear: { untilMs: OVER_UNTIL_MS } });

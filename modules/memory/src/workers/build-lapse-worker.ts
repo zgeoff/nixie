@@ -26,9 +26,13 @@ export function buildLapseWorker(items: MemoryItems): Worker<MemoryScope> {
           .execute();
 
         for (const row of due) {
-          await items.retire(tx, { type: MEMORY_ITEM_TYPE, id: row.item_id }, row.version, {
+          const item = { type: MEMORY_ITEM_TYPE, id: row.item_id } as const;
+
+          await items.retire(tx, item, row.version, {
             clear: { [MEMORY_CLEAR_KEY]: { lapse: true } },
           });
+
+          await tx.withdrawQuestions(item);
         }
       });
     },

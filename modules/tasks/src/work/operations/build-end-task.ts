@@ -47,7 +47,14 @@ export function buildEndTask(): Operation<
 
       return isEndable(task) ? undefined : { kind: 'refused', refusal: NOT_ONGOING };
     },
-    impact: () => CHANGES_TASKS,
+    impact: (_input, tx) => {
+      const taskID = findTaskID(tx.action.cause);
+
+      return {
+        ...CHANGES_TASKS,
+        uses: taskID === undefined ? [] : [{ type: TASK_SUBJECT_TYPE, id: taskID }],
+      };
+    },
     describe: (input) => ({
       sentence: 'End this task',
       fields: [{ label: 'Reason', value: input.reason }],

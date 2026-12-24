@@ -1,10 +1,15 @@
-import type { ApplyTx, NoIntent } from '@heynixie/kernel';
+import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
 import type { ReminderOptions, ReminderRow, RemindersScope } from '../types.ts';
+
+// The transaction of a check or an apply, which says who acts.
+export interface ActorTx extends Pick<ReadTx<RemindersScope>, 'db'> {
+  readonly action: Pick<ActionOrigin, 'actor'>;
+}
 
 // An actor that sees all, as the owner does, sees every reminder; any other actor sees only the
 // ones it set.
 export async function readVisibleReminder(
-  tx: Pick<ApplyTx<RemindersScope, NoIntent>, 'db' | 'action'>,
+  tx: ActorTx,
   reminderID: string,
   seesAll: ReminderOptions['seesAll'],
 ): Promise<ReminderRow | undefined> {

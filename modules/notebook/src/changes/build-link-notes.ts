@@ -1,5 +1,6 @@
-import type { ApplyTx, NewEvent, ReadTx } from '@heynixie/kernel';
-import { done } from '@heynixie/kernel';
+import type { ApplyTx, NewEvent, ReadTx, SubjectID } from '@heynixie/kernel';
+import { done, refuse } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { EVENT_TARGET_TYPE, LINKED_KIND, NOTE_SUBJECT_TYPE } from '../constants.ts';
 import { hasPartOfPath } from '../decide/has-part-of-path.ts';
@@ -18,9 +19,9 @@ import { toNoteID } from '../views/to-note-id.ts';
 import { describeLink } from './describe/describe-link.ts';
 
 const noteIDs = z.array(noteIDSchema);
+const linkOutput = z.strictObject({ kind: z.literal('linked'), linkID: z.string(), noteIDs });
 
-const linkOutput = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('linked'), linkID: z.string(), noteIDs }),
+const linkRefusal = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('already-linked'), linkID: z.string(), noteIDs }),
   z.strictObject({ kind: z.literal('not-found'), which: z.enum(['from', 'to']), noteIDs }),
   z.strictObject({ kind: z.literal('same-note'), noteIDs }),
@@ -40,31 +41,67 @@ export function buildLinkNotes(context: NotebookContext) {
     input: linkNotesInput,
     content: ['reason'],
     output: linkOutput,
-    check: (input) => collectLinkIssues(input),
-    impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
+    refusal: linkRefusal,
+    describeRefusal: (refusal) =>
+      match(refusal)
+        .with({ kind: 'already-linked' }, () => 'The two are linked that way already.')
+        .with({ kind: 'not-found' }, () => 'One end of the link is not there.')
+        .with({ kind: 'same-note' }, () => 'A note cannot link to itself.')
+        .with({ kind: 'cycle' }, () => 'A note cannot be part of itself through another note.')
+        .exhaustive(),
+    check: async (input, tx) => {
+      const issues = collectLinkIssues(input);
+
+      if (issues.length > 0) {
+        return issues;
+      }
+
+      const found = await readLinkable(tx, input, context.isAssistant(tx.action.actor.id));
+
+      return found.kind === 'refused' ? found : undefined;
+    },
+    impact: async (input, tx) => {
+      const found = await readLinkable(tx, input, context.isAssistant(tx.action.actor.id));
+
+      // An event goes when the note it belongs to is forgotten, so a link to one uses that note too.
+      const usedIDs = found.kind === 'found' ? found.noteIDs : [input.fromNoteID, input.to.noteID];
+
+      return {
+        changesData: true,
+        undoable: false,
+        destinations: [],
+        widensAccess: false,
+        uses: usedIDs.flatMap((id) => (id === undefined ? [] : [{ type: NOTE_SUBJECT_TYPE, id }])),
+      };
+    },
     describe: (input, tx) => describeLink(tx, input),
 
     // A link's reason may cite a private note, so every link counts.
     isPrivate: () => true,
-    apply: async (tx, input) => {
-      const output = await writeLink(tx, input, context.isAssistant(tx.action.actor.id));
-
-      return done(output);
-    },
+    apply: (tx, input) => writeLink(tx, input, context.isAssistant(tx.action.actor.id)),
   });
 }
 
-type LinkOutput = z.infer<typeof linkOutput>;
+type Linkable =
+  | {
+      readonly kind: 'found';
+      readonly fromNoteID: string;
+      readonly to: LinkTarget;
+      readonly ownerNoteID: string | null;
+      readonly noteIDs: SubjectID<'notebook.note'>[];
+    }
+  | { readonly kind: 'refused'; readonly refusal: z.infer<typeof linkRefusal> };
 
-async function writeLink(
-  tx: ApplyTx<NotebookScope, never>,
+// The two ends as they stand, or why no link can join them.
+async function readLinkable(
+  tx: ReadTx<NotebookScope>,
   input: LinkNotesInput,
   isAssistant: boolean,
-): Promise<LinkOutput> {
+): Promise<Linkable> {
   const from = await readVisibleNote(tx, input.fromNoteID, isAssistant);
 
   if (from === undefined || from.state === 'forgotten') {
-    return { kind: 'not-found', which: 'from', noteIDs: [] };
+    return refuse({ kind: 'not-found', which: 'from', noteIDs: [] });
   }
 
   const fromID = toNoteID(from.noteID);
@@ -74,20 +111,20 @@ async function writeLink(
   const resolved = await resolveTarget(tx, input, isAssistant);
 
   if (resolved.kind === 'hidden') {
-    return { kind: 'not-found', which: 'to', noteIDs: [fromID] };
+    return refuse({ kind: 'not-found', which: 'to', noteIDs: [fromID] });
   }
 
   const to = resolved.to;
 
   if (to.kind === 'note' && to.noteID === from.noteID) {
-    return { kind: 'same-note', noteIDs: [fromID] };
+    return refuse({ kind: 'same-note', noteIDs: [fromID] });
   }
 
   if (to.kind === 'note' && input.type === 'part-of') {
     const edges = await readPartOfEdges(tx);
 
     if (hasPartOfPath(edges, to.noteID, from.noteID)) {
-      return { kind: 'cycle', noteIDs: [fromID, toNoteID(to.noteID)] };
+      return refuse({ kind: 'cycle', noteIDs: [fromID, toNoteID(to.noteID)] });
     }
   }
 
@@ -104,27 +141,9 @@ async function writeLink(
     .where('type', '=', input.type)
     .executeTakeFirst();
 
-  if (existing !== undefined) {
-    return { kind: 'already-linked', linkID: existing.link_id, noteIDs: linkedIDs };
-  }
-
-  const references: NonNullable<NewEvent['references']>[number][] = [
-    ...(to.kind === 'event'
-      ? [{ role: 'cites', target: { type: EVENT_TARGET_TYPE, id: to.eventID } }]
-      : []),
-    ...(ownerID === null
-      ? []
-      : [{ role: 'copies', target: { type: NOTE_SUBJECT_TYPE, id: ownerID } }]),
-  ];
-
-  const appended = await tx.append({
-    kind: LINKED_KIND,
-    subject: { type: NOTE_SUBJECT_TYPE, id: from.noteID },
-    references,
-    payload: { to: { ...to }, type: input.type, reason: input.reason ?? null },
-  });
-
-  return { kind: 'linked', linkID: appended.eventID, noteIDs: linkedIDs };
+  return existing === undefined
+    ? { kind: 'found', fromNoteID: from.noteID, to, ownerNoteID: ownerID, noteIDs: linkedIDs }
+    : refuse({ kind: 'already-linked', linkID: existing.link_id, noteIDs: linkedIDs });
 }
 
 type ResolvedTarget =
@@ -188,4 +207,37 @@ async function readPartOfEdges(tx: ReadTx<NotebookScope>): Promise<PartOfEdge[]>
     .execute();
 
   return rows.map((row) => ({ fromNoteID: row.from_note_id, toNoteID: row.target_id }));
+}
+
+async function writeLink(
+  tx: ApplyTx<NotebookScope, never>,
+  input: LinkNotesInput,
+  isAssistant: boolean,
+) {
+  const found = await readLinkable(tx, input, isAssistant);
+
+  if (found.kind === 'refused') {
+    return found;
+  }
+
+  const to = found.to;
+  const ownerID = found.ownerNoteID;
+
+  const references: NonNullable<NewEvent['references']>[number][] = [
+    ...(to.kind === 'event'
+      ? [{ role: 'cites', target: { type: EVENT_TARGET_TYPE, id: to.eventID } }]
+      : []),
+    ...(ownerID === null
+      ? []
+      : [{ role: 'copies', target: { type: NOTE_SUBJECT_TYPE, id: ownerID } }]),
+  ];
+
+  const appended = await tx.append({
+    kind: LINKED_KIND,
+    subject: { type: NOTE_SUBJECT_TYPE, id: found.fromNoteID },
+    references,
+    payload: { to: { ...to }, type: input.type, reason: input.reason ?? null },
+  });
+
+  return done({ kind: 'linked', linkID: appended.eventID, noteIDs: found.noteIDs });
 }

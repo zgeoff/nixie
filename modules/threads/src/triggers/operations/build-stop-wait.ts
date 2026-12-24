@@ -46,7 +46,10 @@ export function buildStopWait(deps: Pick<TriggerDeps, 'getKnown'>): StopWaitOper
 
       return row === null ? { kind: 'refused', refusal: UNKNOWN } : undefined;
     },
-    impact: () => CHANGES_WAITS,
+    impact: (request) => ({
+      ...CHANGES_WAITS,
+      uses: [{ type: WAIT_SUBJECT_TYPE, id: request.wait }],
+    }),
     describe: async (request, tx) => {
       const row = await readListedWait(tx, request.wait);
 

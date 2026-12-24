@@ -22,6 +22,7 @@ export async function writeRunEnded(
   invariant(task !== null, 'a run goes with its task');
 
   await tx.append({ kind: TASK_KINDS.runEnded, subject, clear: { outcome } });
+  await tx.withdrawQuestions(subject);
 
   if (run.limit_meter !== null) {
     await tx.release(subject, LIMIT_HOLD_REASON);

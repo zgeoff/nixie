@@ -55,10 +55,16 @@ async function setupTest() {
   const helper = { id: 'helper', label: 'Helper' };
   const judged: { readonly operation: string; readonly undoable: boolean }[] = [];
 
+  // The operations the owner is asked about first.
+  const held = new Set<string>();
+
   const policy: Policy = (_wired, input) => {
     judged.push({ operation: input.operation, undoable: input.impact.undoable });
 
-    return Promise.resolve({ kind: 'allow', reason: { text: 'the test policy', credits: [] } });
+    return Promise.resolve({
+      kind: held.has(input.operation) ? 'ask' : 'allow',
+      reason: { text: 'the test policy', credits: [] },
+    });
   };
 
   const testHost = await startTestHost({
@@ -97,6 +103,19 @@ async function setupTest() {
       );
 
       Object.assign(running, next, { host, owner: host.capability() });
+    },
+
+    hold: (operation: string) => {
+      held.add(operation);
+    },
+    countJudged: (operation: string) =>
+      judged.filter((call) => call.operation === operation).length,
+    countOpenCards: async () => {
+      const questions = await running.owner.act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', 'the questions read');
+
+      return questions.value.length;
     },
 
     // Whether the policy saw each call of the operation as a change that can be undone.
@@ -538,6 +557,22 @@ test.each([
   expect(timers).toStrictEqual([]);
 });
 
+test('it asks nobody about a reminder whose time has passed', async () => {
+  const ctx = await setupTest();
+
+  ctx.hold('reminders.set');
+
+  const result = await ctx.owner.act('reminders.set', {
+    text: 'Stretch',
+    dueAtMs: ctx.clock.now() - 1000,
+  });
+
+  expect({ kind: result.kind, judged: ctx.countJudged('reminders.set') }).toStrictEqual({
+    kind: 'refused',
+    judged: 0,
+  });
+});
+
 test('it stops delivery on cancel and keeps the text and history', async () => {
   const ctx = await setupTest();
 
@@ -631,6 +666,45 @@ test('it answers a second cancel with already-cancelled', async () => {
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'already-cancelled' },
+  });
+});
+
+test('it closes the card of a held cancel once the reminder moves', async () => {
+  const ctx = await setupTest();
+
+  const dueAtMs = ctx.clock.now() + 60_000;
+
+  const set = await ctx.helper.act('reminders.set', { text: 'Feed the cat', dueAtMs });
+
+  invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder was set');
+
+  const reminderID = set.value.reminderID;
+
+  ctx.hold('reminders.cancel');
+
+  const held = await ctx.helper.act('reminders.cancel', { reminderID });
+  const before = await ctx.countOpenCards();
+
+  await ctx.owner.act('reminders.reschedule', { reminderID, dueAtMs: dueAtMs + 60_000 });
+
+  const after = await ctx.countOpenCards();
+
+  expect({ held: held.kind, before, after }).toStrictEqual({ held: 'asked', before: 1, after: 0 });
+});
+
+test('it asks nobody about a cancel of a reminder already delivered', async () => {
+  const ctx = await setupTest();
+  const set = await ctx.setReminder({ text: 'Feed the cat', dueAtMs: ctx.clock.now() + 60_000 });
+
+  await ctx.fire(set);
+
+  ctx.hold('reminders.cancel');
+
+  const result = await ctx.owner.act('reminders.cancel', { reminderID: set.reminderID });
+
+  expect({ result, judged: ctx.countJudged('reminders.cancel') }).toStrictEqual({
+    result: { kind: 'refused', actionID: expect.any(String), refusal: { kind: 'delivered' } },
+    judged: 0,
   });
 });
 

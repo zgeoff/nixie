@@ -8,6 +8,8 @@ import { buildStoredInput } from './build-stored-input.ts';
 import { ACTION_STARTED, CUT_OFF_REASON, FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
 import { judgeAction } from './judge-action.ts';
+import { readImpact } from './read-impact.ts';
+import type { ReadImpact } from './read-impact.ts';
 import { readOnceReplay } from './read-once-replay.ts';
 import { runCheck } from './run-check.ts';
 import type { Checked } from './run-check.ts';
@@ -276,20 +278,33 @@ async function writeHeld(
         })
       : null;
 
-  return match(checked)
-    .with(null, () =>
-      writeRulingOutcome(deps, ktx, {
+  if (checked === null) {
+    const read = await readUses(deps, ktx, held);
+
+    if (read.kind === 'failed') {
+      return writeFailed(deps, ktx, {
+        ...pickRan(action),
         actionID,
-        ruling: held.ruling,
-        impact: held.impact,
-        cardContacts: held.cardContacts,
-        installed: action.installed,
-        value: action.value,
-        run: action.request.run,
-        reach: action.request.reach,
-        inputDigest: action.inputDigest,
-      }),
-    )
+        isShared: true,
+        reason: read.reason,
+        reads: read.reads,
+      });
+    }
+
+    return writeRulingOutcome(deps, ktx, {
+      actionID,
+      ruling: held.ruling,
+      impact: { ...held.impact, uses: read.uses },
+      cardContacts: held.cardContacts,
+      installed: action.installed,
+      value: action.value,
+      run: action.request.run,
+      reach: action.request.reach,
+      inputDigest: action.inputDigest,
+    });
+  }
+
+  return match(checked)
     .with({ kind: 'refused' }, (refused) => writeRefused(ktx, actionID, action, refused))
     .with({ kind: 'failed' }, (failed) =>
       writeFailed(deps, ktx, { ...failed, ...pickRan(action), actionID, isShared: true }),
@@ -304,6 +319,26 @@ async function writeHeld(
       }),
     )
     .exhaustive();
+}
+
+type ReadUses =
+  | { readonly kind: 'read'; readonly uses: readonly SubjectRef[] }
+  | Extract<ReadImpact, { kind: 'failed' }>;
+
+// What the action uses as the store stands under the writer. A card that named what it used before
+// would stay open after the thing it now needs is gone.
+async function readUses(deps: ActDeps, ktx: KernelWriteTx, held: HeldAction): Promise<ReadUses> {
+  if (held.ruling.kind !== 'ask') {
+    return { kind: 'read', uses: held.impact.uses ?? [] };
+  }
+
+  const read = await readImpact(deps, ktx, {
+    installed: held.action.installed,
+    asker: held.action.request,
+    value: held.action.value,
+  });
+
+  return read.kind === 'read' ? { kind: 'read', uses: read.impact.uses ?? [] } : read;
 }
 
 // Work that runs outside a transaction cannot wait on a question, so an ask denies it.

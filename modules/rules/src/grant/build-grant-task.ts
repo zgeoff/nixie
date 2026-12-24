@@ -70,7 +70,17 @@ export function buildGrantTask(
 
       return refusal === null ? undefined : { kind: 'refused', refusal };
     },
-    impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: true }),
+    impact: async (input, tx) => {
+      const task = await deps.readTask(tx.wired, input.taskID);
+
+      return {
+        changesData: true,
+        undoable: false,
+        destinations: [],
+        widensAccess: true,
+        ...(task === null ? {} : { uses: [task.task, toOfferSubject(input.taskID)] }),
+      };
+    },
     describe: async (input, tx) => {
       const plan = await readPlan(tx, input);
 
@@ -132,6 +142,8 @@ export function buildGrantTask(
         rules.push(written.shortID);
       }
 
+      await tx.withdrawQuestions(toOfferSubject(input.taskID));
+
       return done({ rules });
     },
   };
@@ -173,4 +185,10 @@ function findRefusal(plan: GrantPlan | null): GrantTaskRefusal | null {
         code: 'nothing_to_change',
         message: 'The rules already let the task do all that a rule can allow ahead.',
       };
+}
+
+// What the offers for one task share, so writing the rules of one closes the others. A feature closes
+// cards by subjects of its own alone.
+function toOfferSubject(taskID: string) {
+  return { type: 'rules.rule', id: taskID } as const;
 }
