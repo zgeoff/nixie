@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { sql } from 'kysely';
+import { z } from 'zod';
 import type { SubjectRef } from '../core-tier/types.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
@@ -179,6 +180,22 @@ async function setupTest() {
       await running.host
         .capability()
         .act('kernel.answer', { choice: 'later', laterUntilMs, ...card });
+    },
+
+    // Forgets the bed that the first sowing made.
+    forgetBed: async () => {
+      const [notice] = running.host.notices;
+      const result = notice?.result;
+      const sown = z.object({ value: z.object({ bedID: z.string() }) }).parse(result);
+
+      await running.host
+        .capability()
+        .act('kernel.forget', { subject: { type: 'pump.bed', id: sown.value.bedID } });
+    },
+    readHeldAnswerKinds: async () => {
+      const payloads = await running.host.readKindPayloads('kernel.answer-held');
+
+      return payloads.map((payload) => payload.kind);
     },
 
     // When the user approved each action that its caller heard of late.
@@ -407,6 +424,29 @@ test('it holds an approval of held work, runs it once when the hold is lifted, a
     card: null,
     approvals: [approvedAtMs],
   });
+});
+
+test('it erases what a held approval kept once the item that the action wrote is forgotten', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('pump.sow');
+
+  await ctx.act('pump.sow', 'beans');
+  await ctx.hold(ctx.job, 'limit');
+  await ctx.answer('approve');
+  await ctx.release(ctx.job, 'limit');
+
+  await waitFor(() => {
+    expect(ctx.listApprovalTimes()).toHaveLength(1);
+  });
+
+  const before = await ctx.readHeldAnswerKinds();
+
+  await ctx.forgetBed();
+
+  const after = await ctx.readHeldAnswerKinds();
+
+  expect({ before, after }).toStrictEqual({ before: ['present'], after: ['erased'] });
 });
 
 test('it holds an approval of work that uses a held subject', async () => {

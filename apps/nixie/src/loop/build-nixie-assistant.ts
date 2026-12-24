@@ -119,9 +119,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         features: collectFeatureNames(reach.forKind(CONVERSATION_FEATURE)),
       });
 
-      const text = wakeAfterMs === null ? system.text : `${system.text}\n\n${IDLE_WAKE_SENTENCE}`;
+      const whole = wakeAfterMs === null ? system : `${system}\n\n${IDLE_WAKE_SENTENCE}`;
 
-      return Promise.resolve({ text, sources: system.sources });
+      return Promise.resolve(whole);
     },
     ownerName,
     readZone,

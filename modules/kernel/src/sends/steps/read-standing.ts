@@ -1,4 +1,5 @@
 import { toTagged } from '@zgeoff/std';
+import { readIsActionForgotten } from '../../act/read-is-action-forgotten.ts';
 import type { KernelWriteTx } from '../../kernel-parts.ts';
 import type { ActionID } from '../../types.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
@@ -18,10 +19,11 @@ export async function readStanding(
   deps: SendsDeps,
   row: SendRow,
 ): Promise<SendStanding> {
-  const isForgotten = await deps.context.log.readIsErased(ktx.tx, {
-    type: 'kernel.action',
-    id: row.action_id,
-  });
+  const isForgotten = await readIsActionForgotten(
+    deps.context.log,
+    ktx,
+    toTagged<ActionID>(row.action_id),
+  );
 
   const action = await deps.parts().actions.readActionFacts(ktx, toTagged<ActionID>(row.action_id));
 

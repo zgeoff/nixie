@@ -1,5 +1,5 @@
 import { agent } from '@heynixie/agent';
-import type { ModelReply, QuotingText } from '@heynixie/agent';
+import type { ModelReply } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
 import type { ActionOrigin, ReadTx, WriteTx } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
@@ -44,14 +44,10 @@ import type { CreateTasksOptions, TaskContext, TaskParts, WorkFrame } from './ty
 // of its runs, and an ongoing one keeps its one thread. What starts a task is a trigger, which tasks
 // never looks into.
 export function createTasks(options: CreateTasksOptions) {
-  const readSystem = async (tx: ReadTx<TasksScope>, threadID: string): Promise<QuotingText> => {
+  const readSystem = async (tx: ReadTx<TasksScope>, threadID: string): Promise<string> => {
     const frame = await readFrame(tx, threadID);
-    const system = await options.renderSystem(tx.wired, frame);
 
-    // The prompt gives the task's name and brief.
-    const task = { type: TASK_SUBJECT_TYPE, id: toTaskID(threadID) };
-
-    return { text: system.text, sources: [task, ...system.sources] };
+    return options.renderSystem(tx.wired, frame);
   };
 
   const work = agent.modelThreads.use<TasksScope>({
@@ -143,25 +139,15 @@ export function createTasks(options: CreateTasksOptions) {
     // What rules for a task would cover, or null once it has ended.
     readTaskGrant: kit.readPort((tx, taskID: string) => readTaskGrant(tx, parts, taskID)),
 
-    // The name of the task that a thread works for, or null for any other thread. One whose name was
-    // forgotten reads as its ID, which quotes nothing.
-    readTaskName: kit.readPort(async (tx, threadID: string): Promise<QuotingText | null> => {
+    // The name of the task that a thread works for, or null for any other thread.
+    readTaskName: kit.readPort(async (tx, threadID: string): Promise<string | null> => {
       if (!threadID.startsWith(toThreadID(''))) {
         return null;
       }
 
       const task = await readTask(tx, toTaskID(threadID));
 
-      if (task === null) {
-        return null;
-      }
-
-      const name = await readTaskName(tx, task);
-
-      return {
-        text: name,
-        sources: name === task.task_id ? [] : [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
-      };
+      return task === null ? null : readTaskName(tx, task);
     }),
 
     // Whether the open run of a thread has a dollar limit, so its model needs a known price.

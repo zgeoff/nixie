@@ -6,8 +6,8 @@ import type { LoopScope } from '../types.ts';
 
 const REFERENCES = z.array(z.object({ type: z.string(), id: z.string() }));
 
-// Every subject that a request quotes, once each: what its records copy or quote, the files whose
-// picture or name it shows, and what its other words quote.
+// Every subject that a request quotes, once each: what its records copy or quote, and the files whose
+// picture or name it shows.
 export async function readQuotedSubjects(
   tx: ReadTx<LoopScope>,
   threadID: string,
@@ -28,10 +28,7 @@ export async function readQuotedSubjects(
 
   return [
     ...new Map(
-      [...references, ...files, ...sentIDs.quoted].map((reference) => [
-        JSON.stringify(reference),
-        reference,
-      ]),
+      [...references, ...files].map((reference) => [JSON.stringify(reference), reference]),
     ).values(),
   ];
 }

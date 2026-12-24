@@ -63,6 +63,13 @@ export function buildForgetRun(): Operation<
         }
       }
 
+      // A forget of a file the run read takes its output alone, so the files it wrote can still go.
+      const hasOutput = !(await tx.readIsErased({ type: RUN_SUBJECT_TYPE, id: input.run }));
+
+      if (!hasOutput && kept.length === 0) {
+        return refuse({ kind: 'not-found' } as const);
+      }
+
       const erased = await tx.forget({ type: RUN_SUBJECT_TYPE, id: input.run });
 
       return done({

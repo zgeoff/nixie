@@ -29,7 +29,6 @@ test('it finds text from outside under a key that a file names, by the name it s
   expect(shown).toStrictEqual({
     value: { captions: { fle_7q3z: 'a gate' } },
     files: [],
-    namedFiles: [],
     outside: [{ path: ['captions', 'fle_7q3z'], value: 'a gate' }],
   });
 });

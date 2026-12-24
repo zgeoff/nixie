@@ -28,7 +28,7 @@ async function setupTest() {
   const openSurface = (host: SurfaceHost) =>
     createToolSurface(host, {
       startsLoaded: 'all',
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID, sources: [] }),
+      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName,
       log: () => {},
     });
@@ -45,7 +45,7 @@ async function setupTest() {
 
   const work = agent.modelThreads.use<GardenScope>({
     slots: 1,
-    renderSystem: () => Promise.resolve({ text: 'You tend a garden.', sources: [] }),
+    renderSystem: () => Promise.resolve('You tend a garden.'),
   });
 
   const kit = defineFeature()({

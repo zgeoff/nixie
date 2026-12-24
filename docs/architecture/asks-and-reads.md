@@ -93,6 +93,4 @@ a forget could never find a copy of one.
 
 A feature can word the instruction that asks for a summary, with `renderCompaction`. Its words take
 the place of the agent's own, and the agent still frames them as a message from nixie, so the model
-never takes them for something the user said. The feature also names what its words quote, because
-no record of the transcript holds those words, and a forget must still cut the request and remove
-its copy.
+never takes them for something the user said.

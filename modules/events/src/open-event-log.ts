@@ -33,6 +33,7 @@ import { readPresent } from './log/read-present.ts';
 import { readSubjectState } from './log/read-subject-state.ts';
 import { removeKeylessContent } from './log/remove-keyless-content.ts';
 import { traceCopies } from './log/trace-copies.ts';
+import { traceQuotes } from './log/trace-quotes.ts';
 import { writeEventRecord } from './log/write-event-record.ts';
 import { writeLastForgetSeq } from './log/write-last-forget-seq.ts';
 import { applyToProjections } from './projections/apply-to-projections.ts';
@@ -273,7 +274,9 @@ export function openEventLog(options: EventLogOptions): EventLog {
       return log.erase(tx, { subject, eventIDs: intact }, { ...by, why: 'dropped' });
     },
 
-    traceCopies: (tx, subjects) => traceCopies(tx, subjects),
+    traceCopies: (tx, subject) => traceCopies(tx, subject),
+
+    traceQuotes: (tx, subject) => traceQuotes(tx, { events: [], subjects: [subject] }),
 
     probeHeld: (tx, subject) => probeHeld(tx, subject),
 

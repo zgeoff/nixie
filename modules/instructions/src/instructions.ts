@@ -16,7 +16,6 @@ import { parsePromptBody } from './state/parse-prompt-body.ts';
 import type {
   InstructionsOptions,
   PromptContexts,
-  PromptID,
   PromptOverrides,
   PromptRegistry,
 } from './types.ts';
@@ -40,22 +39,8 @@ const READ_IMPACT = {
   widensAccess: false,
 } as const;
 
-// A rendered prompt, with the persona and the override it quotes. Forgetting one erases each copy of it.
-interface RenderedPrompt {
-  readonly text: string;
-  readonly sources: readonly SubjectRef[];
-}
-
 interface RenderedTask extends Omit<PromptContexts['task'], 'persona'> {
   readonly hasPersona: boolean;
-}
-
-// The persona and overrides committed so far, each with the item that holds it.
-interface HeldPrompts {
-  readonly persona: string;
-  readonly personaItem: SubjectRef | null;
-  readonly overrides: PromptOverrides;
-  readonly overrideItems: Partial<Record<PromptID, SubjectRef>>;
 }
 
 // The owner's persona and prompt overrides, each a versioned item that only the owner changes, and
@@ -163,28 +148,22 @@ export function instructions(options: InstructionsOptions = {}) {
     inMemory: [current.projection],
   });
 
-  const collectHeld = (): HeldPrompts => {
+  const collectHeld = (): { persona: string; overrides: PromptOverrides } => {
     const active = current.list().filter((entry) => entry.state === 'active');
     let persona = '';
-    let personaItem: SubjectRef | null = null;
-    const overrideItems: Partial<Record<PromptID, SubjectRef>> = {};
 
     const overrides: Record<string, { parts: Record<string, string>; template: string | null }> =
       {};
 
     for (const entry of active) {
-      const item = { type: 'instructions.prompt', id: entry.itemID };
-
       if (entry.body.kind === 'persona') {
         persona = entry.body.text;
-        personaItem = persona === '' ? null : item;
       } else if (Object.keys(entry.body.parts).length > 0 || entry.body.template !== null) {
         overrides[entry.body.prompt] = { parts: entry.body.parts, template: entry.body.template };
-        overrideItems[entry.body.prompt] = item;
       }
     }
 
-    return { persona, personaItem, overrides, overrideItems };
+    return { persona, overrides };
   };
 
   return {
@@ -192,22 +171,24 @@ export function instructions(options: InstructionsOptions = {}) {
 
     // The session prompt from the persona and overrides committed so far. Call it after the host
     // has started, when the replay has filled them in.
-    renderSession: (context: Omit<PromptContexts['session'], 'persona'>): RenderedPrompt => {
+    renderSession: (context: Omit<PromptContexts['session'], 'persona'>) => {
       const held = collectHeld();
 
-      return buildRendered(held, 'session', (persona, overrides) =>
-        renderPrompt(registry, 'session', { ...context, persona }, overrides),
+      return renderPrompt(
+        registry,
+        'session',
+        { ...context, persona: held.persona },
+        held.overrides,
       );
     },
 
     // The prompt of one task. A task created without the persona reads none.
-    renderTask: (context: RenderedTask): RenderedPrompt => {
+    renderTask: (context: RenderedTask) => {
       const { hasPersona, ...shown } = context;
       const held = collectHeld();
+      const persona = hasPersona ? held.persona : '';
 
-      return buildRendered(held, 'task', (persona, overrides) =>
-        renderPrompt(registry, 'task', { ...shown, persona: hasPersona ? persona : '' }, overrides),
-      );
+      return renderPrompt(registry, 'task', { ...shown, persona }, held.overrides);
     },
     readOverrides: (): PromptOverrides => collectHeld().overrides,
   };
@@ -303,19 +284,4 @@ function trimLineBreaks(text: string): string {
 
 function pickPromptKey(body: PromptBody): string {
   return body.kind === 'persona' ? 'persona' : body.prompt;
-}
-
-// A template can leave the persona out, and a part can be hidden, so a prompt quotes only an item that
-// its text depends on. The other persona isn't empty, because an override may show words of its own only
-// while there is a persona, and those words don't quote it.
-function buildRendered(
-  held: HeldPrompts,
-  prompt: PromptID,
-  render: (persona: string, overrides: PromptOverrides) => string,
-): RenderedPrompt {
-  const text = render(held.persona, held.overrides);
-  const persona = render(`${held.persona}#`, held.overrides) === text ? null : held.personaItem;
-  const override = render(held.persona, {}) === text ? null : held.overrideItems[prompt];
-
-  return { text, sources: [persona, override].flatMap((item) => item ?? []) };
 }

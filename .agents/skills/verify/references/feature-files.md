@@ -53,6 +53,16 @@ bun verify browser snapshot --until-text 'nixie keeps no files'
 bun verify db query "select run_id from code_runs"
 ```
 
+To have a second code run read a file that nixie holds, queue this. The program finds the file in
+its working folder, under the name in `path`:
+
+```wringer
+bun verify action script-reply --code-run '{"language":"bash","program":"cat tides.csv","files":[{"path":"tides.csv","file":"<short ID>"}]}' --text 'I read the table.'
+```
+
+Read the short ID of each file with
+`db query "select short_id from events_short_ids where subject_type = 'files.file'"`.
+
 ## Gotchas
 
 - When the Files page lists more than one file, press the file's "Forget" by its ref, and wait until

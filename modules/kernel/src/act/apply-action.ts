@@ -1,3 +1,4 @@
+import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
@@ -24,8 +25,10 @@ import { markWaitStage } from './mark-wait-stage.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
 import { readActionPrivacy } from './read-action-privacy.ts';
+import { readIsActionForgotten } from './read-is-action-forgotten.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
 import { readUseIssue } from './read-use-issue.ts';
+import { readWrittenSubjects } from './read-written-subjects.ts';
 import { resolveChanged } from './resolve-changed.ts';
 import type { ActDeps, ActionAsker, CardContacts, WaitMarks } from './types.ts';
 import { writeDescribed } from './write-described.ts';
@@ -164,16 +167,14 @@ export async function applyAction(
 
   const intents: unknown[] = [];
   let applied: Done | Waiting;
+  let written: readonly SubjectRef[] = [];
 
   markWaitStage(request.marks, 'apply');
 
   try {
     applied = await ktx.tx.withSavepoint(
       async (inner) => {
-        // The list of writes misses a forget and a stop, which the log records as events.
-        const headSeq = request.impact.changesData
-          ? null
-          : await deps.context.log.readHeadSeq(inner);
+        const headSeq = await deps.context.log.readHeadSeq(inner);
 
         const outcome = await runApply(
           buildApplyTx(deps, { ktx, inner, request, reads, writes, recorded, intents }),
@@ -193,14 +194,14 @@ export async function applyAction(
           throw new UnkeptApplyError({ kind: 'refused', refusal: outcome.refusal });
         }
 
-        const useIssue =
-          headSeq === null
-            ? null
-            : await readUseIssue(deps, inner, {
-                operation: request.installed.name,
-                headSeq,
-                recorded,
-              });
+        // The list of writes misses a forget and a stop, which the log records as events.
+        const useIssue = request.impact.changesData
+          ? null
+          : await readUseIssue(deps, inner, {
+              operation: request.installed.name,
+              headSeq,
+              recorded,
+            });
 
         if (useIssue !== null) {
           throw new Error(useIssue);
@@ -217,6 +218,11 @@ export async function applyAction(
             `${request.installed.name} sends, so its apply returns what tx.send gave it; the result comes from the send's record`,
           );
         }
+
+        written = await readWrittenSubjects(deps, inner, {
+          headSeq,
+          touched: collectTouched({ reads: [], writes }),
+        });
 
         return outcome;
       },
@@ -265,6 +271,7 @@ export async function applyAction(
     actionID: request.actionID,
     result,
     reads,
+    writes: written,
     stored: pickStoredForm(request.installed, result),
     ...(result.kind === 'sending' ? { reach: request.asker.reach } : {}),
   });
@@ -459,7 +466,9 @@ async function readHasErased(
   subjects: readonly SubjectRef[],
 ): Promise<boolean> {
   for (const subject of subjects) {
-    const isErased = await deps.context.log.readIsErased(ktx.tx, subject);
+    const isErased = await (subject.type === 'kernel.action'
+      ? readIsActionForgotten(deps.context.log, ktx, toTagged<ActionID>(subject.id))
+      : deps.context.log.readIsErased(ktx.tx, subject));
 
     if (isErased) {
       return true;

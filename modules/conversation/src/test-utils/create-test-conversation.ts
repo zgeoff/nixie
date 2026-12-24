@@ -39,7 +39,7 @@ export function createTestConversation(options: TestConversationOptions) {
   const readZone = () => Promise.resolve(zone);
 
   const chat = createConversation({
-    renderSystem: () => Promise.resolve({ text: 'Answer briefly.', sources: [] }),
+    renderSystem: () => Promise.resolve('Answer briefly.'),
     ownerName: 'Robin',
     readZone,
     ...(options.readCarriedAfterMs === undefined

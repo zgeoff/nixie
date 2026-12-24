@@ -333,9 +333,8 @@ that may have gone. They end what comes after it.
 - A send that is still working is probed as in the third column, except that a stop ends it as
   abandoned. Its feature then hears, and can have its worker tell the server to cancel.
 - `record` and whoever asked hear every ending, however late. `record` gets the intent. A forget
-  erases the intent in the write that ends the send, or at once when the send has ended. When you
-  forget the action before its send ends, nixie also erases the words of each event that `record`
-  appends.
+  leaves the intent, and what `record` appends, as [events and forgetting](events-and-forgetting.md)
+  says.
 - "Send it again" is newer than a stop, so that one attempt goes.
 - Neither a year's expiry nor nixie putting its own upgrade copy back changes a send.
 - At the first start after a restore, a send whose action lost its words ends as abandoned, may have
@@ -405,7 +404,6 @@ Each line is a test on a real store and the manual clock.
 - A sandbox opened by an attempt that hit its limit refuses its next call, and so does a write that
   was waiting for the store.
 - Two alike texts, one of which arrived, end as one done and one unknown.
-- No intent of a forgotten action can be read once its send has ended.
 - The card of an unknown outcome gives why nixie can't tell, and each check with its time.
 - A refusal with `mayHaveChanged` ends the send at once, with its words and `mayHaveGone`.
 - After the probe, your answer to a question asked with `mayHaveChanged` lets one attempt go, under

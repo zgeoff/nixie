@@ -41,6 +41,12 @@ export async function writeScriptEnd(
   const isPrivate = script.heard.some((call) => call.isPrivate);
   const outcome = tx.newSubject(OUTCOME_SUBJECT_TYPE);
 
+  const references = [
+    { role: 'copies', target: { type: SCRIPT_SUBJECT_TYPE, id: scriptID } },
+    { role: 'copies', target: { type: 'kernel.action', id: row.action_id } },
+    ...collectOutcomeReferences(script.heard),
+  ];
+
   const words = {
     ...ended,
     actions: [...collectActions(script.heard)],
@@ -50,11 +56,7 @@ export async function writeScriptEnd(
   await tx.append({
     kind: SCRIPT_KINDS.reported,
     subject: outcome,
-    references: [
-      { role: 'copies', target: { type: SCRIPT_SUBJECT_TYPE, id: scriptID } },
-      { role: 'copies', target: { type: 'kernel.action', id: row.action_id } },
-      ...collectOutcomeReferences(script.heard),
-    ],
+    references,
     clear: { scriptID, state: end.state, isTold },
 
     // A forgotten script leaves nothing of what it did.
@@ -81,7 +83,9 @@ export async function writeScriptEnd(
             parts.messages.deliver(wired, threadID, 'ended', {
               key: outcome.id,
               value: { ...value, pictures },
-              copies: [outcome],
+
+              // It repeats the outcome, so a forget of what the outcome came from takes it too.
+              copies: [outcome, ...references.map((reference) => reference.target)],
               wake: true,
               givenBy: starterID,
             });

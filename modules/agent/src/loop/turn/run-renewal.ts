@@ -8,8 +8,6 @@ import type { KeptFiles, RenewalReason } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectEarlierMessageIDs } from './collect-earlier-message-ids.ts';
-import { collectNamedSubjects } from './collect-named-subjects.ts';
-import { collectOpenTurnStart } from './collect-open-turn-start.ts';
 import { collectReplayedNews } from './collect-replayed-news.ts';
 import { pickCacheKey } from './pick-cache-key.ts';
 import { pickDeviceFacts } from './pick-device-facts.ts';
@@ -17,12 +15,11 @@ import { pickHistoryAnchor } from './pick-history-anchor.ts';
 import { pickHistoryEnd } from './pick-history-end.ts';
 import { pickMessageTags } from './pick-message-tags.ts';
 import { pickRecentMessages } from './pick-recent-messages.ts';
+import type { HistoryEnd } from './pick-recent-messages.ts';
 import { collectLostRecords, collectOpenTurn } from './pick-step.ts';
 import { pickWords } from './pick-words.ts';
 import { readCurrentWords } from './read-current-words.ts';
-import { readHasLostName } from './read-has-lost-name.ts';
 import { readKeptFiles } from './read-kept-files.ts';
-import { readThreadMessages } from './read-thread-messages.ts';
 import { toNewsWords } from './to-news-words.ts';
 import { toPastedPayload } from './to-pasted-payload.ts';
 import type { Moved, StepRun } from './types.ts';
@@ -34,7 +31,7 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
   const reason = asked === 'forget' ? await readLossReason(run) : asked;
   const anchor = pickHistoryAnchor(run.records);
   const end = pickHistoryEnd(run.records);
-  const read = end === null ? [] : await readThreadMessages(run, anchor, [end.messageID]);
+  const read = end === null ? [] : await readThreadMessages(run, anchor, end);
   const earlier = collectEarlierMessageIDs(run.records, run.allRecords);
 
   // The transcript tells of an event as news, and never as a message.
@@ -42,39 +39,25 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
     (message) => !earlier.has(message.messageID) && message.messageType !== EVENTS_TYPE,
   );
 
-  // A message that the open turn read again stays with the turn, wherever it came.
-  const heldIDs = new Set(
-    collectOpenTurnStart(run.records).flatMap((record) =>
-      record.kind === 'input' && !record.wake ? [record.messageID] : [],
-    ),
-  );
-
-  const recent = pickRecentMessages(messages, end, run.runtime.settings.rebuildTokens, heldIDs);
+  const recent = pickRecentMessages(messages, end, run.runtime.settings.rebuildTokens);
 
   const replayed = await readReplayedNews(run, recent[0]?.messageID);
 
   const files = new Map<string, KeptFiles>();
 
   for (const message of recent) {
-    const kept = await readKeptFiles(run, message, false);
+    const named = await readKeptFiles(run, message, false);
 
-    files.set(message.messageID, kept);
+    files.set(message.messageID, named);
   }
 
   const oldKey = pickCacheKey(run.records, run.thread.threadID);
 
-  const isKept = await run.ctx.write(async (tx) => {
-    const isStale = await readHasLostName(tx, run, recent);
-
-    if (isStale) {
-      return false;
-    }
-
+  await run.ctx.write(async (tx) => {
     const current = await readCurrentWords(tx, recent);
 
     const kept = current.filter((message) => message.text !== null);
     const sources = kept.map((message) => ({ type: message.source.type, id: message.source.id }));
-    const named = collectNamedSubjects(kept);
 
     const items = kept.map((message) =>
       toHistoryItem(message, files.get(message.messageID) ?? {}, () => tx.newID()),
@@ -92,22 +75,12 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
         messages: items,
         ...(news.length === 0 ? {} : { news: news.map((item) => toNewsWords(item)) }),
       },
-      references: [
-        ...[...sources, ...newsSources].flatMap((target) => [
-          { role: 'copies', target },
-          { role: 'quotes', target },
-        ]),
-        ...named.map((target) => ({ role: 'copies', target })),
-      ],
+      references: [...sources, ...newsSources].flatMap((target) => [
+        { role: 'copies', target },
+        { role: 'quotes', target },
+      ]),
     });
-
-    return true;
   });
-
-  // The next step reads the messages again, without the name.
-  if (!isKept) {
-    return 'continue';
-  }
 
   await run.runtime.guests.close();
 
@@ -123,6 +96,36 @@ async function readLossReason(run: StepRun): Promise<RenewalReason> {
   return lostIDs.length > 0 && lostIDs.every((eventID) => expired.has(eventID))
     ? 'expiry'
     : 'forget';
+}
+
+const PAGE_LIMIT = 100;
+
+// Pages after the anchor until a page holds the end or the thread runs out.
+async function readThreadMessages(
+  run: StepRun,
+  anchor: string | null,
+  end: HistoryEnd,
+): Promise<ThreadMessage[]> {
+  const messages: ThreadMessage[] = [];
+  let after = anchor;
+  let isDone = false;
+
+  while (!isDone) {
+    const page = await run.thread.step.readPast(after, PAGE_LIMIT);
+
+    messages.push(...page);
+
+    const last = page.at(-1);
+
+    isDone =
+      last === undefined ||
+      page.length < PAGE_LIMIT ||
+      page.some((message) => message.messageID === end.messageID);
+
+    after = last?.messageID ?? after;
+  }
+
+  return messages;
 }
 
 async function readReplayedNews(

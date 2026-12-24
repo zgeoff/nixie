@@ -32,7 +32,6 @@ import { RESULTS_KEPT_MS } from '../../start/constants.ts';
 import { makeFenceSource } from '../../start/make-fence-source.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import type { Actors } from '../../start/types.ts';
-import { createFileReads } from './create-file-reads.ts';
 import { pickLastInput } from './pick-last-input.ts';
 
 const USER: Actor = { id: 'user', label: 'User' };
@@ -123,7 +122,9 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
   // A test holds the pictures that come by post until this resolves.
   const post = { arrives: Promise.resolve() };
-  const fileReads = createFileReads();
+
+  // Whether each read of a file for words fails, and how many did.
+  const fileReads = { isBroken: false, failed: 0 };
 
   // What each kind of thread may do, which a test changes as an update of nixie would.
   const columns = new Map(COLUMNS);
@@ -148,7 +149,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     });
 
     const chat = createConversation({
-      renderSystem: () => Promise.resolve({ text: 'You help your human.', sources: [] }),
+      renderSystem: () => Promise.resolve('You help your human.'),
       ownerName: 'your human',
       readZone,
       wordForUser: (wired, message) => {
@@ -209,8 +210,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
             canRun: true,
           })),
       ],
-      renderSystem: (_wired, task) =>
-        Promise.resolve({ text: `You are the task "${task.name}".`, sources: [] }),
+      renderSystem: (_wired, task) => Promise.resolve(`You are the task "${task.name}".`),
       ownerName: 'your human',
       findPrice: () => Promise.resolve(prices.dollarsEach),
       hasPrices: () => Promise.resolve(prices.dollarsEach !== null),
@@ -235,7 +235,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     const running = agent.create({
       harness: () => scripted.provider,
       watchedThreadID: 'conversation',
-      files: fileReads.toAgentFiles(filing.readThreadFile),
+      files: filing.readThreadFile,
       readModel: () =>
         Promise.resolve({
           kind: 'ready',
@@ -256,9 +256,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
           threadNames: async (wired, threadID) => {
             const taskName = await tasks.readTaskName(wired, threadID);
 
-            return taskName === null
-              ? { other: `the ${threadID}`, sources: [] }
-              : { other: `"${taskName.text}"`, sources: taskName.sources };
+            return { other: taskName === null ? `the ${threadID}` : `"${taskName}"` };
           },
           wordRuling: renderHeld,
           ownerName: 'your human',
@@ -268,7 +266,17 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       readContext: () => Promise.resolve(options.contextSources ?? []),
       words: createModelWords({
         readZone,
-        files: fileReads.toWordsFiles(filing.readThreadFile),
+        files: {
+          readInfo: (threadID, fileID, wired) => {
+            if (fileReads.isBroken) {
+              fileReads.failed += 1;
+
+              return Promise.reject(new Error('the files table was busy'));
+            }
+
+            return filing.readThreadFile.readInfo(threadID, fileID, wired);
+          },
+        },
       }),
       newFence: makeFenceSource(systemIDs),
       scrubText: (text) => text,

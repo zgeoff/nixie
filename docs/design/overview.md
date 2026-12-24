@@ -61,8 +61,8 @@ You write: "Tell Sam that 10 still works on Saturday."
    record, with no model in between.
 8. Sam answers. Mail's poll finds the reply, and the wait that mail set wakes the conversation.
 
-A forget can come at any step. It erases the words, every copy of them and the results of the
-actions that opened them, and still finishes when a feature is broken. See
+A forget can come at any step. It erases an item, what nixie copied from it and the results of the
+actions that opened it, and still finishes when a feature is broken. See
 [events and forgetting](core/events-and-forgetting.md).
 
 ## Writing a feature
@@ -234,7 +234,7 @@ with nothing left to say is not a condition.
 |                          | [What a message shows the model](core/agent-pictures.md)             | pasted words, files and pictures                          |
 |                          | `core/tool-surface.md`                                               | operations as tools, found when they are needed           |
 |                          | [Scripts](../architecture/scripts.md)                                | one tool that takes a program                             |
-| What nixie keeps         | [Events and forgetting](core/events-and-forgetting.md)               | the log, and erasing every copy                           |
+| What nixie keeps         | [Events and forgetting](core/events-and-forgetting.md)               | the log, and what a forget takes                          |
 |                          | [Stored shapes](core/stored-shapes.md)                               | opening a store that an older release wrote               |
 |                          | [Files](core/files.md)                                               | keeping, listing and showing them                         |
 | The web and your devices | [Web server](core/web-server.md)                                     | everything a device asks for, as that device              |

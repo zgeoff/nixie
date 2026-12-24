@@ -63,8 +63,8 @@ async function readInputs(
   };
 }
 
-// The message of a late result, in the roles that its own record has for it, so what erases the message
-// erases a block that quotes the change. A change names no file.
+// The message of a late result, in the roles that its own record has, so whatever erases that record
+// erases a block that quotes the change.
 function collectRepeated(record: LoopRecord): readonly Reference[] {
   if (record.kind !== 'input' || record.wake) {
     return [];

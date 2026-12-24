@@ -136,7 +136,7 @@ async function setupTest(startsLoaded: ToolSurfaceOptions['startsLoaded']) {
 
     const surface = createToolSurface(failingHost, {
       startsLoaded,
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID, sources: [] }),
+      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       triggers: () => Promise.resolve(shed.triggers),
       gate: (query) => {

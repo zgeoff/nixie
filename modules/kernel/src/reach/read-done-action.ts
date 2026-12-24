@@ -1,3 +1,4 @@
+import { readIsActionForgotten } from '../act/read-is-action-forgotten.ts';
 import type { KernelContext, KernelReadTx } from '../kernel-parts.ts';
 import type { ActionID } from '../types.ts';
 
@@ -27,10 +28,7 @@ export async function readDoneAction(
     return null;
   }
 
-  const isErased = await context.log.readIsErased(ktx.tx, {
-    type: 'kernel.action',
-    id: asked.actionID,
-  });
+  const isForgotten = await readIsActionForgotten(context.log, ktx, asked.actionID);
 
-  return isErased ? null : { actorID: row.actor_id };
+  return isForgotten ? null : { actorID: row.actor_id };
 }

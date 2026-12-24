@@ -62,6 +62,11 @@ test('it forgets the whole code run of a file, and names every file that goes', 
           'A code run wrote this file, so nixie forgets the whole run: its output, each message that sent one of its files, and every file it wrote:',
         items: ['plan.csv', 'a file with a damaged record'],
       },
+      {
+        sentence:
+          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
+        items: [],
+      },
     ],
     forget: { operation: 'code.forget', input: { run: 'run-1' } },
   });
@@ -72,7 +77,7 @@ test('it says when a code run wrote more files than it names', async () => {
 
   const described = await ctx.describe('files.file', 'file-0');
 
-  expect(described?.lines.at(-1)).toStrictEqual({
+  expect(described?.lines[1]).toStrictEqual({
     sentence: 'It wrote more files than these.',
     items: [],
   });
@@ -89,6 +94,11 @@ test.each([
   expect(described).toStrictEqual({
     lines: [
       { sentence: 'Each message in which nixie sent it goes too.', items: [] },
+      {
+        sentence:
+          'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+        items: [],
+      },
       { sentence, items: [] },
     ],
   });
@@ -100,7 +110,14 @@ test('it says that the messages which sent a file go with it, when nothing says 
   const described = await ctx.describe('files.file', 'file-0');
 
   expect(described).toStrictEqual({
-    lines: [{ sentence: 'Each message in which nixie sent it goes too.', items: [] }],
+    lines: [
+      { sentence: 'Each message in which nixie sent it goes too.', items: [] },
+      {
+        sentence:
+          'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+        items: [],
+      },
+    ],
   });
 });
 
@@ -108,22 +125,31 @@ test.each([
   [
     'threads.message',
     'msg-1',
-    'The files it brought go too, with each message in which nixie sent one of them:',
+    'The files it brought go too. A message in which nixie sent one of them stays, without the file:',
+    [
+      'If a code run read one of them, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+    ],
   ],
   [
     'code.run',
     'run-1',
     'A code run wrote these files, and they stay with the run. To forget the run, forget one of them on the Files page:',
+    [],
   ],
-  ['garden.bed', 'bed-1', 'These files stay:'],
+  ['garden.bed', 'bed-1', 'These files stay:', []],
 ])(
   'it says what a forgotten message does to its file made with a %s',
-  async (type, id, sentence) => {
+  async (type, id, sentence, more) => {
     const ctx = setupTest([{ name: 'plan.csv', madeWith: { type, id } }], null);
 
     const described = await ctx.describe('threads.message', 'msg-1');
 
-    expect(described).toStrictEqual({ lines: [{ sentence, items: ['plan.csv'] }] });
+    expect(described).toStrictEqual({
+      lines: [
+        { sentence, items: ['plan.csv'] },
+        ...more.map((line) => ({ sentence: line, items: [] })),
+      ],
+    });
   },
 );
 
@@ -150,6 +176,11 @@ test('it still forgets the whole code run when its other files do not load', asy
         items: [],
       },
       { sentence: 'nixie could not list the files it wrote.', items: [] },
+      {
+        sentence:
+          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
+        items: [],
+      },
     ],
     forget: { operation: 'code.forget', input: { run: 'run-1' } },
   });

@@ -121,7 +121,7 @@ export function buildSmall(actors: Actors, options: SmallOptions) {
   const words = createModelWords({ readZone, files: null });
 
   const chatting = createConversation({
-    renderSystem: () => Promise.resolve({ text: SYSTEM_PROMPT, sources: [] }),
+    renderSystem: () => Promise.resolve(SYSTEM_PROMPT),
     ownerName: OWNER_NAME,
     readZone,
     wordForUser: (wired, message): Promise<string | null> =>

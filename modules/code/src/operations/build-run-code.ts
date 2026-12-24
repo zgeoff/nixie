@@ -79,7 +79,7 @@ export function buildRunCode(
       };
     },
     prepare: (input, context) => prepareCodeRun(plan, input, context),
-    apply: async (tx, _input, prepared) => {
+    apply: async (tx, input, prepared) => {
       if (prepared.kind === 'refused') {
         return refuse(prepared);
       }
@@ -89,6 +89,12 @@ export function buildRunCode(
       await tx.append({
         kind: CODE_KINDS.ran,
         subject: run,
+
+        // The output can repeat an input file. The files it wrote copy the run alone, so they stay.
+        references: [...new Set((input.files ?? []).map((entry) => entry.file))].map((id) => ({
+          role: 'quotes',
+          target: { type: FILE_SUBJECT_TYPE, id },
+        })),
         clear: { files: prepared.staged.map((staged) => staged.staged) },
         payload: { stdout: prepared.stdout, stderr: prepared.stderr },
       });

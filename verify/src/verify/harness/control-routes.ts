@@ -44,6 +44,8 @@ const modelSchema = z.enum(['real', 'scripted']);
 
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
+const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
+
 export const controlRoutes = {
   health: {
     path: '/control/health',
@@ -116,6 +118,9 @@ export const controlRoutes = {
         .strictObject({
           language: z.enum(['python', 'javascript', 'typescript', 'bash']),
           program: z.string().min(1),
+
+          // files that nixie holds, which the program reads at each path
+          files: z.array(codeFileSchema).optional(),
           send: z.boolean().optional(),
         })
         .optional(),

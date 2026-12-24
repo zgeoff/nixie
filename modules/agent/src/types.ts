@@ -12,13 +12,6 @@ import type { DamagedFile } from './words/types.ts';
 
 // Threads, as the model reads them and as a feature hears of their turns.
 
-// Words that a feature gives the model, with what they quote. Forgetting a source erases each copy of the
-// words, so leave none out, and give none for words that quote nothing.
-export interface QuotingText {
-  readonly text: string;
-  readonly sources: readonly SubjectRef[];
-}
-
 export type ThreadAuthor = 'owner' | 'assistant' | 'sender';
 
 // The part of a picture to show, in shares of its width and height from 0 to 1.
@@ -83,10 +76,6 @@ export interface ThreadMessage {
 
   // The subject a transcript copy of the text copies, so forgetting the message erases the copy.
   readonly source: SubjectRef;
-
-  // What the text names that the message itself doesn't copy, such as a file in a late result or another
-  // task. A transcript copy of the text copies each, so forgetting one erases it.
-  readonly named?: readonly SubjectRef[];
 
   // The items the text shows the model, such as a skill's version, which the loop counts as
   // seen while the message stays in the model's window.

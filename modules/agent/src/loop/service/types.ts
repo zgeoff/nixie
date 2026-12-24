@@ -23,7 +23,6 @@ import type {
   ModelChoice,
   PictureLimit,
   PricedRequest,
-  QuotingText,
   RequestEnded,
   RequestVerdict,
   SendOut,
@@ -295,14 +294,15 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
 > {
   // The system prompt, read as each turn begins. A transcript keeps the one it opened with, and a changed
   // one opens the next transcript.
-  readonly renderSystem: (tx: ReadTx<S>, threadID: string) => Promise<QuotingText>;
+  readonly renderSystem: (tx: ReadTx<S>, threadID: string) => Promise<string>;
 
-  // The words that ask for a summary of about so many words. Left out, the agent's own.
+  // The words that ask for a summary of about so many words. Left out, the agent's own. Quote nothing
+  // that the user can forget, because a copy of the request names only what the transcript quotes.
   readonly renderCompaction?: (
     tx: ReadTx<S>,
     threadID: string,
     summary: SummaryTarget,
-  ) => Promise<QuotingText>;
+  ) => Promise<string>;
 
   // Wakes a thread that sat idle, whose turn may then end with nothing said.
   readonly idleWake?: IdleWake;

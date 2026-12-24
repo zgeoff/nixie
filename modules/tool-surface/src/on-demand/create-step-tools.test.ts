@@ -69,7 +69,7 @@ async function setupTest() {
     {
       startsLoaded: ['garden.sow'],
       tools: { 'garden.dig': { name: 'spade', description: 'Turns the garden over.' } },
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID, sources: [] }),
+      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       log: () => {},
     },

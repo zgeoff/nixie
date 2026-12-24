@@ -38,7 +38,7 @@ export async function startTimeSurface() {
 
   const surface = createToolSurface(createSurfaceHost({ host: testHost.host, zone }), {
     startsLoaded: 'all',
-    threadNames: (_wired, threadID) => Promise.resolve({ other: threadID, sources: [] }),
+    threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
     ownerName: 'your human',
     triggers: service.readTriggers,
     log: () => {},

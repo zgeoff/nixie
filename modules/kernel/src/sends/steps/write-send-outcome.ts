@@ -6,7 +6,7 @@ import { checkApplied } from '../../act/apply-action.ts';
 import { collectSources, collectTouched } from '../../act/collect-sources.ts';
 import { pickRefusalSentence } from '../../act/pick-refusal-sentence.ts';
 import { pickResultTrace } from '../../act/pick-result-trace.ts';
-import { readEventsAfter } from '../../act/read-events-after.ts';
+import { readIsActionForgotten } from '../../act/read-is-action-forgotten.ts';
 import { scrubOutcome } from '../../act/scrub-result.ts';
 import type { ActionView, TouchedSubjects } from '../../act/types.ts';
 import type { JsonObject, JsonValue } from '../../core-tier/types.ts';
@@ -73,12 +73,13 @@ async function writeOutcome(
   row: SendRow,
   ending: Ending,
 ): Promise<void> {
-  // A forget can erase the action while its attempt is out. The outcome still lands, so the fact of
-  // the send stays, but it keeps none of the words the forget erased.
-  const isForgotten = await deps.context.log.readIsErased(ktx.tx, {
-    type: 'kernel.action',
-    id: row.action_id,
-  });
+  // A forget can take the action or its result while its attempt is out. The outcome still lands, so
+  // the fact of the send stays, but it keeps nothing of what the service answered.
+  const isForgotten = await readIsActionForgotten(
+    deps.context.log,
+    ktx,
+    toTagged<ActionID>(row.action_id),
+  );
 
   const outcome = pickMarkedOutcome(ending.outcome, row);
   const kept = isForgotten ? pickForgottenOutcome(outcome) : outcome;
@@ -88,16 +89,10 @@ async function writeOutcome(
   // user's answer about a forgotten action.
   const isDropped = outcome.kind === 'abandoned' && (isForgotten || outcome.by === 'forget');
   const standsWithoutRecord = ending.standsWithoutRecord || isDropped;
-  const recordedAfterSeq = isForgotten ? await deps.context.log.readHeadSeq(ktx.tx) : null;
 
   const ended = standsWithoutRecord
     ? await runRecordOrNothing(ktx, deps, row, recording)
     : await runRecord(ktx, deps, row, recording);
-
-  // Before the outcome, which holds no forgotten word and stays.
-  if (isForgotten || isDropped) {
-    await eraseEndedSend(ktx, deps, row, recordedAfterSeq);
-  }
 
   const foundDigest =
     outcome.kind === 'done'
@@ -228,43 +223,6 @@ async function runRecord(
     touched: recording.isForgotten ? NOTHING_RECORDED.touched : touched,
     answer: hasAnswer ? { installed, applied: checkApplied(installed, recorded) } : null,
   };
-}
-
-// No attempt needs what the send was to say any more, so it goes with what was forgotten. When the
-// action was forgotten, record still got the send's words, so all that it wrote goes too, linked to
-// the action or not. recordedAfterSeq is where that begins, or null for an action that stays.
-async function eraseEndedSend(
-  ktx: KernelWriteTx,
-  deps: SendsDeps,
-  row: SendRow,
-  recordedAfterSeq: number | null,
-): Promise<void> {
-  const send = { type: 'kernel.send', id: row.send_id };
-  const action = { type: 'kernel.action', id: row.action_id };
-  const forgotten = recordedAfterSeq === null ? [send] : [send, action];
-
-  const traced = await deps.context.log.traceCopies(ktx.tx, forgotten);
-
-  const recorded =
-    recordedAfterSeq === null
-      ? []
-      : await readEventsAfter(deps.context.log, ktx.tx, recordedAfterSeq);
-
-  await deps.context.log.erase(
-    ktx.tx,
-    {
-      subject: send,
-      eventIDs: [
-        ...traced.events.map((event) => event.eventID),
-        ...recorded.map((event) => event.eventID),
-      ],
-    },
-    { actorID: 'kernel', atMs: ktx.nowMs },
-  );
-
-  ktx.afterCommit(() => {
-    void deps.context.store.scrub();
-  });
 }
 
 // Tells the action's caller how its send stands when no record ran, such as an unknown outcome.

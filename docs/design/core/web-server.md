@@ -282,7 +282,7 @@ type WirePreview =
 
 - The server refuses an upload on its type and its length before it reads a byte. It stops reading
   at the length the client gave, and stores nothing when the bytes don't match.
-- A file's name goes to the files module with the bytes, so no action keeps it.
+- A file's name goes to the files module with the bytes, so the upload's own action never holds it.
 - `GET /rpc/files/<file>?size=thumbnail` answers a WebP of at most 512 pixels on its long side, made
   on each read. A file with no thumbnail answers 404.
 - A file read waits on `waitForClose` first and checks the session again before its first byte. A

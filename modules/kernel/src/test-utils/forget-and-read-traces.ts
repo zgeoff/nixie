@@ -27,8 +27,8 @@ export interface ForgetTraces {
 const PLAIN_WORDS = /^[ !#-[\]-~]{8,}$/u;
 
 // Forgets the source, and says where its words were before and where they still are. The log is read
-// with each sealed part opened, and the store as the bytes of its data file. A copy that names no
-// source shows in after, so a test expects after to be empty and before to name each copy.
+// with each sealed part opened, and the store as the bytes of its data file. Put the words only in
+// the source, its own copies and the results that opened it, because a forget leaves any other text.
 export async function forgetAndReadTraces(
   testHost: Pick<TestHost<OperationMap>, 'store' | 'readOpenedLog'>,
   check: ForgetCheck,

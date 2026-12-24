@@ -1,7 +1,6 @@
 # 0072: Forget is narrow; retire is the everyday act
 
 - Date: 2026-12-17
-- Updated: 2026-12-23
 - Decided by: the user
 - Status: decided
 
@@ -12,12 +11,10 @@ leaves context and search. You can restore it. Retire erases nothing and changes
 
 Forget is narrow and best effort. It erases the item's own data, the data derived from it, such as
 search entries and vectors, and the tool results of actions that opened it, found by each action's
-recorded reads. Forget erases the whole of such an action's records, with its input and what its
-send was to say. Forget never chases text the model wrote anywhere else: other actions' inputs and
-ended sends, scripts, and the transcript's arguments and summaries. When a record of the item is
-[damaged](../architecture/event-log.md#what-the-root-key-protects), something that quotes the item
-can stay too, and nixie tells you so. Say what forget leaves in every doc that describes forget. You
-hold the root key, so you can decrypt your store and erase such text by hand, backups included.
+recorded reads. Forget never chases text the model wrote: inputs, scripts, journal entries, send
+intents, transcript arguments and summaries. Say what forget leaves in every doc that describes
+forget. You hold the root key, so you can decrypt your store and erase such text by hand, backups
+included.
 
 ## Why
 

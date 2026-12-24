@@ -11,7 +11,7 @@ import { renderCompactionInstruction } from './render-compaction-instruction.ts'
 import { runModelRequest } from './run-model-request.ts';
 import { runRenewal } from './run-renewal.ts';
 import { runTooLargeEnd } from './run-too-large-end.ts';
-import type { Moved, SentIDs, StepRun } from './types.ts';
+import type { Moved, StepRun } from './types.ts';
 import { writeForgottenAnswer } from './write-forgotten-answer.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
@@ -44,10 +44,8 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
 
   const body = await run.runtime.readCompactionBody(words);
 
-  const sentIDs: SentIDs = { ...built.sentIDs, quoted: body?.sources ?? [] };
-
   const instruction = renderCompactionInstruction({
-    body: body?.text ?? null,
+    body,
     words,
     ownerName: run.runtime.ownerName,
     blockID: toBlockID(turnID),
@@ -62,7 +60,7 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
   const sent = await runModelRequest(
     run,
     turnID,
-    { request, sentIDs },
+    { request, sentIDs: built.sentIDs },
     { purpose: 'compaction', cutBy: null },
   );
 
@@ -98,7 +96,7 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
   };
 
   const isKept = await run.ctx.write(async (tx) => {
-    const isLost = await probeRequestLost(tx, run, sentIDs);
+    const isLost = await probeRequestLost(tx, run, built.sentIDs);
 
     // A summary could repeat what was forgotten, so none is kept, and the next step asks again.
     if (isLost) {

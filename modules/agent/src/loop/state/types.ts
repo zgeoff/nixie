@@ -126,10 +126,6 @@ export type LoopRecord = RecordBase &
 
         // The last message that its request takes, as nothing joins a task's brief.
         readonly endsBatch?: true;
-
-        // The turn lost its first copy of the message and read it again, so newer messages of the thread
-        // may have come before it.
-        readonly isReadAgain?: true;
       } & ShownTime &
         KeptFiles)
     | {
@@ -169,9 +165,6 @@ export type LoopRecord = RecordBase &
 
         // The names of the tools it carried in from the transcript before.
         readonly carried: readonly string[];
-
-        // What the prompt quotes. Left out by a version that didn't record it.
-        readonly sources?: readonly SubjectRef[];
       } & ShownTime)
     | ({ readonly kind: 'heads-up'; readonly turnID: string } & ShownTime)
     | {

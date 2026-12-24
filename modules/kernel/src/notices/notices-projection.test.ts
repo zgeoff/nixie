@@ -86,10 +86,14 @@ async function setupTest() {
 
         expect(payloads.settled).toMatchObject({ payload: { result: { kind: 'sent' } } });
       });
+
+      return sending.actionID;
     },
     deliverDue: () => testHost.runWorker('kernel.due'),
-    forgetBoard: (boardID: string) =>
-      testHost.write(post, (tx) => tx.forget({ type: 'post.board', id: boardID })),
+    forgetAction: (actionID: string) =>
+      testHost
+        .capability()
+        .act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } }),
     readWaitPayloads: () => testHost.readKindPayloads('kernel.notice-waiting'),
     readTextsInFile: (texts: readonly string[]) => {
       const bytes = new TextDecoder('latin1').decode(testHost.store.readBytes());
@@ -131,11 +135,10 @@ test('it keeps the error of a receiver that threw out of the database file', asy
   ]);
 });
 
-test('it erases each wait of a notice with the action a forget erases', async () => {
+test('it erases each wait of a notice when its action is forgotten', async () => {
   const ctx = await setupTest();
   const board = await ctx.openBoard();
-
-  await ctx.refuseLate(board.eventID);
+  const actionID = await ctx.refuseLate(board.eventID);
 
   ctx.replies.push(() => Promise.resolve({ kind: 'wait', reason: 'the thread is busy' }));
 
@@ -145,7 +148,7 @@ test('it erases each wait of a notice with the action a forget erases', async ()
   ctx.replies.push(() => Promise.resolve({ kind: 'wait', reason: 'the thread is still busy' }));
 
   await ctx.deliverDue();
-  await ctx.forgetBoard(board.subject.id);
+  await ctx.forgetAction(actionID);
 
   const waits = await ctx.readWaitPayloads();
 

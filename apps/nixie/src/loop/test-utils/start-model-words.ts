@@ -61,7 +61,7 @@ export async function startModelWords(listing: Listing) {
   const surface = createToolSurface(host, {
     startsLoaded: 'all',
     threadNames: (_wired, threadID) =>
-      Promise.resolve({ other: THREAD_NAMES[threadID] ?? threadID, sources: [] }),
+      Promise.resolve({ other: THREAD_NAMES[threadID] ?? threadID }),
     wordRuling: renderHeld,
     ownerName: 'your human',
     triggers: () =>

@@ -10,8 +10,8 @@ import {
   encodeTestPicture,
 } from '@heynixie/files/test-utils';
 import { field } from '@heynixie/kernel';
-import type { Actor, Clock, SubjectRef } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import type { ActionID, Actor, Clock, SubjectRef } from '@heynixie/kernel';
+import { forgetAndReadTraces, startTestHost } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { SandboxFailure } from '@heynixie/sandboxes';
 import { threads } from '@heynixie/threads';
@@ -277,6 +277,18 @@ async function setupTest() {
       );
     },
     forget: (subject: SubjectRef) => capabilityOfUser().act('kernel.forget', { subject }),
+    readActionPayloads: (actionID: ActionID) => testHost.readActionPayloads(actionID),
+    forgetRunAndReadTraces: (run: string, words: string) =>
+      forgetAndReadTraces(testHost, {
+        words,
+        forget: () => capabilityOfUser().actByName('code.forget', { run }),
+      }),
+    forgetFileAndReadTraces: (file: string, words: string) =>
+      forgetAndReadTraces(testHost, {
+        words,
+        forget: () =>
+          capabilityOfUser().act('kernel.forget', { subject: { type: 'files.file', id: file } }),
+      }),
     rebuildForUser: async () => {
       await seedStaleProjections(testHost.store);
 
@@ -541,7 +553,7 @@ test('it sends a file that no code run wrote as the source of its own message', 
   });
 });
 
-test('it takes back a photo it sent once the user forgets the message that brought the photo', async () => {
+test('it keeps the message in which it sent a photo, without the photo, once the user forgets the message that brought it', async () => {
   const ctx = await setupTest();
   const photo = await ctx.sendPhotoToTask('fence');
 
@@ -549,8 +561,12 @@ test('it takes back a photo it sent once the user forgets the message that broug
   await ctx.forget({ type: 'threads.message', id: 'message-1' });
 
   const shown = await ctx.readShown();
+  const opened = await ctx.user.actByName('files.open', { file: photo });
 
-  expect(shown.map((message) => message.state)).toStrictEqual(['forgotten']);
+  expect({ states: shown.map((message) => message.state), opened: opened.kind }).toStrictEqual({
+    states: ['present'],
+    opened: 'refused',
+  });
 });
 
 test('it looks at one corner of a photo that you sent to a task, and sends it to you, from the conversation', async () => {
@@ -1080,7 +1096,7 @@ test('it forgets a run with its files and the messages that sent them, and count
       kind: 'done',
       actionID: expect.any(String),
       sources: [],
-      value: { kind: 'forgotten', files: 1, erasedEvents: 4, erasedResults: 2 },
+      value: { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 2 },
       changed: expect.any(String),
     },
     opened: {
@@ -1208,4 +1224,122 @@ test('it marks each file a run reads, writes or sends as a file, and its output 
       { properties: { file: { field: 'file' } } },
     ],
   ]);
+});
+
+test('it loses what a run printed once the user forgets a file it read, and keeps each file it wrote', async () => {
+  const ctx = await setupTest();
+  const input = await ctx.writeFile('out/greens.txt', 'kale-marker-3391');
+
+  const ran = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'cat greens.txt\nwrite out/copy.txt copy',
+    files: [{ path: 'greens.txt', file: input }],
+  });
+
+  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
+
+  const made = z.object({ run: z.string(), files: z.array(z.string()) }).parse(ran.value);
+  const copy = made.files[0] ?? '';
+
+  const traces = await ctx.forgetFileAndReadTraces(input, 'kale-marker-3391');
+  const opened = await ctx.user.actByName('files.open', { file: copy });
+  const forgotten = await ctx.user.actByName('code.forget', { run: made.run });
+  const reopened = await ctx.user.actByName('files.open', { file: copy });
+  const again = await ctx.user.actByName('code.forget', { run: made.run });
+
+  expect({
+    after: traces.after,
+    opened: opened.kind,
+    forgotten: forgotten.kind,
+    reopened: reopened.kind,
+    again: again.kind,
+  }).toStrictEqual({
+    after: [],
+    opened: 'done',
+    forgotten: 'done',
+    reopened: 'refused',
+    again: 'refused',
+  });
+});
+
+test('it loses what a second run printed once the user forgets the run whose file it read, and keeps its program', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.writeRun('out/greens.txt', 'kale-marker-3391');
+
+  const second = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'cat greens.txt\nwrite out/copy.txt copy',
+    files: [{ path: 'greens.txt', file: first.file }],
+  });
+
+  invariant(second.kind === 'done', `the run ended ${second.kind}`);
+
+  const [copy = ''] = ctx.readRanFiles(second.value);
+
+  const traces = await ctx.forgetRunAndReadTraces(first.run, 'kale-marker-3391');
+  const opened = await ctx.user.actByName('files.open', { file: copy });
+  const payloads = await ctx.readActionPayloads(second.actionID);
+
+  expect({ after: traces.after, opened: opened.kind, payloads }).toStrictEqual({
+    after: [],
+    opened: 'done',
+    payloads: {
+      started: { kind: 'present', payload: expect.objectContaining({ input: expect.anything() }) },
+      settled: { kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' },
+    },
+  });
+});
+
+test('it erases what asked for a forgotten run, and keeps what asked to send one of its files', async () => {
+  const ctx = await setupTest();
+
+  const ran = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'write out/leek.txt leek',
+  });
+
+  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
+
+  const [file = ''] = ctx.readRanFiles(ran.value);
+
+  const sent = await ctx.conversation.act('code.send-file', { file, caption: 'Leeks' });
+
+  invariant('actionID' in sent, 'the send is recorded');
+
+  await ctx.user.actByName('code.forget', {
+    run: z.object({ run: z.string() }).parse(ran.value).run,
+  });
+
+  const ranPayloads = await ctx.readActionPayloads(ran.actionID);
+  const sentPayloads = await ctx.readActionPayloads(sent.actionID);
+
+  expect({
+    ran: [ranPayloads.started?.kind, ranPayloads.settled?.kind],
+    sent: [sentPayloads.started?.kind, sentPayloads.settled?.kind],
+  }).toStrictEqual({ ran: ['erased', 'erased'], sent: ['present', 'erased'] });
+});
+
+test('it keeps the record of a send of a file that a run made, once the user forgets a file the run read', async () => {
+  const ctx = await setupTest();
+  const input = await ctx.writeFile('out/greens.txt', 'kale');
+
+  const ran = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'write out/copy.txt copy',
+    files: [{ path: 'greens.txt', file: input }],
+  });
+
+  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
+
+  const [copy = ''] = ctx.readRanFiles(ran.value);
+
+  const sent = await ctx.conversation.act('code.send-file', { file: copy });
+
+  invariant('actionID' in sent, 'the send is recorded');
+
+  await ctx.forget({ type: 'files.file', id: input });
+
+  const payloads = await ctx.readActionPayloads(sent.actionID);
+
+  expect([payloads.started?.kind, payloads.settled?.kind]).toStrictEqual(['present', 'present']);
 });

@@ -102,11 +102,11 @@ function setupTest() {
             references: [{ role: 'copies', target: bed }],
           });
 
-          // A copy of the copy, which a forget of the bed erases only by its event ID.
+          // A quote of the copy, which a forget of the bed erases only by its event ID.
           await tx.append({
             kind: 'garden.weeded',
             subject: tx.newSubject('garden.graft'),
-            references: [{ role: 'copies', target: cutting }],
+            references: [{ role: 'quotes', target: cutting }],
           });
 
           return bed;
@@ -216,7 +216,7 @@ test.each([
 
 test.each([
   { subjectType: 'garden.cutting', copy: 'a copy of the bed' },
-  { subjectType: 'garden.graft', copy: 'a copy of that copy' },
+  { subjectType: 'garden.graft', copy: 'a quote of that copy' },
 ])(
   "it runs a worker that wakes on $copy's subject type again when a forget of the bed erases it",
   async (row) => {

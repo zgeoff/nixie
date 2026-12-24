@@ -41,6 +41,7 @@ async function describeOneFile(
 
     const sentences = [
       'Each message in which nixie sent it goes too.',
+      'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
       ...(madeWith === null ? [] : [`${source} stays.`]),
     ];
 
@@ -63,6 +64,11 @@ async function describeOneFile(
       ...(listed.status === 'fulfilled'
         ? []
         : [{ sentence: 'nixie could not list the files it wrote.', items: [] }]),
+      {
+        sentence:
+          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
+        items: [],
+      },
     ],
     forget: { operation: 'code.forget', input: { run: madeWith.id } },
   };
@@ -92,9 +98,16 @@ async function describeMessageFiles(
 
   const lines = [
     buildLine(
-      'The files it brought go too, with each message in which nixie sent one of them:',
+      'The files it brought go too. A message in which nixie sent one of them stays, without the file:',
       brought,
     ),
+    brought.length === 0
+      ? null
+      : {
+          sentence:
+            'If a code run read one of them, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+          items: [],
+        },
     buildLine(
       'A code run wrote these files, and they stay with the run. To forget the run, forget one of them on the Files page:',
       written,

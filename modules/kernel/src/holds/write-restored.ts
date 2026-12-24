@@ -1,4 +1,6 @@
+import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { readIsActionForgotten } from '../act/read-is-action-forgotten.ts';
 import type { KernelWriteTx } from '../kernel-parts.ts';
 import type { Closing } from '../questions/close-question.ts';
 import { closeQuestion } from '../questions/close-question.ts';
@@ -7,6 +9,7 @@ import { writeSendLost } from '../sends/steps/write-send-lost.ts';
 import { writeSendOutcome } from '../sends/steps/write-send-outcome.ts';
 import { writeSendWorking } from '../sends/steps/write-send-working.ts';
 import type { SendRow, SendsDeps } from '../sends/types.ts';
+import type { ActionID } from '../types.ts';
 import { EVERYTHING, HOLD_KINDS, RESTORED_REASON } from './constants.ts';
 import { writeHeldAnswerDropped } from './write-held-answer-dropped.ts';
 import { writeHold } from './write-hold.ts';
@@ -97,10 +100,11 @@ async function writeRestoredSend(
 
   invariant(row !== undefined, 'a send that was restored is still recorded');
 
-  const isForgotten = await deps.context.log.readIsErased(ktx.tx, {
-    type: 'kernel.action',
-    id: row.action_id,
-  });
+  const isForgotten = await readIsActionForgotten(
+    deps.context.log,
+    ktx,
+    toTagged<ActionID>(row.action_id),
+  );
 
   if (isForgotten) {
     await writeSendOutcome(ktx, deps, row, { kind: 'abandoned', by: 'forget' });
@@ -127,9 +131,15 @@ async function withdrawForgottenQuestions(ktx: KernelWriteTx, deps: SendsDeps): 
   for (const question of open) {
     const subject = { type: 'kernel.action', id: question.action_id };
 
-    const isForgotten = await deps.context.log.readIsErased(ktx.tx, subject);
+    const card = await deps.context.log.readPayload(ktx.tx, question.raised_event_id);
 
-    if (isForgotten) {
+    const isForgotten = await readIsActionForgotten(
+      deps.context.log,
+      ktx,
+      toTagged<ActionID>(question.action_id),
+    );
+
+    if (isForgotten || card.kind === 'erased') {
       await closeQuestion(ktx, deps.parts, question, {
         kind: 'withdrawn',
         by: { kind: 'forget', subject },

@@ -172,7 +172,7 @@ Tasks keeps the wait for an answer itself, from messages.
 - A message with `answers` closes the ask and wakes the thread that asked.
 - When the asked task ends or is stopped, tasks closes the ask and tells the thread that asked. When
   the asking task ends, its ask closes and nobody is told.
-- `tasks.asked` copies the message. A forget of the message or of either task reaches the ask, and a
+- `tasks.asked` copies the message and both tasks. A forget of any of them takes the ask, and a
   worker with `wakesOn: { forgets: true }` closes it and wakes the thread that asked.
 - An answer past the wake limit arrives without a wake. The page then says that the task waits.
 - The assistant's prompt shows an ask as a question with its short ID, and says to answer it with
