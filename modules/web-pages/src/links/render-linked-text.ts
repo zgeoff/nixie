@@ -32,10 +32,6 @@ export interface LinkedText {
   readonly tags: readonly TagSpan[];
 }
 
-// The most tags of one text. A tag is far longer than the link that a page writes, so without a limit
-// one page could fill the store.
-const MOST_TAGS = 5000;
-
 // A tag longer than one part shows as its ID alone, and an ID longer than one part shows nothing,
 // so every tag fits in a part and the cut into parts always ends.
 export function renderLinkedText(
@@ -62,8 +58,7 @@ export function renderLinkedText(
       continue;
     }
 
-    const tag =
-      tags.length < MOST_TAGS ? pickFittingTag(part.link, page, context, limits.textBytes) : '';
+    const tag = pickFittingTag(part.link, page, context, limits.textBytes);
 
     // The text on both sides of a link that shows nothing is one text.
     if (tag === '') {

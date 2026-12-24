@@ -56,3 +56,12 @@ test('it leaves a text with no link as it is', () => {
     targets: [],
   });
 });
+
+test('it takes a link whose target is no URL', () => {
+  expect(
+    collectLinkedParts({ text: `https://tides.test/a ${formatLinkMark(0)}`, links: ['tides'] }),
+  ).toStrictEqual({
+    parts: [{ link: 1 }, ' ', { link: 0 }],
+    targets: ['tides', 'https://tides.test/a'],
+  });
+});

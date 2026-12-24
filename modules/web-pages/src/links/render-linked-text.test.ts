@@ -195,19 +195,3 @@ test('it takes the bracket of a tag that the page wrote, also around a link that
 
   expect(shown.text).toBe('Docs: (L7 · bank.test] or (L8] [L12]');
 });
-
-test('it writes at most 5000 tags, and keeps the text of the links after them', () => {
-  const parts = Array.from({ length: 5002 }, () => ['a', { link: 0 }]).flat();
-
-  const shown = renderLinkedText(
-    parts,
-    {
-      pageURL: 'https://ferries.test/',
-      targets: ['https://ferries.test/fares'],
-      numbers: new Map([['https://ferries.test/fares', 1]]),
-    },
-    { textBytes: 1000, linkPathChars: 24 },
-  );
-
-  expect([shown.tags.length, shown.text.endsWith('a[L1]aa')]).toStrictEqual([5000, true]);
-});

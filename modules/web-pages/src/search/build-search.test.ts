@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { waitFor } from '@zgeoff/testing';
 import { startWebHost } from '../test-utils/start-web-host.ts';
 import type { SearchReply } from '../types.ts';
 
@@ -373,6 +372,7 @@ test('it says that a provider with no answer gave none, before the caller stops 
 
 test('it asks once more alone, under the same charge, after a restart cut a search', async () => {
   const asked: number[] = [];
+  const isAsked = Promise.withResolvers<void>();
 
   const ctx = await startWebHost({
     search: {
@@ -381,6 +381,7 @@ test('it asks once more alone, under the same charge, after a restart cut a sear
       dollars: 0.012,
       readHits: (_input, reach) => {
         asked.push(asked.length + 1);
+        isAsked.resolve();
 
         return asked.length > 1
           ? Promise.resolve({ kind: 'failed', detail: null })
@@ -397,9 +398,7 @@ test('it asks once more alone, under the same charge, after a restart cut a sear
 
   const searching = ctx.askIndex({ query: 'tides' });
 
-  await waitFor(() => {
-    expect(asked).toHaveLength(1);
-  });
+  await isAsked.promise;
 
   await Promise.all([ctx.restart(), Promise.allSettled([searching])]);
   await ctx.advance(60_000, 1000);
