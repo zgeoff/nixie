@@ -69,8 +69,8 @@ export interface AssistantTestHostOptions {
   // that needs no file. Left out, the host opens the store as a real start does.
   readonly isStoreInMemory?: true;
 
-  // The data file of a host that stopped, to carry on from in memory. Left out, a store in memory
-  // starts on a fresh install.
+  // The data file of a host that stopped, to carry on from in memory. Left out, the host starts on a
+  // fresh install.
   readonly storeBytes?: Uint8Array;
 
   // Takes each cleanup, to run in order, from a host that starts outside a test. Left out, the end
@@ -83,7 +83,7 @@ export interface AssistantTestHostOptions {
 
 // Copies an installed store into a fresh temp folder and starts the standard distribution on it with
 // a model that answers from the script, for tests that drive the assistant through the real start.
-// The host stops and the folder goes when the test ends.
+// The host stops and the folder goes when the test ends, or in the cleanups that addCleanup gets.
 export async function startAssistantTestHost(
   replies: readonly ScriptedReply[] = [],
   options: AssistantTestHostOptions = {},
@@ -103,7 +103,8 @@ export async function startAssistantTestHost(
   });
 
   // Before the clock starts, so a slow install moves no time the test asked for.
-  const files = options.isStoreInMemory === true ? null : await writeInstalledStore(folder);
+  const isInMemory = options.isStoreInMemory === true || options.storeBytes !== undefined;
+  const files = isInMemory ? null : await writeInstalledStore(folder);
   const scripted = buildScriptedProvider(replies);
   const usedModels: string[] = [];
   const startedAtMs = systemClock.now();

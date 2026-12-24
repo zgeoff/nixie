@@ -1,4 +1,5 @@
 import { expect } from 'bun:test';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
@@ -56,7 +57,7 @@ export async function startScriptHost(start: ScriptStart) {
     ids,
     ...(start.kind === 'fresh'
       ? { addCleanup: start.addCleanup }
-      : { isStoreInMemory: true as const, storeBytes: start.paused.storeBytes }),
+      : { storeBytes: start.paused.storeBytes }),
     homeZone: 'Australia/Sydney',
     codeRunner: { runtime: fake.runtime, image: 'code-test' },
   });
@@ -227,9 +228,17 @@ export async function startScriptHost(start: ScriptStart) {
       const stopped = await testHost.nixie.stop({ graceMs: 5000 });
 
       // Work cut off here would run again on the next host, and could send the model more.
-      invariant(stopped.abandoned.length === 0, 'the pause cut no work off');
+      invariant(
+        stopped.abandoned.length === 0 && stopped.errors.length === 0,
+        'the pause cut work off, or left the store open',
+      );
 
-      const storeBytes = await readFile(join(testHost.folder, 'nixie.db'));
+      const dataPath = join(testHost.folder, 'nixie.db');
+
+      // A write-ahead log left beside the data file holds commits the copied file would miss.
+      invariant(!existsSync(`${dataPath}-wal`), 'the stop left a write-ahead log');
+
+      const storeBytes = await readFile(dataPath);
 
       return { storeBytes, ids, sessionID, firstMessageID, steps, requests: readRequests() };
     },

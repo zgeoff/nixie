@@ -115,7 +115,6 @@ test('it carries on in memory from the data file of a host that stopped', async 
   await first.nixie.stop({ graceMs: 0 });
 
   const second = await startAssistantTestHost([], {
-    isStoreInMemory: true,
     storeBytes: await readFile(join(first.folder, 'nixie.db')),
   });
 

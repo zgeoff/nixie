@@ -7,15 +7,28 @@ import type { PausedConversation } from './start-script-host.ts';
 export async function runV2Opening(): Promise<PausedConversation> {
   const cleanups: (() => void | Promise<void>)[] = [];
 
-  try {
-    return await runSteps((cleanup) => {
+  const [run] = await Promise.allSettled([
+    runSteps((cleanup) => {
       cleanups.push(cleanup);
-    });
-  } finally {
-    for (const cleanup of cleanups) {
+    }),
+  ]);
+
+  const failures: unknown[] = run.status === 'rejected' ? [run.reason] : [];
+
+  // Each cleanup runs even when one before it throws, so no folder stays behind.
+  for (const cleanup of cleanups) {
+    try {
       await cleanup();
+    } catch (error) {
+      failures.push(error);
     }
   }
+
+  if (run.status === 'rejected' || failures.length > 0) {
+    throw new AggregateError(failures, 'the opening of the conversation failed');
+  }
+
+  return run.value;
 }
 
 // v1 marks the pasted part of the message. In v2 a client can't say yet which part was pasted.
