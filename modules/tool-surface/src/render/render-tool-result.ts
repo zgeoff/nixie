@@ -71,6 +71,10 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
       isError: true,
       text: 'This call was withdrawn before it ran, so it did not run.',
     }))
+    .with({ kind: 'expired', source: 'operation' }, () => ({
+      isError: true,
+      text: 'The time this call was for passed before the owner answered, so it did not run.',
+    }))
     .with({ kind: 'expired' }, () => ({
       isError: true,
       text: 'The owner did not answer in time, so this call did not run.',
