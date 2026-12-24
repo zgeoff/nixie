@@ -2,6 +2,7 @@ import type { WriteTx } from '@heynixie/kernel';
 import { LINKS_SUBJECT_TYPE, WEB_KINDS } from '../constants.ts';
 import type { WebScope } from '../types.ts';
 import { splitChunks } from '../utils/split-chunks.ts';
+import { toLinkHref } from './to-link-href.ts';
 
 // Gives each URL that the transcript has not shown the next number, and returns every URL's number.
 // Two ways to write one URL share a number, and no number ever comes back.
@@ -10,7 +11,7 @@ export async function writeLinkNumbers(
   transcriptID: string,
   urls: readonly string[],
 ): Promise<ReadonlyMap<string, number>> {
-  const hrefs = new Map(urls.map((url) => [url, URL.parse(url)?.href ?? url]));
+  const hrefs = new Map(urls.map((url) => [url, toLinkHref(url)]));
   const keys = new Map([...hrefs.values()].map((href) => [href, tx.fingerprint(href)]));
 
   const known = await readKnownNumbers(tx, transcriptID, [...keys.values()]);

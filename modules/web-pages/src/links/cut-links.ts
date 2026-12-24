@@ -1,4 +1,5 @@
 import type { LinkedParts } from './collect-linked-parts.ts';
+import { toLinkHref } from './to-link-href.ts';
 
 export interface LinkLimits {
   // the most links of one text, each place that shows one counted
@@ -11,6 +12,9 @@ export interface LinkLimits {
 // Leaves out each link past a limit, and keeps its words. A tag and a target are far longer than the
 // link that a page writes, so without a limit one page could fill the store.
 export function cutLinks(linked: LinkedParts, limits: LinkLimits): LinkedParts {
+  // The limit counts the form that nixie then stores, which can be far longer than the page's own.
+  const targets = linked.targets.map((target) => toLinkHref(target));
+
   const kept = new Set<number>();
 
   let links = 0;
@@ -21,7 +25,7 @@ export function cutLinks(linked: LinkedParts, limits: LinkLimits): LinkedParts {
       return true;
     }
 
-    const target = linked.targets[part.link] ?? '';
+    const target = targets[part.link] ?? '';
     const addedChars = kept.has(part.link) ? 0 : target.length;
 
     if (links === limits.links || targetChars + addedChars > limits.targetChars) {
@@ -36,5 +40,5 @@ export function cutLinks(linked: LinkedParts, limits: LinkLimits): LinkedParts {
     return true;
   });
 
-  return { parts, targets: linked.targets };
+  return { parts, targets };
 }

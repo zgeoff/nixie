@@ -28,3 +28,12 @@ test('it leaves out each link whose target passes the most characters, and count
     { link: 0 },
   ]);
 });
+
+test('it counts a target in the form that nixie stores', () => {
+  const linked = { parts: ['a', { link: 0 }], targets: ['https://quay.test/ééé'] };
+
+  expect(cutLinks(linked, { links: 10, targetChars: 25 })).toStrictEqual({
+    parts: ['a'],
+    targets: ['https://quay.test/%C3%A9%C3%A9%C3%A9'],
+  });
+});

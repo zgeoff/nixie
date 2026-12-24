@@ -480,6 +480,41 @@ test('it waits out a short pause', async () => {
   expect(result).toMatchObject({ value: { text: 'Low at noon.' } });
 });
 
+test('it gives up on a pause that grew while it waited', async () => {
+  const ctx = await startWebHost();
+
+  const slow = Promise.withResolvers<Response>();
+
+  ctx.writeSite('https://tides.test/slow', () => slow.promise);
+  ctx.writePage('https://tides.test/neap', 'Low at noon.');
+
+  ctx.writePage('https://tides.test/spring', 'Slow down.', {
+    status: 503,
+    headers: { 'content-type': 'text/plain', 'retry-after': '2' },
+  });
+
+  const slowFetch = ctx.fetch({ url: 'https://tides.test/slow' });
+  const pausing = ctx.fetch({ url: 'https://tides.test/spring' });
+
+  await ctx.advance(1);
+
+  const fetching = ctx.fetch({ url: 'https://tides.test/neap' });
+
+  await ctx.advance(1);
+
+  slow.resolve(new Response('Slow down.', { status: 429, headers: { 'retry-after': '120' } }));
+
+  await ctx.advance(20_000, 500);
+  await Promise.all([slowFetch, pausing]);
+
+  const result = await fetching;
+
+  expect([result, ctx.requests.includes('https://tides.test/neap')]).toMatchObject([
+    { refusal: { kind: 'paused', host: 'tides.test' } },
+    false,
+  ]);
+});
+
 test('it names the bot protection that answered, and sets no pause for it', async () => {
   const ctx = await startWebHost();
 
