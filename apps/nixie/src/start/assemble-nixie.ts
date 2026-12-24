@@ -27,7 +27,7 @@ export function assembleNixie(
     features: tables.features,
     services,
     capabilities,
-    policy: built.signedIn.guard(built.ruling.policy),
+    policy: built.assistant.guardPolicy(built.signedIn.guard(built.ruling.policy)),
     onAnswered: built.ruling.recordAnswer,
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     you: actors.owner.id,
@@ -39,7 +39,7 @@ export function assembleNixie(
     // An event of the vault holds a part of a lock on purpose, which opens nothing once a piece is cut.
     scrubPayload: (event) =>
       built.vault.canHoldSecret(event) ? event.payload : built.secretsService.scrubPayload(event),
-    outbox: built.assistant.threads.outbox,
+    outbox: built.assistant.guardOutbox(built.assistant.threads.outbox),
     log: built.log,
     ports: built.ports,
     ...(parts.network === undefined

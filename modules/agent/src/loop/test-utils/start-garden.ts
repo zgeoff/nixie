@@ -383,8 +383,12 @@ export async function startGarden(options: GardenOptions = {}) {
           cause: threadID === null ? [] : [{ type: 'threads.thread', id: threadID }],
         }),
       ),
-    readTurns: (sinceMs = 0) =>
-      testHost.capability().actByName('agent.turns', { threadID: 'bed', sinceMs }),
+    readTurns: (sinceMs = 0, untilMs?: number) =>
+      testHost.capability().actByName('agent.turns', {
+        threadID: 'bed',
+        sinceMs,
+        ...(untilMs === undefined ? {} : { untilMs }),
+      }),
 
     // Reads results as the assistant does on a thread.
     readResults: (input: JsonObject, threadID: string | null = 'bed') =>

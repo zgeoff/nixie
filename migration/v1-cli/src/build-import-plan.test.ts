@@ -1586,6 +1586,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'conversation.read',
     'conversation.retry',
     'conversation.start-fresh',
+    'conversation.stop',
     'devices.enrol',
     'devices.issue-code',
     'devices.issue-operator-code',

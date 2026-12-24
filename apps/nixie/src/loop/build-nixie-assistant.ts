@@ -7,6 +7,7 @@ import {
 } from '@heynixie/agent';
 import type { AgentService, AgentSurface, PricedRequest } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
+import type { CreateConversationOptions } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
 import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
@@ -71,6 +72,9 @@ export interface NixieAssistantNeeds {
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
   readonly readDeviceName: (wired: WiredRead, sessionID: string) => Promise<string | null>;
+
+  // What an action works for, and whether it ended.
+  readonly readActionWork: CreateConversationOptions['readActionWork'];
 
   // How the host of the model's sandbox is. While it isn't ready, each turn waits for it.
   readonly readSandboxHost: () => SandboxHost;
@@ -142,6 +146,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     wordForUser: (wired, message): Promise<string | null> =>
       running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
     readDeviceName: (wired, cause) => readCauseDevice(needs.readDeviceName, wired, cause),
+    readCalls: (wired, query) => running.readCalls(wired, query),
+    readActionWork: needs.readActionWork,
+    tellsForgets: true,
     ...(wakeAfterMs === null
       ? {}
       : {
@@ -273,6 +280,10 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
     // Opens the conversation's thread when nothing has yet.
     openConversation: chatting.open,
+
+    // What keeps a send that the user stopped from going, and its late news from the assistant.
+    guardPolicy: chatting.guardPolicy,
+    guardOutbox: chatting.guardOutbox,
 
     // The tools a task may hold, each with the operation it runs, which an import checks each
     // carried task against.

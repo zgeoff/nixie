@@ -24,7 +24,7 @@ function setupTest() {
         ...(mountedSecrets === undefined ? {} : { mountedSecrets }),
       }),
 
-    // Starts a host under the distribution's own policy that installs the rules beside one feature,
+    // Starts a host under the rules' own policy that installs the rules beside one feature,
     // whose action uses a named thing, and installs no assistant. The policy reads who is signed in.
     startRulesAlone: async () => {
       const actors = buildMockActors();
@@ -101,7 +101,9 @@ function setupTest() {
 
         // The rules tell the conversation about its mandates, through the threads.
         services: [nixie.built.signedIn, nixie.built.search, nixie.built.assistant.threads],
-        policy: nixie.plan.policy,
+
+        // The plan's policy also asks the conversation what you stopped, which this host leaves out.
+        policy: nixie.built.signedIn.guard(nixie.built.ruling.policy),
         actors: Object.values(actors),
       });
 

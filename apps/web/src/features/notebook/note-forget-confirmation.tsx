@@ -7,6 +7,7 @@ import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
+  PROVIDER_KEEPS_FORGOTTEN_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
 import { ForgetLines } from '../../system/forget/forget-lines.tsx';
@@ -49,7 +50,8 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
     <div aria-label="Forget this note" className={pageStyles.confirmation} role="group">
       <span>
         Forget this note for good at version {props.version}? It goes with all its versions and
-        links. {REPEATS_KEEP_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
+        links. {REPEATS_KEEP_FORGOTTEN_TEXT} {PROVIDER_KEEPS_FORGOTTEN_TEXT}{' '}
+        {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
       <ForgetLines plan={plan} />
       <button

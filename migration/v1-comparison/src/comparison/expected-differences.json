@@ -109,6 +109,22 @@
       ]
     },
     {
+      "what": "v2 offers conversation_forget, which forgets a message or one of the assistant's own tool calls. The recording ran without v1's log_forget",
+      "why": {
+        "kind": "choice",
+        "choice": "The assistant may ask to forget a message or its own tool call, and the rules decide"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool conversation_forget",
+          "digest": "43b8aac95134",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
       "what": "v1's log_read_image takes a message and the number of a picture in it, where v2's files_look takes the file's ID, which each marker shows",
       "why": {
         "kind": "decision",
@@ -911,7 +927,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "b512d9d1e7b1",
+          "digest": "83ba1d865007",
           "steps": [1]
         },
         {
@@ -946,7 +962,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "d1a417c1007f",
+          "digest": "9252a8d145a0",
           "steps": [5]
         },
         {

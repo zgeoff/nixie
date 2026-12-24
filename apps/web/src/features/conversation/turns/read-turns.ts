@@ -1,0 +1,35 @@
+import { runRead } from '../../../system/act/run-read.ts';
+import type { NixieClient } from '../../../system/types.ts';
+import { conversationThreadID } from '../constants.ts';
+import type { Turn, TurnWindow } from './types.ts';
+
+// The most turns that one read answers, which are the newest.
+const mostTurns = 200;
+
+// Every turn of the conversation in the window, oldest first. It reads on for as long as a read comes
+// back full.
+export async function readTurns(nixie: NixieClient, window: TurnWindow): Promise<readonly Turn[]> {
+  const turns = new Map<string, Turn>();
+
+  let untilMs = window.untilMs;
+  let isFull = true;
+
+  while (isFull) {
+    const read = await runRead(nixie, 'agent.turns', {
+      threadID: conversationThreadID,
+      sinceMs: window.sinceMs ?? 0,
+      ...(untilMs === undefined ? {} : { untilMs }),
+    });
+
+    const known = turns.size;
+
+    for (const turn of read) {
+      turns.set(turn.turnID, turn);
+    }
+
+    untilMs = Math.min(...read.map((turn) => turn.startedAtMs));
+    isFull = read.length >= mostTurns && turns.size > known;
+  }
+
+  return [...turns.values()].toSorted((first, second) => first.startedAtMs - second.startedAtMs);
+}

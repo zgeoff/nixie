@@ -15,6 +15,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.cursor': 'only the one-time import writes it, and the story starts from a new install',
   'code.run-imported':
     'only the one-time import writes it, straight into the log, and no operation or worker of a running nixie does',
+  'conversation.stopped': NO_SEND,
   'instructions.prompt-flagged': 'no operation, worker or import of instructions flags a prompt',
   'instructions.prompt-restored':
     'no operation, worker or import of instructions restores a prompt',

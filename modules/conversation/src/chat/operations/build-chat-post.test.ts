@@ -6,6 +6,11 @@ import { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
 
 interface PostInput {
   readonly text: string;
+  readonly pasted?: {
+    readonly start: number;
+    readonly end: number;
+    readonly source: 'pasted' | 'dropped';
+  }[];
   readonly files?: string[];
 }
 
@@ -316,4 +321,63 @@ test('it posts nothing for a repeat of a forgotten message', async () => {
       state: 'forgotten',
     },
   ]);
+});
+
+test('it keeps which parts of a message you pasted or dropped', async () => {
+  const ctx = await setupTest();
+
+  const pasted = [
+    { start: 4, end: 9, source: 'pasted' as const },
+    { start: 9, end: 15, source: 'dropped' as const },
+  ];
+
+  await ctx.owner.act('conversation.post', { text: 'Sow beans, kale', pasted });
+
+  const posted = await ctx.readPosted();
+
+  expect(posted).toStrictEqual([expect.objectContaining({ text: 'Sow beans, kale', pasted })]);
+});
+
+test.each([
+  ['past the end of the text', [{ start: 4, end: 16 }]],
+  ['with nothing in it', [{ start: 4, end: 4 }]],
+  ['that ends before it starts', [{ start: 9, end: 4 }]],
+  [
+    'that shares a part with the one before it',
+    [
+      { start: 0, end: 5 },
+      { start: 4, end: 9 },
+    ],
+  ],
+  [
+    'that comes before the one before it',
+    [
+      { start: 9, end: 12 },
+      { start: 0, end: 4 },
+    ],
+  ],
+])('it refuses a pasted part %s, and posts nothing', async (_case, spans) => {
+  const ctx = await setupTest();
+
+  const posted = await ctx.owner.act('conversation.post', {
+    text: 'Sow beans, kale',
+    pasted: spans.map((span) => ({ ...span, source: 'pasted' as const })),
+  });
+
+  expect({ kind: posted.kind, kept: await ctx.readPosted() }).toStrictEqual({
+    kind: 'invalid',
+    kept: [],
+  });
+});
+
+// A flower counts as two here, as it does in the browser that measured the part.
+test('it checks a pasted part against the same count that the browser uses', async () => {
+  const ctx = await setupTest();
+
+  const pasted = [{ start: 2, end: 6, source: 'pasted' as const }];
+
+  const fits = await ctx.owner.act('conversation.post', { text: '\u{1F33B}kale', pasted });
+  const over = await ctx.owner.act('conversation.post', { text: '\u{1F33B}kal', pasted });
+
+  expect([fits.kind, over.kind]).toStrictEqual(['done', 'invalid']);
 });

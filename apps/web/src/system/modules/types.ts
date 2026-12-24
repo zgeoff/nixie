@@ -36,6 +36,22 @@ export interface TimelineNotes {
   readonly render: (notes: readonly TimelineNote[]) => ReactNode;
 }
 
+// Something of a module's that a turn showed the model, as it was then.
+export interface ShownItem {
+  readonly id: string;
+  readonly version: number;
+}
+
+// How a module shows what a turn showed the model of its own.
+export interface ShownItemsView {
+  // what the module's items start with in a turn's shownItems, such as memory
+  readonly namespace: string;
+
+  // such as: 2 memories
+  readonly formatCount: (count: number) => string;
+  readonly View: ComponentType<{ readonly items: readonly ShownItem[] }>;
+}
+
 // One operation that erases something for good, with its input.
 export type ForgetCall = {
   readonly [Name in OperationName]: { readonly operation: Name; readonly input: InputOf<Name> };
@@ -152,6 +168,12 @@ export interface WebModule {
 
   // What you may do next, once this browser added a passkey. null for nothing.
   readonly readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
+
+  // Whether this module's feature can listen to a recording, which the conversation then offers to
+  // attach. Left out: it can't.
+  readonly canListen?: boolean;
+
+  readonly shownItems?: ShownItemsView;
 
   // What this module adds to the timeline of the thread on show. A task's page shows a thread too, so
   // a module whose notes belong to the conversation gives none for any other.

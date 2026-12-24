@@ -10,6 +10,7 @@ import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { FreshStartLine } from './fresh-start-line.tsx';
 import { MessageForgetControl } from './message-forget-control.tsx';
+import { toMessageAnchor } from './to-message-anchor.ts';
 import type { Message } from './types.ts';
 
 export interface MessageItemProps {
@@ -36,7 +37,7 @@ export function MessageItem(props: MessageItemProps): ReactNode {
   }
 
   return (
-    <li>
+    <li id={toMessageAnchor(message.messageID)}>
       <strong className={speaker}>{formatSpeaker(message, props.actors)}</strong>{' '}
       {match(message)
         .with({ state: 'forgotten' }, () => <span className={muted}>— forgotten</span>)

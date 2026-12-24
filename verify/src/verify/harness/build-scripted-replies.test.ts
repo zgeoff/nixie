@@ -9,6 +9,34 @@ test('it queues a plain reply alone', () => {
   ).toStrictEqual([{ text: 'The heron left at dawn.' }]);
 });
 
+test('it searches for the forget tool, asks to forget the tool call, and holds the reply open', () => {
+  const replies = buildScriptedReplies(
+    { text: 'It is gone.', forget: { actionID: 'act_7k2m' }, holdSeconds: 5 },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
+    { toolUse: { name: 'tool_search', input: { query: 'conversation_forget', limit: 1 } } },
+    { toolUse: { name: 'conversation_forget', input: { actionID: 'act_7k2m' } } },
+    { text: 'It is gone.', holdMs: 5000 },
+  ]);
+});
+
+test('it writes the first words in the same answer as the first call', () => {
+  const replies = buildScriptedReplies(
+    { text: 'I read it.', sayFirst: 'Let me look.', skillRead: { names: ['bird-log'] } },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
+    {
+      sayFirst: 'Let me look.',
+      toolUse: { name: 'skills_read', input: { name: 'bird-log' } },
+    },
+    { text: 'I read it.' },
+  ]);
+});
+
 test("it reads the user's newest message, then saves the memory and cites that message", () => {
   const replies = buildScriptedReplies(
     { text: 'I will keep that.', memory: 'The user keeps bees.' },

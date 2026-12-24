@@ -1,0 +1,299 @@
+import { expect, test } from 'bun:test';
+import { waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { buildMockActionRecord } from '../../../system/test-utils/build-mock-action-record.ts';
+import { buildMockWireEvent } from '../../../system/test-utils/build-mock-wire-event.ts';
+import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
+import { buildMockMessage } from '../test-utils/build-mock-message.ts';
+import { buildMockTranscriptRecord } from '../test-utils/build-mock-transcript-record.ts';
+import { buildMockTurn } from '../test-utils/build-mock-turn.ts';
+import { renderConversation } from '../test-utils/render-conversation.tsx';
+
+function setupTest() {
+  const startMs = 1_800_000_000_000;
+  const assistant = { kind: 'actor', actorID: 'actor-assistant' } as const;
+
+  // A question, words of the assistant, a tool, and the reply.
+  const stub = buildStubNixie({
+    'conversation.read': [
+      buildMockMessage({ messageID: 'msg-1', atMs: startMs, text: 'How are the ferns?' }),
+      buildMockMessage({
+        messageID: 'msg-2',
+        atMs: startMs + 1000,
+        author: assistant,
+        text: 'Let me look.',
+      }),
+      buildMockMessage({
+        messageID: 'msg-3',
+        atMs: startMs + 3000,
+        author: assistant,
+        text: 'They are dry.',
+      }),
+    ],
+    'agent.turns': [
+      buildMockTurn({
+        startedAtMs: startMs + 10,
+        endedAtMs: startMs + 3010,
+        replyID: 'msg-3',
+        tools: [{ name: 'garden_soil', outcome: 'done', actionID: 'action-1' }],
+        shownItems: ['seeds:item-1@2'],
+      }),
+    ],
+    'kernel.activity': {
+      records: [
+        buildMockActionRecord({
+          id: 'action-1',
+          atMs: startMs + 2000,
+          summary: { sentence: 'Test the soil of the ferns', fields: [] },
+        }),
+      ],
+      nextAfterSeq: 1,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    },
+    'kernel.result': {
+      result: { kind: 'done', actionID: 'action-1', value: 'dry', sources: [] },
+      input: { kind: 'present', value: { bed: 'north' } },
+      card: null,
+    },
+    'kernel.actors': [],
+    'kernel.questions': [],
+    'agent.transcript': [],
+  });
+
+  return {
+    startMs,
+    stub,
+    user: userEvent.setup(),
+    readList: (list: HTMLElement) =>
+      [...list.querySelectorAll(':scope > li')].map((item) =>
+        (item.querySelector('summary') ?? item).textContent.replace(/Forget$/u, ''),
+      ),
+  };
+}
+
+test('it shows a tool between the words around it on a page that opens after the turn', async () => {
+  const ctx = setupTest();
+  const page = renderConversation(ctx.stub);
+
+  await page.rendered.findByText('Test the soil of the ferns · 3.0s');
+
+  expect(ctx.readList(page.rendered.getByRole('list', { name: 'Conversation' }))).toStrictEqual([
+    expect.stringContaining('How are the ferns?'),
+    expect.stringContaining('Let me look.'),
+    'Test the soil of the ferns · 3.0s',
+    expect.stringContaining('They are dry.'),
+  ]);
+});
+
+test('it opens a tool in place to what it was given and what came back', async () => {
+  const ctx = setupTest();
+  const page = renderConversation(ctx.stub);
+
+  const line = await page.rendered.findByText('Test the soil of the ferns · 3.0s');
+
+  await ctx.user.click(line);
+
+  const tool = await page.rendered.findByRole('button', {
+    name: 'Test the soil of the ferns → done',
+  });
+
+  await ctx.user.click(tool);
+
+  const input = await page.rendered.findByRole('region', { name: 'Input' });
+
+  const result = page.rendered.getByRole('region', { name: 'Result' });
+
+  expect([input.textContent, result.textContent]).toStrictEqual(['Inputbednorth', 'Resultdry']);
+});
+
+test('it counts the items a turn was shown, and lets the module that owns them draw them', async () => {
+  const ctx = setupTest();
+
+  const page = renderConversation(ctx.stub, {
+    modules: [
+      {
+        name: 'seeds',
+        shownItems: {
+          namespace: 'seeds',
+          formatCount: (count) => `${count} seed packet`,
+          View: (props) => (
+            <p>{props.items.map((item) => `${item.id} v${item.version}`).join(', ')}</p>
+          ),
+        },
+      },
+    ],
+  });
+
+  const line = await page.rendered.findByText('Test the soil of the ferns · 1 seed packet · 3.0s');
+
+  await ctx.user.click(line);
+
+  const packets = await page.rendered.findByRole('region', { name: '1 seed packet' });
+  const packet = await within(packets).findByText('item-1 v2');
+
+  expect(packet).toBeVisible();
+});
+
+test('it keeps the messages when the turns do not load, and loads them on a retry', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('agent.turns', {
+    kind: 'failed',
+    actionID: 'a',
+    reason: 'the disk is full',
+  });
+
+  const page = renderConversation(ctx.stub);
+
+  const alert = await page.rendered.findByText(/^What nixie did in some turns did not load./u);
+
+  expect(page.rendered.getByText('They are dry.')).toBeVisible();
+
+  ctx.stub.updateValue('agent.turns', [
+    buildMockTurn({
+      startedAtMs: ctx.startMs + 10,
+      endedAtMs: ctx.startMs + 3010,
+      replyID: 'msg-3',
+    }),
+  ]);
+
+  await ctx.user.click(within(alert).getByRole('button', { name: 'Load it again' }));
+
+  const line = await page.rendered.findByText('3.0s');
+
+  expect(line).toBeVisible();
+});
+
+test('it reads the newest turns again when a tool ends', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agent.turns', []);
+
+  const page = renderConversation(ctx.stub);
+
+  await page.rendered.findByText('They are dry.');
+
+  page.open();
+
+  ctx.stub.updateValue('agent.turns', [
+    buildMockTurn({
+      startedAtMs: ctx.startMs + 4000,
+      endedAtMs: null,
+      outcome: null,
+      replyID: null,
+      tools: [{ name: 'garden_soil', outcome: 'invalid', actionID: null }],
+    }),
+  ]);
+
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'agent.tool-use-ended',
+      subject: { type: 'agent.thread', id: 'conversation' },
+    }),
+  );
+
+  const line = await page.rendered.findByText('garden soil');
+
+  expect(line).toBeVisible();
+});
+
+test('it keeps the words of a cut reply on the page, marked as unfinished', async () => {
+  const ctx = setupTest();
+  const page = renderConversation(ctx.stub);
+
+  await page.rendered.findByText('They are dry.');
+
+  // nothing came since the first read
+  ctx.stub.updateValue('conversation.read', []);
+  page.open();
+  page.preview({ kind: 'turn-started', threadID: 'conversation', turnID: 'turn-2' });
+  page.preview({ kind: 'text-delta', threadID: 'conversation', turnID: 'turn-2', text: 'And the' });
+
+  await page.rendered.findByText('And the');
+
+  ctx.stub.updateValue('agent.turns', [
+    buildMockTurn({
+      turnID: 'turn-2',
+      startedAtMs: ctx.startMs + 9000,
+      endedAtMs: ctx.startMs + 10_000,
+      outcome: 'interrupted',
+      replyID: null,
+    }),
+  ]);
+
+  page.preview({
+    kind: 'turn-ended',
+    threadID: 'conversation',
+    turnID: 'turn-2',
+    outcome: 'interrupted',
+  });
+
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'agent.turn-ended',
+      subject: { type: 'agent.thread', id: 'conversation' },
+    }),
+  );
+
+  const cut = await page.rendered.findByRole('listitem', { name: 'unfinished reply' });
+
+  expect(cut).toHaveTextContent('nixie · unfinishedAnd the');
+  expect(page.rendered.getByText('You stopped this turn.')).toBeVisible();
+});
+
+test('it shows what the model was sent only with the switch on, and keeps the switch on this device', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agent.transcript', [
+    buildMockTranscriptRecord({
+      kind: 'tool-use-input',
+      atMs: ctx.startMs + 2000,
+      text: '{"bed":1}',
+    }),
+  ]);
+
+  const page = renderConversation(ctx.stub);
+
+  const choice = await page.rendered.findByLabelText('Show what the model was sent');
+
+  expect(page.rendered.queryByText('Model record: tool use input')).toBeNull();
+
+  await ctx.user.click(choice);
+
+  const record = await page.rendered.findByText('Model record: tool use input');
+
+  expect(record).toBeVisible();
+  expect(ctx.stub.nixie.storage.read('nixie.show-transcript')).toBe('on');
+});
+
+test('it reads the turns of each earlier page of messages by that page alone', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'conversation.read',
+    Array.from({ length: 100 }, (_, index) =>
+      buildMockMessage({ messageID: `new-${index}`, atMs: ctx.startMs + index }),
+    ),
+  );
+
+  const page = renderConversation(ctx.stub, { linkedMessageID: 'old-0' });
+
+  await page.rendered.findAllByText('Hello');
+
+  ctx.stub.updateValue('conversation.read', [
+    buildMockMessage({ messageID: 'old-0', atMs: ctx.startMs - 5000, text: 'The first word' }),
+  ]);
+
+  await page.rendered.findByText('The first word');
+
+  await waitFor(() => {
+    expect(
+      ctx.stub.calls.filter((call) => call.operation === 'agent.turns').map((call) => call.input),
+    ).toIncludeAllMembers([
+      { threadID: 'conversation', sinceMs: ctx.startMs },
+      { threadID: 'conversation', sinceMs: 0, untilMs: ctx.startMs },
+    ]);
+  });
+});

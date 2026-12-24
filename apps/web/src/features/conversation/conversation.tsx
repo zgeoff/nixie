@@ -1,19 +1,18 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { use, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { readAgain } from '../../system/act/read-again.ts';
-import { runOperation } from '../../system/act/run-operation.ts';
-import { usePress } from '../../system/act/use-press.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
+import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
-import { Composer } from './composer.tsx';
+import { Composer } from './composer/composer.tsx';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
 import { isWorking } from './is-working.ts';
@@ -21,8 +20,16 @@ import { NoRoomNotice } from './no-room-notice.tsx';
 import { pickWaitIdentity } from './pick-wait-identity.ts';
 import { RetryWaitContext } from './retry-wait-context.ts';
 import { StartFreshControl } from './start-fresh-control.tsx';
+import { useStop } from './stop/use-stop.ts';
+import { toMessageAnchor } from './to-message-anchor.ts';
 import { toTimelineMessage } from './to-timeline-message.ts';
 import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
+import { collectTurnWindows } from './turns/collect-turn-windows.ts';
+import { placeTurns } from './turns/place-turns.ts';
+import { TranscriptSwitch } from './turns/transcript-switch.tsx';
+import type { TurnEntry } from './turns/types.ts';
+import { useTranscriptSwitch } from './turns/use-transcript-switch.ts';
+import { useTurns } from './turns/use-turns.ts';
 import { useConversation } from './use-conversation.ts';
 import { useSharedOutbox } from './use-shared-outbox.ts';
 import { useTurnRecords } from './use-turn-records.ts';
@@ -50,14 +57,22 @@ const notice = css({
   width: 'full',
 });
 
-export function Conversation(): ReactNode {
+export interface ConversationProps {
+  // the message that a link opens the page at
+  readonly linkedMessageID?: string | undefined;
+}
+
+export function Conversation(props: ConversationProps): ReactNode {
   const queryClient = useQueryClient();
   const [isEarlierWanted, setEarlierWanted] = useState(false);
-  const conversation = useConversation(isEarlierWanted);
+  const linkedMessageID = props.linkedMessageID;
+  const conversation = useConversation(isEarlierWanted, linkedMessageID);
   const shownWait = use(RetryWaitContext);
-  const records = useTurnRecords();
+  const transcript = useTranscriptSwitch();
+  const records = useTurnRecords(transcript.isOn, conversation.pageStarts.length);
   const outbox = useSharedOutbox();
   const actors = useActors();
+  const modules = useWebModules();
 
   const notes = useThreadNotes(
     CONVERSATION_THREAD_ID,
@@ -74,11 +89,37 @@ export function Conversation(): ReactNode {
 
   const turn = hasTurnEnded ? null : conversation.turn;
   const retryWait = hasTurnEnded ? null : shownWait;
-  const stopPress = usePress('agent.interrupt', turn?.turnID ?? pickWaitIdentity(retryWait));
+  const canStop = turn !== null || retryWait !== null;
 
-  const interrupt = useMutation({
-    mutationFn: () => runOperation(stopPress, { threadID: CONVERSATION_THREAD_ID }),
+  const stop = useStop({
+    identity: turn?.turnID ?? pickWaitIdentity(retryWait),
+    turnID: turn?.turnID ?? null,
   });
+
+  const turns = useTurns(
+    collectTurnWindows(conversation.pageStarts, conversation.hasEarlier),
+    conversation.status === 'ready',
+  );
+
+  const lines = placeTurns({
+    messages: conversation.messages,
+    turns: turns.turns,
+    actions: turns.actions,
+    records: records.records,
+    showsRecords: transcript.isOn,
+    cutTexts: new Map(
+      conversation.endedTurns
+        .filter((ended) => ended.outcome === 'interrupted' && ended.text !== '')
+        .map((ended) => [ended.turnID, ended.text]),
+    ),
+    youID: actors.youID,
+  });
+
+  const isLinkMissing =
+    linkedMessageID !== undefined &&
+    conversation.status === 'ready' &&
+    !conversation.hasEarlier &&
+    !conversation.messages.some((message) => message.messageID === linkedMessageID);
 
   const working = isWorking({
     messages: conversation.messages,
@@ -97,8 +138,6 @@ export function Conversation(): ReactNode {
     ]);
   };
 
-  const canStop = turn !== null || retryWait !== null;
-
   // The composer and the unsent messages stay while the conversation loads or fails to, so a
   // slow or lost connection never hides words the owner has not sent.
   return (
@@ -107,7 +146,9 @@ export function Conversation(): ReactNode {
         canStop={canStop}
         messages={conversation.messages}
         onStarted={readFreshStart}
-      />
+      >
+        <TranscriptSwitch isOn={transcript.isOn} onChange={transcript.setOn} />
+      </StartFreshControl>
       {conversation.status === 'pending' ? (
         <p className={notice} role="status">
           Loading the conversation…
@@ -134,6 +175,19 @@ export function Conversation(): ReactNode {
           </button>
         </p>
       ) : null}
+      {isLinkMissing ? (
+        <p className={notice} role="status">
+          The message that this link names isn’t in the conversation.
+        </p>
+      ) : null}
+      {turns.isFailed ? (
+        <p className={notice} role="alert">
+          What nixie did in some turns did not load.{' '}
+          <button onClick={turns.retry} type="button">
+            Load it again
+          </button>
+        </p>
+      ) : null}
       {notes.isFailed ? (
         <p className={notice} role="alert">
           Some changes nixie made did not load.{' '}
@@ -148,6 +202,7 @@ export function Conversation(): ReactNode {
         </p>
       ) : null}
       <ConversationScroller
+        anchor={linkedMessageID === undefined ? undefined : toMessageAnchor(linkedMessageID)}
         arrivals={conversation.messages.length + outbox.entries.length + (turn?.text.length ?? 0)}
         onEarlierWanted={setEarlierWanted}
         sends={sends}
@@ -160,45 +215,53 @@ export function Conversation(): ReactNode {
         ) : null}
         <ConversationList
           actors={actors}
-          endedTurns={conversation.endedTurns}
           entries={outbox.entries}
           isWorking={working}
           isWaiting={retryWait !== null}
+          lines={conversation.hasEarlier ? dropEarliest(lines) : lines}
           messages={conversation.messages}
           onDiscard={outbox.discard}
           onForgotten={conversation.onForgotten}
           onSend={outbox.send}
           renderNotesAfter={notes.renderAfter}
+          stoppedActionIDs={stop.stoppedActionIDs}
           turn={turn}
         />
       </ConversationScroller>
       <TurnTroubleNotice retryWait={retryWait} trouble={records.trouble} />
       <NoRoomNotice refusedActionID={records.refusedActionID} />
       <HeldCallsNotice />
-      <PressWait press={stopPress} />
-      {interrupt.isError ? (
+      <PressWait press={stop.press} />
+      {stop.error === null ? null : (
         <p className={notice} role="alert">
-          {describePressError('The stop did not go through.', interrupt.error)}
+          {describePressError('The stop did not go through.', stop.error)}
+        </p>
+      )}
+      {stop.isQueueUnread ? (
+        <p className={notice} role="alert">
+          The turn stopped, but mail that it had queued may still go. See Activity.
         </p>
       ) : null}
       <div className={composerBar}>
         <Composer
-          onTextChange={outbox.setDraft}
-          onSend={(text) => {
+          canListen={modules.some((module) => module.canListen === true)}
+          draft={outbox.draft}
+          onDraftChange={outbox.updateDraft}
+          onSend={(message) => {
             setSends(sends + 1);
 
-            outbox.add(text);
+            outbox.add(message);
           }}
-          text={outbox.draft}
-          onStop={
-            canStop
-              ? () => {
-                  interrupt.mutate();
-                }
-              : undefined
-          }
+          onStop={canStop ? stop.stop : undefined}
         />
       </div>
     </main>
   );
+}
+
+// What came before the first message shown stands among the earlier ones, once they load.
+function dropEarliest(
+  lines: ReadonlyMap<string | null, readonly TurnEntry[]>,
+): ReadonlyMap<string | null, readonly TurnEntry[]> {
+  return new Map([...lines].filter(([messageID]) => messageID !== null));
 }

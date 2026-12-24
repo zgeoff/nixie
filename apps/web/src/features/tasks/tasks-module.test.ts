@@ -30,6 +30,7 @@ test('it posts a message written on the page of a task to that task', async () =
     {
       about: { type: 'tasks.task', id: 'task-7' },
       text: 'Plant the beans first.',
+      pasted: [],
       files: [],
       zone: 'Asia/Tokyo',
       writtenAtMs: 1_800_000_000_000,

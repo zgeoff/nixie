@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
@@ -33,7 +33,7 @@ import { writeWebClientBuild } from './write-web-client-build.ts';
 
 interface StartedOn {
   readonly served: InstalledStore;
-  readonly model: JourneyModel;
+  readonly model: JourneyModel | null;
   readonly webDir: string;
 }
 
@@ -66,6 +66,27 @@ async function setupTest() {
     clock,
     runtime,
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
+
+    // Writes a picture of 2 by 2 red dots as a BMP, and returns its path.
+    writeBitmap: async (name: string): Promise<string> => {
+      const path = join(folder, name);
+      const bytes = Buffer.alloc(70);
+
+      bytes.write('BM');
+      bytes.writeUInt32LE(70, 2);
+      bytes.writeUInt32LE(54, 10);
+      bytes.writeUInt32LE(40, 14);
+      bytes.writeInt32LE(2, 18);
+      bytes.writeInt32LE(2, 22);
+      bytes.writeUInt16LE(1, 26);
+      bytes.writeUInt16LE(24, 28);
+      bytes.fill(Buffer.from([0, 0, 255]), 54, 60);
+      bytes.fill(Buffer.from([0, 0, 255]), 62, 68);
+
+      await writeFile(path, bytes);
+
+      return path;
+    },
     readTexts: readModelRequestTexts,
 
     // The draft of a rule that allows the effects, as the rule's page takes it.
@@ -151,8 +172,9 @@ async function setupTest() {
 
     // Serves the web client's build beside the API, on the installed store unless the test names
     // another.
+    // A null model starts a nixie with none.
     start: async (
-      model: JourneyModel,
+      model: JourneyModel | null,
       served: InstalledStore = store,
       webEntry?: Parameters<typeof writeWebClientBuild>[1],
     ) => {
@@ -160,7 +182,7 @@ async function setupTest() {
 
       const started = await startServedJourney(served, 0, {
         clock,
-        model,
+        ...(model === null ? {} : { model }),
         webDir,
       });
 
@@ -180,7 +202,7 @@ async function setupTest() {
 
       const started = await startServedJourney(startedOn.served, stopped.port, {
         clock,
-        model: startedOn.model,
+        ...(startedOn.model === null ? {} : { model: startedOn.model }),
         webDir: startedOn.webDir,
       });
 
@@ -353,6 +375,160 @@ test('it shows you, in Chrome on the served web client, the reply the model give
   });
 });
 
+test('it marks for the model the line you paste into a message, and sends a picture of a type that nixie does not take as one it does', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [{ type: 'text', text: 'Saturday it is.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  const picture = await ctx.writeBitmap('seed-swap.bmp');
+
+  // the browser itself cuts and pastes, so the page hears what a person's paste makes it hear
+  await page.view.click('textarea');
+  await page.view.type('Swap moved to Sat 9am');
+  await page.pressEditKeys('selectAll');
+  await page.pressEditKeys('cut');
+  await page.view.type('  Check this: ');
+  await page.pressEditKeys('paste');
+  await page.updateFileField('input[type=file][multiple]', picture);
+  await page.waitForSelector('img[alt="seed-swap.jpg"]');
+  await page.view.press('Enter');
+  await page.waitForText('Saturday it is.');
+
+  const read = ctx.readTexts(model.requests[0] ?? '{"messages":[]}').join('\n');
+
+  // this journey's model sees no pictures, so the line that names one stands for it
+  expect(read).toMatch(
+    /\nCheck this: <pasted [^>]*>Swap moved to Sat 9am<\/pasted [^>]*>\n<dropped-image /u,
+  );
+});
+
+test('it still marks a line you pasted and deleted once you undo that after a send', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'Noted again.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.view.click('textarea');
+  await page.view.type('Swap moved to Sat 9am');
+  await page.pressEditKeys('selectAll');
+  await page.pressEditKeys('cut');
+  await page.pressEditKeys('paste');
+  await page.pressEditKeys('selectAll');
+  await page.view.press('Backspace');
+  await page.view.type('Hello');
+  await page.view.press('Enter');
+  await page.waitForText('Noted.');
+
+  // the first undo takes back the word you sent, and the second the delete
+  await page.pressEditKeys('undo');
+  await page.pressEditKeys('undo');
+  await page.view.press('Enter');
+  await page.waitForText('Noted again.');
+
+  const read = ctx.readTexts(model.requests[1] ?? '{"messages":[]}').join('\n');
+
+  expect(read).toMatch(/<pasted [^>]*>Swap moved to Sat 9am<\/pasted /u);
+});
+
+test('it still marks a line you pasted once you delete it and undo that', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.view.click('textarea');
+  await page.view.type('Swap moved to Sat 9am');
+  await page.pressEditKeys('selectAll');
+  await page.pressEditKeys('cut');
+  await page.pressEditKeys('paste');
+  await page.pressEditKeys('selectAll');
+  await page.view.press('Backspace');
+  await page.pressEditKeys('undo');
+  await page.view.press('Enter');
+  await page.waitForText('Noted.');
+
+  const read = ctx.readTexts(model.requests[0] ?? '{"messages":[]}').join('\n');
+
+  expect(read).toMatch(/<pasted [^>]*>Swap moved to Sat 9am<\/pasted /u);
+});
+
+test.each([
+  [1280, 860, false],
+  [390, 844, true],
+] as const)(
+  'it opens a long conversation at the message that a link names, with nothing past the edge, at %ix%i',
+  async (width, height, isMobile) => {
+    const ctx = await setupTest();
+    const served = await ctx.start(null);
+    const laptop = await served.enrol('Laptop');
+
+    const you = served.client(laptop.token);
+
+    const first = await you.act('conversation.post', { text: `The first bed ${'x'.repeat(300)}` });
+
+    for (let index = 0; index < 120; index += 1) {
+      await you.act('conversation.post', { text: `Bed ${index}` });
+    }
+
+    invariant(first.kind === 'done', 'the first message was posted');
+
+    const page = await openBrowserPage(served.url, served.issueCode);
+
+    await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      mobile: isMobile,
+      deviceScaleFactor: 1,
+    });
+
+    await page.signIn();
+    await page.waitForText('Bed 119');
+    await page.view.navigate(`${served.url}/?message=${first.value.messageID}`);
+    await page.waitForText('The first bed');
+
+    const layout: unknown = await page.view.evaluate(`(() => {
+      const message = document.querySelector('#message-${first.value.messageID}');
+      const scroller = document.querySelector('ol[aria-label="Conversation"]').parentElement;
+      const box = message.getBoundingClientRect();
+      const view = scroller.getBoundingClientRect();
+      return {
+        isInView: box.top >= view.top && box.top < view.bottom,
+        isScrollable: scroller.scrollHeight > scroller.clientHeight,
+        isScrolledSideways: scroller.scrollWidth > scroller.clientWidth,
+        doesPageOverflow: document.documentElement.scrollWidth > innerWidth,
+      };
+    })()`);
+
+    expect(layout).toStrictEqual({
+      isInView: true,
+      isScrollable: true,
+      isScrolledSideways: false,
+      doesPageOverflow: false,
+    });
+  },
+);
+
 test('it says that older backups keep the text when you ask to forget a message, before you confirm', async () => {
   const ctx = await setupTest();
 
@@ -371,7 +547,7 @@ test('it says that older backups keep the text when you ask to forget a message,
   const asked = await page.waitForText('Forget for good');
 
   expect(asked).toInclude(
-    "Forget this message for good? nixie erases its text. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.",
+    "Forget this message for good? nixie erases its text. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them.",
   );
 });
 
@@ -621,7 +797,7 @@ test.each([
     change: 'Forget',
     confirm: 'Forget for good',
     question:
-      "Forget this item for good? You cannot undo it. Its text goes from every version. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them. It applies to version 1.",
+      "Forget this item for good? You cannot undo it. Its text goes from every version. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them. It applies to version 1.",
   },
   {
     change: 'Retire',
@@ -712,7 +888,7 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
   const conversation = await page.waitForText('I sent you the plan.');
 
   expect(asked).toInclude(
-    "Forget this file for good? nixie erases its name and its bytes. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.",
+    "Forget this file for good? nixie erases its name and its bytes. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them.",
   );
 
   expect(asked).toInclude(
