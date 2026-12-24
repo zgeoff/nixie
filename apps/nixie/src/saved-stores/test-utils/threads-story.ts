@@ -35,7 +35,8 @@ const openQuestion = z.object({
 
 const openQuestions = z.array(openQuestion);
 
-// The model asks for three mandates at once. The user approves one, rejects one and puts one off.
+// The model asks for three mandates at once. The user rejects one, approves one and puts one off.
+// The approval is told second, so its input holds what the approval changed and no gaps before the turn.
 async function writeAsked(nixie: StoryNixie): Promise<void> {
   await nixie.act('conversation.post', {
     text: 'Look after the three beds today.',
@@ -65,8 +66,8 @@ async function writeAsked(nixie: StoryNixie): Promise<void> {
 
   invariant(first && second && third, 'the model asked for three mandates');
 
-  await writeAnswer(nixie, first, { choice: 'approve' });
-  await writeAnswer(nixie, second, { choice: 'reject' });
+  await writeAnswer(nixie, first, { choice: 'reject' });
+  await writeAnswer(nixie, second, { choice: 'approve' });
 
   await writeAnswer(nixie, third, {
     choice: 'later',
@@ -89,6 +90,10 @@ async function writeAnswer(
     seenDescriptionVersion: question.description.version,
     ...answer,
   });
+
+  // nixie tells of answers given at the same time in the order of random IDs, and the first told
+  // starts the turn, which gives its input other fields.
+  nixie.advance(1);
 }
 
 async function writeInterrupted(nixie: StoryNixie): Promise<void> {
