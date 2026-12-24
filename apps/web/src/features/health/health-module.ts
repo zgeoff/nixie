@@ -14,6 +14,9 @@ export const healthModule: WebModule = {
   // A part changes with no event. The lines under the parts change with these.
   watches: [
     { eventKindPrefix: 'backups.', operations: ['backups.read'] },
+
+    // a restore holds the backups back until you resume nixie
+    { eventKindPrefix: 'kernel.released', operations: ['backups.read'] },
     { eventKindPrefix: 'models.', operations: ['models.read'] },
     { eventKindPrefix: 'secrets.', operations: ['models.read'] },
   ],

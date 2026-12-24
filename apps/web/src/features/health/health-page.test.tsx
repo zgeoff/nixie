@@ -3,10 +3,14 @@ import type { OutputOf } from '@heynixie/contract';
 import { focusManager } from '@tanstack/react-query';
 import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { LiveProvider } from '../../system/live/live-provider.tsx';
 import type { WebModule } from '../../system/modules/types.ts';
+import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
+import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { healthModule } from './health-module.ts';
 import { HealthPage } from './health-page.tsx';
 import type { HealthRead } from './types.ts';
 
@@ -255,6 +259,56 @@ test.each<[OutputOf<'backups.read'>, string]>([
   const ctx = setupTest({ status: 'ready', parts: [] }, { backups });
 
   const line = await ctx.rendered.findByText(text);
+
+  expect(line).toBeInTheDocument();
+});
+
+test('it drops the line about a restore once you resume nixie, with no wait for the next minute', async () => {
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'health.read': { status: 'ready', parts: [] },
+    'backups.read': {
+      state: 'on',
+      lastReceivedAtMs: null,
+      waiting: null,
+      failure: null,
+      lastCheck: null,
+      forget: 'complete',
+      waitsForResume: true,
+      notice: null,
+    },
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <HealthPage />
+    </LiveProvider>,
+    {
+      modules: [healthModule],
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+    },
+  );
+
+  await rendered.findByText('Nothing is backed up until you resume nixie after the restore.');
+
+  stub.updateValue('backups.read', {
+    state: 'on',
+    lastReceivedAtMs: null,
+    waiting: null,
+    failure: null,
+    lastCheck: null,
+    forget: 'complete',
+    waitsForResume: false,
+    notice: null,
+  });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'kernel.released' }),
+  });
+
+  const line = await rendered.findByText('No backup has reached storage yet.');
 
   expect(line).toBeInTheDocument();
 });
