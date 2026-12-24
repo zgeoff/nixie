@@ -201,7 +201,8 @@ From top to bottom, the page shows:
   snapshot to `fetch`. `snapshots` leaves out each snapshot that `fetch` would refuse: one the job
   never finished, one that another program wrote, and one that the newest keys don't open.
 - After a restore, the later backups you left behind stay in the list until the next backup goes
-  out, because its keys replace theirs. To go forward again, restore a later one before you resume.
+  out, because its keys replace theirs. To go forward again, restore a later one before you resume,
+  as [the steps for going back](#going-back-to-an-earlier-time) say.
 - Pick the hour to go back to by a snapshot's time, which is when nixie took the copy. The job gives
   restic that time, because a copy can wait for hours while storage is down. The job adds the copy's
   number and why it was made as tags (NEW).
@@ -220,7 +221,9 @@ From top to bottom, the page shows:
 5. Sign in with a new code, and check the listed tasks.
 6. Check that this is the time you want, then resume. The first backup after that replaces the keys.
    The backups that nixie took after the one you restored then never open again. Until then, you can
-   fetch one of those and restore it.
+   fetch one of those and restore it. Move the restored store aside first, because nixie refuses a
+   backup that is newer than the store's keys. Anything you forgot after the newest backup in
+   storage then comes back.
 
 The newest keys open every older copy, so something you forgot since then stays forgotten.
 
