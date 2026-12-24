@@ -12,6 +12,7 @@ hour.
 await act('backups.read', {});
 // → { state: 'on', lastReceivedAtMs, waiting: { set: 42, stagedAtMs }, failure: null,
 //     lastCheck: { outcome: 'opens', atMs }, forget: 'pending',
+//     waitsForResume: false, // NEW: whether a restore holds every copy back until you resume
 //     notice: null } // NEW: what backups.waiting tells notifications
 await act('backups.stage', {}); // → { kind: 'asked' }
 ```
@@ -92,7 +93,7 @@ export const backupsModule: WebModule = {
   needs: ['backups.read'],
   routes, // the page
   watches: [{ eventKindPrefix: 'backups.', operations: ['backups.read'] }],
-  Provider: BackupNotice, // one line above every page while a backup has failed or is late
+  Notice: BackupNotice, // one line above every page while a backup has failed or is late
 
   // the built hook, which speaks in the confirmation of every forget
   describeForget: async (_subject, read) => describeBackupsLeft(await read('backups.read', {})),
@@ -111,6 +112,8 @@ export const backupsModule: WebModule = {
   is made give one copy.
 - `backups.read` answers from the database and from what the worker last saw. It never reads the
   backup folder, which can be slow or gone.
+- `waitsForResume` is `true` while nixie waits for you after a restore. The page, the line before a
+  forget and the assistant each need it, to say that nothing is backed up until you resume.
 - `notice` is `{ cause: 'failed' | 'late' | 'check', sinceMs }` or `null`. The function that decides
   `backups.waiting` decides it too, so the page and the notification can't disagree. The page can't
   work out "late" by itself, because it doesn't know the interval.
@@ -149,14 +152,20 @@ From top to bottom, the page shows:
 
 - With backups off, the page says so, and that copies you made by hand may still hold what you
   forgot.
-- While a restore waits for you, the page says that nothing is backed up until you resume.
+- A restored nixie sets aside a failure from before its copy was taken, because it can't know what
+  storage received since. When storage still fails, the first backup after you resume shows it
+  again. While the restore waits, the page doesn't say when storage last received a backup.
+- While a restore waits for you, the page says that nothing is backed up until you resume, and so
+  does the notice once a backup is late. The backup job isn't at fault then.
 - A backup turns late with no event, so the page and the notice read again each minute while the tab
   is visible.
 
 ### The notice, the notification and the line before a forget
 
 - `BackupNotice` shows while `notice` isn't `null`. It says what is wrong and since when, and links
-  to the page. A module's `Provider` sits outside the router, so the link is a plain one.
+  to the page. The web shell draws each module's `Notice` (NEW) with its own lines above the page. A
+  module's `Provider` sits outside the shell instead. A line there would push the box where you
+  write below the edge of the window, and its link would load the whole app again.
 - `backups.waiting` gives one item for the same trouble, however many copies fail, so your phone
   buzzes once. It opens the Backups page.
 - You hear once a copy has waited one interval. Health turns `degraded` two intervals after the last
@@ -175,9 +184,13 @@ From top to bottom, the page shows:
 - `loop` makes a pass every minute, or as often as `NIXIE_BACKUP_POLL_SECONDS` says (NEW in v2's
   job). It goes on after a failed pass, and ends between passes when it is told to stop. Compose
   uses it, because Compose has no schedule. The Pulumi component uses `run`.
-- `snapshots` prints one line of JSON for each snapshot in both repositories, the data first: its
-  ID, its time, its copy's number and why it was made. You give the ID of a data snapshot to
-  `fetch`.
+- `snapshots` prints one line of JSON for each backup in both repositories, the data first and the
+  oldest first: its ID, its time, its copy's number and why it was made. You give the ID of a data
+  snapshot to `fetch`. It leaves out a snapshot that `fetch` would refuse because the job never
+  finished it, or because another program wrote it.
+- The time of a snapshot is when nixie took the copy, so you pick the hour to go back to by it. The
+  job gives restic that time, because a copy can wait for hours while storage is down. The job adds
+  the copy's number and why it was made as tags (NEW).
 - The job can't tell two copies of one nixie apart, so each needs its own two repositories, as the
   [runbook](../../runbooks/backup-and-restore.md) says.
 - `loop` and `snapshots` start from the settings that `run` reads, and `snapshots` needs only read
@@ -195,7 +208,7 @@ From top to bottom, the page shows:
 The newest keys open every older copy, so something you forgot since then stays forgotten.
 
 The list says for each task whether a step was open and how many actions wait for an outcome. The
-[tasks](tasks.md) web module draws it above every page through its own `Provider`, from
+[tasks](tasks.md) web module draws it above every page through its own `Notice`, from
 `threads.read-restored`, which is built. It goes when you resume, and the read still answers.
 
 ### What arrives in the middle
@@ -212,7 +225,8 @@ The list says for each task whether a step was open and how many actions wait fo
 The schedule, both operations, the health check, the job's `run` and `fetch`, and the restore are
 built, with their tests. These steps are left:
 
-1. Add `notice` to `backups.read`.
+1. Add `notice` and `waitsForResume` to `backups.read`, and draw each module's `Notice` in the web
+   shell.
 2. Add the web module: the page, the notice and the line before a forget.
 3. Add `loop` and `snapshots` to the job. The [deployment](deployment.md) builds its image.
 4. Add the list of tasks to check after a restore, in the web module of [tasks](tasks.md).
