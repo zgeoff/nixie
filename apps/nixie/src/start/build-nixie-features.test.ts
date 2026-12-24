@@ -2,6 +2,7 @@ import { expect, expectTypeOf, test } from 'bun:test';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createDevices } from '@heynixie/devices';
 import type { VaultOptions } from '@heynixie/vault';
+import { waitFor } from '@zgeoff/testing';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
@@ -102,4 +103,37 @@ test('it sends nothing to a browser that signed out', async () => {
   await notified.passUntil(() => phone.listReceived().length > 0);
 
   expect([signedOut.kind, laptop.listReceived()]).toStrictEqual(['done', []]);
+});
+
+test('it asks the rules before the network it was given sees a push', async () => {
+  const notified = await startNotifiedNixie();
+
+  await notified.addBrowser('Potting shed phone');
+
+  const written = await notified.nixie.you.act('rules.change', {
+    kind: 'write',
+    body: { name: 'no pushes', ruling: 'deny', effects: ['notifications.push'] },
+  });
+
+  await notified.raiseCard();
+
+  await waitFor(
+    async () => {
+      notified.clock.advance(5000);
+
+      const activity = await notified.nixie.you.act('kernel.activity', { newestFirst: true });
+
+      expect(activity).toMatchObject({
+        kind: 'done',
+        value: {
+          records: expect.arrayContaining([
+            expect.objectContaining({ operation: 'notifications.push', result: 'denied' }),
+          ]),
+        },
+      });
+    },
+    { intervalMs: 100 },
+  );
+
+  expect([written.kind, notified.posted]).toStrictEqual(['done', []]);
 });
