@@ -5,8 +5,7 @@ import type { CodeTables } from '../types.ts';
 import { parseRunClear } from './parse-run-clear.ts';
 
 // Reads only each event's clear fields, which a forget keeps, so a rebuild gives the same rows. The
-// rows stay after a forget, because the files of a run can outlive its output, unless the event lost
-// its clear fields.
+// rows stay after a forget, because the files of a run can outlive its output.
 export const codeProjection: Projection<CodeTables> = {
   name: 'runs',
   version: 6,
@@ -16,8 +15,7 @@ export const codeProjection: Projection<CodeTables> = {
     await db.deleteFrom('code_outputs').execute();
   },
   apply: (db, event) => applyCodeEvent(db, event),
-  forget: (db, event) =>
-    event.isClearLost === true ? removeCodeRows(db, event) : applyCodeEvent(db, event),
+  forget: (db, event) => applyCodeEvent(db, event),
 };
 
 type CodeDb = Transaction<CodeTables>;
@@ -38,10 +36,4 @@ async function applyCodeEvent(db: CodeDb, event: EventEnvelope): Promise<void> {
       .onConflict((conflict) => conflict.doNothing())
       .execute();
   }
-}
-
-// Nothing says which files a run with a lost clear part wrote, so no row can be rebuilt from it.
-async function removeCodeRows(db: CodeDb, event: EventEnvelope): Promise<void> {
-  await db.deleteFrom('code_runs').where('event_id', '=', event.eventID).execute();
-  await db.deleteFrom('code_outputs').where('event_id', '=', event.eventID).execute();
 }
