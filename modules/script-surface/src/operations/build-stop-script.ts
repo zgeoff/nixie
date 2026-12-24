@@ -2,7 +2,7 @@ import { done, field } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
 import { z } from 'zod';
-import { RUN_OPERATION, SCRIPT_SUBJECT_TYPE } from '../constants.ts';
+import { SCRIPT_SUBJECT_TYPE } from '../constants.ts';
 import { writeScriptEnd } from '../outcome/write-script-end.ts';
 import { readScript } from '../state/read-script.ts';
 import type { ScriptsScope } from '../types.ts';
@@ -24,7 +24,6 @@ export function buildStopScript(
     description:
       'Stops a script that you started with execute. Use it when you no longer need what the script does. What it did stays done, and a question it asked {{ owner.name }} closes. A script that has ended stays as it ended.',
     toolName: 'execute_stop',
-    grantedWith: RUN_OPERATION,
     input: stopInput,
     output: stopOutput,
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),

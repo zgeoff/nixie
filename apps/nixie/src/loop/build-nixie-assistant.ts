@@ -184,6 +184,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     log: needs.log,
   });
 
+  const surfaces = needs.listSurfaces(execute);
+
   const listTools = () => {
     const features = reach.listFeatures();
 
@@ -194,6 +196,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         [...features, threading.owner].flatMap((feature) => Object.entries(feature.operations)),
       ),
       features,
+      surfaces,
     });
   };
 
@@ -246,7 +249,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     words,
     ownerName,
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
-    surfaces: needs.listSurfaces(execute),
+    surfaces,
     toolWording: TOOL_WORDING,
     gate: skilling.gate,
     threadNames: makeThreadNames(tasked.readTaskName),

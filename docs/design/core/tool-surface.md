@@ -91,7 +91,9 @@ gate first, and words results and messages. This package owns the search and wha
 ```ts
 // The agent module. ModelWords is in the agent design.
 interface AgentSurface {
-  operations: readonly string[]; // those that this tool set alone shows, such as scripts.run
+  // Those that this tool set alone shows. The first, such as scripts.run, starts its work, and the
+  // rest are of no use without it.
+  operations: readonly string[];
   open: (host: SurfaceHost) => OpenedSurface; // once, as nixie starts
 }
 

@@ -24,6 +24,9 @@ export interface PickedSmall {
 
   // Takes scripts out, as whoever wants no execute does.
   readonly hasScripts: boolean;
+
+  // A row that the capabilities table lacks, though its operation is installed.
+  readonly missingRow?: string;
 }
 
 // The small distribution as someone else might ship it, with a scripted model. Disposing of it stops
@@ -93,7 +96,7 @@ export async function startPickedSmall(picked: PickedSmall) {
           features: features.filter((feature) => isKept(feature.name)),
           capabilities: {
             ...small.capabilities,
-            rows: small.capabilities.rows.filter((row) => isKept(row)),
+            rows: small.capabilities.rows.filter((row) => isKept(row) && row !== picked.missingRow),
           },
         },
       };
