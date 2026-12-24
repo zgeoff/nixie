@@ -78,7 +78,7 @@ export interface MomentScope {
   readonly subjects: 'moments.moment' | 'moments.tool-use';
 }
 
-export type MomentKit = FeatureKit<MomentScope>;
+type MomentKit = FeatureKit<MomentScope>;
 
 // What the operations share, built once for each feature.
 export interface MomentParts {

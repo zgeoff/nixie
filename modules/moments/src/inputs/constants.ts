@@ -6,14 +6,15 @@ export const momentIDField = field
   .id('moments.moment')
   .describe('The moment, by the ID that moments_find or moments_keep shows.');
 
-export const versionField = z
-  .int()
-  .min(1)
-  .describe(
-    'The version you read, such as 2. The change is refused when the moment was edited since.',
-  );
-
-export const momentTarget = { momentID: momentIDField, version: versionField };
+export const momentTarget = {
+  momentID: momentIDField,
+  version: z
+    .int()
+    .min(1)
+    .describe(
+      'The version you read, such as 2. The change is refused when the moment was edited since.',
+    ),
+};
 
 export const titleField = z
   .string()
