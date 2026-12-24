@@ -3,7 +3,12 @@ import { createModelWords } from '@heynixie/agent';
 import type { AssistantTools, GateDecision, ToolOutcome, ToolStep, ToolUse } from '@heynixie/agent';
 import { createSurfaceHost } from '@heynixie/agent/test-utils';
 import type { Actor } from '@heynixie/kernel';
-import { buildMarket, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import {
+  buildMarket,
+  forgetAndReadTraces,
+  startTestHost,
+  waitForQuiet,
+} from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import type { Next, Replay } from '@heynixie/script-replay';
@@ -418,6 +423,8 @@ async function setupTest() {
         tx.db.selectFrom('scripts_scripts').selectAll().execute(),
       ),
     readPayloads: (kind: string) => running.host.readKindPayloads(kind),
+    forgetAndReadTraces: (words: string, forget: () => Promise<unknown>) =>
+      forgetAndReadTraces(running.host, { words, forget }),
   };
 }
 
@@ -1218,6 +1225,60 @@ test('it keeps nothing of an ended script once the action that asked for it is f
       },
     }),
     isTold: false,
+  });
+});
+
+test('it keeps no word of what a call returned once the source of the call is forgotten', async () => {
+  const ctx = await setupTest();
+
+  await ctx.run([
+    "const page = await nixie.yard.fetch({ page: 'diary' }); await nixie.yard.plant({ seed: 'oak' }); return page;",
+  ]);
+
+  await ctx.waitForOutcome();
+
+  ctx.turns.uses = [];
+
+  await ctx.answer('approve');
+  await ctx.waitForMessage();
+
+  const traces = await ctx.forgetAndReadTraces('the page diary', () =>
+    ctx.act('yard.forget', { page: 'diary' }),
+  );
+
+  expect(traces).toStrictEqual({
+    before: expect.arrayContaining([
+      'log: scripts.heard',
+      'log: scripts.reported',
+      'log: threads.delivered',
+    ]),
+    after: [],
+  });
+});
+
+test('it keeps no word of a script once the action that asked for it is forgotten', async () => {
+  const ctx = await setupTest();
+
+  await ctx.run(["await nixie.yard.plant({ seed: 'oak' }); return 'a red tulip'"]);
+
+  const outcome = await ctx.waitForOutcome();
+
+  ctx.turns.uses = [];
+
+  await ctx.answer('approve');
+  await ctx.waitForMessage();
+
+  const traces = await ctx.forgetAndReadTraces('a red tulip', () =>
+    ctx.act('kernel.forget', { subject: { type: 'kernel.action', id: outcome.actionID } }),
+  );
+
+  expect(traces).toStrictEqual({
+    before: expect.arrayContaining([
+      'log: scripts.started',
+      'log: scripts.reported',
+      'log: threads.delivered',
+    ]),
+    after: [],
   });
 });
 

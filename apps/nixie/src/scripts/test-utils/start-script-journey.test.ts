@@ -405,3 +405,34 @@ test('it tells the model the whole value that a script returned after the turn w
 
   expect(read).toContain(String.raw`{\"beds\":[\"pond\",\"wall\"]}`);
 });
+
+test('it shows the model no word of a note that a script read once you forget the note', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        { name: 'execute', input: { code: "return nixie.notebook.find({ text: 'marrow' })" } },
+      ],
+    },
+    { text: 'I read it.' },
+    { text: 'It is gone.' },
+  ]);
+
+  await ctx.act('notebook.write', { title: 'Marrows', body: 'Sow each marrow under glass.' });
+
+  const [note] = await ctx.readNotes('marrow');
+
+  await ctx.act('conversation.post', { text: 'What do my notes say?' });
+  await ctx.waitForReply('I read it.');
+
+  const before = await ctx.waitForRequest(2);
+
+  await ctx.act('kernel.forget', { subject: { type: 'notebook.note', id: note?.noteID } });
+  await ctx.act('conversation.post', { text: 'And now?' });
+
+  const after = await ctx.waitForRequest(3);
+
+  expect({ before: before.includes('Marrows'), after: after.includes('Marrows') }).toStrictEqual({
+    before: true,
+    after: false,
+  });
+});
