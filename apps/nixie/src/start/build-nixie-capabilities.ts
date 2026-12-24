@@ -164,6 +164,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'reminders.forget': ['you'],
     'code.forget': ['you'],
     'code.read-sent': ['you'],
+    'code.read-imported': ['you'],
     'tasks.forget': ['you'],
     'tasks.raise-limits': ['you'],
     'tasks.limits': ['you'],

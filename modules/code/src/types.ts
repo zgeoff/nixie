@@ -122,6 +122,9 @@ export interface CodeOptions extends CodeInputPorts {
 interface CodeRunsTable {
   run_id: string;
   event_id: string;
+
+  // 1 for a run copied from an earlier system
+  is_imported: number;
 }
 
 // Each file a run wrote, so forgetting the run counts them, and a send names the run it came from.
