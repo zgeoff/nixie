@@ -168,6 +168,7 @@ test('it refuses to remove a model that a choice names, and removes it once none
 
 test.each([
   ['a window that is a slip', { contextWindow: 256, efforts: ['high'] }],
+  ['a word that nixie doesn’t know', { contextWindow: 256_000, efforts: ['high'], tokens: 1 }],
   ['no effort', { contextWindow: 256_000, efforts: [] }],
   ['an effort twice', { contextWindow: 256_000, efforts: ['high', 'high'] }],
   [
