@@ -16,9 +16,10 @@ Enrol. The page then shows the conversation, and nixie keeps the browser signed 
 - passkey-offer: right after Enrol, the dialog "Add a passkey" offers to add one. "Not now" closes
   it with none added. `sign-in` and `enrol-code` press "Not now".
 - passkey: nixie asks for a passkey before a press that gives it more freedom, such as saving a
-  wider rule, and before it opens a locked browser. When nixie holds no passkey, a press that gives
-  it more freedom, or "Lock now", opens the same dialog, and goes on once the user adds one. "Not
-  now" leaves that change undone.
+  wider rule, before a change to when the browser locks by itself, and before it opens a locked
+  browser. When nixie holds no passkey, "Lock now" and each of these presses but "Open with your
+  passkey" open the same dialog, and go on once the user adds one. "Not now" leaves the change
+  undone.
 - sign-out: "Sign out" in the header ends the session, and the form comes back.
 
 ## How a user reaches it

@@ -38,7 +38,8 @@ async function startWithPasskeys(start: () => Promise<ServiceInstance>): Promise
 
   const chromium = playwright.chromium;
   const original = chromium.launch;
-  const adding: Promise<void>[] = [];
+
+  const adding = new Map<Page, Promise<void>>();
 
   chromium.launch = async (options) => {
     const browser = await original.call(chromium, options);
@@ -46,12 +47,16 @@ async function startWithPasskeys(start: () => Promise<ServiceInstance>): Promise
     // a reset opens a new context, so each one is watched
     browser.on('context', (context) => {
       context.on('page', (page) => {
-        const added = addPasskeyHolder(page);
+        const added = addPasskeyHolder(page, adding);
 
         // the next command reports a failure, which until then has no handler
         ignoreRejection(added, 'the next command reports it');
 
-        adding.push(added);
+        adding.set(page, added);
+
+        page.once('close', () => {
+          adding.delete(page);
+        });
       });
     });
 
@@ -67,7 +72,8 @@ async function startWithPasskeys(start: () => Promise<ServiceInstance>): Promise
   }
 }
 
-async function addPasskeyHolder(page: Page): Promise<void> {
+// Takes the tab off the list once it has its holder. A tab that got none stays on it until it closes.
+async function addPasskeyHolder(page: Page, adding: Map<Page, Promise<void>>): Promise<void> {
   try {
     const session = await page.context().newCDPSession(page);
 
@@ -93,18 +99,23 @@ async function addPasskeyHolder(page: Page): Promise<void> {
       });
     }
   }
+
+  adding.delete(page);
 }
 
 // Makes each call wait until every tab has its holder, so no page asks for a passkey before.
 function waitForHolders(
   methods: ServiceInstance['methods'],
-  adding: readonly Promise<void>[],
+  adding: ReadonlyMap<Page, Promise<void>>,
 ): ServiceInstance['methods'] {
   return Object.fromEntries(
     Object.entries(methods).map(([name, run]): [string, ServiceMethod] => [
       name,
       async (args, signal) => {
-        await Promise.all(adding);
+        // another tab can open during the wait
+        while (adding.size > 0) {
+          await Promise.all(adding.values());
+        }
 
         return run(args, signal);
       },

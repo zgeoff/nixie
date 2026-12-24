@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core';
 import invariant from 'tiny-invariant';
 import { addSoftwarePasskeys } from './add-software-passkeys.ts';
 
-async function setupTest(browserPath?: string) {
+function setupTest() {
   const passkeyPage = `<button>Make and tap</button><p role="status"></p><script>
     document.querySelector('button').addEventListener('click', async () => {
       const challenge = new Uint8Array(32);
@@ -38,82 +38,94 @@ async function setupTest(browserPath?: string) {
 
   onTestFinished(() => server.stop(true));
 
-  const executablePath = browserPath ?? Bun.which('google-chrome') ?? Bun.which('chromium');
+  const chromePath = Bun.which('google-chrome') ?? Bun.which('chromium');
 
-  invariant(executablePath !== null, 'the machine has Chrome or Chromium');
-
-  const configured = addSoftwarePasskeys(browser({ executablePath })).configure({});
-
-  invariant(configured.ok, 'the browser takes an empty target config');
-
-  const runID = runIDSchema.parse('my0fdpw9-ikds');
-
-  const page = await configured.prepared.startService('page', {
-    target: 'local',
-    access: 'read-write',
-    endpoints: {},
-    run: {
-      id: runID,
-      paths: buildRunPaths('/var/empty', runID),
-      childLog: () => ({ path: '/var/empty/child.log' }),
-    },
-    host: local(),
-    exec: () => Promise.reject(new Error('the page runs no command')),
-    signal: new AbortController().signal,
-  });
-
-  onTestFinished(() => page.stop());
-
-  const call = (method: string, args: unknown): Promise<unknown> => {
-    const run = page.methods[method];
-
-    invariant(run !== undefined, 'the page has the method');
-
-    return run(args, new AbortController().signal);
-  };
+  invariant(chromePath !== null, 'the machine has Chrome or Chromium');
 
   return {
-    call,
-    tap: async () => {
-      // passkeys need a secure page, which plain HTTP is only on localhost
-      await call('goto', { url: `http://localhost:${String(server.port)}/` });
-      await call('click', { role: 'button', name: 'Make and tap' });
+    chromePath,
+
+    // Starts the page that the driver's commands act on, in the browser at the path.
+    startPage: async (executablePath: string) => {
+      const configured = addSoftwarePasskeys(browser({ executablePath })).configure({});
+
+      invariant(configured.ok, 'the browser takes an empty target config');
+
+      const runID = runIDSchema.parse('my0fdpw9-ikds');
+
+      const page = await configured.prepared.startService('page', {
+        target: 'local',
+        access: 'read-write',
+        endpoints: {},
+        run: {
+          id: runID,
+          paths: buildRunPaths('/var/empty', runID),
+          childLog: () => ({ path: '/var/empty/child.log' }),
+        },
+        host: local(),
+        exec: () => Promise.reject(new Error('the page runs no command')),
+        signal: new AbortController().signal,
+      });
+
+      onTestFinished(() => page.stop());
+
+      const call = (method: string, args: unknown): Promise<unknown> => {
+        const run = page.methods[method];
+
+        invariant(run !== undefined, 'the page has the method');
+
+        return run(args, new AbortController().signal);
+      };
+
+      return {
+        call,
+        tap: async () => {
+          // passkeys need a secure page, which plain HTTP is only on localhost
+          await call('goto', { url: `http://localhost:${String(server.port)}/` });
+          await call('click', { role: 'button', name: 'Make and tap' });
+        },
+      };
     },
   };
 }
 
 test('it makes a passkey and taps it, with nobody at the browser', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
-  await ctx.tap();
+  const page = await ctx.startPage(ctx.chromePath);
+
+  await page.tap();
 
   await waitFor(async () => {
-    const shown = await ctx.call('snapshot', null);
+    const shown = await page.call('snapshot', null);
 
     expect(shown).toMatchObject({ snapshot: expect.stringContaining('Tapped the passkey') });
   });
 });
 
 test('it makes a passkey and taps it in the new tab after a reset', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
-  await ctx.call('reset', null);
-  await ctx.tap();
+  const page = await ctx.startPage(ctx.chromePath);
+
+  await page.call('reset', null);
+  await page.tap();
 
   await waitFor(async () => {
-    const shown = await ctx.call('snapshot', null);
+    const shown = await page.call('snapshot', null);
 
     expect(shown).toMatchObject({ snapshot: expect.stringContaining('Tapped the passkey') });
   });
 });
 
 test('it leaves the browser library as it was after a start, and after a start that fails', async () => {
+  const ctx = setupTest();
   const launch = chromium.launch;
 
-  await setupTest();
+  await ctx.startPage(ctx.chromePath);
 
   const afterStart = chromium.launch;
-  const failing = setupTest('/var/empty/no-browser');
+  const failing = ctx.startPage('/var/empty/no-browser');
 
   await expect(failing).rejects.toThrow();
 
