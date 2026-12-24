@@ -338,7 +338,7 @@ export function createRules(options: RulesOptions) {
               rule.body === null
                 ? [`it can't be read (${rule.damage ?? 'damaged'}), so every action asks`]
                 : [...collectRuleIssues(rule.body, names)],
-            words: rule.body === null ? null : toRuleWords(rule.body, zone, 'plain'),
+            words: rule.body === null ? null : toRuleWords(rule.body, zone),
             lastDecidedAtMs: lastDecided.get(rule.item.id) ?? null,
             mandateID: mandateIDs.get(rule.item.id) ?? null,
           })),

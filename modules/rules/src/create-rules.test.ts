@@ -1016,7 +1016,7 @@ test('it lists a rule that names an unknown effect with its issue', async () => 
         issues: [
           'it names wallet.purchase, which no installed feature has, so that name matches no action until a feature that has it is installed',
         ],
-        words: { words: 'Deny wallet.purchase.' },
+        words: { words: '**Deny** `wallet.purchase`.' },
         lastDecidedAtMs: null,
         mandateID: null,
       },
@@ -1057,7 +1057,7 @@ test('it lists a rule you retired with the issue of the unknown effect it names'
         issues: [
           'it names wallet.purchase, which no installed feature has, so that name matches no action until a feature that has it is installed',
         ],
-        words: { words: 'Deny wallet.purchase.' },
+        words: { words: '**Deny** `wallet.purchase`.' },
         lastDecidedAtMs: null,
         mandateID: null,
       },
@@ -1531,7 +1531,7 @@ test('it tests a draft allow against an action without running it or writing a r
         kind: 'allow',
         text: 'the rule notes allows notebook.write',
         credits: [{ rule: 'draft', version: 1, isDraft: true }],
-        words: { words: 'Allow notebook.write.' },
+        words: { words: '**Allow** `notebook.write`.' },
       },
       issues: [],
     },
@@ -1570,7 +1570,7 @@ test('it tests an action whose destination calls itself an origin and is none', 
         kind: 'deny',
         text: 'the rule the dock refuses notebook.write',
         credits: [{ rule: 'draft', version: 1, isDraft: true }],
-        words: { words: 'Deny any action when a place it reaches is any origin.' },
+        words: { words: '**Deny** any action when a place it reaches is any origin.' },
       },
       issues: [],
     },
@@ -2372,7 +2372,7 @@ test.each<{
         ...row.draft,
         words: {
           words:
-            'Allow wallet.pay when it costs at most $30 and every wallet.card it uses is crd1.',
+            '**Allow** `wallet.pay` when it costs at most $30 and every `wallet.card` it uses is `crd1`.',
         },
       },
       issues: [],
@@ -2407,7 +2407,7 @@ test('it tests a payment with no known rate as asking, under a draft that allows
     kind: 'ask',
     text: 'nixie has no exchange rate today, so it does not know what it costs',
     credits: [],
-    words: { words: 'Allow wallet.pay.' },
+    words: { words: '**Allow** `wallet.pay`.' },
   });
 });
 

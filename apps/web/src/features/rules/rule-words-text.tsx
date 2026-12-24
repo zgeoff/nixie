@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { RuleSentence } from '../../system/questions/rule-sentence.tsx';
-import { formatActorNames } from './format-actor-names.ts';
 import type { RuleWords } from './types.ts';
 
 export interface RuleWordsTextProps {
@@ -19,7 +18,7 @@ export function RuleWordsText(props: RuleWordsTextProps): ReactNode {
   return (
     <div>
       <p>
-        <RuleSentence sentence={formatActorNames(props.words.words, actors.labels)} />
+        <RuleSentence names={actors.labels} sentence={props.words.words} />
       </p>
       {condition === undefined ? null : (
         <>
