@@ -88,3 +88,17 @@ test.each([
 
   expect(read).toStrictEqual({ files: [], notices: [notice] });
 });
+
+test('it says that a message takes recordings too, while something can listen', async () => {
+  const read = await readAttachedFiles({
+    picked: [new File(['x'], 'seeds.pdf')],
+    attached: [],
+    canListen: true,
+    readPicture: (file) => Promise.resolve(file),
+  });
+
+  expect(read).toStrictEqual({
+    files: [],
+    notices: ['A message takes pictures and recordings only, so a file was left out.'],
+  });
+});
