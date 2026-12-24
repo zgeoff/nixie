@@ -38,6 +38,7 @@ function setupTest(task: WholeTask) {
       ],
       next: null,
     },
+    'tasks.read-unwoken': { unwoken: [] },
     'agent.turns': [
       buildMockTurn({
         endedAtMs: 200,
@@ -83,6 +84,20 @@ test('it shows what the task read and said, with who said it and what each turn 
 
   expect(messages.textContent).toBe(
     'Another taskIs the moss dry?The taskMisted.Used 1 toolshed_mist — done',
+  );
+});
+
+test('it marks a message between tasks that woke nobody', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+
+  ctx.stub.updateValue('tasks.read-unwoken', { unwoken: ['m-1'] });
+
+  const rendered = ctx.render();
+
+  const mark = await rendered.findByText('This did not wake its reader.');
+
+  expect(mark.closest('li')?.textContent).toBe(
+    'Another taskThis did not wake its reader.Is the moss dry?',
   );
 });
 

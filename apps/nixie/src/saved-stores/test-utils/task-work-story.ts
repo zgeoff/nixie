@@ -99,7 +99,7 @@ async function writeKept(nixie: StoryNixie): Promise<void> {
   await nixie.act('tasks.stop', { taskID });
 }
 
-// A task may read the clock once, and tries twice.
+// A task may read the clock once, and tries twice. It leaves a word that wakes nobody.
 async function writeUsedUp(nixie: StoryNixie): Promise<void> {
   await writeStoryTask(nixie, {
     name: 'Time the sprinkler',
@@ -109,7 +109,15 @@ async function writeUsedUp(nixie: StoryNixie): Promise<void> {
 
   nixie.queueAnswers(
     { toolUses: [{ name: 'time_now', input: {} }] },
-    { toolUses: [{ name: 'time_now', input: {} }] },
+    {
+      toolUses: [
+        { name: 'time_now', input: {} },
+        {
+          name: 'tasks_message',
+          input: { to: 'conversation', text: 'The sprinkler is off.', wake: false },
+        },
+      ],
+    },
     { text: 'I could read the clock only once.' },
   );
 

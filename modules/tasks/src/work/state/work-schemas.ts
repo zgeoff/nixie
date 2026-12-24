@@ -57,4 +57,7 @@ export const WORK_SCHEMAS = {
     by: z.enum(['task', 'thread', 'user']),
     actionID: text,
   }),
+
+  // A message that one thread sent another and that woke nobody.
+  messageUnwoken: z.object({ messageID: text }),
 };

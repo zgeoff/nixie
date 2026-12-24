@@ -172,6 +172,12 @@ export interface TaskKeptRow {
   action_id: string;
 }
 
+export interface TaskUnwokenRow {
+  message_id: string;
+  event_id: string;
+  task_id: string;
+}
+
 export interface TaskChangeRow {
   change_id: string;
   seq: number;
@@ -197,6 +203,7 @@ export interface TasksTables extends SettingsTables<'tasks', 'settings'> {
   tasks_waits: TaskWaitRow;
   tasks_asks: TaskAskRow;
   tasks_kept: TaskKeptRow;
+  tasks_unwoken: TaskUnwokenRow;
   tasks_changes: TaskChangeRow;
 }
 

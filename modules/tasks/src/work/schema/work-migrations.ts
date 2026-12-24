@@ -160,6 +160,15 @@ export const WORK_MIGRATIONS: readonly Migration[] = [
 
       await sql`CREATE INDEX tasks_kept_task ON tasks_kept (task_id, seq)`.execute(db);
 
+      await sql`CREATE TABLE tasks_unwoken (
+        message_id TEXT PRIMARY KEY,
+        event_id TEXT NOT NULL,
+        task_id TEXT NOT NULL
+      ) STRICT`.execute(db);
+
+      await sql`CREATE INDEX tasks_unwoken_event ON tasks_unwoken (event_id)`.execute(db);
+      await sql`CREATE INDEX tasks_unwoken_task ON tasks_unwoken (task_id)`.execute(db);
+
       await sql`CREATE TABLE tasks_changes (
         change_id TEXT PRIMARY KEY,
         seq INTEGER NOT NULL,
