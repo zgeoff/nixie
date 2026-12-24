@@ -16,9 +16,12 @@ export function normalizeAddressPart(part: string): string {
   return `${lower.slice(0, at)}@${labels.map((label) => normalizeLabel(label)).join('.')}`;
 }
 
-// A label that is a number becomes a whole host with dots, so it keeps its own digits, in ASCII.
-function normalizeLabel(label: string): string {
-  const read = domainToUnicode(label);
+const NEXT_LABEL = '.a';
 
-  return read === '' || read.includes('.') ? label.normalize('NFKC') : read;
+// A number alone is read as a whole host, so the label is read with another after it. One that no domain
+// can hold stays as it is written, as in a whole address.
+function normalizeLabel(label: string): string {
+  const read = domainToUnicode(`${label}${NEXT_LABEL}`);
+
+  return read === '' ? label : read.slice(0, -NEXT_LABEL.length);
 }

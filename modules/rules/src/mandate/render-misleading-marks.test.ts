@@ -16,6 +16,11 @@ test.each([
     'tea\u{2019}\u{200B}\u{2019}',
     'teaU+2019U+200BU+2019',
   ],
+  [
+    '2 single quotes with a control character between them',
+    'tea\u{2019}\u{80}\u{2019}',
+    'teaU+2019U+0080U+2019',
+  ],
   ['a mark that turns the text', 'tea\u{202E}', 'teaU+202E'],
   ['a line separator', 'tea\u{2028}', 'teaU+2028'],
 ])('it writes the code of %s', (_name, text, shown) => {

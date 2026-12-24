@@ -6,7 +6,7 @@ const DOUBLE = String.raw`\u{AB}\u{BB}\u{2BA}\u{2DD}\u{2EE}\u{2F5}\u{2F6}\u{5F4}
 const SINGLE = String.raw`'\u{60}\u{B4}\u{2B9}\u{2BB}-\u{2BD}\u{2BF}\u{2C8}\u{2CA}\u{2CB}\u{2F4}\u{374}\u{384}\u{55A}\u{5F3}\u{1FBD}\u{1FBF}\u{1FEF}\u{1FFD}\u{1FFE}\u{2018}-\u{201B}\u{2032}\u{2035}\u{275B}\u{275C}\u{A78C}\u{FF07}\u{FF40}`;
 
 // what shows nothing, so 2 single marks with it between them still look like one
-const UNSEEN = String.raw`\p{Default_Ignorable_Code_Point}`;
+const UNSEEN = String.raw`[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cf}]`;
 
 const MISLEADING = new RegExp(`[${TURNING}${DOUBLE}]|[${SINGLE}](?:${UNSEEN}*[${SINGLE}])+`, 'gu');
 
