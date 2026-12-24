@@ -276,7 +276,8 @@ rules.waiting; // { wakesOn: ['kernel.question'], read }
   `alert`.
 
 **A provider at its cap** is an `urgent` item, from a request that it refused for no credit or a
-used-up plan until one succeeds. [Models](models.md) adds it.
+used-up plan until that model answers again. [Models](models.md) adds it, and says what else ends
+it.
 
 **The computer and the vault** add one source each. As in v1, an open ask to take over the computer
 is an `alert`, and an unfinished vault entry is `silent`.
