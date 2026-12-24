@@ -98,6 +98,20 @@ Everything else stays as in v1. These are easy to overlook:
 - A model can be used on the day it comes out, before nixie's list has it.
 - You can have several models at home.
 - You can pin a model to one provider behind OpenRouter, for its price or its speed.
+
+### What comes across from v1
+
+The importer reads v1's config file, and makes each choice as you would. It brings no key.
+
+- The conversation's and the tasks' models come across. v1's activity model becomes the one for
+  small requests, because the activity line is one of those.
+- Each entry of v1's list becomes a task model with its description. It asks first where v1's `ask`
+  was set, and starts freely where it wasn't. A profile that nothing in v1 named becomes a task
+  model that asks first, because no task could use it.
+- A model that the shipped list lacks comes across first, as one that you typed in, with v1's
+  window, prices, pictures and effort. A listed one takes the list's facts.
+- A role whose window in v1 is smaller than the model's sets `contextWindows`. One below 50,000
+  doesn't come across, and the report says so.
 - You can set how long the provider keeps the prompt cache.
 - The page shows a key's fingerprint and never the key.
 - The deployment can give a key in a file. nixie takes it again when the file changes, and never
