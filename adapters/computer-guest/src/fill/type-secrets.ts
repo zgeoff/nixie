@@ -1,0 +1,330 @@
+import type { GuestAsk } from '@heynixie/computer-wire';
+import type { Clock } from '@zgeoff/std';
+import { toSettledResult } from '@zgeoff/std';
+import type { Frame } from 'playwright-core';
+import { awaitSettledPage } from '../browser/await-settled-page.ts';
+import type { TabReply } from '../browser/build-stop.ts';
+import { buildStop } from '../browser/build-stop.ts';
+import { clearCardFields } from '../browser/clear-card-fields.ts';
+import { ACTION_LIMIT_MS } from '../browser/constants.ts';
+import { probeCardHeld } from '../browser/probe-card-held.ts';
+import { readControl } from '../browser/read-control.ts';
+import type { Tab } from '../browser/types.ts';
+import type { AskContext, FillNews, TypedValue } from '../daemon/types.ts';
+import { readPage } from '../page/read-page.ts';
+import { toOrigin } from '../page/to-origin.ts';
+import type { GuardedControl } from './read-guarded-control.ts';
+import { readGuardedControl } from './read-guarded-control.ts';
+import { runGuardedClick } from './run-guarded-click.ts';
+import { watchCard } from './watch-card.ts';
+import { watchLeaving } from './watch-leaving.ts';
+import { writeSecret } from './write-secret.ts';
+
+export type FillAsk = Extract<GuestAsk, { kind: 'type-secrets' }>;
+
+type FillStop = Extract<TabReply, { kind: 'typed-secrets' }>['stoppedAt'];
+
+export interface FillOptions extends AskContext {
+  readonly sendNews: (news: FillNews) => void;
+  readonly clock: Clock;
+}
+
+const QUIET_LIMIT_MS = 3000;
+
+// Types a password or a card, with the values that go beside it, and presses the submit once. All is
+// checked before nixie opens a value, and again before each key and as the press lands. A card that
+// was typed and not sent is taken off the page again.
+export async function typeSecrets(tab: Tab, ask: FillAsk, options: FillOptions): Promise<TabReply> {
+  const progress = { hasFilled: false, hasTypedCard: false, hasPressed: false };
+
+  tab.gate.takeRefusal(tab.frameID);
+
+  const ran = await toSettledResult(runFill(tab, ask, { ...options, progress }));
+
+  // a step that failed left the page in another state than the one that was checked
+  const stoppedAt: FillStop = ran.status === 'fulfilled' ? ran.value : { kind: 'changed' };
+
+  if (stoppedAt !== null && !progress.hasPressed && tab.holdsCard) {
+    await clearCardFields(tab);
+    await probeCardHeld(tab);
+  }
+
+  if (progress.hasTypedCard) {
+    watchCard(tab, { ...options, page: ask.page });
+  }
+
+  if (progress.hasPressed) {
+    await awaitSettledPage(tab, QUIET_LIMIT_MS);
+  }
+
+  const refusal = tab.gate.takeRefusal(tab.frameID);
+
+  if (refusal !== null) {
+    return buildStop(refusal, { mayHaveActed: true });
+  }
+
+  const page = await toSettledResult(readPage(tab, false));
+
+  const text = page.status === 'fulfilled' ? (page.value?.text ?? null) : null;
+
+  return { kind: 'typed-secrets', stoppedAt, hasFilled: progress.hasFilled, text };
+}
+
+interface FillRun extends FillOptions {
+  readonly progress: { hasFilled: boolean; hasTypedCard: boolean; hasPressed: boolean };
+}
+
+const CARD_PART = /(?:^|\s)cc-(?:number|exp|csc)/u;
+
+// Null once the submit was pressed.
+async function runFill(tab: Tab, ask: FillAsk, run: FillRun): Promise<FillStop> {
+  const documents = ask.page;
+
+  if (tab.documents !== documents) {
+    return { kind: 'changed' };
+  }
+
+  const planned = await readPlan(tab, ask);
+
+  if (planned.kind === 'stopped') {
+    return planned.at;
+  }
+
+  const plan = planned.plan;
+  const refusal = pickPlanRefusal(plan, toOrigin(tab.page.url()));
+
+  if (refusal !== null) {
+    return refusal;
+  }
+
+  const opened = await run.openFill({
+    origin: toOrigin(tab.page.url()),
+    controls: plan.secrets.map((one) => ({
+      control: one.control,
+      origin: one.origin,
+      depth: measureDepth(one.frame),
+    })),
+  });
+
+  const values = opened === null ? null : pairValues(plan, ask, opened);
+
+  if (values === null) {
+    return { kind: 'site' };
+  }
+
+  const check = async (withTexts: boolean): Promise<FillStop> =>
+    run.signal.aborted || tab.documents !== documents
+      ? { kind: 'changed' }
+      : await readChange(plan, withTexts);
+
+  const before = await check(true);
+
+  if (before !== null) {
+    return before;
+  }
+
+  for (const typed of values) {
+    const change = await check(false);
+
+    if (change !== null) {
+      return change;
+    }
+
+    const isCard = CARD_PART.test(typed.guarded.facts.autocomplete);
+
+    if (typed.isSecret) {
+      // from here the value may be on the page, even when the write fails
+      tab.holdsCard ||= isCard;
+
+      watchLeaving(tab, run);
+
+      run.progress.hasTypedCard ||= isCard;
+    }
+
+    const hadFilled = run.progress.hasFilled;
+
+    run.progress.hasFilled = true;
+
+    const isWritten = await writeSecret(typed.guarded, typed.value, typed.isSecret);
+
+    if (!isWritten) {
+      run.progress.hasFilled = hadFilled;
+
+      return { kind: 'changed', control: typed.guarded.control };
+    }
+  }
+
+  // a checkout counts its total again after the card is typed
+  await plan.submit.element.waitForElementState('enabled', { timeout: ACTION_LIMIT_MS });
+
+  await awaitSettledPage(tab, QUIET_LIMIT_MS);
+
+  const after = await check(true);
+
+  if (after !== null) {
+    return after;
+  }
+
+  run.progress.hasPressed = true;
+
+  const outcome = await runGuardedClick({ submit: plan.submit, expected: plan.expected });
+
+  if (outcome === 'clicked') {
+    return null;
+  }
+
+  run.progress.hasPressed = false;
+
+  const cause = await readChange(plan, true);
+
+  return cause ?? { kind: 'submit' };
+}
+
+interface FillPlan {
+  readonly plain: readonly GuardedControl[];
+  readonly secrets: readonly GuardedControl[];
+  readonly expected: readonly GuardedControl[];
+  readonly submit: GuardedControl;
+}
+
+type PlanReading =
+  | { readonly kind: 'found'; readonly plan: FillPlan }
+  | { readonly kind: 'stopped'; readonly at: FillStop };
+
+async function readPlan(tab: Tab, ask: FillAsk): Promise<PlanReading> {
+  const read = async (control: string): Promise<GuardedControl | null> => {
+    const placed = await readControl(tab, control);
+
+    return placed === null
+      ? null
+      : await readGuardedControl({ control, frame: placed.frame, element: placed.element });
+  };
+
+  const plain = await readEach(
+    ask.values.map((value) => value.control),
+    read,
+  );
+
+  const secrets = await readEach(ask.fields, read);
+
+  const missing = plain.missing ?? secrets.missing;
+
+  if (missing !== null) {
+    return { kind: 'stopped', at: { kind: 'control', control: missing } };
+  }
+
+  const expected = await readEach(
+    ask.expect.map((one) => one.control),
+    read,
+  );
+
+  const unexpected =
+    expected.missing ??
+    ask.expect.find((one, index) => expected.found[index]?.text !== toPlainText(one.text))?.control;
+
+  if (unexpected !== undefined) {
+    return { kind: 'stopped', at: { kind: 'expect', control: unexpected } };
+  }
+
+  const submit = await read(ask.submit);
+
+  return submit === null
+    ? { kind: 'stopped', at: { kind: 'submit', control: ask.submit } }
+    : {
+        kind: 'found',
+        plan: { plain: plain.found, secrets: secrets.found, expected: expected.found, submit },
+      };
+}
+
+interface EachReading {
+  readonly found: readonly GuardedControl[];
+  readonly missing: string | null;
+}
+
+async function readEach(
+  controls: readonly string[],
+  read: (control: string) => Promise<GuardedControl | null>,
+): Promise<EachReading> {
+  const found = await Promise.all(controls.map((control) => read(control)));
+
+  const missing = controls.find((_control, index) => found[index] === null);
+
+  return { found: found.filter((one) => one !== null), missing: missing ?? null };
+}
+
+function toPlainText(text: string): string {
+  return text.trim().replaceAll(/\s+/gu, ' ');
+}
+
+// Why a fill may not start, from where its controls sit. What is typed goes to the page's own origin
+// or to a frame that takes one of the secrets, which nixie judges.
+function pickPlanRefusal(plan: FillPlan, topOrigin: string): FillStop {
+  const origins = new Set([topOrigin, ...plan.secrets.map((one) => one.origin)]);
+
+  const stray = plan.plain.find((one) => !origins.has(one.origin));
+
+  if (stray !== undefined) {
+    return { kind: 'control', control: stray.control };
+  }
+
+  const leaves = [...plan.plain, ...plan.secrets, plan.submit].some(
+    (one) => one.facts.postsTo !== null && !origins.has(one.facts.postsTo),
+  );
+
+  return leaves ? { kind: 'submit', control: plan.submit.control } : null;
+}
+
+// 0 in the page, and 1 in a frame directly in it
+function measureDepth(frame: Frame): number {
+  const parent = frame.parentFrame();
+
+  return parent === null ? 0 : measureDepth(parent) + 1;
+}
+
+interface PlannedValue {
+  readonly guarded: GuardedControl;
+  readonly value: string;
+  readonly isSecret: boolean;
+}
+
+// Each control with what goes into it, or null when nixie opened no value for one of them.
+function pairValues(
+  plan: FillPlan,
+  ask: FillAsk,
+  opened: readonly TypedValue[],
+): readonly PlannedValue[] | null {
+  const plain = plan.plain.map((guarded, index) => ({
+    guarded,
+    value: ask.values[index]?.value ?? '',
+    isSecret: false,
+  }));
+
+  const secrets = plan.secrets.flatMap((guarded) => {
+    const own = opened.find((one) => one.control === guarded.control);
+
+    return own === undefined ? [] : [{ guarded, value: own.value, isSecret: true }];
+  });
+
+  return secrets.length === plan.secrets.length ? [...plain, ...secrets] : null;
+}
+
+// What about the fill's controls is no longer as it was found, or null.
+async function readChange(plan: FillPlan, withTexts: boolean): Promise<FillStop> {
+  for (const guarded of [...plan.plain, ...plan.secrets, plan.submit]) {
+    const now = await readGuardedControl(guarded);
+
+    if (now?.identity !== guarded.identity) {
+      return { kind: 'changed', control: guarded.control };
+    }
+  }
+
+  for (const guarded of withTexts ? plan.expected : []) {
+    const now = await readGuardedControl(guarded);
+
+    if (now?.text !== guarded.text) {
+      return { kind: 'expect', control: guarded.control };
+    }
+  }
+
+  return null;
+}

@@ -1,0 +1,338 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { GuestAsk } from '@heynixie/computer-wire';
+import { systemClock } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
+import { connectTestClient } from '../test-utils/connect-test-client.ts';
+import { createStubDesk } from '../test-utils/create-stub-desk.ts';
+import type { AnswerQuestion } from '../test-utils/create-wire-client.ts';
+import { startGuestServer } from './start-guest-server.ts';
+import type { DeskStart } from './types.ts';
+
+async function setupTest(options: { readonly idleMs?: number } = {}) {
+  const folder = await mkdtemp(join(tmpdir(), 'guest-server-'));
+
+  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+
+  const socketPath = join(folder, 'guest.sock');
+  const desk = createStubDesk();
+  const starts: DeskStart[] = [];
+  const ended: string[] = [];
+  const disk = { isNew: true };
+
+  const server = await startGuestServer({
+    socketPath,
+    guestID: 'guest-one',
+    idleMs: options.idleMs ?? 60_000,
+    clock: systemClock,
+    log: () => {},
+    takeIsNewDisk: () => {
+      const wasNew = disk.isNew;
+
+      disk.isNew = false;
+
+      return Promise.resolve(wasNew);
+    },
+    openDesk: (start) => {
+      starts.push(start);
+
+      return desk;
+    },
+    onEnded: () => {
+      ended.push('ended');
+    },
+  });
+
+  onTestFinished(server.stop);
+
+  return {
+    desk,
+    ended,
+    starts,
+    run: { kind: 'run', command: 'true', timeLimitMs: 1000, maxOutputBytes: 10 } satisfies GuestAsk,
+    connect: (answer?: AnswerQuestion) => connectTestClient(socketPath, answer),
+  };
+}
+
+test('it says that the disk is new in its first answer alone', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.connect().greet();
+  const second = await ctx.connect().greet();
+
+  expect([first, second]).toStrictEqual([
+    { kind: 'ready', guest: 'guest-one', isNewDisk: true },
+    { kind: 'ready', guest: 'guest-one', isNewDisk: false },
+  ]);
+});
+
+test('it closes a connection that asks before its hello', async () => {
+  const ctx = await setupTest();
+
+  const client = ctx.connect();
+
+  client.startAsk(ctx.run);
+
+  await waitFor(() => {
+    expect(client.isClosed()).toBeTrue();
+  });
+
+  expect(ctx.desk.calls).toStrictEqual([]);
+});
+
+test('it works on one ask at a time over every connection', async () => {
+  const ctx = await setupTest();
+
+  const first = ctx.connect();
+  const second = ctx.connect();
+
+  await first.greet();
+  await second.greet();
+
+  const running = first.startAsk(ctx.run);
+
+  await waitFor(() => {
+    expect(ctx.desk.calls).toStrictEqual(['run']);
+  });
+
+  const waiting = second.startAsk({ kind: 'close', tab: 't1' });
+
+  // the second connection's own hello is answered while its ask waits
+  await ctx.connect().greet();
+
+  expect(ctx.desk.calls).toStrictEqual(['run']);
+
+  ctx.desk.release();
+
+  const replies = await Promise.all([first.readReply(running), second.readReply(waiting)]);
+
+  expect(replies).toStrictEqual([{ kind: 'done' }, { kind: 'done' }]);
+});
+
+test('it stops an ask that is given up, and never runs one that was still waiting', async () => {
+  const ctx = await setupTest();
+
+  const client = ctx.connect();
+
+  await client.greet();
+
+  const running = client.startAsk(ctx.run);
+
+  await waitFor(() => {
+    expect(ctx.desk.calls).toStrictEqual(['run']);
+  });
+
+  const waiting = client.startAsk({ kind: 'close', tab: 't1' });
+
+  client.send({ kind: 'give-up', id: waiting });
+  client.send({ kind: 'give-up', id: running });
+
+  const reply = await client.ask({ kind: 'screen' });
+
+  expect({ reply, calls: ctx.desk.calls, messages: client.messages.length }).toStrictEqual({
+    reply: { kind: 'done' },
+    calls: ['run', 'screen'],
+    messages: 2,
+  });
+});
+
+test('it gives up the asks of a connection that closes, and goes on for the others', async () => {
+  const ctx = await setupTest();
+
+  const leaving = ctx.connect();
+  const staying = ctx.connect();
+
+  await leaving.greet();
+  await staying.greet();
+
+  leaving.startAsk(ctx.run);
+
+  await waitFor(() => {
+    expect(ctx.desk.calls).toStrictEqual(['run']);
+  });
+
+  leaving.close();
+
+  const reply = await staying.ask({ kind: 'screen' });
+
+  expect(reply).toStrictEqual({ kind: 'done' });
+});
+
+test('it asks nixie to open a fill over the connection that asked for it', async () => {
+  const ctx = await setupTest();
+
+  const asking = ctx.connect((question) =>
+    question.kind === 'open-fill'
+      ? { kind: 'open-fill', values: [{ control: 'E4', value: 'marlow' }] }
+      : null,
+  );
+
+  await asking.greet();
+  await ctx.connect().greet();
+
+  const reply = await asking.ask({ kind: 'read', tab: 't1', withPicture: false });
+
+  expect(reply).toStrictEqual({ kind: 'file', base64: '[{"control":"E4","value":"marlow"}]' });
+});
+
+test('it opens nothing when the connection closes before the answer', async () => {
+  const ctx = await setupTest();
+
+  const asking = ctx.connect();
+
+  await asking.greet();
+
+  asking.startAsk({ kind: 'read', tab: 't1', withPicture: false });
+
+  await waitFor(() => {
+    expect(asking.messages.at(-1)).toMatchObject({ kind: 'question' });
+  });
+
+  asking.close();
+
+  // the next ask runs only once the first has ended
+  const next = ctx.connect();
+
+  await next.greet();
+
+  const reply = await next.ask({ kind: 'screen' });
+
+  expect(reply).toStrictEqual({ kind: 'done' });
+});
+
+test('it refuses a request with nobody connected to check it', async () => {
+  const ctx = await setupTest();
+
+  const client = ctx.connect(() => ({ kind: 'check-request', refusal: null }));
+
+  await client.greet();
+
+  const [start] = ctx.starts;
+  const request = { url: 'https://shop.example/', text: '' };
+
+  const connected = await start?.checkRequest(request);
+
+  client.close();
+
+  await waitFor(async () => {
+    const refusal = await start?.checkRequest(request);
+
+    expect(refusal).toBe('nixie is not connected to check the request');
+  });
+
+  expect(connected).toBeNull();
+});
+
+test('it tells every connection what became of a fill', async () => {
+  const ctx = await setupTest();
+
+  const first = ctx.connect();
+  const second = ctx.connect();
+
+  await first.greet();
+  await second.greet();
+
+  ctx.starts[0]?.sendNews({ tab: 't1', page: 2, news: 'left' });
+
+  await waitFor(() => {
+    expect([first.messages.at(-1), second.messages.at(-1)]).toStrictEqual([
+      { kind: 'fill-news', tab: 't1', page: 2, news: 'left' },
+      { kind: 'fill-news', tab: 't1', page: 2, news: 'left' },
+    ]);
+  });
+});
+
+test('it carries the screen while an ask runs, and says when the screen ends', async () => {
+  const ctx = await setupTest();
+
+  const client = ctx.connect();
+
+  await client.greet();
+
+  client.startAsk(ctx.run);
+  client.send({ kind: 'watch' });
+  client.sendScreen(new Uint8Array([1, 2, 3]));
+
+  await waitFor(() => {
+    expect(ctx.desk.typed).toStrictEqual([new Uint8Array([1, 2, 3])]);
+  });
+
+  ctx.desk.screens[0]?.onData(new Uint8Array([9, 8]));
+  ctx.desk.screens[0]?.onClose();
+
+  await waitFor(() => {
+    expect(client.messages.at(-1)).toStrictEqual({ kind: 'watch-ended' });
+  });
+
+  expect(client.screen).toStrictEqual([new Uint8Array([9, 8])]);
+});
+
+test('it releases what a watcher held pressed at a hand-back, and keeps the watch', async () => {
+  const ctx = await setupTest();
+
+  const client = ctx.connect();
+
+  await client.greet();
+
+  client.send({ kind: 'watch' });
+
+  await waitFor(() => {
+    expect(ctx.desk.screens).toHaveLength(1);
+  });
+
+  await client.ask({ kind: 'hand-back' });
+
+  expect(ctx.desk.calls).toStrictEqual(['hand-back', 'screen flushed']);
+});
+
+test('it ends for a hello of another nixie, and gives that hello no answer', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect().greet('nixie-one');
+
+  const other = ctx.connect();
+
+  other.send({ kind: 'hello', nixie: 'nixie-two', timeZone: 'UTC', locale: null });
+
+  await waitFor(() => {
+    expect(ctx.ended).toStrictEqual(['ended']);
+  });
+
+  expect({ calls: ctx.desk.calls, heard: other.messages }).toStrictEqual({
+    calls: ['stopped'],
+    heard: [],
+  });
+});
+
+test('it ends in order once nixie asks it to', async () => {
+  const ctx = await setupTest();
+
+  const client = ctx.connect();
+
+  await client.greet();
+
+  const reply = await client.ask({ kind: 'end' });
+
+  await waitFor(() => {
+    expect(ctx.ended).toStrictEqual(['ended']);
+  });
+
+  expect(reply).toStrictEqual({ kind: 'done' });
+});
+
+test('it ends once nobody has been connected for its wait', async () => {
+  const ctx = await setupTest({ idleMs: 200 });
+
+  const client = ctx.connect();
+
+  await client.greet();
+
+  client.close();
+
+  await waitFor(() => {
+    expect(ctx.ended).toStrictEqual(['ended']);
+  });
+
+  expect(ctx.desk.calls).toStrictEqual(['stopped']);
+});

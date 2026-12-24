@@ -1,0 +1,143 @@
+import type { GuestAsk } from '@heynixie/computer-wire';
+import { match } from 'ts-pattern';
+import { actOnControl } from './act-on-control.ts';
+import { awaitSettledPage } from './await-settled-page.ts';
+import type { TabReply } from './build-stop.ts';
+import { buildStop } from './build-stop.ts';
+import { ACTION_LIMIT_MS } from './constants.ts';
+import type { WriteDownload } from './download-from-control.ts';
+import { downloadFromControl } from './download-from-control.ts';
+import { fillControl } from './fill-control.ts';
+import { goTab, readTabReply } from './go-tab.ts';
+import { injectSolutionToken } from './inject-solution-token.ts';
+import { openTab } from './open-tab.ts';
+import { parseWebAddress } from './parse-web-address.ts';
+import { pictureControl } from './picture-control.ts';
+import { probeCardHeld } from './probe-card-held.ts';
+import { scrollTab } from './scroll-tab.ts';
+import type { BrowserState, Tab } from './types.ts';
+
+export type BrowserAsk = Extract<
+  GuestAsk,
+  {
+    kind:
+      | 'open'
+      | 'navigate'
+      | 'reload'
+      | 'read'
+      | 'picture-control'
+      | 'scroll'
+      | 'close'
+      | 'click'
+      | 'fill'
+      | 'download'
+      | 'solve';
+  }
+>;
+
+export type AnswerBrowserAsk = (ask: BrowserAsk, signal: AbortSignal) => Promise<TabReply>;
+
+export interface BrowserAnswererOptions {
+  readonly state: BrowserState;
+  readonly writeDownload: WriteDownload;
+}
+
+// What a tab doesn't do while a card field holds what nixie typed: a press could pay outside the
+// total that was approved, and a picture would show the card.
+const CARD_STOPS: ReadonlySet<BrowserAsk['kind']> = new Set([
+  'picture-control',
+  'scroll',
+  'click',
+  'fill',
+  'download',
+  'solve',
+]);
+
+// Answers each ask about the browser's tabs.
+export function makeBrowserAnswerer(options: BrowserAnswererOptions): AnswerBrowserAsk {
+  return async (ask, signal) => {
+    if (ask.kind === 'open') {
+      return await openTab(options.state, ask);
+    }
+
+    const tab = options.state.tabs.get(ask.tab);
+
+    if (tab === undefined) {
+      return buildStop('gone');
+    }
+
+    const isCardHeld = await probeCardHeld(tab);
+
+    return isCardHeld && CARD_STOPS.has(ask.kind)
+      ? buildStop('card-held')
+      : await answerTab(tab, ask, { ...options, signal });
+  };
+}
+
+interface TabContext extends BrowserAnswererOptions {
+  readonly signal: AbortSignal;
+}
+
+function answerTab(
+  tab: Tab,
+  ask: Exclude<BrowserAsk, { kind: 'open' }>,
+  context: TabContext,
+): Promise<TabReply> {
+  return match(ask)
+    .with({ kind: 'navigate' }, (navigate) => {
+      const address = parseWebAddress(navigate.url);
+
+      return address === null
+        ? Promise.resolve(buildStop('failed'))
+        : goTab(tab, { address, withPicture: navigate.withPicture });
+    })
+    .with({ kind: 'reload' }, (reload) =>
+      goTab(tab, { address: null, withPicture: reload.withPicture }),
+    )
+    .with({ kind: 'read' }, (read) =>
+      readTabReply(tab, { withPicture: read.withPicture, hasActed: false }),
+    )
+    .with({ kind: 'picture-control' }, (picture) => pictureControl(tab, picture))
+    .with({ kind: 'scroll' }, (scroll) => scrollTab(tab, scroll))
+    .with({ kind: 'close' }, async () => {
+      await tab.page.close();
+
+      return { kind: 'done' } as const;
+    })
+    .with({ kind: 'click' }, (click) =>
+      actOnControl(tab, click, {
+        signal: context.signal,
+        refuse: (facts) => (facts.isSubmit && facts.postsElsewhere ? 'posts-elsewhere' : null),
+        run: (element) => element.click({ timeout: ACTION_LIMIT_MS }),
+      }),
+    )
+    .with({ kind: 'fill' }, (fill) =>
+      actOnControl(tab, fill, {
+        signal: context.signal,
+        refuse: (facts) => (fill.isSubmitted && facts.postsElsewhere ? 'posts-elsewhere' : null),
+        run: (element) => fillControl(element, fill),
+      }),
+    )
+    .with({ kind: 'download' }, (download) =>
+      downloadFromControl(tab, download, context.writeDownload),
+    )
+    .with({ kind: 'solve' }, (solve) => answerSolve(tab, solve))
+    .exhaustive();
+}
+
+const QUIET_LIMIT_MS = 3000;
+
+// Hands the page the answer to its challenge, and reads what the page makes of it.
+async function answerSolve(
+  tab: Tab,
+  solve: Extract<GuestAsk, { kind: 'solve' }>,
+): Promise<TabReply> {
+  if (tab.documents !== solve.page) {
+    return buildStop('changed');
+  }
+
+  await injectSolutionToken(tab.page, solve.answer);
+  await awaitSettledPage(tab, QUIET_LIMIT_MS);
+
+  return readTabReply(tab, { withPicture: solve.withPicture, hasActed: true });
+}

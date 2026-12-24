@@ -1,0 +1,242 @@
+import { chown, mkdir } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { GUEST_PROXY_PORT, GUEST_TUNNEL_PORT } from '@heynixie/sandbox';
+import type { Clock } from '@zgeoff/std';
+import { ignoreRejection } from '@zgeoff/std';
+import { launchBrowser } from '../browser/launch-browser.ts';
+import { GUEST_SOCKET_PATH } from '../constants.ts';
+import { endEarlierGuests } from '../daemon/end-earlier-guests.ts';
+import { makeDiskMarker } from '../daemon/make-disk-marker.ts';
+import type { GuestServer } from '../daemon/start-guest-server.ts';
+import { startGuestServer } from '../daemon/start-guest-server.ts';
+import { buildDesktopProcesses } from '../desktop/build-desktop-processes.ts';
+import { buildDiskEntries } from '../desktop/build-disk-entries.ts';
+import { collectDesktopPIDs } from '../desktop/collect-desktop-pids.ts';
+import {
+  CHROME_ACCOUNT,
+  CHROMIUM_LAUNCHER_PATH,
+  DISPLAY,
+  DOWNLOADS_FOLDER,
+  PROXY_SOCKET_PATH,
+  SCREEN_ACCOUNT,
+  SHOT_FOLDER,
+  TERMINAL_ACCOUNT,
+  TERMINAL_CGROUP_NAME,
+  TERMINAL_LOG_PATH,
+  TERMINAL_MEMORY_LIMIT_BYTES,
+  VNC_CONNECT_WAIT_MS,
+  VNC_SOCKET_PATH,
+} from '../desktop/constants.ts';
+import { createTerminalCgroup } from '../desktop/create-terminal-cgroup.ts';
+import { prepareDisk } from '../desktop/prepare-disk.ts';
+import { prepareFolders } from '../desktop/prepare-folders.ts';
+import { removeProcesses } from '../desktop/remove-processes.ts';
+import { removeStaleFiles } from '../desktop/remove-stale-files.ts';
+import { startDesktop } from '../desktop/start-desktop.ts';
+import { toAccountArgv } from '../desktop/to-account-argv.ts';
+import type { Desktop } from '../desktop/types.ts';
+import { makeLeavingScan } from '../gate/make-leaving-scan.ts';
+import { makeXDriver } from '../screen/make-x-driver.ts';
+import { runScreenTool } from '../screen/run-screen-tool.ts';
+import { buildProxyEnv } from '../shell/build-proxy-env.ts';
+import { BRIDGE_PORT, buildUnshareArgv } from '../shell/build-unshare-argv.ts';
+import { makeShellAnswerer } from '../shell/make-shell-answerer.ts';
+import { startProxySocket } from '../shell/start-proxy-socket.ts';
+import { makeSeparateAccount } from '../shell/terminal-account.ts';
+import { makeTerminalTextReader } from '../takeover/make-terminal-text-reader.ts';
+import { connectVNC } from '../vnc/connect-vnc.ts';
+import { makeDesk } from './make-desk.ts';
+
+export interface GuestStart {
+  // the program that runs a command inside its own network namespace
+  readonly bridgeScript: string;
+  readonly idleMs: number;
+  readonly clock: Clock;
+  readonly log: (line: string) => void;
+  readonly exit: (exitCode: number) => void;
+}
+
+// Starts the desktop of the image and serves it. It runs as root, to start each process as its own
+// account and to put the terminal's in their cgroup, and hands no root to any of them.
+export async function startGuest(start: GuestStart): Promise<void> {
+  const running: { server: GuestServer | null; desktop: Desktop | null } = {
+    server: null,
+    desktop: null,
+  };
+
+  const ending = { exitCode: 0, hasBegun: false };
+
+  const end = (exitCode: number): void => {
+    ending.exitCode = Math.max(ending.exitCode, exitCode);
+
+    if (ending.hasBegun) {
+      return;
+    }
+
+    ending.hasBegun = true;
+
+    if (running.server === null) {
+      start.exit(ending.exitCode);
+    } else {
+      ignoreRejection(stopServer(running.server), 'the exit follows whatever failed');
+    }
+  };
+
+  const stopServer = async (server: GuestServer): Promise<void> => {
+    try {
+      await server.stop();
+    } catch {
+      start.exit(1);
+    }
+  };
+
+  // before the display starts, so that no signal leaves it behind
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
+    process.on(signal, () => {
+      end(0);
+    });
+  }
+
+  // Before the terminal's cgroup, because an earlier guest that still runs starts its terminal again.
+  await endEarlierGuests(start.clock);
+  await removeDesktop(start.clock);
+
+  const cgroup = await createTerminalCgroup(
+    '/sys/fs/cgroup',
+    TERMINAL_CGROUP_NAME,
+    TERMINAL_MEMORY_LIMIT_BYTES,
+  );
+
+  const home = TERMINAL_ACCOUNT.home;
+  const filesFolder = join(home, 'files');
+
+  // before the profile's folder is made, which would make the disk read as used
+  const takeIsNewDisk = await makeDiskMarker(home);
+
+  await prepareDisk(buildDiskEntries(home));
+  await prepareFolders();
+
+  const account = makeSeparateAccount({
+    uid: TERMINAL_ACCOUNT.uid,
+    gid: TERMINAL_ACCOUNT.gid,
+    cgroupProcsPath: cgroup.procsPath,
+  });
+
+  await startProxySocket({
+    path: PROXY_SOCKET_PATH,
+    port: GUEST_PROXY_PORT,
+    gid: TERMINAL_ACCOUNT.gid,
+  });
+
+  const terminalProxyURL = `http://127.0.0.1:${String(BRIDGE_PORT)}`;
+  const bridge = { script: start.bridgeScript, socketPath: PROXY_SOCKET_PATH };
+
+  // nothing else of the guest's own environment reaches a command
+  const terminalEnv = {
+    HOME: home,
+    USER: TERMINAL_ACCOUNT.name,
+    PATH: process.env['PATH'] ?? '/usr/local/bin:/usr/bin:/bin',
+    LANG: process.env['LANG'] ?? 'C.UTF-8',
+  };
+
+  running.desktop = await startDesktop({
+    locations: { display: DISPLAY, vncSocketPath: VNC_SOCKET_PATH, tmpFolder: '/tmp' },
+    processes: buildDesktopProcesses({
+      terminal: account,
+      terminalShellArgv: buildUnshareArgv(bridge, ['bash', '-l'], 'inherit'),
+      terminalEnv: {
+        ...buildProxyEnv(terminalEnv, terminalProxyURL),
+        TERM: 'xterm-256color',
+      },
+      filesFolder,
+    }),
+    onDisplayExit: () => {
+      start.log('the display exited');
+
+      end(1);
+    },
+    log: start.log,
+    restoreFolder: restoreFilesFolder,
+  });
+
+  const shell = makeShellAnswerer({
+    root: filesFolder,
+    baseEnv: terminalEnv,
+    account,
+    bridge,
+    clock: start.clock,
+  });
+
+  const exitInOrder = async (): Promise<void> => {
+    try {
+      running.desktop?.stop();
+
+      await cgroup.kill();
+
+      await removeDesktop(start.clock);
+    } finally {
+      start.exit(ending.exitCode);
+    }
+  };
+
+  await removeStaleFiles([GUEST_SOCKET_PATH]);
+  await mkdir(dirname(GUEST_SOCKET_PATH), { recursive: true, mode: 0o700 });
+
+  running.server = await startGuestServer({
+    socketPath: GUEST_SOCKET_PATH,
+    guestID: crypto.randomUUID(),
+    idleMs: start.idleMs,
+    clock: start.clock,
+    log: start.log,
+    takeIsNewDisk,
+    openDesk: (deskStart) =>
+      makeDesk({
+        start: deskStart,
+        launch: (hasTypedValue) =>
+          launchBrowser({
+            home,
+            proxyPort: GUEST_TUNNEL_PORT,
+            account: { wrap: (argv) => toAccountArgv(CHROME_ACCOUNT, argv) },
+            timeZone: deskStart.hello.timeZone,
+            locale: deskStart.hello.locale,
+            display: DISPLAY,
+            downloadsPath: DOWNLOADS_FOLDER,
+            executablePath: CHROMIUM_LAUNCHER_PATH,
+            scan: makeLeavingScan(GUEST_TUNNEL_PORT),
+            hasTypedValue,
+            checkRequest: deskStart.checkRequest,
+            log: start.log,
+          }),
+        driver: makeXDriver({
+          runTool: runScreenTool,
+          shotPath: join(SHOT_FOLDER, 'shot.png'),
+        }),
+        shell,
+        connectScreen: (events) =>
+          connectVNC({ path: VNC_SOCKET_PATH, waitMs: VNC_CONNECT_WAIT_MS }, events),
+        readTerminalText: makeTerminalTextReader(TERMINAL_LOG_PATH),
+        clock: start.clock,
+      }),
+    onEnded: () => {
+      ignoreRejection(exitInOrder(), 'the exit follows whatever failed');
+    },
+  });
+
+  // a signal that came while the desktop started found no server to stop
+  if (ending.hasBegun) {
+    await stopServer(running.server);
+  }
+}
+
+const DESKTOP_UIDS = [CHROME_ACCOUNT.uid, SCREEN_ACCOUNT.uid, TERMINAL_ACCOUNT.uid];
+
+async function removeDesktop(clock: Clock): Promise<void> {
+  await removeProcesses((processes) => collectDesktopPIDs(processes, DESKTOP_UIDS), clock);
+}
+
+// Someone at the terminal can remove or rename the files folder. A plain mkdir fails on a link that
+// they left in its place, so root never changes the owner of what a link points at.
+async function restoreFilesFolder(folder: string): Promise<void> {
+  await mkdir(folder, { mode: 0o700 });
+  await chown(folder, TERMINAL_ACCOUNT.uid, TERMINAL_ACCOUNT.gid);
+}

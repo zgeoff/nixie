@@ -41,10 +41,12 @@ export const fromGuestMessage = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('reply'), id, reply: guestReply }),
   z.strictObject({ kind: z.literal('question'), id, question: questionSchema }),
 
-  // After a fill: the tab left the page or closed, and no card field holds a typed value.
+  // After a fill: the tab left the page or closed, and no card field holds a typed value. It goes to
+  // every connection, because the one that asked for the fill may have closed.
   z.strictObject({
     kind: z.literal('fill-news'),
-    ask: id,
+    tab: z.string(),
+    page: z.number().int(),
     news: z.enum(['left', 'card-gone']),
   }),
   z.strictObject({ kind: z.literal('watch-ended') }),
