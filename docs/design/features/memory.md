@@ -21,7 +21,7 @@ await act('memory.remember', {
   triggers: ['library opening hours'], // optional phrases that bring the fact up in a turn
   sourceIDs: [{ type: 'threads.message', id: messageID }], // the model writes msg_ad3a
 });
-// => { kind: 'written', itemID, shortID: 'mem_7k2p', version: 1 }
+// => { kind: 'written', itemID, shortID: 'mem_7k2p', version: 1, wordsVersion: 1 }
 
 // modules/memory
 export function memory(options: MemoryOptions) {
@@ -141,7 +141,9 @@ const remembering = memory({
   readThreadModel: running.readThreadModel, // the model that wrote it
   // The app's words for another feature's record, by (action, subject). The notebook takes the same
   // port, and its page has the type.
-  describeRecord,
+  describeRecord, // (wired, action, subject) => words or null. action is null on a card
+  // Whether a source is a message of yours that the asking thread or your conversation holds
+  probeOwnMessage: (wired, action, messageID) => boolean,
   readTranscript: running.readTranscript, // built: where the thread's transcript opened
   readOwnNotesGrant: tasked.readOwnNotesGrant, // whether a task may write the assistant's own notes
 });
@@ -152,6 +154,7 @@ const remember = makeMemoryContext({
   includesNews: (threadID) => threadID === CONVERSATION_THREAD_ID, // NEW, memory
   // NEW, memory: the actions worth a look for related facts. coding.start is NEW too, coding's
   relatedAfter: ['reminders.set', 'tasks.create', 'coding.start', 'skills.write', 'skills.edit'],
+  conversationThreadID: CONVERSATION_THREAD_ID, // names the thread of a change in the news
   nowMs,
   ownerName,
 });
@@ -209,6 +212,11 @@ interface Recall {
   after?: string; // NEW. The next page of a list
 }
 
+// => { kind: 'recalled', items, missing, leftOut?, searchMode?, fallback?, after }
+//    { kind: 'topic', lines: { itemID, shortID, version, gist, topic, subject, isPinned }[], total, after }
+//    { kind: 'topics', topics: { topic, subject, count }[], total, after }
+// Each item has its version, wordsVersion, writtenBy, threadID, model, usage and sources.
+
 // memory.move-topic, NEW
 { from: { topic: 'Places', subject: 'owner' }, to: { topic: 'Town', subject: 'owner' } }
 { items: ['mem_7k2p', 'mem_9f3c'], to: { topic: 'Town', subject: 'shared' } } // 200 at most
@@ -219,7 +227,7 @@ interface Recall {
 
 // memory.list-unused, NEW
 { days: 60 } // 1 to 3,650, with after for the next page
-// => { items, sinceMs, after }, each item with its gist, topic and usage
+// => { items, total, sinceMs, after }, each item with its version, gist, topic and usage
 //    sinceMs: when the counts start
 
 // memory.list, NEW
@@ -231,7 +239,9 @@ interface Recall {
   includeHistory?: boolean;
   after?: string;
 }
-// => { items, after, core: { items, tokens, budgetTokens } }
+// => { items, total, after, core: { items, tokens, budgetTokens } }
+//    An item is { kind: 'item', item }, or its ID and times as { kind: 'forgotten' } or, when its
+//    words can't be read, { kind: 'damaged' }, which the page still offers to forget
 
 // memory.forget
 // NEW as a list of 1 to 100, each as the page showed it, or { all: true } for everything
@@ -254,11 +264,12 @@ interface Recall {
 // => beside what it gives today
 {
   // NEW. A folded topic gives the gists of its 3 newest facts alone
-  index: { subject, topic, count, isFolded, gists: { itemID, shortID, gist }[] }[];
+  // and, when it is folded whole, its sub-topics with their counts
+  index: { subject, topic, count, isFolded, gists: { itemID, shortID, gist }[], subTopics? }[];
   indexLeftOut: { topics: number; items: number }; // NEW
-  news: { itemID, shortID, change, text: string | null, by, threadID }[]; // NEW. 10 at most
+  news: { itemID, shortID, change, wordsVersion, text: string | null, by, threadID }[]; // NEW. 10 at most
   newsLeftOut: number; // NEW
-  seq: number; // NEW. The next toldSeq
+  seq: number; // NEW. The next toldSeq: the place of the last change to memory, or the last forget
   related: RecalledItem[]; // NEW
 }
 ```
@@ -280,6 +291,8 @@ interface Recall {
 - Each write reports as effects its own name and the subject of each fact it touches:
   `memory.change-owner`, `memory.change-shared` or `memory.change-self`. `impact` reads the subject
   from the fact. A rule can then allow edits, and still ask about the assistant's own notes.
+- `sourceIDs` counts as content, like the text, so no rule pins it. Every fact must cite something,
+  and a rule can't pin a list. Without this, "allow from now on" could never cover a memory write.
 - A move is one transaction and takes sub-topics and retired facts along. When it waited on a card,
   it leaves a fact that joined the topic after the card was made. Order the two by the fact's
   `changedSeq` and `tx.action.startedSeq`.
@@ -334,7 +347,7 @@ The thread remembers what it was told as shown items:
 shownItems: [
   'memory:5c1e…@4', // a fact, at the version that last changed its words or its end time
   'memory-pinned:all@0', // as today, with one per pin
-  'memory-news:all@48213', // NEW. Told of every change up to this place in the log
+  'memory-news:all@48213', // NEW. Told of every memory change up to this place in the log
 ];
 
 // The distribution passes this to the tool surface beside the one of skills, so a turn lists the
@@ -383,12 +396,30 @@ clear: {
   threadID, // for memory_held, and null for a recall inside a script
 },
 
+interface MemoryChangeRow { // memory_changes, NEW, in place of memory_notices
+  change_id: string;
+  item_id: string;
+  seq: number;
+  made_by: 'owner' | 'assistant' | 'end-time';
+  thread_id: string | null;
+  move_id: string | null; // the action of the move, which gives one notice
+  is_news: 0 | 1; // 0 for a change of labels alone
+}
+
+interface MemoryCitationRow { // memory_citations, NEW: finds the facts that cite a record
+  item_id: string;
+  version: number;
+  source_type: string;
+  source_id: string;
+}
+
 interface MemoryUsageRow { // memory_usage, NEW
   item_id: string;
   searches: number;
   triggers: number;
   related: number;
   named: number;
+  first_at_ms: number; // gives memory.list-unused its sinceMs
   last_at_ms: number | null; // by any reason but named
 }
 ```
@@ -397,8 +428,12 @@ interface MemoryUsageRow { // memory_usage, NEW
   reads. The index, a topic's page and `memory.list` record nothing, and neither does any recall
   that you make, which `isOwner(tx.action.actor)` tells.
 - `threadID` tells a task's change from the assistant's, and gives the news.
-- `memory.list-unused` leaves out pinned facts. It gives those that never came up first, then those
-  that last came up longest ago.
+- `memory.list-unused` leaves out pinned facts, and facts saved within its `days`. It gives those
+  that never came up first, then those that last came up longest ago.
+- The notice of a move reads both topics from the record of the move's action, because the tables
+  hold no words. When you forget a fact that moved, the notice names no topic.
+- An operation that answers with gists or sources opens the sealed event of each fact it names, so a
+  forget of the fact finds and erases that answer.
 - The gists and topics stay out of the tables. The in-memory projection reads them from the sealed
   events at the start, and drops a fact when it is forgotten.
 
