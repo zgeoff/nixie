@@ -4,6 +4,7 @@ import { threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { AGENT_THREAD_TYPE } from '../../constants.ts';
+import type { PricedRequest } from '../../types.ts';
 import { createModelWords } from '../../words/create-model-words.ts';
 import { agent } from '../service/agent.ts';
 import type { ModelRequestEnd, ModelTurnEnd } from '../service/types.ts';
@@ -36,6 +37,7 @@ export async function startGarden(options: GardenOptions = {}) {
   const surface = buildScriptedSurface(options.tools ?? []);
   const turnEnds: ModelTurnEnd[] = [];
   const requestEnds: ModelRequestEnd[] = [];
+  const priced: PricedRequest[] = [];
 
   // The user's zone, which a test changes as the user would.
   const zone = { name: 'UTC' };
@@ -45,7 +47,8 @@ export async function startGarden(options: GardenOptions = {}) {
     name: 'greenhouse-1',
     waitsFor: null,
     contextWindow: options.contextWindow ?? 200_000,
-    isCurrent: () => true,
+    provider: 'greenhouse',
+    refused: new Set(),
     isAllowed: true,
   };
 
@@ -83,24 +86,57 @@ export async function startGarden(options: GardenOptions = {}) {
     const running = agent.create<unknown>({
       harness: guests === undefined ? () => provider : buildGuestHarness(provider),
       ...(guests === undefined ? {} : { guest: guests.guest }),
-      readModel: async () => {
+      readModel: async (_wired, asked) => {
         await hooks.choosing?.();
 
         if (model.waitsFor !== null) {
-          return { waitsFor: model.waitsFor };
+          return model.waitsFor;
         }
 
-        const chosen = {
-          profile: null,
+        if (!model.isSet) {
+          return { kind: 'model', provider: null, text: 'No model is chosen yet.' };
+        }
+
+        const choice = asked.inTurn ?? {
+          provider: model.provider,
           model: model.name,
-          contextWindow: model.contextWindow,
-          isCurrent: () => Promise.resolve(model.isCurrent()),
-          reach: { origin: 'https://models.garden.test' },
-          send: () => Promise.reject(new Error('the scripted model sends nothing')),
+          effort: 'high',
         };
 
-        return model.isSet ? chosen : null;
+        if (model.refused.has(choice.provider)) {
+          return {
+            kind: 'model',
+            provider: choice.provider,
+            text: `The ${choice.provider} refused its key.`,
+          };
+        }
+
+        return {
+          kind: 'ready',
+          provider: choice.provider,
+          choice,
+          profile: null,
+          model: choice.model,
+          contextWindow: model.contextWindow,
+          isPriced: true,
+          reaches: [{ origin: toOrigin(choice.provider) }],
+          send: () => Promise.reject(new Error('the scripted model sends nothing')),
+        };
       },
+      watchedThreadID: 'bed',
+      modelWakesOn: ['garden.gate'],
+      onRequestPriced: (_wired, end) => {
+        priced.push(end);
+
+        if (end.error === 'auth') {
+          model.refused.add(end.provider);
+        }
+
+        options.onRequestPriced?.(end);
+
+        return Promise.resolve();
+      },
+      ...(options.silentAfterMs === undefined ? {} : { silentAfterMs: options.silentAfterMs }),
       buildSurface: () =>
         buildGardenSurface({
           hooks,
@@ -139,7 +175,11 @@ export async function startGarden(options: GardenOptions = {}) {
     ],
     workers: 'running',
     policy: (_wired, input) => {
-      if (input.check.kind === 'reach' && !model.isAllowed) {
+      const isGreenhouse = input.impact.destinations.some(
+        (place) => place.id === 'models.garden.test',
+      );
+
+      if (input.check.kind === 'reach' && isGreenhouse && !model.isAllowed) {
         return Promise.resolve({
           kind: 'deny',
           reason: { text: 'The gate is shut.', credits: [] },
@@ -254,7 +294,19 @@ export async function startGarden(options: GardenOptions = {}) {
     uses: surface.uses,
     turnEnds,
     requestEnds,
+
+    // Each request's end, as whoever prices it hears of it.
+    priced,
     updates,
+
+    // The user connects the provider again.
+    connect: (provider: string) => {
+      model.refused.delete(provider);
+
+      return testHost.write(parts.feature, async (tx) => {
+        await tx.append({ kind: 'garden.opened', subject: tx.newSubject('garden.gate') });
+      });
+    },
 
     // Each bed dug outside nixie, in order.
     dug,
@@ -364,6 +416,7 @@ export async function startGarden(options: GardenOptions = {}) {
     },
     pause: () => testHost.capability().act('kernel.pause', {}),
     resume: () => testHost.capability().act('kernel.resume', {}),
+    checkHealth: () => parts.running.healthCheck.check(new AbortController().signal),
 
     // Holds nixie as a start on a restored store does, until the user resumes.
     writeRestored: () => testHost.writeRestored({ copyID: 'copy-1', takenAtMs: 0 }),
@@ -402,4 +455,10 @@ export async function startGarden(options: GardenOptions = {}) {
       return entries.flatMap((entry) => entry.text ?? []);
     },
   };
+}
+
+function toOrigin(provider: string): string {
+  return provider === 'greenhouse'
+    ? 'https://models.garden.test'
+    : `https://${provider}.garden.test`;
 }

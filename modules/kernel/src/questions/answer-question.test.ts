@@ -347,6 +347,7 @@ test('#kernel.answer answers closed to a rejection that lands while an approval 
         choice: 'approve',
         atMs: 1_000_000,
         presence: null,
+        answeredFrom: null,
       },
       result: {
         kind: 'asked',
@@ -392,6 +393,7 @@ test('#kernel.answer answers closed with the outcome to a second answer of an ap
       choice: 'approve',
       atMs: 1_000_000,
       presence: null,
+      answeredFrom: null,
     },
     result: {
       kind: 'done',
@@ -702,6 +704,7 @@ test('#kernel.answer answers a later approval of a failed action with its outcom
         choice: 'approve',
         atMs: 1_000_000,
         presence: null,
+        answeredFrom: null,
       },
       result: { kind: 'failed', actionID: asked.actionID, reason: 'the spade broke' },
     },

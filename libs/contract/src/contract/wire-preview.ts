@@ -4,7 +4,14 @@ const threadID = z.string();
 const turnID = z.string();
 
 // What a turn needs before it can reach its model.
-const modelWait = z.object({ kind: z.enum(['sandbox-host']) });
+const modelWait = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('sandbox-host') }),
+
+  // text says why no request can go out, in words for the user. provider is null while no model is
+  // chosen.
+  z.object({ kind: z.literal('model'), provider: z.string().nullable(), text: z.string() }),
+  z.object({ kind: z.literal('place'), origin: z.string(), text: z.string() }),
+]);
 
 // What is happening now, such as the model loop's live view of a turn. A stream gets these only when
 // it asks, and a reconnect replays none of them: the durable record is the event log.

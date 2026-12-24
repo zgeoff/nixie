@@ -51,13 +51,18 @@ interface PicturePoint {
   readonly y: number;
 }
 
-// One line of a card: words, a form with no words of its own yet, HTML as it will look, or a
-// stored file, which a client shows by its name and type. A forget of the file withdraws the
-// question.
+// One line of a card: words, a form with no words yet, HTML as it will look, or a stored file, whose
+// forget withdraws the question. A private line shows its words only once the user opens them, so
+// each copy of a card gives its label alone. Its edit starts at an input that content lists.
 export type DescriptionField =
-  | { readonly label: string; readonly value: string; readonly edit?: FieldEdit }
-  | { readonly label: string; readonly edit: FieldEdit }
-  | { readonly label: string; readonly html: string }
+  | {
+      readonly label: string;
+      readonly value: string;
+      readonly edit?: FieldEdit;
+      readonly isPrivate?: true;
+    }
+  | { readonly label: string; readonly edit: FieldEdit; readonly isPrivate?: true }
+  | { readonly label: string; readonly html: string; readonly isPrivate?: true }
   | {
       readonly label: string;
       readonly file: SubjectRef;
@@ -66,7 +71,9 @@ export type DescriptionField =
       // The file's name and type, which the kernel reads in when it lists the question; an
       // operation's own value is never kept.
       readonly facts?: FileFacts;
-    };
+      readonly isPrivate?: true;
+    }
+  | { readonly label: string; readonly isPrivate: true };
 
 export interface Description {
   readonly sentence: string;
@@ -74,6 +81,9 @@ export interface Description {
 
   // The words on the approve choice, such as 'Post'; 'Approve' when left out.
   readonly approveLabel?: string;
+
+  // The action can no longer act, such as a forget of a note that moved on, so a client turns approve
+  // off. A read leaves this out: an approval runs it, and whoever asked gets the answer.
   readonly approvingChangesNothing?: true;
 
   // A value that changes when what the description was drawn from changes, such as a note's
@@ -81,3 +91,5 @@ export interface Description {
   // and nobody is shown it.
   readonly basis?: string;
 }
+
+export type SchemaNode = Readonly<Record<string, unknown>>;

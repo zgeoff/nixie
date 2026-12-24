@@ -1,9 +1,10 @@
-import type { JsonObject, SubjectRef, WiredTx, WorkerContext } from '@heynixie/kernel';
+import type { Clock, JsonObject, SubjectRef, WiredTx, WorkerContext } from '@heynixie/kernel';
 import type {
   ContextBlock,
   ContextQuery,
   ContextSource,
   IdleWake,
+  ModelChoice,
   RequestEnded,
   RequestVerdict,
   ThreadMessage,
@@ -25,11 +26,6 @@ export type Opened =
 
 export type OpenedPayloads = ReadonlyMap<string, Opened>;
 
-// Stands in for a model that can't be reached yet.
-export interface WaitingModel {
-  readonly waitsFor: ModelWait;
-}
-
 // What every request of a transcript sends ahead of its messages.
 export interface Definitions {
   readonly system: string;
@@ -37,9 +33,9 @@ export interface Definitions {
 }
 
 export interface LoopRuntime {
-  // Read before each step of an open turn, outside any transaction. null leaves the turn waiting too,
-  // such as until the user sets up a model for the thread.
-  readonly readModel: () => Promise<LoopModel | WaitingModel | null>;
+  // Read before each step of an open turn, outside any transaction, with the choice that the turn's
+  // newest request went out on, or null before the first. A wait leaves the turn waiting.
+  readonly readModel: (inTurn: ModelChoice | null) => Promise<LoopModel | ModelWait>;
 
   // The sandbox that the step's requests run in.
   readonly guests: Pick<GuestHolder, 'giveUp' | 'close'>;
@@ -51,6 +47,11 @@ export interface LoopRuntime {
   // How a context source acts for the thread, through a capability of its own.
   readonly actForContext: ContextQuery['act'];
   readonly onUpdate: WriteUpdate;
+
+  // Hears each request's end in the transaction that records it, whatever the thread itself does.
+  // It never throws.
+  readonly hearPriced: (wired: WiredTx, end: RequestEnded) => Promise<void>;
+  readonly sleep: Clock['sleep'];
   readonly settings: LoopSettings;
 
   // The zone the step read as it began, in which each time reaches the model.
@@ -101,6 +102,9 @@ export interface ThreadStep {
   // The user ended the turn that this step ran. The step hears one interrupt, so it opens no other
   // turn: the next step does, and can be interrupted afresh.
   readonly isInterrupted: () => boolean;
+
+  // Aborts at the first forget of anything after this place in the log.
+  readonly forgotten: (sinceSeq: number) => AbortSignal;
   readonly readUnread: () => Promise<readonly UnreadMessage[]>;
   readonly readPast: (
     afterMessageID: string | null,
@@ -227,8 +231,12 @@ export interface StepRun {
 
   // Every record of the thread.
   readonly allRecords: readonly LoopRecord[];
+
+  // The log's last forget as the step read the records.
+  readonly forgetSeq: number;
 }
 
 // continue: run the next step now. wait: end the work until a commit or the thread's next due time.
-// recheck: end the work and look again after the back-off, since neither may come.
-export type Moved = 'continue' | 'wait' | 'recheck';
+// recheck: end the work and look again after the back-off, since neither may come. blockedBy: the rules
+// refuse the place of the step's model, so nothing was sent.
+export type Moved = 'continue' | 'wait' | 'recheck' | { readonly blockedBy: ModelWait };

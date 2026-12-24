@@ -1,8 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { P, isMatching, match } from 'ts-pattern';
+import { P, isMatching } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { NoAnswerError } from '../act/no-answer-error.ts';
@@ -14,17 +13,19 @@ import { describeCallError } from '../errors/describe-call-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../forget/constants.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
+import { PrivateWordsControl } from '../private-words/private-words-control.tsx';
+import { usePrivateWords } from '../private-words/use-private-words.ts';
 import { formatSentenceStart } from '../utils/format-sentence-start.ts';
 import type { GivenAnswer } from './build-answer-input.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
 import { canApproveQuestion } from './can-approve-question.ts';
+import { CardOutcomeText } from './card-outcome-text.tsx';
 import { collectEdits } from './collect-edits.ts';
 import { collectFailedConditions } from './collect-failed-conditions.ts';
 import type { OfferedRule } from './find-rule-offer.ts';
 import { findRuleOffer } from './find-rule-offer.ts';
 import { formatAnswer } from './format-answer.ts';
 import { formatQuestionReason } from './format-question-reason.ts';
-import { formatReleased } from './format-released.ts';
 import { pickAnsweredField } from './pick-answered-field.ts';
 import { pickFieldDraft } from './pick-field-draft.ts';
 import type { CardOutcome, PageAnswer } from './pick-question-cards.ts';
@@ -51,6 +52,13 @@ export interface QuestionCardProps {
   // change the card under a press
   readonly isRedrawDue?: boolean;
   readonly onSettled: (question: Question, answer: PageAnswer) => void;
+
+  // whether the page is answering this card itself, with others
+  readonly isBeingAnswered?: boolean;
+
+  // told as you start and stop writing on the card, and as your answer goes out, so the page leaves
+  // the card out of an answer to several
+  readonly onBusy?: (question: Question, isBusy: boolean) => void;
 }
 
 interface CardAnswer extends GivenAnswer {
@@ -106,6 +114,9 @@ const changed = css({
   borderInlineStartWidth: '4px',
   fontSize: 'sm',
   paddingInlineStart: '3',
+
+  // clear of the screen's edge, where a part of a pixel would be cut off
+  scrollMargin: '2',
 });
 
 const controls = css({
@@ -176,7 +187,14 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const [isEditing, setEditing] = useState(false);
   const [note, setNote] = useState('');
   const [ruleError, setRuleError] = useState<string | null>(null);
-  const fields = question.description.kind === 'drawn' ? question.description.value.fields : [];
+  const version = question.description.kind === 'drawn' ? question.description.version : null;
+  const words = usePrivateWords(question.actionID, version);
+  const drawn = question.description.kind === 'drawn' ? question.description.value : null;
+  const hasPrivate = drawn?.fields.some((field) => field.isPrivate === true) === true;
+
+  // The version the answer names is still the one on the card, so nixie refuses the answer when the
+  // words it opened are of a later drawing.
+  const fields = (hasPrivate ? words.opened?.card?.fields : undefined) ?? drawn?.fields ?? [];
   const edits = collectEdits(fields, drafts);
   const offer = findRuleOffer(question, edits);
   const failedConditions = collectFailedConditions(question);
@@ -190,6 +208,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   );
 
   const answer = useMutation({
+    onMutate: () => {
+      props.onBusy?.(question, true);
+    },
     mutationFn: async (given: CardAnswer) => {
       const result = await runForValue(answerPress, buildAnswerInput(question, given, edits, note));
 
@@ -217,6 +238,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       props.onSettled(question, { kind: 'failed' });
     },
     onSettled: () => {
+      props.onBusy?.(question, isEditing);
       void queryClient.invalidateQueries({ queryKey: buildOperationKey('kernel.questions') });
     },
   });
@@ -242,17 +264,22 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   }, [isStale]);
 
   const areChoicesOff =
-    isCatchingUp || answer.isPending || !props.areNamesSettled || props.isRedrawDue === true;
+    isCatchingUp ||
+    answer.isPending ||
+    !props.areNamesSettled ||
+    props.isRedrawDue === true ||
+    props.isBeingAnswered === true;
 
   const isApprovable = canApproveQuestion(question);
-  const drawn = question.description.kind === 'drawn' ? question.description.value : null;
   const isApproved = isApproval(outcome);
 
   // The words the card drew are words the forget erased.
-  const description =
+  const erased =
     drawn !== null && isErasing && canHaveRun(outcome)
       ? { ...drawn, sentence: drawn.approveLabel ?? question.operation, fields: [] }
-      : drawn;
+      : null;
+
+  const description = erased ?? (drawn === null ? null : { ...drawn, fields });
 
   return (
     <section aria-label={`Question ${question.operation}`} className={card} ref={cardRef}>
@@ -328,6 +355,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
                   isReadOnly={props.outcome !== null || answer.isPending}
                   onDraft={(value) => {
                     setDrafts(new Map(drafts).set(field.label, value));
+                    props.onBusy?.(question, true);
                   }}
                 />
               </dd>
@@ -335,11 +363,23 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           ))}
         </dl>
       )}
+      {hasPrivate && (outcome === null || words.opened !== null) ? (
+        <PrivateWordsControl
+          areChanged={
+            outcome === null &&
+            collectEdits(
+              fields.filter((field) => field.isPrivate === true),
+              drafts,
+            ).length > 0
+          }
+          words={words}
+        />
+      ) : null}
       {isProgram ? <ProgramPart actionID={question.actionID} /> : null}
       {outcome === null && isErasing && isApprovable ? (
         <p className={meta}>{BACKUPS_KEEP_FORGOTTEN_TEXT}</p>
       ) : null}
-      {outcome === null ? null : renderOutcome(outcome)}
+      {outcome === null ? null : <CardOutcomeText outcome={outcome} questionID={question.id} />}
       {ruleError === null ? null : <p role="alert">{ruleError}</p>}
       {outcome === null &&
       (answer.data?.kind === 'not-run' || answer.data?.kind === 'invalid-edit') ? (
@@ -377,6 +417,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
               name="edit"
               onClick={() => {
                 setEditing(!isEditing);
+                props.onBusy?.(question, !isEditing);
 
                 setDrafts(
                   new Map(
@@ -495,39 +536,4 @@ function ProgramPart(props: ProgramPartProps): ReactNode {
       {isOpen ? <ActionContents actionID={props.actionID} shows="input" /> : null}
     </details>
   );
-}
-
-const link = css({ color: 'link', textDecoration: 'underline' });
-
-function renderOutcome(outcome: CardOutcome): ReactNode {
-  return match(outcome)
-    .with({ kind: 'answered' }, (answered) => (
-      <p role="status">{formatAnswer(answered.answer, answered.choice)}</p>
-    ))
-    .with({ kind: 'unknown' }, () => (
-      <p role="status">
-        nixie did not confirm your answer, and this no longer waits.{' '}
-        <Link className={link} to="/activity">
-          See Activity for how it ended.
-        </Link>
-      </p>
-    ))
-    .with({ kind: 'released' }, (released) => (
-      <p role="status">
-        {formatReleased(released.choice)}{' '}
-        <Link className={link} to="/activity">
-          See Activity for how it ended.
-        </Link>
-      </p>
-    ))
-    .with({ kind: 'gone' }, () => (
-      <p role="status">
-        This no longer waits: it was answered elsewhere, withdrawn, or it expired.{' '}
-        <Link className={link} to="/activity">
-          Activity
-        </Link>{' '}
-        shows which.
-      </p>
-    ))
-    .exhaustive();
 }

@@ -414,15 +414,6 @@ test.each<{
     },
   },
   {
-    title: 'the refused key and how to get past it',
-    threadID: 'bed',
-    replies: [{ fail: { error: 'auth', detail: 'the key is unknown' } }],
-    failure: {
-      text: 'nixie could not answer: the model provider refused the credential. Check the model key, then write again.',
-      lastError: 'the key is unknown',
-    },
-  },
-  {
     title: 'the refused account and how to get past it',
     threadID: 'bed',
     replies: [{ fail: { error: 'billing', detail: 'the card is out of credit' } }],
@@ -444,7 +435,7 @@ test.each<{
     title: 'the newest of several errors, on a thread with a run',
     threadID: 'prices',
     replies: [
-      { fail: { error: 'auth', detail: 'the key is unknown' } },
+      { fail: { error: 'rate_limit', detail: 'the stall is full' } },
       { fail: { error: 'overloaded', detail: 'the queue is long' } },
       { fail: { error: 'server_error', detail: 'the oven is cold' } },
     ],
@@ -548,10 +539,9 @@ test('it hands the feature what a failed request used and which model it went to
   const ctx = await setupTest();
 
   const usage = { inputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 7 };
-  const source = { provider: 'orchard', api: 'orchard-api', model: 'orchard-large' };
 
   ctx.script(
-    { usage, fail: { error: 'server_error', detail: 'down', source } },
+    { usage, fail: { error: 'server_error', detail: 'down' } },
     { fail: { error: 'invalid_request', detail: 'bad' } },
   );
 
@@ -562,16 +552,15 @@ test('it hands the feature what a failed request used and which model it went to
 
   await ctx.settle();
 
-  expect(ctx.requestEnds.map((end) => [end.isAnswered, end.usage, end.source])).toStrictEqual([
-    [false, usage, source],
-    [false, null, null],
+  expect(ctx.requestEnds.map((end) => [end.error, end.usage, end.sentTo])).toStrictEqual([
+    ['server_error', usage, { provider: 'greenhouse', model: 'greenhouse-1' }],
+    ['invalid_request', null, { provider: 'greenhouse', model: 'greenhouse-1' }],
   ]);
 });
 
 test('it hands the feature what an interrupted request used, which model it went to and when it began', async () => {
   const entered = Promise.withResolvers<void>();
   const usage = { inputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 7 };
-  const source = { provider: 'orchard', api: 'orchard-api', model: 'orchard-large' };
 
   const provider: ModelProvider = {
     stream: (_request, signal) =>
@@ -583,7 +572,6 @@ test('it hands the feature what an interrupted request used, which model it went
               error: 'unknown',
               detail: 'the request was stopped',
               usage,
-              source,
             });
 
             controller.close();
@@ -618,9 +606,12 @@ test('it hands the feature what an interrupted request used, which model it went
         requestID: expect.any(String),
         startedAtMs,
         purpose: 'turn',
-        isAnswered: false,
+        sentTo: { provider: 'greenhouse', model: 'greenhouse-1' },
+        startedSeq: expect.any(Number),
+        error: null,
+        cutBy: 'user',
         usage,
-        source,
+        isFree: false,
       },
     ],
     outcomes: ['interrupted'],
@@ -657,14 +648,14 @@ test('it ends a request that a restart cut, tells the feature when it began, and
   ];
 
   expect({
-    ends: ctx.requestEnds.map((end) => [end.isAnswered, end.startedAtMs]),
+    ends: ctx.requestEnds.map((end) => [end.cutBy, end.startedAtMs]),
     outcomes,
     sent: ctx.requests.map((request) => request.messages),
     log,
   }).toStrictEqual({
     ends: [
-      [false, startedAtMs],
-      [true, startedAtMs + 60_000],
+      ['restart', startedAtMs],
+      [undefined, startedAtMs + 60_000],
     ],
     outcomes: ['interrupted'],
     sent: [words, words],
@@ -1420,39 +1411,423 @@ test('it renews after a forget that follows a silent woken turn, with no wake in
   ]);
 });
 
-test('it renews the turn after a forget that lands while a request streams, and keeps the delivered answer', async () => {
+test('it keeps no answer of a request that holds a message forgotten while it streams, and counts no try', async () => {
   const ctx = await setupTest();
 
   const slow = ctx.scriptHeld({ text: 'A slow answer about oats.' });
 
   ctx.script({ text: 'Next.' });
 
+  await ctx.say('Hi.', false);
+
   const oats = await ctx.say('Tell me about oats.');
 
   await slow.entered;
 
   await ctx.forget(oats);
+  await ctx.settle();
+
+  const log = await ctx.readLog();
+  const records = await ctx.readRecords();
+
+  expect({
+    log,
+    cuts: records.flatMap((record) => (record.kind === 'request-ended' ? [record.cutBy] : [])),
+    isSentAgain: JSON.stringify(ctx.requests[1]?.messages).includes('oats'),
+    priced: ctx.priced.map((end) => end.cutBy),
+    starts: ctx.updates.filter((update) => update.kind === 'turn-started').length,
+  }).toStrictEqual({
+    log: ['said: Next.', 'turn finished'],
+    cuts: ['forget'],
+    isSentAgain: false,
+    priced: ['forget', undefined],
+
+    // The second start clears what the first request streamed from a page.
+    starts: 2,
+  });
+});
+
+test('it lets a request go on when something that it does not hold is forgotten', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Noted.' });
+
+  const plums = await ctx.say('Plums are ripe.');
+
+  await ctx.settle();
+  await ctx.startFresh();
+
+  const slow = ctx.scriptHeld({ text: 'Oats need rain.' });
+
+  await ctx.say('Tell me about oats.');
+
+  await slow.entered;
+
+  await ctx.forget(plums);
+  await ctx.settle();
 
   slow.release();
 
   await ctx.settle();
+
+  const log = await ctx.readLog();
+
+  expect({ log, requests: ctx.requests.length }).toStrictEqual({
+    log: ['said: Noted.', 'turn finished', 'said: Oats need rain.', 'turn finished'],
+    requests: 2,
+  });
+});
+
+test('it keeps no answer of a request that holds a message from before the summary, once that message is forgotten', async () => {
+  const ctx = await setupTest({ contextWindow: 1000 });
+
+  ctx.script(
+    {
+      text: 'Noted.',
+      usage: { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+    },
+    { text: 'We talked about the shed.' },
+  );
+
+  const oats = await ctx.say('The oats are in the shed.');
+
+  await ctx.settle();
+
+  const slow = ctx.scriptHeld({ text: 'The oats are in the shed.' });
+
+  ctx.script({ text: 'Hello again.' });
+
+  await ctx.say('Hi.');
+
+  await slow.entered;
+
+  await ctx.forget(oats);
+  await ctx.settle();
+
+  const holdsOats = ctx.requests.map((request) =>
+    JSON.stringify(request.messages).includes('oats'),
+  );
+
+  expect({ log: await ctx.readLog(), holdsOats }).toStrictEqual({
+    log: ['said: Noted.', 'turn finished', 'said: Hello again.', 'turn finished'],
+    holdsOats: [true, true, true, false],
+  });
+});
+
+test('it stores none of the compaction records and ends the step held when a forget finishes while the compaction request is in flight', async () => {
+  const ctx = await setupTest({ contextWindow: 1000 });
+
+  ctx.script({
+    text: 'Noted.',
+    usage: { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+  });
+
+  const oats = await ctx.say('The oats are in the shed.');
+
+  await ctx.settle();
+
+  const summary = ctx.scriptHeld({ text: 'The oats are in the shed.' });
+
+  ctx.script({ text: 'Hello again.' });
+
+  await ctx.say('Hi.');
+
+  await summary.entered;
+
+  await ctx.forget(oats);
+  await ctx.settle();
+
+  const records = await ctx.readRecords();
+  const texts = await ctx.readRecordTexts();
+
+  expect({
+    summaries: records.filter((record) => record.kind === 'compacted').length,
+    cuts: records.flatMap((record) =>
+      record.kind === 'request-ended' ? [[record.purpose, record.cutBy]] : [],
+    ),
+    copies: texts.filter((text) => text.includes('oats')),
+    ends: ctx.turnEnds.map((end) => end.outcome),
+  }).toStrictEqual({
+    summaries: 0,
+    cuts: [['compaction', 'forget']],
+    copies: [],
+    ends: ['finished', 'finished'],
+  });
+});
+
+test.each([
+  { title: 'a thread that is there for good', threadID: 'bed' },
+  { title: 'a thread with a run', threadID: 'tide' },
+])(
+  'it makes the turn of $title wait once on a refused key, counts no try, and goes on when the key is replaced',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.plant('tide');
+
+    ctx.script(
+      { fail: { error: 'auth', detail: 'the reply was a 401' } },
+      { text: 'High tide is at noon.' },
+    );
+
+    await ctx.sayTo(row.threadID, 'When is high tide?');
+    await ctx.settle();
+
+    for (const waitMs of [500, 60_000, 60_000]) {
+      ctx.clock.advance(waitMs);
+
+      await ctx.settle();
+    }
+
+    const whileRefused = ctx.requests.length;
+
+    await ctx.connect('greenhouse');
+    await ctx.settle();
+
+    const wait = {
+      kind: 'model',
+      provider: 'greenhouse',
+      text: 'The greenhouse refused its key.',
+    } as const;
+
+    expect({
+      whileRefused,
+      requests: ctx.requests.length,
+      ends: ctx.turnEnds.map((end) => end.outcome),
+      waits: ctx.updates.flatMap((update) =>
+        update.kind === 'model-wait' ? [update.waitsFor] : [],
+      ),
+      isOver: ctx.updates.some((update) => update.kind === 'retry-wait-ended'),
+    }).toStrictEqual({
+      whileRefused: 1,
+      requests: 2,
+      ends: ['finished'],
+      waits: [wait],
+      isOver: true,
+    });
+  },
+);
+
+test('it keeps a turn on the model it began with, and opens the next one on the new choice', async () => {
+  const ctx = await setupTest({ tools: [buildNoteTool()] });
+
+  const first = ctx.scriptHeld({ toolUses: [{ name: 'notes_write', input: { text: 'Water.' } }] });
+
+  ctx.script({ text: 'Read.' }, { text: 'Hello.' });
+
+  await ctx.say('Read the note.');
+
+  await first.entered;
+
+  ctx.model.provider = 'orchard';
+
+  first.release();
+
+  await ctx.settle();
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  const records = await ctx.readRecords();
+
+  expect({
+    sentTo: records.flatMap((record) =>
+      record.kind === 'request-started' ? [record.choice?.provider] : [],
+    ),
+    openedAt: records.flatMap((record) =>
+      record.kind === 'opened' ? [[record.reason, record.provider]] : [],
+    ),
+  }).toStrictEqual({
+    sentTo: ['greenhouse', 'greenhouse', 'orchard'],
+    openedAt: [
+      ['first', 'greenhouse'],
+      ['model', 'orchard'],
+    ],
+  });
+});
+
+test('it lets a waiting turn go on with another provider that the user chooses, on a new transcript', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } }, { text: 'Hello.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  ctx.model.provider = 'orchard';
+
+  await ctx.connect('orchard');
+  await ctx.settle();
+
+  const records = await ctx.readRecords();
+
+  expect({
+    log: await ctx.readLog(),
+    openedAt: records.flatMap((record) => (record.kind === 'opened' ? [record.provider] : [])),
+  }).toStrictEqual({
+    log: ['said: Hello.', 'turn finished'],
+    openedAt: ['greenhouse', 'orchard'],
+  });
+});
+
+test('it ends a request whose model says nothing for too long, and tries again', async () => {
+  const ctx = await setupTest({ silentAfterMs: 60_000 });
+
+  const silent = ctx.scriptHeld({});
+
+  ctx.script({ text: 'Hello.' });
+
+  await ctx.say('Hi.');
+
+  await silent.entered;
+
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  const failed = ctx.priced.map((end) => end.error);
+
+  ctx.clock.advance(30_000);
+
+  await ctx.settle();
+
+  expect({ failed, log: await ctx.readLog() }).toStrictEqual({
+    failed: ['server_error'],
+    log: ['said: Hello.', 'turn finished'],
+  });
+});
+
+test('it prices a request that fell silent by what it had used', async () => {
+  const usage = { inputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 7 };
+  const entered = Promise.withResolvers<void>();
+
+  const provider: ModelProvider = {
+    stream: (_request, signal) =>
+      new ReadableStream<ModelEvent>({
+        start: (controller) => {
+          signal.addEventListener('abort', () => {
+            controller.enqueue({ kind: 'failed', error: 'unknown', detail: 'stopped', usage });
+            controller.close();
+          });
+
+          entered.resolve();
+        },
+      }),
+  };
+
+  const ctx = await setupTest({ provider, silentAfterMs: 60_000 });
+
+  await ctx.say('Hi.');
+
+  await entered.promise;
+
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  expect(ctx.priced.map((end) => [end.error, end.usage])).toStrictEqual([['server_error', usage]]);
+});
+
+test('it tells whoever prices requests where each one went and when it began, a summary and one that a restart cut too', async () => {
+  const ctx = await setupTest({ contextWindow: 1000 });
+
+  const usage = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 };
+
+  ctx.script(
+    { text: 'Hello.', usage },
+    { text: 'We said hello.' },
+    { text: 'Cut.', gate: new Promise(() => {}) },
+  );
+
+  await ctx.say('Hi.');
+  await ctx.settle();
   await ctx.say('Again.');
+  await ctx.settle();
+
+  ctx.script({ text: 'Back.' });
+
+  await ctx.crashNow();
+
+  const records = await ctx.readRecords();
+
+  const starts = records.flatMap((record) =>
+    record.kind === 'request-started' ? [record.seq] : [],
+  );
+
+  expect({
+    ends: ctx.priced.map((end) => [
+      end.feature,
+      end.threadID,
+      end.provider,
+      end.model,
+      end.purpose,
+    ]),
+    startedSeqs: ctx.priced.map((end) => end.startedSeq),
+  }).toStrictEqual({
+    ends: [
+      ['garden', 'bed', 'greenhouse', 'greenhouse-1', 'turn'],
+      ['garden', 'bed', 'greenhouse', 'greenhouse-1', 'compaction'],
+      ['garden', 'bed', 'greenhouse', 'greenhouse-1', 'turn'],
+      ['garden', 'bed', 'greenhouse', 'greenhouse-1', 'turn'],
+    ],
+    startedSeqs: starts,
+  });
+});
+
+test('it waits when the provider refuses the key of a summary request, and asks for the summary again once it is connected', async () => {
+  const ctx = await setupTest({ contextWindow: 1000 });
+
+  const usage = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 };
+
+  ctx.script(
+    { text: 'Hello.', usage },
+    { fail: { error: 'auth', detail: 'the reply was a 401' } },
+    { text: 'We said hello.' },
+    { text: 'Again to you.' },
+  );
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.say('Again.');
+  await ctx.settle();
+
+  const waits = ctx.updates.flatMap((update) =>
+    update.kind === 'model-wait' ? [update.waitsFor.kind] : [],
+  );
+
+  await ctx.connect('greenhouse');
+  await ctx.settle();
+
+  expect({
+    waits,
+    ends: ctx.priced.map((end) => [end.purpose, end.error]),
+    log: await ctx.readLog(),
+  }).toStrictEqual({
+    waits: ['model'],
+    ends: [
+      ['turn', null],
+      ['compaction', 'auth'],
+      ['compaction', null],
+      ['turn', null],
+    ],
+    log: ['said: Hello.', 'turn finished', 'said: Again to you.', 'turn finished'],
+  });
+});
+
+test('it keeps the end of a request when the hook that prices it throws', async () => {
+  const ctx = await setupTest({
+    onRequestPriced: () => {
+      throw new Error('the till is shut');
+    },
+  });
+
+  ctx.script({ text: 'Hello.' });
+
+  await ctx.say('Hi.');
   await ctx.settle();
 
   const log = await ctx.readLog();
 
-  expect({ log, sent: ctx.requests[1]?.messages }).toStrictEqual({
-    log: ['said: A slow answer about oats.', 'turn finished', 'said: Next.', 'turn finished'],
-    sent: [
-      {
-        role: 'user',
-        text: expect.stringMatching(
-          /^<system-message type="recent-turns" [^>]+>\nThese are the recent messages of this thread, oldest first:\n\n\[You, Thu 1 Jan, 00:00, UTC\]\nA slow answer about oats\.\n<\/system-message [^>]+>$/u,
-        ),
-      },
-      { role: 'user', text: expect.stringContaining('Again.') },
-    ],
-  });
+  expect(log).toStrictEqual(['said: Hello.', 'turn finished']);
 });
 
 test('it renews before it sends a request whose words a forget erased as nixie prepared it', async () => {
@@ -1603,33 +1978,6 @@ test("it ends a run's open turn once the thread works for its next run, and tell
   });
 });
 
-test("it sends nothing while the thread's model is no longer current, and sends to the new one once it looks again", async () => {
-  const ctx = await setupTest();
-
-  ctx.model.isCurrent = () => false;
-
-  ctx.script({ text: 'Pancakes it is.' });
-
-  await ctx.say('Pancakes for Sunday?');
-  await ctx.settle();
-
-  const before = ctx.requests.length;
-
-  ctx.model.isCurrent = () => true;
-
-  ctx.clock.advance(500);
-
-  await ctx.settle();
-
-  const records = await ctx.readRecords();
-
-  expect({
-    before,
-    requests: ctx.requests.length,
-    started: records.filter((record) => record.kind === 'request-started').length,
-  }).toStrictEqual({ before: 0, requests: 1, started: 1 });
-});
-
 test('it sends nothing when the send check refuses the place the model is at, and sends once your rules allow it', async () => {
   const ctx = await setupTest();
 
@@ -1661,6 +2009,54 @@ test('it sends nothing when the send check refuses the place the model is at, an
   }).toStrictEqual({ whileRefused: 0, onceAllowed: 1, requests: 1, ends: ['finished'] });
 });
 
+test('it lets a turn whose place your rules refuse go on with a model that you choose elsewhere', async () => {
+  const ctx = await setupTest({ tools: [buildNoteTool()] });
+
+  const first = ctx.scriptHeld({ toolUses: [{ name: 'notes_write', input: { text: 'Water.' } }] });
+  const second = ctx.scriptHeld({ toolUses: [{ name: 'notes_write', input: { text: 'Feed.' } }] });
+
+  ctx.script({ text: 'Written.' });
+
+  await ctx.say('Write the note.');
+
+  await first.entered;
+
+  ctx.model.isAllowed = false;
+
+  first.release();
+
+  await ctx.settle();
+
+  const whileRefused = ctx.requests.length;
+
+  ctx.model.provider = 'orchard';
+
+  ctx.clock.advance(60_000);
+
+  await second.entered;
+
+  // The turn keeps the model it went on with, whatever is chosen next.
+  ctx.model.provider = 'meadow';
+
+  second.release();
+
+  await ctx.settle();
+
+  const records = await ctx.readRecords();
+
+  expect({
+    whileRefused,
+    sentTo: records.flatMap((record) =>
+      record.kind === 'request-started' ? [record.choice?.provider] : [],
+    ),
+    log: await ctx.readLog(),
+  }).toStrictEqual({
+    whileRefused: 1,
+    sentTo: ['greenhouse', 'orchard', 'orchard'],
+    log: ['said: Written.', 'turn finished'],
+  });
+});
+
 test('it keeps a task waiting, and fails no turn of it, while your rules refuse the place the model is at', async () => {
   const ctx = await setupTest();
 
@@ -1682,7 +2078,24 @@ test('it keeps a task waiting, and fails no turn of it, while your rules refuse 
     requests: ctx.requests.length,
     ends: ctx.turnEnds,
     ended: records.filter((record) => record.kind === 'turn-ended'),
-  }).toStrictEqual({ requests: 0, ends: [], ended: [] });
+    waits: ctx.updates.filter((update) => update.kind.includes('wait')),
+  }).toStrictEqual({
+    requests: 0,
+    ends: [],
+    ended: [],
+    waits: [
+      {
+        kind: 'model-wait',
+        threadID: 'tide',
+        turnID: expect.any(String),
+        waitsFor: {
+          kind: 'place',
+          origin: 'https://models.garden.test',
+          text: 'nixie may not send to https://models.garden.test: The gate is shut.',
+        },
+      },
+    ],
+  });
 });
 
 test('it shows the owner why each request of a failed turn ended, in the transcript', async () => {

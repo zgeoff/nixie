@@ -9,6 +9,12 @@ test.each([
     { type: 'array', prefixItems: [{ type: 'string' }, { type: 'string', field: 'file' }] },
     true,
   ],
+  [
+    'an item that a list must hold',
+    { type: 'array', contains: { type: 'string', field: 'file' } },
+    true,
+  ],
+  ['a part that another refuses', { type: 'array', not: { type: 'string', field: 'file' } }, true],
   ['a record', { type: 'object', additionalProperties: { type: 'string', field: 'file' } }, true],
   [
     'one branch of a choice',

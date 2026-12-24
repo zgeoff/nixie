@@ -1,10 +1,9 @@
-import type { EventEnvelope, ScrubPayload, SealedSecret, Service } from '@heynixie/kernel';
+import type { EventEnvelope, ScrubPayload, Service } from '@heynixie/kernel';
 import type { ScanOptions, SecretMatch } from '../scan/types.ts';
 import type { Unsealing } from '../sealed/types.ts';
 import type { FinishSignIn, SignInBrowsers } from '../sign-in/types.ts';
 import type { SecretScrub } from '../types.ts';
 import type { SECRETS_SERVICE } from './attach-use.ts';
-import type { MountedSecret } from './build-mounted-use.ts';
 
 export interface SecretsOptions {
   // Each secret that the distribution read from a mounted file, such as its root key as text. It may
@@ -21,10 +20,6 @@ export interface SecretsService
   extends Service<typeof SECRETS_SERVICE>, Pick<SecretScrub, 'scrubText' | 'scrubBytes'> {
   // For the network and the browser, which take a sealed secret. No feature gets it.
   readonly unsealing: Unsealing;
-
-  // Seals a secret that the distribution reads from a mounted file. It goes to its sites alone, and
-  // nothing stores it.
-  readonly sealMounted: (mounted: MountedSecret) => SealedSecret;
 
   // For the plan's scrubPayload: cuts each secret in alsoKnown out of an event.
   readonly scrubPayload: ScrubPayload;

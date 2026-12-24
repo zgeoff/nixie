@@ -87,18 +87,35 @@ export interface RequestEnded {
   // turn for a request that answers the thread, compaction for one that writes its summary.
   readonly purpose: 'turn' | 'compaction';
 
-  // true when the request ended with an answer, which counts as one model turn.
-  readonly isAnswered: boolean;
-
   // null when the provider reported none.
   readonly usage: ModelUsage | null;
 
-  // The model that answered, or that a failed request went to, so the thread can price the usage; null
-  // when the provider named none.
-  readonly source: AnswerMessage['source'] | null;
+  // true when the provider refused it before it began to answer, or never got it, so it cost nothing.
+  readonly isFree: boolean;
 
   // The scope the request's turn opened under, as on its turn end.
   readonly scopeID?: string;
+
+  // The provider and the model that the user's choice named.
+  readonly sentTo: SentTo;
+
+  // The place in the log of the request's start.
+  readonly startedSeq: number;
+
+  // Why it failed, or null when it answered or was cut off.
+  readonly error: FailureKind | null;
+
+  // What cut it off, when something did. One that a forget cut counts as no try.
+  readonly cutBy?: 'restart' | 'forget' | 'user';
+}
+
+export type SentTo = Pick<ModelChoice, 'provider' | 'model'>;
+
+// One request's end for whoever prices it or hears that a key was refused, whatever thread it was on.
+export interface PricedRequest extends Omit<RequestEnded, 'scopeID' | 'sentTo'>, SentTo {
+  readonly feature: string;
+  readonly threadID: string;
+  readonly run: SubjectRef | null;
 }
 
 // limit ends the turn with outcome limit before any further request. The answer already returned
@@ -316,12 +333,31 @@ export interface ModelRequest {
   readonly messages: readonly ModelMessage[];
 }
 
+// What the user chose for a role or a task: a model at one of the connected providers. A turn keeps
+// the choice it began with.
+export interface ModelChoice {
+  // The provider's ID.
+  readonly provider: string;
+  readonly model: string;
+  readonly effort: string;
+
+  // How long the provider keeps the prompt cache. Minutes when left out.
+  readonly cacheFor?: 'minutes' | 'hour';
+
+  // The one provider behind this one that may answer. Left out, any may.
+  readonly upstream?: string;
+}
+
 export type Stop = 'end' | 'tool_uses' | 'output_cap' | 'refusal';
 
 export interface ModelUsage {
   readonly inputTokens: number;
   readonly cacheReadTokens: number;
   readonly cacheWriteTokens: number;
+
+  // The part of cacheWriteTokens that the provider keeps for an hour, which costs more. Left out,
+  // none is.
+  readonly cacheWriteHourTokens?: number;
   readonly outputTokens: number;
 }
 
@@ -362,8 +398,12 @@ export type ModelEvent =
       readonly detail: string;
       readonly usage?: ModelUsage;
 
-      // The model the request went to, which prices the usage of a request that never answered.
-      readonly source?: AnswerMessage['source'];
+      // The earliest time the provider takes another request, when it said one.
+      readonly retryAtMs?: number;
+
+      // The provider refused the request before it began to answer, or never got it, so it cost
+      // nothing. Left out when nixie can't tell.
+      readonly isFree?: true;
     };
 
 export interface ModelProvider {

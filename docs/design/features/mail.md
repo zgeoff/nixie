@@ -235,7 +235,8 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
   [the network of background work](../core/background-network.md): `contacts`, and the poll.
 - [Threads and triggers](../core/threads-and-triggers.md): `threads.wait`, and the wait for a reply.
 - [Kernel actions](../core/kernel-actions.md): `isOffered` and `recordsUse`.
-- [Cards and answers](../core/cards-and-answers.md): the asker reads what you changed on a card.
+- [Cards and answers](../../architecture/cards-and-answers.md): the asker reads what you changed on
+  a card.
 - [Rules](../core/rules.md): `placeLists`, which the [places feature](places.md) also fills.
 - [Secrets](../core/secrets.md): the token, bound to the host's origins and suffixes.
 - [Search](../../architecture/search.md), [sandboxes](../../architecture/sandboxes.md) and

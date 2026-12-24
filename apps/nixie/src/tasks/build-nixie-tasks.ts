@@ -1,17 +1,16 @@
-import type { WiredReadPort } from '@heynixie/kernel';
-import type { ModelRole, PricedAnswer } from '@heynixie/models';
+import type { createModels } from '@heynixie/models';
 import { createTasks } from '@heynixie/tasks';
 import type { CreateTasksOptions, QuestionFamily } from '@heynixie/tasks';
 
-// The models feature's prices, read for a role inside the caller's transaction.
-export interface NixieTaskPrices {
-  readonly priceAnswer: WiredReadPort<[role: ModelRole, answer: PricedAnswer], number | null>;
-  readonly hasPrices: WiredReadPort<[role: ModelRole], boolean>;
-}
+// The models feature's prices, read inside the caller's transaction.
+export type NixieTaskPrices = Pick<
+  ReturnType<typeof createModels<never>>,
+  'findPrice' | 'hasPrices'
+>;
 
 export interface NixieTasksOptions extends Omit<
   CreateTasksOptions,
-  'family' | 'priceAnswer' | 'hasPrices'
+  'family' | 'findPrice' | 'hasPrices'
 > {
   readonly prices: NixieTaskPrices;
 }
@@ -26,15 +25,14 @@ const QUESTION_FAMILY: Readonly<Record<string, QuestionFamily>> = {
   'rules.grant-task': 'rule_change',
 };
 
-// The tasks feature as the standard distribution wires it, priced by the task role's profile.
+// The tasks feature as the standard distribution wires it, on the model chosen for tasks.
 export function buildNixieTasks(options: NixieTasksOptions) {
   const { prices, ...wiring } = options;
 
   return createTasks({
     ...wiring,
     family: QUESTION_FAMILY,
-    priceAnswer: (wired, usage, source, startedAtMs) =>
-      prices.priceAnswer(wired, 'task', { usage, source, startedAtMs }),
-    hasPrices: (wired) => prices.hasPrices(wired, 'task'),
+    findPrice: prices.findPrice,
+    hasPrices: (wired) => prices.hasPrices(wired, { role: 'task' }),
   });
 }

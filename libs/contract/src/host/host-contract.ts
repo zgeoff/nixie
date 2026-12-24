@@ -11,6 +11,8 @@ const backupAnswer = z.discriminatedUnion('kind', [
       'no-parent',
       'folder-reserved',
       'no-files-folder',
+      'no-root-key-path',
+      'no-root-key',
     ]),
     detail: z.string(),
   }),

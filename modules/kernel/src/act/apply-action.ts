@@ -3,7 +3,15 @@ import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
 import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
-import type { ActionID, AnyScope, Applied, ApplyTx, JudgedImpact, SendID } from '../types.ts';
+import type {
+  ActionID,
+  AnyScope,
+  Applied,
+  ApplyTx,
+  JudgedImpact,
+  SendID,
+  UserEdit,
+} from '../types.ts';
 import { buildActionOrigin } from './build-action-origin.ts';
 import { buildTextDigest } from './build-text-digest.ts';
 import { collectSources, collectTouched } from './collect-sources.ts';
@@ -31,6 +39,9 @@ export interface ApplyRequest {
 
   // the cause of the answer that approved it, or null when nobody was asked
   readonly approvedBy: readonly SubjectRef[] | null;
+
+  // What the user changed as they approved the action, words and all, or none.
+  readonly edits: readonly UserEdit[];
   readonly value: unknown;
   readonly impact: JudgedImpact;
 
@@ -105,7 +116,7 @@ export async function applyAction(
 
   const sends = deps.parts().sends;
 
-  if (request.marks.waited === 'apply') {
+  if (request.marks.waited.has('apply')) {
     return writeSettled(
       ktx,
       request.actionID,
@@ -125,7 +136,9 @@ export async function applyAction(
       ? await drawDescription(deps, ktx.tx, request)
       : null;
 
-  const keepWords = (isPrivate: boolean): Promise<void> =>
+  const uses = request.impact.uses ?? [];
+
+  const keepWords = (isPrivate: boolean, wrote: readonly SubjectRef[]): Promise<void> =>
     drawn === null
       ? Promise.resolve()
       : writeDescribed(ktx, {
@@ -134,6 +147,7 @@ export async function applyAction(
           description: drawn.description,
           reads: drawn.reads,
           isPrivate,
+          touched: collectTouched({ reads: uses, writes: wrote }),
         });
 
   // An action that returned no output can't say its result is private, so an operation that may
@@ -207,7 +221,7 @@ export async function applyAction(
   } catch (error) {
     sends.discard(ktx, request.actionID);
 
-    await keepWords(mayBePrivate);
+    await keepWords(mayBePrivate, []);
 
     const unkept = error instanceof UnkeptApplyError ? error.unkept : null;
 
@@ -243,7 +257,7 @@ export async function applyAction(
     drawn = await drawDescription(deps, ktx.tx, request);
   }
 
-  await keepWords(applied.privacy.isPrivate === true);
+  await keepWords(applied.privacy.isPrivate === true, writes);
 
   const [sendID] = await sends.flush(ktx, request.actionID, request.impact);
 
@@ -381,6 +395,7 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
       appliedAtMs: ktx.nowMs,
       startedSeq: request.startedSeq,
       approvedBy: request.approvedBy,
+      edits: request.edits,
     },
     send: (intent) => {
       // Abandoned work can still run; a send it collected would wait in memory for no commit.

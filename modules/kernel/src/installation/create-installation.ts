@@ -35,16 +35,27 @@ export interface ImportInto<Role extends string = string> {
 // One import of a new installation, such as its starter rules. It knows no store.
 export type Import<Role extends string = string> = (into: ImportInto<Role>) => Promise<void>;
 
+interface BuiltInstallation<
+  Role extends string,
+  Features extends readonly Feature[],
+  Services extends readonly Service[],
+> {
+  readonly plan: HostPlan<Features, Services>;
+
+  // Runs in order, each after the last ends.
+  readonly imports: readonly Import<Role>[];
+}
+
 export interface Creation<
   Role extends string,
   Features extends readonly Feature[],
   Services extends readonly Service[],
 > extends Opening<Role> {
-  // The distribution's plan for the installation's actors, built before any import runs.
-  readonly build: (actors: Readonly<Record<Role, Actor>>) => HostPlan<Features, Services>;
-
-  // Runs in order, each after the last ends.
-  readonly imports: readonly Import<Role>[];
+  // The distribution for the installation's actors, built before any import runs. The imports take the
+  // actors as values from it.
+  readonly build: (
+    actors: Readonly<Record<Role, Actor>>,
+  ) => BuiltInstallation<Role, Features, Services>;
 
   // Actors to keep with these IDs, such as v1's. Every other role gets a new ID.
   readonly importedActors?: readonly ImportedActor[];
@@ -118,9 +129,11 @@ async function runCreation<
 
   invariant(hasEveryRole(actors, creation.roles), 'every declared role keeps an actor');
 
+  const built = creation.build(actors);
+
   // The host this makes for the imports stops before activation, which still needs the store.
   const plan: KernelPlan<Features, Services> = {
-    ...creation.build(actors),
+    ...built.plan,
     store: { ...held.store, close: () => Promise.resolve() },
     keyRing: held.keyRing,
     clock: held.clock,
@@ -134,7 +147,7 @@ async function runCreation<
     return staged;
   }
 
-  const imported = await runImports(plan, creation.imports, actors);
+  const imported = await runImports(plan, built.imports, actors);
 
   if (imported !== null) {
     return imported;

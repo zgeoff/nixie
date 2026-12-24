@@ -1,4 +1,5 @@
 import { zstdDecompressSync } from 'node:zlib';
+import invariant from 'tiny-invariant';
 
 export interface PlanRequest {
   readonly url: string;
@@ -27,9 +28,10 @@ export function buildPlanRequest(baseURL: string, init: RequestInit = {}): PlanR
 }
 
 function decompressBody(body: RequestInit['body']): string {
-  if (!(body instanceof Uint8Array)) {
-    throw new TypeError('the provider package sent a compressed body that is not bytes');
-  }
+  invariant(
+    body instanceof Uint8Array,
+    'the provider package sent a compressed body that is not bytes',
+  );
 
   return zstdDecompressSync(body).toString('utf8');
 }

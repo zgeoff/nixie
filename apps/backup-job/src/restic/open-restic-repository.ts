@@ -36,6 +36,8 @@ const listedSnapshot = z.object({
 });
 
 const snapshotsSchema = z.array(listedSnapshot);
+const indexedPack = z.object({ id: z.string() });
+const packIndexSchema = z.object({ packs: z.array(indexedPack) });
 const nodeSchema = z.object({ name: z.string(), type: z.string() });
 
 export function openResticRepository(options: ResticRepositoryOptions): Repository {
@@ -137,6 +139,28 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
     });
   };
 
+  const readIDs = async (type: 'packs' | 'index'): Promise<readonly string[]> => {
+    const ended = await start(['list', type]);
+
+    return requireDone(`list ${type}`, ended)
+      .split('\n')
+      .filter((line) => line !== '');
+  };
+
+  const readIndexedPackIDs = async (indexID: string): Promise<readonly string[]> => {
+    const ended = await start(['cat', 'index', indexID]);
+
+    const index = parseLine(requireDone('cat index', ended), packIndexSchema);
+
+    if (index === null) {
+      throw new RepositoryError(
+        `restic gave an index of the ${label} repository in an unknown shape`,
+      );
+    }
+
+    return index.packs.map((pack) => pack.id);
+  };
+
   const startList = () => start([...readFlags, 'snapshots', '--json']);
 
   return {
@@ -168,6 +192,25 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
       const ended = await start(['prune', '--max-unused', '0']);
 
       requireDone('prune', ended);
+    },
+
+    // restic takes a pack out of its index before it deletes it, and reports success when storage
+    // refuses the delete.
+    readHasLeftovers: async () => {
+      const [stored, indexIDs] = await Promise.all([readIDs('packs'), readIDs('index')]);
+
+      const unknown = new Set(stored);
+
+      // One at a time, because each takes a process, and a repository can hold many.
+      for (const indexID of indexIDs) {
+        const indexed = await readIndexedPackIDs(indexID);
+
+        for (const packID of indexed) {
+          unknown.delete(packID);
+        }
+      }
+
+      return unknown.size > 0;
     },
     removeOldSnapshots: async (retention, newest) => {
       const ended = await start([

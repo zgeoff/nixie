@@ -51,11 +51,15 @@ export interface Repository {
   // Gives the snapshot another ID. Storage can refuse it with no error, so list the snapshots after it.
   readonly finishSnapshot: (snapshotID: string) => Promise<void>;
 
-  // Leaves none of their bytes behind. One cut short can leave them with no snapshot.
+  // Removes their bytes too. Storage can refuse either with no error, so look at what is left after it.
+  // One cut short can leave the bytes with no snapshot.
   readonly removeSnapshots: (snapshotIDs: readonly string[]) => Promise<void>;
 
-  // Removes every byte that no snapshot holds.
+  // Removes every byte that no snapshot holds, and can be refused in the same way.
   readonly prune: () => Promise<void>;
+
+  // Whether storage still holds bytes that a removal gave up.
+  readonly readHasLeftovers: () => Promise<boolean>;
 
   // Never removes the newest, whatever the clock says of its age.
   readonly removeOldSnapshots: (retention: Retention, newest: SnapshotMark) => Promise<void>;

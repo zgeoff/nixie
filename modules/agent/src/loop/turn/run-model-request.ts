@@ -1,38 +1,49 @@
-import type { ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import type {
-  AnswerMessage,
   FailureKind,
   ModelEvent,
   ModelProvider,
   ModelRequest,
   ModelUsage,
+  RequestEnded,
+  SentTo,
 } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
-import type { RequestPurpose } from '../state/types.ts';
-import type { LoopModel, LoopScope } from '../types.ts';
+import type { RequestCut, RequestPurpose } from '../state/types.ts';
+import type { LoopModel, ModelWait } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
+import { endWhenSilent } from './end-when-silent.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
+import { readHasLostWords } from './read-has-lost-words.ts';
+import type { BuiltRequest } from './read-model-request.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
+import { sendTurnRestarted } from './send-turn-restarted.ts';
 import { sendUpdate } from './send-update.ts';
+import { sendWaitEnded } from './send-wait-ended.ts';
+import { startForgetWatch } from './start-forget-watch.ts';
 import type { StepRun } from './types.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
 export type AnswerEvent = Extract<ModelEvent, { kind: 'answer' }>;
 
+// What the record of a request's start says, for whoever hears of its end.
+type StartedRequest = Pick<RequestEnded, 'requestID' | 'startedAtMs' | 'startedSeq'> & {
+  readonly sentTo: SentTo;
+};
+
 export type SentRequest =
-  | {
+  | ({
       readonly kind: 'answer';
-      readonly requestID: string;
-      readonly startedAtMs: number;
       readonly event: AnswerEvent;
-    }
+
+      // The records whose words the request held.
+      readonly sentIDs: ReadonlySet<string>;
+    } & StartedRequest)
   | { readonly kind: 'ended' }
   | { readonly kind: 'stopped' }
-  | { readonly kind: 'stale' }
 
   // The rules refuse the place the model is at, so nothing was sent and no request began.
-  | { readonly kind: 'refused' };
+  | { readonly kind: 'refused'; readonly wait: ModelWait };
 
 // What the request's start records: why it is sent, and the message that cut a wait before it.
 export interface RequestStart {
@@ -46,11 +57,11 @@ export interface RequestStart {
 export async function runModelRequest(
   run: StepRun,
   turnID: string,
-  request: ModelRequest,
+  built: BuiltRequest,
   start: RequestStart,
 ): Promise<SentRequest> {
   const sent = await runUntilInterrupted(run, turnID, (interrupted) =>
-    runUncutRequest(run, { turnID, request, start, interrupted }),
+    runUncutRequest(run, { turnID, built, start, interrupted }),
   );
 
   return sent ?? { kind: 'ended' };
@@ -58,7 +69,7 @@ export async function runModelRequest(
 
 interface UncutRequest {
   readonly turnID: string;
-  readonly request: ModelRequest;
+  readonly built: BuiltRequest;
   readonly start: RequestStart;
   readonly interrupted: AbortSignal;
 }
@@ -76,9 +87,19 @@ async function runUncutRequest(run: StepRun, sending: UncutRequest): Promise<Sen
     return opened;
   }
 
+  sendWaitEnded(run);
+
+  const watch = startForgetWatch(run, sending.built.sentIDs);
+
   try {
-    return await runOpenedRequest(run, sending, { model, provider: opened.provider, signal });
+    return await runOpenedRequest(run, sending, {
+      model,
+      provider: opened.provider,
+      lost: watch.lost,
+      signal: AbortSignal.any([signal, watch.lost]),
+    });
   } finally {
+    watch.stop();
     opened.close();
   }
 }
@@ -86,6 +107,9 @@ async function runUncutRequest(run: StepRun, sending: UncutRequest): Promise<Sen
 interface RequestRoute {
   readonly model: LoopModel;
   readonly provider: ModelProvider;
+
+  // Aborts once a forget took words that the request holds.
+  readonly lost: AbortSignal;
   readonly signal: AbortSignal;
 }
 
@@ -101,51 +125,51 @@ async function runOpenedRequest(
   const model = route.model;
 
   const started = await run.ctx.write(async (tx) => {
-    if (model.isCurrent !== undefined && !(await model.isCurrent(tx.wired))) {
-      return { kind: 'stale' } as const;
-    }
+    const hasLost = await readHasLostWords(tx, run, sending.built.sentIDs);
 
-    const isErased = await probeErased(tx, run);
-
-    if (isErased) {
-      return { kind: 'ended' } as const;
+    // The next step builds the request again without them.
+    if (hasLost) {
+      return null;
     }
 
     const id = tx.newID();
 
-    await appendLoopEvent(tx, threadID, LOOP_KINDS.requestStarted, {
+    const event = await appendLoopEvent(tx, threadID, LOOP_KINDS.requestStarted, {
       clear: {
         turnID,
         requestID: id,
         purpose: start.purpose,
         contextWindow: model.contextWindow,
+        choice: { ...model.choice },
         ...(start.cutBy === null ? {} : { cutBy: start.cutBy }),
       },
       payload: {},
     });
 
-    return { kind: 'started', requestID: id, startedAtMs: tx.nowMs } as const;
+    return {
+      requestID: id,
+      startedAtMs: tx.nowMs,
+      startedSeq: event.seq,
+      sentTo: { provider: model.provider, model: model.model },
+    };
   });
 
-  if (started.kind !== 'started') {
-    return started;
+  if (started === null) {
+    return { kind: 'ended' };
   }
 
-  const requestID = started.requestID;
-
   const key = {
+    ...started,
     turnID,
-    requestID,
     purpose: start.purpose,
-    startedAtMs: started.startedAtMs,
-    cacheKey: sending.request.cacheKey,
+    cacheKey: sending.built.request.cacheKey,
   };
 
   const ended = await readStream(run, {
     provider: route.provider,
     turnID,
     purpose: start.purpose,
-    request: sending.request,
+    request: sending.built.request,
     signal: route.signal,
   });
 
@@ -153,47 +177,39 @@ async function runOpenedRequest(
     return { kind: 'stopped' };
   }
 
-  if (interrupted.aborted) {
+  const cutBy = pickCut(interrupted, route.lost);
+
+  if (cutBy !== null) {
     await writeRequestEnd(run, {
       ...key,
-      outcome: 'interrupted',
       error: null,
-      detail: 'interrupted',
+      cutBy,
+      detail: cutBy === 'user' ? 'interrupted' : 'something it held was forgotten',
       usage: ended.usage,
-      source: ended.source,
+      isFree: ended.isFree,
     });
+
+    if (cutBy === 'forget' && start.purpose === 'turn') {
+      sendTurnRestarted(run, turnID);
+    }
 
     return { kind: 'ended' };
   }
 
   if (ended.event.kind === 'answer') {
-    return { kind: 'answer', requestID, startedAtMs: started.startedAtMs, event: ended.event };
+    return { kind: 'answer', ...started, event: ended.event, sentIDs: sending.built.sentIDs };
   }
 
   await writeRequestEnd(run, {
     ...key,
-    outcome: 'failed',
     error: ended.event.error,
+    ...(ended.event.retryAtMs === undefined ? {} : { retryAtMs: ended.event.retryAtMs }),
     detail: ended.event.detail,
     usage: ended.usage,
-    source: ended.source,
+    isFree: ended.isFree,
   });
 
   return { kind: 'ended' };
-}
-
-// Whether a record has lost its words since the step read it, so the request must be built again.
-async function probeErased(tx: ReadTx<LoopScope>, run: StepRun): Promise<boolean> {
-  const rows = await tx.db
-    .selectFrom('agent_records')
-    .select('event_id')
-    .where('thread_id', '=', run.thread.threadID)
-    .where('erased', '=', 1)
-    .execute();
-
-  const erased = new Set(rows.map((row) => row.event_id));
-
-  return run.records.some((record) => !record.erased && erased.has(record.eventID));
 }
 
 interface StreamPlan {
@@ -207,14 +223,27 @@ interface StreamPlan {
 interface StreamEnd {
   readonly event: Extract<ModelEvent, { kind: 'answer' | 'failed' }>;
   readonly usage: ModelUsage | null;
-  readonly source: AnswerMessage['source'] | null;
+  readonly isFree: boolean;
 }
 
 async function readStream(run: StepRun, plan: StreamPlan): Promise<StreamEnd> {
   const threadID = run.thread.threadID;
 
+  const silent = new AbortController();
+
+  const events = endWhenSilent(
+    plan.provider.stream(plan.request, AbortSignal.any([plan.signal, silent.signal])),
+    {
+      sleep: run.runtime.sleep,
+      silentAfterMs: run.runtime.settings.silentAfterMs,
+      cut: () => {
+        silent.abort();
+      },
+    },
+  );
+
   try {
-    for await (const event of plan.provider.stream(plan.request, plan.signal)) {
+    for await (const event of events) {
       if (event.kind === 'text-delta' && plan.purpose === 'turn') {
         sendUpdate(run.runtime, {
           kind: 'text-delta',
@@ -225,18 +254,18 @@ async function readStream(run: StepRun, plan: StreamPlan): Promise<StreamEnd> {
       }
 
       if (event.kind === 'answer') {
-        return { event, usage: event.usage ?? null, source: event.message.source };
+        return { event, usage: event.usage ?? null, isFree: false };
       }
 
       if (event.kind === 'failed') {
-        return { event, usage: event.usage ?? null, source: event.source ?? null };
+        return { event, usage: event.usage ?? null, isFree: event.isFree === true };
       }
     }
 
     return {
       event: { kind: 'failed', error: 'unknown', detail: 'the model stream ended with no answer' },
       usage: null,
-      source: null,
+      isFree: false,
     };
   } catch (error) {
     return {
@@ -246,22 +275,31 @@ async function readStream(run: StepRun, plan: StreamPlan): Promise<StreamEnd> {
         detail: `the model stream failed: ${error instanceof Error ? error.message : String(error)}`,
       },
       usage: null,
-      source: null,
+      isFree: false,
     };
   }
 }
 
-interface RequestEnd {
+function pickCut(interrupted: AbortSignal, lost: AbortSignal): RequestCut | null {
+  if (interrupted.aborted) {
+    return 'user';
+  }
+
+  return lost.aborted ? 'forget' : null;
+}
+
+interface RequestEnd extends StartedRequest {
   readonly turnID: string;
-  readonly requestID: string;
   readonly purpose: RequestPurpose;
-  readonly startedAtMs: number;
   readonly cacheKey: string;
-  readonly outcome: 'failed' | 'interrupted';
+
+  // Why it failed, or null for one that was cut, which says by what.
   readonly error: FailureKind | null;
+  readonly cutBy?: RequestCut;
+  readonly retryAtMs?: number;
   readonly detail: string;
   readonly usage: ModelUsage | null;
-  readonly source: AnswerMessage['source'] | null;
+  readonly isFree: boolean;
 }
 
 async function writeRequestEnd(run: StepRun, end: RequestEnd): Promise<void> {
@@ -277,8 +315,10 @@ async function writeRequestEnd(run: StepRun, end: RequestEnd): Promise<void> {
         turnID: end.turnID,
         requestID: end.requestID,
         purpose: end.purpose,
-        outcome: end.outcome,
+        outcome: end.error === null ? 'interrupted' : 'failed',
         ...(end.error === null ? {} : { error: end.error }),
+        ...(end.cutBy === undefined ? {} : { cutBy: end.cutBy }),
+        ...(end.retryAtMs === undefined ? {} : { retryAtMs: end.retryAtMs }),
         ...(end.usage === null ? {} : { usage: { ...end.usage } }),
       },
       payload: { detail: end.detail },
@@ -288,10 +328,13 @@ async function writeRequestEnd(run: StepRun, end: RequestEnd): Promise<void> {
       turnID: end.turnID,
       requestID: end.requestID,
       startedAtMs: end.startedAtMs,
+      startedSeq: end.startedSeq,
+      sentTo: end.sentTo,
       purpose: end.purpose,
-      isAnswered: false,
+      error: end.error,
+      ...(end.cutBy === undefined ? {} : { cutBy: end.cutBy }),
       usage: end.usage,
-      source: end.source,
+      isFree: end.isFree,
     });
   });
 

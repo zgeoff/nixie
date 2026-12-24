@@ -200,7 +200,8 @@ as approval.
 - [Web connections](../core/web-connections.md): sound both ways, tied to the session.
 - [Devices](../core/devices-and-taps.md) and the [browser lock](../core/browser-lock.md): the end of
   a session, a lock you press, and what a locked browser may run.
-- [Cards and answers](../core/cards-and-answers.md): finding a card that this call's thread raised.
+- [Cards and answers](../../architecture/cards-and-answers.md): finding a card that this call's
+  thread raised.
 
 ## Open choices
 

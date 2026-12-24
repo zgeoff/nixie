@@ -95,6 +95,9 @@ export interface TestHostOptions<
   // Reads the name and type of a file a card shows; by default a card shows no file's name.
   readonly readFileFacts?: ReadFileFacts;
 
+  // Hears each answer to a card the rules raised; nobody does by default.
+  readonly onAnswered?: NonNullable<HostPlan<readonly Feature[]>['onAnswered']>;
+
   // The kernel's own ports, which each restart binds to the host it starts.
   readonly ports?: KernelPorts;
 
@@ -273,6 +276,7 @@ async function startOnStore<
         : options.outbox(wired, notice);
     },
     ...(options.readFileFacts === undefined ? {} : { readFileFacts: options.readFileFacts }),
+    ...(options.onAnswered === undefined ? {} : { onAnswered: options.onAnswered }),
     ...(options.ports === undefined ? {} : { ports: options.ports }),
   };
 
@@ -286,8 +290,7 @@ async function startOnStore<
   if (step === 'create') {
     const created = await createInstallation(hostStore, {
       ...opening,
-      build: () => plan,
-      imports: [],
+      build: () => ({ plan, imports: [] }),
       importedActors: actors.map((actor) => ({
         role: actor.role ?? actor.id,
         id: actor.id,

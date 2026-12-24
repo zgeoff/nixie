@@ -540,6 +540,18 @@ test('it sends a file that no code run wrote as the source of its own message', 
   });
 });
 
+test('it takes back a photo it sent once the user forgets the message that brought the photo', async () => {
+  const ctx = await setupTest();
+  const photo = await ctx.sendPhotoToTask('fence');
+
+  await ctx.conversation.act('code.send-file', { file: photo });
+  await ctx.forget({ type: 'threads.message', id: 'message-1' });
+
+  const shown = await ctx.readShown();
+
+  expect(shown.map((message) => message.state)).toStrictEqual(['forgotten']);
+});
+
 test('it looks at one corner of a photo that you sent to a task, and sends it to you, from the conversation', async () => {
   const ctx = await setupTest();
   const photo = await ctx.sendPhotoToTask('fence');

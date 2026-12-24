@@ -13,7 +13,7 @@ test('it refuses a list that holds a tool of tasks, so no task creates a task', 
     listTools: () => [nested],
     renderSystem: () => Promise.resolve(''),
     ownerName: 'your human',
-    priceAnswer: () => Promise.resolve(0),
+    findPrice: () => Promise.resolve(0),
     hasPrices: () => Promise.resolve(true),
     wakeLimit: 20,
   };

@@ -5,6 +5,7 @@ import { freezeDeep } from '../act/freeze-deep.ts';
 import { readIntactEnvelopes } from '../act/read-intact-envelopes.ts';
 import { readLastCredited } from '../act/read-last-credited.ts';
 import { readOpenActionCounts } from '../act/read-open-action-counts.ts';
+import { readPrivateOpenedAtMs } from '../act/read-private-opened-at-ms.ts';
 import type { OwnAction } from '../act/types.ts';
 import type {
   AttachmentOpened,
@@ -41,14 +42,36 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
     readExpired: (eventIDs) => readExpired(tx, scope, eventIDs),
     readSubjectState: (subject) => scope.log.readSubjectState(tx, subject),
     derived: { read: (eventID, name) => readOwnDerived(tx, scope, eventID, name) },
-    readOpenQuestions: (cause) => {
+    readOpenQuestions: (about) => {
+      if ('uses' in about) {
+        const used = about.uses;
+
+        invariant(
+          used.type.startsWith(`${scope.feature}.`),
+          `${scope.feature} may read only the questions about what it owns, not ${used.type}'s`,
+        );
+
+        return scope.readOpenQuestions(tx, { uses: used });
+      }
+
       invariant(
-        cause.type.startsWith(`${scope.feature}.`) ||
-          scope.cause.some((named) => named.type === cause.type && named.id === cause.id),
-        `${scope.feature} may read only the questions its own subjects or its action's cause caused, not ${cause.type}'s`,
+        about.type.startsWith(`${scope.feature}.`) ||
+          scope.cause.some((named) => named.type === about.type && named.id === about.id),
+        `${scope.feature} may read only the questions its own subjects or its action's cause caused, not ${about.type}'s`,
       );
 
-      return scope.readOpenQuestions(tx, cause);
+      return scope.readOpenQuestions(tx, about);
+    },
+    readPrivateOpenedAtMs: (subject) => {
+      invariant(
+        subject.type.startsWith(`${scope.feature}.`),
+        `${scope.feature} may ask only about what it owns, not ${subject.type}`,
+      );
+
+      return readPrivateOpenedAtMs(
+        buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: scope.nowMs }),
+        subject,
+      );
     },
     readOwnActions: (operation, options) => readOwnActions(tx, scope, operation, options.limit),
     readHolds: () => readOwnHolds(tx, scope),

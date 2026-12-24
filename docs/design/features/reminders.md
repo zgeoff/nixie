@@ -166,4 +166,5 @@ keeps its key, which the table holds for each reminder.
 - [Stored shapes](../core/stored-shapes.md): the parser that reads older reminders.
 - [Events and forgetting](../core/events-and-forgetting.md) and
   [the web client](../core/web-client.md): a forget, and what the page says first.
-- [Rules](../core/rules.md) and [cards and answers](../core/cards-and-answers.md): asking first.
+- [Rules](../core/rules.md) and [cards and answers](../../architecture/cards-and-answers.md): asking
+  first.

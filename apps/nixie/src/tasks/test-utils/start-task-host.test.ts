@@ -206,10 +206,10 @@ test('it hands the time of a one-off that still works to the run it has, and ope
 
   await ctx.createTask({
     ...sow,
-    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+    when: { on: 'time.at', match: { at: ctx.startMs + 600_000 } },
   });
 
-  await ctx.pass(3_600_000);
+  await ctx.pass(600_000);
 
   const during = ctx.countTaskRequests('Sow');
 
@@ -609,10 +609,10 @@ test('it holds a run with a dollar limit at an answer that has no price, says so
     held: expect.objectContaining({
       state: 'limited',
       problem:
-        "It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or the answer didn't say what it used. Make sure the model has a price, then raise the limit to let it go on. If the limit is at the maximum for all tasks, raise the maximum first.",
+        "It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or it ended without saying what it used. Choose a model with a known price, then raise the limit to let it go on. If the limit is at the maximum for all tasks, raise the maximum first.",
     }),
     heard: expect.stringContaining(
-      'The task "Sow" paused: it has a dollar limit, and nixie couldn\'t count what its last request cost: its model has no price, or the answer didn\'t say what it used. It keeps its work, and goes on once the owner raises its limits. If the model has no price, it needs one in the model settings first. A limit at the maximum for all tasks needs that maximum raised first.',
+      'The task "Sow" paused: it has a dollar limit, and nixie couldn\'t count what its last request cost: its model has no price, or it ended without saying what it used. It keeps its work, and goes on once the owner raises its limits. If the model has no price, choose one with a known price first. A limit at the maximum for all tasks needs that maximum raised first.',
     ),
     requests: 1,
     early: 'refused',
@@ -636,6 +636,55 @@ test('it holds a run with a dollar limit at an answer that did not say what it u
   expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
     state: 'limited',
     requests: 1,
+  });
+});
+
+test('it holds a run with a dollar limit once a request that the model began fails with no word of what it used', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.prices.dollarsEach = 0.1;
+
+  ctx.script(
+    { fail: { error: 'server_error', detail: 'the stream broke' }, when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { dollars: 1 } });
+  const task = await ctx.readTask(taskID);
+
+  expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
+    state: 'limited',
+    requests: 1,
+  });
+});
+
+test('it lets a run with a dollar limit go on after a request that the provider refused', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.prices.dollarsEach = 0.1;
+
+  ctx.script(
+    {
+      fail: { error: 'overloaded', detail: 'the queue is long', isFree: true },
+      when: ctx.isFor('Sow'),
+    },
+    {
+      text: 'Sown.',
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { dollars: 1 } });
+
+  await ctx.pass(60_000);
+
+  const task = await ctx.readTask(taskID);
+
+  expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
+    state: 'done',
+    requests: 2,
   });
 });
 
@@ -758,10 +807,11 @@ test('it holds a run with a dollar limit whose model has no price, says so, and 
   expect({ held, heard, requests, after: after.state }).toStrictEqual({
     held: expect.objectContaining({
       state: 'limited',
-      problem: 'It has a dollar limit, and its model has no price. Set a price to let it go on.',
+      problem:
+        "It has a dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to let it go on.",
     }),
     heard: expect.stringContaining(
-      'The task "Sow" is held: it has a dollar limit, and its model has no price, so nixie can\'t count what it spends. It goes on by itself once the model has a price. Set one in the model settings.\n',
+      'The task "Sow" is held: it has a dollar limit, and nixie doesn\'t know what its model costs. Choose a model with a known price to let it go on.\n',
     ),
     requests: 0,
     after: 'done',

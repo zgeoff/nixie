@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test';
 import type { OpenGuest, RequestGuest, SendOut } from '@heynixie/agent';
+import { SendRefusedError } from '@heynixie/kernel';
 import type { ExecStream, FileSpec, StreamExit } from '@heynixie/sandbox';
 import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { runModelGuest } from '../guest/run-model-guest.ts';
 import { buildMessagesStream } from '../test-utils/build-messages-stream.ts';
+import { buildResponsesStream } from '../test-utils/build-responses-stream.ts';
 import { buildScriptedFetch } from '../test-utils/build-scripted-fetch.ts';
 import type { ScriptedAnswer } from '../test-utils/build-scripted-fetch.ts';
 import type { ModelEvent, ModelRequest, ProviderProfile } from '../types.ts';
@@ -285,7 +287,7 @@ test("it sends the provider no host or hop-by-hop header of the guest's, and giv
 
   const response = await ctx.answerGuest(
     'conversation',
-    new Request(`http://127.0.0.1:8901/${String(requestID)}/v1/messages`, {
+    new Request(`http://127.0.0.1:8901/${String(requestID)}/anthropic/v1/messages`, {
       method: 'POST',
       headers: {
         host: '127.0.0.1:8901',
@@ -294,6 +296,7 @@ test("it sends the provider no host or hop-by-hop header of the guest's, and giv
         'proxy-authorization': 'Basic Z3Vlc3Q6Z3Vlc3Q=',
         'anthropic-version': '2023-06-01',
       },
+      body: JSON.stringify({ model: ctx.profile.model }),
     }),
   );
 
@@ -305,6 +308,91 @@ test("it sends the provider no host or hop-by-hop header of the guest's, and giv
     forwarded: [['anthropic-version']],
     relayed: ['etag'],
   });
+});
+
+test.each([
+  { title: 'a rate limit', status: 429, isFree: true },
+  { title: 'a refused key', status: 401, isFree: true },
+  { title: 'an overload', status: 529, isFree: true },
+  { title: 'an error of the server', status: 500, isFree: undefined },
+  { title: 'the timeout of a gateway', status: 504, type: 'overloaded_error', isFree: undefined },
+])('it says whether $title cost nothing', async (row) => {
+  const ctx = setupTest();
+
+  const way = ctx.createProvider('north', [
+    {
+      kind: 'error',
+      status: row.status,
+      body: { type: 'error', error: { type: row.type ?? 'api_error', message: 'no' } },
+    },
+  ]);
+
+  const events = await ctx.readEvents(way, () => Promise.resolve(ctx.createGuest('conversation')));
+
+  expect(
+    events.map((event) => (event.kind === 'failed' ? [event.kind, event.isFree] : [event.kind])),
+  ).toStrictEqual([['failed', row.isFree]]);
+});
+
+test.each([
+  { title: 'before the model said anything', items: [], isFree: true },
+  {
+    title: 'after its first words',
+    items: [{ type: 'message', id: 'msg-1', text: 'Peas' } as const],
+    isFree: undefined,
+  },
+  {
+    title: 'after a tool call, which streams no words',
+    items: [
+      { type: 'function_call', id: 'fc-1', callID: 'call-1', name: 'dig', input: {} } as const,
+    ],
+    isFree: undefined,
+  },
+])('it says whether a rate limit in the stream cost nothing $title', async (row) => {
+  const ctx = setupTest();
+  const said = buildResponsesStream({ items: row.items, status: null });
+
+  const way = ctx.createProvider('north', [
+    {
+      ...said,
+      events: [
+        ...said.events,
+        { type: 'error', code: 'rate_limit_exceeded', message: 'slow down' },
+      ],
+    },
+  ]);
+
+  const profile: ProviderProfile = {
+    ...way.profile,
+    api: 'openai-responses',
+    model: 'gpt-6.2-sol',
+  };
+
+  const events = await ctx.readEvents({ ...way, profile }, () =>
+    Promise.resolve(ctx.createGuest('conversation')),
+  );
+
+  const failures = events.flatMap((event) =>
+    event.kind === 'failed' ? [[event.error, event.isFree]] : [],
+  );
+
+  expect(failures).toStrictEqual([['rate_limit', row.isFree]]);
+});
+
+test.each([
+  { title: 'nixie refused to send', error: new SendRefusedError('a rule denies it'), isFree: true },
+  { title: 'broke on its way', error: new Error('the socket closed'), isFree: undefined },
+])('it says whether a request that $title cost nothing', async (row) => {
+  const ctx = setupTest();
+
+  const events = await ctx.readEvents(
+    { profile: ctx.profile, send: () => Promise.reject(row.error) },
+    () => Promise.resolve(ctx.createGuest('conversation')),
+  );
+
+  expect(
+    events.map((event) => (event.kind === 'failed' ? [event.kind, event.isFree] : [event.kind])),
+  ).toStrictEqual([['failed', row.isFree]]);
 });
 
 test('it ends what a request has out to the provider when the request is stopped, though the guest never hears of it', async () => {
@@ -459,6 +547,7 @@ test('it writes the guest script again after a write that failed', async () => {
       kind: 'failed',
       error: 'sandbox',
       detail: 'no provider guest started: the disk is full',
+      isFree: true,
     },
     answered: { kind: 'text-delta', text: 'Peas.' },
   });
@@ -505,6 +594,7 @@ test('it fails a request whose sandbox starts no guest within 120 s, and stops t
       kind: 'failed',
       error: 'sandbox',
       detail: 'no provider guest started: the sandbox started no guest within 120000 ms',
+      isFree: true,
     },
   ]);
 });

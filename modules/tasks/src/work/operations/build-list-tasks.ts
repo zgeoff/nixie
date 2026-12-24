@@ -65,7 +65,6 @@ export function buildListTasks(
     describe: (input) => ({
       sentence: input.include === 'all' ? 'List every task' : 'List the tasks that have not ended',
       fields: [],
-      approvingChangesNothing: true,
     }),
     apply: async (tx, input) => {
       const query = tx.db

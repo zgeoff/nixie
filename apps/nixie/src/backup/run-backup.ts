@@ -1,16 +1,17 @@
-import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { BackupAnswer } from '@heynixie/contract/host';
+import type { RequestedBackup } from '@heynixie/local-server';
 import type { BackupRequest, OpenStore, checkDataFile, writeBackup } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
-import { requestHostBackup } from '../host/request-host-backup.ts';
 
 export interface BackupCommand extends Omit<BackupRequest, 'folder'> {
   // The folder the operator named, which may be relative to where the command runs.
   readonly to: string;
   readonly socketPath: string;
-  readonly send: typeof fetch;
   readonly print: (line: string) => void;
+
+  // Asks the nixie that runs beside the socket to back itself up into the folder.
+  readonly requestBackup: (folder: string, deadlineMs: number) => Promise<RequestedBackup>;
 
   // How long a running nixie that answered its ping gets to finish the backup.
   readonly hostDeadlineMs: number;
@@ -26,12 +27,7 @@ export interface BackupCommand extends Omit<BackupRequest, 'folder'> {
 export async function runBackup(command: BackupCommand): Promise<number> {
   const folder = resolve(command.to);
 
-  const requested = await requestHostBackup(
-    command.socketPath,
-    command.send,
-    folder,
-    command.hostDeadlineMs,
-  );
+  const requested = await command.requestBackup(folder, command.hostDeadlineMs);
 
   if (requested.kind === 'failed') {
     command.print(
@@ -86,26 +82,6 @@ async function writeStoppedBackup(command: BackupCommand, folder: string): Promi
 
   if (issue !== null) {
     return { kind: 'refused', ...issue };
-  }
-
-  if (command.filesDir !== null && command.rootKeyPath === null) {
-    return {
-      kind: 'refused',
-      reason: 'no-root-key-path',
-      detail: `NIXIE_ROOT_KEY_PATH is unset, so the backup can't tell the root key from the files in ${command.filesDir}; set it to the root key file nixie start reads, then back up again`,
-    };
-  }
-
-  if (
-    command.filesDir !== null &&
-    command.rootKeyPath !== null &&
-    statSync(command.rootKeyPath, { throwIfNoEntry: false })?.isFile() !== true
-  ) {
-    return {
-      kind: 'refused',
-      reason: 'no-root-key',
-      detail: `NIXIE_ROOT_KEY_PATH names ${command.rootKeyPath}, where no file is, so the backup can't tell the root key from the files in ${command.filesDir}; set it to the root key file nixie start reads, then back up again`,
-    };
   }
 
   const opened = await command.openStore(command.dataPath);

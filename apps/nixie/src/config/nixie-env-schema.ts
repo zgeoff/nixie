@@ -2,6 +2,7 @@ import { LOG_LEVELS } from '@heynixie/logger';
 import { isOneOf } from '@zgeoff/std';
 import { z } from 'zod';
 import { isTimeZone } from '../start/is-time-zone.ts';
+import { parseIPNetwork } from '../start/parse-ip-network.ts';
 import { parseIPRanges } from '../start/parse-ip-ranges.ts';
 import { parseListenAddress } from '../start/parse-listen-address.ts';
 import { parseLocalOrigins } from '../start/parse-local-origins.ts';
@@ -48,6 +49,8 @@ const ranges = buildSetting(
   parseIPRanges,
 );
 
+const network = buildSetting('must be one network, such as 192.168.1.20/32', parseIPNetwork);
+
 const localOrigins = buildSetting(
   'must hold origins, such as http://localhost:11434, split on commas or spaces',
   parseLocalOrigins,
@@ -78,6 +81,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_MODEL_CREDENTIAL: text,
   NIXIE_MODEL_KEY_PATH: text,
   NIXIE_MODEL_CONTEXT_WINDOW: contextWindow,
+  NIXIE_MODEL_WITHIN: network,
   NIXIE_IMPD_URL: text,
   NIXIE_IMPD_TOKEN_PATH: text,
   NIXIE_MODEL_IMAGE: text,

@@ -53,6 +53,9 @@ export interface FailingWorker {
   // Set for a projection that skipped an event, so what it shows lacks that event until a start
   // rebuilds it whole.
   readonly needsRebuild?: true;
+
+  // Set for work that nothing tries again, such as telling the rules of an answer.
+  readonly notRetried?: true;
 }
 
 export interface LeftOut {

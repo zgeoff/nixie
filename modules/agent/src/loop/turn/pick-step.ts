@@ -1,4 +1,4 @@
-import type { FailureKind } from '../../types.ts';
+import type { FailureKind, SentTo } from '../../types.ts';
 import type {
   LoopRecord,
   OpeningReason,
@@ -40,6 +40,8 @@ export type Step =
       readonly requestID: string;
       readonly purpose: RequestPurpose;
       readonly startedAtMs: number;
+      readonly startedSeq: number;
+      readonly sentTo: SentTo;
     }
   | { readonly kind: 'wait'; readonly untilMs: number }
 
@@ -75,6 +77,7 @@ export interface StepFacts extends OpeningFacts {
     | 'unansweredLimit'
     | 'retryDelayMs'
     | 'maxRetryDelayMs'
+    | 'minRecheckMs'
   >;
 
   // Whether any context reader is wired, so the turn reads context for its messages before a request.
@@ -114,13 +117,7 @@ export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step
   const open = findOpenRequest(turnRecords);
 
   if (open !== null) {
-    return {
-      kind: 'close-request',
-      turnID,
-      requestID: open.requestID,
-      purpose: open.purpose,
-      startedAtMs: open.startedAtMs,
-    };
+    return { kind: 'close-request', turnID, ...open };
   }
 
   const round = pickRoundStep(turnRecords, turnID);
@@ -169,11 +166,9 @@ export function collectOpenTurn(records: readonly LoopRecord[]): OpenTurn | null
   return { turnID: first.turnID, records: after };
 }
 
-function findOpenRequest(records: readonly LoopRecord[]): {
-  readonly requestID: string;
-  readonly purpose: RequestPurpose;
-  readonly startedAtMs: number;
-} | null {
+type OpenRequest = Omit<Extract<Step, { readonly kind: 'close-request' }>, 'kind' | 'turnID'>;
+
+function findOpenRequest(records: readonly LoopRecord[]): OpenRequest | null {
   const started = records.findLast((record) => record.kind === 'request-started');
 
   if (started === undefined || started.kind !== 'request-started') {
@@ -188,9 +183,19 @@ function findOpenRequest(records: readonly LoopRecord[]): {
       record.requestID === started.requestID,
   );
 
-  return isClosed
-    ? null
-    : { requestID: started.requestID, purpose: started.purpose, startedAtMs: started.atMs };
+  if (isClosed) {
+    return null;
+  }
+
+  const choice = started.choice;
+
+  return {
+    requestID: started.requestID,
+    purpose: started.purpose,
+    startedAtMs: started.atMs,
+    startedSeq: started.seq,
+    sentTo: { provider: choice.provider, model: choice.model },
+  };
 }
 
 // The newest answer's tool uses, each answered before the next request goes.
@@ -364,12 +369,14 @@ const FINAL_FAILURES: ReadonlySet<FailureKind> = new Set(['invalid_request', 'no
 // Only the owner can fix these, so a thread that keeps retrying ends its turn at once and waits for
 // the next message, as v1's conversation did; any other thread retries them, as a v1 task did.
 const OWNER_FAILURES: ReadonlySet<FailureKind> = new Set([
-  'auth',
   'billing',
   'quota',
   'account',
   'model_not_found',
 ]);
+
+// A provider can name any time, so nixie holds a turn for no longer than this on its word.
+const LONGEST_PROVIDER_WAIT_MS = 24 * 60 * 60_000;
 
 function pickRequestStep(
   records: readonly LoopRecord[],
@@ -385,7 +392,10 @@ function pickRequestStep(
   // The failures since the transcript last changed: an answer or a summary resets the count.
   const ends = turn.filter(
     (record) =>
-      record.kind === 'request-ended' && record.seq > sinceSeq && !isFailedCompaction(record),
+      record.kind === 'request-ended' &&
+      record.seq > sinceSeq &&
+      !isFailedCompaction(record) &&
+      !isUncountedEnd(record),
   );
 
   const lastEnd = ends.at(-1);
@@ -407,9 +417,18 @@ function pickRequestStep(
     return failTurn(turnID, { kind: 'unanswered', count: unanswered });
   }
 
+  const refusedUntilMs = findRefusedUntilMs(turn, facts);
+
+  if (refusedUntilMs !== null && facts.nowMs < refusedUntilMs) {
+    return { kind: 'wait', untilMs: refusedUntilMs };
+  }
+
   const retryAtMs =
     lastEnd?.kind === 'request-ended' && lastEnd.error !== null && lastEnd.error !== 'overflow'
-      ? lastEnd.atMs + pickRetryDelayMs(ends, facts)
+      ? Math.max(
+          lastEnd.atMs + pickRetryDelayMs(ends, facts),
+          Math.min(lastEnd.retryAtMs ?? 0, lastEnd.atMs + LONGEST_PROVIDER_WAIT_MS),
+        )
       : null;
 
   const isEarly = retryAtMs !== null && facts.nowMs < retryAtMs;
@@ -429,7 +448,14 @@ function pickRequestStep(
     (record) => record.kind === 'request-started' && record.purpose === 'turn',
   ).length;
 
-  if (facts.requestLimit !== null && requests >= facts.requestLimit) {
+  const uncounted = turn.filter(
+    (record) =>
+      record.kind === 'request-ended' &&
+      record.purpose === 'turn' &&
+      (record.error === 'auth' || record.cutBy === 'forget'),
+  ).length;
+
+  if (facts.requestLimit !== null && requests - uncounted >= facts.requestLimit) {
     return { kind: 'end-turn', turnID, end: { outcome: 'limit' } };
   }
 
@@ -464,7 +490,7 @@ function pickRequestStep(
   if (
     requests === 0 &&
     lastCompacted === undefined &&
-    !turn.some((record) => isFailedCompaction(record)) &&
+    !turn.some((record) => isFailedCompaction(record) && !isUncountedEnd(record)) &&
     contextTokens !== null &&
     contextTokens >= settings.compactionThreshold * settings.contextWindow
   ) {
@@ -481,6 +507,15 @@ export function isFailedCompaction(record: LoopRecord): boolean {
     record.kind === 'request-ended' &&
     record.purpose === 'compaction' &&
     record.outcome === 'failed'
+  );
+}
+
+// A refused key and a cut that no restart made are nobody's failed try. The turn waits for the key, and
+// goes on at once after a forget.
+function isUncountedEnd(record: LoopRecord): boolean {
+  return (
+    record.kind === 'request-ended' &&
+    (record.error === 'auth' || record.cutBy === 'forget' || record.cutBy === 'user')
   );
 }
 
@@ -501,7 +536,7 @@ function countTurnFailures(sinceAnswer: readonly LoopRecord[]): number {
   let errors = 0;
   let cuts = 0;
 
-  for (const record of sinceAnswer) {
+  for (const record of sinceAnswer.filter((candidate) => !isUncountedEnd(candidate))) {
     if (
       record.kind === 'request-ended' &&
       record.error !== null &&
@@ -517,6 +552,31 @@ function countTurnFailures(sinceAnswer: readonly LoopRecord[]): number {
   }
 
   return errors + Math.max(cuts - 1, 0);
+}
+
+// The first refused key asks for the model again at once, because the user may have connected a new
+// one since the request began. Refusals in a row then wait a little longer each time, so a thread
+// whose feature marks no refusal never sends without a pause.
+function findRefusedUntilMs(turn: readonly LoopRecord[], facts: StepFacts): number | null {
+  const ends = turn.filter(
+    (record) => record.kind === 'request-ended' || record.kind === 'message',
+  );
+
+  const lastOther = ends.findLastIndex(
+    (record) => record.kind !== 'request-ended' || record.error !== 'auth',
+  );
+
+  const refusals = ends.slice(lastOther + 1);
+  const last = refusals.at(-1);
+
+  if (last === undefined || refusals.length < 2) {
+    return null;
+  }
+
+  const settings = facts.settings;
+  const delayMs = settings.minRecheckMs * 2 ** (refusals.length - 2);
+
+  return last.atMs + Math.min(delayMs, settings.maxRetryDelayMs);
 }
 
 // A thread that keeps retrying backs off, doubling up to the longest wait; any other waits the same

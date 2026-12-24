@@ -146,6 +146,11 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
 
       return read.rows;
     },
+    countEvents: async () => {
+      const read = await readStore((db) => sql`SELECT seq FROM events_log`.execute(db));
+
+      return read.rows.length;
+    },
     listTimers: async () => {
       const read = await readStore((db) => sql`SELECT key FROM timers_repeats`.execute(db));
 
@@ -157,26 +162,56 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
     // Starts nixie again without the post, as a release that leaves it out does.
     restartWithoutPost: async () => {
       const next = buildAll();
+      const allowed = columns.get('chores') ?? [];
 
       columns.set(
         'chores',
-        (columns.get('chores') ?? []).filter((name) => !name.startsWith('post.')),
+        allowed.filter((name) => !name.startsWith('post.')),
       );
 
       const restarted = await host.restart([next.chores.feature], next.services);
 
+      const restartBack = async () => {
+        const last = buildAll();
+
+        columns.set('chores', allowed);
+
+        return {
+          ...last,
+          host: await restarted.restart([last.chores.feature, last.post.feature], last.services),
+        };
+      };
+
       return {
         // Starts nixie once more, with the post back.
         restartWithPost: async () => {
-          const last = buildAll();
+          const back = await restartBack();
 
-          const back = await restarted.restart(
-            [last.chores.feature, last.post.feature],
-            last.services,
-          );
-
-          await back.runWorker('threads.waits');
+          await back.host.runWorker('threads.waits');
         },
+
+        // The same, before the first check of the waits.
+        restartWithPostUnchecked: async () => {
+          const back = await restartBack();
+
+          return {
+            act: (operation: string, input: unknown) =>
+              back.host.capability().actByName(operation, input),
+            countWaits: (threadID: string) =>
+              back.host.read(back.chores.feature, (tx) =>
+                back.chores.work.countWaits(tx.wired, threadID),
+              ),
+            takeIn: (letter: PostedLetter) =>
+              back.host.write(back.post.feature, (tx) => back.post.takeIn(tx, letter)),
+            readHeard: async () => {
+              await back.host.runWorker('threads.chores-1');
+
+              return back.host.read(back.chores.feature, (tx) => back.chores.readHeard(tx));
+            },
+          };
+        },
+        act: (operation: string, input: unknown) =>
+          restarted.capability().actByName(operation, input),
         runWaits: () => restarted.runWorker('threads.waits'),
         finish: (threadID: string) =>
           restarted.write(next.chores.feature, (tx) =>
@@ -1022,4 +1057,143 @@ test('it leaves no timer of a forgotten wait, when its source was away as the wa
   const after = await ctx.listTimers();
 
   expect({ before: before.length, after }).toStrictEqual({ before: 1, after: [] });
+});
+
+test('it tells the source that a wait is over once the source is back, when the 7 days ran out while it was away', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} }, until: 300_000 });
+
+  const before = await ctx.listTimers();
+  const away = await ctx.restartWithoutPost();
+
+  ctx.host.clock.advance(605_100_000);
+
+  await away.runWaits();
+  await away.restartWithPost();
+
+  const after = await ctx.listTimers();
+
+  expect({ before: before.length, after }).toStrictEqual({ before: 1, after: [] });
+});
+
+test('it tells the source that a wait is over once the source is back, when its thread ended while it was away', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} } });
+
+  const before = await ctx.listTimers();
+  const away = await ctx.restartWithoutPost();
+
+  await away.finish('chores/a');
+  await away.restartWithPost();
+
+  const after = await ctx.listTimers();
+
+  expect({ before: before.length, after }).toStrictEqual({ before: 1, after: [] });
+});
+
+test('it tells the source that a wait is over once the source is back, when the user stopped it while it was away', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+
+  const set = await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} } });
+  const before = await ctx.listTimers();
+  const away = await ctx.restartWithoutPost();
+
+  await away.act('threads.stop-wait', { wait: set.waitID });
+  await away.restartWithPost();
+
+  const after = await ctx.listTimers();
+
+  expect({ before: before.length, after }).toStrictEqual({ before: 1, after: [] });
+});
+
+test('it leaves a wait that was stopped while its source was away out of the list, the count and what may be stopped, once the source is back', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+
+  const set = await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} } });
+  const away = await ctx.restartWithoutPost();
+
+  await away.act('threads.stop-wait', { wait: set.waitID });
+
+  const back = await away.restartWithPostUnchecked();
+  const listed = await back.act('threads.list-waits', {});
+  const count = await back.countWaits('chores/a');
+  const again = await back.act('threads.stop-wait', { wait: set.waitID });
+
+  expect({
+    waits: listed,
+    count,
+    again: again.kind,
+  }).toStrictEqual({
+    waits: { kind: 'done', value: [], actionID: expect.any(String), sources: [] },
+    count: 0,
+    again: 'refused',
+  });
+});
+
+test('it wakes nobody for a wait that was stopped while its source was away, when the source is back and finds earlier news', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+
+  const set = await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} } });
+  const away = await ctx.restartWithoutPost();
+
+  await away.act('threads.stop-wait', { wait: set.waitID });
+
+  const back = await away.restartWithPostUnchecked();
+
+  await back.takeIn({ box: 'red', sender: 'robin', subject: 'beans', takenAtMs: 180_000 });
+
+  const heard = await back.readHeard();
+
+  expect(heard).toStrictEqual([]);
+});
+
+test('it wakes nobody for a wait that went after its 7 days while its source was away, when the source is back and finds earlier news', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} }, until: 300_000 });
+
+  const away = await ctx.restartWithoutPost();
+
+  ctx.host.clock.advance(605_100_000);
+
+  await away.runWaits();
+
+  const back = await away.restartWithPostUnchecked();
+
+  await back.takeIn({ box: 'red', sender: 'robin', subject: 'beans', takenAtMs: 180_000 });
+
+  const heard = await back.readHeard();
+
+  expect(heard).toStrictEqual([]);
+});
+
+test('it writes nothing more for a wait that ended while its source is away, and holds up no check of another', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+  await ctx.open('chores/b');
+  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} } });
+  await ctx.setWait('chores/b', { when: { on: 'post.arrived', match: {} } });
+
+  const away = await ctx.restartWithoutPost();
+
+  await away.finish('chores/a');
+  await away.runWaits();
+
+  const before = await ctx.countEvents();
+  const nextAtMs = await away.runWaits();
+  const after = await ctx.countEvents();
+
+  expect({ nextAtMs, written: after - before }).toStrictEqual({ nextAtMs: 3_600_000, written: 0 });
 });

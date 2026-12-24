@@ -1,6 +1,7 @@
 import type {
   FeatureNetwork,
   ForgetResult,
+  HealthCheck,
   Listing,
   Reach,
   ReadTx,
@@ -19,6 +20,8 @@ import type {
   GuestUse,
   Harness,
   IdleWake,
+  ModelChoice,
+  PricedRequest,
   RequestEnded,
   RequestVerdict,
   SendOut,
@@ -29,7 +32,7 @@ import type {
   TurnFailure,
 } from '../../types.ts';
 import type { ModelWords } from '../../words/types.ts';
-import type { Outage, WaitingModel } from '../turn/types.ts';
+import type { Outage } from '../turn/types.ts';
 import type { LoopFeature, LoopModel, ModelRetry, ModelWait, WriteUpdate } from '../types.ts';
 
 // The thread that reads a message.
@@ -84,18 +87,42 @@ export interface AssistantTools extends AgentSurface {
   readonly forStep: (step: ToolStep, options?: ToolListOptions) => ToolSurface;
 }
 
-// What a thread's requests go out on now.
+// What a request goes out on now.
 export interface ChosenModel<Profile> extends Pick<
   LoopModel,
-  'model' | 'contextWindow' | 'isCurrent'
+  'kind' | 'provider' | 'choice' | 'model' | 'contextWindow'
 > {
   readonly profile: Profile;
 
-  // Where the model is. A request goes out only while the rules allow the place.
-  readonly reach: Reach;
+  // Whether nixie knows what the model costs, so a dollar limit can hold on it.
+  readonly isPriced: boolean;
+
+  // The most pictures one request takes, and their bytes in all. Left out, the agent's own limits.
+  // null: the model sees none.
+  readonly pictures?: { readonly count: number; readonly bytes: number } | null;
+
+  // Whether the model can take a tool after the first request of a transcript. true when left out.
+  readonly canLoadTools?: boolean;
+
+  // Where the model is. A request goes out only while the rules allow each place.
+  readonly reaches: readonly Reach[];
+
+  // The feature that holds the credential. The network opens in its name, so the action that connected
+  // the provider can cover the place. The thread's own feature when left out.
+  readonly owner?: string;
 
   // Sends on the network of the request, with the profile's credential added.
   readonly send: (network: FeatureNetwork, ...sent: Parameters<SendOut>) => Promise<Response>;
+}
+
+// Whose request a model is read for.
+export interface ModelReader {
+  readonly feature: string;
+  readonly threadID: string;
+
+  // The choice that the turn under way went out on, which it keeps. Left out before a turn's first
+  // request, and once the turn waits.
+  readonly inTurn?: ModelChoice;
 }
 
 export interface AgentOptions<Profile> {
@@ -104,13 +131,25 @@ export interface AgentOptions<Profile> {
   // Left out, the harness has no sandbox to open, as one that answers from a script needs none.
   readonly guest?: GuestUse;
 
-  // The model for one of the feature's threads now, or what its turn waits for. null leaves the turn
-  // waiting with no reason told, such as until the user sets one up.
+  // The model for one of the feature's threads now, or what its turn waits for.
   readonly readModel: (
     wired: WiredRead,
-    feature: string,
-    threadID: string,
-  ) => Promise<ChosenModel<Profile> | WaitingModel | null>;
+    asked: ModelReader,
+  ) => Promise<ChosenModel<Profile> | ModelWait>;
+
+  // The subjects whose events can end a wait for a model, such as a provider that the user connects or
+  // a rule. Each turn that waits looks again as soon as one is written, and each minute besides.
+  readonly modelWakesOn?: readonly string[];
+
+  // Hears each request's end once, in the transaction that records it. When it throws, its own writes
+  // are undone and the record is kept.
+  readonly onRequestPriced?: (wired: WiredTx, end: PricedRequest) => Promise<void>;
+
+  // The thread whose failing turns the health check tells of, which is the conversation.
+  readonly watchedThreadID: string;
+
+  // A request fails once its model has sent nothing for this long. 15 minutes when left out.
+  readonly silentAfterMs?: number;
   readonly buildSurface: (host: SurfaceHost) => AgentSurface;
 
   // The context sources one of the feature's threads reads, such as memory.
@@ -142,6 +181,10 @@ export interface AgentOptions<Profile> {
 
 export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature> {
   readonly owner: LoopFeature;
+
+  // Not ready once a turn of the conversation gives up, or at the first credential a provider refuses,
+  // until the model answers again.
+  readonly healthCheck: HealthCheck;
 
   // The thread's open turn, which runs or waits to go on, or null when none is open.
   readonly readOpenTurnID: (threadID: string) => Promise<string | null>;

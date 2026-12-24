@@ -34,7 +34,9 @@ const editor = css({
   width: 'full',
 });
 
-// One line of a card. HTML shows in a frame that runs nothing, loads nothing and has no origin, and
+const closed = css({ color: 'textMuted' });
+
+// One line of a card. A private one says only that it is private until you open it. HTML shows in a frame that runs nothing, loads nothing and has no origin, and
 // a field that has only a form shows the form.
 export function QuestionField(props: QuestionFieldProps): ReactNode {
   return match(props.field)
@@ -74,5 +76,6 @@ export function QuestionField(props: QuestionFieldProps): ReactNode {
         value={props.draft ?? ''}
       />
     ))
+    .with({ isPrivate: true }, () => <span className={closed}>Private</span>)
     .exhaustive();
 }

@@ -59,6 +59,9 @@ export interface PolicyInput {
   readonly answers?: AnsweredAction;
 }
 
+// What the policy judged of an action, whoever then answered for it.
+export type PolicyFacts = Omit<PolicyInput, 'check' | 'presence'>;
+
 export interface AnsweredAction {
   readonly operation: string;
 

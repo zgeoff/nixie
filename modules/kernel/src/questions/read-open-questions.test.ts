@@ -5,6 +5,7 @@ import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import type { AnyScope, AttemptContext, QuestionID, ReadTx } from '../types.ts';
+import { startTestDiary } from './test-utils/start-test-diary.ts';
 
 async function setupTest() {
   const kit = defineFeature<Record<string, never>>()({
@@ -193,4 +194,16 @@ test("#readOpenQuestions keeps a feature's read transaction usable where any fea
 
   expectTypeOf<ReadTx<Shed>>().toExtend<ReadTx<AnyScope>>();
   expectTypeOf<AttemptContext<Shed>['read']>().toExtend<AttemptContext['read']>();
+});
+
+test('#readOpenQuestions lists a card by what its action uses, and leaves it out for anything else', async () => {
+  const ctx = await startTestDiary();
+  const actionID = await ctx.write('larkspur');
+  const waiting = await ctx.readWaitingOn('book-1');
+  const elsewhere = await ctx.readWaitingOn('book-2');
+
+  expect({
+    waiting: waiting.map((question) => question.actionID),
+    elsewhere,
+  }).toStrictEqual({ waiting: [actionID], elsewhere: [] });
 });

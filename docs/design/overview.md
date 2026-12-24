@@ -49,7 +49,8 @@ You write: "Tell Sam that 10 still works on Saturday."
 3. That becomes an [action](core/kernel-actions.md). Mail says what it would do: send to Sam's
    address, through the mail service's site, with no way to undo it.
 4. Your [rules](core/rules.md) judge that. If one allows mail to Sam, the action goes on. If not,
-   you see [a card](core/cards-and-answers.md), where you can change the words before you approve.
+   you see [a card](../architecture/cards-and-answers.md), where you can change the words before you
+   approve.
 5. The kernel commits the action and the mail to send in one write. Only then does
    [the send](core/sends.md) start, with [a network](core/outside-access.md) that reaches the mail
    service's site and nowhere else. The [secrets](core/secrets.md) service adds the key as the
@@ -187,7 +188,7 @@ with nothing left to say is not a condition.
 | Area                     | Page                                                                 | What it settles                                           |
 | ------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------- |
 | Acting                   | [Actions](core/kernel-actions.md)                                    | the path from a request to its result                     |
-|                          | [Cards and answers](core/cards-and-answers.md)                       | asking you, and hearing what you changed                  |
+|                          | [Cards and answers](../architecture/cards-and-answers.md)            | asking you, and hearing what you changed                  |
 |                          | [Rules](core/rules.md)                                               | what the rules judge, and which rulings win               |
 |                          | [Suggested rules and mandates](core/suggested-rules-and-mandates.md) | rules that nixie offers, and rules that end               |
 | Reaching outside         | [Sends](core/sends.md)                                               | changing something outside once, and saying what is known |

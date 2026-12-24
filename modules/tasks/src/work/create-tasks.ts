@@ -65,7 +65,7 @@ export function createTasks(options: CreateTasksOptions) {
       return [{ type: TASK_SUBJECT_TYPE, id: toTaskID(reply.threadID) }];
     },
     onTurnEnded: (tx, end) => writeTurnEnded(tx, parts, end),
-    onRequestEnded: (tx, end) => writeRequestMetered(tx, options.priceAnswer, end),
+    onRequestEnded: (tx, end) => writeRequestMetered(tx, options.findPrice, end),
   });
 
   const kit = defineFeature<TasksTables>()({
@@ -145,6 +145,18 @@ export function createTasks(options: CreateTasksOptions) {
       const task = await readTask(tx, toTaskID(threadID));
 
       return task === null ? null : readTaskName(tx, task);
+    }),
+
+    // Whether the open run of a thread has a dollar limit, so its model needs a known price.
+    needsPrice: kit.readPort(async (tx, threadID: string): Promise<boolean> => {
+      const run = await tx.db
+        .selectFrom('tasks_runs')
+        .select('limit_dollars')
+        .where('thread_id', '=', threadID)
+        .where('state', '=', 'open')
+        .executeTakeFirst();
+
+      return typeof run?.limit_dollars === 'number';
     }),
 
     // The parts of nixie's own context that the task of a thread reads.

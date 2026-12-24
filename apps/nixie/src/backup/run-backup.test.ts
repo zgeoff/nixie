@@ -3,6 +3,7 @@ import { existsSync, linkSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hostContract } from '@heynixie/contract/host';
+import { requestBackup } from '@heynixie/local-server';
 import { checkDataFile, openSqliteStore, writeBackup } from '@heynixie/store-sqlite';
 import { implement } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
@@ -40,10 +41,10 @@ async function setupTest() {
         filesDir: null,
         rootKeyPath: null,
         socketPath,
-        send: fetch,
         print: (line) => {
           lines.push(line);
         },
+        requestBackup: (named, deadlineMs) => requestBackup(socketPath, fetch, named, deadlineMs),
         hostDeadlineMs,
         clock: { now: () => 5000, sleep: () => Promise.resolve() },
         ids: systemIDs,

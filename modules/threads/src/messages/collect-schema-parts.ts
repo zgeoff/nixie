@@ -1,8 +1,29 @@
 import { isRecord } from '@zgeoff/std';
 
-const PART_KEYWORDS = ['items', 'additionalProperties', 'propertyNames'] as const;
-const LIST_KEYWORDS = ['prefixItems', 'anyOf', 'oneOf', 'allOf'] as const;
-const MAP_KEYWORDS = ['properties', 'patternProperties', '$defs'] as const;
+const PART_KEYWORDS = [
+  'items',
+  'additionalItems',
+  'unevaluatedItems',
+  'contains',
+  'additionalProperties',
+  'unevaluatedProperties',
+  'propertyNames',
+  'not',
+  'if',
+  'then',
+  'else',
+] as const;
+
+const LIST_KEYWORDS = ['items', 'prefixItems', 'anyOf', 'oneOf', 'allOf'] as const;
+
+const MAP_KEYWORDS = [
+  'properties',
+  'patternProperties',
+  'dependentSchemas',
+  'dependencies',
+  '$defs',
+  'definitions',
+] as const;
 
 // The schemas directly inside a JSON Schema, its named definitions included. Data a schema carries,
 // such as a default, is no part.

@@ -220,8 +220,10 @@ A task compares prices each Monday at 09:00, with a limit of 50 cents.
    so it comes once and is marked late.
 3. **A crash during a search.** The step runs again under the same keys. The search happened once,
    and counts once toward the 5.
-4. **A model service that goes silent.** The agent ends the request and tries again. After too many
-   tries the task run fails, and the assistant wakes and hears why, whatever `report` says.
+4. **A model service that goes silent.** The agent ends the request. The service may have charged
+   for it, and nobody knows how much, so the task holds and says so. A task with no dollar limit
+   tries again. After too many tries its task run fails, and the assistant wakes and hears why,
+   whatever `report` says.
 5. **A model with no known price.** You choose another model for tasks. The next request would count
    nothing toward the 50 cents, so the task holds and says so.
 6. **A forget of the task.** Its brief, transcript and reports go, and its trigger stops firing at

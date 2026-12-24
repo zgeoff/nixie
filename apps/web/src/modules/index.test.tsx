@@ -126,6 +126,7 @@ test('it keeps the program off the card that asks to run code until you open it,
     'kernel.result': {
       result: null,
       input: { kind: 'present', value: { program: 'print(9)' } },
+      card: null,
     },
   });
 
@@ -154,6 +155,7 @@ test('it keeps the program off the card that asks to run code until you open it,
   stub.updateValue('kernel.result', {
     result: null,
     input: { kind: 'present', value: { program: 'print(10)' } },
+    card: null,
   });
 
   streams.opened[0]?.push({
@@ -166,6 +168,7 @@ test('it keeps the program off the card that asks to run code until you open it,
   stub.updateValue('kernel.result', {
     result: { kind: 'done', actionID: 'action-9', value: { stdout: 'ten' } },
     input: { kind: 'present', value: { program: 'print(11)' } },
+    card: null,
   });
 
   streams.opened[0]?.push({

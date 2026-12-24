@@ -6,6 +6,7 @@ import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { copyStore } from '../staging/copy-store.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
+import { readFileIdentity } from './read-file-identity.ts';
 import { readStoreNames } from './read-store-names.ts';
 import { writeFilesCopy } from './write-files-copy.ts';
 
@@ -19,8 +20,8 @@ export interface BackupRequest {
   // The folder the files' bytes live in, or null when they live in the store.
   readonly filesDir: string | null;
 
-  // The root key file that start reads, which the files' copy leaves out. A stopped backup's command
-  // may have none, and then refuses before it copies files.
+  // The root key file that start reads, which the files' copy leaves out. A backup with files refuses
+  // without one.
   readonly rootKeyPath: string | null;
 }
 
@@ -84,6 +85,27 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
     };
   }
 
+  if (request.filesDir !== null && request.rootKeyPath === null) {
+    return {
+      kind: 'refused',
+      reason: 'no-root-key-path',
+      detail: `NIXIE_ROOT_KEY_PATH is unset, so the backup can't tell the root key from the files in ${request.filesDir}; set it to the root key file nixie start reads, then back up again`,
+    };
+  }
+
+  const rootKey =
+    request.filesDir === null || request.rootKeyPath === null
+      ? null
+      : await readFileIdentity(request.rootKeyPath);
+
+  if (request.filesDir !== null && rootKey === null) {
+    return {
+      kind: 'refused',
+      reason: 'no-root-key',
+      detail: `NIXIE_ROOT_KEY_PATH names ${String(request.rootKeyPath)}, where no file is, so the backup can't tell the root key from the files in ${request.filesDir}; set it to the root key file nixie start reads, then back up again`,
+    };
+  }
+
   // With the files in a folder, the backup is whole only once they are in it too, so the store's
   // copy goes into the .partial folder that the rename names last.
   const copyFolder = request.filesDir === null ? request.folder : `${request.folder}.partial`;
@@ -99,14 +121,10 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
 
   // After the store, so each file the copied store names was in the folder before the copy began.
   if (request.filesDir !== null) {
-    invariant(request.rootKeyPath !== null, 'a backup with files refuses with no root key path');
+    invariant(rootKey !== null, 'a backup with files refuses with no root key');
 
     try {
-      await writeFilesCopy(
-        request.filesDir,
-        join(copyFolder, BACKUP_FILES_FOLDER),
-        request.rootKeyPath,
-      );
+      await writeFilesCopy(request.filesDir, join(copyFolder, BACKUP_FILES_FOLDER), rootKey);
     } catch (error) {
       rmSync(copyFolder, { recursive: true, force: true });
       throw error;

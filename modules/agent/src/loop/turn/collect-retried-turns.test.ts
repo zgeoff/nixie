@@ -35,6 +35,7 @@ function setupTest() {
       requestID: 'r-1',
       purpose: 'turn',
       contextWindow: 1000,
+      choice: { provider: 'greenhouse', model: 'greenhouse-1', effort: 'high' },
       atMs: 0,
     }),
     failed: (turnID: string, atMs: number): RecordSpec => ({

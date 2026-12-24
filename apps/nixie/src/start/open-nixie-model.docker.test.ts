@@ -22,6 +22,7 @@ async function setupTest(
     ...plan,
     runtime: docker.runtime,
     baseURL: `${api.baseURL}/anthropic`,
+    shedURL: `${api.baseURL}/shed`,
   });
 
   return {
@@ -55,25 +56,17 @@ async function setupTest(
     killSandbox: async (id: string) => {
       await Bun.$`docker kill nixie-sandboxes-${id}`.quiet();
     },
-    chooseConversationModel: async (model: string) => {
-      const profile = await host.you.act('models.set-profile', {
-        profileID: 'chosen',
-        model,
-        effort: 'low',
-        contextWindow: 200_000,
-        prices: null,
+    chooseShed: async () => {
+      const chosen = await host.you.act('models.choose', {
+        conversation: { provider: 'shed', model: 'claude-sonnet-5-5' },
       });
 
-      invariant(profile.kind === 'done', `the profile write ended ${profile.kind}`);
-
-      const chosen = await host.you.act('models.set-roles', { conversation: 'chosen' });
-
-      invariant(chosen.kind === 'done', `the role choice ended ${chosen.kind}`);
+      invariant(chosen.kind === 'done', `the choice ended ${chosen.kind}`);
     },
   };
 }
 
-test("it answers from a sandbox on the role's profile, in a new one in place of the old once the model changes, and adds the provider's key only on the way out", async () => {
+test("it answers from a sandbox on the chosen model, in a new one in place of the old once the provider changes, and adds each provider's key only on the way out", async () => {
   const ctx = await setupTest([
     buildMessagesStream({
       blocks: [{ type: 'text', text: 'Sow the peas in March.' }],
@@ -93,7 +86,7 @@ test("it answers from a sandbox on the role's profile, in a new one in place of 
     expect(texts).toHaveLength(2);
   });
 
-  await ctx.chooseConversationModel('claude-sonnet-5-5');
+  await ctx.chooseShed();
   await ctx.post('And the onions?');
 
   const texts = await waitFor(async () => {
@@ -136,8 +129,8 @@ test("it answers from a sandbox on the role's profile, in a new one in place of 
         model: 'claude-haiku-5-5',
       },
       {
-        url: `${ctx.api.baseURL}/anthropic/v1/messages?beta=true`,
-        key: 'orchard-secret-key',
+        url: `${ctx.api.baseURL}/shed/v1/messages?beta=true`,
+        key: 'shed-secret-key',
         model: 'claude-sonnet-5-5',
       },
     ],

@@ -148,7 +148,7 @@ You approve a mail to `sam@shop.example`, then block that address.
 - [Outside access](../core/outside-access.md): the places an action names, and those found on the
   way.
 - [Background network](../core/background-network.md): a poll of a blocked place stops.
-- [Cards and answers](../core/cards-and-answers.md): the edit of a proposal.
+- [Cards and answers](../../architecture/cards-and-answers.md): the edit of a proposal.
 - [Events and forgetting](../core/events-and-forgetting.md): `neverForgotten` and `tx.forget`.
 - [Devices and taps](../core/devices-and-taps.md): the tap that lifting a block takes.
 - [The web client](../core/web-client.md): the module, its page and its `forgets`.

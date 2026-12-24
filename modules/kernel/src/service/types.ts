@@ -124,6 +124,10 @@ export interface ServiceContext {
 // An action's input as it stands before the operation's own check.
 interface InputToCheck {
   readonly schema: z.ZodType;
+
+  // As the caller sent it, which decides the branch of a choice that the parser takes, and as the
+  // parser gave it, with each default and transform.
+  readonly sent: unknown;
   readonly value: unknown;
   readonly tx: { readonly wired: WiredRead; readonly action: ActionOrigin };
 }

@@ -20,8 +20,10 @@ export async function installSmall(
     clock: parts.clock,
     ids: parts.ids,
     roles: ROLES,
-    build: (actors) => buildSmall(actors, { log: parts.log, clock: parts.clock, checks: [] }).plan,
-    imports: [],
+    build: (actors) => ({
+      plan: buildSmall(actors, { log: parts.log, clock: parts.clock, checks: [] }).plan,
+      imports: [],
+    }),
   });
 
   return created.kind === 'created' ? { kind: 'installed' } : created;

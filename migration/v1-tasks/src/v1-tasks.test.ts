@@ -71,7 +71,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     renderSystem: () => Promise.resolve('Do the work.'),
     readCarriedTaskID: () => carried.task?.taskID ?? null,
     ownerName: 'Robin',
-    priceAnswer: () => Promise.resolve(null),
+    findPrice: () => Promise.resolve(null),
     hasPrices: () => Promise.resolve(false),
     wakeLimit: 20,
   });

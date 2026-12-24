@@ -53,7 +53,7 @@ async function setupTest(sends: 'running' | 'held' = 'running') {
 
   await createInstallation(
     { ...store, close: () => Promise.resolve() },
-    { ...opening, build: () => plan, imports: [] },
+    { ...opening, build: () => ({ plan, imports: [] }) },
   );
 
   const installation = await openInstallation(store, opening);

@@ -29,9 +29,11 @@
     "ts-pattern": "catalog:"
   },
   "devDependencies": {
+    "@babel/core": "catalog:",
     "@pandacss/dev": "catalog:",
     "@pandacss/preset-base": "catalog:",
     "@pandacss/preset-panda": "catalog:",
+    "@rolldown/plugin-babel": "catalog:",
     "@testing-library/react": "catalog:",
     "@testing-library/user-event": "catalog:",
     "@types/react": "catalog:",
@@ -39,6 +41,7 @@
     "@vitejs/plugin-react": "catalog:",
     "@zgeoff/bun-test-react": "catalog:",
     "@zgeoff/testing": "catalog:",
+    "babel-plugin-react-compiler": "catalog:",
     "vite": "catalog:"
   }
 }

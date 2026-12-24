@@ -95,6 +95,7 @@ async function setupTest() {
 
       await waitForQuiet();
     },
+    lookAgain: () => testHost.write(bench.feature, (tx) => bench.work.lookAgain(tx.wired, 'call')),
     stopJob: () =>
       testHost.write(bench.feature, (tx) => tx.stopCause({ type: 'bench.job', id: 'job-1' })),
   };
@@ -181,4 +182,51 @@ test("it closes a step's socket once the step has returned", async () => {
   await ctx.call();
 
   expect(ctx.net.sockets.map((socket) => socket.over.aborted)).toStrictEqual([true]);
+});
+
+test('it steps a thread at once that is asked to look again before its next time, and not one that waits for nothing', async () => {
+  const ctx = await setupTest();
+
+  const steps: number[] = [];
+
+  ctx.script.runStep = async (step) => {
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+
+    steps.push(ctx.clock.now());
+
+    return steps.length === 1 ? { nextAtMs: ctx.clock.now() + 60_000 } : undefined;
+  };
+
+  await ctx.call();
+
+  ctx.clock.advance(1000);
+
+  await waitForQuiet();
+
+  const first = await ctx.lookAgain();
+
+  await waitForQuiet();
+
+  const second = await ctx.lookAgain();
+
+  await waitForQuiet();
+
+  expect({ heard: [first, second], steps }).toStrictEqual({
+    heard: [true, true],
+    steps: [0, 1000],
+  });
+});
+
+test('it asks to be asked again when a step of the thread runs, which may have looked too early', async () => {
+  const ctx = await setupTest();
+
+  ctx.holdSocket();
+
+  await ctx.call();
+
+  const hasLooked = await ctx.lookAgain();
+
+  expect(hasLooked).toBe(false);
 });

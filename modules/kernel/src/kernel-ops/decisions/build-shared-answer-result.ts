@@ -38,6 +38,7 @@ function buildSharedResult(result: ActionResult): ActionResult {
       actionID: refused.actionID,
       refusal: null,
       isPrivate: true,
+      ...(refused.edits === undefined ? {} : { edits: refused.edits }),
     }))
     .with({ kind: 'failed' }, (failed) => ({ ...failed, reason: PRIVATE_REASON }))
     .with({ kind: 'sending' }, { kind: 'sent' }, (valueless) => valueless)

@@ -38,9 +38,7 @@ export async function readAnswerImpact(
   const edits = row?.send_id === null ? (answer.edits ?? []) : [];
   const actionID = toTagged<ActionID>(plan.actionID);
 
-  const target = await readTargetImpact(kit, ktx, { actionID, edits, reads });
-
-  return plan.runs ? target : { ...target, answers: null };
+  return readTargetImpact(kit, ktx, { actionID, edits, reads });
 }
 
 const ANSWER_ONLY: BorrowedImpact = { impact: ANSWER_ONLY_IMPACT, answers: null };

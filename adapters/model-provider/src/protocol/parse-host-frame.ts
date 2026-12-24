@@ -1,4 +1,5 @@
 import { isOneOf, isRecord } from '@zgeoff/std';
+import { EFFORTS } from '../constants.ts';
 import type {
   ModelMessage,
   ModelRequest,
@@ -35,7 +36,6 @@ export function parseHostFrame(frame: unknown): HostFrame | null {
 }
 
 const APIS = ['anthropic-messages', 'openai-responses'] as const;
-const EFFORTS = ['low', 'medium', 'high', 'xhigh'] as const;
 const LIFETIMES = ['short', 'long'] as const;
 
 function parseProfile(value: unknown): ProviderProfile | null {
@@ -65,8 +65,15 @@ function parseProfile(value: unknown): ProviderProfile | null {
   }
 
   const maxTokens = value['maxTokens'];
+  const unlisted = value['unlisted'];
 
   if (maxTokens !== undefined && !isRequestNumber(maxTokens)) {
+    return null;
+  }
+
+  const contextWindow = isRecord(unlisted) ? unlisted['contextWindow'] : undefined;
+
+  if (unlisted !== undefined && !isRequestNumber(contextWindow)) {
     return null;
   }
 
@@ -77,6 +84,7 @@ function parseProfile(value: unknown): ProviderProfile | null {
     credential,
     effort,
     cacheLifetime,
+    ...(isRequestNumber(contextWindow) ? { unlisted: { contextWindow } } : {}),
     ...(maxTokens === undefined ? {} : { maxTokens }),
   };
 }
@@ -89,9 +97,14 @@ function parseCredential(value: unknown): ProviderCredential | null {
   const kind = value['kind'];
   const accountID = value['accountID'];
   const planType = value['planType'];
+  const upstream = value['upstream'];
 
   if (kind === 'api_key' || kind === 'claude_plan') {
     return { kind };
+  }
+
+  if (kind === 'openrouter_key') {
+    return typeof upstream === 'string' ? { kind, upstream } : { kind };
   }
 
   return kind === 'chatgpt_plan' && typeof accountID === 'string' && typeof planType === 'string'

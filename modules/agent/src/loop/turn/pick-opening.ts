@@ -6,6 +6,9 @@ export interface OpeningFacts {
   // The name of the thread's model, or null while it has none.
   readonly model: string | null;
 
+  // The ID of the model's provider, or null while it has none.
+  readonly provider: string | null;
+
   // The digest of the thread's prompt and tools now, or null once the turn opened a transcript or
   // sent a request, since a turn keeps those it began with.
   readonly digest: string | null;
@@ -16,7 +19,7 @@ export type Opening =
   | { readonly kind: 'renew'; readonly reason: RenewalReason };
 
 // How the transcript opens before the next request, or null when it is open already. A changed prompt,
-// tool list or model opens another one.
+// tool list, model or provider opens another one, so no company gets words that it never saw.
 export function pickOpening(records: readonly LoopRecord[], facts: OpeningFacts): Opening | null {
   if (facts.model === null) {
     return null;
@@ -26,7 +29,9 @@ export function pickOpening(records: readonly LoopRecord[], facts: OpeningFacts)
 
   if (opened !== undefined) {
     const isChanged = facts.digest !== null && opened.digest !== facts.digest;
-    const isMoved = facts.digest !== null && opened.model !== facts.model;
+
+    // A turn keeps the model it began with, so its model only moves once it had to wait for one.
+    const isMoved = opened.model !== facts.model || opened.provider !== facts.provider;
 
     if (isChanged) {
       return { kind: 'renew', reason: 'definitions' };

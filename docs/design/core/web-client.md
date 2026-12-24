@@ -64,7 +64,7 @@ interface WebModule {
 
   // This module's own forget, for the subjects that its subjects.types names. Left out, the page
   // runs kernel.forget.
-  forgets?: { operation: string; toInput: (subject: SubjectRef) => unknown };
+  forgets?: (subject: SubjectRef) => ForgetCall;
 
   // What this module's feature keeps that quotes, links to or holds the subject. null for nothing.
   describeForget?: (subject: SubjectRef, read: ReadAct) => Promise<ForgetDescription | null>;
@@ -92,8 +92,13 @@ interface ForgetDescription {
 
   // The action to run in place of a plain forget, when what you forget was made together with more: the
   // code run, for a file it sent. Only the module that owns the subject gives it.
-  forget?: { operation: string; input: unknown };
+  forget?: ForgetCall;
 }
+
+// One operation with its own input, so a wrong pair fails the type check.
+type ForgetCall = {
+  [Name in OperationName]: { operation: Name; input: InputOf<Name> };
+}[OperationName];
 ```
 
 ### Calls and their types
@@ -197,8 +202,11 @@ type UnsentState =
 - The module whose `subjects.types` names a type owns it, and the build's check refuses a second
   owner. The page runs one action: the `forget` that its owner describes, or else the owner's
   `forgets`, or else `kernel.forget`.
-- `describeForget` replaces `SourceOffer`, which goes. What a module would have offered after the
-  forget is a line of the confirmation before it.
+- The confirmation lists what else the forget takes. After the forget, the page offers nothing more.
+- The files module owns every file, so it answers for a file that a code run wrote. It names the
+  code run's other files, and gives `code.forget` as the action.
+- A message that sent a file of a code run is forgotten alone. The confirmation says that the file
+  stays, and where to forget it with its code run.
 
 ### A press
 

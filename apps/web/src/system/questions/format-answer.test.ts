@@ -104,6 +104,7 @@ test.each<[AnswerResult, string]>([
         choice: 'reject',
         atMs: 1,
         presence: null,
+        answeredFrom: null,
       },
       result: null,
     },
@@ -126,6 +127,7 @@ test.each<[AnswerResult, string]>([
         choice: 'approve',
         atMs: 1,
         presence: null,
+        answeredFrom: null,
       },
       result: {
         kind: 'failed',

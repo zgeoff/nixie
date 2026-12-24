@@ -1,6 +1,7 @@
 import { P, isMatching, match } from 'ts-pattern';
 import { describeUnfinished } from '../errors/describe-call-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../forget/constants.ts';
+import { formatClosedState } from './format-closed-state.ts';
 import { isBegunStop } from './is-begun-stop.ts';
 import type { AnswerResult, AnsweredResult } from './types.ts';
 
@@ -25,21 +26,7 @@ export function formatAnswer(answer: AnswerResult, choice: string): string {
         ? `It was already answered. ${formatResult(closed.result)}`
         : formatResult(closed.result),
     )
-    .with({ kind: 'closed' }, (closed) =>
-      match(closed.state)
-        .with({ kind: 'answered' }, (state) =>
-          state.choice === 'reject'
-            ? 'It was already answered: rejected.'
-            : `It was already answered: ${state.choice === 'approve' ? 'approved' : state.choice}.`,
-        )
-        .with(
-          { kind: 'withdrawn', by: { kind: 'changed' } },
-          () => 'It was withdrawn because what it would use changed.',
-        )
-        .with({ kind: 'withdrawn' }, () => 'It was withdrawn before anyone answered.')
-        .with({ kind: 'expired' }, () => 'Nobody answered it in time, so nothing ran.')
-        .exhaustive(),
-    )
+    .with({ kind: 'closed' }, (closed) => formatClosedState(closed.state))
     .with(
       { kind: 'stale' },
       () => 'This changed after you opened it, so nothing ran. Check it again, then answer.',

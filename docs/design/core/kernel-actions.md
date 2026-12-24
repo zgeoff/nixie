@@ -3,8 +3,8 @@
 - **Decision records:** [0066](../../decisions/0066-presence-is-opaque-evidence.md),
   [0068](../../decisions/0068-an-action-runs-once-under-its-callers-key.md),
   [0078](../../decisions/0078-one-check-before-the-rules.md)
-- **Read with:** [cards and answers](cards-and-answers.md), which owns what you see and press, and
-  [sends](sends.md), which owns everything after an action leaves nixie
+- **Read with:** [cards and answers](../../architecture/cards-and-answers.md), which owns what you
+  see and press, and [sends](sends.md), which owns everything after an action leaves nixie
 
 Everything nixie does is an action: one run of an operation, judged by the rules and recorded. The
 path from the request to its result is built, and
@@ -218,7 +218,26 @@ interface Host {
 
 // Every value that a field of the schema marks, such as a file, an ID or a time. The walk that finds
 // files today moves here, beside field.
-collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'file', … }, value: 'fil_9k2' }]
+collectMarkedValues(schema, value);
+// → [{ path: ['photo'], mark: { kind: 'file', … }, value: 'fil_9k2', isSure: true, isName: false }]
+// isSure is false when the parser may have read the value as something else, such as a link.
+// isName is true when the value names a key, as in a record from files to captions.
+// textMarks: the marks whose fields also take text, for what a model wrote with short IDs and times.
+// isEveryBranch: also the branches after the first that the value surely fits.
+collectMarkedValues(schema, value, { textMarks, isEveryBranch });
+
+// The value of each field.file() that the type reaches as it parses, also one that a JSON Schema
+// can't show, such as a file in a set.
+collectParsedFiles(type, sent); // → [{ value: 'fil_9k2', mediaTypes: ['image/*'], maxBytes: null }]
+
+// Whether the type takes the input only because its file fields take the values that the last
+// argument picks. False for a text that another branch takes too.
+isFileNeeded(type, sent, (file) => file.value === 'fil_9k2');
+
+// A zod type as a JSON Schema that also notes a refine, a transform and whatever else JSON Schema
+// can't say. A walk over the schema of a listing reads these notes too, and the listing never shows
+// them.
+buildFieldSchema(type, 'input');
 ```
 
 ## Constraints
@@ -263,6 +282,26 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
   get their IDs, and neither feature names the other.
 - Such an action is still a read to the rules, and still routine in activity.
 
+### Marked values
+
+- The walk never leaves out a marked value. In a choice, it takes every branch up to the first that
+  the value surely fits, because the parser takes one of those.
+- A value surely fits only when the walk read every keyword that decides it. A pattern, a format, a
+  length, a refine and a keyword that the kernel doesn't know leave the fit open.
+- A mark is sure when every branch that the parser may take has it. When a mark isn't sure, look at
+  the value too before you act on it. A text that names no file is only a text.
+- The walk never runs a pattern from a schema, because a schema from outside may hold a pattern that
+  never finishes. So a file under a pattern of keys isn't sure.
+- `collectParsedFiles` gives each value that a `field.file()` took as the type parsed, also in a
+  branch that then failed.
+- An input type gives the same value each time it parses an input. The kernel parses a held action's
+  input again when you answer, and the file check parses it again to find each file.
+- A template literal never holds a file, because no field in it takes a value of its own. The kernel
+  refuses to read the schema of one that does.
+- A service's `checkInput` gets the input as it was sent and as the parser gave it. The input as
+  sent decides the branch, and still has a file that a transform changes. The parsed input has each
+  default.
+
 ### Offered operations
 
 - `isOffered` hides an operation from `listOffered` alone. A request for it by name still runs its
@@ -299,8 +338,7 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
 
 ### What arrives in the middle
 
-[Cards and answers](cards-and-answers.md#what-arrives-in-the-middle) covers an action once it has a
-card.
+[Cards and answers](../../architecture/cards-and-answers.md) covers an action once it has a card.
 
 | Arrives                  | Before the rules allow it                                                     | `prepare` runs                                                          |
 | ------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------- |

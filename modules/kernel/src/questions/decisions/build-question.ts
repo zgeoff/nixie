@@ -23,6 +23,7 @@ export function buildQuestion(
     choices: QUESTION_SCHEMAS.choices.parse(JSON.parse(row.choices_json)),
     description,
     raisedAtMs: row.raised_at_ms,
+    askedAtMs: row.asked_at_ms,
     expiry:
       row.expires_at_ms === null || row.expiry_source === null
         ? null
@@ -43,6 +44,9 @@ export function buildQuestionState(row: QuestionRow): QuestionState<string> {
       choice: row.choice ?? '',
       atMs,
       presence: QUESTION_SCHEMAS.presence.parse(JSON.parse(row.answered_presence_json ?? 'null')),
+      answeredFrom: QUESTION_SCHEMAS.answeredFrom
+        .nullable()
+        .parse(JSON.parse(row.answered_from ?? 'null')),
     }))
     .with('withdrawn', () => ({
       kind: 'withdrawn' as const,

@@ -11,16 +11,25 @@ import type {
 import { buildEventTap } from './build-event-tap.ts';
 import { createRoute } from './create-route.ts';
 import type { PackageRoute } from './create-route.ts';
+import { defineUnlistedModel } from './define-unlisted-model.ts';
 import { parseAPIError } from './parse-api-error.ts';
 import { parseStreamEvent } from './parse-stream-event.ts';
 import { pickFailureKind } from './pick-failure-kind.ts';
+import { pickRetryAtMs } from './pick-retry-at-ms.ts';
 import { readCappedText } from './read-capped-text.ts';
 import { toPackageContext } from './to-package-context.ts';
 import { toProviderEvent } from './to-provider-event.ts';
 import type { StreamEvent } from './types.ts';
 
 interface Refusal {
-  failure: { readonly error: FailureKind; readonly detail: string } | null;
+  failure: {
+    readonly error: FailureKind;
+    readonly detail: string;
+    readonly retryAtMs?: number;
+  } | null;
+
+  // why the one send failed with no answer
+  sendIssue: string | null;
 }
 
 // The guest half: sends one request through the provider package and streams its deltas, then one
@@ -34,7 +43,7 @@ export async function* streamModelAnswer(
 ): AsyncGenerator<ModelEvent> {
   const errorResponses: APIError[] = [];
   const events: StreamEvent[] = [];
-  const refusal: Refusal = { failure: null };
+  const refusal: Refusal = { failure: null, sendIssue: null };
   const sendOnce = makeRecordedSend(send, { errorResponses, events, refusal });
 
   const route = await createRoute(profile, sendOnce);
@@ -44,7 +53,11 @@ export async function* streamModelAnswer(
 
   models.setProvider(route.provider);
 
-  const listed = models.getModel(route.provider.id, profile.model);
+  const listed =
+    models.getModel(route.provider.id, profile.model) ??
+    (profile.unlisted === undefined
+      ? undefined
+      : defineUnlistedModel(profile, route.provider.id, profile.unlisted.contextWindow));
 
   if (listed === undefined) {
     yield {
@@ -77,16 +90,18 @@ export async function* streamModelAnswer(
   const failure = refusal.failure;
 
   if (failure !== null && !signal.aborted) {
-    yield { kind: 'failed', error: failure.error, detail: failure.detail };
+    yield { kind: 'failed', ...failure };
 
     return;
   }
 
   yield toProviderEvent(message, {
     model: profile.model,
+    cacheLifetime: profile.cacheLifetime,
     isAborted: signal.aborted,
     events,
     errorResponse: errorResponses.at(-1) ?? null,
+    sendIssue: refusal.sendIssue,
   });
 }
 
@@ -109,9 +124,18 @@ const RESPONSE_LIMITS = {
 function makeRecordedSend(send: SendRequest, recorded: Recorded): SendRequest {
   let sends = 0;
 
-  const refuse = (detail: string, error: FailureKind = 'unknown'): never => {
-    recorded.refusal.failure ??= { error, detail };
+  const refuse = (detail: string, error: FailureKind = 'unknown', retry = {}): never => {
+    recorded.refusal.failure ??= { error, detail, ...retry };
     throw new Error(detail);
+  };
+
+  const sendNoted: SendRequest = async (url, init) => {
+    try {
+      return await send(url, init);
+    } catch (error) {
+      recorded.refusal.sendIssue = error instanceof Error ? error.message : String(error);
+      throw error;
+    }
   };
 
   return async (url, init) => {
@@ -121,7 +145,7 @@ function makeRecordedSend(send: SendRequest, recorded: Recorded): SendRequest {
       return refuse('the provider package sent a second request for one model request');
     }
 
-    const response = await send(url, { ...init, redirect: 'manual' });
+    const response = await sendNoted(url, { ...init, redirect: 'manual' });
 
     if (response.status >= 300 && response.status < 400) {
       await response.body?.cancel();
@@ -132,15 +156,19 @@ function makeRecordedSend(send: SendRequest, recorded: Recorded): SendRequest {
     if (!response.ok) {
       const body = await readCappedText(response, RESPONSE_LIMITS.errorBodyBytes);
 
+      const retryAtMs = pickRetryAtMs(response.headers, Date.now());
+      const retry = retryAtMs === null ? {} : { retryAtMs };
+
       // The status alone still says whether the API refused the input, so a retry never resends it.
       if (body === null) {
         return refuse(
           'the model API sent an error body past the limit',
           pickFailureKind({ status: response.status, code: null, message: '' }),
+          retry,
         );
       }
 
-      recorded.errorResponses.push(parseAPIError(response.status, body));
+      recorded.errorResponses.push({ ...parseAPIError(response.status, body), ...retry });
 
       return new Response(body, response);
     }

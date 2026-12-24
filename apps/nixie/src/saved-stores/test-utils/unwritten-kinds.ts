@@ -29,6 +29,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'kernel.send-retry-scheduled': NO_SEND,
   'kernel.send-unknown': NO_SEND,
   'kernel.send-working': NO_SEND,
+  'models.key-refused': 'the story sends no model request that a provider could refuse',
+  'models.key-taken': 'the story sets up no key file',
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
   'notebook.note-restored': 'no operation, worker or import of the notebook restores a note',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
@@ -51,7 +53,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'threads.wait-gone':
     'only a release that no longer offers the trigger of a wait marks it, and the story runs one release',
   'threads.wait-until-set':
-    'only a feature that waits for a reply for whoever asked it to act gives such a wait its end, and the standard distribution has none',
+    'only a feature that waits for a reply for whoever asked it to act gives such a wait its end, and the standard distribution has none. A wait that ends while its source is left out is given one too, and the story runs one release',
   'timers.deferred':
     'only a feature that asks for another try as its time comes defers it, and no feature of the standard distribution asks',
   'timers.failed':

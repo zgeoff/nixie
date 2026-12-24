@@ -173,7 +173,11 @@ test('it reads what a past action was given and returned', async () => {
     kind: 'done',
     actionID: expect.any(String),
     sources: [],
-    value: { result: counted, input: { kind: 'present', value: { shelf: 'attic' } } },
+    value: {
+      result: counted,
+      input: { kind: 'present', value: { shelf: 'attic' } },
+      card: null,
+    },
   });
 });
 
@@ -199,6 +203,7 @@ test('it reads a done result with no value as failed', async () => {
         reason: 'the record of this action is unreadable',
       },
       input: { kind: 'private' },
+      card: null,
     },
   });
 });
@@ -227,11 +232,24 @@ test('it keeps a private result from anyone but the actor who asked', async () =
           kind: 'failed',
           actionID: counted.actionID,
           reason: 'only whoever asked for this may read it',
+          isPrivate: true,
         },
       },
     },
     helper: { value: { result: { kind: 'done', value: { books: 3 }, isPrivate: true } } },
   });
+});
+
+test('it offers nothing private to open once a private result was forgotten', async () => {
+  const ctx = await setupTest();
+  const counted = await ctx.count('helper', 'diary');
+
+  await ctx.forget(counted.actionID);
+
+  const read = await ctx.readResult('owner', counted.actionID);
+
+  expect(read).toMatchObject({ kind: 'done', value: { input: { kind: 'forgotten' } } });
+  expect(JSON.stringify(read)).not.toInclude('isPrivate');
 });
 
 test('it keeps a private input from everyone, the actor who asked too', async () => {

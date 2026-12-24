@@ -261,6 +261,10 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - It writes no first keys while the data repository holds a finished backup. Otherwise a mistyped
   address would get new keys, and the old ones would stay with nobody told. Unfinished data doesn't
   count, because withdrawing the first set can leave some at the right address with no keys.
+- The keys of a removed snapshot count as gone only when storage holds no pack that the key
+  repository's index leaves out, because restic reports success when storage refuses to delete a
+  pack. Until the keys go, each set fails, and its forget stays open. Leftover bytes of the data
+  fail no set, because they are sealed.
 - When the data fails after the keys were written, the job still removes the older keys, once the
   floor passes. The receipt says `failed`.
 - It publishes a set only when its marker is there, its checksums match and its number is above the

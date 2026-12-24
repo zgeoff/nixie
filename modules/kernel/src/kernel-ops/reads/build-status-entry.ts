@@ -7,7 +7,7 @@ import { readStatus } from './read-status.ts';
 const DESCRIPTION = [
   'Says what stands in the way of work: what is paused or held, why and since when, the background work that keeps failing, with how many times, since when and the latest reason, and each feature that nixie left out, with the reason.',
   'Use it when {{ owner.name }} asks what is wrong, or why something has not happened.',
-  'An entry of failing with send is an action that waits to go out, because the rules could not be checked. An entry with untilRestart is an index in memory that stopped, and misses anything newer until nixie restarts. An entry with needsRebuild is a list that lacks something nixie could not read, and nixie rebuilds it at each start. nixie keeps trying every other entry on its own.',
+  'An entry of failing with send is an action that waits to go out, because the rules could not be checked. An entry with untilRestart is an index in memory that stopped, and misses anything newer until nixie restarts. An entry with needsRebuild is a list that lacks something nixie could not read, and nixie rebuilds it at each start. An entry with notRetried failed once, and nixie does not try it again. nixie keeps trying every other entry on its own.',
 ].join(' ');
 
 export function buildStatusEntry(kit: KernelOpsKit): KernelOperationEntry {
