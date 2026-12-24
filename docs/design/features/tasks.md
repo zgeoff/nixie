@@ -60,7 +60,8 @@ what.
   question by an ID.
 - **A time that comes while the task works waits, then is checked against the schedule again.** v1
   skips it. When a one-off no longer works and only waits for something it set itself to wait for,
-  its next start ends that wait. The task reports first, and then starts fresh.
+  the next time of its schedule ends that wait. The task reports first, and then starts fresh. A
+  mail, or anything else that starts it, goes to the waiting task run.
 - **An interrupted task waits for the next message.** v1 goes on by itself.
 - **The assistant may stop a task that works.** v1 leaves that to you, and the assistant can close
   one that rests.
@@ -387,12 +388,17 @@ An ongoing task keeps its thread, so what it set itself to wait for wakes its ne
 task run ends and reports, because a wait can have no end, and a task run that stayed open for it
 would never report and would miss each start.
 
-A wait of a one-off can have no end too. When the next start finds a task run that waits for nothing
-else, tasks ends that run with its waits, sends its report and starts clean. A task run with an open
-card or ask goes on, and the start waits for it.
+A wait of a one-off can have no end too. When the next time of its schedule finds a task run that
+waits for nothing else, tasks ends that run with its waits, sends its report and starts clean. A
+task run with an open card or ask goes on, and the start waits for it.
 
-A task run that waits holds no slot, and the task shows as waiting. `tasks.run-rested` marks it, and
-its next request clears the mark.
+Something that happens, such as a mail, never ends a waiting task run, because it can be the very
+thing that the run waits for. The run hears it and goes on, whatever the trigger's `whileRunning`
+says. Without that, a task that starts when the conversation goes quiet would never start again
+after a wait with no end.
+
+A task run that waits holds no slot, and the task shows as waiting from the end of its turn until
+the next turn opens. The agent service says whether a turn is open.
 
 A task run that finishes at its limit reports first, and then holds. `pickRunEnd` calls it done
 today. The assistant hears of the limit in a message of its own, because the report doesn't mention
@@ -582,8 +588,10 @@ Extend the `feature-tasks` journeys of `bun verify`:
 - You message, pause, resume and stop a task from its page, after reading what the stop cancels.
 - A task reaches its limit on turns, and you raise it from the page.
 - A one-off waits for something by itself, and goes on when it comes.
-- A one-off waits for something that never comes. Its next start ends the wait, and you get the
-  report of the first task run before the second begins.
+- A one-off waits for something that never comes. The next time of its schedule ends the wait, and
+  you get the report of the first task run before the second begins.
+- A one-off that starts on a mail waits for a mail that never comes. The next mail that would start
+  it goes to the task run that waits, which goes on.
 - An ongoing task waits for something that never comes. It still reports, and still starts at its
   next time.
 - The assistant changes a schedule. The conversation shows the new next time, and Undo brings the
