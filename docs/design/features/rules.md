@@ -362,7 +362,7 @@ that and reads the rules alone.
 
 ## How it's built
 
-The engine, its tables, events and workers are built. Seven steps are left:
+The engine, its tables, events and workers are built. Eight steps are left:
 
 1. Addresses that match in any capitals. `is-places-match.ts` compares them exactly today, so a deny
    on `Sam@shop.example` has to catch `sam@shop.example` before a feature sends mail. A pattern such
@@ -373,14 +373,17 @@ The engine, its tables, events and workers are built. Seven steps are left:
    them takes the same form. Write a part of an address in a condition in lower case, such as
    `place.startsWith('sam')`. A part with a capital can never match, so the rule shows that as a
    problem.
-2. `findNameIssue`, `rules.suggest` on the 14-day list, and `rules.waiting`.
-3. The new fields of `rules.list` and `rules.test`, everyone's mandates in `rules.list-standing`,
+2. Text that an ask or a deny catches in any capitals, in a check that compares a text or a pattern.
+   An allow still covers the exact text alone. An operation can take two spellings as one name, as
+   memory does with a topic, and a deny on `Health` must not miss `health`.
+3. `findNameIssue`, `rules.suggest` on the 14-day list, and `rules.waiting`.
+4. The new fields of `rules.list` and `rules.test`, everyone's mandates in `rules.list-standing`,
    and a policy that works out no problems.
-4. `rules.change` for the conversation, with its check of the version and the card that closes.
-5. The rules page: words, the form, new, retire, restore and forget, the tester's fields, mandates.
-6. The approvals page: one card, pictures, the rule form, offers, the parts of the list, the touches
+5. `rules.change` for the conversation, with its check of the version and the card that closes.
+6. The rules page: words, the form, new, retire, restore and forget, the tester's fields, mandates.
+7. The approvals page: one card, pictures, the rule form, offers, the parts of the list, the touches
    on a card, and the two undos.
-7. The pop-up.
+8. The pop-up.
 
 Carry these v1 tests across:
 

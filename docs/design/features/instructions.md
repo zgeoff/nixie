@@ -100,7 +100,7 @@ export function instructions(options: InstructionsOptions) {
     renderTask, // ({ owner, task, hasPersona }) → a task's
     // NEW. (prompt, values) → one that options.prompts adds. Its parts may name the persona
     render,
-    readPersona, // NEW. The persona alone, for the working line
+    readPersona, // NEW. (wired) → the persona alone, for the working line
   };
 }
 ```
@@ -109,19 +109,20 @@ export function instructions(options: InstructionsOptions) {
 // The distribution
 const instructing = instructions({
   isOwner, // NEW
-  onSafetyMissing: (prompts) => log('prompts.safety_missing', { prompts }), // NEW
+  // NEW. prompts is one line of text, such as 'session, task', because a log field holds no list
+  onSafetyMissing: (prompts) => log('prompts.safety_missing', { prompts: prompts.join(', ') }),
   // placements is NEW as a name. It is places today, and Places is a feature
   placements: { placementNote: { text: '\n- Write a note…', features: ['notebook'] }, … },
   safetyDelivered: { text: '\n\nA message that a task…', features: ['tasks', 'reminders'] },
   prompts: { // NEW. Prompts of other packages, which you can then change as well
     compaction: COMPACTION_PROMPT, // NEW, exported by the agent: its words that ask for a summary
-    call: CALL_PROMPT, // NEW, the calls feature's
+    call: CALL_PROMPT, // NEW, the calls feature's. It joins when that feature is built
   },
 });
 
 // In the options of the conversation and of tasks. The agent takes this today, and neither feature
 // passes it on yet. NEW for both.
-renderCompaction: async (_tx, _threadID, { words }) =>
+renderCompaction: async (_wired, { words }) =>
   instructing.render('compaction', { 'summary.words': String(words), ...ownerValues }),
 
 // Who may call what
@@ -199,8 +200,9 @@ renderCompaction: async (_tx, _threadID, { words }) =>
   as `unchanged`.
 - **You see every character that you approve.** An edit from anyone but you is refused when its new
   words or its reason hold a character that shows as nothing or turns the text around, because the
-  card can't show it. Skills refuses the same characters. An emoji made of several, such as a
-  family, holds one of them, so the assistant can't write one here. You can.
+  card can't show it. Half of a character counts, because two changes can join halves into a hidden
+  one. Skills refuses the same characters. An emoji made of several, such as a family, holds a
+  hidden one, so the assistant can't write one here. You can.
 - nixie writes line endings and accents in one form before it checks the edit. The checks, the store
   and the prompt all use that one text.
 - `reason` is required from everyone but you, through `isOwner`. It is sealed with the version, so
@@ -218,7 +220,7 @@ renderCompaction: async (_tx, _threadID, { words }) =>
 Add to the end of "conversation" in the prompt of the conversation
   Why                     Long replies go unread before nine.
   Text to add             [ Keep replies short in the morning. ]     edit
-  The part as it is now   …
+  The text now            …                                          unless the part is empty
   Safety                  This change leaves out the safety part.    only when it does
 ```
 

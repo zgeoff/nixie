@@ -133,10 +133,18 @@ type Room =
       label: 'Web search',
       allowances: { day: 5, week: null, month: 50 },
       used: { day: 1.2, week: 4.4, month: 9 },
+      full: null, // { period: 'day', resetsOn: '2026-11-04' } once a period is used up
     },
   ],
   models: [
-    { provider: 'openrouter', model: 'fern-4', today: 0.8, thisMonth: 14.1, unpricedThisMonth: 2 },
+    {
+      provider: 'openrouter',
+      model: 'fern-4',
+      today: 0.8,
+      thisMonth: 14.1,
+      unpricedToday: 0,
+      unpricedThisMonth: 2,
+    },
   ],
   // The second currency. null in an app with no wallet
   shown: {
@@ -157,7 +165,8 @@ limit.
 - It changes data and doesn't widen access. It is your own action, so it raises no card.
 - Its record names the tool and the period, and keeps the dollars private, because the assistant can
   read what you did in [Activity](activity.md).
-- The dollars are rounded to a millionth once, and that number is kept, shown and held to.
+- The dollars are rounded up to a millionth once, as a charge is, and that number is kept, shown and
+  held to. So no amount but 0 turns the tool off.
 
 **`spending.list-charges`** takes a tool and a period, and returns the charges of the day, week or
 month that runs now, oldest first: `{ charges: [{ key, dollars, atMs, isCredited }], isCut }`. The
@@ -183,6 +192,9 @@ it, the page shows dollars alone and says why. An app with no wallet refuses it.
   before you do it. nixie reads the charges again at its next start.
 - The day is the date in your zone when the charge is made. When the zone can't be read, it is the
   date in UTC, so a fault never lets a call go free. A week starts on Monday.
+- A tool's day never goes back past its newest charge. When you fly west, or write from a device in
+  another zone, the day it already used stays used. A newest charge more than 2 days ahead came from
+  a wrong clock, and doesn't count for this.
 - A key that was charged already returns `room` and charges nothing. So a send that tries again has
   one charge.
 - A key belongs to its tool, so one paid feature never rides on the charge of another.
@@ -191,7 +203,8 @@ it, the page shows dollars alone and says why. An app with no wallet refuses it.
 - A key whose charge was given back is charged again, and needs room again. Otherwise the second use
   would be free.
 - `mayBeBilled` is false only when the service said that it didn't bill, or nothing was sent. The
-  paid feature decides, because it knows its service.
+  paid feature decides, because it knows its service. A service that says so and bills anyway gets
+  past the allowance, as in v1. The provider's cap still holds.
 - A paid read stays a read, because `charge` and `settle` name the events they write with
   `recordsUse`.
 - A call charges each minute before the minute starts. With no room, the [call](calls.md) ends.
@@ -218,7 +231,7 @@ model requests alone.
 - The dollars come from `findPrice(wired, { provider, model }, usage)`, at the model's listed price.
   On a plan you pay up front, the figure is what the same work would have cost.
 - A request that the provider refused costs 0. One that reported no use, or whose model has no
-  price, counts as unpriced.
+  price, counts as unpriced. So does one whose reported use would cost over a million dollars.
 - A total with unpriced requests reads "at least".
 - When `recordRequest` throws, models catches it and logs it. The turn goes on, the figure misses
   that request, and what models wrote about a refused key stands.

@@ -208,11 +208,11 @@ feature's own events. Each round does this, in order:
 4. Read every source. An item is new when the last notice didn't cover its subject and `sinceMs`.
 5. Work out what is due:
 
-   | What is new                 | Due                                                                                                            |
-   | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
-   | an `alert` or `urgent` item | an alert to every browser                                                                                      |
-   | only `silent` items         | a silent notification to every browser that shows another count or none                                        |
-   | nothing                     | when the count changed, a silent one to each browser that shows a count. At zero: "Nothing waits for you now." |
+   | What is new                 | Due                                                                                                             |
+   | --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+   | an `alert` or `urgent` item | an alert to every browser                                                                                       |
+   | only `silent` items         | a silent notification to every browser that wasn't told this count                                              |
+   | nothing                     | a silent one to each browser that shows a count and wasn't told this one. At zero: "Nothing waits for you now." |
 
 6. Hold it, when one of these is true, and look again at the time given:
 
@@ -228,8 +228,15 @@ feature's own events. Each round does this, in order:
 8. Return the earliest of the times above and every source's `nextAtMs`.
 
 - A held round appends nothing, so the next one starts from what waits then.
-- When a call goes live between the notice and its pushes, each push ends as `held`. A notice whose
-  pushes were all held covers nothing, so its items are new again once the call ends.
+- When only some browsers are held, the others get their silent notification. That notice leaves the
+  new items out of what it covers, so a held browser still hears of them.
+- A browser was told a count once a notice went to it, even when the push then failed. It hears from
+  nixie again at the next change, and until then it can show the old count. A push that was held, or
+  that had nothing to say, told it nothing.
+- For a count, the attempt asks the questions of step 6 again, because it can come long after the
+  notice: a push can wait for a busy service, or for the next start after a crash. When one of them
+  holds it, the push ends as `held`. A notice that reached no browser, and had a push held, covers
+  nothing, so its items are new again.
 - An alert ends as `nothing` when its attempt counts zero.
 - Quiet hours hold while the next `until` comes before the next `from`. `pickNextFire` of the timers
   package gives both, clock changes included.
@@ -351,13 +358,14 @@ rings.
 
 ```ts
 notifications.countRingable; // WiredReadPort<[], number>. How many browsers are on
+// link is a path of nixie, such as /call?ring=cq4t7w. cause names the call
 notifications.ring; // WiredPort<[{ link, endsAtMs, cause }], void>. In the commit that starts the call
 notifications.readQuietEndMs; // WiredReadPort<[], number | null>. null outside quiet hours
 
 calls: {
-  isLive: calls.isCallLive, // holds every count back
-  isRinging: calls.isRinging, // read by the attempt. A ring that ended sends nothing
-  onRung: calls.noteRung, // once, when every push of the ring has ended: how many browsers it reached
+  isLive: calls.isCallLive, // WiredReadPort<[], boolean>. Holds every count back
+  isRinging: calls.isRinging, // WiredReadPort<[cause], boolean>. A ring that ended sends nothing
+  onRung: calls.noteRung, // WiredPort<[{ cause, reached }], void>. Once, when every push has ended
 }
 ```
 

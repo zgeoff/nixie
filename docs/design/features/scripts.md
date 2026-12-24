@@ -284,7 +284,9 @@ The import marks v1's kept streams too, and leaves them off the Files page. It m
 of the files and notes that v1's record of the call names. It brings no page or stored image of v1,
 so there is nothing to forget there. The record names a skill by its name alone, so a forget of a
 skill leaves an imported stream. An imported code run with no kept stream has no link to what it
-read, so a forget of an input leaves what the program printed in v1's own record of the call.
+read, so a forget of an input leaves what the program printed in v1's own record of the call. When
+v1's record of the call is gone or damaged, a kept stream has no such link either. The import counts
+those streams in its report, as `streamsWithoutInputs`.
 
 **Sent files.** `code.send-file` appends `code.file-sent` in the same transaction as the message.
 Its subject is a new one, `code.send`. The new table `code_sends` holds the event's ID and the
@@ -293,7 +295,8 @@ the mark. The import writes the same event for each file that v1 sent, so an old
 mark. That event copies the code run and names no record of v1, so a forget of the code run keeps
 v1's own record of the send.
 
-Both need one migration at the end of the feature's list, and a new version of the projection.
+Each needs one migration at the end of the feature's list, and both share a new version of the
+projection.
 
 **The order of saving.** The Files page puts the last saved file first, so `code.run` saves its
 files from last to first, and the import does the same with v1's. The result keeps them in the order

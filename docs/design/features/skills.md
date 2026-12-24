@@ -62,7 +62,8 @@ Everything else stays as in v1. These behaviours are easy to miss:
   descriptions don't fit, it gives names alone.
 - When a skill covers a tool, the first call of that tool shows the skill and doesn't run. It
   happens again after a compaction, in a task and inside a script. Reading the skill first counts.
-- What a skill says reaches the model marked as text from outside, and gives no right to act.
+- A skill's instructions and files reach the model marked as text from outside, and give no right to
+  act. Its description keeps to one line of the list, and can't close the list.
 - A rule that asks about `skills.write`, or denies it, covers an edit, a retirement and a restore
   too.
 
@@ -254,7 +255,9 @@ yourself, there is no thread, and you have every skill in force.
   leaves out.
 - **`skills.retire`** from the assistant refuses a skill of yours, one that isn't in force, and one
   whose words are yours. They are yours once you write a version of it, or change the text on its
-  card, until the skill is next retired.
+  card, until the assistant writes it anew under a retired name. Your retirement and its undo change
+  no words, so they stay yours. A write or an edit by the assistant can still replace them, and the
+  line in the conversation shows it with an undo.
 - **`skills.restore`** refuses when the last retirement was yours, an undo included, and when a
   skill of yours has the name.
 - **`skills.undo`** of a new skill retires it, of an edit puts back the version before, and of a
@@ -262,6 +265,9 @@ yourself, there is no thread, and you have every skill in force.
   undo of the retirement.
 - A write to a retired name of the assistant's makes two changes, a restore and an edit. It gives
   one notice, and its undo retires the skill again, so the old words don't come back into force.
+  When the assistant writes the same text that the retired skill holds, nixie refuses the write and
+  names `skills.restore`. The write would only bring the skill back, with no new words for a line in
+  the conversation to show.
 - **Impact.** Every change stays inside nixie and closes an older card for the same skill. For your
   rules, a write and an edit are `undoable: false`: `skills.undo` brings the text back, and not what
   the assistant did by it meanwhile. A retirement and a restore are `undoable: true`.

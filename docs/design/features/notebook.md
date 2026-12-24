@@ -149,13 +149,13 @@ caller always sees everything, and nixie ignores the field.
 | Operation                     | Input                                                                         | Gives back                                                                                         | Refuses, in this order                                                                                                                     |
 | ----------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `notebook.write`              | `title`, `body` or `checklist`, `tags`, `isPrivate`, `retireAt` or `retireOn` | `noteID`, `shortID`, `version`                                                                     | `too-long`, `full`                                                                                                                         |
-| `notebook.edit`               | `noteID`, `version`, a text edit, any of the fields above                     | `version`                                                                                          | `damaged`, `unchanged`, `body-and-changes`, `version-required`, `stale`, `is-checklist`, `no-match`, `many-matches`, `too-long`, `retired` |
-| `notebook.edit-checklist`     | `noteID`, `version`, `changes`                                                | `version`, and `added`, the numbers of the new items                                               | `damaged`, `stale`, `not-checklist`, `no-item`, `unchanged`, `too-long`                                                                    |
+| `notebook.edit`               | `noteID`, `version`, a text edit, any of the fields above                     | `version`, `isPrivate`                                                                             | `damaged`, `unchanged`, `body-and-changes`, `version-required`, `stale`, `is-checklist`, `no-match`, `many-matches`, `too-long`, `retired` |
+| `notebook.edit-checklist`     | `noteID`, `version`, `changes`                                                | `version`, `isPrivate`, and `added`, the numbers of the new items                                  | `damaged`, `stale`, `not-checklist`, `no-item`, `unchanged`, `too-long`                                                                    |
 | `notebook.read`               | `noteID`, `version`, `part` or `find`, `includeChecked`                       | the note, one part of its text, and its links                                                      | `no-version`, `no-match`, `no-part`                                                                                                        |
 | `notebook.versions`           | `noteID`, `after`                                                             | 50 a page, newest first: number, time, writer, model and length                                    |                                                                                                                                            |
 | `notebook.list`               | `tags`, `order`, `include`, `after`                                           | 20 a page, by last edit. `order` is `newest` or `oldest`                                           |                                                                                                                                            |
 | `notebook.find`               | `query`, `by`, `tags`, `include`, `after`                                     | 20 a page, best first, each with its score and the passage that matched, and how it was searched   |                                                                                                                                            |
-| `notebook.link`               | `fromNoteID`, `item`, `to`, `type`, `reason`                                  | `linked`, `replaced` or `unchanged`                                                                | `damaged`, `no-item`, `no-target`, `self-link`, `wrong-target`, `reason-required`, `loop`                                                  |
+| `notebook.link`               | `fromNoteID`, `item`, `to`, `type`, `reason`                                  | `linked`, `replaced` or `unchanged`, and `isPrivate`                                               | `damaged`, `no-item`, `no-target`, `self-link`, `wrong-target`, `reason-required`, `loop`                                                  |
 | `notebook.unlink`             | `fromNoteID`, `item`, `to`, `type`                                            | `unlinked` or `unchanged`                                                                          |                                                                                                                                            |
 | `notebook.walk`               | `noteID`, `hops` from 1 to 3, `types`                                         | up to 200 records and the links between them, and whether it stopped short                         |                                                                                                                                            |
 | `notebook.list-broken-links`  | nothing                                                                       | the first 50 links whose target is forgotten, the oldest edited note first, and how many there are |                                                                                                                                            |
@@ -310,6 +310,8 @@ await you.act('notebook.open-private', { noteID });
 - When the assistant reads any note, `notebook.read` records `notebook.note-read` in the same way.
   The answer's `readAtMs` is the time before this one, or null the first time.
 - A repeat of the same "Open" request, after a lost connection, moves the mark once.
+- An edit and a link say in `isPrivate` whether they touched a private note, because the activity
+  page folds the words of an action by its output.
 - An output that holds a private note is private, through `isPrivate(input, output)`, so the
   activity page folds it too.
 
@@ -345,6 +347,7 @@ interface LinkRow { // notebook_links
   to_id: string;
   type: string;
   event_id: string; // holds the reason
+  at_ms: number; // lists show links in the order they were made
 }
 ```
 
@@ -433,11 +436,13 @@ type DescribeRecord = WiredReadPort<
   "Show private" too.
 - **Forget** is the only change you can make here. Its question names the note, how many versions
   and links go, and how many links from other notes stay as gone. When you look at an older version,
-  it says that every version goes. When the note has changed since the page loaded, it asks you to
-  reload first. You can forget a private note without opening it, and with "Show private" off the
-  question gives no title and no counts.
+  it says that every version goes. The page reads a changed note again by itself, so when the note
+  changes while the question is open, the question asks you to press "Keep" and read it again. You
+  can forget a private note without opening it, and with "Show private" off the question gives no
+  title and no counts.
 - When you forget something that notes link to, `describeForget` lists them through
-  `notebook.list-linking`, and says "a private note" in place of a private title.
+  `notebook.list-linking`, and says "a private note" in place of a private title. For a private note
+  it lists nothing, because a list would show which notes link to it.
 - The module names notes for other pages through `subjects`, which is NEW for the notebook. A
   private note is called "a private note" there too. It also sets `forgets` to `notebook.forget`, so
   a forget from another page tells the assistant as well.

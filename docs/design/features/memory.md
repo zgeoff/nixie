@@ -208,7 +208,7 @@ interface Recall {
   subjects?: Subject[];
   includeRetired?: boolean;
   includeHistory?: boolean;
-  limit?: number; // 100 at most, 20 when left out
+  limit?: number; // 100 at most. Left out: 20, or every fact that itemIDs names
   after?: string; // NEW. The next page of a list
 }
 
@@ -297,8 +297,8 @@ interface Recall {
   has. Otherwise a rule on `Health` misses `health`, and nixie still files the fact under `Health`.
   When no fact has the whole topic, the part before the first slash takes the spelling of a topic
   that has it. So `health/teeth` becomes `Health/teeth`, and a rule on `Health/*` holds.
-- A rule compares the exact spelling. When no fact has the topic yet, or you write the rule in other
-  capitals than memory shows, the rule misses it. List both spellings in such a rule.
+- An ask or a deny catches the topic in any capitals, one that no fact has yet too. An allow covers
+  only the spelling it holds, so write it as memory shows the topic.
 - A move is one transaction and takes sub-topics and retired facts along. When it waited on a card,
   it leaves a fact that joined the topic after the card was made. Order the two by the fact's
   `changedSeq` and `tx.action.startedSeq`.
@@ -346,8 +346,9 @@ One context source reads `memory.context` for the thread, and its blocks come in
 - **A new task** gets the pinned facts, the index and the facts whose triggers match its brief.
   nixie never searches memory with the brief, because the task can search when it wants to.
 - **An ended pin** still has its pin, and its current version has an `until_ms` at or before now.
-  Read both for each pin the thread was told of, never from the list of active pins, because the
-  lapse worker has often retired the fact by then. Any other lost pin reads as unpinned.
+  Read both for each pin that the thread was told of, or that it set itself since then, never from
+  the list of active pins, because the lapse worker has often retired the fact by then. Any other
+  lost pin reads as unpinned.
 
 The thread remembers what it was told as shown items:
 
