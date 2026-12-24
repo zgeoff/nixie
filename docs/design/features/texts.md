@@ -293,8 +293,9 @@ These v1 tests move over with their cases:
 New tests cover the 24 hours, a second text with the same words while the first is unsettled, and a
 wait with no number connected.
 
-These journeys in `bun verify` prove it, with the in-memory provider. The action `deliver-text` is
-NEW in v2:
+These journeys in `bun verify` prove it. A stand-in for the provider answers over HTTP on the same
+machine, as Twilio's documentation says that Twilio does, so the adapter and the key are tried too.
+The action `deliver-text` is NEW in v2:
 
 - wait for a number, deliver a text from it, and see the wake with the code;
 - deliver a text from another number, and see that it is kept and wakes nobody;
