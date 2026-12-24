@@ -37,7 +37,6 @@ export function createConversation(options: CreateConversationOptions) {
     runsWhileHeld: 'user', // you can talk to it while nixie is paused
     renderSystem: options.renderSystem,
     idleWake: options.idleWake,
-    renderCompaction: options.renderCompaction, // the words that ask for a summary
     onTurnEnded, // posts why a turn failed
   });
 
@@ -128,7 +127,6 @@ const chatting = createConversation({
   idleWake,
   readCalls: (wired, query) => agent.readCalls(wired, query), // NEW, an option of this feature
   tellsForgets: true, // NEW, an option of this feature
-  renderCompaction, // NEW, an option of this feature, passed on to the agent
 });
 
 // Who may call what
@@ -308,8 +306,11 @@ outbox: chatting.guardOutbox(threads.outbox), // NEW: drops the late notice of a
 - It offers a recording only while something can listen to it, which the [voice feature](./voice.md)
   decides.
 - It reads from the browser's input events what you pasted and what you dropped, and moves each span
-  as you edit around it. When an edit arrives with no such event, the spans no longer fit, so the
-  whole message counts as typed.
+  as you edit around it.
+- An undo or a redo can bring back text that you pasted, and the browser doesn't say which text it
+  was. Once the box has held a paste or a drop, what an undo brings back counts as pasted. When an
+  edit arrives with no event that places it, the whole message counts as pasted. In a box that never
+  held one, both count as typed.
 - Sending trims the blank space you typed at either end, and moves the spans to match. It leaves the
   space inside a pasted or dropped part alone.
 - An unsent message, with its files, is still there after a reload. One older than 2 minutes goes
@@ -400,7 +401,7 @@ trigger, search, unsent messages, Stop and the failure notice are built. These s
 4. Add `untilMs` to `agent.turns`, then draw turns with tools that open in place.
 5. Add `actionID` and the assistant to `conversation.forget`. Add `tellsForgets`, and hold back the
    line about you when the assistant forgets.
-6. Pass `renderCompaction` on to the agent. Add the link to a message and the switch.
+6. Add the link to a message and the switch.
 7. Add `conversation.stop`, and wrap the policy and the outbox.
 8. Update the chat journey of `bun verify`, which today says that tools go after a reload and that
    only you can forget.
