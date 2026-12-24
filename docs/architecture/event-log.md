@@ -68,7 +68,7 @@ The reason that words leave the log decides what else goes with them:
 
 | Reason    | When                                                     | What goes with the words                                                                   |
 | --------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `forget`  | The user asks nixie to forget an item                    | Each copy and quote, however long the chain, and the results of the actions that opened it |
+| `forget`  | The user asks nixie to forget an item                    | Each event that copies the item, each quote, and the results of the actions that opened it |
 | `expiry`  | The result of an action is a year old                    | Each quote of the result, and the outcome of its send                                      |
 | `dropped` | A feature calls `tx.dropWords` on its own item, for room | Nothing. The item still reads as present, and its short ID still resolves                  |
 
@@ -78,12 +78,15 @@ When a forget reaches words that an expiry or a drop already took, it changes th
 never moves. A worker with `wakesOn.forgets` wakes on that forget.
 
 The kernel finds what a forget reaches with `log.traceCopies`. The trace reads only the stored
-references, so it passes through a link whose own words are gone or damaged. It stops at a subject
-that keeps an event it didn't reach, because a copy of that subject may copy only the event that
-stays. The forget takes the results of the actions that opened the item or a copy, and never the
-result of an action that only read such a result. An answer that approved such an action holds a
-copy of its result, so the answer goes too. What a send was to say goes only once the send has
-ended, because an attempt needs it until then.
+references, so it passes through a link whose own words are gone or damaged. It follows `copies` one
+step, so a copy of a copy stays, and follows `quotes` to their end. It goes on from a subject only
+when it reached every event of that subject, because a quote may repeat only an event that stays.
+
+An action that wrote the item loses its whole record, because its input holds the item's own words.
+An action that opened the item or a copy loses its result, its card and the outcome of its send, and
+keeps its input. An action that only read such a result loses nothing. An answer that approved an
+action goes the way of that action, because it holds a copy of the result. What a send was to say
+always stays.
 
 A broken feature never blocks a forget. When a table projection's `forget` throws, the log rebuilds
 that projection, without each event it can't replay. A projection that is not installed is only
@@ -110,8 +113,9 @@ projection refuses. When the store fails, `log.eraseQuotes` throws.
 
 An erase that names a subject alone also erases every event with a reference
 `{ role: 'copies', target: <subject> }`. When an event copies content from another subject, give it
-that reference, so erasing the source also erases the copy. `erase` follows `copies` one level only,
-so a forget passes it every event that its trace found.
+that reference, so erasing the source also erases the copy. Name the subject that the words came
+from, and not only another copy of it. `erase` follows `copies` one level only, so a forget passes
+it every event that its trace found.
 
 After the erasing transaction commits, call the store's `scrub`. Deleted pages are overwritten as
 they are freed, and `scrub` clears the write-ahead log, so no erased key or ciphertext stays on

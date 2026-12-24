@@ -66,10 +66,14 @@ await describeForget({ type: 'files.file', id: 'fle_8d1c' }, read);
 //     forget: { operation: 'code.forget', input: { run: 'run_22af' } } }
 ```
 
-- An upload is forgotten with each message in which nixie sent it, and the message that brought it
-  stays.
+- When you forget an upload itself, each message in which nixie sent it goes too, and the message
+  that brought it stays.
 - When the file came from anything but an upload or a code run, the page forgets the file alone and
   says that what it came from stays.
+- When a code run read the file, the page says that the run loses what it printed, and that the
+  files it wrote stay and may still hold the words.
+- A message in which nixie sent back a file stays when you forget the message that brought the file.
+  It shows without the file.
 - A file that a message or a note still names shows there as forgotten.
 - When a file is forgotten while the page opens it, the page says "The file is gone."
 - When nixie restarts before it answers, the page sends the same press again, and the code run is

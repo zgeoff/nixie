@@ -4,10 +4,10 @@
   [0074](../../decisions/0074-short-ids-are-global.md)
 
 nixie keeps everything it knows as events in one log, and rebuilds each feature's tables from them.
-Forgetting has three gaps today: it can leave a quote or a copy of a copy behind, a feature that is
-broken or left out can block it, and it is the only way for a feature to drop old words. In this
-design a forget reaches an item, every copy of it and the results that opened it, and always
-finishes, and a feature can drop its own words without a forget.
+A forget is narrow and best effort. It takes the item, what nixie itself copied from the item, and
+the results of the actions that opened it. It never spreads to other things you have, and it may
+leave words behind. It always finishes, also when a feature is broken or left out, and a feature can
+drop its own words without a forget.
 
 The log itself, its keys, projections, rebuilds, short IDs, import and export are built, and
 [the event log](../../architecture/event-log.md) describes them. This design covers what changes.
@@ -17,17 +17,18 @@ opens an older store.
 ## Shape
 
 One case shows how each copy ends. nixie fetched a page, an action read it, and the action's result
-holds its words. You kept that result in a moment, and quoted it in a message to a task.
+holds its words. The model's transcript quotes that result, and you kept the result in a moment.
 
 ```mermaid
 flowchart LR
   drop["tx.dropWords(page)"] -->|erases| page[the page's words]
   expiry[yearly expiry] -->|erases| result[the action's result]
-  expiry -->|follows quotes| quote[a quote of the result]
+  expiry -->|follows quotes| quote[the transcript's quote of the result]
   forget["tx.forget(page)"] -->|erases| page
   forget -->|follows recorded reads| result
   forget -->|follows quotes| quote
-  forget -->|follows copies| kept[the copy in the moment]
+  forget -.->|leaves| kept[the copy in the moment]
+  forget -.->|leaves| input[what the action was asked]
 ```
 
 ## Behaviours
@@ -41,7 +42,7 @@ Each v1 test named here is ported with the behaviour, reworded for v2's names.
 | Finishes a forget that a crash cut short                              | kept    | `it leaves nothing open after a finished erasure`                                                                                                     |
 | Runs one forget once when two arrive together                         | kept    | `it runs one forget once when two retries of it run at the same time`                                                                                 |
 | Leaves a forget open when a step of it fails                          | changed | A fault in a feature no longer stops a forget                                                                                                         |
-| Removes the keys of model transcripts on a forget                     | changed | Forget is narrow, and leaves text the model wrote. The agent starts a transcript again when what it read is forgotten                                 |
+| Removes the keys of model transcripts on a forget                     | changed | A forget is narrow, and leaves text the model wrote. The agent starts a transcript again when what it read is forgotten                               |
 | Never clears a transcript because a result expired                    | changed | The agent opens a new transcript once a year-old result it holds expires, so the expired words go everywhere. The old words are lost to it either way |
 | Refuses to forget a queued action that has not run                    | changed | v2 withdraws its question and drops its send, so you don't have to cancel first                                                                       |
 | Checks what a forget removes both before it asks and when it runs     | kept    | `it refuses at run time what became unremovable after the ask, with the same sentence`                                                                |
@@ -123,36 +124,40 @@ await tx.append({
 });
 
 // A quote that lives only as long as the result: the same, with the role 'quotes'.
-// A forget of the action, or of an item that the action opened, takes both.
+// A forget of the action takes both. A forget of an item that the action opened takes the quote.
 ```
 
-Whenever nixie stores words or puts them in a prompt, name their source in the record, so that a
-forget of the source reaches every copy. That holds for file names in a tool result, notes given to
-the assistant and kept copies of model requests too. In each feature, prove it with one test that
-calls `forgetAndReadTraces` from `@heynixie/kernel/test-utils`, as
-[the test of request copies](../../../modules/models/src/copies/create-request-copies.test.ts) does.
+Name the item itself in `copies` when an event copies its words, because a forget follows one link.
+Use `quotes` for a line that shows a result or a message to a model or a thread. To check what a
+forget takes, call `forgetAndReadTraces` from `@heynixie/kernel/test-utils` with words that only the
+item, its own copies and the results that opened it hold.
 
 ## Constraints
 
 ### What a forget reaches
 
-- A forget takes the item, everything that copies it, quotes it or was copied from it, and the
-  result of each action that opened one of those. It also takes the copies and quotes of those
-  results, and stops there. A copy of a copy counts as a copy.
-- It never goes on to an action that only read one of those results or their copies, so one forget
-  can't empty the rest of nixie.
+- A forget takes the item's own events and each event that names the item in `copies`. A copy of a
+  copy stays. For imported history it also takes the records that those events were copied from, and
+  the imported copies of them.
+- It takes the lines that quote any of these to a model or a thread, and the lines that quote those.
+  It goes on from a subject only when every event of that subject is reached or already erased.
+- Of an action that opened the item or a copy, it takes the result, the outcome of its send and its
+  card, with the lines that quote them. What the action was asked, what it made and each copy kept
+  of its result stay.
+- Of an action that wrote the item, it takes the whole record, because the input holds the item's
+  own words. `writes` on `kernel.action-settled` names what an action wrote. A refused or failed
+  action wrote nothing, so its input stays.
+- It never goes on to an action that only read one of those results, so one forget can't empty the
+  rest of nixie.
 - The walk passes through an event whose words are already gone, whatever took them.
-- The walk goes on from a subject only when every event of that subject is reached or already
-  erased. A copy of a subject that keeps other events may copy only those, so it stays.
 - A damaged record that the walk reaches is erased like any other.
-- A send of each action whose result the forget takes ends as [sends](sends.md) says, and its
-  question is withdrawn. An attempt under way runs to its end.
-- What such a send was to say is erased in the write that ends the send, or at once when it had
-  already ended. Today it stays readable, because the walk doesn't follow the link from a send to
-  its action.
+- A send of each action that the forget reaches ends as [sends](sends.md) says, and its question is
+  withdrawn. An attempt under way runs to its end. What the send was to say stays.
+- Work under way that opened the item is cut off, and an approval can't bring the words back.
 - It all goes in one transaction. File bytes and the scrub go after the commit, and a sweep finishes
   what a crash left.
-- An answer that approved an action holds a copy of its result, so the answer goes with that result.
+- An answer that approved an action holds a copy of its result, so the answer's own result goes with
+  that result.
 - `kernel.forget` refuses a subject the log doesn't hold, and a subject of the kernel's own other
   than an action. It also refuses a subject that is `neverForgotten`, and names the feature that can
   end it. It checks before it asks and again when it runs, and says the same both times.
@@ -238,7 +243,12 @@ A drop behaves as a forget does here, except that it cuts off no work.
 - The envelope: the kind, time, actor, references, short ID and `clear`. No personal words go there.
 - The fact that an action ran or a send left, with its tool name and outcome in `clear`.
 - A short ID that nothing else ever takes, and that resolves to "not found".
-- Words the model wrote itself, such as a summary, and what a model provider or a website holds.
+- Words the model wrote itself, such as a summary, a script or the input of an action that only
+  opened the item, and what a model provider or a website holds.
+- What a send was to say.
+- A copy of a copy, such as a message in which nixie sent back a photo that another message brought.
+  The photo goes with the message that brought it, and the second message stays without it.
+- A copy that you kept of a result, such as a moment's.
 - Exports and backups made earlier, until newer ones replace them. A sign-in's old token stays there
   too after a renewal.
 - The result of an action that read only another action's result, or a copy of it. You can forget
@@ -257,13 +267,19 @@ A drop behaves as a forget does here, except that it cuts off no work.
 | A send that a forget reaches                       | [sends](sends.md)                  | says what happens to one that is out, or may have gone                                                             |
 
 **A file that a code run made.** The file's event copies the code run. A forget of the code run
-takes the file too, and a forget of the file alone leaves the code run and its result. So
-`describeForget` answers with the action that forgets the code run.
+takes the file too, and a forget of the file alone leaves the code run. So `describeForget` answers
+with the action that forgets the code run.
+
+**A file that a code run read.** The code run's event copies each file that it read, so a forget of
+such a file takes what the code run printed. The files that the code run made stay, and may still
+hold the words. The confirmation says so, and you can forget those files, or the code run, by
+themselves.
 
 ## Decisions
 
 - **A forget is narrow.** It takes an item, its copies and the results that opened it, by recorded
-  links. It never chases words the model wrote. [0072](../../decisions/0072-forget-is-narrow.md)
+  links, and it is best effort. It never chases words the model wrote.
+  [0072](../../decisions/0072-forget-is-narrow.md)
 - **The kernel mints short IDs, one per subject for all of nixie.**
   [0074](../../decisions/0074-short-ids-are-global.md)
 
@@ -274,6 +290,9 @@ takes the file too, and a forget of the file alone leaves the code run and its r
   feature again before you can forget.
 - **A broken projection is rebuilt at once.** A stale row can still start work, such as a timer that
   comes due and fails again and again. The cost is one slow forget.
+- **The record of the action that wrote an item goes with the item.** Every item is written by an
+  action, so without this a forgotten note could still be read in activity, word for word. Turned
+  down: erasing the input of each action that opened the item, which reaches other work.
 - **Dropping words isn't a forget.** nixie does it to save room, so it must not tell a task that you
   removed something, end a call or make a backup due.
 - **You can forget an action, and none of the kernel's other records.** Holds, questions and rulings
@@ -285,6 +304,8 @@ takes the file too, and a forget of the file alone leaves the code run and its r
 
 ## Accepted risks
 
+- **Words of a forgotten item can stay in what the model wrote or in a copy of a copy.** You find
+  them when you read that record, and can forget it by itself.
 - **After a restore, words that were dropped or expired since the copy read as forgotten.** The
   restore knows only that the key is gone. You see "forgotten" on an old page, and can fetch it
   again.
@@ -302,10 +323,9 @@ takes the file too, and a forget of the file alone leaves the code run and its r
    projection does nothing in `forget`, so by reading, the rebuilt row is missing. Write the row
    from `clear`.
 2. Add the reason: the column and its migration, the reads, the envelope and the export.
-3. Make the forget one walk that follows quotes and passes through what is gone. Keep today's stop:
-   it finds the actions that opened the item and its copies once, and never the readers of a result.
-   Add `dropWords`, and the refusals of `kernel.forget`. Erase what a forgotten send was to say.
-   Move the renewal of secrets to `dropWords`.
+3. Make the forget follow `copies` one step and `quotes` to their end, and pass through what is
+   gone. It finds the actions that wrote or opened the item once, and never the readers of a result.
+   Add `dropWords`, and the refusals of `kernel.forget`. Move the renewal of secrets to `dropWords`.
 4. Add `readLastForgetSeq` and `wakesOn.forgets`.
 5. Let a forget pass a broken or missing feature, with `needsRebuild` and `clear`. Reverse the tests
    that expect a refusal when a projection is missing.
@@ -318,23 +338,25 @@ Write each test before the step it belongs to. The last one passes on today's co
 
 - `it rebuilds the same send row after a queued send is forgotten`
 - `it erases a message that only quotes a result drawn from the forgotten page`
-- `it erases a copy of a copy`
+- `it leaves a copy of a copy`
 - `it keeps the result of an action that read only another action's result`
-- `it erases what an ended send was to say when its action is forgotten`
+- `it keeps the input of an action that opened the item, and takes that of the one that wrote it`
 - `it finishes a forget when a projection throws, and starts with a damaged record beside it`
 - `it asks nothing after a restore about a mail that a forget dropped`
-- `it keeps a copy after the result it copies expires, and erases it with the source of the result`
+- `it keeps a copy after the result it copies expires, and after a forget of the result's source`
 
 ## Done when
 
-- [ ] Forget a page: a message that only quotes a result drawn from it is gone, and so is a copy of
-      a copy, and a copy whose middle link was dropped or expired.
+- [ ] Forget a page: a message that only quotes a result drawn from it is gone. A copy of a copy
+      stays, and so does the input of the action that opened the page.
+- [ ] Forget a note: no read gives the words of the action that wrote it.
+- [ ] Forget a file that a code run read: what the code run printed is gone, and each file it made
+      still opens and can be forgotten by itself.
 - [ ] Forget a page: the result of an action that read only another action's result stays.
 - [ ] Drop a page, then forget it: the result that read it stays, then goes. The export says
       `dropped`, then `forget`. At each step the page's row is the same live and rebuilt.
 - [ ] A second forget writes no event and wakes no worker.
 - [ ] A forget of a session is refused, and the refusal names the feature that ends sessions.
-- [ ] After a forget of an action whose send ended long ago, no read gives what the send said.
 - [ ] A renewed sign-in leaves `readLastForgetSeq` where it was. A changed password moves it.
 - [ ] A forget finishes with a feature that throws, and with one that is left out. The fault shows
       in `Status` at once, and is gone after a start with the feature fixed.

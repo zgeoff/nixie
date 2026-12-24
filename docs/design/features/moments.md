@@ -99,8 +99,8 @@ await tx.append({
 });
 ```
 
-- A copy names its source under `copies` and never under `quotes`, so expiry leaves it and a forget
-  of the source erases it. Only that record becomes a gap.
+- A copy names the message or the action under `copies` and never under `quotes`, so expiry leaves
+  it and a forget of that message or action erases it. Only that record becomes a gap.
 - A forget of the moment never follows its copies back to the messages.
 - Moving an edge copies each record the span gains, and forgets each copy it loses.
 - A call whose words are private, forgotten or expired when the moment is kept is a gap.
@@ -129,8 +129,9 @@ fetched a page you were discussing.
 1. The words are copied in the one write that keeps the moment, so a crash leaves a whole moment or
    none. The same call again finds its action and keeps nothing twice.
 2. A year later the call's result expires. The copy stays, because expiry never follows `copies`.
-3. You forget the page. The forget goes on to the result, though its words have already expired, and
-   to the copy. That record becomes a gap with its name and outcome.
+3. You forget the page. The copy stays, because you kept it and
+   [a forget is narrow](../../decisions/0072-forget-is-narrow.md). To remove it, forget the call.
+   That record then becomes a gap with its name and outcome.
 4. You forget your message. Its record becomes a gap, and the note and the reflections stay.
 5. While nixie is paused, you can still keep and forget moments. The assistant hears of a kept one
    at its next turn.
