@@ -18,9 +18,17 @@ const connectOutput = z.object({
 });
 
 const connectRefusal = z.object({
-  kind: z.enum(['name-taken', 'not-connected']),
+  kind: z.enum(['name-taken', 'not-connected', 'needs-a-key']),
   server: z.string(),
 });
+
+const REFUSALS = {
+  'name-taken': (server: string) =>
+    `nixie already has something called ${server}. Choose another name.`,
+  'not-connected': (server: string) => `No server called ${server} is connected.`,
+  'needs-a-key': (server: string) =>
+    `${server} was changed meanwhile, and has no key for this address. Paste one.`,
+} as const;
 
 type Installed = ReturnType<WiredRead['readInstalled']>;
 
@@ -54,10 +62,7 @@ export function buildConnect(
     input: connectInput,
     output: connectOutput,
     refusal: connectRefusal,
-    describeRefusal: (refusal) =>
-      refusal.kind === 'name-taken'
-        ? `nixie already has something called ${refusal.server}. Choose another name.`
-        : `No server called ${refusal.server} is connected.`,
+    describeRefusal: (refusal) => REFUSALS[refusal.kind](refusal.server),
     secret: { input: ['key'] },
     check: (input, tx) => {
       const refusal = findRefusal(input, tx.wired.readInstalled());
@@ -66,7 +71,7 @@ export function buildConnect(
         return refuse(refusal);
       }
 
-      return input.key === undefined && input.signIn === undefined && !hasKeyFor(list, input)
+      return isKeyMissing(list, input)
         ? invalid('key', 'paste a key, because the server has none for this address')
         : undefined;
     },
@@ -96,6 +101,11 @@ export function buildConnect(
 
       if (refusal !== null) {
         return refuse(refusal);
+      }
+
+      // Another change can have taken the key away while this one waited.
+      if (isKeyMissing(list, input)) {
+        return refuse({ kind: 'needs-a-key' as const, server: input.server });
       }
 
       const before = input.replaces === true ? list.findNamed(input.server) : null;
@@ -141,13 +151,14 @@ function isUsedName(name: string, installed: Installed): boolean {
   return RESERVED_NAMES.has(name) || used.some((taken) => taken.startsWith(`${name}.`));
 }
 
-// Whether the server that the change names already has a key for the address that it gives.
-function hasKeyFor(list: ServerList, input: ConnectInput): boolean {
+// Whether a change gives no key, and the server that it names has none for the address that it gives.
+function isKeyMissing(list: ServerList, input: ConnectInput): boolean {
   const before = list.findNamed(input.server);
 
-  return (
+  const hasKey =
     before?.access.kind === 'key' &&
     before.address.url === input.url &&
-    before.address.within === (input.within ?? null)
-  );
+    before.address.within === (input.within ?? null);
+
+  return input.key === undefined && input.signIn === undefined && !hasKey;
 }

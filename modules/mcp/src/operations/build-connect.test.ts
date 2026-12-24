@@ -105,6 +105,28 @@ test.each([
   expect(changed).toMatchObject({ kind: 'invalid', issues: [{ path: ['key'] }] });
 });
 
+test('it refuses a change with no key when another change takes the key away at the same time', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act({ url: 'https://orchard.example/mcp', key: 'pear-pear-pear-pear' });
+
+  const [, changed] = await Promise.all([
+    ctx.act({
+      url: 'https://orchard.example/mcp',
+      signIn: { clientID: 'nixie-orchard', scopes: [] },
+      replaces: true,
+    }),
+    ctx.act({ url: 'https://orchard.example/mcp', about: 'The new orchard.', replaces: true }),
+  ]);
+
+  const [server] = await ctx.readServers();
+
+  expect({ changed, access: server?.access }).toMatchObject({
+    changed: { kind: 'refused', refusal: { kind: 'needs-a-key', server: 'orchard' } },
+    access: 'needs-sign-in',
+  });
+});
+
 test('it refuses a name that is taken, and a change of a server that is not connected', async () => {
   const ctx = await setupTest();
 

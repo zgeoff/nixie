@@ -92,6 +92,12 @@ export const connectInput = connectFields.transform((input, ctx) => {
 
   const isRangeGiven = input.within !== undefined && input.within.trim() !== '';
 
+  if (isRangeGiven && !parsed.url.startsWith('https:')) {
+    refuseField('within', 'give an https address for a server in a private network');
+
+    return z.NEVER;
+  }
+
   const range = isRangeGiven
     ? parseServerRange(new URL(parsed.url).origin, input.within ?? '')
     : null;

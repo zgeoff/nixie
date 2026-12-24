@@ -9,11 +9,14 @@ import type { SignInSiteOptions } from '../test-utils/create-sign-in-site.ts';
 import { createStandIn } from '../test-utils/create-stand-in.ts';
 import { startOrchardHost } from '../test-utils/start-orchard-host.ts';
 
-async function setupTest(options: Omit<SignInSiteOptions, 'serverURL'> = {}) {
+async function setupTest(
+  options: Omit<SignInSiteOptions, 'serverURL'> & { readonly challenge?: string } = {},
+) {
   const site = createSignInSite({ serverURL: 'https://orchard.example/mcp', ...options });
 
   const server = createStandIn({
     key: site.readToken(),
+    ...(options.challenge === undefined ? {} : { challenge: options.challenge }),
     tools: [
       {
         listing: { name: 'prune', inputSchema: { type: 'object' } },
@@ -27,7 +30,17 @@ async function setupTest(options: Omit<SignInSiteOptions, 'serverURL'> = {}) {
   const asking = new Set<string>();
   const contacts = new Map<string, unknown>();
 
+  // Each address that nixie asked, and whether the site stays silent from now on.
+  const asked: string[] = [];
+  const silence = { isOn: false };
+
   const answerRequest = async (request: Request): Promise<Response> => {
+    asked.push(request.url);
+
+    if (silence.isOn) {
+      return new Promise(() => {});
+    }
+
     const answer = await site.answerRequest(request);
 
     // The server takes the site's latest token.
@@ -104,6 +117,8 @@ async function setupTest(options: Omit<SignInSiteOptions, 'serverURL'> = {}) {
     denied,
     asking,
     contacts,
+    asked,
+    silence,
     connect,
     find,
     begin,
@@ -265,6 +280,11 @@ test.each([
     'the sign-in site does not offer PKCE with S256, which keeps a code safe',
   ],
   [
+    'an address of the site is too long to keep',
+    { site: { token_endpoint: `https://accounts.example/${'t'.repeat(2048)}` } },
+    'the sign-in site does not describe itself',
+  ],
+  [
     'an address of the site is not https',
     { site: { token_endpoint: 'http://accounts.example/token' } },
     'an address that a sign-in needs is not https',
@@ -283,6 +303,79 @@ test.each([
   });
 });
 
+test.each([
+  [
+    'the server writes its address with a slash at the end',
+    {
+      server: { resource: 'https://orchard.example/mcp/' },
+    },
+  ],
+  [
+    'the server writes its host in capitals',
+    {
+      server: { resource: 'https://ORCHARD.example:443/mcp' },
+    },
+  ],
+  [
+    'the server writes the site with a slash at the end',
+    {
+      server: { authorization_servers: ['https://ACCOUNTS.example/'] },
+    },
+  ],
+])('it finds the site when %s', async (_name, options) => {
+  const ctx = await setupTest(options);
+
+  await ctx.connect();
+
+  const found = await ctx.find();
+
+  expect(found).toMatchObject({ kind: 'done', value: { site: 'accounts.example' } });
+});
+
+test.each([
+  [
+    'in quotes',
+    'Bearer resource_metadata="https://orchard.example/.well-known/oauth-protected-resource/here"',
+  ],
+  [
+    'with no quotes',
+    'Bearer error=none, resource_metadata=https://orchard.example/.well-known/oauth-protected-resource/here',
+  ],
+])(
+  'it reads the description of the server where the server names it %s',
+  async (_name, challenge) => {
+    const ctx = await setupTest({ challenge });
+
+    await ctx.connect();
+    await ctx.find();
+
+    expect(ctx.asked).toContain(
+      'https://orchard.example/.well-known/oauth-protected-resource/here',
+    );
+  },
+);
+
+test('it says that it found no site in time, and that nothing came of it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  ctx.silence.isOn = true;
+
+  const finding = ctx.find();
+
+  await waitForQuiet();
+
+  await ctx.advance(30_000);
+
+  const found = await finding;
+
+  expect(found).toMatchObject({
+    kind: 'sent',
+    outcome: { kind: 'failed', reason: 'finding the sign-in site took more than 30 seconds' },
+  });
+});
+
 test('it asks the sign-in site nothing when the rules keep nixie from it', async () => {
   const ctx = await setupTest();
 
@@ -294,7 +387,10 @@ test('it asks the sign-in site nothing when the rules keep nixie from it', async
 
   expect(found).toMatchObject({
     kind: 'sent',
-    outcome: { kind: 'failed', reason: 'your rules keep nixie from the sign-in site' },
+    outcome: {
+      kind: 'failed',
+      reason: 'your rules keep nixie from the sign-in site accounts.example',
+    },
   });
 });
 

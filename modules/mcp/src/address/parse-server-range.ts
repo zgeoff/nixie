@@ -4,16 +4,15 @@ export type ParsedServerRange =
   | { readonly kind: 'parsed'; readonly within: string }
   | { readonly kind: 'invalid'; readonly reason: string };
 
-// The first bits of each network that no server of yours is in: this machine, a link's own addresses
-// and no address at all. An IPv4 address can also be written inside an IPv6 one.
-const REFUSED = [
-  { family: 4, bits: '01111111' },
-  { family: 4, bits: '1010100111111110' },
-  { family: 4, bits: '0'.repeat(32) },
-  { family: 6, bits: `${'0'.repeat(127)}1` },
-  { family: 6, bits: '0'.repeat(128) },
-  { family: 6, bits: '1111111010' },
-  { family: 6, bits: `${'0'.repeat(80)}${'1'.repeat(16)}` },
+// The first bits of each network that a server of yours can be in: those of a home or an office, of a
+// provider that shares its addresses, and of a private IPv6 network. The rest is the internet, this
+// machine and a link's own addresses.
+const PRIVATE = [
+  { family: 4, bits: '00001010' },
+  { family: 4, bits: '101011000001' },
+  { family: 4, bits: '1100000010101000' },
+  { family: 4, bits: '0110010001' },
+  { family: 6, bits: '1111110' },
 ] as const;
 
 // The one reader of a range that the user typed, which gives the range in the form that is then kept,
@@ -28,18 +27,16 @@ export function parseServerRange(origin: string, text: string): ParsedServerRang
 
   const range = toRangeBits(within);
 
-  const isRefused = REFUSED.some(
-    (refused) =>
-      refused.family === range.family &&
-      (refused.bits.startsWith(range.bits) || range.bits.startsWith(refused.bits)),
+  const isPrivate = PRIVATE.some(
+    (network) => network.family === range.family && range.bits.startsWith(network.bits),
   );
 
-  return isRefused
-    ? {
+  return isPrivate
+    ? { kind: 'parsed', within }
+    : {
         kind: 'invalid',
-        reason: 'write a network that holds no address of this machine or of a single link',
-      }
-    : { kind: 'parsed', within };
+        reason: 'write a network of your own, inside 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16',
+      };
 }
 
 interface RangeBits {

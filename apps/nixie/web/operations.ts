@@ -2350,7 +2350,7 @@ declare module '@heynixie/contract' {
         readonly state: 'listing' | 'needs-sign-in';
       };
       readonly refusal: {
-        readonly kind: 'name-taken' | 'not-connected';
+        readonly kind: 'name-taken' | 'not-connected' | 'needs-a-key';
         readonly server: string;
       };
     };

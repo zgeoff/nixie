@@ -102,11 +102,14 @@ function toPlainAddress(text: string): string | null {
   return URL.parse(text)?.href.replace(/\/+$/u, '') ?? null;
 }
 
+// nixie keeps each address, so a site can't fill the log with long ones.
+const siteAddress = z.string().max(2048);
+
 const siteSchema = z.object({
-  issuer: z.string(),
-  authorization_endpoint: z.string(),
-  token_endpoint: z.string(),
-  revocation_endpoint: z.string().optional(),
+  issuer: siteAddress,
+  authorization_endpoint: siteAddress,
+  token_endpoint: siteAddress,
+  revocation_endpoint: siteAddress.optional(),
   code_challenge_methods_supported: z.array(z.string()).optional(),
 });
 

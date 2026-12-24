@@ -40,6 +40,11 @@ test.each([
   ['a description of two lines', { about: 'one\ntwo' }, 'about'],
   ['a description that is too long', { about: 'x'.repeat(201) }, 'about'],
   ['a range of this machine', { within: '127.0.0.0/8' }, 'within'],
+  [
+    'a range beside an address with no https',
+    { url: 'http://localhost:8080/mcp', within: '10.0.0.0/8' },
+    'within',
+  ],
   ['a range of this machine in IPv6', { within: '0:0:0:0:0:0:0:1/128' }, 'within'],
   [
     'a scope of two words',

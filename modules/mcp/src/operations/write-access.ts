@@ -1,4 +1,5 @@
 import type { ApplyTx, NoIntent } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import type { ConnectedServer, Keys, MCPScope, ServerAddress, SignIns } from '../types.ts';
 import { buildSites } from './build-sites.ts';
 import type { ConnectInput } from './connect-input.ts';
@@ -58,10 +59,7 @@ export async function writeAccess(
   const keyRef = old?.kind === 'key' ? old.keyRef : null;
 
   if (input.key === undefined) {
-    // The check let a change without a key through only for a server that has one.
-    if (keyRef === null) {
-      throw new Error('a change without a key found a server that has none');
-    }
+    invariant(keyRef !== null, 'a change without a key is of a server that has one');
 
     return { kind: 'key', keyRef };
   }

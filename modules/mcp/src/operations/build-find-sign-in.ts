@@ -1,10 +1,12 @@
 import { SendRefusedError, done, refuse } from '@heynixie/kernel';
 import type { ApplyTx, Clock, NoIntent, Operation } from '@heynixie/kernel';
+import { toSettledResult } from '@zgeoff/std';
 import { z } from 'zod';
 import { toServerContact } from '../address/to-server-contact.ts';
 import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
 import { withLimit } from '../limit/with-limit.ts';
 import type { ServerList } from '../servers/create-server-list.ts';
+import { toReason } from '../servers/to-reason.ts';
 import { discoverSite } from '../sign-in/discover-site.ts';
 import {
   checkSignInServer,
@@ -21,6 +23,7 @@ const findSignInOutput = z.object({ site: z.string() });
 
 const intentSchema = z.object({
   id: z.string(),
+  name: z.string(),
   address: z.object({
     url: z.string(),
     origin: z.string(),
@@ -78,7 +81,11 @@ export function buildFindSignIn(
 
       return found.kind === 'refused'
         ? refuse(found.refusal)
-        : tx.send({ id: found.server.id, address: { ...found.server.address } });
+        : tx.send({
+            id: found.server.id,
+            name: found.server.name,
+            address: { ...found.server.address },
+          });
     },
     send: {
       intent: intentSchema,
@@ -87,32 +94,44 @@ export function buildFindSignIn(
 
       // The user can sign in during a pause.
       runsWhileHeld: true,
-      attempt: (intent, context) =>
-        withLimit(
-          {
-            clock,
-            limitMs: FIND_LIMIT_MS,
-            signal: context.signal,
-            reason: 'finding the sign-in site took more than 30 seconds',
-          },
-          (signal) =>
-            discoverSite(intent.address, async (url, init) => {
-              // The rules allowed the server's own place before the attempt began.
-              if (url.origin !== intent.address.origin) {
-                const ruling = await context.checkDestination(url.origin);
+      attempt: async (intent, context) => {
+        const found = await toSettledResult(
+          withLimit(
+            {
+              clock,
+              limitMs: FIND_LIMIT_MS,
+              signal: context.signal,
+              reason: 'finding the sign-in site took more than 30 seconds',
+            },
+            (signal) =>
+              discoverSite(intent.address, async (url, init) => {
+                // The rules allowed the server's own place before the attempt began.
+                if (url.origin !== intent.address.origin) {
+                  const ruling = await context.checkDestination(url.origin);
 
-                if (ruling.kind !== 'allow') {
-                  throw new SendRefusedError('your rules keep nixie from the sign-in site');
+                  if (ruling.kind !== 'allow') {
+                    throw new SendRefusedError(
+                      `your rules keep nixie from the sign-in site ${url.host}`,
+                    );
+                  }
                 }
-              }
 
-              return context.network.fetch(url.href, {
-                ...init,
-                maxBytes: MAX_DESCRIPTION_BYTES,
-                signal,
-              });
-            }),
-        ),
+                return context.network.fetch(url.href, {
+                  ...init,
+                  maxBytes: MAX_DESCRIPTION_BYTES,
+                  signal,
+                });
+              }),
+          ),
+        );
+
+        // Asking changes nothing, so a site that wasn't found is a plain failure whatever broke.
+        if (found.status === 'rejected') {
+          throw new SendRefusedError(toReason(found.reason));
+        }
+
+        return found.value;
+      },
       record: (tx, intent, outcome) => {
         const site = outcome.kind === 'done' ? outcome.sent : null;
 
@@ -136,7 +155,7 @@ async function writeSite(
     server.address.url !== intent.address.url ||
     server.address.within !== intent.address.within
   ) {
-    return refuse({ kind: 'not-connected' as const, server: server?.name ?? '' });
+    return refuse({ kind: 'not-connected' as const, server: intent.name });
   }
 
   await tx.append({
