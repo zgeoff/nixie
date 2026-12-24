@@ -160,6 +160,11 @@ export const controlRoutes = {
     input: z.strictObject({ state: z.enum(['on', 'off']) }),
     output: z.strictObject({ state: z.enum(['on', 'off']) }),
   },
+  updatePlanSignIn: {
+    path: '/control/update-plan-sign-in',
+    input: z.strictObject({ state: z.enum(['approved', 'ended']) }),
+    output: z.strictObject({ state: z.enum(['approved', 'ended']) }),
+  },
   modelReceived: {
     path: '/control/model-received',
     input: z.strictObject({ text: z.string().min(1) }),

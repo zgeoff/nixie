@@ -236,6 +236,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       tasks: { feature: TASKS_FEATURE, needsPrice: tasked.needsPrice },
       readSandboxHost: needs.readSandboxHost,
       alsoWakesOn: ['rules.rule'],
+      log: needs.log,
     }),
     scrubber: needs.secretsService,
     watchedThreadID: CONVERSATION_THREAD_ID,

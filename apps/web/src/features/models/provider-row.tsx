@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { CodeSignIn } from './code-sign-in.tsx';
 import { DisconnectControl } from './disconnect-control.tsx';
-import { formatPrices } from './format-prices.ts';
 import { formatProviderState } from './format-provider-state.ts';
 import { KeyForm } from './key-form.tsx';
+import { OfferedModels } from './offered-models.tsx';
 import type { ShownProvider } from './types.ts';
 
 export interface ProviderRowProps {
@@ -19,28 +19,13 @@ export function ProviderRow(props: ProviderRowProps): ReactNode {
     <li aria-label={provider.name} className={pageStyles.row}>
       <span>{provider.name}</span>
       <span className={pageStyles.muted}>{formatProviderState(provider)}</span>
+      {provider.warning === null ? null : <p role="alert">{provider.warning}</p>}
       <div className={pageStyles.stack}>
         {provider.connect === 'paste' ? <KeyForm provider={provider} /> : null}
         {provider.connect === 'code' ? <CodeSignIn provider={provider} /> : null}
         <DisconnectControl provider={provider} />
       </div>
-      {provider.models.length === 0 ? null : (
-        <details>
-          <summary className={pageStyles.muted}>Models and prices</summary>
-          {provider.pricesFrom === null ? null : (
-            <p className={pageStyles.muted}>
-              Prices as listed on {provider.pricesFrom}. The provider may have changed them since.
-            </p>
-          )}
-          <ul className={pageStyles.list}>
-            {provider.models.map((model) => (
-              <li key={model.id}>
-                {model.name} <span className={pageStyles.muted}>{formatPrices(model.prices)}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      {provider.models.length === 0 ? null : <OfferedModels provider={provider} />}
     </li>
   );
 }

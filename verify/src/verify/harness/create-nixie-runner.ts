@@ -26,6 +26,9 @@ export interface NixieRunnerOptions {
   // too, and nothing that a reset may not remove.
   readonly env: Readonly<Record<string, string | undefined>>;
 
+  // The address that stands in for each origin of the internet, by its origin.
+  readonly standIns: Readonly<Record<string, string>>;
+
   // 0 takes a free port at the first start, and keeps it
   readonly port: number;
 
@@ -100,6 +103,7 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
         NIXIE_PORT: String(port),
         NIXIE_TEST_SKIPPED_MS: String(running.skippedMs),
         NIXIE_TEST_SANDBOX_HOST_OFF_PATH: sandboxHostOffPath,
+        NIXIE_TEST_STAND_INS: JSON.stringify(options.standIns),
       },
 
       // the channel that moves nixie's clock
