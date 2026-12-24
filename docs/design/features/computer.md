@@ -208,8 +208,9 @@ const click = kit.operation({
   },
 });
 
-// opening: the newest finished action of this feature that said contacts: 'any' and that nobody
-// forgot, with the sites still to clear. An act reads it with context.read(readLastOpening).
+// opening: the newest finished action of this feature that said contacts: 'any' and still may open
+// the desktop, with the sites still to clear. An action may not once its thread is forgotten, or the
+// view it answered with. The next newest is tried then, so a forgotten page doesn't lock the others.
 async function openDesktop(opening: DesktopOpening | null, signal): Promise<OpenSandbox> {
   if (opening === null) throw new SendRefusedError('no page is open. Open one first');
 
@@ -244,8 +245,8 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
   guest, so a tab of an earlier one is closed.
 - A page can load parts from any site, so opening one says `'any'`. The card says that too. A rule
   that denies a host still stops an address there, because the host is a destination.
-- Forgetting the conversation that opened a page takes its opening away. When none is left, the
-  assistant opens the page again.
+- Forgetting the conversation that opened a page takes its opening away, and so does forgetting the
+  view that the action answered with. When none is left, the assistant opens a page again.
 - While a restored copy of nixie is held, no opening counts and the desktop stays asleep.
 - `browser-download` also lists `computer.files-changed` in its `recordsUse`.
 - Every operation that waits or is refused while you hold the computer has `uses: [DESKTOP]`. The
@@ -380,9 +381,9 @@ The desktop sleeps 30 minutes after its last use. Sleep closes the tabs and keep
 A sandbox host puts a sandbox to sleep after about a minute with no command from outside, whatever
 runs in it. So the worker holds the desktop open, with a connection to the guest, from the commit of
 each act until those 30 minutes are over. It lets go at once when you forget the conversation behind
-the last opening, because that takes the opening away. Then it tells the guest to end, which closes
-the browser in order, and lets the desktop go. `idleMs` covers the moment between the end of an act
-and the worker's round.
+the last opening, so that conversation's pages don't stay open. Then it tells the guest to end,
+which closes the browser in order, and lets the desktop go. `idleMs` covers the moment between the
+end of an act and the worker's round.
 
 ```ts
 kit.worker({
@@ -512,7 +513,7 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
 
 | Arrives                     | What happens                                                                                                                                                           |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a forget of a view          | The page stays open. An act that names the view is refused, and the assistant reads the page again                                                                     |
+| a forget of a view          | The page stays open. An act that names the view is refused, and the assistant reads the page again, or opens it again when no opening is left                          |
 | a pause                     | An act under way ends, and queued ones wait. You can still watch, take over and hand back                                                                              |
 | a restart of nixie          | The desktop sleeps, so the tabs close. A take-over ends and the assistant hears of it. A click that was out ends as failed, and says that it may have happened         |
 | a silent guest              | The time limit ends the act the same way                                                                                                                               |
