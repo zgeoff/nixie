@@ -178,18 +178,18 @@ mandateID: string | null, // 'man_4k2' while a mandate holds the rule
 **The form** makes a new rule at `/rules/new`, and edits one that is in force. It replaces the box
 of JSON on the built page, and works as v1's rule form does:
 
-| Field           | Rule body             | How you fill it                                          |
-| --------------- | --------------------- | -------------------------------------------------------- |
-| Name            | `name`                | one line                                                 |
-| Ruling          | `ruling`              | allow, ask or refuse                                     |
-| Actions         | `effects`             | one a line, such as `mail.send` or `mail.*`              |
-| Places          | `impact.destinations` | one a line, such as `email sam@shop.example`, or nowhere |
-| Part of         | `cause`, `subjects`   | one a line: `tasks.run` for any task, or one task's ID   |
-| Price           | `impact.price`        | at most, in dollars                                      |
-| Ends            | `expiresAtMs`         | a date and time, or never                                |
-| Checks          | `checks`              | a row each: the argument, the test and the value         |
-| Note            | `note`                | your own words. A condition needs one                    |
-| Everything else | the other fields      | a JSON box, for exceptions, a condition and more         |
+| Field           | Rule body             | How you fill it                                            |
+| --------------- | --------------------- | ---------------------------------------------------------- |
+| Name            | `name`                | one line                                                   |
+| Ruling          | `ruling`              | allow, ask or refuse                                       |
+| Actions         | `effects`             | one a line, such as `mail.send` or `mail.*`                |
+| Places          | `impact.destinations` | one a line, such as `address sam@shop.example`, or nowhere |
+| Part of         | `cause`, `subjects`   | one a line: `tasks.run` for any task, or one task's ID     |
+| Price           | `impact.price`        | at most, in dollars                                        |
+| Ends            | `expiresAtMs`         | a date and time, or never                                  |
+| Checks          | `checks`              | a row each: the argument, the test and the value           |
+| Note            | `note`                | your own words. A condition needs one                      |
+| Everything else | the other fields      | a JSON box, for exceptions, a condition and more           |
 
 **Add a check** and **Remove check** work as in v1, and the tests are the ones that a rule can hold,
 such as `eq`, `in` and `matches`. Lines with the same kind of place become one entry. A field that
@@ -211,7 +211,8 @@ wrote.
 
 **Mandates** sit at the top of the page, the ones in force first, each with its title, its rules in
 words, its end and **End now**. **Start a mandate** takes a title, an end and 1 to 10 rules in the
-same form. With no end it stops at the next midnight, and 24 hours is the most. It takes a tap.
+same form. With no end it stops at the next midnight, and 24 hours is the most. The form refuses a
+rule that you leave empty, because it would allow everything. It takes a tap.
 
 The page reads mandates from `rules.list-standing`. That operation returns only the caller's own
 mandates today, so you'd miss the assistant's and it would miss yours. It returns everyone's, as in
@@ -232,18 +233,19 @@ off, "Always allow", taps and "Approve all routine" are built. These are left:
   a ring at that spot, such as where nixie wants to click. A file that was forgotten or can't load
   shows as its name, as today.
 - **One card by itself.** `/approvals/$question` shows one card, whatever became of it.
-- **A new card pops up.** It shows whole, above any page but this one, with a link that counts the
-  others as actions. The card in front stays until you answer or dismiss it, so a newer one never
-  lands under your finger. Dismissing hides it in this tab, and it still waits on the page. It
-  closes when you answer it on another device. A card that you put off pops up when it returns.
+- **A new card pops up.** It shows whole, above any page but this one and the page of one card, with
+  a link that counts the others as actions. The card in front stays until you answer or dismiss it,
+  so a newer one never lands under your finger. Dismissing hides it in this tab, and it still waits
+  on the page. It closes when you answer it on another device. A card that you put off pops up when
+  it returns.
 
 **The list** is flat today, with whole cards. It takes v1's parts, in this order:
 
 1. **Did it happen?**, for an action whose outcome nixie can't tell.
 2. **Always asks.** An approved action that has to open a locked secret again stands here too.
-3. **Routine**, with the cards of one task under its name. Each has a checkbox, for **Approve
-   selected** beside **Approve all routine**. Both send one answer for each card, and list each
-   answer that changed nothing.
+3. **Routine**, with the cards of one task under its name. With two or more, each has a checkbox,
+   for **Approve selected** beside **Approve all routine**. Both send one answer for each card. The
+   answers that changed nothing are listed below the cards, so no card moves.
 4. **Put off**, folded, with a count.
 
 Each card in the last three parts is one line that opens. It folds again once you have answered it.
@@ -252,11 +254,12 @@ Each card in the last three parts is one line that opens. It folds again once yo
 
 - An answered card stays unfolded while a card below it is open.
 - A card that comes meanwhile, or comes back after you put it off, stands after all the others in a
-  part of its own, "New since you opened this page". It takes its own part the next time you open
-  the page.
+  part of its own, "New since you opened this page". A line stays where a card you put off stood.
+  The card takes its own part the next time you open the page.
 - No card pops up on this page, so a count of the new ones floats over its foot, such as "2 new
   actions" or "1 new action". Press it to go to them.
-- **Approve all routine** leaves the new ones out, because you may not have seen them.
+- **Approve all routine** and **Approve selected** leave the new ones out, because you may not have
+  seen them.
 
 **A card** gets back these touches of v1:
 
@@ -266,16 +269,23 @@ Each card in the last three parts is one line that opens. It folds again once yo
   has **Not now** in its place, which takes one press and no note.
 - "How this came about" opens a list of each step, from your message to the task, by name.
 - When the card changes while you look at it, it shows each changed line before and after.
-- A field that lists many items folds under its count.
+- A field that its feature marks as a list folds under its count when it holds more than 5 items.
+  Text that only looks like a list shows in full, because whoever asks could hide a line in it.
+- The card of a rule change says in its first line what the rule does, such as "Add the rule "seed
+  mail", which lets nixie act", because whoever asks for the rule writes its name.
 - A card whose details are gone says so. It keeps **Reject** alone, so you can clear it.
 
 **After you press "Always allow"**, the card says "Rule added", with the rule in words. **Undo**
-retires it. **Edit** lets you untick places when it names more than one. Both use `rules.change`.
+retires it. **Edit** lets you untick places when it names more than one. It keeps at least one site
+when the rule names one, because a rule that names no site allows contact with any. Both use
+`rules.change`.
 
 **After you approve a new task's rules**, the card has **Undo**. It takes back what that approval
 wrote, and nothing from another card for the same task. A rule that the card added stays when you
 changed it since, and the page names it. From a rule of your own, only the exception that the card
-added goes, whatever else you changed:
+added goes, whatever else you changed. When you have since turned that rule into an allow, the
+exception stays until the task ends, because the allow would then cover the task's actions, and the
+page names the rule:
 
 ```ts
 await you.act('rules.take-back-task', { grantActionID }); // NEW. The action of the approved card
@@ -315,7 +325,8 @@ installs:
   with the reason `consent`, as it does today for the 14-day list.
 - A name whose feature isn't installed is no issue, so an app can leave a feature out. A name that
   no feature could have is an issue, such as `Vault.add-site` in capitals, because nothing left out
-  explains it.
+  explains it. A test of each app checks that it installs the feature of every name in its own
+  lists, so a slip in the feature's name is found too.
 - It lives in rules, because rules defines the lists, and every app with rules needs the check. It
   replaces the app's `find-consent-issue.ts`.
 - It comes before the first port that fills `alwaysAsk`.
