@@ -270,9 +270,9 @@ wake nobody. The first listing after you connect a server tells nobody.
 The agent already tells each thread which tools came and went, so the second message leaves them
 out. A message names 10 tools of each kind at most, and counts the rest.
 
-nixie keeps each listing that differs from the last, up to 1 MiB. A server that keeps changing its
-tools therefore fills the log until you disconnect it. Each change puts a line in the conversation,
-so you see it happen.
+nixie keeps each listing that differs from the last, up to 1 MiB, whatever order the tools come in.
+A server that keeps changing its tools therefore fills the log until you disconnect it. Each such
+change puts a line in the conversation, so you see it happen.
 
 **When a listing fails,** the next one waits a minute, then twice as long each time, up to an hour,
 as built. Until one works, `check` refuses each call of the server's tools as `unreachable` with the
@@ -401,7 +401,7 @@ in the older one. It is skipped unless a variable names a running server, and no
 you make the third choice. The package, at 2.5.0, serves both forms and runs under Bun. It never
 changes its tools on demand, so the stand-in server covers a change of tools.
 
-**Tests to carry over from v1,** in `modules/mcp/src/` on v1:
+**The tests that came over from v1,** by their paths under `modules/mcp/src/` on v1:
 
 - `call/build-call-outcome.test.ts`, all but the hash cases: texts, pictures, data checked against
   the output form, cuts.
@@ -417,11 +417,11 @@ changes its tools on demand, so the stand-in server covers a change of tools.
 - `notice/make-tool-change-notifier.heavy.test.ts`: who hears of a change, and that nobody wakes.
 - `apps/web/src/routes/settings.mcp.test.tsx`, without the cases on proposals.
 
-New tests: a change of description keeps the tools and the sign-in; a server that trickles its reply
-is cut at 60 seconds; an imported server lists its tools after a sign-in when a rule asks about its
-origin; a sign-in site with no address for ending a sign-in works; a deny with `has(args.force)`
-stops a call that sets it; a tool that changes while its card is open makes the card stale; a call
-never probes for the protocol's form.
+Tests of what v1 lacks: a change of description keeps the tools and the sign-in; a server that
+trickles its reply is cut at 60 seconds; an imported server lists its tools after a sign-in when a
+rule asks about its origin; a sign-in site with no address for ending a sign-in works; a deny with
+`has(args.force)` stops a call that sets it; a tool that changes while its card is open makes the
+card stale; a call never probes for the protocol's form.
 
 **Journeys in `bun verify`:** connect a server with a key and see its tools; ask the assistant to
 use one that reads, and one that asks first; change the server's tools and read the line in the
