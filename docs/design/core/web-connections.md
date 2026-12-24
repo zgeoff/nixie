@@ -69,9 +69,11 @@ interface ConnectionHandlers {
   closed: () => void; // once, whoever ended it
 }
 
-// What a page reads from the close: 4403 refused, 4423 locked, 4401 session ended, 4408 too slow.
-// 1009 is a message past 1 MiB, and 1011 a feature that failed. After any other code, such as 1001
-// when nixie stops, the page opens the connection again.
+// What a page reads from the close. After these it stays closed: 1000 when the feature closed it,
+// 4403 refused, 4423 locked, 4401 session ended, 1009 for a message past 1 MiB, and 1011 for a
+// feature that failed. After 4408, for a page that fell behind, and after any other code, such as
+// 1001 when nixie stops, the page opens the connection again. It also does so after a first message
+// of { kind: 'stopped' }, which nixie sends when it was stopping as the operation ran.
 ```
 
 ### A page in a frame
