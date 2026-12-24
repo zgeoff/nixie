@@ -42,6 +42,7 @@ test("it takes only the card's block out of the user's rule, and keeps what was 
 
   expect(picked).toStrictEqual({
     kind: 'edit',
+    leavesSome: false,
     body: {
       name: 'ask in every run',
       ruling: 'ask',
@@ -66,6 +67,7 @@ test('it takes back each block the card added, and one that you wrote the same w
 
   expect(picked).toStrictEqual({
     kind: 'edit',
+    leavesSome: false,
     body: { name: 'ask', ruling: 'ask', except: [own] },
   });
 });
@@ -86,7 +88,11 @@ test("it takes the card's block out of a rule that you changed to an allow, whic
     isTaskOver: true,
   });
 
-  expect(picked).toStrictEqual({ kind: 'edit', body: { name: 'ask', ruling: 'allow' } });
+  expect(picked).toStrictEqual({
+    kind: 'edit',
+    leavesSome: false,
+    body: { name: 'ask', ruling: 'allow' },
+  });
 });
 
 test("it leaves no empty list of blocks on the user's rule", () => {
@@ -99,7 +105,11 @@ test("it leaves no empty list of blocks on the user's rule", () => {
     isTaskOver: true,
   });
 
-  expect(picked).toStrictEqual({ kind: 'edit', body: { name: 'ask', ruling: 'ask' } });
+  expect(picked).toStrictEqual({
+    kind: 'edit',
+    leavesSome: false,
+    body: { name: 'ask', ruling: 'ask' },
+  });
 });
 
 test('it leaves an allow alone while the task goes on, since the allow would then cover it', () => {
@@ -133,4 +143,65 @@ test.each([
   });
 
   expect(picked).toStrictEqual({ kind });
+});
+
+test('it says that some of the card stays when you changed one of its two exceptions', () => {
+  const subjects = [{ type: 'tasks.task', id: 'tidy' }];
+  const inside = { effects: ['garden.sow'], subjects };
+  const mail = { effects: ['garden.write-to'], subjects };
+
+  const changed = {
+    effects: ['garden.write-to'],
+    subjects: [...subjects, { type: 'tasks.task', id: 'prune' }],
+  };
+
+  const picked = pickTakenBack({
+    change: 'excepted',
+    blocks: 2,
+    granted: { name: 'ask', ruling: 'ask', except: [inside, mail] },
+    current: { name: 'ask', ruling: 'ask', except: [inside, changed] },
+    isUnchanged: false,
+    isTaskOver: false,
+  });
+
+  expect(picked).toStrictEqual({
+    kind: 'edit',
+    leavesSome: true,
+    body: { name: 'ask', ruling: 'ask', except: [changed] },
+  });
+});
+
+test('it leaves the one exception of the card that you changed', () => {
+  const subjects = [{ type: 'tasks.task', id: 'tidy' }];
+
+  const picked = pickTakenBack({
+    change: 'excepted',
+    blocks: 1,
+    granted: { name: 'ask', ruling: 'ask', except: [{ effects: ['garden.sow'], subjects }] },
+    current: { name: 'ask', ruling: 'ask', except: [{ effects: ['garden.*'], subjects }] },
+    isUnchanged: false,
+    isTaskOver: false,
+  });
+
+  expect(picked).toStrictEqual({ kind: 'leave' });
+});
+
+test('it takes the card back whole beside the exception that an earlier card gave the task', () => {
+  const subjects = [{ type: 'tasks.task', id: 'tidy' }];
+  const earlier = { effects: ['garden.dig'], subjects };
+
+  const picked = pickTakenBack({
+    change: 'excepted',
+    blocks: 1,
+    granted: {
+      name: 'ask',
+      ruling: 'ask',
+      except: [earlier, { effects: ['garden.sow'], subjects }],
+    },
+    current: { name: 'ask', ruling: 'ask', except: [earlier] },
+    isUnchanged: false,
+    isTaskOver: false,
+  });
+
+  expect(picked).toStrictEqual({ kind: 'gone' });
 });

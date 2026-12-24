@@ -17,10 +17,11 @@ export interface GrantedRule {
   readonly isTaskOver: boolean;
 }
 
-// gone: nothing of the card is in the rule any more. leave: something of it is, and stays.
+// gone: nothing of the card is in the rule any more. leave: something of it is, and stays. An edit can
+// leave some of it too: a block of the card that you changed since.
 export type TakenBack =
   | { readonly kind: 'retire' }
-  | { readonly kind: 'edit'; readonly body: RuleBody }
+  | { readonly kind: 'edit'; readonly body: RuleBody; readonly leavesSome: boolean }
   | { readonly kind: 'gone' }
   | { readonly kind: 'leave' };
 
@@ -43,8 +44,12 @@ export function pickTakenBack(rule: GrantedRule): TakenBack {
   const except = current.except ?? [];
   const kept = collectOthers(except, added);
 
+  // the blocks for the task that stood there before the card have nothing to do with it
+  const own = granted.slice(0, granted.length - added.length);
+  const leavesSome = hasChangedBlock(collectOthers(kept, own), collectOthers(added, except));
+
   if (kept.length === except.length) {
-    return { kind: 'gone' };
+    return { kind: leavesSome ? 'leave' : 'gone' };
   }
 
   if (current.ruling === 'allow' && !rule.isTaskOver) {
@@ -53,7 +58,11 @@ export function pickTakenBack(rule: GrantedRule): TakenBack {
 
   const { except: _except, ...body } = current;
 
-  return { kind: 'edit', body: kept.length === 0 ? body : { ...body, except: kept } };
+  return {
+    kind: 'edit',
+    body: kept.length === 0 ? body : { ...body, except: kept },
+    leavesSome,
+  };
 }
 
 type ExceptBlocks = NonNullable<RuleBody['except']>;
@@ -65,4 +74,13 @@ function collectOthers(except: ExceptBlocks, added: ExceptBlocks): ExceptBlocks 
 
     return index === -1 ? others : others.toSpliced(index, 1);
   }, except);
+}
+
+// Whether a block that the card added is missing, and another for the same task stands in the rule.
+function hasChangedBlock(others: ExceptBlocks, missing: ExceptBlocks): boolean {
+  const subjects = missing.flatMap((block) => block.subjects ?? []);
+
+  return others
+    .flatMap((other) => other.subjects ?? [])
+    .some((subject) => subjects.some((one) => isDeepStrictEqual(one, subject)));
 }

@@ -29,6 +29,14 @@ export interface TaskGrantsDeps {
 // Every card of a task, once it ended, or one card while the task goes on.
 type TakenFrom = { readonly task: SubjectRef } | { readonly actionID: string };
 
+interface OneTakenBack {
+  readonly rule: string;
+
+  // Both hold when the user changed one of a rule's 2 exceptions since: the other one goes.
+  readonly isTakenBack: boolean;
+  readonly staysPartly: boolean;
+}
+
 type TakenBackRules = z.output<typeof takeBackTaskOutputSchema>;
 
 export interface TaskGrants {
@@ -71,7 +79,7 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
     tx: WriteTx<RulesScope>,
     row: RulesTables['rules_task_rules'],
     isTaskOver: boolean,
-  ): Promise<{ readonly rule: string; readonly isTakenBack: boolean } | null> => {
+  ): Promise<OneTakenBack | null> => {
     const heads = await items.list(tx, { state: 'active' });
 
     const head = heads.find((one) => one.item.id === row.item_id);
@@ -102,7 +110,11 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
 
     return picked.kind === 'gone'
       ? null
-      : { rule: head.shortID, isTakenBack: result?.kind === 'applied' };
+      : {
+          rule: head.shortID,
+          isTakenBack: result?.kind === 'applied',
+          staysPartly: result?.kind !== 'applied' || (picked.kind === 'edit' && picked.leavesSome),
+        };
   };
 
   return {
@@ -163,7 +175,7 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
 
       return {
         takenBack: told.filter((one) => one.isTakenBack).map((one) => one.rule),
-        left: told.filter((one) => !one.isTakenBack).map((one) => one.rule),
+        left: told.filter((one) => one.staysPartly).map((one) => one.rule),
       };
     },
   };
