@@ -34,12 +34,13 @@ distribution.
 The description of `execute` ends with a list of what a script can call. The distribution says once
 which operations start loaded, and the regular tools and `execute` both follow that. The regular
 tools send a definition for each operation that starts loaded, and `tool_search` finds the rest.
-`execute` lists each one that starts loaded as a function, with a sketch of its input and the first
-sentence of its description, and `nixie.scripts.help({ area })` gives the rest:
+`execute` lists each one that starts loaded as a function, with a sketch of its input, a rougher one
+of its result and the first sentence of its description, and `nixie.scripts.help({ area })` gives
+the rest:
 
 ```text
 reminders: set and change reminders for anything owed by a time.
-nixie.reminders.set({ text: string; dueAt: string }) — Sets a one-time reminder, and returns its reminderID.
+nixie.reminders.list({ include?: "upcoming" | "all" }): ({ reminderID: string; …; state: string })[] — Lists reminders, each with its ID, text, due time and state.
 Help has more: nixie.reminders.cancel, nixie.reminders.reschedule.
 
 These areas have functions too. Call nixie.scripts.help for an area before you call one of its functions:
@@ -55,6 +56,13 @@ operations are functions.
 
 Help gives every field of an area with its description, and what each function returns. For a word
 that names no area, help also gives the functions that match it, by the search behind `tool_search`.
+
+A result shows because a model otherwise guesses it, and a script that reads `body` where the
+function returns `note.body` loses the text without an error. Its sketch goes two objects deep,
+which reaches the fields of a record in a wrapper and those of each item in a page. An object
+further down shows as `object`, and a list of allowed texts as `string`. A result that still passes
+500 characters shows as `see help`, a limit just above the longest result in the standard app's
+list.
 
 An input whose sketch passes 400 characters shows as `see help`. The limit is about twice the
 longest sketch of an ordinary operation, and it holds back the few that would take a page. A
