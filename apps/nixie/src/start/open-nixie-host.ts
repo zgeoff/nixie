@@ -120,13 +120,15 @@ export type OpenedHost =
 export interface NixieOpening {
   readonly keyRing: KeyRing;
 
-  // Runs once before an upgrade changes the store, such as to copy it. Left out, an upgrade keeps no
-  // copy.
-  readonly beforeUpgrade?: () => Promise<void>;
+  // The root key in each form that a text writes it, which the vault scrubs.
+  readonly rootKeyTexts: readonly string[];
+
+  // Runs once before an upgrade changes the store, such as to copy it. null keeps no copy.
+  readonly beforeUpgrade: (() => Promise<void>) | null;
 
   // Ends any upgrade on every good start, once the host is whole, such as to take the keys out of
   // each copy.
-  readonly endUpgrade?: () => Promise<void>;
+  readonly endUpgrade: (() => Promise<void>) | null;
 
   // What the export of the whole log reads and writes through. Left out, the export fails.
   readonly logExport?: LogExportPorts;
@@ -218,12 +220,20 @@ async function resolveNixiePlan(
     return installation;
   }
 
+  // Added to the caller's own set, which grows as the start reads more mounted files.
+  const mountedSecrets = deps.mountedSecrets ?? new Set<string>();
+
+  for (const text of opening.rootKeyTexts) {
+    mountedSecrets.add(text);
+  }
+
   const settings = deps.networkSettings ?? pickNetworkSettings({});
   const network = buildStoppableNetwork(wiring.openNetwork(settings));
 
   const nixie = wiring.buildNixie(installation.actors, {
     ...options,
     ...deps,
+    mountedSecrets,
     fileStorage: deps.fileStorage ?? createStoreStorage(store),
     network: network.network,
     guestProxies: openGuestProxies({ ...settings, resolveHost: resolveHostAddresses }),

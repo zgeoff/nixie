@@ -42,20 +42,26 @@ if (read.kind === 'refused') return printRefused(read.lines); // exit 1, with no
 const parts = openParts(read.settings); // makes the adapters, and reaches nothing
 // health answers from here on, all else 503. A second nixie or a taken port refuses here
 const listening = openedOrExit(await serveStarting(parts.listening));
-const store = await openStore(parts.dataPath, { log: parts.log }); // takes the writer lock
+const { store, keyRing, rootKeyTexts } = openedOrExit(
+  await openInstalledStore(parts, { log: parts.log }), // reads the root key, and takes the writer lock
+);
 const upgrade = createUpgradeCopy(store, parts);
 // openedOrExit logs a refusal, closes what was opened and exits 1.
 const opening = await openInstallation(store, {
-  keyRing: parts.keyRing,
+  keyRing,
   clock: parts.clock,
   ids: parts.ids,
   roles: ROLES,
+  // Each is required. An app that wants no copy says null
   beforeUpgrade: upgrade.before,
   endUpgrade: upgrade.end,
+  rootKeyTexts, // each form of the root key. startHost refuses a plan that doesn't scrub them
 });
 const installation = openedOrExit(opening);
 const outage = await readOutage(parts.dataPath, parts.clock.now());
-const nixie = buildNixie(installation.actors, { ...parts, outage });
+// The vault's alsoKnown gets mountedSecrets
+const mountedSecrets = new Set([...parts.mountedSecrets, ...rootKeyTexts]);
+const nixie = buildNixie(installation.actors, { ...parts, mountedSecrets, outage });
 const { host } = openedOrExit(await startHost(installation, nixie.plan));
 
 await openConversation(host); // so a feature can write to it before you do
@@ -131,6 +137,8 @@ These settings join the ones built. A deployment changes nothing else from outsi
 
 - Each step that can refuse gives `{ kind: 'refused', reason, detail }`. The start logs it, closes
   what it opened, last first, and exits 1.
+- `startHost` tries each form of the root key on the plan's `scrubText` and `scrubPayload`, and
+  refuses when either leaves one in. The refusal never prints the key.
 - The host socket opens before the store and answers `health` from then on. Every other command gets
   `starting` until the host runs. A start that finds a socket which takes a connection refuses with
   `already-running`, even when that nixie is frozen and answers nothing. The start never takes the

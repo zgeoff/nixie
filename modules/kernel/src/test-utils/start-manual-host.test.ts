@@ -56,7 +56,12 @@ async function setupTest(sends: 'running' | 'held' = 'running') {
     { ...opening, build: () => ({ plan, imports: [] }) },
   );
 
-  const installation = await openInstallation(store, opening);
+  const installation = await openInstallation(store, {
+    ...opening,
+    rootKeyTexts: [],
+    beforeUpgrade: null,
+    endUpgrade: null,
+  });
 
   invariant(installation.kind === 'opened', 'the installation opens');
 

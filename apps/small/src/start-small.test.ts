@@ -1,13 +1,17 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { defineFeature } from '@heynixie/kernel';
+import type { LogFields } from '@heynixie/kernel';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import { openInstalledStore, restoreBackup, writeBackup } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
+import { buildSmall } from './build-small.ts';
+import { ROLES } from './constants.ts';
 import { installSmall } from './install-small.ts';
-import { startSmall } from './start-small.ts';
+import { startOnStore, startSmall } from './start-small.ts';
 
 async function setupTest() {
   const folder = createTempDir('small-start').path;
@@ -15,10 +19,16 @@ async function setupTest() {
 
   writeFileSync(files.rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
 
+  const lines: string[] = [];
+
   const io = {
     clock: manualClock(Date.UTC(2031, 2, 3, 9)),
     ids: createTestIDs(),
-    log: throwHookFailure,
+    log: (event: string, fields?: LogFields) => {
+      lines.push(JSON.stringify({ event, ...fields }));
+
+      throwHookFailure(event, fields);
+    },
   };
 
   const parts = {
@@ -45,6 +55,7 @@ async function setupTest() {
     });
 
     return {
+      log: small.log,
       stop: () => small.host.stop({ graceMs: 0 }),
       checkToken: (token: string) => small.signedIn.sessions.check(token, { for: 'call' }),
       signIn: async () => {
@@ -75,8 +86,45 @@ async function setupTest() {
     };
   };
 
+  // Starts with a feature that this store has no table for, as a later release does.
+  const startUpgraded = async () => {
+    const kit = defineFeature<object>()({
+      name: 'shed',
+      subjects: {},
+      migrations: [
+        {
+          name: 'create-shed',
+          up: (db) => db.schema.createTable('shed_tools').addColumn('id', 'text').execute(),
+        },
+      ],
+    });
+
+    const shed = kit.feature({ operations: {} });
+
+    const small = await startOnStore(parts, ROLES, (actors, options) => {
+      const built = buildSmall(actors, options);
+
+      return { plan: { ...built.plan, features: [...built.plan.features, shed] as const } };
+    });
+
+    invariant(small.kind === 'started', () => `the start ended ${JSON.stringify(small)}`);
+
+    onTestFinished(async () => {
+      await small.host.stop({ graceMs: 0 });
+    });
+  };
+
   return {
     start,
+    startUpgraded,
+    lines,
+    readRootKey: () => readFileSync(files.rootKeyPath),
+
+    // Each upgrade copy beside the store, with the files it holds.
+    readUpgradeCopies: () =>
+      readdirSync(folder)
+        .filter((name) => name.startsWith('small.db.schema-'))
+        .map((name) => ({ name, files: readdirSync(join(folder, name)) })),
 
     // Backs up the store of the stopped distribution, and restores that backup over it.
     restoreStore: async () => {
@@ -121,4 +169,36 @@ test('it ends every session of a restored store before it hands the host over', 
   const checked = await restored.checkToken(token);
 
   expect(checked.kind).toBe('refused');
+});
+
+test('it copies the store before an upgrade, and takes the keys out of the copy once it runs', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startUpgraded();
+
+  expect(ctx.readUpgradeCopies()).toStrictEqual([
+    { name: expect.stringMatching(/^small\.db\.schema-\d+$/u), files: ['nixie.db'] },
+  ]);
+});
+
+test('it scrubs its root key, in each form that a text writes it', async () => {
+  const ctx = await setupTest();
+  const small = await ctx.start();
+
+  const key = ctx.readRootKey();
+
+  small.log('shed.said', {
+    hex: key.toString('hex'),
+    base64: key.toString('base64'),
+    base64url: key.toString('base64url'),
+  });
+
+  expect(ctx.lines.at(-1)).toBe(
+    JSON.stringify({
+      event: 'shed.said',
+      hex: '[secret removed]',
+      base64: '[secret removed]',
+      base64url: '[secret removed]',
+    }),
+  );
 });

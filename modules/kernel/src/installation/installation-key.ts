@@ -12,6 +12,9 @@ export interface HeldInstallation {
   readonly ids: IDSource;
   readonly roles: readonly ActorRole[];
 
+  // Each form of the root key that the plan must scrub.
+  readonly rootKeyTexts: readonly string[];
+
   // Copies the store before the first migration or rebuild of this start, and does nothing after that, so one
   // copy covers the kernel's tables and the features'.
   readonly beforeUpgrade: () => Promise<void>;

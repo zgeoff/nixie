@@ -21,7 +21,12 @@ export async function installSmall(
     ids: parts.ids,
     roles: ROLES,
     build: (actors) => ({
-      plan: buildSmall(actors, { ...parts, backups: null, checks: [] }).plan,
+      plan: buildSmall(actors, {
+        ...parts,
+        mountedSecrets: new Set(opened.rootKeyTexts),
+        backups: null,
+        checks: [],
+      }).plan,
       imports: [],
     }),
   });

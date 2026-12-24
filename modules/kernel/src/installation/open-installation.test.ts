@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, expectTypeOf, onTestFinished, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -13,7 +13,7 @@ import { buildTestPlan } from '../test-utils/start-installed-host.ts';
 import type { Feature, ImportedActor, LogFields, TableFacts } from '../types.ts';
 import { createInstallation } from './create-installation.ts';
 import { openInstallation } from './open-installation.ts';
-import type { OpenedInstallation } from './open-installation.ts';
+import type { OpenedInstallation, Opening } from './open-installation.ts';
 import { stageImport } from './stage-import.ts';
 import { buildTestOrchard } from './test-utils/build-test-orchard.ts';
 
@@ -25,7 +25,16 @@ async function setupTest() {
   const clock = manualClock(0);
   const ids = createTestIDs();
   const roles = { you: 'you', assistant: 'the assistant' };
-  const platform = { clock, ids, keyRing: openLocalKeyRing(new Uint8Array(32).fill(1)) };
+
+  const platform = {
+    clock,
+    ids,
+    keyRing: openLocalKeyRing(new Uint8Array(32).fill(1)),
+    rootKeyTexts: [],
+    beforeUpgrade: null,
+    endUpgrade: null,
+  };
+
   const orchard = buildTestOrchard({ calls: { attempts: 0, probes: 0 }, failsReset: false });
 
   return {
@@ -544,3 +553,45 @@ test('#startHost ends an earlier upgrade before the first worker does its work o
 
   expect(steps).toStrictEqual(['ended', 'worker']);
 });
+
+test('#openInstallation takes no opening that leaves out the root key, or what happens around an upgrade', () => {
+  expectTypeOf<Omit<Opening, 'rootKeyTexts'>>().not.toExtend<Opening>();
+  expectTypeOf<Omit<Opening, 'beforeUpgrade'>>().not.toExtend<Opening>();
+  expectTypeOf<Omit<Opening, 'endUpgrade'>>().not.toExtend<Opening>();
+});
+
+test.each([
+  ['a text', { scrubPayload: () => ({}) }],
+  [
+    'a text in its second form',
+    { scrubText: (text: string) => text.replaceAll('0fb1-thistle', ''), scrubPayload: () => ({}) },
+  ],
+  ['an event', { scrubText: () => '' }],
+])(
+  '#startHost refuses a plan that leaves the root key in %s, and never prints it',
+  async (_where, scrubs) => {
+    const ctx = await setupTest();
+
+    await ctx.create();
+
+    const installation = await openInstallation(ctx.store, {
+      ...ctx.platform,
+      roles: ctx.roles,
+      rootKeyTexts: ['0fb1-thistle', 'D7E-thistle'],
+    });
+
+    invariant(installation.kind === 'opened', 'the installation opens');
+
+    const started = await startHost(
+      installation,
+      buildTestPlan({ features: [ctx.orchard], ...scrubs }),
+    );
+
+    expect(started).toStrictEqual({
+      kind: 'refused',
+      reason: 'installation',
+      detail:
+        'the plan leaves the root key in what it scrubs: give rootKeyTexts to the vault, and pass its scrubText and scrubPayload in the plan',
+    });
+  },
+);

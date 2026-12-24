@@ -88,7 +88,15 @@ export function createKernelTestTarget<const Features extends readonly Feature[]
   return {
     target,
     startImported: async (store, keyRing) => {
-      const installation = await openInstallation(store, { keyRing, clock, ids, roles: ROLES });
+      const installation = await openInstallation(store, {
+        keyRing,
+        clock,
+        ids,
+        roles: ROLES,
+        rootKeyTexts: [],
+        beforeUpgrade: null,
+        endUpgrade: null,
+      });
 
       if (installation.kind === 'refused') {
         await store.close();

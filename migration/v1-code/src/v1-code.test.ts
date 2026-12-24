@@ -261,7 +261,12 @@ async function setupTest(contents: V1Contents) {
 
     invariant(activated.kind === 'activated', () => `activates: ${JSON.stringify(activated)}`);
 
-    const installation = await openInstallation(kept, opening);
+    const installation = await openInstallation(kept, {
+      ...opening,
+      rootKeyTexts: [],
+      beforeUpgrade: null,
+      endUpgrade: null,
+    });
 
     invariant(installation.kind === 'opened', () => `opens: ${JSON.stringify(installation)}`);
 

@@ -33,6 +33,7 @@ export async function installNixieHost(
       clock: deps.clock,
       ids: deps.ids,
       log: deps.log,
+      mountedSecrets: new Set(opened.rootKeyTexts),
     });
 
     return created.kind === 'created' ? { kind: 'installed' } : created;

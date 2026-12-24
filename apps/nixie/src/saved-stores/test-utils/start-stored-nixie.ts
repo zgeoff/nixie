@@ -103,6 +103,9 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     clock: plan.clock,
     ids: systemIDs,
     roles: NIXIE_ROLES,
+    rootKeyTexts: [],
+    beforeUpgrade: null,
+    endUpgrade: null,
   });
 
   if (installation.kind === 'refused') {
