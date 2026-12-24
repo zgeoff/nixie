@@ -12,7 +12,7 @@ const MINUTE_MS = 60_000;
 const input = z.strictObject({});
 
 const listedWait = z.strictObject({
-  waitID: field.id(WAIT_SUBJECT_TYPE),
+  triggerID: field.id(WAIT_SUBJECT_TYPE),
   threadID: field.id(THREAD_SUBJECT_TYPE),
   on: z.string(),
   match: z.json(),
@@ -33,11 +33,8 @@ export type ListWaitsOperation = Operation<
 >;
 
 const DESCRIPTION = [
-  'Lists every wait that a thread set, and every one that a feature set for a thread, such as for the reply to a mail.',
-  'Each has its waitID, the threadID it wakes, what it waits for in on and match, windowMinutes, when it ends, when it was set and when it last woke its thread.',
-  'canFire is false while nothing can fire it, and broken then says why.',
-  'Use it before you set a wait that may already stand, or to find one to end with threads_stop_wait.',
-  "What a feature waits for itself, such as the times that start some work, isn't here.",
+  'Lists the triggers that are set, each with its triggerID, the thread it wakes, what it waits for, when it ends and when it last woke the thread.',
+  'Use it before you set a trigger that may already stand, or to find one to end with triggers_stop. canFire is false when nothing can set the trigger off, and broken then says why.',
 ].join(' ');
 
 // Shows the waits of every thread, whoever set them.
@@ -46,10 +43,11 @@ export function buildListWaits(
 ): ListWaitsOperation {
   return {
     description: DESCRIPTION,
+    toolName: 'triggers_list',
     input,
     output,
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
-    describe: () => ({ sentence: 'List the waits', fields: [] }),
+    describe: () => ({ sentence: 'List the triggers', fields: [] }),
     apply: async (tx) => {
       const rows = await selectStandingWaits(tx).where('owner', '!=', 'waiter').execute();
 
@@ -65,7 +63,7 @@ export function buildListWaits(
         const canFire = await readCanWake(tx, deps, row);
 
         listed.push({
-          waitID: row.wait_id,
+          triggerID: row.wait_id,
           threadID: row.thread_id,
           on: row.trigger_name,
           match,

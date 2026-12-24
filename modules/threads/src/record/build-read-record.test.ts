@@ -106,7 +106,7 @@ async function setupTest() {
             cause: [{ type: 'threads.thread', id: 'home' }],
           })
           .actByName('threads.read', {
-            message: messageID,
+            messageID,
             ...(after === null ? {} : { after }),
           });
 
@@ -223,7 +223,7 @@ test('it reads one page of a date range, newest first when asked, with the curso
 
   await ctx.say('limes');
 
-  const newest = { order: 'newest', limit: 2, include: ['user'], to: 1000 };
+  const newest = { newestFirst: true, limit: 2, include: ['user'], to: 1000 };
 
   const first = await ctx.readPage(newest);
 
@@ -282,7 +282,7 @@ test("it searches a task's thread from another thread by the thread's ID", async
 
   await ctx.startJob('peas', 'plant the peas');
 
-  const read = await ctx.readTexts({ thread: id, query: 'plant', include: ['others'] });
+  const read = await ctx.readTexts({ threadID: id, query: 'plant', include: ['others'] });
 
   expect(read).toStrictEqual([['others', 'plant the beans']]);
 });
@@ -378,7 +378,7 @@ test('it finds a message by its meaning when no word matches', async () => {
 
 test('it refuses a thread that does not exist', async () => {
   const ctx = await setupTest();
-  const read = await ctx.readPage({ thread: 'nowhere' });
+  const read = await ctx.readPage({ threadID: 'nowhere' });
 
   expect(read).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-thread' } });
 });
@@ -390,7 +390,7 @@ test('it reads the whole record of a job that has ended, from another thread, wi
   await ctx.tell(id, { text: 'Planting them now' }, 'home');
   await ctx.endJob(id);
 
-  const read = await ctx.readPage({ thread: id, include: ['assistant', 'others'] });
+  const read = await ctx.readPage({ threadID: id, include: ['assistant', 'others'] });
 
   expect(read).toStrictEqual({
     entries: [
@@ -513,10 +513,10 @@ test('it finds a message by its meaning while a message of another thread waits 
 
 test.each([
   ['a call with both about and query', { query: 'cake', about: 'baking' }],
-  ['an order with a search', { query: 'cake', order: 'newest' }],
+  ['an order with a search', { query: 'cake', newestFirst: true }],
   ['a cursor from another kind of read', { query: 'cake', after: '12' }],
-  ['a search cursor on a read of one whole message', { message: 'one', after: '0_12' }],
-  ['thread beside message', { message: 'one', thread: 'home' }],
+  ['a search cursor on a read of one whole message', { messageID: 'one', after: '0_12' }],
+  ['a thread beside one whole message', { messageID: 'one', threadID: 'home' }],
 ])('it refuses %s', async (_name, input) => {
   const ctx = await setupTest();
   const read = await ctx.readPage(input);
@@ -526,7 +526,7 @@ test.each([
 
 test('it reports no such message for an unknown message ID', async () => {
   const ctx = await setupTest();
-  const read = await ctx.readPage({ message: 'nothing' });
+  const read = await ctx.readPage({ messageID: 'nothing' });
 
   expect(read).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-message' } });
 });
@@ -540,12 +540,12 @@ test('it marks a message longer than 2,000 characters in a list, and reads it wh
 
   const messageID = 'entries' in listed ? (listed.entries[0]?.messageID ?? '') : '';
 
-  const first = await ctx.readPage({ message: messageID });
-  const firstBytes = await ctx.readPageBytes({ message: messageID });
+  const first = await ctx.readPage({ messageID });
+  const firstBytes = await ctx.readPageBytes({ messageID });
 
   const after = 'next' in first ? first.next : null;
 
-  const second = await ctx.readPage({ message: messageID, ...(after === null ? {} : { after }) });
+  const second = await ctx.readPage({ messageID, ...(after === null ? {} : { after }) });
 
   const pages = [first, second];
 
@@ -576,7 +576,7 @@ test('it refuses an after that points inside a character of a whole message', as
 
   const messageID = 'entries' in listed ? (listed.entries[0]?.messageID ?? '') : '';
 
-  const read = await ctx.readPage({ message: messageID, after: 'm1' });
+  const read = await ctx.readPage({ messageID, after: 'm1' });
 
   expect(read).toMatchObject({
     kind: 'refused',
@@ -594,7 +594,7 @@ test('it refuses an after that points past the end of a whole message', async ()
 
   const messageID = 'entries' in listed ? (listed.entries[0]?.messageID ?? '') : '';
 
-  const read = await ctx.readPage({ message: messageID, after: 'm13' });
+  const read = await ctx.readPage({ messageID, after: 'm13' });
 
   expect(read).toMatchObject({
     kind: 'refused',
@@ -686,7 +686,7 @@ test('it marks the pasted part of what the user wrote, counted from the text sho
 
   const messageID = 'entries' in listed ? (listed.entries[0]?.messageID ?? '') : '';
 
-  const whole = await ctx.readPage({ message: messageID });
+  const whole = await ctx.readPage({ messageID });
 
   const read = [listed, whole].map((page) =>
     'entries' in page ? page.entries.map((entry) => entry.pasted) : page,
@@ -706,14 +706,14 @@ test('it names the thread that said an entry of assistant when another thread re
 
   await ctx.say('the bus times');
 
-  const listed = await ctx.readPage({ thread: 'home', include: ['assistant'] }, reader);
+  const listed = await ctx.readPage({ threadID: 'home', include: ['assistant'] }, reader);
 
   const messageID = 'entries' in listed ? (listed.entries[0]?.messageID ?? '') : '';
 
   const read = [
     listed,
-    await ctx.readPage({ thread: 'home', query: 'noon' }, reader),
-    await ctx.readPage({ message: messageID }, reader),
+    await ctx.readPage({ threadID: 'home', query: 'noon' }, reader),
+    await ctx.readPage({ messageID }, reader),
   ];
 
   const page = {
@@ -760,7 +760,7 @@ test('it reads a short message whole in one page, from another thread', async ()
 
   const messageID = 'entries' in listed ? (listed.entries[0]?.messageID ?? '') : '';
 
-  const read = await ctx.readPage({ message: messageID });
+  const read = await ctx.readPage({ messageID });
 
   expect(read).toStrictEqual({
     entries: [

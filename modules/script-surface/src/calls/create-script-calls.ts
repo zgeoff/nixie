@@ -451,7 +451,15 @@ async function resolveAnswer(
   try {
     const shown = await resolveShown(tx, parts, operation, result);
 
-    return toAnswer(result, shown, parts.ownerName) ?? UNSHOWN;
+    const listing = findListing(parts, operation);
+
+    // A program wrote its input by the names that help gave it.
+    const named =
+      result.kind === 'invalid' && listing !== null
+        ? { ...result, issues: parts.words.buildIssues(listing.input, result.issues) }
+        : result;
+
+    return toAnswer(named, shown, parts.ownerName) ?? UNSHOWN;
   } catch (error) {
     if (error instanceof UnwordableError) {
       return UNSHOWN;

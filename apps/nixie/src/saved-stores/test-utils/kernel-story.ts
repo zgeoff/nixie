@@ -87,7 +87,7 @@ async function writeClosed(nixie: StoryNixie): Promise<void> {
   await nixie.act('conversation.post', { text: 'I have enough twine.' });
 
   nixie.queueAnswers(
-    { toolUses: [{ name: 'proposal_withdraw', input: { proposalID: takenBack.shortID } }] },
+    { toolUses: [{ name: 'proposals_withdraw', input: { proposalID: takenBack.shortID } }] },
     { text: 'I took it back.' },
   );
 

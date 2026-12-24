@@ -60,6 +60,7 @@ async function setupTest() {
       'skills.write',
       'skills.edit',
       'skills.retire',
+      'skills.restore',
     ]),
 
     // The assistant at work in one conversation.
@@ -307,7 +308,7 @@ test("it refuses to restore the assistant's retired skill while the owner holds 
     ],
   });
 
-  const restored = await ctx.assistant.act('skills.retire', { name: 'compost', retired: false });
+  const restored = await ctx.assistant.act('skills.restore', { name: 'compost' });
 
   expect(restored).toStrictEqual({
     kind: 'refused',

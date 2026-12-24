@@ -12,7 +12,7 @@ test.each([
   [
     'the proposal tools',
     'covered-tools: [proposal.list_pending, mcp__nixie__proposal_withdraw]',
-    'covered-tools: [proposal_list_pending, proposal_withdraw]',
+    'covered-tools: [proposals_list, proposals_withdraw]',
     [],
   ],
   [

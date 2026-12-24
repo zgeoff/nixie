@@ -56,13 +56,13 @@ async function writeToolUses(nixie: StoryNixie): Promise<void> {
         { name: 'time_now', input: {} },
         { name: 'memory_recall', input: { query: 'beans' } },
         { name: 'skills_read', input: { name: 'pruning' } },
-        { name: 'memory_pin', input: { item: 'mem_zzzz', version: 1, isPinned: true } },
+        { name: 'memory_pin', input: { itemID: 'mem_zzzz', version: 1, isPinned: true } },
         {
-          name: 'rule_propose_mandate',
+          name: 'rules_propose_mandate',
           input: {
             title: 'The south bed today',
             rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-            expires: '2026-03-02T20:00:00Z',
+            until: '2026-03-02T20:00:00Z',
           },
         },
 

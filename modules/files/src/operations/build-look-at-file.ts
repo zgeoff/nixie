@@ -18,14 +18,12 @@ const pictureRegion = z.object({
 });
 
 const lookInput = z.object({
-  file: field
+  fileID: field
     .file({ types: ['image/*'] })
-    .describe(
-      "The picture's file ID, as its marker or a tool's result shows it, such as fle_3k9a.",
-    ),
+    .describe("The file's ID, as a message or a tool's result shows it, such as fle_3k9a."),
   region: pictureRegion
     .optional()
-    .describe('The part to look at. Leave it out to see the whole picture.'),
+    .describe('The part to look at closely. Leave it out to see the whole picture.'),
 });
 
 // A region beside a file that isShown is the part to show.
@@ -44,7 +42,7 @@ type LookOperation = Operation<
 export function buildLookAtFile(openRules: OpenRules): LookOperation {
   return {
     description:
-      'Shows you a picture, or one part of it enlarged. Use it to read a small detail, or to see again a picture that you no longer have in view. It works on any picture you may open.',
+      'Shows you a picture, or one part of it enlarged. Use it to read a small detail, or to see again a picture you no longer have in view.',
     input: lookInput,
     output: lookOutput,
     refusal: fileRefusal,
@@ -52,11 +50,11 @@ export function buildLookAtFile(openRules: OpenRules): LookOperation {
     impact: () => READS_FILES,
     describe: (input) => ({
       sentence: input.region === undefined ? 'Look at a picture' : 'Look at part of a picture',
-      fields: [{ label: 'Picture', file: { type: FILE_SUBJECT_TYPE, id: input.file } }],
+      fields: [{ label: 'Picture', file: { type: FILE_SUBJECT_TYPE, id: input.fileID } }],
     }),
     apply: async (tx, input) => {
       // Reading the record makes the file a source of the result, which a forget of the file then takes.
-      const saved = await readOpenFile(tx, openRules, input.file, {
+      const saved = await readOpenFile(tx, openRules, input.fileID, {
         kind: 'action',
         action: tx.action,
       });
@@ -67,7 +65,7 @@ export function buildLookAtFile(openRules: OpenRules): LookOperation {
 
       return done({
         picture: {
-          file: input.file,
+          file: input.fileID,
           ...(input.region === undefined ? {} : { region: input.region }),
         },
       });

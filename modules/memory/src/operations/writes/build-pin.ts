@@ -21,7 +21,7 @@ export function buildPin(
 ): Operation<MemoryScope, PinInput, z.infer<typeof writtenOutput>, z.infer<typeof memoryRefusal>> {
   return {
     description:
-      "Pins a memory item into every turn, or unpins it, and returns its version. Use it for a fact you need in nearly every conversation, such as {{ owner.name }}'s name. It refuses a pin when the pinned items would pass their shared size budget; unpin another item first.",
+      "Pins a memory item so it is in front of you on every turn, or unpins it. Use it for a fact you need in nearly every conversation, such as {{ owner.name }}'s name. An unpinned item stays in memory, and memory_recall still finds it. Pinned items share a limited space, so a pin is refused when there is no room; unpin another item first. A retired item can't be pinned.",
     toolName: 'memory_pin',
     input: pinInput,
     output: writtenOutput,
@@ -32,7 +32,10 @@ export function buildPin(
 
       return found.kind === 'refused' ? found : undefined;
     },
-    impact: (input) => ({ ...CHANGES_MEMORY, uses: [{ type: MEMORY_ITEM_TYPE, id: input.item }] }),
+    impact: (input) => ({
+      ...CHANGES_MEMORY,
+      uses: [{ type: MEMORY_ITEM_TYPE, id: input.itemID }],
+    }),
     describe: (input) => ({
       sentence: input.isPinned ? 'Pin a memory item' : 'Unpin a memory item',
       fields: [],
@@ -73,12 +76,12 @@ async function readPinnable(
   parts: MemoryParts,
   input: PinInput,
 ): Promise<Pinnable> {
-  const lookup = await readMemoryItem(tx, parts.items, input.item);
+  const lookup = await readMemoryItem(tx, parts.items, input.itemID);
 
-  const stale = pickItemRefusal(input.item, lookup, input.version, parts.ownerName);
+  const stale = pickItemRefusal(input.itemID, lookup, input.version, parts.ownerName);
 
   if (stale !== null || lookup.kind !== 'found') {
-    return refuse(stale ?? { code: 'NOT_FOUND', message: `no item ${input.item}` });
+    return refuse(stale ?? { code: 'NOT_FOUND', message: `no item ${input.itemID}` });
   }
 
   const item = lookup.item;

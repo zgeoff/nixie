@@ -45,33 +45,30 @@ export function buildSendFile(
 > {
   return {
     description:
-      'Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a ' +
-      'download. Use it to hand over a file that a tool saved in this conversation. Send one file ' +
-      "per call. In a task, also name the file's ID in your report, so the conversation can open " +
-      'the file too. It sends nothing outside nixie, and it refuses a forgotten file.',
-    toolName: 'file_send',
+      "Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a download. Use it to hand over a file, such as a chart that code_run made, because {{ owner.name }} sees no file until you send it. Send one file per call. In a task, also name the file's ID in your report, so the conversation can open it. It sends nothing outside nixie, and it refuses a forgotten file.",
+    toolName: 'files_send',
     input: sendFileInput,
     output: sendFileOutput,
     refusal: codeRefused,
-    impact: (input) => ({ ...KEEPS_RUN, uses: [{ type: FILE_SUBJECT_TYPE, id: input.file }] }),
+    impact: (input) => ({ ...KEEPS_RUN, uses: [{ type: FILE_SUBJECT_TYPE, id: input.fileID }] }),
     describe: (input) => {
       const caption = input.caption ?? '';
 
       return {
         sentence: 'Send a file into the conversation',
         fields: [
-          { label: 'File', file: { type: FILE_SUBJECT_TYPE, id: input.file } },
+          { label: 'File', file: { type: FILE_SUBJECT_TYPE, id: input.fileID } },
           ...(caption.trim() === '' ? [] : [{ label: 'Caption', value: caption }]),
         ],
         approveLabel: 'Send file',
       };
     },
     prepare: async (input, context) => {
-      const read = await plan.files.readBytes(context, input.file);
+      const read = await plan.files.readBytes(context, input.fileID);
 
       return read.kind === 'read'
         ? { kind: 'read' }
-        : { kind: 'refused', message: describeUnreadable(input.file, read.kind) };
+        : { kind: 'refused', message: describeUnreadable(input.fileID, read.kind) };
     },
     apply: async (tx, input, prepared) => {
       if (prepared.kind === 'refused') {
@@ -81,17 +78,17 @@ export function buildSendFile(
       const output = await tx.db
         .selectFrom('code_outputs')
         .select('run_id')
-        .where('file_id', '=', input.file)
+        .where('file_id', '=', input.fileID)
         .executeTakeFirst();
 
       const source =
         output === undefined
-          ? { type: FILE_SUBJECT_TYPE, id: input.file }
+          ? { type: FILE_SUBJECT_TYPE, id: input.fileID }
           : { type: RUN_SUBJECT_TYPE, id: output.run_id };
 
       const delivered = await plan.deliver(tx.wired, plan.threadID, 'sent', {
         key: `file-sent/${tx.newID()}`,
-        value: { text: input.caption ?? '', fileIDs: [input.file] },
+        value: { text: input.caption ?? '', fileIDs: [input.fileID] },
         copies: [source],
         wake: false,
         from: { action: tx.action },
@@ -104,7 +101,7 @@ export function buildSendFile(
         } as const);
       }
 
-      return done({ kind: 'sent', file: input.file } as const);
+      return done({ kind: 'sent', file: input.fileID } as const);
     },
   };
 }

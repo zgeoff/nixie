@@ -51,7 +51,7 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
   const presses = [pin, retire, restore, forget];
   const isCatchingUp = useCatchingUp('memory.recall');
   const queryClient = useQueryClient();
-  const reference = { item: props.item.itemID, version: props.version };
+  const reference = { itemID: props.item.itemID, version: props.version };
 
   const write = useMutation({
     // Returns whether something that quotes a forgotten item may stay.

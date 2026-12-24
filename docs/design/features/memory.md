@@ -9,7 +9,7 @@ items open every conversation. Others come up when a message mentions them.
 | v1                                                                                                                                           | v2      | Why                                                                           |
 | -------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------- |
 | Remember a fact with a subject, a gist, a topic, trigger phrases and an end date                                                             | kept    | The gist, the topic and at least one source are required                      |
-| Cite 1 to 20 events that the fact came from                                                                                                  | changed | `from` cites any record nixie keeps, such as a note or a photo                |
+| Cite 1 to 20 events that the fact came from                                                                                                  | changed | `sourceIDs` takes any record nixie keeps, such as a note or a photo           |
 | An edit keeps its sources and adds new ones. A merge brings the sources of each merged item, and the assistant retires those items after it  | kept    |                                                                               |
 | Recall by words or meaning, by ID, by topic, or page through everything                                                                      | kept    |                                                                               |
 | An index of topics and gists as a conversation opens, folded to fit 3,000 tokens. You can change that size, or turn the index off            | kept    |                                                                               |
@@ -43,7 +43,7 @@ items open every conversation. Others come up when a message mentions them.
   gist: 'library Sunday hours',
   topic: 'places/library',
   triggers: ['library'],
-  from: ['msg_ad3a'],
+  sourceIDs: ['msg_ad3a'],
 }
 // => { kind: 'written', itemID, shortID: 'mem_7k2p', version: 1 }
 

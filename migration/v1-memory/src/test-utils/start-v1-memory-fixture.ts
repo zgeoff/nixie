@@ -175,7 +175,7 @@ export function startV1MemoryFixture() {
         ): Promise<{ readonly items: readonly RecalledItem[] }> => {
           const read = await client.act('memory.recall', {
             ...(input.query === undefined ? {} : { query: input.query }),
-            ...(input.items === undefined ? {} : { items: toItemIDs(input.items) }),
+            ...(input.items === undefined ? {} : { itemIDs: toItemIDs(input.items) }),
             includeRetired: true,
           });
 

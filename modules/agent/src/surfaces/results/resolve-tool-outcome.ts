@@ -135,13 +135,19 @@ async function resolveShownOutcome(
     const schema = result.kind === 'refused' ? listing.refusal : listing.output;
     const isOutside = isOutsideText(schema);
     const fence = parts.host.newFence();
+    const inputSchema = words.buildSchema(listing.input);
 
-    const rendered = renderToolResult(result, {
+    const named =
+      result.kind === 'invalid'
+        ? { ...result, issues: words.buildIssues(listing.input, result.issues) }
+        : result;
+
+    const rendered = renderToolResult(named, {
       toolName: listing.toolName,
       value: shown?.value,
-      names: collectSchemaNames(listing.input),
+      names: collectSchemaNames(inputSchema),
       sentInput: ask.sentInput,
-      inputSchema: words.buildSchema(listing.input),
+      inputSchema,
       fence,
       isOutside,
       outside: isOutside ? [] : (shown?.outside ?? []),

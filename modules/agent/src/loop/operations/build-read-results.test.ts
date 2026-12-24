@@ -86,7 +86,7 @@ test('it reads a 40,000-character result whole in pages under the byte limit', a
 
   do {
     const page: ResultPage = await ctx.readPage({
-      action: actionID,
+      actionID,
       ...(next === null ? {} : { after: next }),
     });
 
@@ -157,7 +157,7 @@ test("it reads the acting thread's own results, and never another thread's", asy
 
   expect([
     await ctx.readResults({}, 'other'),
-    await ctx.readResults({ action: actionID }, 'other'),
+    await ctx.readResults({ actionID }, 'other'),
     await ctx.readResults({}, null),
   ]).toStrictEqual([
     expect.toContainEntry(['value', { results: [], next: null }]),

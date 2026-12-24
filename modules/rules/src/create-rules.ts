@@ -287,6 +287,8 @@ export function createRules(options: RulesOptions) {
     ),
 
     'rules.list': kit.operation({
+      // Only the user lists every rule, and the assistant's own list has the shorter name.
+      toolName: 'rules_list_all',
       description:
         "Lists the rules that decide which actions run, ask or are refused, with each rule's version and anything that keeps it from being checked.",
       input: listInputSchema,

@@ -50,6 +50,11 @@ type EditStep =
   | Extract<SkillWriteStep, { kind: 'write' }>
   | { readonly kind: 'refused'; readonly refusal: EditRefusal };
 
+interface RetirementWords {
+  readonly toolName: string;
+  readonly description: string;
+}
+
 // The skills of both layers: the owner's, and the assistant's own, which stand in for the owner's
 // of the same name. Each operation acts on its caller's layer. Policy decides whether a change of
 // the assistant's waits for the owner. The gate and the catalog read the committed state.
@@ -131,11 +136,46 @@ export function skills(options: SkillsOptions) {
         });
   };
 
+  // Retiring and restoring differ only in which way the skill goes.
+  const buildRetirement = (retired: boolean, words: RetirementWords) =>
+    kit.operation({
+      ...words,
+      input: retireInputSchema,
+      output: retireOutputSchema,
+      refusal: retireRefusalSchema,
+      check: (input, tx) => {
+        const step = pickRetirementStep(held.list(), pickLayer(tx.action.actor.id), {
+          name: input.name,
+          retired,
+        });
+
+        return step.kind === 'refused' ? refuse(step) : undefined;
+      },
+      impact: (input) => toChangeImpact(input.name, listNamed(input.name)),
+      describe: (input) => ({
+        sentence: `${retired ? 'Retire' : 'Restore'} the skill ${input.name}`,
+        fields: [],
+      }),
+      apply: async (tx, input) => {
+        const request = { name: input.name, retired };
+        const step = pickRetirementStep(held.list(), pickLayer(tx.action.actor.id), request);
+
+        if (step.kind === 'refused') {
+          return refuse(step);
+        }
+
+        const output = await writeSkillRetirement(tx, versions, step.skill, request);
+
+        return done(output);
+      },
+      sources: () => [],
+    });
+
   const operations = {
     'skills.read': kit.operation({
       toolName: 'skills_read',
       description:
-        'Reads a skill on your list and returns its current version and either its instructions and list of other files or one of those files. Use it when the work in front of you matches the description of a skill on your list, before you start, and follow what it says. A skill grants nothing, so each action it describes is an ordinary tool call.',
+        "Reads a skill on your list, and returns its version with its instructions and the names of its other files, or one of those files. Use it before you start work that matches a skill's description, and follow what it says. A skill grants nothing, so each action it describes is an ordinary tool call.",
       input: readInputSchema,
       output: readOutputSchema,
       check: (input) =>
@@ -186,7 +226,7 @@ export function skills(options: SkillsOptions) {
     'skills.write': kit.operation({
       toolName: 'skills_write',
       description:
-        'Creates or replaces a skill with all its files and returns applied with its version. Use it to save steps that work for a recurring job. To replace a skill, read it with skills_read and give its version; if the skill changed since, nothing is written and stale names the current version. To change one file, use skills_edit. In the SKILL.md frontmatter, you can list up to 64 exact tool names under covered-tools. If you have not read the skill yet, your first valid call to one of those tools may show you the skill instead of running the tool. Read it before deciding whether to retry. For a skill that lists tools, limit the body to 24,000 characters. Each file can hold up to 1 MiB and the whole skill up to 10 MiB.',
+        'Creates a skill, or replaces one with all its files, and returns its version. Use it to save steps that work for a recurring job. To change one file, use skills_edit. Each file can hold up to 1 MiB and the whole skill up to 10 MiB.',
       input: writeInputSchema,
       output: writeOutputSchema,
       refusal: writeRefusalSchema,
@@ -217,7 +257,7 @@ export function skills(options: SkillsOptions) {
     'skills.edit': kit.operation({
       toolName: 'skills_edit',
       description:
-        'Edits one file of a skill and returns the new version. Use it to correct or extend a file you read with skills_read. To create a skill or replace the whole set of files, use skills_write. Give body or append. If the skill changed since you read it, nothing is written and stale names the current version. Each file can hold up to 1 MiB and the skill up to 10 MiB.',
+        'Edits one file of a skill, and returns the new version. Use it to correct or extend a file you read with skills_read. To create a skill or replace all its files, use skills_write. Each file can hold up to 1 MiB and the skill up to 10 MiB.',
       input: editInputSchema,
       output: writeOutputSchema,
       refusal: editRefusalSchema,
@@ -249,42 +289,16 @@ export function skills(options: SkillsOptions) {
       sources: () => [],
     }),
 
-    'skills.retire': kit.operation({
+    'skills.retire': buildRetirement(true, {
       toolName: 'skills_retire',
       description:
-        "Retires a skill you wrote or restores one you retired, and returns its name and whether it is retired. Use it to take an obsolete procedure off your skill list without losing its files. You can't retire a skill from the definitions folder.",
-      input: retireInputSchema,
-      output: retireOutputSchema,
-      refusal: retireRefusalSchema,
-      check: (input, tx) => {
-        const step = pickRetirementStep(held.list(), pickLayer(tx.action.actor.id), {
-          name: input.name,
-          retired: input.retired ?? true,
-        });
+        "Retires a skill you wrote. Use it to take a procedure you no longer follow off your skill list without losing its files. To bring it back, use skills_restore. You can't retire a skill from the definitions folder, because you didn't write it.",
+    }),
 
-        return step.kind === 'refused' ? refuse(step) : undefined;
-      },
-      impact: (input) => toChangeImpact(input.name, listNamed(input.name)),
-      describe: (input) => ({
-        sentence:
-          input.retired === false
-            ? `Restore the skill ${input.name}`
-            : `Retire the skill ${input.name}`,
-        fields: [],
-      }),
-      apply: async (tx, input) => {
-        const request = { name: input.name, retired: input.retired ?? true };
-        const step = pickRetirementStep(held.list(), pickLayer(tx.action.actor.id), request);
-
-        if (step.kind === 'refused') {
-          return refuse(step);
-        }
-
-        const output = await writeSkillRetirement(tx, versions, step.skill, request);
-
-        return done(output);
-      },
-      sources: () => [],
+    'skills.restore': buildRetirement(false, {
+      toolName: 'skills_restore',
+      description:
+        'Restores a skill you retired, with its files, to your skill list. Use it when you follow its procedure again. It refuses while another skill on your list has the name.',
     }),
   } as const;
 
@@ -354,6 +368,24 @@ async function readWholeSkill(
   return checked.skill;
 }
 
+const CHANGE_IMPACT = {
+  changesData: true,
+  undoable: false,
+  destinations: [],
+  widensAccess: false,
+} as const;
+
+// A newer proposal for a skill closes the older one's card. It uses the name, because a change to the
+// owner's skill of that name can end a change to the assistant's, and each skill that has the name, so a
+// forget of one closes the card.
+function toChangeImpact(name: string, named: readonly ListedSkill[]): Impact {
+  return {
+    ...CHANGE_IMPACT,
+    uses: [{ type: SKILL_SUBJECT_TYPE, id: name }, ...named.map((skill) => skill.item)],
+    replacesOlder: true,
+  };
+}
+
 function isInsideFolder(path: string): boolean {
   const parts = path.split('/');
 
@@ -391,22 +423,4 @@ async function readSkill(
   return text === undefined
     ? { kind: 'no-file', skill: skill.name, path: input.path }
     : { kind: 'file', skill: skill.name, version: skill.version, path: input.path, text };
-}
-
-const CHANGE_IMPACT = {
-  changesData: true,
-  undoable: false,
-  destinations: [],
-  widensAccess: false,
-} as const;
-
-// A newer proposal for a skill closes the older one's card. It uses the name, because a change to the
-// owner's skill of that name can end a change to the assistant's, and each skill that has the name, so a
-// forget of one closes the card.
-function toChangeImpact(name: string, named: readonly ListedSkill[]): Impact {
-  return {
-    ...CHANGE_IMPACT,
-    uses: [{ type: SKILL_SUBJECT_TYPE, id: name }, ...named.map((skill) => skill.item)],
-    replacesOlder: true,
-  };
 }

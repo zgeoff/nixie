@@ -9,7 +9,7 @@ test('it names the picture and the part to show, with the file as its source', a
 
   const region = { left: 0.5, top: 0.1, width: 0.2, height: 0.3 };
 
-  const looked = await host.actInThread('home', 'files.look', { file, region });
+  const looked = await host.actInThread('home', 'files.look', { fileID: file, region });
 
   expect(looked).toStrictEqual({
     kind: 'done',
@@ -22,11 +22,11 @@ test('it names the picture and the part to show, with the file as its source', a
 test('it refuses a file that is no picture before the action begins', async () => {
   const host = await startFilesHost();
   const file = await host.writeFile('home', {});
-  const looked = await host.actInThread('home', 'files.look', { file });
+  const looked = await host.actInThread('home', 'files.look', { fileID: file });
 
   expect(looked).toStrictEqual({
     kind: 'invalid',
-    issues: [{ path: ['file'], message: 'the file is text/csv; give image/*' }],
+    issues: [{ path: ['fileID'], message: 'the file is text/csv; give image/*' }],
   });
 });
 
@@ -38,7 +38,7 @@ test.each([
   const host = await startFilesHost();
   const picture = await encodeTestPicture({ width: 40, height: 30 }, 'png');
   const file = await host.writeFile('home', { mediaType: 'image/png', bytes: picture });
-  const looked = await host.actInThread('home', 'files.look', { file, region: row.region });
+  const looked = await host.actInThread('home', 'files.look', { fileID: file, region: row.region });
 
   expect(looked.kind).toBe('invalid');
 });
@@ -50,11 +50,11 @@ test('it refuses a look at a picture whose record is damaged, and says so', asyn
 
   await host.seedDamagedFile(file);
 
-  const looked = await host.actInThread('home', 'files.look', { file });
+  const looked = await host.actInThread('home', 'files.look', { fileID: file });
 
   expect(looked).toMatchObject({
     kind: 'invalid',
-    issues: [{ path: ['file'], message: expect.stringContaining('damaged') }],
+    issues: [{ path: ['fileID'], message: expect.stringContaining('damaged') }],
   });
 });
 
@@ -67,9 +67,9 @@ test('it shows a photo that you sent to a task in the conversation too, and to n
   const fit = { longEdge: 1568, maxBytes: 5_000_000 };
 
   const looks = [
-    await host.actInThread('task', 'files.look', { file }),
-    await host.actInThread('home', 'files.look', { file }),
-    await host.actInThread('other', 'files.look', { file }),
+    await host.actInThread('task', 'files.look', { fileID: file }),
+    await host.actInThread('home', 'files.look', { fileID: file }),
+    await host.actInThread('other', 'files.look', { fileID: file }),
   ];
 
   const pictures = [
@@ -95,7 +95,7 @@ test('it opens a file that a task made to no other thread, the conversation incl
   const host = await startFilesHost();
   const picture = await encodeTestPicture({ width: 40, height: 30 }, 'png');
   const file = await host.writeFile('task', { mediaType: 'image/png', bytes: picture });
-  const looked = await host.actInThread('home', 'files.look', { file });
+  const looked = await host.actInThread('home', 'files.look', { fileID: file });
 
   expect(looked.kind).toBe('invalid');
 });
@@ -110,7 +110,7 @@ test('it opens a file saved as shared to every thread', async () => {
     { isShared: true },
   );
 
-  const looked = await host.actInThread('task', 'files.look', { file });
+  const looked = await host.actInThread('task', 'files.look', { fileID: file });
 
   expect(looked.kind).toBe('done');
 });
@@ -127,7 +127,7 @@ test('it opens a shared file to no thread once it is forgotten', async () => {
 
   await host.forgetFile(file);
 
-  const looked = await host.actInThread('task', 'files.look', { file });
+  const looked = await host.actInThread('task', 'files.look', { fileID: file });
 
   expect(looked.kind).toBe('invalid');
 });

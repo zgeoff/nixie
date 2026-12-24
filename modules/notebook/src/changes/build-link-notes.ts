@@ -35,9 +35,7 @@ export function buildLinkNotes(context: NotebookContext) {
   return context.kit.operation({
     toolName: 'notebook_link',
     description:
-      'Links a note to another note or to an event, and returns linked. Use it to record what ' +
-      'a note rests on, replaces or disputes. An ID in the text makes no link. Linking the same ' +
-      'two ends with the same type again returns already-linked.',
+      'Links a note to another note or to an event. Use it to record what a note rests on, replaces or disputes, because an ID in the text makes no link. A link that already stands comes back as already-linked, with its first reason kept.',
     input: linkNotesInput,
     content: ['reason'],
     output: linkOutput,

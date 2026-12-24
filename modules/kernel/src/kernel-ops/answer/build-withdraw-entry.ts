@@ -1,11 +1,12 @@
 import { match } from 'ts-pattern';
 import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
 import type { KernelOperations } from '../../types.ts';
+import { KERNEL_TOOL_NAMES } from '../constants.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 
 const DESCRIPTION = [
-  'Withdraws an open question that the caller asked, and returns withdrawn, or closed when it was already answered, lapsed or withdrawn.',
-  'A question that only another cause asked is refused.',
+  'Takes back a proposal of yours that still waits, and returns withdrawn, or closed when it was already answered, lapsed or withdrawn.',
+  "You can't withdraw a proposal that you didn't make.",
 ].join(' ');
 
 const NOT_YOURS = 'you have no proposal with that ID';
@@ -16,7 +17,7 @@ const NOT_WITHDRAWABLE = 'that proposal cannot be withdrawn';
 export function buildWithdrawEntry(kit: KernelOpsKit): KernelOperationEntry {
   const operation: KernelOperations['kernel.withdraw'] = {
     description: DESCRIPTION,
-    toolName: 'proposal_withdraw',
+    toolName: KERNEL_TOOL_NAMES['kernel.withdraw'],
     input: KERNEL_OP_SCHEMAS.withdrawRequest,
     output: KERNEL_OP_SCHEMAS.withdrawResult,
     refusal: KERNEL_OP_SCHEMAS.withdrawRefusal,

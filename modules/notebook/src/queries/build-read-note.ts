@@ -22,9 +22,7 @@ export function buildReadNote(context: NotebookContext) {
   return context.kit.operation({
     toolName: 'notebook_read',
     description:
-      'Opens a note from your notebook. It returns the title, tags, body and version, with the ' +
-      'links to and from the note. Use it before you edit a note, because notebook_edit needs ' +
-      'the version you read.',
+      'Opens a note, and returns its title, tags, whole body and version, with the links to and from it. Use it before you edit or forget a note, because both take the version you read. To see how the note changed, use notebook_versions.',
     input: noteIDInput,
     output: readOutput,
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),

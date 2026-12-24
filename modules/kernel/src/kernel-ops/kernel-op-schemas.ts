@@ -395,7 +395,9 @@ export const KERNEL_OP_SCHEMAS = {
         .exactOptional(),
       newestFirst: z
         .literal(true)
-        .describe('true lists the latest first. Leave it out for the oldest first.')
+        .describe(
+          "true lists the latest first. Leave it out for the oldest first. The order is by when each action's result last changed.",
+        )
         .exactOptional(),
       beforeSeq: cursor
         .describe(
@@ -423,7 +425,9 @@ export const KERNEL_OP_SCHEMAS = {
         .exactOptional(),
       actionID: actionID
         .meta({ field: 'id', subjectType: 'kernel.action' })
-        .describe('Returns the record of this one action alone. Pass no other field with it.')
+        .describe(
+          'Returns the record of this one action alone. Pass no other field with it. It also finds an action that only looked at something.',
+        )
         .exactOptional(),
       about: field
         .subject()
@@ -436,7 +440,7 @@ export const KERNEL_OP_SCHEMAS = {
         .max(QUERY_MOST)
         .regex(/\S/u, 'a query needs at least one word')
         .describe(
-          'Lists only the actions whose result or summary holds every one of these words, such as "dentist invoice". A word matches in any case, and inside a longer word.',
+          'Lists only the actions whose result or summary holds every one of these words, such as "dentist invoice". A word matches in any case, and inside a longer word. One call searches up to 5,000 actions. When isStoppedEarly is true, read the next page, even when this one is empty.',
         )
         .exactOptional(),
     })
@@ -468,7 +472,7 @@ export const KERNEL_OP_SCHEMAS = {
       ),
   }) satisfies z.ZodType<ActivityPage>,
   withdrawRequest: z.strictObject({
-    proposalID: z.string().describe('The short ID of the question.'),
+    proposalID: z.string().describe('The short ID of the proposal, such as qst_7k2m.'),
   }),
   withdrawResult: z.object({ status: z.enum(['withdrawn', 'closed']) }),
   withdrawRefusal: z.object({

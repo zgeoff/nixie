@@ -333,6 +333,10 @@
 @heynixie/kernel Issue.path
 @heynixie/kernel JsonObject
 @heynixie/kernel JsonValue
+@heynixie/kernel KERNEL_TOOL_NAMES
+@heynixie/kernel KERNEL_TOOL_NAMES['kernel.activity']
+@heynixie/kernel KERNEL_TOOL_NAMES['kernel.status']
+@heynixie/kernel KERNEL_TOOL_NAMES['kernel.withdraw']
 @heynixie/kernel KernelPorts
 @heynixie/kernel KernelPorts.readActionWork
 @heynixie/kernel KernelPorts.readAskedAction

@@ -72,7 +72,7 @@
       ]
     },
     {
-      "what": "v1's code_run and file_send name skills, images in a result, and the image, computer and mail tools. v2's code_run takes no skill yet, and v2 has none of those tools. For good, v2's file_send also tells a task to name the file in its report",
+      "what": "v1's code_run and file_send name skills, images in a result, and the image, computer and mail tools. v2's code_run takes no skill yet, and v2 has none of those tools. For good, v2's files_send also tells a task to name the file in its report",
       "why": {
         "kind": "feature",
         "feature": "skills, images, the computer and mail, until their ports"
@@ -96,14 +96,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool code_run",
-          "digest": "21edf974759d",
+          "digest": "c295b98bd56a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool file_send",
-          "digest": "e4b87df2babc",
+          "part": "the tool files_send",
+          "digest": "abc32c590464",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -126,20 +126,20 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool files_look",
-          "digest": "5a93dbc95962",
+          "digest": "c50e1b1e8534",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool files_look",
-          "digest": "5a93dbc95962",
+          "digest": "c50e1b1e8534",
           "steps": [6]
         }
       ]
     },
     {
-      "what": "v2 offers kernel_activity, which tells what nixie did and why",
+      "what": "v2 offers actions_list, which tells what nixie did and why",
       "why": {
         "kind": "decision",
         "decision": "The assistant can look up what nixie did, and why"
@@ -148,8 +148,8 @@
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool kernel_activity",
-          "digest": "0aa12962f15e",
+          "part": "the tool actions_list",
+          "digest": "15b5d85028da",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -165,20 +165,20 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool results_read",
-          "digest": "54d380fd4ad5",
+          "digest": "0c0e6c753499",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool results_read",
-          "digest": "54d380fd4ad5",
+          "digest": "0c0e6c753499",
           "steps": [6]
         }
       ]
     },
     {
-      "what": "v2 offers kernel_status, which tells what is held and what keeps failing",
+      "what": "v2 offers nixie_status, which tells what is held and what keeps failing",
       "why": {
         "kind": "decision",
         "decision": "The assistant can say what keeps failing in the background when you ask"
@@ -187,8 +187,8 @@
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool kernel_status",
-          "digest": "6daf7ce2dc6c",
+          "part": "the tool nixie_status",
+          "digest": "85f50996f244",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -204,14 +204,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool backups_stage",
-          "digest": "32413d2a03a6",
+          "digest": "feb915d4e9b0",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool backups_read",
-          "digest": "49cd71eee109",
+          "digest": "f246e1abcca0",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -292,28 +292,35 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_read",
-          "digest": "9644c30bb860",
+          "digest": "3caf2fdc776f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_write",
-          "digest": "cbb72d8b9872",
+          "digest": "cfb56b81d6ed",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_edit",
-          "digest": "25e8bc996079",
+          "digest": "91d71b32f4b3",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_retire",
-          "digest": "8354d18e24ee",
+          "digest": "082bf8a4a91e",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool skills_restore",
+          "digest": "b636328acf90",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -392,42 +399,42 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_remember",
-          "digest": "5e0897d4cc6e",
+          "digest": "e7f53736e242",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_edit",
-          "digest": "f3937391950c",
+          "digest": "c7711928ccae",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_recall",
-          "digest": "ca54caf034b0",
+          "digest": "e0d8634e9b6a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_retire",
-          "digest": "2f90cff95918",
+          "digest": "3114db0ee6b2",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_restore",
-          "digest": "6c65365d201b",
+          "digest": "e6ce362e8510",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_pin",
-          "digest": "77f870c4498f",
+          "digest": "e14abbc0e878",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -585,63 +592,63 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_write",
-          "digest": "ebaae994d59f",
+          "digest": "c4b4d603766d",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_edit",
-          "digest": "91db04ef3d5a",
+          "digest": "f88bdfc67e6c",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_read",
-          "digest": "072c505b936c",
+          "digest": "6055b1e1eba4",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_versions",
-          "digest": "895e230e9472",
+          "digest": "ef7dc836073d",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_list",
-          "digest": "9a54ee636b05",
+          "digest": "e67031b6b092",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_find",
-          "digest": "1f43dc929779",
+          "digest": "cbc7124f55f3",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_link",
-          "digest": "2f132ed17b79",
+          "digest": "27c6a29aa763",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_retire",
-          "digest": "52e3a33d0bc6",
+          "digest": "2993085dd1a4",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_forget",
-          "digest": "4b6052a538e7",
+          "digest": "9977d35e4b72",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -715,28 +722,28 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_set",
-          "digest": "6651a192c359",
+          "digest": "a35940efa8b2",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_list",
-          "digest": "73b9bdc2d6ce",
+          "digest": "12607b86f769",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_reschedule",
-          "digest": "a95d70698597",
+          "digest": "9af0cf42f1f5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_cancel",
-          "digest": "1ae74b26776c",
+          "digest": "40bd0bbee89d",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -788,7 +795,7 @@
       ]
     },
     {
-      "what": "v1 and v2 describe rule_propose_mandate differently: v2 leaves out vault groups, place.propose and the memory tools' arguments. For good, v2 also takes a place as an origin with the private network it must be in, checks on the first words of a command, on a number above or below a limit and on an argument that is left out, and says that the mandate's ID comes once it is approved",
+      "what": "v1's rule_propose_mandate and v2's rules_propose_mandate read differently: v2 leaves out vault groups, place.propose and the memory tools' arguments. For good, v2 also takes a place as an origin with the private network it must be in, checks on the first words of a command, on a number above or below a limit and on an argument that is left out, and says that the mandate's ID comes once it is approved",
       "why": {
         "kind": "feature",
         "feature": "places, the vault and memory, until their ports"
@@ -804,8 +811,8 @@
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool rule_propose_mandate",
-          "digest": "600fe85cba73",
+          "part": "the tool rules_propose_mandate",
+          "digest": "40f15f3ff244",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -828,7 +835,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "02c5d52455fc",
+          "digest": "8f2c816944fc",
           "steps": [1]
         }
       ]
@@ -851,7 +858,7 @@
           "side": "v2",
           "thread": "task",
           "part": "a message",
-          "digest": "a6cf7e5dbf8f",
+          "digest": "a486e70b450b",
           "steps": [6]
         }
       ]
@@ -897,7 +904,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "cd92993ea8c8",
+          "digest": "b512d9d1e7b1",
           "steps": [1]
         },
         {
@@ -932,14 +939,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "8edddc642722",
+          "digest": "810550a2d637",
           "steps": [5]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "df6b9173519f",
+          "digest": "0184dca703a2",
           "steps": [4]
         }
       ]
@@ -1015,14 +1022,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "3c4012a92376",
+          "digest": "42d7e81adfca",
           "steps": [3]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "7671747969ad",
+          "digest": "4104690c6557",
           "steps": [3]
         },
         {
@@ -1075,196 +1082,196 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_write",
-          "digest": "ebaae994d59f",
+          "digest": "c4b4d603766d",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_edit",
-          "digest": "91db04ef3d5a",
+          "digest": "f88bdfc67e6c",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_read",
-          "digest": "072c505b936c",
+          "digest": "6055b1e1eba4",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_versions",
-          "digest": "895e230e9472",
+          "digest": "ef7dc836073d",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_list",
-          "digest": "9a54ee636b05",
+          "digest": "e67031b6b092",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_find",
-          "digest": "1f43dc929779",
+          "digest": "cbc7124f55f3",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_link",
-          "digest": "2f132ed17b79",
+          "digest": "27c6a29aa763",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_retire",
-          "digest": "52e3a33d0bc6",
+          "digest": "2993085dd1a4",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_forget",
-          "digest": "4b6052a538e7",
+          "digest": "9977d35e4b72",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool skills_read",
-          "digest": "9644c30bb860",
+          "digest": "3caf2fdc776f",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool skills_write",
-          "digest": "cbb72d8b9872",
+          "digest": "cfb56b81d6ed",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool skills_edit",
-          "digest": "25e8bc996079",
+          "digest": "91d71b32f4b3",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool skills_retire",
-          "digest": "8354d18e24ee",
+          "digest": "082bf8a4a91e",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool time_now",
-          "digest": "3d7266607464",
+          "digest": "72e0742da061",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_set",
-          "digest": "6651a192c359",
+          "digest": "a35940efa8b2",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_list",
-          "digest": "73b9bdc2d6ce",
+          "digest": "12607b86f769",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_reschedule",
-          "digest": "a95d70698597",
+          "digest": "9af0cf42f1f5",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_cancel",
-          "digest": "1ae74b26776c",
+          "digest": "40bd0bbee89d",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_remember",
-          "digest": "5e0897d4cc6e",
+          "digest": "e7f53736e242",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_edit",
-          "digest": "f3937391950c",
+          "digest": "c7711928ccae",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_recall",
-          "digest": "ca54caf034b0",
+          "digest": "e0d8634e9b6a",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_retire",
-          "digest": "2f90cff95918",
+          "digest": "3114db0ee6b2",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_restore",
-          "digest": "6c65365d201b",
+          "digest": "e6ce362e8510",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_pin",
-          "digest": "77f870c4498f",
+          "digest": "e14abbc0e878",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool code_run",
-          "digest": "21edf974759d",
+          "digest": "c295b98bd56a",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool file_send",
-          "digest": "e4b87df2babc",
+          "part": "the tool files_send",
+          "digest": "abc32c590464",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool kernel_activity",
-          "digest": "0aa12962f15e",
+          "part": "the tool actions_list",
+          "digest": "15b5d85028da",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool proposal_withdraw",
-          "digest": "18efb08951b9",
+          "part": "the tool proposals_withdraw",
+          "digest": "5bce22ec9d23",
           "steps": [6]
         },
         {
@@ -1299,20 +1306,27 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool tasks_message",
-          "digest": "91085a7a3df3",
+          "digest": "fa8f68d25dcd",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool log_read",
-          "digest": "323f3c3a460f",
+          "digest": "469ccecd5cf2",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool skills_restore",
+          "digest": "b636328acf90",
           "steps": [6]
         }
       ]
     },
     {
-      "what": "v2 creates every task with tasks_create, now or on a wait, one-off or ongoing, where v1 starts, defines and closes one with a tool for each. Its task and time tools have names and words of their own, a task's rules come as one rules_grant_task card, and v2 has no task_report, because a task's final answer is its report",
+      "what": "v2 creates every task with tasks_create, now or on a trigger, one-off or ongoing, where v1 starts, defines and closes one with a tool for each. Its task and time tools have names and words of their own, a task's rules come as one rules_grant_task card, and v2 has no task_report, because a task's final answer is its report",
       "why": {
         "kind": "decision",
         "decision": "One operation, tasks.create, makes every task, one-off or ongoing, with a wait that starts it. tasks.stop is v1's task.close"
@@ -1392,62 +1406,62 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool time_now",
-          "digest": "3d7266607464",
+          "digest": "72e0742da061",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool time_skip",
-          "digest": "02f37195bf08",
+          "part": "the tool triggers_skip",
+          "digest": "250f98ae9e50",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool time_postpone",
-          "digest": "ea01ebfaec8e",
+          "part": "the tool triggers_postpone",
+          "digest": "02f15c319165",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "4a0331e2c1b5",
+          "digest": "3a98f254c491",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_list",
-          "digest": "62642a9f0497",
+          "digest": "5cf92166d684",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_stop",
-          "digest": "915cb57defac",
+          "digest": "18cbca8c97cd",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_message",
-          "digest": "f4b9767204b7",
+          "digest": "1182a96509b6",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool rules_grant_task",
-          "digest": "b148e188fcb6",
+          "digest": "72091ebcc3e5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
     },
     {
-      "what": "v2 offers threads_wait, threads_list_waits and threads_stop_wait to the conversation and to tasks, where v1 offers its wake tools only with a mailbox or a phone number",
+      "what": "v2 offers triggers_set, triggers_list and triggers_stop to the conversation and to tasks, where v1 offers its wake tools only with a mailbox or a phone number",
       "why": {
         "kind": "decision",
         "decision": "Any thread can set, list and stop waits with the same three operations of the threads service"
@@ -1456,43 +1470,43 @@
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool threads_wait",
-          "digest": "c12a28f2e04a",
+          "part": "the tool triggers_set",
+          "digest": "cdcc59fae095",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool threads_list_waits",
-          "digest": "62baa4d215c9",
+          "part": "the tool triggers_list",
+          "digest": "a7f0708b209a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool threads_stop_wait",
-          "digest": "52a7e16505ad",
+          "part": "the tool triggers_stop",
+          "digest": "f8e1dadfb3b8",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool threads_wait",
-          "digest": "c12a28f2e04a",
+          "part": "the tool triggers_set",
+          "digest": "a533e0357999",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool threads_list_waits",
-          "digest": "62baa4d215c9",
+          "part": "the tool triggers_list",
+          "digest": "25bf9b79fc1d",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool threads_stop_wait",
-          "digest": "52a7e16505ad",
+          "part": "the tool triggers_stop",
+          "digest": "d6d1996fb258",
           "steps": [6]
         }
       ]
@@ -1515,7 +1529,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool log_read",
-          "digest": "323f3c3a460f",
+          "digest": "469ccecd5cf2",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1652,7 +1666,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "21cf52f7a7e4",
+          "digest": "606fa09182b4",
           "steps": [6]
         },
         {
@@ -1959,14 +1973,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "cb804dc601f4",
+          "digest": "0535ce67d591",
           "steps": [9]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "af5fb0386dfa",
+          "digest": "f36f5d80eecd",
           "steps": [10]
         }
       ]
@@ -1995,7 +2009,7 @@
       ]
     },
     {
-      "what": "v2 names other tools by the names the model has for them, such as rule_propose_mandate, where v1's descriptions of these tools wrote rule.propose_mandate. v2 also says that a mandate gets its ID once it is approved, and leaves out that a task can back the same proposal, because no task can",
+      "what": "v2 names other tools by the names the model has for them, such as rules_propose_mandate, where v1's descriptions of these tools wrote rule.propose_mandate. v2 also says that a mandate gets its ID once it is approved, and leaves out that a task can back the same proposal, because no task can",
       "why": {
         "kind": "step",
         "step": "10c"
@@ -2025,23 +2039,60 @@
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool proposal_list_pending",
-          "digest": "688593f11226",
+          "part": "the tool proposals_list",
+          "digest": "6e4269c6fd3c",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool proposal_withdraw",
-          "digest": "18efb08951b9",
+          "part": "the tool proposals_withdraw",
+          "digest": "6357271c55f6",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool rule_list",
-          "digest": "3dc5cdfd2935",
+          "part": "the tool rules_list",
+          "digest": "5a46d1f12c1b",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v2 words turn_end_silently by the rules that all its tools' texts follow, where v1's text was the port's first wording",
+      "why": {
+        "kind": "choice",
+        "choice": "One set of rules words every tool the assistant reads"
+      },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool turn_end_silently",
+          "digest": "8fbc210af553",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "the tool turn_end_silently",
+          "digest": "8fbc210af553",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool turn_end_silently",
+          "digest": "3eadeef60fcc",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool turn_end_silently",
+          "digest": "3eadeef60fcc",
+          "steps": [6]
         }
       ]
     }

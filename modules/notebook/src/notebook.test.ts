@@ -114,13 +114,13 @@ test('it lists each notebook tool with its tool name, description and input sche
   expect(listings).toMatchInlineSnapshot(`
     [
       {
-        "description": "Writes a new note and returns its ID. You see a note only when you open it with notebook_read or find it with notebook_find, so give it a descriptive title and tags. Use notebook_link to connect related notes.",
+        "description": "Writes a new note and returns its ID. You see a note only when you open it or find it, so give it a descriptive title and tags. Check notebook_find first when a note on this may exist, and extend that one with notebook_edit. To connect related notes, use notebook_link.",
         "input": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
           "properties": {
             "body": {
-              "description": "The text of the note, in markdown, up to 20,000 characters.",
+              "description": "The text, in markdown, up to 20,000 characters. Split a longer text into notes linked part-of.",
               "type": "string",
             },
             "isPrivate": {
@@ -149,13 +149,13 @@ test('it lists each notebook tool with its tool name, description and input sche
         "toolName": "notebook_write",
       },
       {
-        "description": "Edits a note as a new version, and keeps every older version, which {{ owner.name }} can read. Use it to correct, extend or retitle a note you read. Pass the version you read, so an edit never overwrites a version you have not seen: an edit from an older version comes back stale with the current version, and changes nothing. A retired note can't be edited.",
+        "description": "Edits a note as a new version, and keeps every older one, which notebook_versions shows. Use it to correct, extend or retitle a note you read. Give at least one of title, body, tags and isPrivate; a field you leave out stays as it is. A retired note can't be edited.",
         "input": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
           "properties": {
             "body": {
-              "description": "A whole new body, in markdown. Leave it out to keep the body.",
+              "description": "A whole new body, in markdown, up to 20,000 characters. To add to the note, send the old text with yours.",
               "type": "string",
             },
             "isPrivate": {
@@ -163,24 +163,24 @@ test('it lists each notebook tool with its tool name, description and input sche
               "type": "boolean",
             },
             "noteID": {
-              "description": "The note ID that notebook_write, notebook_list or notebook_find returned.",
+              "description": "The note's ID, as notebook_write, notebook_list or notebook_find gives it.",
               "field": "id",
               "subjectType": "notebook.note",
               "type": "string",
             },
             "tags": {
-              "description": "Tags that replace all the tags, or [] to clear them.",
+              "description": "Tags that replace all the old ones, or [] to clear them.",
               "items": {
                 "type": "string",
               },
               "type": "array",
             },
             "title": {
-              "description": "A new title. Leave it out to keep the title.",
+              "description": "A new title.",
               "type": "string",
             },
             "version": {
-              "description": "The version you read with notebook_read, such as 3.",
+              "description": "The version you read with notebook_read, such as 3. When the note has changed since, the edit comes back stale with the current version, and changes nothing. Always pass it: without it, the edit applies to whatever version stands when you call.",
               "maximum": 9007199254740991,
               "minimum": 1,
               "type": "integer",
@@ -195,13 +195,13 @@ test('it lists each notebook tool with its tool name, description and input sche
         "toolName": "notebook_edit",
       },
       {
-        "description": "Opens a note from your notebook. It returns the title, tags, body and version, with the links to and from the note. Use it before you edit a note, because notebook_edit needs the version you read.",
+        "description": "Opens a note, and returns its title, tags, whole body and version, with the links to and from it. Use it before you edit or forget a note, because both take the version you read. To see how the note changed, use notebook_versions.",
         "input": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
           "properties": {
             "noteID": {
-              "description": "The note ID that notebook_write, notebook_list or notebook_find returned.",
+              "description": "The note's ID, as notebook_write, notebook_list or notebook_find gives it.",
               "field": "id",
               "subjectType": "notebook.note",
               "type": "string",
@@ -223,7 +223,7 @@ test('it lists each notebook tool with its tool name, description and input sche
           "properties": {
             "after": {
               "additionalProperties": false,
-              "description": "The editedAtMs and noteID of the last note of the page before, for the next page.",
+              "description": "The editedAt and noteID of the last note on the page before. Leave it out for the first page.",
               "properties": {
                 "editedAtMs": {
                   "field": "time",
@@ -252,7 +252,7 @@ test('it lists each notebook tool with its tool name, description and input sche
               "type": "string",
             },
             "limit": {
-              "description": "The most notes to return. Leave it out for every note.",
+              "description": "The most notes to return, up to 200. Leave it out for every note.",
               "maximum": 200,
               "minimum": 1,
               "type": "integer",
@@ -264,14 +264,14 @@ test('it lists each notebook tool with its tool name, description and input sche
         "toolName": "notebook_list",
       },
       {
-        "description": "Finds notes whose title, body or tags hold the text, in any case, and returns each with its ID, title, tags and version, the most recently edited first. Use it to find a note before you read or edit it, and before you write one that may exist. To list notes without a search, use notebook_list.",
+        "description": "Finds the notes whose title, body or tags hold your text, the most recently edited first, and returns each with its ID, title, tags and version. Use it to find a note before you read or edit it, and before you write one that may exist. To list notes without a search, use notebook_list.",
         "input": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
           "properties": {
             "after": {
               "additionalProperties": false,
-              "description": "The editedAtMs and noteID of the last note of the page before, for the next page.",
+              "description": "The editedAt and noteID of the last note on the page before. Leave it out for the first page.",
               "properties": {
                 "editedAtMs": {
                   "field": "time",
@@ -300,7 +300,7 @@ test('it lists each notebook tool with its tool name, description and input sche
               "type": "string",
             },
             "limit": {
-              "description": "The most notes to return. Leave it out for every note.",
+              "description": "The most notes to return, up to 200. Leave it out for every note.",
               "maximum": 200,
               "minimum": 1,
               "type": "integer",
@@ -310,7 +310,7 @@ test('it lists each notebook tool with its tool name, description and input sche
               "type": "string",
             },
             "text": {
-              "description": "The words to look for, such as "flat deposit", up to 200 characters.",
+              "description": "The exact text to look for, in any case, up to 200 characters, such as "flat deposit". Give text, tag or both.",
               "type": "string",
             },
           },
@@ -320,13 +320,13 @@ test('it lists each notebook tool with its tool name, description and input sche
         "toolName": "notebook_find",
       },
       {
-        "description": "Lists every version of a note, oldest first, each with the text you may read. Use it to see how a note changed, or to find words that a later edit took out. To read the note as it is now, use notebook_read.",
+        "description": "Lists every version of a note, oldest first, each with its text. Use it to see how a note changed, or to find words that a later edit took out. To read the note as it is now, use notebook_read.",
         "input": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
           "properties": {
             "noteID": {
-              "description": "The note ID that notebook_write, notebook_list or notebook_find returned.",
+              "description": "The note's ID, as notebook_write, notebook_list or notebook_find gives it.",
               "field": "id",
               "subjectType": "notebook.note",
               "type": "string",
@@ -341,7 +341,7 @@ test('it lists each notebook tool with its tool name, description and input sche
         "toolName": "notebook_versions",
       },
       {
-        "description": "Links a note to another note or to an event, and returns linked. Use it to record what a note rests on, replaces or disputes. An ID in the text makes no link. Linking the same two ends with the same type again returns already-linked.",
+        "description": "Links a note to another note or to an event. Use it to record what a note rests on, replaces or disputes, because an ID in the text makes no link. A link that already stands comes back as already-linked, with its first reason kept.",
         "input": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
@@ -353,7 +353,7 @@ test('it lists each notebook tool with its tool name, description and input sche
               "type": "string",
             },
             "reason": {
-              "description": "Why the note relates, one line of up to 500 characters, such as "same landlord". Leave it out for no reason.",
+              "description": "Why the note relates, up to 500 characters, such as "same landlord".",
               "type": "string",
             },
             "to": {
@@ -385,7 +385,7 @@ test('it lists each notebook tool with its tool name, description and input sche
               "type": "object",
             },
             "type": {
-              "description": "How the note relates to what it links to.",
+              "description": "How the note relates to the other: supersedes replaces it; disputes argues with it, and both stand; part-of belongs to it, as part of a longer note; cites rests on it; related is anything else, so give a reason.",
               "enum": [
                 "related",
                 "cites",
@@ -407,13 +407,13 @@ test('it lists each notebook tool with its tool name, description and input sche
         "toolName": "notebook_link",
       },
       {
-        "description": "Retires a note you are done with but want to keep, so notebook_list and notebook_find leave it out unless asked for all. Use it for a note that no longer needs your attention, such as finished research. A retired note keeps every version and link, and you can still read it, but not edit it.",
+        "description": "Retires a note you are done with but want to keep, so notebook_list and notebook_find leave it out unless you ask for all. Use it for a note that no longer needs your attention, such as finished research. You can still read it, with every version and link, but not edit it, and no tool brings it back. To erase a note, use notebook_forget.",
         "input": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
           "properties": {
             "noteID": {
-              "description": "The note ID that notebook_write, notebook_list or notebook_find returned.",
+              "description": "The note's ID, as notebook_write, notebook_list or notebook_find gives it.",
               "field": "id",
               "subjectType": "notebook.note",
               "type": "string",
@@ -428,19 +428,19 @@ test('it lists each notebook tool with its tool name, description and input sche
         "toolName": "notebook_retire",
       },
       {
-        "description": "Forgets one of your notes for good, with every version and every link from it. The note is erased at once, and it can't be undone. Use it for a note you no longer need. To keep a note out of the way, use notebook_retire. Give the version you read, so you never erase a version you have not seen: a forget from an older version comes back stale and erases nothing.",
+        "description": "Forgets one of your notes for good, with every version and every link to or from it. Use it for a note you no longer need. It can't be undone, so to keep a note out of the way, use notebook_retire.",
         "input": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
           "properties": {
             "noteID": {
-              "description": "The note ID that notebook_write, notebook_list or notebook_find returned.",
+              "description": "The note's ID, as notebook_write, notebook_list or notebook_find gives it.",
               "field": "id",
               "subjectType": "notebook.note",
               "type": "string",
             },
             "version": {
-              "description": "The version you read with notebook_read, such as 3.",
+              "description": "The version you read with notebook_read, such as 3. When the note has changed since, the call comes back stale and erases nothing.",
               "maximum": 9007199254740991,
               "minimum": 1,
               "type": "integer",

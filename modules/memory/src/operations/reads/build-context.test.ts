@@ -221,7 +221,7 @@ test('it replaces the old phrases of an item when an edit sets new ones', async 
   const piano = await ctx.remember('Piano is tuned in spring', ['piano tuning']);
 
   await ctx.owner.act('memory.edit', {
-    item: piano.itemID,
+    itemID: piano.itemID,
     version: 1,
     triggers: ['organ pedals'],
   });
@@ -241,7 +241,7 @@ test('it never brings a forgotten item, by words or by meaning', async () => {
 
   await ctx.runPhraseEncodeWork();
   await ctx.runPhraseEncodeWork();
-  await ctx.owner.act('memory.forget', { item: family.itemID, version: 1 });
+  await ctx.owner.act('memory.forget', { itemID: family.itemID, version: 1 });
 
   const byWords = await ctx.readContext('sister birthday');
   const byMeaning = await ctx.readContext('call my sibling');
@@ -389,9 +389,9 @@ test('it names each told item that is pinned no more, and never one that was for
 
   const told = [unpinned, retired, forgotten].map((item) => ({ itemID: item.itemID, version: 1 }));
 
-  await ctx.owner.act('memory.pin', { item: unpinned.itemID, version: 1, isPinned: false });
-  await ctx.owner.act('memory.retire', { item: retired.itemID, version: 1 });
-  await ctx.owner.act('memory.forget', { item: forgotten.itemID, version: 1 });
+  await ctx.owner.act('memory.pin', { itemID: unpinned.itemID, version: 1, isPinned: false });
+  await ctx.owner.act('memory.retire', { itemID: retired.itemID, version: 1 });
+  await ctx.owner.act('memory.forget', { itemID: forgotten.itemID, version: 1 });
 
   const context = await ctx.readContext('hello', [], told);
 
@@ -409,7 +409,7 @@ test('it brings an edited pinned item again at its new version', async () => {
   const pinned = await ctx.remember('Name is Robin', [], true);
 
   await ctx.owner.act('memory.edit', {
-    item: pinned.itemID,
+    itemID: pinned.itemID,
     version: 1,
     text: 'Name is Robin Ash',
   });
@@ -443,11 +443,11 @@ test('it matches a restored item again and no retired one', async () => {
   const ctx = await setupTest();
   const piano = await ctx.remember('Piano is tuned in spring', ['piano tuning']);
 
-  await ctx.owner.act('memory.retire', { item: piano.itemID, version: 1 });
+  await ctx.owner.act('memory.retire', { itemID: piano.itemID, version: 1 });
 
   const retired = await ctx.readContext('piano tuning');
 
-  await ctx.owner.act('memory.restore', { item: piano.itemID, version: 1 });
+  await ctx.owner.act('memory.restore', { itemID: piano.itemID, version: 1 });
 
   const restored = await ctx.readContext('piano tuning');
 
@@ -461,7 +461,7 @@ test('it leaves out a retired pinned item and one whose end time has passed', as
   const ctx = await setupTest();
   const retired = await ctx.remember('Name is Robin', [], true);
 
-  await ctx.owner.act('memory.retire', { item: retired.itemID, version: 1 });
+  await ctx.owner.act('memory.retire', { itemID: retired.itemID, version: 1 });
 
   await ctx.owner.act('memory.remember', {
     text: 'Is in Lisbon this week',

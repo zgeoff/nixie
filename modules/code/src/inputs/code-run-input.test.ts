@@ -15,7 +15,7 @@ test('it refuses null files, which the schema the model reads does not offer', (
     success: false,
     error: {
       issues: [
-        { path: ['files'], message: 'set files to a list of up to 50 { path, file } entries' },
+        { path: ['files'], message: 'set files to a list of up to 50 { path, fileID } entries' },
       ],
     },
   });
@@ -62,7 +62,7 @@ test.each([
   const issues = codeRunInput.safeParse({
     language: 'python',
     program: 'x',
-    files: [{ path: row.path, file: 'f8k2m' }],
+    files: [{ path: row.path, fileID: 'f8k2m' }],
   });
 
   expect(issues.error?.issues.map((issue) => issue.message)).toStrictEqual([row.issue]);
@@ -73,8 +73,8 @@ test('it refuses the same path twice', () => {
     language: 'python',
     program: 'x',
     files: [
-      { path: 'a.csv', file: 'f1' },
-      { path: 'a.csv', file: 'f2' },
+      { path: 'a.csv', fileID: 'f1' },
+      { path: 'a.csv', fileID: 'f2' },
     ],
   });
 
@@ -88,8 +88,8 @@ test('it refuses a path that is a folder of another', () => {
     language: 'python',
     program: 'x',
     files: [
-      { path: 'a', file: 'f1' },
-      { path: 'a/b', file: 'f2' },
+      { path: 'a', fileID: 'f1' },
+      { path: 'a/b', fileID: 'f2' },
     ],
   });
 

@@ -292,18 +292,19 @@ export async function startV1MemoryImport() {
           ...owner,
 
           editItem: (input: ItemEdit) => {
-            const [item] = toItemIDs([input.item]);
+            const { item, ...edit } = input;
+            const [itemID] = toItemIDs([item]);
 
-            invariant(item !== undefined, 'one item to edit');
+            invariant(itemID !== undefined, 'one item to edit');
 
-            return owner.act('memory.edit', { ...input, item });
+            return owner.act('memory.edit', { ...edit, itemID });
           },
 
           // The items a recall returns, for a recall the test expects to answer.
           recallItems: async (input: RecallInput) => {
             const read = await owner.act('memory.recall', {
               ...(input.query === undefined ? {} : { query: input.query }),
-              ...(input.items === undefined ? {} : { items: toItemIDs(input.items) }),
+              ...(input.items === undefined ? {} : { itemIDs: toItemIDs(input.items) }),
             });
 
             invariant(read.kind === 'done', `the recall answers: ${JSON.stringify(read)}`);

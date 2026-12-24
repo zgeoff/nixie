@@ -17,7 +17,7 @@ export type MovedTimer =
 
 export const NO_NEXT_TIME: TargetRefusal = {
   kind: 'no-next-time',
-  sentence: 'That wait has no next time to change.',
+  sentence: 'That trigger has no next time to change.',
 };
 
 // The timer whose next time a skip or a postponement moves, or the refusal to hand back. A wait that
@@ -33,7 +33,7 @@ export async function readMovedTimer(
       kind: 'refused',
       refusal: {
         kind: 'unknown-wait',
-        sentence: 'No wait for a time that you may change has that ID.',
+        sentence: 'No trigger for a time that you may change has that ID.',
       },
     };
   }
@@ -46,7 +46,7 @@ export async function readMovedTimer(
       refusal: {
         kind: 'not-repeating',
         sentence:
-          'That waits for one time. Set it to wait for another time to move it, or stop it to drop it.',
+          'That trigger is for one time. To move it, set a new trigger and stop this one. To drop it, stop it.',
       },
     };
   }

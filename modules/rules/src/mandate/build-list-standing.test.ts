@@ -82,7 +82,7 @@ async function setupTest() {
       assistant.act('rules.propose-mandate', {
         title,
         rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-        ...(expires === undefined ? {} : { expires }),
+        ...(expires === undefined ? {} : { until: Date.parse(expires) }),
       }),
     proposeAsHelper: (title: string) =>
       helper.act('rules.propose-mandate', {

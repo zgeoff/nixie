@@ -24,7 +24,7 @@ const versionsOutput = z.discriminatedUnion('kind', [
 export function buildReadVersions(context: NotebookContext) {
   return context.kit.operation({
     description:
-      'Lists every version of a note, oldest first, each with the text you may read. Use it to see how a note changed, or to find words that a later edit took out. To read the note as it is now, use notebook_read.',
+      'Lists every version of a note, oldest first, each with its text. Use it to see how a note changed, or to find words that a later edit took out. To read the note as it is now, use notebook_read.',
     input: noteIDInput,
     output: versionsOutput,
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),

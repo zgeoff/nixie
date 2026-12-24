@@ -182,7 +182,10 @@ async function resolveWords(
     return resolveLateWords(parts, message.value, {
       ...reader,
       messageID: message.id,
-      listing: listing === null ? null : (parts.tools.word(listing) ?? listing),
+      listing:
+        listing === null
+          ? null
+          : (parts.tools.word(listing, { findListing: reader.findOperation }) ?? listing),
     });
   }
 
@@ -203,9 +206,12 @@ async function resolveWords(
   if (waitBroken.is(message) && message.value !== null) {
     const broken = message.value;
 
-    const waitID = await readShownID(parts, { type: 'threads.wait', id: broken.waitID }, reader);
+    const triggerID = await readShownID(parts, { type: 'threads.wait', id: broken.waitID }, reader);
 
-    return { text: renderBrokenWait({ ...broken, waitID }), messageType: 'message' };
+    return {
+      text: renderBrokenWait({ on: broken.on, reason: broken.reason, triggerID }),
+      messageType: 'message',
+    };
   }
 
   return resolveTypedWords(parts, message, reader);

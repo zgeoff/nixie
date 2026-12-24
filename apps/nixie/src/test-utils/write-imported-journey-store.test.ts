@@ -276,7 +276,7 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
             type: 'tool_use',
             id: 'toolu_retire',
             name: 'memory_retire',
-            input: { item: recalled['item'], version: Number(recalled['version']) },
+            input: { itemID: recalled['item'], version: Number(recalled['version']) },
           },
         ],
         stopReason: 'tool_use',
@@ -771,7 +771,7 @@ test("it keeps the memory the model cites your message and v1's imported note fo
             input: {
               text: 'You wrote the garden plan for 2027.',
               subject: 'owner',
-              from: [asked['message'], listed['note']],
+              sourceIDs: [asked['message'], listed['note']],
             },
           },
         ],

@@ -21,9 +21,7 @@ export function buildWriteNote(context: NotebookContext) {
   return context.kit.operation({
     toolName: 'notebook_write',
     description:
-      'Writes a new note and returns its ID. You see a note only when you open it with ' +
-      'notebook_read or find it with notebook_find, so give it a descriptive title and tags. ' +
-      'Use notebook_link to connect related notes.',
+      'Writes a new note and returns its ID. You see a note only when you open it or find it, so give it a descriptive title and tags. Check notebook_find first when a note on this may exist, and extend that one with notebook_edit. To connect related notes, use notebook_link.',
     input: writeNoteInput,
     content: ['title', 'body', 'tags'],
     output: writeOutput,

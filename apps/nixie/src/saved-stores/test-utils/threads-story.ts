@@ -13,8 +13,8 @@ export const THREADS_STORY: StoryPart = {
     await writeRetried(nixie);
   },
   reads: [
-    { operation: 'threads.read', input: { thread: 'conversation', order: 'oldest' } },
-    { operation: 'threads.read', input: { thread: 'conversation', query: 'peppers' } },
+    { operation: 'threads.read', input: { threadID: 'conversation' } },
+    { operation: 'threads.read', input: { threadID: 'conversation', query: 'peppers' } },
   ],
 };
 
@@ -39,11 +39,11 @@ async function writeAsked(nixie: StoryNixie): Promise<void> {
   nixie.queueAnswers(
     {
       toolUses: ['north', 'middle', 'south'].map((bed) => ({
-        name: 'rule_propose_mandate',
+        name: 'rules_propose_mandate',
         input: {
           title: `The ${bed} bed today`,
           rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-          expires: '2026-03-02T20:00:00Z',
+          until: '2026-03-02T20:00:00Z',
         },
       })),
     },

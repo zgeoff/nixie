@@ -60,7 +60,7 @@ type ReminderScript = NonNullable<z.output<typeof controlRoutes.addReply.input>[
 function buildReminderInput(reminder: ReminderScript, clock: Pick<WaitClock, 'nowMs'>) {
   return () => ({
     text: reminder.text,
-    dueAtMs: new Date(clock.nowMs() + reminder.inMinutes * 60_000).toISOString(),
+    dueAt: new Date(clock.nowMs() + reminder.inMinutes * 60_000).toISOString(),
   });
 }
 
