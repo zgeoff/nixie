@@ -142,6 +142,28 @@ test('it lists an operation that a deny or a rule on impact may still stop, and 
   ).toStrictEqual({ changes: [], mayStillAsk: ['mail.send'], refused: [] });
 });
 
+test('it lists nothing for a deny that reads places alone, because that rule refuses and never asks', () => {
+  const deny = buildMockStoredRule({
+    name: 'deny-blocked',
+    ruling: 'deny',
+    impact: { destinations: [{ kind: 'address', in: ['@blocked'] }] },
+  });
+
+  const allow = buildMockStoredRule({ name: 'allow-all', ruling: 'allow' });
+
+  expect(
+    collectTaskRuleChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
+      rules: [deny, allow],
+      task: { type: 'tasks.task', id: 'weekly-mail' },
+      runType: 'tasks.run',
+      actorID: 'assistant',
+      operations: [{ operation: 'mail.send', effects: ['mail.send'] }],
+      atMs: 0,
+    }),
+  ).toStrictEqual({ changes: [], mayStillAsk: [], refused: [] });
+});
+
 test('it leaves an ask rule on a thing the action uses as it is, and lists the operation it may still stop', () => {
   const ask = buildMockStoredRule({
     name: 'ask-shared-card',
