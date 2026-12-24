@@ -3,6 +3,7 @@ import type { ShownOutput, SurfaceHost, ToolOutcome } from '@heynixie/agent';
 import type { ActionResult, Listing, WiredRead } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { renderToolResult } from '../render/render-tool-result.ts';
+import { collectFileRefs } from '../schema/collect-file-refs.ts';
 import { collectSchemaNames } from '../schema/collect-schema-names.ts';
 import { isOutsideText } from '../schema/is-outside-text.ts';
 import type { SurfaceParts } from '../types.ts';
@@ -103,11 +104,13 @@ function readActionShortID(
     : Promise.resolve(null);
 }
 
+const MAX_RESULT_PICTURES = 4;
+
 async function resolveShownOutcome(
   parts: SurfaceParts,
   ask: OutcomeAsk,
   wired: WiredRead,
-): Promise<Pick<ToolOutcome, 'text' | 'isError' | 'shownItems'>> {
+): Promise<Pick<ToolOutcome, 'text' | 'isError' | 'shownItems' | 'pictures'>> {
   const listing = ask.listing;
   const result = ask.result;
   const words = parts.host.words;
@@ -151,7 +154,22 @@ async function resolveShownOutcome(
         ? `The input doesn't fit this tool from outside nixie:\n${renderOutsideText(rendered.text, fence)}`
         : rendered.text;
 
-    return { ...rendered, text, ...(shownItems.length === 0 ? {} : { shownItems }) };
+    const shownPictures =
+      result.kind === 'done' ? collectFileRefs(listing.output, result.value).pictures : [];
+
+    const pictures = shownPictures.slice(0, MAX_RESULT_PICTURES);
+    const leftOut = shownPictures.length - pictures.length;
+
+    return {
+      ...rendered,
+      ...(leftOut === 0
+        ? { text }
+        : {
+            text: `${text}\nYou see the first ${String(MAX_RESULT_PICTURES)} pictures of this result. nixie left out ${String(leftOut)} more.`,
+          }),
+      ...(shownItems.length === 0 ? {} : { shownItems }),
+      ...(pictures.length === 0 ? {} : { pictures }),
+    };
   });
 }
 

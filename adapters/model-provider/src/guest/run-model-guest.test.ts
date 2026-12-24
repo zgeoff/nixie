@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
-import type { GuestFrame, HostFrame } from '../protocol/types.ts';
+import type { GuestFrame } from '../protocol/types.ts';
 import { buildMessagesStream } from '../test-utils/build-messages-stream.ts';
 import { buildScriptedFetch } from '../test-utils/build-scripted-fetch.ts';
 import type { ScriptedAnswer } from '../test-utils/build-scripted-fetch.ts';
@@ -29,7 +29,10 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
     cacheLifetime: 'short',
   };
 
-  const requestFrame = (request: number): HostFrame => ({
+  const requestFrame = (
+    request: number,
+    pictures: readonly Readonly<Record<string, unknown>>[] = [],
+  ) => ({
     type: 'request',
     request,
     profile,
@@ -37,7 +40,7 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
       cacheKey: 'thread-garden',
       system: '',
       tools: [],
-      messages: [{ role: 'user', text: 'Plant?' }],
+      messages: [{ role: 'user', text: 'Plant?', ...(pictures.length === 0 ? {} : { pictures }) }],
     },
   });
 
@@ -71,6 +74,7 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
   };
 
   return {
+    requests: scripted.requests,
     written,
     aborted,
     firstWrite: firstWrite.promise,
@@ -409,4 +413,25 @@ test('it stops reading, aborts every open request and writes nothing more on the
     ],
     writes: 1,
   });
+});
+
+test('it sends on the pictures of a frame', async () => {
+  const ctx = setupTest([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'A fern.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.sendFrame(ctx.requestFrame(1, [{ mediaType: 'image/png', data: 'QQ==' }]));
+  await ctx.close();
+
+  await ctx.run;
+
+  expect(ctx.requests[0]?.body).toContain('"media_type":"image/png","data":"QQ=="');
+});
+
+test('it stops at a frame whose picture is of a type that no model takes', async () => {
+  const ctx = setupTest([]);
+
+  await ctx.sendFrame(ctx.requestFrame(1, [{ mediaType: 'image/svg+xml', data: 'QQ==' }]));
+
+  await expect(ctx.run).rejects.toThrow("the host sent a frame the guest can't read");
 });

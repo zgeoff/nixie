@@ -6,9 +6,11 @@ import type { LoopPayload } from '../turn/loop-payload-schemas.ts';
 import { pickDeviceFacts } from '../turn/pick-device-facts.ts';
 import { pickWords } from '../turn/pick-words.ts';
 import type { Opened } from '../turn/types.ts';
+import { collectFileMarkers } from './collect-file-markers.ts';
 import { frameOwnerMessage } from './frame-owner-message.ts';
 import { frameSystemMessage } from './frame-system-message.ts';
 import type { InputFrame } from './render-input.ts';
+import { renderMessageBody } from './render-message-body.ts';
 import { toBlockID } from './to-block-id.ts';
 
 const MESSAGES_LEAD = 'These are the recent messages of this thread, oldest first:';
@@ -42,6 +44,20 @@ function renderHistoryLine(
   const atMs = message.atMs;
   const zone = record.zone;
   const sent = formatMessageTime(atMs, zone, record.atMs);
+  const blockID = message.blockID ?? toBlockID(record.eventID);
+
+  // An older message shows its pictures as markers alone, which name the file for a closer look.
+  const body = renderMessageBody({
+    text,
+    pasted: message.pasted ?? [],
+    blockID,
+    markers: collectFileMarkers({
+      eventID: record.eventID,
+      blockID,
+      kept: message,
+      request: frame.files,
+    }),
+  });
 
   if (message.from === 'owner') {
     const device = pickDeviceFacts(message);
@@ -52,18 +68,20 @@ function renderHistoryLine(
       sent: formatMessageWhen({ ...device, atMs }, zone, record.atMs),
       ...(device.session === undefined ? {} : { session: device.session }),
       isSpoken: message.isSpoken === true,
-      text,
+      text: body,
     });
   }
 
   if (message.from === 'assistant') {
-    return `[You, ${sent}]\n${text}`;
+    const cut = message.isCutShort === true ? ', cut short' : '';
+
+    return `[You, ${sent}${cut}]\n${text}`;
   }
 
   return frameSystemMessage({
     type: message.messageType ?? 'message',
-    blockID: message.blockID ?? toBlockID(record.eventID),
+    blockID,
     at: sent,
-    body: text,
+    body,
   });
 }

@@ -90,3 +90,14 @@ test('it takes the events right behind the end of a batch, and nothing after the
 
   expect(pickBatch(unread, 64)).toStrictEqual({ messages: unread.slice(0, 2), isEnded: true });
 });
+
+test('it ends the batch before a message whose pictures do not fit', () => {
+  const ctx = setupTest();
+  const one = ctx.build('one');
+  const unread = [one, ctx.build('two'), ctx.build('three')];
+
+  expect(pickBatch(unread, 64, new Set(['one', 'three']))).toStrictEqual({
+    messages: [one],
+    isEnded: true,
+  });
+});

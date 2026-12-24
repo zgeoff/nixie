@@ -218,3 +218,51 @@ test('it answers a page that finishes an outside sign-in with what the test give
     returns: [returned, returned],
   });
 });
+
+test('it begins and finishes a new passkey, and records what the page sent for each', async () => {
+  const stub = buildStubNixie({});
+  const begin = { by: { kind: 'sign-in-code' as const }, endsOthers: false };
+  const finish = { clientActionID: 'press-1', response: { id: 'cred-new' }, label: null };
+
+  const begun = await stub.nixie.client.session.beginPasskey(begin);
+  const added = await stub.nixie.client.session.finishPasskey(finish);
+
+  expect({ begun: begun.kind, added, adds: stub.passkeyAdds }).toStrictEqual({
+    begun: 'begun',
+    added: { kind: 'added', passkeyID: 'passkey-added', ended: [] },
+    adds: { begun: [begin], finished: [finish] },
+  });
+});
+
+test('it answers a new passkey with the refusals the test gives', async () => {
+  const stub = buildStubNixie({});
+
+  stub.updateBegunPasskey({ kind: 'refused', why: 'too-many' });
+  stub.updateAddedPasskey({ kind: 'refused', why: 'lapsed' });
+
+  const begun = await stub.nixie.client.session.beginPasskey({
+    by: { kind: 'sign-in-code' },
+    endsOthers: false,
+  });
+
+  const added = await stub.nixie.client.session.finishPasskey({
+    clientActionID: 'press-1',
+    response: { id: 'cred-new' },
+    label: null,
+  });
+
+  expect({ begun, added }).toStrictEqual({
+    begun: { kind: 'refused', why: 'too-many' },
+    added: { kind: 'refused', why: 'lapsed' },
+  });
+});
+
+test('it keeps the text of each request that carried input', async () => {
+  const stub = buildStubNixie({ 'reminders.cancel': { kind: 'cancelled' } });
+
+  await stub.nixie.client.act('reminders.cancel', { reminderID: 'reminder-1' });
+
+  expect(stub.bodies).toStrictEqual([
+    '{"json":{"operation":"reminders.cancel","input":{"reminderID":"reminder-1"}}}',
+  ]);
+});

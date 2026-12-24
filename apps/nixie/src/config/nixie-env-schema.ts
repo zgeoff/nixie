@@ -40,6 +40,10 @@ const contextWindow = buildSetting(
   (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
 
+const yesOrNo = buildSetting('must be yes or no', (value) =>
+  value === 'yes' || value === 'no' ? value : null,
+);
+
 const logLevel = buildSetting('must be debug, info, warn or error', (value) =>
   isOneOf(value, LOG_LEVELS) ? value : null,
 );
@@ -82,6 +86,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_MODEL_KEY_PATH: text,
   NIXIE_MODEL_CONTEXT_WINDOW: contextWindow,
   NIXIE_MODEL_WITHIN: network,
+  NIXIE_MODEL_SEES_PICTURES: yesOrNo,
   NIXIE_IMPD_URL: text,
   NIXIE_IMPD_TOKEN_PATH: text,
   NIXIE_MODEL_IMAGE: text,

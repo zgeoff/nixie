@@ -4,13 +4,16 @@ import type {
   ContextSource,
   IdleWake,
   ModelProvider,
+  PictureLimit,
   PricedRequest,
   RequestVerdict,
+  ThreadMessage,
 } from '../../types.ts';
 import type { LOOP_KINDS } from '../constants.ts';
 import type { MessageReader, ModelRequestEnd } from '../service/types.ts';
 import type { Outage } from '../turn/types.ts';
 import type { ModelWait } from '../types.ts';
+import type { FakeFile } from './build-fake-files.ts';
 import type { ScriptedTool } from './build-scripted-surface.ts';
 import type { FakeGuests } from './create-fake-guests.ts';
 
@@ -29,6 +32,10 @@ export interface GardenStart {
 
 export interface GardenOptions extends Partial<GardenStart> {
   readonly contextWindow?: number;
+
+  // The pictures one request to the model carries, and the fewer that the garden's threads take.
+  readonly pictures?: PictureLimit | null;
+  readonly threadPictures?: PictureLimit;
   readonly slots?: number;
   readonly silentAfterMs?: number;
 
@@ -89,6 +96,12 @@ export interface GardenHooks {
 
   // The items each message from the garden itself shows.
   shownItems?: readonly string[];
+
+  // The files of the garden, by ID.
+  readonly files: Map<string, FakeFile>;
+
+  // What comes with a message, by the message's words.
+  readonly attached: Map<string, Pick<ThreadMessage, 'files' | 'pictures' | 'pasted'>>;
 
   // The type that each message from the garden itself reads as, which is message when left out.
   messageType?: string;

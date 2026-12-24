@@ -61,7 +61,12 @@ async function setupTest() {
     owner: older.feature({
       operations: {},
       projections: [
-        older.projection(stored.projection),
+        older.projection({
+          ...stored.projection,
+          version: 2,
+          reset: () => Promise.resolve(),
+          apply: () => Promise.resolve(),
+        }),
         older.projection({
           ...SITES_PROJECTION,
           version: 1,

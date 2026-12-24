@@ -6,9 +6,7 @@
 The files service keeps every file nixie holds: what you upload, what a code run writes, a drawn
 picture, an attachment. It seals each one under its own key and opens it only to whom it belongs. It
 cuts a picture to the part and the size that the model sees, gives you a list of every file, and
-lets a feature read back its own files. All of this is built. The
-[agent](./agent-pictures.md#build-order) doesn't put a picture in a request yet, so no thread is
-offered `files.look`.
+lets a feature read back its own files. All of this is built.
 
 ## Shape
 
@@ -68,7 +66,11 @@ const picture = await files.readThreadFile.readPicture(threadID, fileID, {
 ```ts
 // The agent module declares this port, and the files service fits it.
 interface ThreadFiles {
-  readInfo: (threadID: string, fileID: string) => Promise<FileInfo | { kind: 'damaged' } | null>;
+  readInfo: (
+    threadID: string,
+    fileID: string,
+    wired?: WiredRead,
+  ) => Promise<FileInfo | { kind: 'damaged' } | null>;
   readPicture: (threadID: string, fileID: string, fit: PictureFit) => Promise<PictureRead>;
 }
 

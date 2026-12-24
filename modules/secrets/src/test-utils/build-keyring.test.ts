@@ -129,8 +129,8 @@ async function setupTest() {
     },
     act: (operation: string, input: object) =>
       running.host.capability().actByName(operation, input, {}),
-    addServer: (name: string) =>
-      running.host.host.writePorts((wired) =>
+    addServer: async (name: string) => {
+      const added = await running.host.host.writePorts((wired) =>
         current.parts.keyring.servers.put(
           { wired },
           {
@@ -151,9 +151,12 @@ async function setupTest() {
             },
           },
         ),
-      ),
-    addPassword: (site: string) =>
-      running.host.host.writePorts((wired) =>
+      );
+
+      return added.ref;
+    },
+    addPassword: async (site: string) => {
+      const added = await running.host.host.writePorts((wired) =>
         current.parts.keyring.passwords.put(
           { wired },
           {
@@ -162,7 +165,10 @@ async function setupTest() {
             sites: buildPasswordSites([site]),
           },
         ),
-      ),
+      );
+
+      return added.ref;
+    },
     callServer: (name: string, ref: string) =>
       current.parts.web.fetch(`https://${name}.test/mcp/call`, {
         secret: current.parts.keyring.servers.seal(ref),
@@ -224,7 +230,7 @@ test('it signs in to each server at its own address, also after a restart', asyn
 test('it signs in to a server that gave nixie no client secret, also after a restart', async () => {
   const ctx = await setupTest();
 
-  const ref = await ctx.host.host.writePorts((wired) =>
+  const added = await ctx.host.host.writePorts((wired) =>
     ctx.keyring.servers.put(
       { wired },
       {
@@ -243,6 +249,8 @@ test('it signs in to a server that gave nixie no client secret, also after a res
       },
     ),
   );
+
+  const ref = added.ref;
 
   await ctx.restart();
   await ctx.callServer('pond', ref);
@@ -600,7 +608,7 @@ test('it opens no sealed secret that another secrets service made, nor a copy of
   });
 
   // The same ref, kept by another service, which has its own value for it.
-  const otherRef = await otherHost.host.writePorts((wired) =>
+  const addedOtherRef = await otherHost.host.writePorts((wired) =>
     otherKeyring.servers.put(
       { wired },
       {
@@ -615,6 +623,7 @@ test('it opens no sealed secret that another secrets service made, nor a copy of
     ),
   );
 
+  const otherRef = addedOtherRef.ref;
   const real = ctx.keyring.servers.seal(ref);
 
   const forged: readonly SealedSecret[] = [

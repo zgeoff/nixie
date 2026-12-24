@@ -1,12 +1,21 @@
-import type { Clock, JsonObject, SubjectRef, WiredTx, WorkerContext } from '@heynixie/kernel';
+import type {
+  Clock,
+  JsonObject,
+  ShortIDs,
+  SubjectRef,
+  WiredTx,
+  WorkerContext,
+} from '@heynixie/kernel';
 import type {
   ContextBlock,
   ContextQuery,
   ContextSource,
   IdleWake,
   ModelChoice,
+  PictureLimit,
   RequestEnded,
   RequestVerdict,
+  ThreadFiles,
   ThreadMessage,
   ToolList,
   ToolOutcome,
@@ -57,6 +66,13 @@ export interface LoopRuntime {
   // The thread's prompt and tools now, read outside any transaction.
   readonly readDefinitions: (asked: Omit<ToolsAsk, 'wired'>) => Promise<Definitions>;
   readonly context: readonly ContextSource[];
+
+  // null for a distribution that keeps no files, whose model sees markers alone.
+  readonly files: ThreadFiles | null;
+  readonly readShortID: ShortIDs['readShortID'];
+
+  // The limit of the thread's kind on the pictures of one request, or null for none beside the model's.
+  readonly threadPictureLimit: PictureLimit | null;
 
   // How a context source acts for the thread, through a capability of its own.
   readonly actForContext: ContextQuery['act'];
@@ -181,6 +197,14 @@ export interface Outage {
   readonly toMs: number;
 }
 
+// What a request holds, for whoever asks whether a forget took any of it.
+export interface SentIDs {
+  readonly records: ReadonlySet<string>;
+
+  // The files whose picture or name it shows.
+  readonly files: readonly string[];
+}
+
 export type AnsweredRequest = Extract<SentRequest, { readonly kind: 'answer' }>;
 
 // What this process knows of a thread's open turn, which no record holds.
@@ -239,6 +263,9 @@ interface LoopReply {
 // the settings.
 export interface StepRuntime extends LoopRuntime {
   readonly model: LoopModel | null;
+
+  // The pictures that one request carries, or null for a model that sees none.
+  readonly pictureLimit: PictureLimit | null;
 }
 
 // One step's view: the work's context, the loop's ports, the thread with its tools, and its
@@ -257,6 +284,9 @@ export interface StepRun {
 
   // Every record of the thread.
   readonly allRecords: readonly LoopRecord[];
+
+  // The place in the log before which a message that is still unread had no room in a full request.
+  readonly leftBeforeSeq: number;
 
   // The log's last forget as the step read the records.
   readonly forgetSeq: number;

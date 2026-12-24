@@ -204,6 +204,7 @@ await started.host.stop({ graceMs: 30_000 });
 ```ts
 interface KernelPorts {
   readWaitingQuestions: WiredReadPort<[], readonly WaitingQuestion[]>; // cards and answers
+  // with the input as the operation reads it, so its reader checks the value that runs
   readAskedAction: WiredReadPort<
     [questionID: QuestionID],
     { actionID: ActionID; operation: string; input: unknown } | null

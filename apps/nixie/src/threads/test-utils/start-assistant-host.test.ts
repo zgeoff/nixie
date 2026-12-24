@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { toBroughtReach } from '@heynixie/kernel';
+import { waitFor } from '@zgeoff/testing';
 import { z } from 'zod';
 import { startAssistantHost } from './start-assistant-host.ts';
 import type { AssistantHostOptions } from './start-assistant-host.ts';
@@ -461,20 +462,40 @@ test('it shows a file of a message to the user, the model and a read of the reco
 
   await ctx.post({ text: 'Look.', files: [file] });
 
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  await ctx.settle();
+
   const shortID = await ctx.readShortID({ type: 'files.file', id: file });
 
   const shownID = String(shortID);
   const result = ctx.requests.at(-1)?.messages.at(-1);
+  const [message] = ctx.requests[0]?.messages.slice(-1) ?? [];
 
   expect({
     page: await ctx.read({ limit: 1 }),
-    input: ctx.readLastInput(),
+    message,
     result,
   }).toStrictEqual({
     page: [expect.objectContaining({ text: 'Look.', files: [file] })],
-    input: expect.stringContaining(
-      `<file id="${String(shortID)}" name="beans.png" type="image/png"`,
-    ),
+    message: {
+      role: 'user',
+      text: expect.stringMatching(
+        new RegExp(
+          `\\nLook\\.\\n<dropped-image id="[0-9a-f]{12}-1" n="1" file="${shownID}"/>\\n`,
+          'u',
+        ),
+      ),
+      pictures: [
+        {
+          marker: expect.stringContaining(`file="${shownID}"`),
+          mediaType: 'image/png',
+          data: expect.stringMatching(/^iVBORw0KGgo/u),
+        },
+      ],
+    },
     result: expect.objectContaining({
       isError: false,
       text: expect.stringContaining(shownID),
@@ -497,6 +518,131 @@ test('it brings the conversation a result that waited for the user, with a file 
   expect(ctx.readLastInput()).toMatch(
     /^<system-message type="outcome"[^>]*>\nAn action settled: \{"actionID":"act_\w+","tool":"shed_order","status":"done"\}\nApproved by your human, Tue 2 Mar, 18:00, London\.\n\{"picture":\{"file":"fle_/u,
   );
+});
+
+test('it cuts a request that carries a picture as soon as the user forgets the file', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.upload('beans.png');
+
+  ctx.script({ text: 'Broad beans.', gate: new Promise(() => {}) }, { text: 'It is gone.' });
+
+  await ctx.post({ text: 'What is this?', files: [file] });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  await ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toContain('It is gone.');
+  });
+
+  expect({
+    texts: await ctx.readTexts(),
+    carried: ctx.requests.map((request) =>
+      JSON.stringify(request.messages).includes('iVBORw0KGgo'),
+    ),
+  }).toStrictEqual({ texts: ['What is this?', 'It is gone.'], carried: [true, false] });
+});
+
+test('it answers a photo that comes with no words', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.upload('beans.png');
+
+  ctx.script({ text: 'Beans.' });
+
+  await ctx.post({ text: '', files: [file] });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  expect(ctx.requests[0]?.messages.at(-1)).toStrictEqual({
+    role: 'user',
+    text: expect.stringMatching(
+      /^<owner-message [^>]+>\n<dropped-image id="[0-9a-f]{12}-1" n="1" file="fle_\w{4}"\/>\n<\/owner-message>$/u,
+    ),
+    pictures: [
+      {
+        marker: expect.stringMatching(/^<dropped-image /u),
+        mediaType: 'image/png',
+        data: expect.stringMatching(/^iVBORw0KGgo/u),
+      },
+    ],
+  });
+});
+
+test('it marks the parts of a passed on message that were pasted', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Noted.' });
+
+  await ctx.relay('The label says: water weekly', [{ start: 16, end: 28, source: 'pasted' }]);
+
+  expect(ctx.readLastInput()).toMatch(
+    /\nThe label says: <pasted id="(?<id>[0-9a-f]{12})">water weekly<\/pasted id="\k<id>">\n/u,
+  );
+});
+
+test('it looks at one part of a picture again, and forgets the look with the file', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.upload('beans.png');
+
+  const region = { left: 0.5, top: 0, width: 0.5, height: 1 };
+
+  ctx.script({ text: 'Beans.' });
+
+  await ctx.post({ text: 'Look.', files: [file] });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  await ctx.settle();
+
+  const read = await ctx.readShortID({ type: 'files.file', id: file });
+
+  const shortID = String(read);
+
+  ctx.script(
+    { toolUses: [{ name: 'files_look', input: { file: shortID, region } }] },
+    { text: 'A leaf.' },
+    { text: 'It is gone.' },
+  );
+
+  await ctx.post({ text: 'What is on the right?' });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  await ctx.settle();
+
+  const looked = ctx.requests.at(-1)?.messages.at(-1);
+
+  await ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
+  await ctx.post({ text: 'And now?' });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  const last = ctx.requests.at(-1)?.messages ?? [];
+
+  expect({ looked, last: last.filter((message) => 'pictures' in message) }).toStrictEqual({
+    looked: {
+      role: 'result',
+      toolUseID: expect.any(String),
+      name: 'files_look',
+      isError: false,
+      text: expect.stringContaining(shortID),
+      pictures: [{ mediaType: 'image/png', data: expect.stringMatching(/^iVBORw0KGgo/u) }],
+    },
+    last: [],
+  });
 });
 
 test('it finds a message by its words, from the user and not from a feature', async () => {

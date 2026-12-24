@@ -28,6 +28,13 @@ export interface ActRequest {
   readonly waitForOutcomeMs?: number | undefined;
 }
 
+interface GivenToAct {
+  readonly presence: Presence | null;
+  readonly onStarted: NonNullable<ActOptions['onStarted']> | null;
+}
+
+const NOTHING_GIVEN: GivenToAct = { presence: null, onStarted: null };
+
 const KEEPS_NO_RESULT = {
   path: ['clientActionID'],
   message:
@@ -41,7 +48,7 @@ export async function writeAction(
   scope: ActScope,
   request: ActRequest,
   signal: AbortSignal | undefined,
-  presence: Presence | null = null,
+  given: GivenToAct = NOTHING_GIVEN,
 ): Promise<WireActionResult | Diverged> {
   // Such an operation names its own repeats in its input, as devices.issue-code does.
   if (request.clientActionID !== undefined && !scope.capability.isResultKept(request.operation)) {
@@ -52,7 +59,8 @@ export async function writeAction(
     ...(request.clientActionID === undefined || scope.session === null
       ? {}
       : { once: buildOnceKey(scope.session.sessionID, request.clientActionID) }),
-    ...(presence === null ? {} : { presence }),
+    ...(given.presence === null ? {} : { presence: given.presence }),
+    ...(given.onStarted === null ? {} : { onStarted: given.onStarted }),
     ...(request.waitForOutcomeMs === undefined
       ? {}
       : { waitForOutcomeMs: request.waitForOutcomeMs }),

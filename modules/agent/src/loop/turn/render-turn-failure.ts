@@ -1,4 +1,6 @@
 import { match } from 'ts-pattern';
+import type { PictureLimit } from '../../types.ts';
+import { renderPictureLimit } from '../render/render-picture-limit.ts';
 import type { FailureReason } from './pick-step.ts';
 
 export interface TurnFailureFacts {
@@ -7,26 +9,52 @@ export interface TurnFailureFacts {
 
   // Whether the reader can retry by writing to the thread again, which the text then says.
   readonly canWriteAgain: boolean;
+
+  // How many pictures the turn's last request held and what the model takes, or null when it held none.
+  readonly pictures: { readonly count: number; readonly limit: PictureLimit } | null;
 }
 
 // What the reader of a thread is told when a turn fails, with how to get past it.
 export function renderTurnFailure(reason: FailureReason, facts: TurnFailureFacts): string {
   const retry = facts.canWriteAgain ? ' Write again to retry.' : '';
+  const pictures = renderPictures(facts);
 
   return match(reason)
     .returnType<string>()
     .with(
       { kind: 'overflow-after-rebuild' },
       (refused) =>
-        `The newest message or tool result is larger than the model's context window, which is ${String(refused.contextWindow)} tokens. Choose a model with a larger window, or forget the oversized record.`,
+        `The newest message or tool result is larger than the model's context window, which is ${String(refused.contextWindow)} tokens. Choose a model with a larger window, or forget the oversized record.${pictures}`,
+    )
+    .with(
+      { kind: 'too-many-pictures' },
+      (refused) =>
+        `A message holds more pictures than one request to this model carries, which is ${renderPictureLimit(refused.limit)}, so nixie sent nothing. Send fewer or smaller pictures.`,
     )
     .with(
       { kind: 'unanswered' },
       (unanswered) =>
         `nixie could not answer: ${facts.outOfMemory ?? `the model did not answer ${unanswered.count} requests in a row`}.${retry}`,
     )
-    .with({ kind: 'model' }, (model) => renderModelFailure(model.error, facts.canWriteAgain))
+    .with({ kind: 'model' }, (model) => {
+      const text = renderModelFailure(model.error, facts.canWriteAgain);
+
+      return model.error === 'invalid_request' ? `${text}${pictures}` : text;
+    })
     .exhaustive();
+}
+
+// A model may refuse a request for its pictures and not say so.
+function renderPictures(facts: TurnFailureFacts): string {
+  const pictures = facts.pictures;
+
+  if (pictures === null) {
+    return '';
+  }
+
+  const held = pictures.count === 1 ? '1 picture' : `${String(pictures.count)} pictures`;
+
+  return ` The request held ${held}, and nixie sends this model at most ${renderPictureLimit(pictures.limit)}.`;
 }
 
 function renderModelFailure(error: string, canWriteAgain: boolean): string {

@@ -9,6 +9,7 @@ export type {
   ModelChoice,
   ModelEvent,
   ModelMessage,
+  ModelPicture,
   ModelProvider,
   ModelRequest,
   ModelUsage,

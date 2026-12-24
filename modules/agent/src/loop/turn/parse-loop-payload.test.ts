@@ -14,6 +14,7 @@ test.each([
       zone: 'Europe/London',
       session: 'the shed tablet',
       writtenAtMs: 900,
+      pasted: [{ start: 0, end: 5, source: 'pasted' }],
     },
   ],
   [
@@ -69,6 +70,12 @@ test.each([
         { from: 'owner', atMs: 900, text: 'Water the beans.', shortID: 'k3f9', zone: 'UTC' },
         { from: 'owner', atMs: 920, text: 'And the peas.', isSpoken: true },
         { from: 'sender', atMs: 950, text: 'Rain.', messageType: 'weather', blockID: 'b-1' },
+        {
+          atMs: 955,
+          text: 'The bean bed.',
+          pasted: [{ start: 4, end: 8, source: 'dropped' }],
+          files: [{ fileID: 'f-1', mediaType: 'image/png', bytes: 90 }],
+        },
       ],
       news: [
         {

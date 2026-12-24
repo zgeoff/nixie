@@ -37,6 +37,7 @@ export function pickRetry(
     provider: null,
     connectedSeq: null,
     digest: null,
+    pictureLimit: null,
   });
 
   return step.kind === 'wait' ? { reason: step.reason, nextAtMs: step.untilMs } : null;

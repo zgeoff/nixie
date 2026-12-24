@@ -51,6 +51,9 @@
           "passkey-check": ["modules/devices/**"],
           "passkey-browser": ["apps/web/**"],
           "key-shapes": ["modules/secrets/src/scan/**"],
+          // what a passkey's key opens: nixie seals to a key that it never holds, so the event log's
+          // own key can't
+          "lock-cipher": ["modules/secrets/src/lock/cipher/**"],
           // the guest half of the model adapter runs inside the sandbox
           "provider-package": ["adapters/model-provider/src/guest/**"],
           "test-utils": ["**/test-utils", "**/test-utils/**"],
@@ -289,7 +292,7 @@
           {
             "name": "cipher",
             "modules": ["node:crypto"],
-            "allow": ["event-log", "v1-cipher"],
+            "allow": ["event-log", "v1-cipher", "lock-cipher"],
             "reason": "only modules/events seals data; take an ID from the ID source the distribution passes in, and seal through the event log"
           }
         ],
@@ -480,6 +483,9 @@
     {
       "files": [
         "modules/events/**",
+        // the browser's half of a lock, whose keys nixie never holds
+        "apps/web/src/system/locked-secrets/cipher/**",
+        "modules/secrets/src/lock/cipher/**",
         // the stand-in for an authenticator signs as a real one does, and holds no data of nixie's
         "modules/devices/src/test-utils/create-test-authenticator.ts",
         "migration/v1-import/src/source/create-sealed-opener.ts",

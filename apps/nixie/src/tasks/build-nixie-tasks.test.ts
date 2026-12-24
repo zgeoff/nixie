@@ -597,6 +597,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
     granted: [
       'code_run',
       'file_send',
+      'files_look',
       'kernel_activity',
       'log_read',
       'memory_edit',
@@ -630,6 +631,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
     task: [
       'code_run',
       'file_send',
+      'files_look',
       'kernel_activity',
       'log_read',
       'memory_edit',
@@ -668,6 +670,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'backups_stage',
       'code_run',
       'file_send',
+      'files_look',
       'kernel_activity',
       'kernel_status',
       'log_read',

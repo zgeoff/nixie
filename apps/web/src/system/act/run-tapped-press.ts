@@ -1,5 +1,6 @@
 import type { ContractOutputs, InputOf, OperationName } from '@heynixie/contract';
-import type { PasskeyResponse } from '../passkeys/types.ts';
+import { openTapKey } from '../locked-secrets/open-tap-key.ts';
+import { pickTapOptions } from '../locked-secrets/pick-tap-options.ts';
 import type { NixieClient } from '../types.ts';
 import { runPress } from './run-press.ts';
 import type { PressOptions } from './run-press.ts';
@@ -48,7 +49,7 @@ export async function runTappedPress<Name extends OperationName>(
 
     options.onSend();
 
-    ended = await runPress(nixie, name, input, { ...options, tap: { evidence: tapped.response } });
+    ended = await runPress(nixie, name, input, { ...options, tap: tapped.tap });
   }
 
   // nixie wants yet another tap, so stop here and let you press again
@@ -79,7 +80,7 @@ type InvalidInput = Extract<AskedTap, { kind: 'invalid' }>;
 type TapRead =
   | TapEnd
   | InvalidInput
-  | { readonly kind: 'tapped'; readonly response: PasskeyResponse };
+  | { readonly kind: 'tapped'; readonly tap: NonNullable<PressOptions['tap']> };
 
 async function readTap(
   nixie: NixieClient,
@@ -94,10 +95,37 @@ async function readTap(
   let askedAtMs = nixie.now();
 
   while (asked.kind === 'asked') {
-    const prompted = await nixie.passkeys.prompts.tap(asked.options);
+    const lock = asked.lock;
+
+    // only a passkey with a copy of the lock's key can open something locked
+    const tapOptions =
+      lock === null || lock.opens === null
+        ? asked.options
+        : pickTapOptions(
+            asked,
+            lock.copies.map((copy) => copy.passkeyID),
+          );
+
+    if (tapOptions === null) {
+      return { kind: 'lock-closed', why: 'no-copy' };
+    }
+
+    const prompted = await nixie.passkeys.prompts.tap(tapOptions);
 
     if (prompted.kind === 'answered') {
-      return { kind: 'tapped', response: prompted.response };
+      const opened = await openTapKey(asked, prompted);
+
+      if (opened.kind === 'lock-closed') {
+        return opened;
+      }
+
+      return {
+        kind: 'tapped',
+        tap: {
+          evidence: prompted.response,
+          ...(opened.kind === 'opened' ? { key: opened.key } : {}),
+        },
+      };
     }
 
     if (prompted.kind !== 'needs-press') {

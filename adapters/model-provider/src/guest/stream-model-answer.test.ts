@@ -75,7 +75,47 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
     return events;
   };
 
-  return { scripted, abort, messagesProfile, responsesProfile, readEvents, readRequestEvents };
+  // A message with 2 pictures between its words, and a tool's result with 1.
+  const pictured: ModelRequest = {
+    ...request,
+    messages: [
+      {
+        role: 'user',
+        text: 'Which is a fern?\n<dropped-image n="1"/>\n<dropped-image n="2"/>\nTell me.',
+        pictures: [
+          {
+            marker: '<dropped-image n="1"/>',
+            mediaType: 'image/png',
+            data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+          },
+          { marker: '<dropped-image n="2"/>', mediaType: 'image/jpeg', data: 'Qg==' },
+        ],
+      },
+      {
+        role: 'assistant',
+        content: [{ type: 'tool-use', id: 'call_1', name: 'notes_write', input: {} }],
+        source: { provider: 'scripted', api: 'scripted', model: 'scripted' },
+      },
+      {
+        role: 'result',
+        toolUseID: 'call_1',
+        name: 'notes_write',
+        isError: false,
+        text: 'Here it is.',
+        pictures: [{ mediaType: 'image/webp', data: 'Qw==' }],
+      },
+    ],
+  };
+
+  return {
+    scripted,
+    abort,
+    messagesProfile,
+    responsesProfile,
+    readEvents,
+    readRequestEvents,
+    pictured,
+  };
 }
 
 test('it streams a Messages answer as text deltas, then the answer with the reported usage', async () => {
@@ -1736,6 +1776,143 @@ test.each(['anthropic-messages', 'openai-responses'] as const)(
     expect(events.at(-1)).toMatchObject({
       kind: 'answer',
       message: { content: [{ type: 'text', text: 'Peas.' }], source: { model: 'orchard-large' } },
+    });
+  },
+);
+
+test.each([
+  { title: 'an API key', credential: { kind: 'api_key' as const }, model: 'claude-haiku-5-5' },
+  {
+    title: 'a Claude plan',
+    credential: { kind: 'claude_plan' as const },
+    model: 'claude-haiku-5-5',
+  },
+  {
+    title: 'an OpenRouter key',
+    credential: { kind: 'openrouter_key' as const },
+    model: 'openai/gpt-4o-mini',
+  },
+  {
+    title: 'a model at home',
+    credential: { kind: 'api_key' as const },
+    model: 'orchard-large',
+    unlisted: { contextWindow: 50_000 },
+  },
+])(
+  'it puts each picture right after its marker in a Messages request, with $title',
+  async (row) => {
+    const ctx = setupTest([
+      buildMessagesStream({
+        blocks: [{ type: 'text', text: 'The first.' }],
+        stopReason: 'end_turn',
+      }),
+    ]);
+
+    const { title: _, ...route } = row;
+
+    await ctx.readRequestEvents({ ...ctx.messagesProfile(row.credential), ...route }, ctx.pictured);
+
+    const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? '{}');
+    const messages = isRecord(body) && Array.isArray(body['messages']) ? body['messages'] : [];
+
+    // The package may add a message of its own at the end.
+    expect({ messages: messages.slice(0, 3) }).toMatchObject({
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Which is a fern?\n<dropped-image n="1"/>' },
+            {
+              type: 'image',
+              source: {
+                type: 'base64',
+                media_type: 'image/png',
+                data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+              },
+            },
+            { type: 'text', text: '\n<dropped-image n="2"/>' },
+            { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'Qg==' } },
+            { type: 'text', text: '\nTell me.' },
+          ],
+        },
+        { role: 'assistant' },
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'tool_result',
+              content: [
+                { type: 'text', text: 'Here it is.' },
+                {
+                  type: 'image',
+                  source: { type: 'base64', media_type: 'image/webp', data: 'Qw==' },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+  },
+);
+
+test.each([
+  { title: 'an API key', credential: { kind: 'api_key' as const }, model: 'gpt-5.5' },
+  {
+    title: 'a ChatGPT plan',
+    credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
+    model: 'gpt-6.2-sol',
+  },
+  {
+    title: 'a model at home',
+    credential: { kind: 'api_key' as const },
+    model: 'orchard-large',
+    unlisted: { contextWindow: 50_000 },
+  },
+])(
+  'it puts each picture right after its marker in a Responses request, with $title',
+  async (row) => {
+    const ctx = setupTest([
+      buildResponsesStream({
+        items: [{ type: 'message', id: 'msg_1', text: 'The first.' }],
+        status: 'completed',
+      }),
+    ]);
+
+    const { title: _, ...route } = row;
+
+    await ctx.readRequestEvents(
+      { ...ctx.responsesProfile(row.credential), ...route },
+      ctx.pictured,
+    );
+
+    const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? '{}');
+
+    expect(body).toMatchObject({
+      input: expect.arrayContaining([
+        expect.objectContaining({
+          role: 'user',
+          content: [
+            { type: 'input_text', text: 'Which is a fern?\n<dropped-image n="1"/>' },
+            {
+              type: 'input_image',
+              detail: 'auto',
+              image_url:
+                'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            },
+            { type: 'input_text', text: '\n<dropped-image n="2"/>' },
+            { type: 'input_image', detail: 'auto', image_url: 'data:image/jpeg;base64,Qg==' },
+            { type: 'input_text', text: '\nTell me.' },
+          ],
+        }),
+        expect.objectContaining({
+          type: 'function_call_output',
+          output: [
+            { type: 'input_text', text: 'Here it is.' },
+            { type: 'input_image', detail: 'auto', image_url: 'data:image/webp;base64,Qw==' },
+          ],
+        }),
+      ]),
     });
   },
 );

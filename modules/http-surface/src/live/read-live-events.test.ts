@@ -31,6 +31,7 @@ function setupTest() {
     openCapability: () => you,
     live,
     signedIn: sessions,
+    locks: null,
     readHeadSeq: you.readHeadSeq,
     readCurrentPreviews: () => Promise.resolve(current.previews),
     clock,

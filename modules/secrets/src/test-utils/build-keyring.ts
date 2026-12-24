@@ -120,7 +120,7 @@ export function buildKeyring() {
 
             const entries = list.kept.map((entry) => ({
               label: entry.label ?? '',
-              warning: entry.isTooShortToScrub ? warning : null,
+              warning: entry.isTooShortToScrub === true ? warning : null,
             }));
 
             return done(entries);

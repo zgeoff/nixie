@@ -1447,6 +1447,35 @@ test('it keeps no answer of a request that holds a message forgotten while it st
   });
 });
 
+test('it keeps no answer about a message of a turn that began with a rebuild', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Noted.' });
+
+  const first = await ctx.say('The oats are in the shed.');
+
+  await ctx.settle();
+  await ctx.forget(first);
+
+  const slow = ctx.scriptHeld({ text: 'A slow answer about barley.' });
+
+  ctx.script({ text: 'Next.' });
+
+  const second = await ctx.say('Tell me about barley.');
+
+  await slow.entered;
+
+  await ctx.forget(second);
+
+  slow.release();
+
+  await ctx.settle();
+
+  const log = await ctx.readLog();
+
+  expect(log.filter((line) => line.includes('barley'))).toStrictEqual([]);
+});
+
 test('it lets a request go on when something that it does not hold is forgotten', async () => {
   const ctx = await setupTest();
 

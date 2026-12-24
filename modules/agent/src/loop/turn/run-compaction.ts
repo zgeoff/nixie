@@ -5,7 +5,7 @@ import { formatMessageTime } from '../time/format-message-time.ts';
 import type { EventParts } from './append-loop-event.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectAnswerText } from './build-model-request.ts';
-import { readHasLostWords } from './read-has-lost-words.ts';
+import { probeRequestLost } from './probe-request-lost.ts';
 import { readModelRequest } from './read-model-request.ts';
 import { renderCompactionInstruction } from './render-compaction-instruction.ts';
 import { runModelRequest } from './run-model-request.ts';
@@ -78,10 +78,10 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
   };
 
   const isKept = await run.ctx.write(async (tx) => {
-    const hasLost = await readHasLostWords(tx, run, built.sentIDs);
+    const isLost = await probeRequestLost(tx, run, built.sentIDs);
 
     // A summary could repeat what was forgotten, so none is kept, and the next step asks again.
-    if (hasLost) {
+    if (isLost) {
       await writeForgottenAnswer(tx, run, ended);
 
       return false;

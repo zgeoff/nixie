@@ -5,7 +5,8 @@
 
 A message can hold words you pasted, files you attached and pictures that a feature shows. The agent
 marks each part that isn't your own words, puts the pictures in the request, and leaves out the
-oldest when there are too many. None of it is built.
+oldest when there are too many. The agent's part is built. The conversation can't yet send which
+words you pasted.
 
 ## Shape
 
@@ -65,7 +66,8 @@ interface ThreadMessage {
   files?: readonly FileRef[]; // files that came with the words, each marked as not your own
   pictures?: readonly FileRef[]; // pictures that a feature shows, such as one in a late result
   isSpoken?: true; // heard, such as on a call: the element says spoken="true"
-  isCutShort?: true; // said, and perhaps not heard to its end: the element says cut-short="true"
+  isCutShort?: true; // said, and perhaps not heard to its end. In a rebuilt transcript its line
+  // says [You, …, cut short]
   changed?: Changed; // a late result whose action changed something, as below
 }
 
@@ -78,6 +80,7 @@ type FileRef = { fileID: string; region?: PictureRegion };
 <dropped-audio id="b7f2-2" n="1" file="fle_3q7d" name="voice note.m4a" duration="0:41"/>
 <dropped-file id="b7f2-3" n="1" file="fle_9t4w" name="plan.pdf" type="application/pdf" bytes="48211"/>
 <tool-image id="c08d-t1" file="fle_2m5n"/>     beside a result, where the picture doesn't go
+<dropped-image id="b7f2-4" n="2" file="fle_6r1c" shown="no" reason="damaged"/>
 ```
 
 ### Pictures in a request
@@ -107,7 +110,11 @@ interface AgentOptions<Profile> {
 
 // The agent declares what it needs, and the files service fits it.
 interface ThreadFiles {
-  readInfo: (threadID: string, fileID: string) => Promise<FileInfo | { kind: 'damaged' } | null>;
+  readInfo: (
+    threadID: string,
+    fileID: string,
+    wired?: WiredRead, // when given, the read runs inside that transaction
+  ) => Promise<FileInfo | { kind: 'damaged' } | null>;
   readPicture: (threadID: string, fileID: string, fit: PictureFit) => Promise<PictureRead>;
 }
 
@@ -122,11 +129,16 @@ interface ChosenModel<Profile> {
 clear part of agent.input and agent.tool-use-ended, each field optional
   files     [{ fileID, mediaType, bytes, durationMs }]  what came with a message
   pictures  [{ fileID, region, mediaType, bytes }]      what a feature or a tool showed
+  unshown   'missing' | 'damaged' | 'unreadable' | 'too-big', on an entry of either list
+sealed part of agent.input, and of each message in agent.renewed
+  pasted    [{ start, end, source }]
+each message in agent.renewed also seals its files and pictures as above, with no size for a picture
 ```
 
 The [files design](files.md) owns `readPicture`, which scales a copy for each request and stores
 none. The agent asks for 1568 pixels on the longer side. It reads each picture once before it
-records the message or result, and keeps the size of that copy as `bytes`.
+records the message or result, and keeps the size of that copy as `bytes`. When that read gives no
+picture, the record keeps the reason as `unshown`, and no request reads the picture again.
 
 ## A case that proves it
 
@@ -148,7 +160,9 @@ still name the file to look at it again.
 
 - Every attached file is marked, however you attached it. The agent takes no flag that says
   otherwise.
-- A block's ID is random, is made with the input, and is the same on every request.
+- A block's ID is random, is made with the input, and is the same on every request. The first pasted
+  part takes that ID, and each later one adds `-p2`, `-p3` and so on. Each file adds its place among
+  the message's files, such as `-1`.
 - The threads module keeps no spans that overlap or run past the text, so such a text shows as you
   wrote it, as in v1.
 - A name in a marker is escaped, and is read from the file for each request, so no record copies it.
@@ -164,15 +178,21 @@ still name the file to look at it again.
 - Past the limit, the newest records that fit half of it stay, whole. A record is never split. The
   newest record with a picture stays when it alone passes half and fits the whole limit.
 - A message of the current turn that passes the limit alone ends the turn as failed, with a sentence
-  that says so. From the next turn on it is markers and a notice.
-- A tool's result that passes the limit alone shows markers and a notice, and the turn goes on.
+  that says so. From the next turn on it is markers and a notice. A higher limit, such as that of
+  another model, shows its pictures again.
+- Only the files that came with a message can fail the turn. When the pictures that a feature shows,
+  such as those of a tool's result, pass the limit alone, the model gets markers and a notice, and
+  the turn goes on.
+- A file in `pictures` that isn't a PNG, JPEG, WebP or GIF shows no picture. In a message it has the
+  marker of an attached file. In a tool's result, the words that name it say what it is.
 - A transcript that opens again shows the pictures of the open turn. Older ones are markers, with
   the file's ID for a closer look.
 - When a model refuses a request that held pictures, the failure gives their number and the model's
   limit, so you know what to leave out.
-- Messages left out for the picture limit don't join the open turn. They open the next one.
-- A forget of a picture cuts a request that carries it, as [the agent](agent.md) says. The
-  transaction that keeps the answer looks for each picture once more.
+- A message whose pictures don't fit beside those of the turn ends the request's batch, as a full
+  one does in [the agent](agent.md). It opens the next turn, with what came after it.
+- A forget of a file cuts a request that shows its picture or its name, as [the agent](agent.md)
+  says. The transaction that keeps the answer looks for each file once more.
 - A message with a file and no words starts a turn, and context sources get an empty text.
 
 ## Contracts shared with other pieces
@@ -194,7 +214,10 @@ still name the file to look at it again.
 - **A marker shows the file's short ID.** The model can then send the file or look closer at it. A
   marker with a number alone, as in v1, would leave it nothing to pass.
 - **Assumes each model API takes a picture of 5 MiB.** The builder sends one to each. An API that
-  refuses gets a lower limit in its adapter.
+  refuses gets a lower limit in its adapter. A provider that counts base64 counts 5 MiB as 6.7 MiB.
+- **nixie sends at most 24 MiB of pictures in one request, counted in base64.** Measured on each
+  adapter, a request with 24 MiB of pictures uses up to 419 MiB of its sandbox's 512 MiB of memory.
+  One with 32 MiB uses up to 537 MiB.
 
 ## Accepted risks
 
@@ -217,6 +240,7 @@ still name the file to look at it again.
    standard distribution's capabilities in the same change, because until then a look shows the
    model nothing.
 4. The limit, the notices and the retry with fewer pictures.
+5. `isSpoken` and `isCutShort`, on words that were heard and said.
 
 Steps 2 and 4 need `step.forgotten` and a step that may leave messages unread, which are step 1 of
 [thread steps](thread-steps.md).
@@ -231,5 +255,5 @@ turn goes on; the same records leave out the same pictures after a restart.
 - [ ] A message whose own pictures pass the limit is refused once, and the next message is answered.
 - [ ] Every attached file has a marker, and the model never gets a recording's bytes.
 - [ ] A request at the picture limit fits the memory of its sandbox, measured at its peak on each
-      provider's adapter. The adapter keeps no copy of a picture after it has written the request.
+      provider's adapter. The adapter keeps no copy of a picture once the answer has ended.
 - [ ] Each v1 test named under Behaviours passes on v2.

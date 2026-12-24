@@ -49,7 +49,10 @@ export interface Binding {
 
 export type SecretRead =
   | { readonly kind: 'present'; readonly value: string }
-  | { readonly kind: 'missing' };
+  | { readonly kind: 'missing' }
+
+  // only the key of a passkey tap opens it
+  | { readonly kind: 'locked' };
 
 // Read at each request, so a rotated value takes effect with no restart.
 export interface SecretSource {
@@ -65,6 +68,9 @@ export interface SecretScrub {
   // A card's code takes a form that matches it only where it stands alone, so it is known however
   // short it is. Any other value, a card's expiry too, is known only when it is long enough.
   readonly add: (value: string, known?: KnownAs) => void;
+
+  // Knows a value no more, for one that was locked. A secret of the distribution's own stays known.
+  readonly remove: (value: string) => void;
 
   // The forms of one value at any length, with the mark it is known by, for what comes back from a
   // place that the value went to.

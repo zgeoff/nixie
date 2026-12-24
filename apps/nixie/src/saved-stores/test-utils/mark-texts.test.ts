@@ -30,6 +30,9 @@ function setupTest() {
     },
     signedIn: () =>
       createDevices({
+        onPasskeyAdded: [],
+        onPasskeyEnd: [],
+        readPasskeyNeeds: null,
         sessionKinds: [{ name: 'app', actor: { id: 'gardener', label: 'Gardener' } }],
         origin: null,
         transport: 'http',

@@ -1,5 +1,6 @@
 export { listOwnerSchemas } from './host/list-owner-schemas.ts';
 export { startHost } from './host/start-host.ts';
+export { RESERVED_NAMES } from './host/collect-features.ts';
 
 export {
   createInstallation,
@@ -50,9 +51,11 @@ export type {
   ActionID,
   ActionOrigin,
   ActionResult,
+  ActionWork,
   Actor,
   AnyScope,
   ApplyTx,
+  AskedAction,
   AskedNetwork,
   AttemptContext,
   Capability,

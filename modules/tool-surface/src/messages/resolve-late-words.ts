@@ -71,12 +71,14 @@ async function resolveSettledWords(
   });
 
   const shownItems = outcome.shownItems === undefined ? {} : { shownItems: outcome.shownItems };
+  const pictured = outcome.pictures === undefined ? {} : { pictures: outcome.pictures };
 
   if (picked.kind === 'result') {
     return {
       text: `Your call to ${late.operation} settled:\n${outcome.text}`,
       messageType: 'outcome',
       ...shownItems,
+      ...pictured,
     };
   }
 
@@ -96,7 +98,12 @@ async function resolveSettledWords(
     ...(picked.showsResult ? [result] : []),
   ];
 
-  return { text: lines.join('\n'), messageType: 'outcome', ...shownItems };
+  return {
+    text: lines.join('\n'),
+    messageType: 'outcome',
+    ...shownItems,
+    ...(picked.showsResult && !isPrivate ? pictured : {}),
+  };
 }
 
 // Nothing says any more what the result of an operation that has gone holds, so all of it reads as

@@ -18,6 +18,7 @@ export function createKernelPorts(): KernelPorts {
     readWaitingQuestions: (wired) => getBound('readWaitingQuestions').readWaitingQuestions(wired),
     readAskedAction: (wired, questionID) =>
       getBound('readAskedAction').readAskedAction(wired, questionID),
+    readActionWork: (wired, actionID) => getBound('readActionWork').readActionWork(wired, actionID),
     readStatus: () => getBound('readStatus').readStatus(),
     [portsKey]: {
       bind: (reads) => {

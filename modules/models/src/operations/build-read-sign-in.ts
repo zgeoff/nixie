@@ -18,7 +18,7 @@ const readSignInOutput = z
   .nullable()
   .describe('null while no code waits to be typed.');
 
-// The one place that shows a code. The log keeps its digest.
+// The one place that shows a code. The log keeps nothing of it.
 export function buildReadSignIn(): Operation<
   ModelsScope,
   z.infer<typeof readSignInInput>,

@@ -13,6 +13,7 @@ import { collectLoadedNames } from './collect-loaded-names.ts';
 import { hasLeftBehind } from './has-left-behind.ts';
 import { hasStartedFresh, pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickKnownTurn } from './pick-known-turn.ts';
+import { pickPictureLimit } from './pick-picture-limit.ts';
 import { pickStartingDefinitions } from './pick-starting-definitions.ts';
 import { collectOpenTurn, pickStep } from './pick-step.ts';
 import type { OpenTurn, Step, StepFacts } from './pick-step.ts';
@@ -96,6 +97,9 @@ export async function runThreadWork(
   // The turn took no message that was due, so this step goes on with the one behind it.
   let owesTurn = false;
 
+  // The place just behind a message whose pictures had no room beside those of the turn.
+  let picturesLeftBeforeSeq = 0;
+
   while (!ctx.signal.aborted) {
     const read = await ctx.read(async (tx) => ({
       records: await readThreadRecords(tx, thread.threadID),
@@ -104,6 +108,8 @@ export async function runThreadWork(
     }));
 
     const records = pickCurrentTranscript(read.records);
+    const roomLeftBeforeSeq = pickTurnRoom(read.records).leftBeforeSeq;
+    const leftBeforeSeq = Math.max(picturesLeftBeforeSeq, roomLeftBeforeSeq);
     const turn = collectOpenTurn(records);
 
     // A step ends with its turn, so whatever came since starts a step of its own, or waits in a pause.
@@ -112,7 +118,7 @@ export async function runThreadWork(
 
       const isLeft = hasLeftBehind(unread, {
         nowMs: read.nowMs,
-        leftBeforeSeq: pickTurnRoom(read.records).leftBeforeSeq,
+        leftBeforeSeq,
       });
 
       if (!isLeft) {
@@ -152,6 +158,7 @@ export async function runThreadWork(
               ownerName: runtime.ownerName,
             }),
       settings: stepRuntime.settings,
+      pictureLimit: model === null ? null : stepRuntime.pictureLimit,
       hasContext: runtime.context.length > 0,
       isLasting: threadStep.isLasting,
       newMessageID: findJoinedMessageID(turn?.records ?? []),
@@ -169,6 +176,7 @@ export async function runThreadWork(
       readDefinitions,
       records,
       allRecords: read.records,
+      leftBeforeSeq,
       forgetSeq: read.forgetSeq,
     };
 
@@ -183,6 +191,10 @@ export async function runThreadWork(
       const isMoved = joined.kind === 'joined';
 
       isTurnFull = joined.kind === 'full';
+
+      if (joined.kind === 'full') {
+        picturesLeftBeforeSeq = joined.leftBeforeSeq ?? picturesLeftBeforeSeq;
+      }
 
       // The turn has no room for what the user sent, and still tries again at once for it.
       if (joined.kind === 'full' && joined.askedBy !== null && step.kind === 'wait') {
@@ -298,11 +310,14 @@ function hasRefusedKey(turn: readonly LoopRecord[]): boolean {
 }
 
 function buildStepRuntime(runtime: LoopRuntime, model: LoopModel | null): StepRuntime {
+  const pictureLimit = pickPictureLimit(model?.pictures, runtime.threadPictureLimit);
+
   return model === null
-    ? { ...runtime, model: null }
+    ? { ...runtime, model: null, pictureLimit }
     : {
         ...runtime,
         model,
+        pictureLimit,
         settings: { ...runtime.settings, contextWindow: model.contextWindow },
       };
 }

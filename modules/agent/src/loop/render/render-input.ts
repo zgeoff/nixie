@@ -1,3 +1,4 @@
+import type { ModelPicture } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import { formatMessageTime } from '../time/format-message-time.ts';
@@ -5,12 +6,20 @@ import { formatMessageWhen } from '../time/format-message-when.ts';
 import { parseOpened } from '../turn/parse-opened.ts';
 import { pickDeviceFacts } from '../turn/pick-device-facts.ts';
 import type { Opened } from '../turn/types.ts';
+import { collectFileMarkers } from './collect-file-markers.ts';
+import type { FileMarker } from './collect-file-markers.ts';
+import { collectShownPictures } from './collect-shown-pictures.ts';
 import { frameOwnerMessage } from './frame-owner-message.ts';
 import { frameSystemMessage } from './frame-system-message.ts';
+import { renderMessageBody } from './render-message-body.ts';
 import { toBlockID } from './to-block-id.ts';
+import type { RequestFiles } from './types.ts';
 
 export interface InputFrame {
   readonly ownerName: string;
+
+  // Left out for a transcript that names no file.
+  readonly files?: RequestFiles;
 }
 
 type InputRecord = Extract<LoopRecord, { kind: 'input' }>;
@@ -39,6 +48,13 @@ export function renderInput(
 
   const zone = record.zone;
 
+  const body = renderMessageBody({
+    text,
+    pasted: said.payload.pasted ?? [],
+    blockID: toBlockID(record.eventID),
+    markers: collectInputMarkers(record, frame),
+  });
+
   const gaps = {
     ...(record.sinceTurnMs === undefined ? {} : { sinceTurnMs: record.sinceTurnMs }),
     ...(record.sinceOwnerMs === undefined ? {} : { sinceOwnerMs: record.sinceOwnerMs }),
@@ -53,8 +69,9 @@ export function renderInput(
       from: frame.ownerName,
       sent: formatMessageWhen(when, zone, record.atMs),
       ...(device.session === undefined ? {} : { session: device.session }),
+      isSpoken: said.payload.isSpoken === true,
       gaps,
-      text,
+      text: body,
     });
   }
 
@@ -63,6 +80,28 @@ export function renderInput(
     blockID: toBlockID(record.eventID),
     at: formatMessageTime(record.sentAtMs, zone, record.atMs),
     gaps,
-    body: text,
+    body,
+  });
+}
+
+// The pictures of a message that the request carries, each with its marker in the message's text.
+export function collectInputPictures(
+  record: InputRecord,
+  frame: InputFrame,
+): readonly ModelPicture[] {
+  return record.wake || record.erased
+    ? []
+    : collectShownPictures(collectInputMarkers(record, frame), frame.files);
+}
+
+function collectInputMarkers(
+  record: Extract<InputRecord, { wake: false }>,
+  frame: InputFrame,
+): readonly FileMarker[] {
+  return collectFileMarkers({
+    eventID: record.eventID,
+    blockID: toBlockID(record.eventID),
+    kept: record,
+    request: frame.files,
   });
 }

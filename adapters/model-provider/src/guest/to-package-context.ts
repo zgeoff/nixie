@@ -1,6 +1,20 @@
-import type { AssistantMessage, Context, Message, Tool } from '@earendil-works/pi-ai';
+import type {
+  AssistantMessage,
+  Context,
+  ImageContent,
+  Message,
+  TextContent,
+  Tool,
+} from '@earendil-works/pi-ai';
 import { match } from 'ts-pattern';
-import type { AnswerBlock, AnswerMessage, ModelMessage, ModelRequest, ToolSpec } from '../types.ts';
+import type {
+  AnswerBlock,
+  AnswerMessage,
+  ModelMessage,
+  ModelPicture,
+  ModelRequest,
+  ToolSpec,
+} from '../types.ts';
 
 // Every timestamp is 0, so the same request gives the same body. The package sends a tool that a result
 // loaded at that result's place where the model takes one there, and in the request's tool list
@@ -22,14 +36,14 @@ function toPackageMessage(message: ModelMessage): Message {
     .with({ role: 'assistant' }, (answer) => toAssistantMessage(answer))
     .with({ role: 'user' }, (user) => ({
       role: 'user',
-      content: [{ type: 'text', text: user.text }],
+      content: collectPicturedContent(user.text, user.pictures ?? []),
       timestamp: 0,
     }))
     .with({ role: 'result' }, (result) => ({
       role: 'toolResult',
       toolCallId: result.toolUseID,
       toolName: result.name,
-      content: [{ type: 'text', text: result.text }],
+      content: collectPicturedContent(result.text, result.pictures ?? []),
       isError: result.isError,
       timestamp: 0,
     }))
@@ -82,6 +96,41 @@ function toAssistantBlock(block: AnswerBlock): AssistantMessage['content'][numbe
       ...(toolUse.signature === undefined ? {} : { thoughtSignature: toolUse.signature }),
     }))
     .exhaustive();
+}
+
+// The text, cut after the line that names each picture, with the picture right there. A picture that no
+// line names follows the text.
+function collectPicturedContent(
+  text: string,
+  pictures: readonly ModelPicture[],
+): (TextContent | ImageContent)[] {
+  const content: (TextContent | ImageContent)[] = [];
+  const unmarked: ImageContent[] = [];
+  let start = 0;
+
+  for (const picture of pictures) {
+    const marker = picture.marker;
+    const image: ImageContent = { type: 'image', mimeType: picture.mediaType, data: picture.data };
+    const markerStart = marker === undefined ? -1 : text.indexOf(marker, start);
+
+    if (marker === undefined || markerStart === -1) {
+      unmarked.push(image);
+    } else {
+      const end = markerStart + marker.length;
+
+      content.push({ type: 'text', text: text.slice(start, end) }, image);
+
+      start = end;
+    }
+  }
+
+  const rest = text.slice(start);
+
+  return [
+    ...content,
+    ...(rest === '' && content.length > 0 ? [] : [{ type: 'text' as const, text: rest }]),
+    ...unmarked,
+  ];
 }
 
 function toLoadMessages(message: ModelMessage): readonly Message[] {
