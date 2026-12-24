@@ -20,6 +20,7 @@ import { seedSkippedPair } from './seed-skipped-pair.ts';
 const REF = z.object({ ref: z.string() });
 const NEW = z.object({ value: z.string(), label: z.string(), lockWith: z.string().optional() });
 const REFS = z.object({ refs: z.array(z.string()) });
+const REPLACED = z.object({ ref: z.string(), value: z.string() });
 const VERSION = z.object({ secret: REF });
 const task = { type: 'safe.task', id: 'task-1' } as const;
 
@@ -84,6 +85,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
             return Promise.resolve(named);
           },
+          'safe.replace': (_wired, input) => Promise.resolve([REPLACED.parse(input).ref]),
           'safe.put': (_wired, input) => {
             const lockWith = NEW.parse(input).lockWith;
             const refs = lockWith === undefined ? [] : [lockWith];
@@ -291,6 +293,10 @@ export async function startLockHost(options: LockHostOptions = {}) {
       return { run, result: acted.result };
     },
 
+    // Acts as you do for the task, and says which action it started.
+    actForTask: (operation: string, input: object, onStarted: (actionID: ActionID) => void) =>
+      testHost.capability(undefined, { cause: [task] }).actByName(operation, input, { onStarted }),
+
     // Asks to unlock, as work of the task.
     askUnlock: async (ref: string) => {
       asks.add('safe.unlock');
@@ -489,6 +495,19 @@ function buildSafe(fill: StandInFill) {
           });
 
           return done({ ref: added.ref });
+        },
+      }),
+      'safe.replace': kit.operation({
+        description: 'Keeps a new password in place of one.',
+        input: REPLACED,
+        secret: { input: ['value'] },
+        output: REF,
+        impact: () => inside,
+        describe: () => ({ sentence: 'Replace a password', fields: [] }),
+        apply: async (tx, input) => {
+          await passwords.put(tx, { ref: input.ref, value: input.value });
+
+          return done({ ref: input.ref });
         },
       }),
       'safe.make': kit.operation({

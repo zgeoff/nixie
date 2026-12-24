@@ -40,6 +40,7 @@ async function setupTest() {
           tx,
           {
             keys,
+            reader: 'attempt',
             options: {
               isPasskeyLive: () => Promise.resolve(true),
               readAskedAction: () => Promise.resolve(null),

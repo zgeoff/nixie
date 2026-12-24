@@ -91,7 +91,9 @@ export function createLocks(plan: LocksPlan) {
 
   // Whether nothing of the action may use its key any more.
   const readIsOver = kit.readPort((tx, actionID: ActionID, heldAtMs: number) =>
-    options === null ? Promise.resolve(true) : readIsHeldBack(tx, options, actionID, heldAtMs),
+    options === null
+      ? Promise.resolve(true)
+      : readIsHeldBack(tx, options, actionID, { heldAtMs, isYoursNow: false }),
   );
 
   // Whether the action still goes on after the call that brought its key. A failed read counts as no,
@@ -135,7 +137,7 @@ export function createLocks(plan: LocksPlan) {
     const key =
       locked === undefined
         ? null
-        : await readTapKey(tx, { keys, options }, actionID, locked.lockID);
+        : await readTapKey(tx, { keys, options, reader: 'apply' }, actionID, locked.lockID);
 
     const value =
       locked?.locked === undefined || locked.locked === null || key === null
@@ -224,6 +226,9 @@ export function createLocks(plan: LocksPlan) {
 
         isNewAndDone = await work(noteAction);
       } finally {
+        // From here on the key is for an action that waits, so a pause takes it.
+        hold.endCall();
+
         const actionID = hold.getActionID();
         const isWaiting = isNewAndDone && actionID !== null ? await readIsWaiting(actionID) : false;
 
@@ -317,7 +322,9 @@ export function createLocks(plan: LocksPlan) {
       lockID: string,
     ): Promise<Uint8Array> => {
       const key =
-        actionID === undefined ? null : await readTapKey(tx, { keys, options }, actionID, lockID);
+        actionID === undefined
+          ? null
+          : await readTapKey(tx, { keys, options, reader: 'apply' }, actionID, lockID);
 
       if (key === null) {
         throw new SecretRefusedError('that secret is locked, so open it with your passkey first');
