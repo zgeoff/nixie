@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { isInside } from './is-inside.ts';
+import { resolveRealPath } from './resolve-real-path.ts';
 
 interface NamedFolder {
   // What a refusal calls the folder, such as the setting that names it.
@@ -117,15 +118,6 @@ function probeOverlaps(left: string, right: string): boolean {
   const real = [resolveRealPath(left), resolveRealPath(right)] as const;
 
   return isInside(real[0], real[1]) || isInside(real[1], real[0]);
-}
-
-// The path with every symlink resolved, through the nearest folder that exists.
-function resolveRealPath(path: string): string {
-  const whole = resolve(path);
-
-  return existsSync(whole)
-    ? realpathSync(whole)
-    : join(resolveRealPath(dirname(whole)), basename(whole));
 }
 
 function probeHoldsFile(folder: string, filePath: string): boolean {

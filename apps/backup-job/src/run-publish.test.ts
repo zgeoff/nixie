@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { formatSetName, parseReceipt } from '@heynixie/backup-set';
+import type { Manifest } from '@heynixie/backup-set';
 import { withFileLock } from '@zgeoff/std/with-file-lock';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { pickPair } from './fetch/pick-pair.ts';
@@ -29,6 +30,8 @@ function setupTest() {
     keys,
     stage: (set: number, logSeq: number, lacksFiles = false) =>
       writeStagedSet(backupDir, { set, logSeq, lacksFiles }),
+    stageOnLines: (set: number, logSeq: number, lines: Manifest['lines']) =>
+      writeStagedSet(backupDir, { set, logSeq, lines }),
     writeFloor: (set: number) => {
       writeFileSync(join(backupDir, 'floor.json'), JSON.stringify({ format: 1, set }));
     },
@@ -498,6 +501,105 @@ test('it ships nothing to a key repository that is empty while the data one hold
       outcome: 'failed',
       failure: expect.stringContaining('there are no keys at the address of theirs'),
     },
+  });
+});
+
+test('it ships nothing of a new store over the keys of another one, and says how to go on', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(40, 100);
+
+  await ctx.run();
+
+  ctx.stageOnLines(41, 200, [{ lineID: 'other', fromSeq: 0 }]);
+
+  await ctx.run();
+
+  expect({
+    receipt: ctx.readReceipt(41),
+    data: ctx.data.readIDs(),
+    keys: ctx.keys.readIDs(),
+  }).toStrictEqual({
+    receipt: {
+      format: 1,
+      set: 41,
+      outcome: 'failed',
+      failure:
+        'the key repository holds the only keys to the backups of another nixie, or of a store you had before, so this set must not replace them; restore the newest of those backups to go on from it, or give the data and the keys new repositories to start afresh',
+    },
+    data: ['data-1-finished'],
+    keys: ['keys-1'],
+  });
+});
+
+test('it replaces the keys with those of a store that was restored from their backup', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(40, 100);
+
+  await ctx.run();
+
+  ctx.stageOnLines(41, 200, [
+    { lineID: 'first', fromSeq: 0 },
+    { lineID: 'second', fromSeq: 101 },
+  ]);
+
+  await ctx.run();
+
+  expect({ receipt: ctx.readReceipt(41), keys: ctx.keys.readIDs() }).toStrictEqual({
+    receipt: { format: 1, set: 41, outcome: 'published', publish: 2 },
+    keys: ['keys-2'],
+  });
+});
+
+test('it ships nothing over keys that carry no line of history', async () => {
+  const ctx = setupTest();
+
+  ctx.keys.add({ snapshotID: 'unmarked', paths: ['/keys.db'], isUnfinished: false, mark: null });
+  ctx.stage(41, 200);
+
+  await ctx.run();
+
+  expect({ receipt: ctx.readReceipt(41), keys: ctx.keys.readIDs() }).toStrictEqual({
+    receipt: {
+      format: 1,
+      set: 41,
+      outcome: 'failed',
+      failure: expect.stringContaining('the only keys to the backups of another nixie'),
+    },
+    keys: ['unmarked'],
+  });
+});
+
+test('it keeps the keys that another nixie writes while the set ships', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(41, 200);
+
+  ctx.data.setHookAt('writePaths', 1, () => {
+    ctx.keys.add({
+      snapshotID: 'other-keys',
+      paths: ['/keys.db'],
+      isUnfinished: false,
+      mark: {
+        publish: 1,
+        copyID: 'copy-9',
+        logSeq: 50,
+        lines: [{ lineID: 'other', fromSeq: 0 }],
+      },
+    });
+  });
+
+  await ctx.run();
+
+  expect({ receipt: ctx.readReceipt(41), keys: ctx.keys.readIDs() }).toStrictEqual({
+    receipt: {
+      format: 1,
+      set: 41,
+      outcome: 'failed',
+      failure: expect.stringContaining('the only keys to the backups of another nixie'),
+    },
+    keys: ['keys-1', 'other-keys'],
   });
 });
 

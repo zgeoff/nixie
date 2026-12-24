@@ -19,6 +19,7 @@ export async function writeStoryBackup(store: Store, place: BackupPlace): Promis
     ...place,
     ids: systemIDs,
     filesDir: null,
+    backupDir: null,
     rootKeyPath: null,
   });
 

@@ -39,6 +39,7 @@ async function setupTest() {
         to: join(folder, to),
         dataPath,
         filesDir: null,
+        backupDir: null,
         rootKeyPath: null,
         socketPath,
         print: (line) => {

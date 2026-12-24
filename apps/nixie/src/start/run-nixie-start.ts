@@ -38,6 +38,9 @@ import type { MountedFiles } from './types.ts';
 
 export interface StartSettings extends NixieSettings {
   readonly webDir: string | null;
+
+  // The folder nixie shares with the backup job, even while scheduled backups are off.
+  readonly backupDir: string | null;
 }
 
 type StopReport = Awaited<ReturnType<NixieHost['stop']>>;
@@ -364,6 +367,7 @@ async function runUntilStopped(
       folder,
       dataPath: settings.dataPath,
       filesDir: settings.filesDir,
+      backupDir: settings.backupDir,
       rootKeyPath: settings.rootKeyPath,
       listKeptFiles: listKeptInFolder,
       clock: deps.clock,

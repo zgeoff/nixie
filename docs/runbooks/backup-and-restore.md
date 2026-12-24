@@ -12,7 +12,9 @@ and most refusals then say what to do. When `nixie start` refuses, read the same
 
 ## Back up
 
-1. Run the backup, and name a folder that doesn't exist yet:
+1. Run the backup, and name a folder that doesn't exist yet. Keep it out of `NIXIE_BACKUP_DIR`,
+   where nixie removes old copies, and out of `NIXIE_FILES_DIR`, which the backup job sends to
+   storage whole. The backup refuses both with `folder-reserved`.
 
    ```bash
    nixie backup --to <backup_folder>
@@ -87,6 +89,23 @@ keys, so no backup in storage opens what you forgot.
 To move to other storage, give both repositories new addresses, then delete the old ones, because
 the old keys still open what you forget from then on. Change both, because the job refuses to start
 a new key repository while the data repository holds backups.
+
+Give each nixie its own two repositories, also when one started as a copy of the other. The job
+can't tell two copies of one store apart, so each would remove the other's keys.
+
+When the key repository holds the keys of another nixie, or of a store you had before, the job sends
+nothing, because new keys would replace the only ones that open those backups. The failure then
+starts with `the key repository holds the only keys to`. Choose one:
+
+- **To go on from those backups,** stop nixie and move aside the files that it wrote since you
+  installed it: the store at `NIXIE_DATA_PATH`, with every file beside it whose name starts with the
+  store's. Then [fetch the newest backup](#fetch-a-backup-from-storage) and restore it, with the
+  root key that belongs to it.
+- **To start afresh and keep those backups,** give the job a new address for each repository, then
+  run `nixie stage-backup` and the job. Both addresses can be new folders in the same storage. Keep
+  the old passwords and the old root key for as long as you keep the old backups.
+- **To start afresh and lose those backups,** which you can't undo, delete everything at both
+  addresses, then run `nixie stage-backup` and the job.
 
 To back up at once, run `nixie stage-backup`, then the job. nixie refuses with `set-waits` while an
 earlier copy still waits for the job.

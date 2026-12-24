@@ -8,7 +8,9 @@ export interface StagedSetFacts {
 
   // The position of the log that the copy holds, which its two files name.
   readonly logSeq: number;
-  readonly lineID?: string;
+
+  // The lines of history that the store was on. One line, called first, when left out.
+  readonly lines?: Manifest['lines'];
 
   // Whether files that nixie keeps were gone as it staged the set. None were when left out.
   readonly lacksFiles?: boolean;
@@ -31,7 +33,7 @@ export function writeStagedSet(backupDir: string, facts: StagedSetFacts): string
     lacksFiles: facts.lacksFiles ?? false,
     copyID: `copy-${String(facts.set)}`,
     logSeq: facts.logSeq,
-    lines: [{ lineID: facts.lineID ?? 'first', fromSeq: 0 }],
+    lines: facts.lines ?? [{ lineID: 'first', fromSeq: 0 }],
     copies: ([SET_FILES.data, SET_FILES.keys] as const).map((name) => {
       const text = texts[name] ?? '';
 
