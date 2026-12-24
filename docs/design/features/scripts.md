@@ -310,13 +310,20 @@ in the conversation. Forgetting a file that a code run wrote forgets the whole c
 page says so first.
 
 Such a forget takes the files, what the program printed, and each message that sent one of the
-files. The confirmation says "The program stays, and so does the caption of each file it sent." The
-line is the same wherever you start the forget, and comes before the general one, which says that
-replies and memories can still repeat the text. Of a later code run that read one of the files, it
-says "What that run printed goes too, and so does the full copy of a long output. Its files stay
-until you forget that run, and may still hold the words." When you forget a message whose file a
-code run read, the confirmation says that the full copy stays, and that forgetting the file first
-removes it. Two things stay, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md):
+files. The confirmation is the same wherever you start the forget, and its own lines come before the
+general one, which says that replies and memories can still repeat the text:
+
+| When                                     | What the confirmation says                                                                                                                                                                                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| You forget a code run                    | "The program stays in nixie's own record of the conversation, and the caption of each file it sent stays too."                                                                                                                             |
+| Another code run may have read its files | "If another code run read one of them, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words."                                              |
+| You forget a message with files          | "If a code run read one of them, what that run printed goes too. The files it wrote stay, and so does the full copy of a long output. They may still hold the words. To take the full copy too, forget the file first, on the Files page." |
+| You brought code runs over from v1       | "A code run from version 1 that read one of them may keep what it printed."                                                                                                                                                                |
+
+For a single file, the second line opens with "If a code run read it," and the last one says "that
+read it". When the page can't tell cheaply whether any code run came from v1, it shows the last line
+whenever v1's history was imported. Two things stay, because
+[a forget is narrow](../../decisions/0072-forget-is-narrow.md):
 
 - the caption of a sent file, in the input and the card of the action that sent it;
 - the program and the caption as the model wrote them, in its transcript, with any words of a file
