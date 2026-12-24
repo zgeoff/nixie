@@ -219,8 +219,8 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 - Removing a secret forgets its name at once, in the action that brought it in and in each result
   that listed it. The value stays only for its last use, such as telling a provider that a sign-in
   is over.
-- Secrets never removes a made value by itself. Changing a password at a site keeps both values
-  until a sign-in with the new one works, or you say which one is right.
+- Secrets never removes a made value by itself. The feature that asked for the value removes it. For
+  example, the vault removes the old password once the site's page has moved on.
 
 ### Bringing in
 

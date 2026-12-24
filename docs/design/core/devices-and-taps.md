@@ -35,10 +35,8 @@ flowchart LR
 | -------------------------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | A code signs one browser in, once, for 15 minutes, typed in any case and without its dash                | kept, built | v2 has its tests                                                                                                                 |
 | The host, or a signed-in browser, makes a code and chooses what it signs in                              | kept        | `it starts a device session from a code`                                                                                         |
-| Makes a code at the start when nobody is signed in                                                       | changed     | You ask the host for one                                                                                                         |
 | A session ends after 30 idle days, or when you sign it out                                               | kept        | `it refuses a session unused for more than 30 days`                                                                              |
 | Only a screen stays signed in because something is open                                                  | kept        | `it leaves the last seen time of a full session alone while its page and device streams are open`                                |
-| Signs one browser out at a time                                                                          | changed     | Signing a browser out also ends each session made from its codes                                                                 |
 | A renamed browser puts its new name on the next message, and leaves older ones                           | kept        | `it puts a renamed label on the next message, and leaves the message before it as it was`                                        |
 | A refused token is recorded once an hour for each ended session, and once an hour for all unknown tokens | kept        | `it writes one refusal an hour for every token nixie never issued`                                                               |
 | A token listed in the settings reads the conversation and tasks, and nothing else                        | kept        | `it writes no identity row and no refusal for a read-only token`                                                                 |
@@ -366,8 +364,7 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
   outside, so a module may use it. Another library changes that function and no contract.
 - **The window counts for an action that widens access.** A tap for each rule you change would teach
   you to tap unread.
-- **A restore ends every session.** Otherwise a phone you signed out after the copy was made would
-  be signed in again, and nobody would notice. Keeping them would save one sign-in.
+- **A restore ends every session.** You sign in again with a code from the host.
 - **Assumes a phone, Safari and Firefox behave as Chrome does.** A software passkey in Chrome added
   itself and tapped at `http://localhost`, but not at `127.0.0.1`.
 
@@ -380,8 +377,8 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
   code from the host removes it.
 - **An act that needs no tap, sent before a lock, can commit after you unlock.** The session could
   have sent it again by then. You see it in activity.
-- **A session from before this change doesn't end with the browser whose code made it.** The list
-  says that its maker is unknown, and you sign it out there.
+- **A session whose maker is unknown stays when you sign out the browser whose code made it.** The
+  list says that its maker is unknown, and you sign it out there.
 - **Passkeys you removed after a copy was made come back with a restore.** The page lists them, and
   using one still needs a session signed in from the host.
 
