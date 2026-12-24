@@ -13,14 +13,12 @@
     "@heynixie/secrets": "workspace:*",
     "@heynixie/settings": "workspace:*",
     "@heynixie/timers": "workspace:*",
-    "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/storage": "workspace:*",
-    "@zgeoff/testing": "catalog:"
+    "@heynixie/storage": "workspace:*"
   }
 }

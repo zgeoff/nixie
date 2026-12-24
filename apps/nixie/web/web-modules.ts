@@ -6,6 +6,7 @@ import {
   memoryModule,
   modelsModule,
   notebookModule,
+  notificationsModule,
   remindersModule,
   rulesModule,
   tasksModule,
@@ -23,5 +24,6 @@ export const webModules: readonly WebModule[] = [
   memoryModule,
   rulesModule,
   modelsModule,
+  notificationsModule,
   vaultModule,
 ];

@@ -22,7 +22,7 @@ export interface PlanFacts extends HoldFacts {
   readonly batchMs: number;
 }
 
-export interface NoticeDraft {
+interface NoticeDraft {
   readonly level: NoticeLevel;
   readonly isUrgent: boolean;
   readonly count: number;
