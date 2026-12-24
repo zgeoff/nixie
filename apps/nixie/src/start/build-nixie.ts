@@ -147,6 +147,7 @@ export function assembleNixie(built: NixieFeatures, network?: Network): Nixie {
     services,
     capabilities: built.capabilities,
     policy: built.signedIn.guard(built.ruling.policy),
+    onAnswered: built.ruling.recordAnswer,
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     you: built.you,
     whenUnknown: { read: 'fail', change: 'ask' },

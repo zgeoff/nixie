@@ -13,6 +13,10 @@ test.each([
   ['echo ""', null],
   ['git "status"', null],
   ['./café', null],
+  ['~/bin/tool status', '~/bin/tool status'],
+  ['~+/bin/tool status', null],
+  ['~-/bin/tool status', null],
+  ['tool ~+', null],
   ['', null],
 ])('it holds a rule for the command %j to %j', (command, expected) => {
   expect(pickFirstWords(command)).toBe(expected);

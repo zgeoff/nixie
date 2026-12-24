@@ -1,6 +1,7 @@
 import type { Harness } from '@heynixie/agent';
 import { createBackups } from '@heynixie/backups';
 import type { BackupSource } from '@heynixie/backups';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import type { FileStorage } from '@heynixie/files';
@@ -33,7 +34,13 @@ import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
-import { MAX_MANDATE_HOURS, READER_KIND, TASKS_FEATURE, WEB_TRANSPORT } from './constants.ts';
+import {
+  MAX_MANDATE_HOURS,
+  READER_KIND,
+  SUGGEST_RULES,
+  TASKS_FEATURE,
+  WEB_TRANSPORT,
+} from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { makeFenceSource } from './make-fence-source.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
@@ -303,6 +310,8 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   // The rules come before the capabilities table, and the tasks a card offers rules for after it.
   const ruling = createRules({
     maxMandateHours: MAX_MANDATE_HOURS,
+    suggest: SUGGEST_RULES,
+    news: { threadID: CONVERSATION_THREAD_ID },
     consent: buildNixieConsent(actors, {
       canTap: options.origin !== null,
       isPresent: signedIn.isPresent,
