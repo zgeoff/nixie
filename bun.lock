@@ -288,6 +288,9 @@
       "dependencies": {
         "zod": "catalog:",
       },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
     },
     "libs/contract": {
       "name": "@heynixie/contract",
