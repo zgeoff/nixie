@@ -45,6 +45,11 @@ test.each([
     { url: 'http://localhost:8080/mcp', within: '10.0.0.0/8' },
     'within',
   ],
+  [
+    'a range beside such an address in capitals',
+    { url: 'HTTP://LOCALHOST:8080/mcp', within: '10.0.0.0/8' },
+    'within',
+  ],
   ['a range of this machine in IPv6', { within: '0:0:0:0:0:0:0:1/128' }, 'within'],
   [
     'a scope of two words',

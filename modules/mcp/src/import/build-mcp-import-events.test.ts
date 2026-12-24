@@ -65,6 +65,6 @@ test('it leaves out a server that a connect would refuse, with the reason', () =
 
   expect(ctx.build([{ ...ctx.server, within: '127.0.0.0/8' }])).toStrictEqual({
     records: [],
-    leftOut: [{ name: 'orchard', reason: expect.stringContaining('a network of your own') }],
+    leftOut: [{ name: 'orchard', reason: expect.stringContaining('a private network') }],
   });
 });

@@ -35,7 +35,7 @@ export function parseServerRange(origin: string, text: string): ParsedServerRang
     ? { kind: 'parsed', within }
     : {
         kind: 'invalid',
-        reason: 'write a network of your own, inside 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16',
+        reason: 'write a private network, such as 192.168.1.0/24',
       };
 }
 
