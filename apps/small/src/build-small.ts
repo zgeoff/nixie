@@ -128,6 +128,9 @@ export function buildSmall(
     readZone,
     wordForUser: (wired, message): Promise<string | null> =>
       running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
+    readCalls: (wired, query) => running.readCalls(wired, query),
+    readActionWork: ports.readActionWork,
+    tellsForgets: true,
   });
 
   const reminding = createReminders({
@@ -205,10 +208,12 @@ export function buildSmall(
     features,
     services,
     capabilities,
-    policy: signedIn.guard((_wired, input) => Promise.resolve(decide(input, runsFreely))),
+    policy: chatting.guardPolicy(
+      signedIn.guard((_wired, input) => Promise.resolve(decide(input, runsFreely))),
+    ),
     you: actors.owner.id,
     whenUnknown: { read: 'fail', change: 'ask' },
-    outbox: threading.outbox,
+    outbox: chatting.guardOutbox(threading.outbox),
     scrubText: secretsService.scrubText,
     scrubPayload: secretsService.scrubPayload,
     log,

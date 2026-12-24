@@ -53,6 +53,9 @@ const modelSchema = z.enum(['real', 'scripted']);
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
+const forgottenMessage = z.strictObject({ messageID: z.string().min(1) });
+const forgottenCall = z.strictObject({ actionID: z.string().min(1) });
+const forgottenSchema = z.union([forgottenMessage, forgottenCall]);
 
 // part is left out for the persona
 const promptAppendSchema = z.strictObject({
@@ -104,7 +107,7 @@ export const controlRoutes = {
     input: z.strictObject({
       text: z.string().min(1),
 
-      // how long the reply waits in real time, which keeps its turn open
+      // how long the model keeps its reply open once it has sent the words
       holdSeconds: z.int().min(1).max(300).optional(),
 
       // what the small model answers when nixie asks what the turn is doing
@@ -159,6 +162,12 @@ export const controlRoutes = {
 
       // words that the model proposes to add to the end of one part of a prompt before its reply
       promptAppend: promptAppendSchema.optional(),
+
+      // the ID of a message, or of a tool call, that the model asks to forget before its reply
+      forget: forgottenSchema.optional(),
+
+      // what the model writes before its first tool call, in the same answer as the call
+      sayFirst: z.string().min(1).optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },

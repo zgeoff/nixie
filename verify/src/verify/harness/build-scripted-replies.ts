@@ -51,7 +51,7 @@ export function buildScriptedReplies(
 
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
 
-  return addToolSearches([
+  const replies = addToolSearches([
     ...memory,
     ...reminder,
     ...ruleCondition,
@@ -61,6 +61,9 @@ export function buildScriptedReplies(
     ...skillRead,
     ...codeRun,
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
+    ...(reply.forget === undefined
+      ? []
+      : [{ toolUse: { name: 'conversation_forget', input: reply.forget } }]),
     {
       text: reply.text,
       ...forConversation,
@@ -71,6 +74,13 @@ export function buildScriptedReplies(
       : [{ text: reply.workingLine, when: isWorkingLineRequest }]),
     ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
   ]);
+
+  const firstCall = replies.findIndex((queued) => 'toolUse' in queued);
+  const call = replies[firstCall];
+
+  return reply.sayFirst === undefined || call === undefined
+    ? replies
+    : replies.with(firstCall, { ...call, sayFirst: reply.sayFirst });
 }
 
 type ReminderScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['reminder']>;

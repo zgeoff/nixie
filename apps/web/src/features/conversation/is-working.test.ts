@@ -78,7 +78,7 @@ test('it stops showing nixie working once a turn ends after the sent message wit
     isWorking({
       messages: [buildMockMessage({ text: 'Hi' })],
       turn: null,
-      endedTurns: [{ turnID: 'turn-1', outcome: 'failed', calls: [], afterMessageID: 'msg-1' }],
+      endedTurns: [{ turnID: 'turn-1', outcome: 'failed', text: '', afterMessageID: 'msg-1' }],
       hasPendingSend: false,
       sentMessageID: 'msg-1',
       youID: 'actor-owner',

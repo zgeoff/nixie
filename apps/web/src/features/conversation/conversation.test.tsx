@@ -11,7 +11,7 @@ import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { UnsentProvider } from '../../system/unsent/unsent-provider.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
-import { conversationModule } from './conversation-module.ts';
+import { conversationModule } from './conversation-module.tsx';
 import { ConversationProvider } from './conversation-provider.tsx';
 import { Conversation } from './conversation.tsx';
 import { OpenTurnContext } from './open-turn-context.ts';
@@ -1111,7 +1111,7 @@ test('it stops a later turn under a new ID after a stop that got no answer', asy
       'kernel.actors': [],
       'kernel.questions': [],
     },
-    { 'agent.interrupt': { kind: 'stopped', hasBegun: false } },
+    { 'conversation.stop': { kind: 'stopped', hasBegun: false } },
   );
 
   const rendered = render(
@@ -1167,7 +1167,7 @@ test('it stops a later turn under a new ID after a stop that got no answer', asy
 
   await waitFor(() => {
     const ids = stub.calls
-      .filter((call) => call.operation === 'agent.interrupt')
+      .filter((call) => call.operation === 'conversation.stop')
       .map((call) => call.clientActionID);
 
     expect({ presses: ids.length, names: new Set(ids).size }).toStrictEqual({

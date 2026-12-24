@@ -1,4 +1,4 @@
-export { conversationModule } from '../features/conversation/conversation-module.ts';
+export { conversationModule } from '../features/conversation/conversation-module.tsx';
 export { devicesModule } from '../features/devices/devices-module.ts';
 export { filesModule } from '../features/files/files-module.ts';
 export { instructionsModule } from '../features/instructions/instructions-module.tsx';

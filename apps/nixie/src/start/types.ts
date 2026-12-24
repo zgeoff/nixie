@@ -153,6 +153,9 @@ export interface NixiePlanOptions {
 
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
+
+  // Whether the assistant reads a line when the owner forgets a message. Left out, it does.
+  readonly tellsForgets?: boolean;
 }
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {

@@ -846,6 +846,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'backups_read',
       'backups_stage',
       'code_run',
+      'conversation_forget',
       'files_look',
       'files_send',
       'instructions_edit',

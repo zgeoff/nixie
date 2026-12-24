@@ -182,6 +182,116 @@ test('it stops the script when you interrupt the turn that waits for it', async 
   });
 });
 
+test('it calls off a parcel that a script queued when you stop the turn, through a restart, and leaves the card that the script waits for', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        {
+          name: 'execute',
+          input: {
+            code: `await Promise.all([
+                nixie.post.send({ to: 'the allotment' }),
+                nixie.post.send({ to: 'the shed' }),
+                nixie.notebook.write({ title: 'Seeds', body: 'They are on their way.' }),
+              ]);`,
+          },
+        },
+      ],
+    },
+  ]);
+
+  await ctx.writeRule('allow', 'post.send');
+  await ctx.writeRule('ask', 'notebook.write');
+  await ctx.act('conversation.post', { text: 'Post the seeds, and note it.' });
+
+  const queued = await waitFor(async () => {
+    const sends = await ctx.readQueuedSends();
+    const questions = await ctx.listQuestions();
+
+    expect({ sent: ctx.office.sent, sends, questions }).toMatchObject({
+      sent: ['the allotment'],
+      sends: [{}],
+      questions: [{}],
+    });
+
+    return sends;
+  });
+
+  await ctx.act('conversation.stop', { sends: queued });
+  await ctx.restart();
+
+  // the lane is free from here on, so only the stop holds the second parcel back
+  await waitFor(async () => {
+    const read = await ctx.readScript();
+
+    expect(read).toMatchObject({
+      state: 'waits',
+      actions: expect.arrayContaining([expect.objectContaining({ became: 'withdrawn' })]),
+    });
+  });
+
+  const questions = await ctx.listQuestions();
+
+  expect({
+    sent: ctx.office.sent,
+    asked: questions.map((question) => question.operation),
+  }).toStrictEqual({
+    sent: ['the allotment'],
+    asked: expect.arrayContaining(['notebook.write']),
+  });
+});
+
+test('it lets the parcel of a task that the assistant started go, also when your stop of the conversation names it', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [{ name: 'post_send', input: { to: 'the shed' } }],
+      when: (request) => !JSON.stringify(request.messages).includes('Post seeds to both.'),
+    },
+    { toolUses: [{ name: 'post_send', input: { to: 'the allotment' } }] },
+    { toolUses: [{ name: 'tasks_create', input: { name: 'Shed', brief: 'Post the rest.' } }] },
+    { text: 'Both are on their way.' },
+  ]);
+
+  await ctx.writeRule('allow', 'post.send');
+  await ctx.act('conversation.post', { text: 'Post seeds to both.' });
+
+  await waitFor(() => {
+    expect(ctx.office.sent).toHaveLength(1);
+  });
+
+  // the time that a turn waits for a parcel
+  ctx.clock.advance(30_000);
+
+  const [task] = await waitFor(async () => {
+    const tasks = await ctx.listTasks();
+
+    expect(tasks).toHaveLength(1);
+
+    return tasks;
+  });
+
+  const queued = await waitFor(async () => {
+    const sends = await ctx.readQueuedSends(task?.taskID);
+
+    expect(sends).toHaveLength(1);
+
+    return sends;
+  });
+
+  const stopped = await ctx.act('conversation.stop', { sends: queued });
+
+  ctx.office.answer('receipt 14');
+
+  await waitFor(() => {
+    expect(ctx.office.sent).toHaveLength(2);
+  });
+
+  expect({ stopped, sent: ctx.office.sent }).toStrictEqual({
+    stopped: { stopped: [] },
+    sent: ['the allotment', 'the shed'],
+  });
+});
+
 test('it goes on with the script when nixie restarts while a turn waits for it', async () => {
   const ctx = await setupTest([
     {

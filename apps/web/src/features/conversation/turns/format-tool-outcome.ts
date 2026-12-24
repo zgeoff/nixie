@@ -1,10 +1,22 @@
 import { match } from 'ts-pattern';
-import type { EndedCall } from './types.ts';
+import { formatActionRecord } from '../../../system/activity/format-action-record.ts';
+import type { PlacedTool } from './types.ts';
 
-// A preview names only how a tool use ended, so a send never reads as gone out: Activity shows
-// whether it went through.
-export function formatCall(call: EndedCall): string {
-  const outcome = match(call.outcome)
+// What one tool worked on and how it ended. The record knows how it ended since, such as once you
+// answered its card, and the turn knows only how it ended then.
+export function formatToolOutcome(tool: PlacedTool, isStopped: boolean): string {
+  const record = tool.record;
+
+  if (record !== null) {
+    const isWaiting = record.sends.some((send) => send.outcome === 'pending');
+
+    return isStopped && isWaiting
+      ? `${record.summary?.sentence ?? tool.name} → stopped by you, unless it had already begun`
+      : formatActionRecord(record, '', new Map()).what;
+  }
+
+  const outcome = match(tool.outcome)
+    .with(null, () => 'running')
     .with('done', () => 'done')
     .with('asked', () => 'waits for your approval')
     .with('denied', () => 'refused by a rule')
@@ -23,8 +35,7 @@ export function formatCall(call: EndedCall): string {
     .with('gated', () => 'did not run')
     .with('over-limit', () => 'over its limit, so it did not run')
     .with('unknown', () => 'may or may not have run')
-    .with('unseen', () => 'ended while this page was away, see Activity')
     .exhaustive();
 
-  return `${call.name}: ${outcome}`;
+  return `${tool.name} → ${outcome}`;
 }

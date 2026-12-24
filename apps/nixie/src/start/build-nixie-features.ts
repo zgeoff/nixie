@@ -141,6 +141,7 @@ export function buildNixieFeatures(
     modelChoice,
     readDeviceName: signedIn.readDeviceName,
     readWaitingQuestions: ports.readWaitingQuestions,
+    readActionWork: ports.readActionWork,
     readSandboxHost: own.readHost,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
