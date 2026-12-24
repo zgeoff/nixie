@@ -117,6 +117,29 @@ test('it says that a sign-in needs a web address when nixie has none', async () 
   );
 });
 
+test('it says why you can not sign in to a server while nixie has no web address', async () => {
+  const ctx = setupTest({
+    returnURL: null,
+    servers: [
+      buildMockServer({
+        access: 'needs-sign-in',
+        signIn: { clientID: 'nixie-orchard', scopes: [], isEnded: false },
+        tools: null,
+      }),
+    ],
+  });
+
+  const row = await ctx.page.findByRole('listitem', { name: 'orchard' });
+
+  expect({
+    note: within(row).getByRole('note').textContent,
+    button: within(row).getByRole('button', { name: 'Sign in' }),
+  }).toStrictEqual({
+    note: 'A sign-in needs nixie to have a web address of its own.',
+    button: expect.toSatisfy((button: HTMLButtonElement) => button.disabled),
+  });
+});
+
 test('it says why a server was not connected, and keeps what you typed', async () => {
   const ctx = setupTest({});
 

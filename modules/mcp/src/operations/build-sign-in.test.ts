@@ -3,6 +3,7 @@ import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
+import type { MCPOptions } from '../create-mcp.ts';
 import { buildMCPImportEvents } from '../import/build-mcp-import-events.ts';
 import { createSignInSite } from '../test-utils/create-sign-in-site.ts';
 import type { SignInSiteOptions } from '../test-utils/create-sign-in-site.ts';
@@ -10,7 +11,10 @@ import { createStandIn } from '../test-utils/create-stand-in.ts';
 import { startOrchardHost } from '../test-utils/start-orchard-host.ts';
 
 async function setupTest(
-  options: Omit<SignInSiteOptions, 'serverURL'> & { readonly challenge?: string } = {},
+  options: Omit<SignInSiteOptions, 'serverURL'> & {
+    readonly challenge?: string;
+    readonly mcp?: Partial<MCPOptions>;
+  } = {},
 ) {
   const site = createSignInSite({ serverURL: 'https://orchard.example/mcp', ...options });
 
@@ -51,6 +55,7 @@ async function setupTest(
 
   const ctx = await startOrchardHost({
     findSite: () => answerRequest,
+    ...(options.mcp === undefined ? {} : { mcp: options.mcp }),
     policy: (_wired, input) => {
       const places = input.impact.contacts;
 
@@ -378,6 +383,21 @@ test('it says that it found no site in time, and that nothing came of it', async
   expect(found).toMatchObject({
     kind: 'sent',
     outcome: { kind: 'failed', reason: 'finding the sign-in site took more than 30 seconds' },
+  });
+});
+
+test('it lists no return address and refuses a sign-in while nixie has no web address', async () => {
+  const ctx = await setupTest({ mcp: { returnURL: null } });
+
+  await ctx.connect();
+  await ctx.find();
+
+  const listed = await ctx.you().act('mcp.list-servers', {});
+  const signedIn = await ctx.inBrowser().actByName('mcp.sign-in', { server: 'orchard' });
+
+  expect({ listed, signedIn }).toMatchObject({
+    listed: { kind: 'done', value: { returnURL: null } },
+    signedIn: { kind: 'refused', refusal: { kind: 'no-address', server: 'orchard' } },
   });
 });
 
