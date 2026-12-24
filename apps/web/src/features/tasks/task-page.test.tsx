@@ -82,9 +82,15 @@ test('it shows what the task read and said, with who said it and what each turn 
 
   await within(messages).findByText('Used 1 tool');
 
-  expect(messages.textContent).toBe(
-    'Another taskIs the moss dry?The taskMisted.Used 1 toolshed_mist — done',
-  );
+  expect({
+    text: messages.textContent,
+    read: ctx.stub.calls.find((call) => call.operation === 'threads.read')?.input,
+  }).toStrictEqual({
+    text: 'Another taskIs the moss dry?The taskMisted.Used 1 toolshed_mist — done',
+
+    // Left out, include would leave out what other tasks said.
+    read: expect.objectContaining({ include: ['user', 'assistant', 'others'] }),
+  });
 });
 
 test('it marks a message between tasks that woke nobody', async () => {

@@ -124,6 +124,8 @@ async function writeDelivered(
     from: threadID === null ? { action: tx.action } : { thread: threadID },
   };
 
+  const type = task === null ? 'said' : 'told';
+
   const delivered =
     message.from === null
       ? await parts.messages.deliver(tx.wired, receiver.threadID, 'text', {
@@ -133,7 +135,7 @@ async function writeDelivered(
             ...(message.zone === undefined ? {} : { zone: message.zone }),
           },
         })
-      : await parts.messages.deliver(tx.wired, receiver.threadID, 'said', {
+      : await parts.messages.deliver(tx.wired, receiver.threadID, type, {
           ...delivery,
           value: { name: await readTaskName(tx, message.from), text: message.text },
         });

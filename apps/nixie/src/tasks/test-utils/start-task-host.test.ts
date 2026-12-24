@@ -4555,3 +4555,42 @@ test.each([
     expect({ before, report: after.report }).toStrictEqual({ before: 0, report: 'Sown.' });
   },
 );
+
+test('it keeps what one task told another in the record that the page of the reader shows', async () => {
+  const ctx = await startTaskHost();
+  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+  const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: keeperID, text: 'The lamp is lit.', wake: false } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+
+  const read = await ctx.act('threads.read', {
+    threadID: `tasks/${keeper}`,
+    include: ['user', 'assistant', 'others'],
+  });
+
+  const entry = z.looseObject({ messageID: z.string() });
+  const page = z.object({ entries: z.array(entry) });
+  const told = page.parse(read).entries.at(-1);
+
+  const marks = await ctx.act('tasks.read-unwoken', { messageIDs: [told?.messageID] });
+
+  expect({ told, marks }).toStrictEqual({
+    told: expect.objectContaining({
+      who: 'others',
+      text: 'The lamp is lit.',
+      sentBy: { thread: expect.stringMatching(/^tasks\//u) },
+    }),
+    marks: { unwoken: [told?.messageID] },
+  });
+});

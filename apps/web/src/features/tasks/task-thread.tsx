@@ -38,6 +38,7 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
     queryFn: (context) =>
       runRead(nixie, 'threads.read', {
         threadID,
+        include: ['user', 'assistant', 'others'],
         newestFirst: true,
         limit: PAGE_MESSAGES,
         ...(context.pageParam === null ? {} : { after: context.pageParam }),
