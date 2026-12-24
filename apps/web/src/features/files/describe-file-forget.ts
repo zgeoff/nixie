@@ -2,6 +2,7 @@ import type { OutputOf } from '@heynixie/contract';
 import { toSettledResult } from '@zgeoff/std';
 import { P, isMatching } from 'ts-pattern';
 import type {
+  ActionResult,
   ForgetDescription,
   ForgetLine,
   ReadAct,
@@ -20,6 +21,9 @@ import {
 export async function describeFileForget(
   subject: SubjectRef,
   read: ReadAct,
+
+  // what came back from the action, when you opened its private words on the page
+  openedResult: ActionResult = null,
 ): Promise<ForgetDescription | null> {
   if (subject.type === FILE_SUBJECT_TYPE) {
     const file = await readFile(subject.id, read);
@@ -28,7 +32,7 @@ export async function describeFileForget(
   }
 
   if (subject.type === ACTION_SUBJECT_TYPE) {
-    return describeCodeRunAction(subject.id, read);
+    return describeCodeRunAction(subject.id, openedResult, read);
   }
 
   return subject.type === MESSAGE_SUBJECT_TYPE ? describeMessageFiles(subject.id, read) : null;
@@ -127,11 +131,15 @@ function formatName(file: Pick<FileFacts, 'name'>): string {
 // one, takes nothing more with it.
 async function describeCodeRunAction(
   actionID: string,
+  openedResult: ActionResult,
   read: ReadAct,
 ): Promise<ForgetDescription | null> {
+  // You can open private words before the code run ends, so an opened result may name no code run.
+  const openedRun = pickRunID(openedResult);
+
   const [activity, contents] = await Promise.all([
     read('kernel.activity', { actionID }),
-    toSettledResult(read('kernel.result', { actionID })),
+    openedRun === null ? toSettledResult(read('kernel.result', { actionID })) : null,
   ]);
 
   const [record] = activity.records;
@@ -150,27 +158,38 @@ async function describeCodeRunAction(
     return null;
   }
 
-  if (contents.status === 'rejected') {
+  if (contents?.status === 'rejected') {
     return describeActionAlone(
       "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
     );
   }
 
-  const ran = contents.value.result;
+  const result = contents?.value.result ?? null;
+  const runID = openedRun ?? pickRunID(result);
 
-  if (!isMatching({ kind: 'done', value: { kind: 'ran', run: P.string } }, ran)) {
-    const state = isMatching({ isPrivate: true }, ran) ? 'private' : 'gone already';
-
+  if (runID === null && isMatching({ isPrivate: true }, result)) {
     return describeActionAlone(
-      `The result of this run is ${state}, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.`,
+      'The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. To take those too, choose Keep, press Show private, and then forget it.',
+    );
+  }
+
+  if (runID === null) {
+    return describeActionAlone(
+      'The result of this run is gone already, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.',
     );
   }
 
   return describeWholeRun(
-    { type: CODE_RUN_SUBJECT_TYPE, id: ran.value.run },
+    { type: CODE_RUN_SUBJECT_TYPE, id: runID },
     'nixie forgets the whole code run: its output, each message that sent one of its files, and every file it wrote:',
     read,
   );
+}
+
+function pickRunID(result: ActionResult): string | null {
+  return isMatching({ kind: 'done', value: { kind: 'ran', run: P.string } }, result)
+    ? result.value.run
+    : null;
 }
 
 function describeActionAlone(sentence: string): ForgetDescription {
