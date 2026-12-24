@@ -188,8 +188,10 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
 - Changes name the moment in `uses` and call `tx.withdrawQuestions`, as the notebook's do. Each card
   shows the title and the words that change. A link and its removal withdraw them too.
 - `note`, `reflect` and `edit` name the moment as their source. A forget of the moment then erases
-  the words from the records of those actions. What a model typed into the call stays in its
-  transcript, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md).
+  the words from the records of those actions. What a model typed into the call stays stored in its
+  transcript, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md). nixie never
+  sends that call to a model again, because the forget erases the end of the tool use. A summary
+  that the model wrote earlier can still repeat the words.
 
 ### What a read returns
 
