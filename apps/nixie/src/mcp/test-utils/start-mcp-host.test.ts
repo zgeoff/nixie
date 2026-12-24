@@ -1,12 +1,8 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { startStandInServer } from '@heynixie/mcp/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { startMCPHost } from './start-mcp-host.ts';
-
-// The address on loopback of the MCP project's own server, @modelcontextprotocol/server-everything. It
-// takes no key, so the test puts one of its own in front.
-const HAS_NO_REAL_SERVER = process.env['NIXIE_MCP_REAL_SERVER'] === undefined;
 
 async function setupTest() {
   const key = 'pear-pear-pear-pear';
@@ -44,6 +40,18 @@ async function setupTest() {
       },
       {
         listing: {
+          name: 'fell_tree',
+          description: 'Fells a tree.',
+          inputSchema: {
+            type: 'object',
+            properties: { tree: { type: 'string' }, force: { type: 'boolean' } },
+            additionalProperties: true,
+          },
+        },
+        answer: () => ({ content: [{ type: 'text', text: 'felled' }] }),
+      },
+      {
+        listing: {
           name: 'burn_leaves',
           description: 'Burns leaves.',
           inputSchema: { type: 'object' },
@@ -71,7 +79,7 @@ async function setupTest() {
       });
 
       await waitFor(() => {
-        expect(host.listTools('orchard')).toHaveLength(3);
+        expect(host.listTools('orchard')).toHaveLength(4);
       });
 
       return connected;
@@ -137,7 +145,7 @@ test('it keeps a server connected over a restart, with its tools and its key', a
     kind: 'done',
     actionID: expect.any(String),
     sources: [],
-    value: { text: 'twelve trees for {"row":5}' },
+    value: { text: 'twelve trees for {"row":5}', pictures: [] },
   });
 });
 
@@ -230,6 +238,53 @@ test('it takes the rule that the card offers, which holds the tool to the addres
   });
 });
 
+test('it holds a tool whose form allows other arguments to the named ones, when the user always allows it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+  await ctx.runTurn([{ name: 'orchard_fell_tree', input: { tree: 'pear', force: false } }]);
+
+  const offered = await ctx.readOfferedRule();
+
+  await ctx.writeRule(offered);
+
+  const approve = await ctx.readApproval();
+
+  await approve();
+
+  await ctx.runTurn([
+    { name: 'orchard_fell_tree', input: { tree: 'plum', force: false } },
+    { name: 'orchard_fell_tree', input: { tree: 'plum', force: true } },
+  ]);
+
+  const questions = await ctx.readQuestions();
+
+  const force = expect.arrayContaining([{ label: 'Input force', value: 'true' }]);
+
+  expect({
+    checks: offered.checks,
+    calls: ctx.server.requests.filter((request) => request.method === 'tools/call').length,
+    asked: questions.map((question) => question.description),
+  }).toMatchObject({
+    checks: [{ arg: 'force', op: 'eq', value: false }],
+    calls: 2,
+    asked: [{ value: { fields: force } }],
+  });
+});
+
+test('it sends nothing for an argument that the form does not name, even when the form allows others', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const felled = await ctx.you.actByName('orchard.fell_tree', { tree: 'pear', root: true });
+
+  expect({ kind: felled.kind, requests: ctx.server.requests }).toStrictEqual({
+    kind: 'invalid',
+    requests: [{ method: 'tools/list', tool: null }],
+  });
+});
+
 test('it keeps the key out of the log, the lines, the results and what the model reads, even when the server repeats it', async () => {
   const ctx = await setupTest();
 
@@ -317,7 +372,7 @@ test('it sends the key only to the one path of the server, however the user wrot
   });
 
   await waitFor(() => {
-    expect(ctx.listTools('orchard')).toHaveLength(3);
+    expect(ctx.listTools('orchard')).toHaveLength(4);
   });
 
   const called = await ctx.you.actByName('orchard.count_trees', { row: 1 });
@@ -326,7 +381,7 @@ test('it sends the key only to the one path of the server, however the user wrot
     kind: 'done',
     actionID: expect.any(String),
     sources: [],
-    value: { text: 'twelve trees for {"row":1}' },
+    value: { text: 'twelve trees for {"row":1}', pictures: [] },
   });
 });
 
@@ -357,7 +412,13 @@ test('it never sends a call that waited for your yes to another server that has 
   const other = startStandInServer({
     key: 'plum-plum-plum-plum',
     tools: [
-      { listing: { name: 'prune_tree', inputSchema: { type: 'object' } }, answer: () => ({}) },
+      {
+        listing: {
+          name: 'prune_tree',
+          inputSchema: { type: 'object', properties: { tree: { type: 'string' } } },
+        },
+        answer: () => ({}),
+      },
     ],
   });
 
@@ -366,7 +427,7 @@ test('it never sends a call that waited for your yes to another server that has 
   await host.you.actByName('mcp.connect', { server: 'shed', url: ctx.server.url, key: ctx.key });
 
   await waitFor(() => {
-    expect(host.listTools('shed')).toHaveLength(3);
+    expect(host.listTools('shed')).toHaveLength(4);
   });
 
   await host.runTurn([{ name: 'shed_prune_tree', input: { tree: 'pear' } }]);
@@ -435,6 +496,7 @@ test('it lists the tools of a server at once when you connect it again after a w
       expect(ctx.listTools('orchard')).toStrictEqual([
         'orchard.count_trees',
         'orchard.prune_tree',
+        'orchard.fell_tree',
         'orchard.burn_leaves',
       ]);
     },
@@ -511,83 +573,37 @@ test('it keeps no key in the log, the lines or the answer when the address holds
   });
 });
 
-test.skipIf(HAS_NO_REAL_SERVER)(
-  'it connects a server that somebody else wrote, uses it and disconnects it, with no restart',
-  async () => {
-    const key = 'fig-fig-fig-fig-fig';
-    const target = process.env['NIXIE_MCP_REAL_SERVER'] ?? '';
-    const seen: { readonly path: string; readonly status: number }[] = [];
+test('it stops a call by a rule on an argument that holds no text', async () => {
+  const ctx = await setupTest();
 
-    const answerWithKey = async (request: Request): Promise<Response> => {
-      const headers = new Headers(request.headers);
+  await ctx.connect();
 
-      const isKeyRight = headers.get('authorization') === `Bearer ${key}`;
+  await ctx.writeRule({
+    name: 'no pruning by force',
+    ruling: 'deny',
+    effects: ['orchard.fell_tree'],
+    condition: 'has(args.force)',
+    note: 'Never by force.',
+  });
 
-      headers.delete('authorization');
-      headers.delete('host');
+  await ctx.runTurn([{ name: 'orchard_fell_tree', input: { tree: 'the old pear', force: true } }]);
 
-      const body = await request.arrayBuffer();
+  const forced = ctx.requests.at(-1)?.messages.at(-1);
 
-      const reply = isKeyRight
-        ? await fetch(target, { method: request.method, headers, body })
-        : new Response('no', { status: 401 });
+  await ctx.runTurn([{ name: 'orchard_fell_tree', input: { tree: 'the old pear' } }]);
 
-      seen.push({ path: new URL(request.url).pathname, status: reply.status });
+  const questions = await ctx.readQuestions();
 
-      return reply;
-    };
-
-    const door = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answerWithKey });
-
-    onTestFinished(() => door.stop(true));
-
-    const origin = `http://127.0.0.1:${String(door.port)}`;
-
-    const host = await startMCPHost([origin]);
-
-    await host.you.actByName('mcp.connect', { server: 'real', url: `${origin}/mcp`, key });
-
-    await waitFor(() => {
-      expect(host.listTools('real')).toContain('real.echo');
-    });
-
-    await host.chooseSearchingModel();
-
-    await host.runTurn([
-      { name: 'tool_search', input: { query: 'real echo' } },
-      { name: 'real_echo', input: { message: 'the pears are ripe' } },
-    ]);
-
-    const disconnected = await host.you.actByName('mcp.disconnect', { server: 'real' });
-    const path = await host.exportLog();
-
-    const exported = readFileSync(path).toString('latin1');
-
-    expect({
-      result: host.requests.at(-1)?.messages.at(-1),
-      disconnected,
-      left: host.listTools('real'),
-      seen,
-      hasKey: [exported, host.lines.join('\n'), JSON.stringify(host.requests)].map((text) =>
-        text.includes(key),
-      ),
-    }).toStrictEqual({
-      result: expect.objectContaining({
-        isError: false,
-        text: expect.stringContaining('Echo: the pears are ripe'),
-      }),
-      disconnected: {
-        kind: 'done',
-        actionID: expect.any(String),
-        sources: expect.any(Array),
-        value: true,
-      },
-      left: [],
-      seen: [
-        { path: '/mcp', status: 200 },
-        { path: '/mcp', status: 200 },
-      ],
-      hasKey: [false, false, false],
-    });
-  },
-);
+  expect({
+    forced,
+    questions: questions.length,
+    calls: ctx.server.requests.filter((request) => request.method === 'tools/call'),
+  }).toStrictEqual({
+    forced: expect.objectContaining({
+      isError: true,
+      text: expect.stringContaining('no pruning by force'),
+    }),
+    questions: 1,
+    calls: [],
+  });
+});

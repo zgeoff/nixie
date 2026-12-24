@@ -61,6 +61,7 @@ export type StoredNixie =
       readonly checkToken: StoryNixie['checkToken'];
       readonly upload: StoryNixie['upload'];
       readonly signedIn: StoryNixie['signedIn'];
+      readonly finishSignIn: StoryNixie['finishSignIn'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly failWorker: StoryNixie['failWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
@@ -147,10 +148,16 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       },
       network: {
         localOrigins: new Set(),
-        fetch: async (pass, url) => {
+        fetch: async (pass, url, init) => {
           checkNetworkPass(pass, url);
 
-          const reply = await answerStoryRequest(url);
+          const request = new Request(url, {
+            method: init?.method ?? 'GET',
+            headers: new Headers(init?.headers),
+            body: init?.body ?? null,
+          });
+
+          const reply = await answerStoryRequest(request);
 
           return reply;
         },
@@ -236,6 +243,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       return fileID;
     },
     signedIn: () => nixie.built.signedIn,
+    finishSignIn: (asked) => nixie.built.secretsService.finishSignIn(asked),
     runWorker: async (name) => {
       const round = started.runWorker(name, stopping.signal);
 

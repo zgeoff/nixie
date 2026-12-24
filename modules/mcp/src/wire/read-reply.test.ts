@@ -56,6 +56,11 @@ test('it reads a stream that breaks its lines with a carriage return alone', asy
 });
 
 test.each([
+  [
+    'a request of the server with the same ID',
+    '{"jsonrpc":"2.0","id":1,"method":"roots/list","result":{}}',
+    'application/json',
+  ],
   ['a reply to another request', '{"jsonrpc":"2.0","id":2,"result":{}}', 'application/json'],
   ['a body that is not JSON', 'twelve', 'application/json'],
   ['a page', '{"jsonrpc":"2.0","id":1,"result":{}}', 'text/html'],

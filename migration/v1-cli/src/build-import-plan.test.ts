@@ -97,6 +97,8 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
         .act('models.choose', { task: { provider: 'shed', model: 'orchard-small' } }),
     readLimits: () =>
       nixie.host.capability(nixie.actors.owner, ['tasks.limits']).act('tasks.limits', {}),
+    listServers: () =>
+      nixie.host.capability(nixie.actors.owner, ['mcp.list-servers']).act('mcp.list-servers', {}),
     listTasks: () =>
       nixie.host
         .capability(nixie.actors.owner, ['tasks.list'])
@@ -346,8 +348,33 @@ test('it writes the starter rules first, then converts the models, the task sche
     'models',
     'tasks',
     'rules',
+    'mcp',
     'definitions',
   ]);
+});
+
+test('it brings a v1 tool server with your description of it, which then waits for you to sign in', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.fixture.servers).toStrictEqual([{ name: 'orchard', about: 'Counts the trees.' }]);
+
+  const listed = await ctx.listServers();
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: {
+      servers: [
+        {
+          name: 'orchard',
+          about: 'Counts the trees.',
+          url: 'https://orchard.example/mcp',
+          access: 'needs-sign-in',
+          signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'], isEnded: false },
+          tools: null,
+        },
+      ],
+    },
+  });
 });
 
 test("it carries a v1 quiet-time task schedule over as a task that keeps the newest v1 task's ID and waits for the same quiet", async () => {
@@ -1729,6 +1756,11 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'kernel.resume',
     'kernel.status',
     'log.export',
+    'mcp.connect',
+    'mcp.disconnect',
+    'mcp.find-sign-in',
+    'mcp.list-servers',
+    'mcp.sign-in',
     'memory.context',
     'memory.forget',
     'memory.list',

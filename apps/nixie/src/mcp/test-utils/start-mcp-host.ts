@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedToolUse } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { createMCP } from '@heynixie/mcp';
 import { ruleBodySchema } from '@heynixie/rules';
 import type { RuleBody } from '@heynixie/rules';
 import { systemClock } from '@zgeoff/std';
@@ -22,8 +21,7 @@ const offeredSchema = z.object({
   reason: z.object({ detail: z.object({ always: ruleBodySchema }) }),
 });
 
-// The standard distribution as nixie start starts it, on the real network, with the MCP feature
-// added. origins are the servers on this machine that it may reach. The host stops when the test ends.
+// The standard distribution as nixie start starts it, on the real network. origins are the servers on this machine that it may reach. The host stops when the test ends.
 export async function startMCPHost(origins: readonly string[]) {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-mcp-'));
 
@@ -39,10 +37,6 @@ export async function startMCPHost(origins: readonly string[]) {
   const start = async () => {
     const started = await startTestNixie({
       config: { dataPath: store.dataPath, rootKeyPath: store.rootKeyPath, homeZone: 'UTC' },
-      add: () => ({
-        features: [createMCP({ usableBy: ['you', 'conversation'], clock: systemClock }).feature],
-        rows: { 'mcp.connect': ['you'], 'mcp.disconnect': ['you'] },
-      }),
       deps: {
         clock: systemClock,
         ids: systemIDs,
@@ -95,7 +89,7 @@ export async function startMCPHost(origins: readonly string[]) {
     writeRule: async (body: RuleBody) => {
       const written = await you.act('rules.change', { kind: 'write', body });
 
-      invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+      invariant(written.kind === 'done', `the rule write ended ${JSON.stringify(written)}`);
     },
 
     // Has the assistant load tools by search, as it does on a model that can.

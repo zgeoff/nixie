@@ -8,6 +8,7 @@ import { runImport } from '@heynixie/v1-import';
 import type { ImportOutcome } from '@heynixie/v1-import';
 import { buildV1Record, createV1Source } from '@heynixie/v1-import/test-utils';
 import type { V1SealedRecord } from '@heynixie/v1-import/test-utils';
+import { buildV1ServerSQL } from '@heynixie/v1-mcp/test-utils';
 import { buildV1MemorySQL } from '@heynixie/v1-memory/test-utils';
 import { buildV1MomentSQL } from '@heynixie/v1-moments/test-utils';
 import {
@@ -50,6 +51,7 @@ interface CombinedV1Fixture {
     readonly tools: readonly string[];
     readonly schedule: Readonly<Record<string, unknown>>;
   }[];
+  readonly servers: readonly { readonly name: string; readonly about: string }[];
   readonly files: readonly {
     readonly fileID: string;
     readonly taskID: string;
@@ -277,6 +279,7 @@ async function writeCombinedImport(
         ],
         links: [],
       }),
+      ...buildV1ServerSQL(fixture.servers.map((server) => ({ serverID: server.name }))),
       ...sends,
     ],
   });
@@ -286,7 +289,16 @@ async function writeCombinedImport(
 
   writeFileSync(
     v1ConfigFile,
-    ['models:', '  limits:', '    taskRun:', `      default: ${limits}`, ''].join('\n'),
+    [
+      'models:',
+      '  limits:',
+      '    taskRun:',
+      `      default: ${limits}`,
+      'mcp:',
+      '  servers:',
+      ...fixture.servers.map((server) => `    ${server.name}: { description: ${server.about} }`),
+      '',
+    ].join('\n'),
   );
 
   // The import checks the definitions folder against the last seed, and takes none from a v1 with none.
@@ -368,6 +380,7 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
         },
       },
     ],
+    servers: [{ name: 'orchard', about: 'Counts the trees.' }],
     files: [
       {
         fileID: 'meterlog01',

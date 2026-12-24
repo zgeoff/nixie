@@ -900,6 +900,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'instructions_list',
       'instructions_read',
       'log_read',
+      'mcp_list_servers',
       'memory_edit',
       'memory_list_unused',
       'memory_move_topic',

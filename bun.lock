@@ -401,6 +401,7 @@
         "@heynixie/v1-definitions": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
         "@heynixie/v1-loop": "workspace:*",
+        "@heynixie/v1-mcp": "workspace:*",
         "@heynixie/v1-memory": "workspace:*",
         "@heynixie/v1-models": "workspace:*",
         "@heynixie/v1-moments": "workspace:*",
@@ -515,6 +516,21 @@
         "@heynixie/v1-conversation": "workspace:*",
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
+      },
+    },
+    "migration/v1-mcp": {
+      "name": "@heynixie/v1-mcp",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/mcp": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
       },
     },
     "migration/v1-memory": {
@@ -825,9 +841,13 @@
       "name": "@heynixie/mcp",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
         "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
@@ -1548,6 +1568,8 @@
     "@heynixie/v1-import": ["@heynixie/v1-import@workspace:migration/v1-import"],
 
     "@heynixie/v1-loop": ["@heynixie/v1-loop@workspace:migration/v1-loop"],
+
+    "@heynixie/v1-mcp": ["@heynixie/v1-mcp@workspace:migration/v1-mcp"],
 
     "@heynixie/v1-memory": ["@heynixie/v1-memory@workspace:migration/v1-memory"],
 

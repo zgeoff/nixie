@@ -8,6 +8,7 @@ import { createKernelPorts } from '@heynixie/kernel';
 import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
+import { createMCP } from '@heynixie/mcp';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
 import { createRules } from '@heynixie/rules';
 import type { RuledTask } from '@heynixie/rules';
@@ -53,6 +54,7 @@ export function buildNixieFeatures(
 ) {
   const ports = createKernelPorts();
   const origin = parts.origin ?? null;
+  const returnURL = origin === null ? null : buildSignInReturnURL(origin);
   const readerTokenDigests = parts.readerTokenDigests ?? [];
 
   const signedIn = createDevices({
@@ -83,7 +85,7 @@ export function buildNixieFeatures(
     browsers: {
       isSessionOpen: signedIn.isSessionOpen,
       sessionType: SESSION_SUBJECT_TYPE,
-      returnURL: origin === null ? null : buildSignInReturnURL(origin),
+      returnURL,
     },
   });
 
@@ -133,6 +135,13 @@ export function buildNixieFeatures(
         });
 
   const modelChoice = buildNixieModels(parts.model ?? null, requestCopies);
+
+  const mcp = createMCP({
+    usableBy: ['you', 'conversation', 'tasks'],
+    clock: parts.clock,
+    news: { threadID: CONVERSATION_THREAD_ID },
+    returnURL,
+  });
 
   const assistant = buildNixieAssistant(actors, parts, {
     files,
@@ -193,6 +202,7 @@ export function buildNixieFeatures(
     features: [
       ruling.feature,
       modelChoice.feature,
+      mcp.feature,
       logExport,
       health.feature,
       backups.feature,

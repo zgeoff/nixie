@@ -11,6 +11,7 @@ import type { NixieRunner } from './create-nixie-runner.ts';
 import { serveControl } from './serve-control.ts';
 import { startModelAPI } from './start-model-api.ts';
 import { startSignInAPI } from './start-sign-in-api.ts';
+import { startToolServer } from './start-tool-server.ts';
 import { superviseNixie } from './supervise-nixie.ts';
 import type { ModelKind, RouteHandler } from './types.ts';
 import { writeRecordLines } from './write-record-lines.ts';
@@ -106,12 +107,16 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => signIn?.stop());
 
+  const toolServer = startToolServer();
+
+  stack.defer(toolServer.stop);
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
       ...options.env,
       NIXIE_MODEL_BASE_URL: model.url,
-      NIXIE_LOCAL_ORIGINS: new URL(model.url).origin,
+      NIXIE_LOCAL_ORIGINS: `${new URL(model.url).origin} ${toolServer.origin}`,
     },
     standIns:
       signIn === null
@@ -231,6 +236,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
       model.reset(kind);
       signIn?.update('waiting');
+      toolServer.update('on');
     });
 
     return kind;
@@ -260,6 +266,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       nixie,
       model,
       signIn,
+      toolServer,
       log,
       commit: options.commit,
       isNixieRunning: () => running.isRunning,

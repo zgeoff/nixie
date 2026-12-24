@@ -9,6 +9,7 @@ import { buildMomentReplies } from './build-moment-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
+import { buildServerToolReplies } from './build-server-tool-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
 import { buildToolReplies } from './build-tool-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
@@ -50,6 +51,7 @@ export function buildScriptedReplies(
       : [];
 
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
+  const serverTool = reply.serverTool === undefined ? [] : buildServerToolReplies(reply.serverTool);
 
   const replies = addToolSearches([
     ...memory,
@@ -64,6 +66,7 @@ export function buildScriptedReplies(
     ...codeRun,
     ...calls,
     ...(reply.toolUses === undefined ? [] : buildToolReplies(reply.toolUses)),
+    ...serverTool,
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     ...(reply.forget === undefined
       ? []

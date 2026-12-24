@@ -1,6 +1,9 @@
+import { STORY_TOOL_KEYS, answerStoryTools } from './answer-story-tools.ts';
 import { STORY_MARK } from './constants.ts';
 
-const ANSWERS: ReadonlyMap<string, () => Promise<Response>> = new Map([
+const TOKEN_AGAIN = `${STORY_MARK}-meadow-tools-refresh-1`;
+
+const ANSWERS: ReadonlyMap<string, (request: Request) => Promise<Response>> = new Map([
   [
     '/replaces',
     () =>
@@ -19,14 +22,55 @@ const ANSWERS: ReadonlyMap<string, () => Promise<Response>> = new Map([
   ['/refuses', () => Promise.resolve(new Response('', { status: 400 }))],
   ['/agrees', () => Promise.resolve(new Response(''))],
   ['/silent', () => Promise.reject(new Error('the line is down'))],
+  ['/mcp', answerStoryTools],
+  [
+    '/.well-known/oauth-protected-resource/mcp',
+    (request) =>
+      Promise.resolve(
+        Response.json({
+          resource: `${new URL(request.url).origin}/mcp`,
+          authorization_servers: ['https://accounts.orchard.test'],
+        }),
+      ),
+  ],
+  [
+    '/.well-known/oauth-authorization-server',
+    () =>
+      Promise.resolve(
+        Response.json({
+          issuer: 'https://accounts.orchard.test',
+          authorization_endpoint: 'https://accounts.orchard.test/asks',
+          token_endpoint: 'https://accounts.orchard.test/renews-once',
+          revocation_endpoint: 'https://accounts.orchard.test/agrees',
+          code_challenge_methods_supported: ['S256'],
+        }),
+      ),
+  ],
+  ['/renews-once', answerRenewal],
 ]);
 
-// The sign-in service of the story's secrets, which stands in for the network. Each path says how the
-// service answers there, whatever it is sent.
-export function answerStoryRequest(url: string): Promise<Response> {
-  const answer = ANSWERS.get(new URL(url).pathname);
+// The network of the story, such as the sign-in service of its secrets and its tool servers. Each path
+// says how the other end answers there.
+export function answerStoryRequest(request: Request): Promise<Response> {
+  const answer = ANSWERS.get(new URL(request.url).pathname);
 
   return answer === undefined
-    ? Promise.reject(new Error(`the story's network has no answer for ${url}`))
-    : answer();
+    ? Promise.reject(new Error(`the story's network has no answer for ${request.url}`))
+    : answer(request);
+}
+
+// Trades a code for a token, renews that token once, and refuses to renew it again.
+async function answerRenewal(request: Request): Promise<Response> {
+  const text = await request.text();
+
+  const refresh = new URLSearchParams(text).get('refresh_token');
+
+  return refresh === null || refresh === TOKEN_AGAIN
+    ? Response.json({
+        access_token: STORY_TOOL_KEYS.meadow,
+        refresh_token: refresh === null ? TOKEN_AGAIN : `${STORY_MARK}-meadow-tools-refresh-2`,
+        token_type: 'Bearer',
+        expires_in: 3600,
+      })
+    : Response.json({ error: 'invalid_grant' }, { status: 400 });
 }
