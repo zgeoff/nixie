@@ -1,3 +1,4 @@
+import type { SubjectRef } from '@heynixie/events';
 import type { ImportRecord } from '@heynixie/events/import';
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { buildFileImport, buildOpenedImport } from '@heynixie/files/import';
@@ -28,6 +29,9 @@ export interface CodeImportRun {
   readonly atMs: number;
   readonly actorID: string;
   readonly sourceEventID: string;
+
+  // What the program read. A kept stream may repeat it, so a forget of one takes the stream.
+  readonly inputs: readonly SubjectRef[];
   readonly files: readonly CodeImportFile[];
 }
 
@@ -96,7 +100,11 @@ export function buildCodeImportEvents(plan: CodeImportPlan, newID: () => string)
           threadIDs: [run.scope],
           atMs: run.atMs,
           actorID: run.actorID,
-          references: [{ role: 'copies', target: runRef }, copiedFrom],
+          references: [
+            { role: 'copies', target: runRef },
+            ...(file.isStream ? run.inputs.map((target) => ({ role: 'copies', target })) : []),
+            copiedFrom,
+          ],
           ...(file.isStream ? { isListed: false } : {}),
         },
         newID,
