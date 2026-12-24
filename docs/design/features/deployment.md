@@ -162,6 +162,7 @@ services:
     volumes:
       - { type: volume, source: data, target: /backup, volume: { subpath: backup } }
       - { type: volume, source: data, target: /files, read_only: true, volume: { subpath: files } }
+      - restore:/restore # nixie mounts it too, so it can restore what the job fetches here
 ```
 
 - The folder holds `compose.yaml`, `.env`, `nixie.env`, `backup.env` and `secrets/`. You never edit
@@ -174,6 +175,12 @@ services:
   host.
 - The backup job mounts two folders inside the data volume, and Docker refuses to mount one that is
   missing. So `setup` makes both, side by side, because nixie refuses one inside the other.
+- A backup that you fetch lands in a volume of its own, `restore`, because the fetch refuses a
+  folder inside either of the two it ships. Run
+  `docker compose run --rm backup fetch --to /restore/<name>`, stop both services, then run
+  `docker compose run --rm nixie restore --from /restore/<name> --yes`.
+- `setup` runs beside a nixie that is up, such as when you change a secret. So it changes a folder
+  only when nixie's user doesn't own it yet, and replaces each secret in one rename.
 - `nixie install` refuses when a store is already there, and changes nothing.
 - For any address but `localhost`, put a proxy that ends HTTPS in front, and set `NIXIE_ORIGIN` in
   `nixie.env`. The proxy has to pass a request that upgrades to a socket. It also has to speak
@@ -244,14 +251,15 @@ you. CI has no real sandbox host, so a change to the sandboxes has its
 
 ### When something goes wrong
 
-- **A new release refuses your store.** It copied the store first, so it logs the way back and
-  exits. The recipe starts it again, with the same answer and the same copy. Stop nixie, and run
-  `nixie restore --from <copy> --yes` with the new image. Then start the old one. It starts as it
-  was, with nobody signed out.
-- **A release starts well, and turns out bad.** The copy from before the upgrade is still there, and
-  loses its own keys at the first good start. Stop nixie, restore that copy beside the store that is
-  in place, which lends its keys, then start the old release. You lose everything since the upgrade.
-  nixie starts paused, and you sign in again.
+- **A new release refuses your store.** It logs the way back and exits, and the recipe starts it
+  again with the same answer. When a step of the upgrade failed, nothing in the store changed, so
+  start the release you had. When the upgrade had already changed the store, stop nixie, and run
+  `nixie restore --from <copy> --yes` with the new image, with the copy that the log names. Then
+  start the old one. Either way it starts as it was, with nobody signed out.
+- **A release starts well, and turns out bad.** The copy from before the upgrade is still there, in
+  `/data/nixie.db.schema-<n>`, and loses its own keys at the first good start. Stop nixie, restore
+  that copy beside the store that is in place, which lends its keys, then start the old release. You
+  lose everything since the upgrade. nixie starts paused, and you sign in again.
 - **The host restarts.** nixie starts by itself. When it was off for more than 10 minutes and
   something came due meanwhile, it tells the assistant.
 - **You upgrade while nixie is paused.** It stays paused.
@@ -264,7 +272,9 @@ built. These steps are left:
 1. Set the two sandbox images as defaults in nixie's image, print them with `sandbox-manifest`, and
    drop the refusal of a code image on its own.
 2. Add the backup image, from v1's `apps/backup-job/Dockerfile`, with v2's two folder settings in
-   place of `NIXIE_BACKUP_STAGING_DIR`.
+   place of `NIXIE_BACKUP_STAGING_DIR`. Add the job's `loop` and `NIXIE_BACKUP_POLL_SECONDS` with
+   it, as the [backups](backups.md) feature describes them, because the Compose recipe runs the
+   loop.
 3. Add `deploy/compose` and the recipe job, with v1's checks in `scripts/compose/`.
 4. Add `deploy/pulumi-k8s`, tested on Pulumi's mocks as in v1.
 5. Add the release jobs, with v1's `scripts/release/` and its `attest-image` action, and the setup
