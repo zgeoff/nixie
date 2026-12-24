@@ -1,9 +1,9 @@
 import type { Reach } from '@heynixie/kernel';
-import type { Sites } from './attach-use.ts';
+import type { Binding } from '../types.ts';
 
 interface ReachParts extends Pick<Reach, 'coveredBy'> {
   readonly origin: string;
-  readonly sites: Pick<Sites, 'origins'>;
+  readonly sites: Pick<Binding, 'origins'>;
   readonly within: string | undefined;
 }
 

@@ -218,7 +218,7 @@ interface KernelPorts {
   readWaitingQuestions: WiredReadPort<[], readonly WaitingQuestion[]>; // cards and answers
   // with the input as the operation reads it, so its reader checks the value that runs
   readAskedAction: WiredReadPort<
-    [questionID: QuestionID],
+    [from: { actionID: ActionID } | { questionID: QuestionID }],
     { actionID: ActionID; operation: string; input: unknown } | null
   >;
   readStatus: () => Promise<Status>; // what kernel.status returns
@@ -398,7 +398,7 @@ buildFieldSchema(type, 'input');
 | `collectMarkedValues`                                         | the kernel                                                               | files, the agent, the assistant's tools                                                     |
 | `ForgetResult`, and what a forget follows                     | [events and forgetting](events-and-forgetting.md)                        | `tx.forget` of an action                                                                    |
 | `checkAttempt`, with the attempt's contacts                   | [outside access](outside-access.md)                                      | secrets and sandboxes                                                                       |
-| `Status.refusedPlaces`, `reaches`, the `reach` check          | [background network](background-network.md)                              | health, workers, rules                                                                      |
+| `Status.refusedPlaces`, `reaches`, the `reach` check          | [background network](background-network.md)                              | health, the page "What keeps failing", workers, rules                                       |
 
 ## Designer's calls and assumptions
 

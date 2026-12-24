@@ -78,6 +78,9 @@ thread already holds:
 shownItems: ['memory:5c1e…@4', 'memory-index:all@0', 'memory-news:k9@0'];
 ```
 
+- The distribution puts `memory.context` on the `neverAsk` list of the [rules](../core/rules.md), so
+  a turn keeps its memory under a rule that asks before reads. A deny stops the read, and nixie
+  tells the model. What an earlier turn read stays in the transcript.
 - News is what changed after the newest `memory-news` item, read from memory's own events. An item
   made and lapsed between two turns gives one line.
 - An item that this thread wrote counts as shown by the write itself, so the next turn doesn't

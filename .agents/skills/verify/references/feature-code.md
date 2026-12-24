@@ -13,14 +13,12 @@ each file that the model sends, as the [files map](feature-files.md) says.
   input files. The closed part "What nixie will run" opens to show the program.
 - activity: the code run's row on the "Activity" page opens to show the program, then what it
   printed.
-- forget: when the user forgets a message that holds a file from a code run, nixie offers to forget
-  the code run as well, with "Forget the code run" or "Keep the run".
+- forget: the user forgets a code run that wrote a file on the Files page, as the
+  [files map](feature-files.md) says.
 
 ## How a user reaches it
 
 - Ask in the conversation for something a program works out.
-- Press "Forget" on a message that a code run sent, then "Forget for good", then "Forget the code
-  run".
 
 ## How to drive it
 
@@ -55,20 +53,6 @@ bun verify browser click --role button --name '▸ Run a bash program in a sandb
 bun verify browser snapshot --until-text '42 herons'
 ```
 
-To forget a code run, first queue one that sends a file, as the [files map](feature-files.md) says.
-Read the code run's ID with the first query below, and its events in the log with
-`db query "select kind, erased, payload is null as is_empty from events_log where subject_id = '<run ID>'"`.
-Press "Forget" on the file's message by ref, forget the code run, and read its events once more:
-
-```wringer
-bun verify db query "select run_id from code_runs"
-bun verify browser click --role button --name 'Forget for good'
-bun verify browser snapshot --until-text 'Forget the code run'
-bun verify browser click --role button --name 'Forget the code run'
-bun verify browser snapshot --until-text 'The code run is forgotten'
-bun verify db query "select run_id from code_runs"
-```
-
 ## Gotchas
 
 - The test image holds bash and Bun, so use `bash`, `javascript` or `typescript`. A `python` program
@@ -76,4 +60,3 @@ bun verify db query "select run_id from code_runs"
 - Run `up --restart` after you change `allow-log-export`, or every later code run waits for an
   answer.
 - Without `NIXIE_VERIFY_CODE=1`, nixie has no code tool, and the scripted call fails.
-- The offer to forget the code run goes when you reload the page. Send another file to see it again.

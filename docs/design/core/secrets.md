@@ -35,8 +35,8 @@ flowchart LR
 | Scrubs the deployment's own secrets from results                             | kept        | v2 knows only the secrets it keeps itself                                                                                                              |
 | Finds the public shapes of keys, in linear time                              | kept        | `it scans a 16 KB hostile URL in linear time`                                                                                                          |
 | Sends a refused request again, once, after a renewal                         | kept, built | `it refreshes once and retries once on a rejected request`                                                                                             |
-| Makes a password within the site's rules                                     | kept        | 24 characters, or fewer when the site says so, with no look-alike characters                                                                           |
-| Shows you one value after a fresh tap                                        | kept        | `#reveal checks the binding of the tap before the form of the key, and refuses text that is no entry key under a tap for another call as a failed tap` |
+| Makes a password within the site's rules                                     | kept, built | 24 characters, or fewer when the site says so, with no look-alike characters                                                                           |
+| Shows you one value after a fresh tap                                        | kept, built | `#reveal checks the binding of the tap before the form of the key, and refuses text that is no entry key under a tap for another call as a failed tap` |
 | Leaves the bytes of a picture alone when it scrubs a card's code             | kept        | `it shows a drawn image whose bytes hold a card code`. The sent secret is scrubbed even there                                                          |
 
 The size limits of a reply and of a socket message are in [outside access](outside-access.md).
@@ -57,6 +57,7 @@ const { ref, isTooShortToScrub } = await kit.uses.passwords.put(tx, {
   sites: { origins: ['https://tide.example'], methods: [], placement: { kind: 'typed' } },
 });
 
+// publicKey is the raw P-256 point in base64url, and null for any other secret. Keep it: nixie gives it once.
 const { ref, publicKey } = await kit.uses.vapid.put(tx, { make: 'key-pair', label: 'web push' });
 const signature = await kit.uses.vapid.sign(ref, bytes); // ES256, 64 raw bytes
 ```
@@ -69,7 +70,7 @@ interface PasswordRules {
 }
 
 interface Put {
-  // …existing fields: ref, label, sites, signIn
+  // …existing fields: ref, label, sites, signIn. A key pair takes only label and shortID
   shortID?: string | null; // of the record it belongs to. Given with a new secret, and kept for good
   value?: string; // exactly one of value and make
   make?: PasswordRules | 'key-pair';
@@ -77,7 +78,7 @@ interface Put {
 }
 
 interface KeptSecret {
-  // …existing fields: ref, label, sites, isEnded, isTooShortToScrub
+  // …existing fields: ref, label, sites, isEnded, isTooShortToScrub. sites is null for a key pair
   fingerprint: string | null; // 8 hex digits, keyed, so you can tell two values apart. null when locked
   lockID: string | null;
 
@@ -116,9 +117,18 @@ const vault = secrets.create({
 const { refs } = await secrets.importKept(tx, log, {
   kept: [
     { feature: 'mail', type: 'account', label: 'Home mail', sites, value }, // and signIn, when it has one
-    { feature: 'vault', type: 'password', label: 'Tide shop', sites, sealed: { value, key } }, // locked
+    {
+      feature: 'vault',
+      type: 'password',
+      label: 'Tide shop',
+      sites,
+      sealed: { value, boundTo, key },
+    }, // locked
   ],
-  lock: { publicKey, recoveryCopy }, // null when nothing is locked
+  lock: { publicKey, salt, recoveryCopy }, // null when nothing is locked
+  actorID, // who does the import
+  atMs,
+  newID,
 });
 ```
 
@@ -158,7 +168,8 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
   a page, it checks the attempt and then the site. Only after that does it read the value.
 - A request or a socket registers to be cut off before secrets reads its binding and its value. So a
   site or a value that changes while it opens cuts it off before it sends.
-- A secret that is typed is never sent in a request, and one that is sent is never typed.
+- A secret that is typed is never sent in a request, and one that is sent is never typed. A typed
+  secret names each page's site in full, with no suffix.
 - A secret goes over plain http only where [outside access](outside-access.md) allows it. A binding
   holds no range of its own.
 - A sign-in's token never goes to a path under `/oauth2/`, nor to its provider's authorize, token or
@@ -185,10 +196,11 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 - `importKept` refuses a store whose install has finished. It keeps every entry in one commit, or
   none.
 - A locked entry arrives sealed, and nixie never opens it. `key` is the entry's key, sealed to the
-  public half.
-- It refuses a locked entry when `lock` has no recovery copy, and a public key that
-  [locked secrets](locked-secrets.md) would refuse. It names the entry's label and says to unlock it
-  in the earlier nixie first.
+  public half, or null for an entry that only a passkey opened. `boundTo` is the ID that the earlier
+  nixie bound the value to. `salt` is the one that the earlier nixie used with the recovery code.
+- `importKept` refuses a locked entry when `lock` has no recovery copy or the entry has no `key`,
+  and a public key that [locked secrets](locked-secrets.md) would refuse. It names the entry's label
+  and says to unlock it in the earlier nixie first.
 - No passkey has a copy of the lock's key afterwards. You add one with the recovery code, as after
   losing every passkey.
 

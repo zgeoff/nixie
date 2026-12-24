@@ -41,6 +41,7 @@ export async function startDeskHost(options: DeskOptions = {}) {
         widensAccess: 'ask',
         widenByRule: [],
         alwaysAsk: [],
+        neverAsk: [],
         neverStanding: [],
         tapLevels: 'none',
         isPresent: (presence, level) =>

@@ -1,154 +1,318 @@
+import type { ActionID } from '@heynixie/kernel';
+import { toSettledResult } from '@zgeoff/std';
+import { match } from 'ts-pattern';
+import { isTyped } from '../binding/is-typed.ts';
 import { toCleanError } from '../fetch/to-clean-error.ts';
 import { scrubText } from '../scrub/scrub-text.ts';
+import type { ValueForm } from '../scrub/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
+import { findCardPart } from '../service/find-card-part.ts';
 import type { CardPart, SecretScrub } from '../types.ts';
 import type { PageHold, TypedValues } from './create-typed-values.ts';
-import type { Browser, BrowserPage, PageFill, TypeReport } from './types.ts';
+import { parseSecureOrigin } from './parse-secure-origin.ts';
+import { pickFillPlace } from './pick-fill-place.ts';
+import type { FillOpening, FillPage, FillReport, FoundPage, HeldFill, SecretUse } from './types.ts';
+
+// Opens the locked secrets of these refs with the key that the action's tap brought, which then opens
+// nothing more. It throws when there is none, and uses no key up once the signal has aborted.
+export type OpenLocked = (
+  actionID: ActionID,
+  refs: readonly string[],
+  signal: AbortSignal,
+) => Promise<ReadonlyMap<string, string>>;
 
 export interface PageFillPlan {
-  readonly browser: Browser;
   readonly typed: TypedValues;
   readonly scrub: SecretScrub;
+  readonly openLocked: OpenLocked;
 }
 
-// Types each secret into the page a tab shows, and returns the page's text after. It asks the
-// browser which site that is, and refuses before it opens a value.
+interface FailedOpening {
+  readonly kind: 'failed';
+  readonly error: unknown;
+}
+
+interface OpenedPage {
+  readonly page: FoundPage;
+  readonly hold: PageHold;
+  readonly forms: readonly ValueForm[];
+}
+
+interface FillState {
+  // what open refused or threw, which stands whatever the browser then says
+  end: { readonly kind: 'stopped'; readonly report: FillReport } | FailedOpening | null;
+  opened: OpenedPage | null;
+}
+
+// Types secrets into the page that a tab shows. The browser says where each control sits, and gets
+// the values only once every one of them may go there.
 export async function runPageFill(
   plan: PageFillPlan,
-  fill: PageFill,
+  fill: HeldFill,
   signal: AbortSignal,
-): Promise<string> {
-  const page = await plan.browser.readPage(fill.tab);
+  fillPage: FillPage,
+): Promise<FillReport> {
+  const state: FillState = { end: null, opened: null };
 
-  if (page === null) {
-    throw new SecretRefusedError('the tab is gone, so nixie typed nothing');
+  // The page may show what an earlier fill typed there, also in a report that comes once it is left.
+  const earlier = plan.typed.listForms(fill.tab);
+
+  // Aborts once the browser has reported, so an opening it never waited for gives nothing.
+  const over = new AbortController();
+
+  const asked: { opening: Promise<FillOpening> | null } = { opening: null };
+
+  const open = (page: FoundPage): Promise<FillOpening> => {
+    if (asked.opening !== null || over.signal.aborted) {
+      return Promise.reject(new SecretRefusedError('a fill opens its secrets once'));
+    }
+
+    const opening = openFields(
+      { plan, fill, state, signal: AbortSignal.any([signal, over.signal]) },
+      page,
+    );
+
+    asked.opening = opening;
+
+    // The browser may never look at it, and its failure is kept in the state.
+    void toSettledResult(opening);
+
+    return opening;
+  };
+
+  try {
+    return await readReport(earlier, state, () =>
+      fillPage({
+        tab: fill.tab,
+        values: fill.values,
+        fields: fill.fields.map((field) => field.control),
+        expect: fill.expect,
+        submit: fill.submit,
+        signal,
+        open,
+      }),
+    );
+  } finally {
+    over.abort(new SecretRefusedError('the fill is over'));
+  }
+}
+
+interface FillRun {
+  readonly plan: PageFillPlan;
+  readonly fill: HeldFill;
+  readonly state: FillState;
+  readonly signal: AbortSignal;
+}
+
+async function openFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
+  try {
+    const opening = await readFields(run, page);
+
+    if (opening.kind === 'stopped') {
+      const report = { kind: 'stopped', hasFilled: false, at: opening.at, page: null } as const;
+
+      run.state.end = { kind: 'stopped', report };
+    }
+
+    return opening;
+  } catch (error) {
+    run.state.end = { kind: 'failed', error };
+    throw error;
+  }
+}
+
+interface PlacedField {
+  readonly control: string;
+  readonly use: SecretUse;
+  readonly origins: readonly string[];
+}
+
+async function readFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
+  const fill = run.fill;
+  const placed: PlacedField[] = [];
+  const top = parseSecureOrigin(page.origin);
+
+  if (top === null) {
+    return { kind: 'stopped', at: { kind: 'site' } };
   }
 
-  const strange = fill.fields.find(
-    (field) =>
-      field.use.binding.placement.kind !== 'typed' ||
-      field.use.grant !== undefined ||
-      !field.use.binding.origins.includes(page.origin),
-  );
+  for (const field of fill.fields) {
+    const use = await field.held.readUse();
 
-  if (strange !== undefined) {
-    throw new SecretRefusedError(`this secret is not for ${page.origin}`);
+    if (use.grant !== undefined || !isTyped(use.sites)) {
+      throw new SecretRefusedError('this secret is never typed into a page');
+    }
+
+    const place = pickFillPlace(
+      { control: field.control, sites: use.sites },
+      { top, controls: page.controls },
+      fill.attempt.destinations,
+    );
+
+    if (place.kind === 'stopped') {
+      return place;
+    }
+
+    placed.push({ control: field.control, use, origins: place.origins });
   }
 
-  const values = await readValues(plan, fill, signal);
+  const values = await readValues(run, placed);
 
-  const hold = plan.typed.hold(
-    values.map((entry) => ({
-      tab: fill.tab,
-      value: entry.value,
-      origins: entry.origins,
-      cardPart: entry.cardPart,
-    })),
-  );
+  const forms = values.flatMap((entry) => run.plan.scrub.buildForms(entry.value, entry.cardPart));
 
-  return typeHeld({ fill, page, values, hold, signal, scrub: plan.scrub });
+  // The last moment before the values leave this process.
+  run.signal.throwIfAborted();
+
+  // Kept with the hold in one step, so a browser that reports now still has the hold released.
+  run.state.opened = {
+    page,
+    forms,
+    hold: run.plan.typed.hold(values.map((entry) => ({ ...entry, tab: fill.tab }))),
+  };
+
+  return {
+    kind: 'opened',
+    values: values.map((entry) => ({ control: entry.control, value: entry.value })),
+  };
 }
 
 interface OpenedValue {
   readonly control: string;
   readonly cardPart: CardPart | undefined;
+  readonly isLocked: boolean;
   readonly value: string;
   readonly origins: readonly string[];
 }
 
 async function readValues(
-  plan: PageFillPlan,
-  fill: PageFill,
-  signal: AbortSignal,
+  run: FillRun,
+  placed: readonly PlacedField[],
 ): Promise<readonly OpenedValue[]> {
-  const opened: OpenedValue[] = [];
+  const plan = run.plan;
 
-  for (const field of fill.fields) {
-    const read = await field.use.source.read(signal);
+  const present = new Map<string, string>();
 
-    if (read.kind !== 'present') {
+  const locked: string[] = [];
+
+  for (const field of placed) {
+    const read = await field.use.source.read(run.signal);
+
+    match(read)
+      .with({ kind: 'locked' }, () => {
+        locked.push(field.use.ref);
+      })
+      .with({ kind: 'present' }, (found) => {
+        present.set(field.use.ref, found.value);
+        plan.scrub.add(found.value, { cardPart: findCardPart(field.use.sites) });
+      })
+      .with({ kind: 'missing' }, { kind: 'key-pair' }, () => {
+        throw new SecretRefusedError('there is no secret to type', { why: 'missing' });
+      })
+      .exhaustive();
+  }
+
+  // A fill that is over uses up no key.
+  run.signal.throwIfAborted();
+
+  // The scrub's lasting list never gets what a tap opened, which is known while it is on the page.
+  const opened =
+    locked.length === 0
+      ? null
+      : await plan.openLocked(run.fill.attempt.actionID, locked, run.signal);
+
+  return placed.map((field) => {
+    const value = present.get(field.use.ref) ?? opened?.get(field.use.ref);
+
+    if (value === undefined) {
       throw new SecretRefusedError('there is no secret to type', { why: 'missing' });
     }
 
-    const placement = field.use.binding.placement;
-    const cardPart = placement.kind === 'typed' ? placement.cardPart : undefined;
-
-    plan.scrub.add(read.value, { cardPart });
-
-    opened.push({
+    return {
       control: field.control,
-      cardPart,
-      value: read.value,
-      origins: field.use.binding.origins,
-    });
-  }
-
-  return opened;
+      cardPart: findCardPart(field.use.sites),
+      isLocked: locked.includes(field.use.ref),
+      value,
+      origins: field.origins,
+    };
+  });
 }
 
-interface HeldFill {
-  readonly fill: PageFill;
-  readonly page: BrowserPage;
-  readonly values: readonly OpenedValue[];
-  readonly hold: PageHold;
-  readonly signal: AbortSignal;
-  readonly scrub: SecretScrub;
-}
-
-async function typeHeld(held: HeldFill): Promise<string> {
-  const forms = held.values.flatMap((entry) => held.scrub.buildForms(entry.value, entry.cardPart));
-  let report: TypeReport;
+async function readReport(
+  earlier: readonly ValueForm[],
+  state: FillState,
+  run: () => Promise<FillReport>,
+): Promise<FillReport> {
+  let report: FillReport;
 
   try {
-    // The last moment before the values leave this process.
-    held.signal.throwIfAborted();
+    report = await run();
   } catch (error) {
-    held.hold.release();
-    throw error;
-  }
+    if (state.end?.kind === 'failed') {
+      throw state.end.error;
+    }
 
-  try {
-    report = await held.page.type({
-      origin: held.page.origin,
-      values: held.values,
-      submit: held.fill.submit,
-      signal: held.signal,
-    });
-  } catch (error) {
+    if (state.end !== null) {
+      return state.end.report;
+    }
+
+    if (state.opened === null) {
+      throw toCleanError(error, earlier);
+    }
+
     // Nobody knows what is on the page, so the values stay known until the tab leaves it.
-    void releaseWhenGone(held);
-    throw toCleanError(error, forms);
+    void releaseWhenGone(state.opened);
+    throw toCleanError(error, [...earlier, ...state.opened.forms]);
   }
 
-  if (report.kind === 'refused') {
-    held.hold.release();
-    throw new SecretRefusedError(scrubText(report.reason, forms));
+  if (state.end?.kind === 'failed') {
+    throw state.end.error;
   }
 
-  void releaseWhenGone(held);
+  if (state.end !== null) {
+    return state.end.report;
+  }
 
-  return scrubText(report.text, forms);
+  const opened = state.opened;
+
+  if (opened === null) {
+    if (report.hasFilled) {
+      throw new Error('the browser filled a page that it never described');
+    }
+
+    return scrubReport(report, earlier);
+  }
+
+  // Also when the browser says that it typed nothing, because a value it was given may be there.
+  void releaseWhenGone(opened);
+
+  return scrubReport(report, [...earlier, ...opened.forms]);
 }
 
 // A browser that can't say whether the tab left the page leaves the values known.
-async function releaseWhenGone(held: HeldFill): Promise<void> {
-  void endCardWhenGone(held);
+async function releaseWhenGone(opened: OpenedPage): Promise<void> {
+  void endCardWhenGone(opened);
 
   try {
-    await held.page.left;
+    await opened.page.left;
   } catch {
     return;
   }
 
-  held.hold.release();
+  opened.hold.release();
 }
 
-async function endCardWhenGone(held: HeldFill): Promise<void> {
+async function endCardWhenGone(opened: OpenedPage): Promise<void> {
   try {
-    await held.page.cardGone;
+    await opened.page.cardGone;
   } catch {
     return;
   }
 
-  held.hold.endCard();
+  opened.hold.endCard();
+}
+
+function scrubReport(report: FillReport, forms: readonly ValueForm[]): FillReport {
+  return report.page === null
+    ? report
+    : { ...report, page: { text: scrubText(report.page.text, forms) } };
 }

@@ -110,6 +110,26 @@ test.each([
   });
 });
 
+test('#reveal checks the binding of the tap before the form of the key, and refuses text that is no entry key under a tap for another call as a failed tap', async () => {
+  const ctx = setupTest();
+
+  const evidence = await ctx.tapFor('shed.approve');
+
+  const answer = await ctx.laptop.client.operations.act({
+    operation: 'shed.open',
+    input: {},
+    tap: { evidence, key: { lockID: 'lock-1', key: 'not a key' } },
+  });
+
+  expect({ answer, calls: ctx.locks.calls, acts: ctx.acts }).toStrictEqual({
+    answer: { kind: 'tap-refused', why: 'other-purpose' },
+
+    // from the ask for the tap alone
+    calls: [{ kind: 'read-needs', operation: 'shed.approve', input: {} }],
+    acts: [],
+  });
+});
+
 test('it refuses a key in a nixie where nothing can be locked, and runs nothing', async () => {
   const ctx = startLocksTransport({ hasLocks: false });
 

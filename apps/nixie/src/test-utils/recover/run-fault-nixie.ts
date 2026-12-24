@@ -13,11 +13,17 @@ import { buildJourneyClock } from '../build-journey-clock.ts';
 import { buildSplitRuntime } from '../build-split-runtime.ts';
 import { startProcessSandboxes } from '../start-process-sandboxes.ts';
 import { buildFaultWorker } from './build-fault-worker.ts';
+import { buildSwitchedRuntime } from './build-switched-runtime.ts';
 import { formatKillLine } from './format-kill-line.ts';
 import { parseFaultPoint } from './parse-fault-point.ts';
 
 // nixie refuses a setting it doesn't know, so the test build's own never reach it
-const { NIXIE_FAULT_POINT: faultPoint, NIXIE_TEST_SKIPPED_MS: skippedMs, ...env } = process.env;
+const {
+  NIXIE_FAULT_POINT: faultPoint,
+  NIXIE_TEST_SKIPPED_MS: skippedMs,
+  NIXIE_TEST_SANDBOX_HOST_OFF_PATH: sandboxHostOffPath,
+  ...env
+} = process.env;
 
 if (faultPoint !== undefined) {
   const point = parseFaultPoint(faultPoint);
@@ -63,7 +69,7 @@ process.exitCode = await runNixieCommand({
     const processes = startProcessSandboxes(dirname(env['NIXIE_DATA_PATH'] ?? tmpdir()));
 
     if (images.code === null) {
-      return processes;
+      return buildSwitchedRuntime(processes, sandboxHostOffPath);
     }
 
     const docker = startDockerRuntime({
@@ -91,7 +97,7 @@ process.exitCode = await runNixieCommand({
       },
     };
 
-    return buildSplitRuntime({ processes, code, images });
+    return buildSwitchedRuntime(buildSplitRuntime({ processes, code, images }), sandboxHostOffPath);
   },
   readText: (path) => readFile(path, 'utf8'),
   readGuestScript: () => readFile(join(import.meta.dir, 'model-guest.js')),

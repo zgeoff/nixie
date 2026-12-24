@@ -15,7 +15,7 @@ export async function writeUnlock(
   stored: Pick<Stored, 'listLocked' | 'unlock'>,
   unlocking: Unlocking,
 ): Promise<readonly SecretRef[]> {
-  const secrets = await stored.listLocked(tx, unlocking.lockID);
+  const secrets = await stored.listLocked(tx, { lockID: unlocking.lockID });
 
   for (const secret of secrets) {
     const value = secret.locked === null ? null : openLockedValue(unlocking.key, secret.locked);

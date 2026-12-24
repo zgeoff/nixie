@@ -1,19 +1,20 @@
 import type { Clock, NetworkSocket, NetworkSocketRequest } from '@heynixie/kernel';
-import { findBindingRefusal } from '../fetch/find-binding-refusal.ts';
 import type { OutgoingRequest } from '../fetch/find-binding-refusal.ts';
 import { makeBoundFetch } from '../fetch/make-bound-fetch.ts';
-import type { Binding, SecretScrub, SecretSource } from '../types.ts';
+import type { SecretScrub, SecretSource, Sites } from '../types.ts';
+import { createBindingWatch } from './create-binding-watch.ts';
 import { createRequestsInFlight } from './create-requests-in-flight.ts';
 import { createTokenRenewals } from './create-token-renewals.ts';
 import { createTypedValues } from './create-typed-values.ts';
 import { endWithBody } from './end-with-body.ts';
-import { findUseRefusal } from './find-use-refusal.ts';
 import { openSecretSocket } from './open-secret-socket.ts';
 import { runPageFill } from './run-page-fill.ts';
+import type { OpenLocked } from './run-page-fill.ts';
 import { sendGrant } from './send-grant.ts';
-import { toWebBinding } from './to-web-binding.ts';
+import { toWebSites } from './to-web-sites.ts';
 import type {
-  Browser,
+  FillPage,
+  FillReport,
   HeldFill,
   HeldUse,
   LastSource,
@@ -28,6 +29,7 @@ import { waitOrStop } from './wait-or-stop.ts';
 export interface SecretDoorPlan {
   readonly clock: Clock;
   readonly scrub: SecretScrub;
+  readonly openLocked: OpenLocked;
 }
 
 export interface SecretDoor {
@@ -43,7 +45,7 @@ export interface SecretDoor {
     request: NetworkSocketRequest,
     out: SocketOut,
   ) => Promise<NetworkSocket>;
-  readonly fillPage: (fill: HeldFill, browser: Browser) => Promise<string>;
+  readonly fillPage: (fill: HeldFill, fillPage: FillPage) => Promise<FillReport>;
   readonly pageChecks: PageChecks;
 
   // Ends every use of a secret that was given a new value or a new sign-in.
@@ -55,7 +57,7 @@ export interface SecretDoor {
 
   // Ends each request and socket that the secret's new sites leave out, and each page fill. A renewal
   // goes on, because the provider may have replaced the token already.
-  readonly cutRequests: (ref: string, sites: Binding | null) => void;
+  readonly cutRequests: (ref: string, sites: Sites | null) => void;
 
   // Why a sign-in's renewals fail, or null.
   readonly getTrouble: (ref: string) => SignInTrouble | null;
@@ -94,23 +96,17 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
   return {
     pageChecks: typed.checks,
     fetch: async (held, url, init, out) => {
-      const named = toOutgoing(url, init);
+      const watch = createBindingWatch(toOutgoing(url, init));
 
       // It can be cut off from here, before anything of the secret is read.
-      const request = requests.start(
-        held.ref,
-        joinSignals(init.signal, out.signal),
-        (sites) => named !== null && findBindingRefusal(sites, named) === null,
-      );
-
+      const request = requests.start(held.ref, joinSignals(init.signal, out.signal), watch.mayGoOn);
       let reply: Response;
 
       try {
         const use = await held.readUse();
 
         const boundFetch = makeBoundFetch({
-          binding: use.binding,
-          findRefusal: (outgoing) => findUseRefusal(use, out, outgoing),
+          pickBinding: (outgoing) => watch.pick(use, out, outgoing),
           source: toSource(use),
           send: out.send,
           scrub: plan.scrub,
@@ -126,12 +122,10 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
     },
 
     connect: async (held, url, given, out) => {
-      const outgoing = toOutgoing(toWebAddress(url), given);
+      const watch = createBindingWatch(toOutgoing(toWebAddress(url), given));
 
-      const request = requests.start(
-        held.ref,
-        joinSignals(given.signal, out.signal),
-        (sites) => outgoing !== null && findBindingRefusal(toWebBinding(sites), outgoing) === null,
+      const request = requests.start(held.ref, joinSignals(given.signal, out.signal), (sites) =>
+        watch.mayGoOn(toWebSites(sites)),
       );
 
       let use: SecretUse;
@@ -146,7 +140,8 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
       return openSecretSocket(
         {
           out,
-          use,
+          pickBinding: (outgoing) =>
+            watch.pick({ ...use, sites: toWebSites(use.sites) }, out, outgoing),
           scrub: plan.scrub,
           source: toSource(use),
           headers: given.headers ?? new Headers(),
@@ -156,22 +151,21 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
       );
     },
 
-    fillPage: async (fill, browser) => {
-      const started = fill.fields.map((field) => requests.start(field.held.ref, fill.signal));
-      const signal = AbortSignal.any(started.map((request) => request.signal));
+    fillPage: async (fill, fillPage) => {
+      const started = fill.fields.map((field) => requests.start(field.held.ref));
+
+      // A fill with no secret has only the attempt to stop it.
+      const signal = AbortSignal.any([
+        fill.attempt.signal,
+        ...started.map((request) => request.signal),
+      ]);
 
       try {
-        const fields = await Promise.all(
-          fill.fields.map(async (field) => ({
-            control: field.control,
-            use: await field.held.readUse(),
-          })),
-        );
-
         return await runPageFill(
-          { browser, typed, scrub: plan.scrub },
-          { ...fill, fields },
+          { typed, scrub: plan.scrub, openLocked: plan.openLocked },
+          fill,
           signal,
+          fillPage,
         );
       } finally {
         for (const request of started) {

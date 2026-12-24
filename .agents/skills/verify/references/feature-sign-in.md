@@ -14,13 +14,8 @@ and nixie keeps the browser signed in on later visits.
   the user typed.
 - kept-session: when the user reloads the page or returns later, nixie opens the conversation, also
   after nixie itself stopped and started again.
-- passkey-offer: right after Enrol, the dialog "Add a passkey" offers to add one. "Not now" closes
-  it with none added. `sign-in` and `enrol-code` press "Not now".
-- passkey: nixie asks for a passkey before a press that gives it more freedom, such as saving a
-  wider rule, before a change to when the browser locks by itself, and before it opens a locked
-  browser. When nixie holds no passkey, "Lock now" and each of these presses but "Open with your
-  passkey" open the same dialog, and go on once the user adds one. "Not now" leaves the change
-  undone.
+- passkey: the user adds a passkey right after Enrol, or at the first press that needs one, and
+  nixie asks for it again before later ones.
 - sign-out: "Sign out" in the header ends the session, and the form comes back.
 
 ## How a user reaches it
@@ -58,11 +53,13 @@ end nixie, and open the page once more. nixie is the `run-fault-nixie.js start` 
 working directory holds the file in `data.endpoints.db` of `bun verify status`. End it with
 `kill -9`, and the harness starts it again on the same data.
 
-To add a passkey, press a button that asks for one, such as "Lock now" in the
-[lock map](feature-lock.md) or "Save" on a wider rule in the [rules map](feature-rules.md). Then
-press "Add a passkey" in the dialog. Read in the log that nixie holds it, and each tap after it:
+To add a passkey, press "Lock now", then "Add a passkey" in the dialog, which locks the browser.
+Open it again. Read the passkey and each tap in the log:
 
 ```wringer
+bun verify browser click --role button --name 'Lock now'
+bun verify browser click --role button --name 'Add a passkey'
+bun verify browser click --role button --name 'Open with your passkey'
 bun verify db query "select seq, kind from events_log where kind like 'devices.passkey-%' order by seq"
 ```
 
@@ -76,14 +73,14 @@ bun verify http request --path /control/devices
 
 ## Gotchas
 
-- The browser holds passkeys in software, and says yes to every passkey sheet by itself. Once nixie
-  holds a passkey, no press opens "Add a passkey", so read each later tap in the log.
-- One tap covers the presses of the next 10 minutes. To see the next press take a tap, move the
-  clock 11 minutes with `action advance-clock`. Opening a locked browser, and changing when it locks
-  by itself, take a tap each time.
+- `sign-in` and `enrol-code` press "Not now" on the offer of a passkey.
+- You never answer a passkey sheet, because the browser holds passkeys in software and accepts each
+  sheet by itself. The dialog "Add a passkey" opens only while nixie holds none.
+- One tap covers most presses of the next 10 minutes. Run `action advance-clock --minutes 11` to
+  make the next press take a tap.
 - Each tab holds its own passkeys, and loses them on `browser reset`, on `sign-in --reset` and when
-  a command that runs past its deadline makes the browser replace the tab. nixie still counts them,
-  so the next tap fails. Run `up --restart` to start with none.
+  a command runs past its deadline. nixie still counts them, so the next tap fails. Run
+  `up --restart` to start with none.
 - On `preview`, nobody can add a passkey, because the preview's nixie takes one only at `localhost`.
 - Only a browser with no session shows the form. After `up`, the browser has none until the first
   `sign-in` or `enrol-code`. Run `bun verify browser reset` to drop the session. `sign-in --reset`

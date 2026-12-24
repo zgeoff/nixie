@@ -11,7 +11,8 @@ import { withSecrets } from '../sealed/with-secrets.ts';
 import { secretsFor } from '../stored/secrets-for.ts';
 import { buildPlainNetwork } from '../test-utils/build-plain-network.ts';
 import { openWorkWeb } from '../test-utils/open-work-web.ts';
-import type { SignIn, Sites } from './attach-use.ts';
+import type { Binding } from '../types.ts';
+import type { SignIn } from './attach-use.ts';
 import { writeOwnSites } from './own-sites.ts';
 import { secrets } from './secrets.ts';
 import { SITES_KINDS, SITES_MIGRATION, SITES_PROJECTION } from './sites-projection.ts';
@@ -31,7 +32,7 @@ async function setupTest() {
     roles: { owner: 'Owner' },
   };
 
-  const sites: Sites = {
+  const sites: Binding = {
     origins: ['https://mail.test'],
     methods: ['GET'],
     placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },

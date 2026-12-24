@@ -4,8 +4,8 @@ import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { buildRecordedSend } from '../test-utils/build-recorded-send.ts';
 import type { Binding, SecretRead } from '../types.ts';
-import { findBindingRefusal } from './find-binding-refusal.ts';
 import { makeBoundFetch } from './make-bound-fetch.ts';
+import { pickBinding } from './pick-binding.ts';
 
 function setupTest(answers: readonly Response[], binding?: Binding) {
   const held: { read: SecretRead; reads: number } = {
@@ -24,8 +24,7 @@ function setupTest(answers: readonly Response[], binding?: Binding) {
   };
 
   const boundFetch = makeBoundFetch({
-    binding: bound,
-    findRefusal: (request) => findBindingRefusal(bound, request),
+    pickBinding: (request) => pickBinding(bound, request),
     source: {
       read: () => {
         held.reads += 1;
@@ -268,13 +267,15 @@ test('it scrubs the secret from each event of a stream', async () => {
 
 test('it scrubs the secret from an error the send throws, and drops its cause', async () => {
   const boundFetch = makeBoundFetch({
-    binding: {
-      origins: ['https://model.test'],
-      paths: ['/v1'],
-      methods: ['POST'],
-      placement: { kind: 'stand-in', header: 'x-api-key', standIn: 'nixie-stand-in' },
-    },
-    findRefusal: () => null,
+    pickBinding: () => ({
+      kind: 'fits',
+      binding: {
+        origins: ['https://model.test'],
+        paths: ['/v1'],
+        methods: ['POST'],
+        placement: { kind: 'stand-in', header: 'x-api-key', standIn: 'nixie-stand-in' },
+      },
+    }),
     source: { read: () => Promise.resolve({ kind: 'present', value: 'garden-secret-value' }) },
     send: () =>
       Promise.reject(

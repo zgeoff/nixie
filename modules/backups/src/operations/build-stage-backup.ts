@@ -1,5 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { ASKS_FOR_BACKUP, BACKUP_SET_SUBJECT_TYPE } from '../constants.ts';
 import { readAskedSetID } from '../state/read-asked-set-id.ts';
@@ -16,15 +16,12 @@ const stageRefusal = z.discriminatedUnion('code', [
   z.object({ code: z.literal('set-waits'), set: z.int() }),
 ]);
 
+type StageRefusal = z.infer<typeof stageRefusal>;
+
 // Asks for a set, which the worker makes, because no copy of the store can be made in a transaction.
 export function buildStageBackup(
   isOn: boolean,
-): Operation<
-  BackupsScope,
-  z.infer<typeof stageInput>,
-  z.infer<typeof stageOutput>,
-  z.infer<typeof stageRefusal>
-> {
+): Operation<BackupsScope, z.infer<typeof stageInput>, z.infer<typeof stageOutput>, StageRefusal> {
   return {
     description:
       'Asks for a backup now, ahead of the schedule. Returns at once, and backups_read tells how it ' +
@@ -35,23 +32,18 @@ export function buildStageBackup(
     input: stageInput,
     output: stageOutput,
     refusal: stageRefusal,
+    check: async (_input, tx) => {
+      const refusal = await readStageRefusal(tx, isOn);
+
+      return refusal === null ? undefined : refuse(refusal);
+    },
     impact: () => ASKS_FOR_BACKUP,
     describe: () => ({ sentence: 'Back up now', fields: [], approveLabel: 'Back up' }),
     apply: async (tx) => {
-      if (!isOn) {
-        return refuse({ code: 'off' } as const);
-      }
+      const refusal = await readStageRefusal(tx, isOn);
 
-      const isRestored = await readIsRestored(tx);
-
-      if (isRestored) {
-        return refuse({ code: 'restore-waits' } as const);
-      }
-
-      const waiting = await readSet(tx, { states: ['staged'], order: 'newest' });
-
-      if (waiting !== null) {
-        return refuse({ code: 'set-waits', set: waiting.set } as const);
+      if (refusal !== null) {
+        return refuse(refusal);
       }
 
       const askedSetID = await readAskedSetID(tx);
@@ -68,4 +60,24 @@ export function buildStageBackup(
       return done({ kind: 'asked' } as const);
     },
   };
+}
+
+// Why an ask would make no set now, or null.
+async function readStageRefusal(
+  tx: ReadTx<BackupsScope>,
+  isOn: boolean,
+): Promise<StageRefusal | null> {
+  if (!isOn) {
+    return { code: 'off' };
+  }
+
+  const isRestored = await readIsRestored(tx);
+
+  if (isRestored) {
+    return { code: 'restore-waits' };
+  }
+
+  const waiting = await readSet(tx, { states: ['staged'], order: 'newest' });
+
+  return waiting === null ? null : { code: 'set-waits', set: waiting.set };
 }

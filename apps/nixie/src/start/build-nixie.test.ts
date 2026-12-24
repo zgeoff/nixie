@@ -8,7 +8,6 @@ import { z } from 'zod';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import { buildNixie } from './build-nixie.ts';
 import { LONG_QUESTION_OPERATIONS } from './constants.ts';
-import { findConsentIssue } from './find-consent-issue.ts';
 import { systemIDs } from './system-ids.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
 import { buildTestNixie } from './test-utils/start-test-nixie.ts';
@@ -236,7 +235,7 @@ test('it installs every operation the consent config waits 14 days on', () => {
     (listed) => listed.operation,
   );
 
-  expect(findConsentIssue(LONG_QUESTION_OPERATIONS, installed)).toBeNull();
+  expect(installed).toIncludeAllMembers([...LONG_QUESTION_OPERATIONS]);
 });
 
 test('it lets a rule allow an action by the short ID of the thing it uses, on a host with no assistant', async () => {

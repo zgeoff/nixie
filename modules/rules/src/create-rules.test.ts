@@ -18,6 +18,7 @@ import { buildStubKeeper } from './test-utils/build-stub-keeper.ts';
 import { buildTestFetch } from './test-utils/build-test-fetch.ts';
 import { buildWalletFeature } from './test-utils/build-wallet-feature.ts';
 import { startDeskHost } from './test-utils/start-desk-host.ts';
+import type { RuleBody } from './types.ts';
 
 interface NotebookTables {
   readonly notebook_notes: { note_id: string };
@@ -113,6 +114,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       widensAccess: 'ask',
       widenByRule: [{ actorID: 'system/host', operations: ['devices.issue-operator-code'] }],
       alwaysAsk: [],
+      neverAsk: [],
       neverStanding: [],
       tapLevels,
       isPresent: (presence, level) => presence.evidence === 'fresh' || presence.evidence === level,
@@ -2603,6 +2605,47 @@ test('it flags an effect that no installed feature has in the action it tests', 
       issues: [
         'the action names the effect desk.polish, which no installed feature has, so no such action can run',
       ],
+    },
+  });
+});
+
+test('it lets a read that never asks run past a rule that asks, and tests it the same way', async () => {
+  const desk = await startDeskHost({ consent: { neverAsk: ['web.open'] } });
+
+  const body: RuleBody = { name: 'ask reads', ruling: 'ask', impact: { changesData: false } };
+
+  await desk.you.act('rules.change', { kind: 'write', body });
+
+  const opened = await desk.assistant.act('web.open', { url: 'https://garden.test/peas' });
+
+  const tested = await desk.you.act('rules.test', {
+    draft: { body },
+    action: {
+      operation: 'web.open',
+      actorID: 'assistant',
+      input: { url: 'https://garden.test/peas' },
+      impact: {
+        changesData: false,
+        undoable: true,
+        widensAccess: false,
+        destinations: [{ kind: 'host', id: 'garden.test' }],
+      },
+    },
+  });
+
+  const allowed = {
+    kind: 'allow' as const,
+    text: 'nixie never asks before web.open, and no rule refuses it',
+    credits: [],
+  };
+
+  expect({ opened: opened.kind, tested }).toStrictEqual({
+    opened: 'done',
+    tested: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { current: allowed, draft: allowed, issues: [] },
+      sources: expect.any(Array),
     },
   });
 });

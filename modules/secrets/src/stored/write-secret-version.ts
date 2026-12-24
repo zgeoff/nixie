@@ -216,7 +216,7 @@ export async function writeSecretWithdrawal<
   const withdrawn = { type: context.subjectType, id: row.subject_id };
 
   // Nobody can send it, so nothing of the value stays for a last use.
-  if (row.lock_id !== null) {
+  if (row.lock_id !== null || (sealed !== null && sealed.signingKey !== null)) {
     await writeLockedVersion(
       tx,
       context,
@@ -236,7 +236,7 @@ export async function writeSecretWithdrawal<
   await writeSecretVersion(
     tx,
     context,
-    { ...sealed, value },
+    { value, label: sealed.label, shortID: sealed.shortID },
     {
       ref,
       version,
