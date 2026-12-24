@@ -175,6 +175,7 @@ interface ListedServer {
   signIn: { clientID: string; scopes: string[]; isEnded: boolean } | null;
   trouble: { reason: string; nextTryAtMs: number } | null; // nixie's words. null while listings work
   isUnhealthy: boolean; // the third failure in a row, until a listing works
+  asksAgainAtMs: number | null; // set while nixie leaves alone a server that changed too often
   tools: { name: string; isReadOnly: boolean }[] | null; // null until the first listing
   leftOut: { name: string; reason: string }[]; // each tool that nixie can't offer
   gone: string[]; // the last 50 tools that this connection listed once and the server has dropped
@@ -273,9 +274,15 @@ The agent already tells each thread which tools came and went, so the second mes
 out. A message names 10 tools of each kind at most, and counts the rest.
 
 nixie keeps each listing that differs from the last, up to 1 MiB, whatever order the tools come in.
-A server that keeps changing its tools therefore fills the log until you disconnect it. A changed
-tool puts a line in the conversation. A change to the tools left out shows only on the page, and
-nixie stores it without a line.
+A changed tool puts a line in the conversation. A change to the tools left out shows only on the
+page.
+
+**A server that changes too often** could fill your disk while nobody watches, so nixie keeps 10
+listings of a server in any 24 hours, its first among them. nixie then asks the server for its tools
+no more until the oldest of the 10 is a day old. The tools that nixie knows keep working, and the
+page says when nixie looks again. When you save a change to the server, nixie looks at once and
+counts from zero. The count comes from the events, so a restart doesn't clear it. One server can add
+10 MiB of listings a day at most.
 
 **When a listing fails,** the next one waits a minute, then twice as long each time, up to an hour,
 as built. Until one works, `check` refuses each call of the server's tools as `unreachable` with the
@@ -361,8 +368,9 @@ Everything they hold is sealed.
 "Servers" is at `/servers`. It reads `mcp.list-servers` again on each `mcp.` event.
 
 - Each server shows its name, your description, its address, how it is connected and its trouble
-  with the next try. Its tools follow, each marked "only reads" or "changes things", and then those
-  left out, with why, and those the server dropped.
+  with the next try. For a server that changed its tools too often, it says when nixie looks at them
+  again. Its tools follow, each marked "only reads" or "changes things", and then those left out,
+  with why, and those the server dropped.
 - Each has "Disconnect" and "Change", which opens the form below with all but the key filled in. A
   server with a sign-in has "Sign in", or "Sign in again" once you have signed in to it before.
 - "Connect a server" asks for the name, the address, the description and the private range, and then
