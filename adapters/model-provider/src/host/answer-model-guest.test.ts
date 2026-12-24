@@ -28,14 +28,23 @@ function setupTest() {
     { type: 'tool-use', id: 'call_2|fc_2', name: 'dig', input: { bed: 'south' } },
   ];
 
-  const messagesTurn = { said: messagesSaid, useIDs: ['call_1', 'call_2'] } as const;
-  const responsesTurn = { said: responsesSaid, useIDs: ['call_1|fc_1', 'call_2|fc_2'] } as const;
+  const messagesTurn = {
+    source: { provider: 'anthropic', api: 'anthropic-messages' },
+    said: messagesSaid,
+    useIDs: ['call_1', 'call_2'],
+  } as const;
+
+  const responsesTurn = {
+    source: { provider: 'openai', api: 'openai-responses' },
+    said: responsesSaid,
+    useIDs: ['call_1|fc_1', 'call_2|fc_2'],
+  } as const;
 
   const routes = {
     'anthropic key': {
       list: 'anthropic',
-      source: { provider: 'anthropic', api: 'anthropic-messages' },
-      turn: messagesTurn,
+      turn: { ...messagesTurn, source: { provider: 'anthropic', api: 'anthropic-messages' } },
+      moved: responsesTurn,
       route: {
         api: 'anthropic-messages',
         baseURL: 'https://messages.example.test',
@@ -44,8 +53,8 @@ function setupTest() {
     },
     'claude plan': {
       list: 'anthropic',
-      source: { provider: 'anthropic', api: 'anthropic-messages' },
-      turn: messagesTurn,
+      turn: { ...messagesTurn, source: { provider: 'anthropic', api: 'anthropic-messages' } },
+      moved: responsesTurn,
       route: {
         api: 'anthropic-messages',
         baseURL: 'https://messages.example.test',
@@ -54,8 +63,8 @@ function setupTest() {
     },
     openrouter: {
       list: 'openrouter',
-      source: { provider: 'openrouter', api: 'anthropic-messages' },
-      turn: messagesTurn,
+      turn: { ...messagesTurn, source: { provider: 'openrouter', api: 'anthropic-messages' } },
+      moved: responsesTurn,
       route: {
         api: 'anthropic-messages',
         baseURL: 'https://router.example.test/api',
@@ -64,8 +73,8 @@ function setupTest() {
     },
     'openai key': {
       list: 'openai',
-      source: { provider: 'openai', api: 'openai-responses' },
-      turn: responsesTurn,
+      turn: { ...responsesTurn, source: { provider: 'openai', api: 'openai-responses' } },
+      moved: messagesTurn,
       route: {
         api: 'openai-responses',
         baseURL: 'https://responses.example.test/v1',
@@ -74,8 +83,11 @@ function setupTest() {
     },
     'chatgpt plan': {
       list: 'chatgpt',
-      source: { provider: 'openai-codex', api: 'openai-codex-responses' },
-      turn: responsesTurn,
+      turn: {
+        ...responsesTurn,
+        source: { provider: 'openai-codex', api: 'openai-codex-responses' },
+      },
+      moved: messagesTurn,
       route: {
         api: 'openai-responses',
         baseURL: 'https://plan.example.test/codex',
@@ -483,7 +495,10 @@ test.each(['anthropic key', 'claude plan', 'openrouter', 'openai key', 'chatgpt 
     const inputSchema = { type: 'object', properties: { bed: { type: 'string' } } };
     const picture = { mediaType: 'image/png', data: 'Qg==' };
 
-    const buildRequest = (model: string): ModelRequest => ({
+    const buildRequest = (
+      model: string,
+      turn: typeof row.turn | typeof row.moved,
+    ): ModelRequest => ({
       cacheKey: 'conversation',
       system: 'You help with the garden.',
       tools: [{ name: 'dig', description: 'Digs a bed.', inputSchema }],
@@ -491,12 +506,12 @@ test.each(['anthropic key', 'claude plan', 'openrouter', 'openai key', 'chatgpt 
         { role: 'user', text: 'Which fern is this?', pictures: [picture] },
         {
           role: 'assistant',
-          source: { ...row.source, model },
-          content: row.turn.said,
+          source: { ...turn.source, model },
+          content: turn.said,
         },
         {
           role: 'result',
-          toolUseID: row.turn.useIDs[0],
+          toolUseID: turn.useIDs[0],
           name: 'dig',
           isError: true,
           text: 'The bed is frozen.',
@@ -504,7 +519,7 @@ test.each(['anthropic key', 'claude plan', 'openrouter', 'openai key', 'chatgpt 
         },
         {
           role: 'result',
-          toolUseID: row.turn.useIDs[1],
+          toolUseID: turn.useIDs[1],
           name: 'dig',
           isError: false,
           text: 'Dug.',
@@ -542,7 +557,12 @@ test.each(['anthropic key', 'claude plan', 'openrouter', 'openai key', 'chatgpt 
     const unlisted = { ...route, model: 'home-moss', effort: 'medium' } as const;
 
     for (const profile of profiles) {
-      await readAnswer({ ...profile, cacheLifetime: 'long' }, buildRequest(profile.model));
+      await readAnswer(
+        { ...profile, cacheLifetime: 'long' },
+        buildRequest(profile.model, row.turn),
+      );
+
+      await readAnswer({ ...profile, cacheLifetime: 'long' }, buildRequest('fern-1', row.moved));
 
       await readAnswer(
         { ...profile, cacheLifetime: 'short', maxTokens: 1000 },
@@ -552,7 +572,7 @@ test.each(['anthropic key', 'claude plan', 'openrouter', 'openai key', 'chatgpt 
 
     await readAnswer(
       { ...unlisted, cacheLifetime: 'short', unlisted: { contextWindow: 32_000 } },
-      buildRequest('home-moss'),
+      buildRequest('home-moss', row.turn),
     );
 
     const sent = await Promise.all(

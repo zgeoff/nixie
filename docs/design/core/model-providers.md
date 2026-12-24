@@ -262,10 +262,8 @@ turn, so the model knows what it already did.
   too when the list has more than one step for long prompts.
 - An adapter's error names the status and the kind of failure. It never repeats the reply.
 - nixie sends a request out of the sandbox only when it names the model and the upstream that you
-  chose, and has the shape of nixie's own requests. A hostile answer could take over the program
-  that reads it, and that program could wait in the sandbox for the next request. nixie refuses a
-  tool that the provider runs itself, a tool server, a picture that is only an address, and a beta
-  feature that nixie doesn't use. It writes the request again from what it checked.
+  chose, and has the shape of nixie's own requests, because a hostile answer could take over the
+  program that reads it.
 
 ### Connecting
 
