@@ -1217,7 +1217,7 @@ test('it names a sender as its distribution does, and words a ruling and a file 
   });
 });
 
-test("it words a message for the user's own page at once when a read fails, and still holds it for the thread", async () => {
+test('it says at once that a read failed to a reader who asks once, and still holds the message for the thread', async () => {
   const ctx = await setupTest();
 
   const surfaceHost = createSurfaceHost({

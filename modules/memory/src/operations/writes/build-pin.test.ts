@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { EVENTS_OWNER } from '@heynixie/events';
+import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import type { SubjectID } from '@heynixie/kernel';
 import { readDone, readDoneValue } from '../../test-utils/read-done.ts';
 import { startMemoryHost } from '../../test-utils/start-memory-host.ts';
@@ -23,6 +25,36 @@ test('it refuses a pin that would take the pinned items past their budget', asyn
   });
 
   expect(pinned).toMatchObject({ kind: 'refused', refusal: { code: 'PINNED_CORE_FULL' } });
+});
+
+test('it shows you no words for the assistant when it refuses to pin an item it cannot read', async () => {
+  const ctx = await startMemoryHost({});
+
+  const rain = await readDoneValue(
+    ctx.owner.act('memory.remember', { text: 'Likes rain', subject: 'owner' }),
+  );
+
+  const event = await ctx.store.withReadTransaction((tx) =>
+    EVENTS_OWNER.toTables(tx)
+      .selectFrom('events_log')
+      .select('event_id')
+      .where('subject_id', '=', rain.itemID)
+      .executeTakeFirstOrThrow(),
+  );
+
+  await seedDamagedPayload(ctx.store, event.event_id);
+
+  const pinned = await ctx.owner.act('memory.pin', {
+    item: rain.itemID,
+    version: 1,
+    isPinned: true,
+  });
+
+  expect(pinned).toMatchObject({
+    kind: 'refused',
+    refusal: { code: 'DAMAGED', message: expect.stringContaining('Robin can forget it') },
+    sentence: 'nixie cannot read the item. It can still be forgotten.',
+  });
 });
 
 test('it weighs a pin against 3 pinned items in as many reads as 1, and an edit of one against the other 2', async () => {

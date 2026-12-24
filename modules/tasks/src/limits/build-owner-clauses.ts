@@ -1,9 +1,4 @@
-// What the user must do to let a task go on, as a text says it.
-export interface OwnerClauses {
-  readonly raises: string;
-  readonly chooses: string;
-  readonly must: string;
-}
+import type { OwnerClauses } from '../types.ts';
 
 // ownerName is the user's configured name, for a model, or null for the user's own page.
 export function buildOwnerClauses(ownerName: string | null): OwnerClauses {

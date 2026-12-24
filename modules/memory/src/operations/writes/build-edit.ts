@@ -11,6 +11,7 @@ import { pickItemRefusal } from '../../items/pick-item-refusal.ts';
 import { readContentRefusal } from '../../items/read-content-refusal.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
+import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
 import type { MemoryParts } from '../types.ts';
 import { memoryRefusal, writtenOutput } from '../written-output.ts';
 import {
@@ -33,6 +34,7 @@ export function buildEdit(
     input: editInput,
     output: writtenOutput,
     refusal: memoryRefusal,
+    describeRefusal: describeMemoryRefusal,
     content: ['text', 'gist', 'topic', 'triggers'],
     check: async (input, tx) => {
       const found = await readEditable(tx, parts, input);

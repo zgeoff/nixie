@@ -81,7 +81,9 @@ function setupTest() {
 
     // Starts nixie with a gate whose bell rang just now, and returns what a wait of the conversation for
     // the bell has just missed.
-    readMissedRing: async (formatRing: (rangAt: string, note: string) => string) => {
+    readMissedRing: async (
+      formatRing: (rangAt: string, note: string, reminder: string) => string,
+    ) => {
       const folder = mkdtempSync(join(tmpdir(), 'nixie-gate-'));
 
       onTestFinished(() => {
@@ -91,8 +93,12 @@ function setupTest() {
       const store = await writeInstalledStore(folder);
 
       const rang = threads.messages.type({
-        value: z.object({ rangAtMs: field.time(), note: field.outsideText() }),
-        formatWords: (shown) => formatRing(String(shown.rangAtMs), shown.note),
+        value: z.object({
+          rangAtMs: field.time(),
+          note: field.outsideText(),
+          reminder: field.modelText(),
+        }),
+        formatWords: (shown) => formatRing(String(shown.rangAtMs), shown.note, shown.reminder),
         formatUserWords: () => 'Somebody rang your bell.',
       });
 
@@ -118,7 +124,11 @@ function setupTest() {
                 {
                   atMs: tx.nowMs,
                   name: 'rang',
-                  value: { rangAtMs: Date.parse('2027-06-01T08:30Z'), note: 'the courier' },
+                  value: {
+                    rangAtMs: Date.parse('2027-06-01T08:30Z'),
+                    note: 'the courier',
+                    reminder: 'Sign for the seeds.',
+                  },
                   copies: [],
                 },
               ]),
@@ -210,6 +220,21 @@ test('it words what a new wait just missed as its message would read, with the t
       atMs: expect.any(Number),
       text: expect.stringMatching(
         /^The bell rang at 2027-06-01T17:30:00\+09:00 \(Tuesday\): <tool-result source="untrusted" fence="(?<fence>[0-9a-f]{12})">\nthe courier\n<\/tool-result fence="\k<fence>">$/u,
+      ),
+    },
+  ]);
+});
+
+test('it puts what a model wrote in a block of its own in what a new wait just missed', async () => {
+  const ctx = setupTest();
+
+  const recent = await ctx.readMissedRing((_rangAt, _note, reminder) => reminder);
+
+  expect(recent).toStrictEqual([
+    {
+      atMs: expect.any(Number),
+      text: expect.stringMatching(
+        /^<model-text id="(?<id>[0-9a-f]{12})">Sign for the seeds\.<\/model-text id="\k<id>">$/u,
       ),
     },
   ]);

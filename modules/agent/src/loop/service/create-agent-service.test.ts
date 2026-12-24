@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test';
+import { text } from '@heynixie/threads';
+import { buildMessage } from '@heynixie/threads/test-utils';
 import type { ModelRequest } from '../../types.ts';
 import { startGarden } from '../test-utils/start-garden.ts';
 import type { GardenOptions } from '../test-utils/types.ts';
+import type { MessageReader } from './types.ts';
 
 async function setupTest(options: GardenOptions = {}) {
   const garden = await startGarden(options);
@@ -232,6 +235,22 @@ test('it words a message with the name of an operation that the thread may not r
   });
 });
 
+test('it asks once, in the words of the user, for a message on the page of the user', async () => {
+  const ctx = await setupTest();
+
+  const readers: MessageReader[] = [];
+
+  ctx.hooks.reading = (reader) => {
+    readers.push(reader);
+
+    return Promise.resolve();
+  };
+
+  await ctx.wordForUser(buildMessage({ declaredBy: text, value: { text: 'The peas are up.' } }));
+
+  expect(readers).toMatchObject([{ threadID: 'bed', isForUser: true, triesOnce: true }]);
+});
+
 test('it only looks up a cut use once the user has ended the turn, and says so when it never ran', async () => {
   const ctx = await setupTest();
 
@@ -339,7 +358,7 @@ test('it drops an answer that a hook refused once a message it read is forgotten
   expect({
     count: ctx.requests.length,
     log,
-    copies: texts.filter((text) => text.includes('oak')),
+    copies: texts.filter((one) => one.includes('oak')),
   }).toStrictEqual({ count: 2, log: ['said: Hello.', 'turn finished'], copies: [] });
 });
 

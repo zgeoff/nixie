@@ -1,7 +1,6 @@
 import { match } from 'ts-pattern';
-import type { LimitMeter, RunMeter } from '../types.ts';
+import type { LimitMeter, OwnerClauses, RunMeter } from '../types.ts';
 import { buildOwnerClauses } from './build-owner-clauses.ts';
-import type { OwnerClauses } from './build-owner-clauses.ts';
 
 export interface ReachedLimit {
   // The task's name.

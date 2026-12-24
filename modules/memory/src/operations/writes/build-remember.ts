@@ -8,6 +8,7 @@ import type { StoredBody } from '../../items/build-memory-items.ts';
 import { collectUniqueSources } from '../../items/collect-unique-sources.ts';
 import { readContentRefusal } from '../../items/read-content-refusal.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
+import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
 import type { MemoryParts } from '../types.ts';
 import { memoryRefusal, writtenOutput } from '../written-output.ts';
 import {
@@ -35,6 +36,7 @@ export function buildRemember(
     input: rememberInput,
     output: writtenOutput,
     refusal: memoryRefusal,
+    describeRefusal: describeMemoryRefusal,
     content: ['text', 'gist', 'topic', 'triggers'],
     check: async (input, tx) => {
       const refusal = await readRememberRefusal(tx, parts, input);

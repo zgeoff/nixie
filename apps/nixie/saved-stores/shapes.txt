@@ -175,7 +175,7 @@ kernel.action-settled clear{reads:[],state:string} payload{result:{actionID:stri
 kernel.action-settled clear{reads:[],state:string} payload{result:{actionID:string,by:{kind:string},kind:string}} references[] attachments[]
 kernel.action-settled clear{reads:[],state:string} payload{result:{actionID:string,byActorID:string,kind:string,note:string}} references[] attachments[]
 kernel.action-settled clear{reads:[],state:string} payload{result:{actionID:string,byActorID:string,kind:string}} references[] attachments[]
-kernel.action-settled clear{reads:[],state:string} payload{result:{actionID:string,kind:string,refusal:{code:string,message:string}}} references[] attachments[]
+kernel.action-settled clear{reads:[],state:string} payload{result:{actionID:string,kind:string,refusal:{code:string,message:string},sentence:string}} references[] attachments[]
 kernel.action-settled clear{reads:[],state:string} payload{result:{actionID:string,kind:string,source:string}} references[] attachments[]
 kernel.action-settled clear{reads:[],state:string} payload{result:{actionID:string,kind:string,sources:[],value:null}} references[] attachments[]
 kernel.action-settled clear{reads:[],state:string} payload{result:{actionID:string,kind:string,sources:[],value:{abandonedSends:number,erasedEvents:number,erasedResults:number,withdrawnQuestions:number}}} references[] attachments[]

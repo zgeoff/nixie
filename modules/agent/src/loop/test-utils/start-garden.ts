@@ -1,6 +1,7 @@
 import type { JsonObject, ReadTx, WiredTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
+import type { Message } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { AGENT_THREAD_TYPE } from '../../constants.ts';
@@ -367,6 +368,10 @@ export async function startGarden(options: GardenOptions = {}) {
     // The reads that a distribution hands to other features.
     readCalls: (query: CallQuery) =>
       testHost.read(parts.feature, (tx) => parts.running.readCalls(tx.wired, query)),
+
+    // Words a message for the bed, for the user's page.
+    wordForUser: (message: Message) =>
+      testHost.read(parts.feature, (tx) => parts.running.wordForUser(tx.wired, message, 'bed')),
     readThreadModel: (threadID: string) =>
       testHost.read(parts.feature, (tx) => parts.running.readThreadModel(tx.wired, threadID)),
     readTranscriptRef: (threadID: string | null) =>

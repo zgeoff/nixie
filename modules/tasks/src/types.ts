@@ -106,6 +106,13 @@ type RunOutcome = 'done' | 'failed' | 'stopped';
 // no-price: the run has a dollar limit, and its model has no price to count with.
 export type RunMeter = LimitMeter | 'no-price';
 
+// What the user must do to let a task go on, as a text says it.
+export interface OwnerClauses {
+  readonly raises: string;
+  readonly chooses: string;
+  readonly must: string;
+}
+
 export interface TasksTables extends SettingsTables<'tasks', 'settings'> {
   tasks_tasks: TaskItemRow;
   tasks_runs: TaskRunRow;

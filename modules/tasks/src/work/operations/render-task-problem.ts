@@ -1,7 +1,6 @@
 import { match } from 'ts-pattern';
 import { buildOwnerClauses } from '../../limits/build-owner-clauses.ts';
-import type { OwnerClauses } from '../../limits/build-owner-clauses.ts';
-import type { RunMeter, TaskWaitBreak } from '../../types.ts';
+import type { OwnerClauses, RunMeter, TaskWaitBreak } from '../../types.ts';
 import { renderGoneAction } from '../choice/render-gone-action.ts';
 import { renderWaitBreak } from '../triggers/render-wait-break.ts';
 import type { TaskAction } from '../types.ts';
