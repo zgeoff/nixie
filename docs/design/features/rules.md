@@ -271,8 +271,19 @@ Each card in the last three parts is one line that opens. It folds again once yo
 - When the card changes while you look at it, it shows each changed line before and after.
 - A field that its feature marks as a list folds under its count when it holds more than 5 items.
   Text that only looks like a list shows in full, because whoever asks could hide a line in it.
-- The card of a rule change says in its first line what the rule does, such as "Add the rule "seed
-  mail", which lets nixie act", because whoever asks for the rule writes its name.
+- The card of a rule change says in its first line what the rule does, and then gives the rule's
+  name. Whoever asks for the rule writes the name, so a long or misleading one never comes first.
+  `Change`, `Retire` and `Restore` take the same words as `Add`, and a change of the kind says both
+  kinds. The name stays in quotes, and a rule that can't be read shows its short ID alone:
+
+  ```text
+  Add a rule that lets nixie act without asking: "seed mail"
+  Add a rule that makes nixie ask you first: "seed mail"
+  Add a rule that stops nixie from acting: "seed mail"
+  Change a rule that makes nixie ask you first: "notes"
+  Change a rule that makes nixie ask you first into one that lets nixie act without asking: "notes"
+  ```
+
 - A card whose details are gone says so. It keeps **Reject** alone, so you can clear it.
 
 **After you press "Always allow"**, the card says "Rule added", with the rule in words. **Undo**
