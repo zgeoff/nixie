@@ -34,6 +34,7 @@ export interface StepParts extends EndParts {
   // Null where nixie runs no script, so a stored one ends.
   readonly engine: EngineParts | null;
   readonly words: ModelWords;
+  readonly ownerName: string;
   readonly readZone: CreateScriptsOptions['readZone'];
   readonly clock: Pick<Clock, 'now' | 'sleep'>;
   readonly listHiddenOperations: () => readonly string[];
@@ -196,6 +197,7 @@ async function goOn(
   const calls = createScriptCalls({
     step,
     words: parts.words,
+    ownerName: parts.ownerName,
     functions: opened.functions,
     triggers: opened.triggers,
     zone: opened.script.zone,

@@ -175,7 +175,7 @@ async function resolveUseOutcome(
   if (read === 'interrupted') {
     return {
       kind: 'interrupted',
-      text: 'The user interrupted this, so the script stops. What it did by then stays done.',
+      text: 'The owner interrupted this, so the script stops. What it did by then stays done.',
       isError: true,
       sources: [script],
       isPrivate: false,

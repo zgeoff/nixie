@@ -102,6 +102,9 @@ export interface CreateScriptsOptions {
 
   // How IDs, times and files reach a script, the same value that the agent has.
   readonly words: ModelWords;
+
+  // What the texts that a model reads call the user.
+  readonly ownerName: string;
   readonly readZone: (wired: WiredRead) => Promise<string>;
   readonly clock: Pick<Clock, 'now' | 'sleep'>;
 

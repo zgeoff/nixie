@@ -16,5 +16,5 @@ export function formatUserEdits(result: ActionResult | OverLimit): string | null
       : `${edit.label}: ${JSON.stringify(edit.value)}`,
   );
 
-  return `the user changed it before approving it, to ${lines.join(', ')}`;
+  return `the owner changed it before approving it, to ${lines.join(', ')}`;
 }

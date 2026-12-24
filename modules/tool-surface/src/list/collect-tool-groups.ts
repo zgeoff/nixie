@@ -1,6 +1,6 @@
+import { fillOwnerText } from '@heynixie/agent';
 import type { ToolGroup } from '@heynixie/agent';
 import type { Listing } from '@heynixie/kernel';
-import { fillOwnerText } from './fill-owner-text.ts';
 
 // A group for each feature or server with a tool among the listings, by name, with the names of those
 // that the model doesn't hold.

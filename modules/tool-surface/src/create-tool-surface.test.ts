@@ -536,7 +536,7 @@ test('it lists each reached operation under its tool name, with its description 
           plantedAtMs: {
             type: 'string',
             description:
-              "When it went in. Write it as an ISO 8601 date and time, such as 2027-01-01T09:00, read in the user's zone, or with a UTC offset, such as 2027-01-01T09:00+00:00.",
+              'When it went in. Write an ISO 8601 date and time, such as 2027-01-01T09:00, which is local time unless it ends in a UTC offset, such as +10:00.',
           },
         },
         required: ['name', 'plantedAtMs'],
@@ -997,7 +997,7 @@ test('it tells the model a call waits for the owner, and why', async () => {
     actionID: expect.any(String),
     kind: 'asked',
     text: expect.stringMatching(
-      /^Waiting for approval as `qst_\w+`\. You can keep working; you will hear the answer in your inbox\. Held because pruning cuts what grew\.$/u,
+      /^Waiting for approval as `qst_\w+`\. You can keep working; a message brings you the answer\. Held because pruning cuts what grew\.$/u,
     ),
     isError: false,
     sources: [],

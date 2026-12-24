@@ -1,6 +1,5 @@
-import { renderOutsideText } from '@heynixie/agent';
+import { fillOwnerText, renderOutsideText } from '@heynixie/agent';
 import type { Listing } from '@heynixie/kernel';
-import { fillOwnerText } from '../list/fill-owner-text.ts';
 import type { SurfaceParts } from '../types.ts';
 import { renderToolForm } from './render-tool-form.ts';
 

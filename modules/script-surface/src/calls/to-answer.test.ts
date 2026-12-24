@@ -30,7 +30,7 @@ test.each<[string, (actionID: ActionID) => ActionResult, string, string]>([
     'an answer of no with a note',
     (actionID) => ({ kind: 'rejected', actionID, byActorID: 'user', note: 'not today' }),
     'rejected',
-    'the user said no: not today',
+    'the owner said no: not today',
   ],
   [
     'an input that does not fit',

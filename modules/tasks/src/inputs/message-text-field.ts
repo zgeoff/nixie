@@ -8,4 +8,4 @@ export const messageTextField = z
   .max(MAX_MESSAGE_CHARACTERS, {
     error: `set text to the message, in 1 to ${MAX_MESSAGE_CHARACTERS} characters`,
   })
-  .describe(`The message, up to ${MAX_MESSAGE_CHARACTERS} characters.`);
+  .describe(`The message, up to ${MAX_MESSAGE_CHARACTERS.toLocaleString('en')} characters.`);

@@ -153,15 +153,7 @@ export function buildProposeMandate(
 }
 
 function buildMandateDescription(maxHours: number): string {
-  return (
-    'Proposes a mandate, a set of allow rules that end on their own at a set time, such as ' +
-    'full authority over calendar invites today, and waits for approval. Once it is approved, ' +
-    'a message brings its ID, its expiry and each rule in words. Use it when ' +
-    '{{ owner.name }} wants you to act without asking for a while. Check rule_list first, because a mandate may already cover the calls. ' +
-    '{{ owner.nameAtSentenceStart }} approves it on a card before any rule takes effect. ' +
-    `A mandate lasts at most ${String(maxHours)} hours, and ends at the next midnight when ` +
-    'expires is left out. When that midnight is further off than the limit, give expires.'
-  );
+  return `Proposes a mandate, a set of allow rules that end on their own at a set time, such as full authority over calendar invites today. {{ owner.nameAtSentenceStart }} approves it on a card before any rule takes effect, and a message then brings its ID, its expiry and each rule in words. Use it when {{ owner.name }} wants you to act without asking for a while. Check rule_list first, because a mandate may already cover the calls. A mandate lasts at most ${String(maxHours)} hours, and ends at the next midnight when expires is left out. When that midnight is further off than the limit, give expires.`;
 }
 
 // One fault for each rule whose condition fails the check, named by the rule's place, from 1.

@@ -116,6 +116,7 @@ async function setupTest() {
     const scripts = createScripts({
       process: { ...engine, replay },
       words: heardWords,
+      ownerName: 'your human',
       readZone: async () => {
         await moments.at('fix');
 
@@ -589,7 +590,7 @@ test('it goes on with one answer at a time, and the program catches a no', async
   expect({ early, value: message.value }).toStrictEqual({
     early: 0,
     value: expect.objectContaining({
-      result: ['planted oak 1', 'rejected: the user said no', 'planted oak 3'],
+      result: ['planted oak 1', 'rejected: the owner said no', 'planted oak 3'],
     }),
   });
 });

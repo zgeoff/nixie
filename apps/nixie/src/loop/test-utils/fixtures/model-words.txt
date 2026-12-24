@@ -1,6 +1,6 @@
 ## a tool
 
-{"inputSchema":{"type":"object","properties":{"bedID":{"type":"string","description":"The bed to dig."},"about":{"type":"string","description":"What asked for it."},"photo":{"description":"How it should look.","type":"string"},"startAtMs":{"anyOf":[{"type":"string","description":"Write it as an ISO 8601 date and time, such as 2027-01-01T09:00, read in the user's zone, or with a UTC offset, such as 2027-01-01T09:00+00:00."},{"type":"null"}],"description":"When to start."},"when":{"description":"What to wait for.","anyOf":[{"type":"object","description":"Fires once at a time.","properties":{"on":{"const":"time.at"},"match":{"type":"object","properties":{"at":{"type":"string","description":"Write it as an ISO 8601 date and time, such as 2027-01-01T09:00, read in the user's zone, or with a UTC offset, such as 2027-01-01T09:00+00:00."}}}},"required":["on","match"],"additionalProperties":false}]},"depth":{"type":"integer","maximum":60}},"required":["bedID","startAtMs"],"additionalProperties":false,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}},"name":"garden_dig"}
+{"inputSchema":{"type":"object","properties":{"bedID":{"type":"string","description":"The bed to dig."},"about":{"type":"string","description":"What asked for it."},"photo":{"description":"How it should look.","type":"string"},"startAtMs":{"anyOf":[{"type":"string","description":"Write an ISO 8601 date and time, such as 2027-01-01T09:00, which is local time unless it ends in a UTC offset, such as +10:00."},{"type":"null"}],"description":"When to start."},"when":{"description":"What to wait for.","anyOf":[{"type":"object","description":"Fires once at a time.","properties":{"on":{"const":"time.at"},"match":{"type":"object","properties":{"at":{"type":"string","description":"Write an ISO 8601 date and time, such as 2027-01-01T09:00, which is local time unless it ends in a UTC offset, such as +10:00."}}}},"required":["on","match"],"additionalProperties":false}]},"depth":{"type":"integer","maximum":60}},"required":["bedID","startAtMs"],"additionalProperties":false,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}},"name":"garden_dig"}
 
 Digs a bed in your human's garden. Your human sees it.
 
@@ -81,38 +81,38 @@ This call was rejected by the owner, so it did not run.
 
 {"actionID":"action-1","isError":true,"isPrivate":false,"kind":"rejected","sources":[]}
 
-denied: the user declined this same action earlier in this run (`qst_7k2m`), so it asks nothing more. Do not propose it again.
+The owner declined this same action earlier in this run (`qst_7k2m`), so it asks nothing more. Do not propose it again.
 
 ## a result that is asked, for no reason given
 
 {"actionID":"action-1","isError":false,"isPrivate":false,"kind":"asked","sources":[]}
 
-Waiting for approval as `qst_w8d2`. You can keep working; you will hear the answer in your inbox.
+Waiting for approval as `qst_w8d2`. You can keep working; a message brings you the answer.
 
 ## a result that is asked
 
 {"actionID":"action-1","isError":false,"isPrivate":false,"kind":"asked","sources":[]}
 
-Waiting for approval as `qst_w8d2`. You can keep working; you will hear the answer in your inbox. Held because the rule spring decides.
+Waiting for approval as `qst_w8d2`. You can keep working; a message brings you the answer. Held because the rule spring decides.
 
 ## a result that is asked by a rule
 
 {"actionID":"action-1","isError":false,"isPrivate":false,"kind":"asked","sources":[]}
 
-Waiting for approval as `qst_w8d2`. You can keep working; you will hear the answer in your inbox. Held by the rule `ask-digging`, which asks for calls with the effects garden.dig; an ask rule outranks any allow rule that also matches.
+Waiting for approval as `qst_w8d2`. You can keep working; a message brings you the answer. Held by the rule `ask-digging`, which asks for calls with the effects garden.dig; an ask rule outranks any allow rule that also matches.
 
 ## a result that is asked because a condition failed
 
 {"actionID":"action-1","isError":false,"isPrivate":false,"kind":"asked","sources":[]}
 
-Waiting for approval as `qst_w8d2`. You can keep working; you will hear the answer in your inbox. Held because the condition of the rule `spring` failed to run, so the call asks. Its effects are garden.dig, garden.prune.
+Waiting for approval as `qst_w8d2`. You can keep working; a message brings you the answer. Held because the condition of the rule `spring` failed to run, so the call asks. Its effects are garden.dig, garden.prune.
 The rule `spring` could not check its condition (no_such_key). The call omitted `season`. The condition of the rule `dusk` failed with the error not_bool.
 
 ## a result that is asked because no rule allows it
 
 {"actionID":"action-1","isError":false,"isPrivate":false,"kind":"asked","sources":[]}
 
-Waiting for approval as `qst_w8d2`. You can keep working; you will hear the answer in your inbox. Held because no allow rule matched. The call's effects are none.
+Waiting for approval as `qst_w8d2`. You can keep working; a message brings you the answer. Held because no allow rule matched. The call's effects are none.
 
 ## a result that is withdrawn
 
@@ -1006,21 +1006,21 @@ Whether this went through is unknown. Check before you call it again.
 
 An action settled: {"actionID":"act_p2m4","tool":"garden_dig","status":"failed","reason":"dropped"}
 Approved by your human, Tue 1 Jun, 18:30, Sydney.
-The call `garden_dig` (`act_p2m4`) failed: the user dropped it.
+The call `garden_dig` (`act_p2m4`) failed: the owner dropped it.
 
 ## a late result that is dropped by the user
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 An action settled: {"actionID":"act_p2m4","tool":"garden_dig","status":"failed","reason":"dropped"}
-The call `garden_dig` (`act_p2m4`) failed: the user dropped it.
+The call `garden_dig` (`act_p2m4`) failed: the owner dropped it.
 
 ## a late result of a removed operation that is dropped by the user
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 An action settled: {"actionID":"act_p2m4","tool":"garden.dig","status":"failed","reason":"dropped"}
-The call `garden.dig` (`act_p2m4`) failed: the user dropped it.
+The call `garden.dig` (`act_p2m4`) failed: the owner dropped it.
 
 ## a late result, approved, that is dropped by the user, and it may have gone
 
@@ -1028,21 +1028,21 @@ The call `garden.dig` (`act_p2m4`) failed: the user dropped it.
 
 An action settled: {"actionID":"act_p2m4","tool":"garden_dig","status":"unknown","reason":"dropped"}
 Approved by your human, Tue 1 Jun, 18:30, Sydney.
-The call `garden_dig` (`act_p2m4`) will not be tried again: the user dropped it. Whether this went through is unknown. Check before you call it again.
+The call `garden_dig` (`act_p2m4`) will not be tried again: the owner dropped it. Whether this went through is unknown. Check before you call it again.
 
 ## a late result that is dropped by the user, and it may have gone
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 An action settled: {"actionID":"act_p2m4","tool":"garden_dig","status":"unknown","reason":"dropped"}
-The call `garden_dig` (`act_p2m4`) will not be tried again: the user dropped it. Whether this went through is unknown. Check before you call it again.
+The call `garden_dig` (`act_p2m4`) will not be tried again: the owner dropped it. Whether this went through is unknown. Check before you call it again.
 
 ## a late result of a removed operation that is dropped by the user, and it may have gone
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 An action settled: {"actionID":"act_p2m4","tool":"garden.dig","status":"unknown","reason":"dropped"}
-The call `garden.dig` (`act_p2m4`) will not be tried again: the user dropped it. Whether this went through is unknown. Check before you call it again.
+The call `garden.dig` (`act_p2m4`) will not be tried again: the owner dropped it. Whether this went through is unknown. Check before you call it again.
 
 ## a late result, approved, that is dropped by a rule
 

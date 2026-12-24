@@ -125,7 +125,7 @@ function describeType(node: SchemaNode, place: SchemaPlace): string {
 // A field with a mark takes other text than its schema says.
 function describeMarked(schema: SchemaNode): string | null {
   return match(schema['field'])
-    .with('time', () => "a date and time, such as 2027-01-01T09:00, read in the user's zone")
+    .with('time', () => 'a date and time, such as 2027-01-01T09:00, in local time')
     .with('id', 'subject', () => 'an ID')
     .with('file', () => 'the ID of a file')
     .otherwise(() => null);

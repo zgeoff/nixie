@@ -30,7 +30,7 @@ export function buildRemember(
 > {
   return {
     description:
-      'Remembers one new fact as a memory item, so it informs what you say and do later, and returns the item ID, short ID and version. Use it when the owner tells you something worth keeping, or when you learn something about yourself. To change an item that exists, use memory_edit. It refuses text with an invisible character, an until that has passed, and a from that names something it cannot read, or that was forgotten.',
+      'Remembers one new fact as a memory item, so it informs what you say and do later, and returns the item ID, short ID and version. Use it when {{ owner.name }} tells you something worth keeping, or when you learn something about yourself. To change an item that exists, use memory_edit. It refuses text with an invisible character, an until that has passed, and a from that names something it cannot read, or that was forgotten.',
     toolName: 'memory_remember',
     input: rememberInput,
     output: writtenOutput,

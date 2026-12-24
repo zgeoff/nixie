@@ -37,8 +37,6 @@ const DESCRIPTION = [
   'Use it when you need a result that a summary left out, such as a total you read last week.',
   'To find what was said, use log_read. To see what nixie did outside this thread, use kernel_activity.',
   'It shows the first 2,000 characters of each result.',
-  'When isCut is true, pass its actionID as action to read it whole, a page at a time.',
-  'Pass next back as after to read the next page.',
   'A forgotten or private result has a null text, and no search finds it.',
 ].join(' ');
 

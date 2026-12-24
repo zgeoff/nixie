@@ -23,7 +23,8 @@ const versionsOutput = z.discriminatedUnion('kind', [
 // event is not opened. The assistant reaches it as a tool, and the owner's app reads it too.
 export function buildReadVersions(context: NotebookContext) {
   return context.kit.operation({
-    description: 'Lists every version of a note, oldest first, with the text you may read.',
+    description:
+      'Lists every version of a note, oldest first, each with the text you may read. Use it to see how a note changed, or to find words that a later edit took out. To read the note as it is now, use notebook_read.',
     input: noteIDInput,
     output: versionsOutput,
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),

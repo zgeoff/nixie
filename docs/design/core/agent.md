@@ -203,7 +203,7 @@ interface ModelWords {
     value: unknown,
     reader: WordsReader,
   ) => Promise<{ value: unknown; outside: readonly { path: Path; value: string }[] }>;
-  buildSchema: (schema: JsonObject) => JsonObject; // a time field says "in the user's zone", and never its name
+  buildSchema: (schema: JsonObject) => JsonObject; // a time field says "local time", and never the zone's name
 }
 
 interface WordsReader {

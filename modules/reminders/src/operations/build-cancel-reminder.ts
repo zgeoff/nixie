@@ -30,8 +30,7 @@ export function buildCancelReminder(
 > {
   return {
     description:
-      'Cancels a reminder that is still to come, so it never comes. Use it when the owner no ' +
-      'longer wants it. A reminder that already came or was cancelled stays as it is.',
+      'Cancels a reminder that is still to come, so it never comes. Use it when {{ owner.name }} no longer wants it. A reminder that already came or was cancelled stays as it is.',
     toolName: 'reminders_cancel',
     input: reminderIDInput,
     output: cancelReminderOutput,
