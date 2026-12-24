@@ -132,6 +132,16 @@ export interface WebModule {
   // unsent message with the operation's name, and asks here for its input when it sends it.
   readonly sends?: readonly MessageSend[];
 
+  // The paths of this module's routes that fill the window, with no bar and no notices.
+  readonly fullWindow?: readonly string[];
+
+  // The one page of a session that is no browser of yours, such as a wall screen's. Such a session has
+  // no live feed, no router and no other page.
+  readonly sessionPage?: {
+    readonly sessionKind: string;
+    readonly Page: ComponentType<{ readonly onSignedOut: () => void }>;
+  };
+
   // State the module keeps above every page, such as words the owner has not sent yet.
   readonly Provider?: ComponentType<ModuleProviderProps>;
 

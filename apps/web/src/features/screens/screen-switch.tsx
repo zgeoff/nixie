@@ -1,0 +1,38 @@
+import { useMutation } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { runForValue } from '../../system/act/run-for-value.ts';
+import { usePress } from '../../system/act/use-press.ts';
+import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+
+export interface ScreenSwitchProps {
+  // whether the screen is on now
+  readonly isOn: boolean;
+
+  // for a page with a look of its own
+  readonly className?: string;
+}
+
+// Switches this browser's own screen, which nobody else can.
+export function ScreenSwitch(props: ScreenSwitchProps): ReactNode {
+  const press = usePress('screens.switch', props.isOn);
+  const change = useMutation({ mutationFn: () => runForValue(press, { isOn: !props.isOn }) });
+
+  return (
+    <>
+      <button
+        className={props.className ?? pageStyles.button}
+        disabled={change.isPending}
+        onClick={() => {
+          change.mutate();
+        }}
+        type="button"
+      >
+        {props.isOn ? 'Switch off screen' : 'Switch on screen'}
+      </button>
+      {change.isError ? (
+        <p role="alert">The screen did not switch. {describeCallError(change.error)}</p>
+      ) : null}
+    </>
+  );
+}

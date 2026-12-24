@@ -19,6 +19,7 @@ import type { SignInReturn } from '../sign-in/types.ts';
 import type { NixieClient } from '../types.ts';
 import { browserTabStorage } from '../unsent/browser-tab-storage.ts';
 import { startPlatformTimer } from '../utils/start-platform-timer.ts';
+import { SessionPageApp } from './session-page-app.tsx';
 import { SignedInApp } from './signed-in-app.tsx';
 
 export interface WebAppProps {
@@ -100,19 +101,33 @@ export function WebApp(props: WebAppProps): ReactNode {
         }}
       />
     ))
-    .with({ kind: 'signed-in' }, (signedIn) => (
-      <SignedInApp
-        client={client}
-        isNewlySignedIn={isNewlySignedIn}
-        key={signedIn.generation}
-        lock={lock}
-        modules={pickUsableModules(props.modules, signedIn.heldOperations)}
-        now={now}
-        onSignedOut={endSession}
-        sessionID={signedIn.sessionID}
-        you={signedIn.you}
-      />
-    ))
+    .with({ kind: 'signed-in' }, (signedIn) => {
+      const sessionPage = props.modules.find(
+        (module) => module.sessionPage?.sessionKind === signedIn.sessionKind,
+      )?.sessionPage;
+
+      return sessionPage === undefined ? (
+        <SignedInApp
+          client={client}
+          isNewlySignedIn={isNewlySignedIn}
+          key={signedIn.generation}
+          lock={lock}
+          modules={pickUsableModules(props.modules, signedIn.heldOperations)}
+          now={now}
+          onSignedOut={endSession}
+          sessionID={signedIn.sessionID}
+          you={signedIn.you}
+        />
+      ) : (
+        <SessionPageApp
+          client={client}
+          key={signedIn.generation}
+          now={now}
+          onSignedOut={endSession}
+          page={sessionPage}
+        />
+      );
+    })
     .exhaustive();
 
   const isCovered = cover !== null;

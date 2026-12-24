@@ -22,6 +22,7 @@ test('it makes the screen of a session once, over two tabs of one browser', asyn
         name: 'Hallway tablet',
         kind: 'screen',
         isSignedIn: true,
+        sessionID: 'ses-hall',
         isOn: false,
         isOnline: true,
         offlineSince: null,

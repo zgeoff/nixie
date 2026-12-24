@@ -47,6 +47,9 @@ const listedScreen = z.object({
   name: field.outsideText(),
   kind: z.enum(['screen', 'browser']),
   isSignedIn: z.boolean(),
+
+  // what signs it out, or null once its sign-in has ended
+  sessionID: z.string().nullable(),
   isOn: z.boolean(),
   isOnline: z.boolean(),
   offlineSince: field.time().nullable(),
@@ -105,11 +108,14 @@ async function readListed(
     regions.push(listed);
   }
 
+  const isSignedIn = await parts.options.isSessionLive(tx.wired, row.session_id);
+
   return {
     screenID: row.screen_id,
     name: await readScreenName(tx, parts.options, row.session_id),
     kind: row.is_wall === 1 ? 'screen' : 'browser',
-    isSignedIn: await parts.options.isSessionLive(tx.wired, row.session_id),
+    isSignedIn,
+    sessionID: isSignedIn ? row.session_id : null,
     isOn: row.is_on === 1,
     isOnline,
     offlineSince: isOnline ? null : row.online_changed_at_ms,

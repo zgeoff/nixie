@@ -19,6 +19,7 @@ import { PasskeyGate } from '../passkeys/passkey-gate.tsx';
 import { pickRetryDelay } from '../session/pick-retry-delay.ts';
 import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import { shouldRetryQuery } from '../session/should-retry-query.ts';
+import { SignOutContext } from '../session/sign-out-context.ts';
 import type { Actor } from '../session/use-session.ts';
 import type { NixieClient } from '../types.ts';
 import { browserTabStorage } from '../unsent/browser-tab-storage.ts';
@@ -152,6 +153,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       nixie,
       desk,
       queryClient,
+      signOut,
       router: buildRouter({ signOut }, props.modules),
       endSession,
       page,
@@ -201,7 +203,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
             <BrowserLockContext value={props.lock}>
               <LiveProvider onLocked={props.lock.cover} onRefused={app.endSession}>
                 <UnsentProvider onSignedOut={app.endSession} sessionID={props.sessionID}>
-                  {pages}
+                  <SignOutContext value={app.signOut}>{pages}</SignOutContext>
                   <PasskeyGate desk={app.desk} isNewlySignedIn={props.isNewlySignedIn === true} />
                 </UnsentProvider>
               </LiveProvider>

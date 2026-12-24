@@ -4760,6 +4760,7 @@ declare module '@heynixie/contract' {
         readonly name: string;
         readonly kind: 'screen' | 'browser';
         readonly isSignedIn: boolean;
+        readonly sessionID: string | null;
         readonly isOn: boolean;
         readonly isOnline: boolean;
         readonly offlineSince: number | null;

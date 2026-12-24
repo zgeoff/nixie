@@ -15,6 +15,7 @@ export interface Actor {
 // Who the session acts as, and the operations it may run.
 interface SignedInAs {
   readonly sessionID: string;
+  readonly sessionKind: string;
   readonly you: Actor;
   readonly heldOperations: ReadonlySet<string>;
 }
@@ -75,6 +76,7 @@ export function useSession(
 
         as = {
           sessionID: current.sessionID,
+          sessionKind: current.sessionKind,
           you: current.actor,
           heldOperations: new Set(listed.operations.map((listing) => listing.operation)),
         };
