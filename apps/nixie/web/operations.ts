@@ -44,6 +44,9 @@ declare module '@heynixie/contract' {
 
         // field: time
         readonly sinceMs: number;
+
+        // field: time
+        readonly untilMs?: number;
       };
       readonly output: readonly {
         readonly turnID: string;
