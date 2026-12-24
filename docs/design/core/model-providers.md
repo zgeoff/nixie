@@ -378,7 +378,7 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 | Responses, key, OpenAI's address          | `openai-key`                  |
 | either, OpenRouter's address              | `openrouter`                  |
 | Responses, ChatGPT plan through a gateway | `chatgpt-plan`, not connected |
-| anything else                             | the model at home             |
+| any, an address of no known provider      | the model at home             |
 
 - nixie finds the provider that lists the model for the API and the credential, so a known provider
   needs neither `NIXIE_MODEL_BASE_URL` nor `NIXIE_MODEL_CONTEXT_WINDOW`. The adapter holds both.
@@ -387,8 +387,9 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 - A model at home needs both settings. nixie refuses the start when no provider lists the model and
   either is missing.
 - nixie accepts the address of the provider that lists the model, in any spelling that means the
-  same URL, and sends the key to the adapter's address. It refuses the address of a known provider
-  that doesn't list the model for the API and the credential.
+  same URL, and sends the key to the adapter's address. It refuses every address at the origin of a
+  known provider that doesn't list the model for the API and the credential, even with every setting
+  of a model at home beside it.
 - nixie refuses any other address with no context window, so a mistyped one doesn't get the key of a
   known provider. With a context window, nixie takes the model there as a model at home.
 - nixie refuses a context window, `NIXIE_MODEL_WITHIN` or `NIXIE_MODEL_SEES_PICTURES` for a known

@@ -434,6 +434,98 @@ test.each([
   });
 });
 
+test.each([
+  {
+    api: 'openai-responses',
+    model: 'gpt-5.5',
+    baseURL: 'https://api.anthropic.com',
+    owner: 'anthropic-key',
+    wayBack: ', or unset NIXIE_MODEL_BASE_URL to use openai-key',
+  },
+  {
+    api: 'openai-responses',
+    model: 'gpt-5.5',
+    baseURL: 'HTTPS://API.Anthropic.COM:443/shed/../v1/',
+    owner: 'anthropic-key',
+    wayBack: ', or unset NIXIE_MODEL_BASE_URL to use openai-key',
+  },
+  {
+    api: 'openai-responses',
+    model: 'gpt-5.5',
+    baseURL: 'https://openrouter.ai/shed',
+    owner: 'openrouter',
+    wayBack: ', or unset NIXIE_MODEL_BASE_URL to use openai-key',
+  },
+  {
+    api: 'openai-responses',
+    model: 'gpt-5.5',
+    baseURL: 'https://chatgpt.com/backend-api/codex',
+    owner: 'chatgpt-plan',
+    wayBack: ', or unset NIXIE_MODEL_BASE_URL to use openai-key',
+  },
+  {
+    api: 'anthropic-messages',
+    model: 'claude-haiku-5-5',
+    baseURL: 'https://api.openai.com/v1',
+    owner: 'openai-key',
+    wayBack: ', or unset NIXIE_MODEL_BASE_URL to use anthropic-key',
+  },
+  {
+    api: 'anthropic-messages',
+    model: 'claude-haiku-5-5',
+    credential: 'claude_plan',
+    baseURL: 'https://api.openai.com',
+    owner: 'openai-key',
+    wayBack: ', or unset NIXIE_MODEL_BASE_URL to use claude-plan',
+  },
+  {
+    api: 'openai-responses',
+    model: 'garden-model-1',
+    baseURL: 'https://api.anthropic.com',
+    owner: 'anthropic-key',
+    wayBack: '',
+  },
+])('it refuses $baseURL for $model over $api, with every setting for a model at home', (row) => {
+  const full = setupTest().full;
+
+  const picked = pickModelSettings(
+    readNixieSettings({
+      ...full,
+      NIXIE_MODEL_API: row.api,
+      NIXIE_MODEL: row.model,
+      NIXIE_MODEL_CREDENTIAL: row.credential,
+      NIXIE_MODEL_BASE_URL: row.baseURL,
+      NIXIE_MODEL_WITHIN: '192.168.1.20/32',
+      NIXIE_MODEL_SEES_PICTURES: 'yes',
+    }).settings,
+  );
+
+  expect(picked).toStrictEqual({
+    kind: 'invalid',
+    issue: `NIXIE_MODEL_BASE_URL is the address of ${row.owner}, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them${row.wayBack}`,
+  });
+});
+
+test("it refuses another provider's address with no context window, and asks for none", () => {
+  const full = setupTest().full;
+
+  const picked = pickModelSettings(
+    readNixieSettings({
+      ...full,
+      NIXIE_MODEL_API: 'openai-responses',
+      NIXIE_MODEL: 'gpt-5.5',
+      NIXIE_MODEL_BASE_URL: 'https://api.anthropic.com',
+      NIXIE_MODEL_CONTEXT_WINDOW: '',
+    }).settings,
+  );
+
+  expect(picked).toStrictEqual({
+    kind: 'invalid',
+    issue:
+      "NIXIE_MODEL_BASE_URL is the address of anthropic-key, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them, or unset NIXIE_MODEL_BASE_URL to use openai-key",
+  });
+});
+
 test('it names every missing setting in a fixed order, reading empty and undefined as unset', () => {
   expect(
     pickModelSettings(

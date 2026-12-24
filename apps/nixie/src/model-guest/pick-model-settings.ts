@@ -1,6 +1,7 @@
 import type { ProviderProfile } from '@heynixie/model-provider';
 import {
   parseProviderProfile,
+  pickAddressOwner,
   pickListedAddress,
   pickPlainHTTPIssue,
   pickProviderID,
@@ -145,11 +146,16 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
 
   const wayBack = listed === null ? '' : `, or unset NIXIE_MODEL_BASE_URL to use ${listed}`;
 
-  // The key of one provider would go to another.
-  if (provider !== 'home' && provider !== listed) {
+  const isListedThere =
+    listedAddress !== null && new URL(listedAddress).origin === new URL(profile.baseURL).origin;
+
+  const owner = provider === 'home' ? pickAddressOwner(profile.baseURL) : provider;
+
+  // The key of one provider would go to another, whatever else the settings say of a model at home.
+  if (owner !== null && !isListedThere) {
     return {
       kind: 'invalid',
-      issue: `NIXIE_MODEL_BASE_URL is the address of ${provider}, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them${wayBack}`,
+      issue: `NIXIE_MODEL_BASE_URL is the address of ${owner}, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them${wayBack}`,
     };
   }
 
