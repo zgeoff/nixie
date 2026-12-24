@@ -95,7 +95,7 @@ export function createTexts(options: TextsOptions) {
 
   const feature = kit.feature({ about, operations, projections, workers: [poll] });
 
-  return { feature, readOwnPlaces, check };
+  return { feature, readOwnPlaces };
 }
 
 interface TextsOptions {
@@ -107,10 +107,18 @@ interface TextsOptions {
 // The port. Its one adapter is adapters/texts-twilio, and tests bring one that lives in memory.
 interface TextProvider {
   origin: string; // as the app gave it
-  placeKey: (keyID: string) => Placement; // HTTP Basic, with the key's ID as the user
+
+  // What an account's ID and a key's ID look like, and the words for one that doesn't. nixie checks
+  // both, so a secret pasted in the wrong box never reaches the log.
+  forms: { accountID: IDForm; keyID: IDForm };
+
+  // The one place the key may go: the account's own paths, over HTTP Basic with the key's ID as user
+  placeKey: (account: { accountID: string; keyID: string }) => Sites;
   sendText: (out: Outside, text: OutgoingText) => Promise<{ providerID: string }>;
-  findSentTexts: (out: Outside, text: OutgoingText, sinceMs: number) => Promise<SentText[]>;
-  listArrived: (out: Outside, sinceMs: number) => Promise<ArrivedText[]>; // every page
+  readSentTexts: (out: Outside, text: OutgoingText, sinceMs: number) => Promise<SentText[]>;
+
+  // every page of the texts that came to this number
+  listArrived: (out: Outside, query: { number: string; sinceMs: number }) => Promise<ArrivedText[]>;
 }
 
 type Outside = Pick<AttemptContext, 'network' | 'signal'> & {
@@ -147,7 +155,6 @@ const texts = createTexts({
   sendWithinMs: 24 * HOUR_MS,
 });
 createPlaces({ own: [texts.readOwnPlaces, …] }); // so @owner covers the assistant's number
-createHealth({ checks: [texts.check, …] });
 ```
 
 ### Operations
@@ -180,20 +187,26 @@ send: {
   retry: { kind: 'never' },
   startBeforeMs: (_intent, times) =>
     (times.approvedAtMs ?? times.queuedAtMs) + options.sendWithinMs,
-  waitMs: 5000,
-  attempt, // provider.sendText
+  waitMs: 60_000, // longer than an attempt, the time it settles in and the probe take together
+  attempt, // provider.sendText, for 15 seconds at most
+  settlesWithinMs: 10_000,
   probe, // one match is landed, and anything else is unknown, which asks you
   foundID: (sent) => sent.providerID, // so two sends never claim one text
   record, // appends texts.sent
 },
 ```
 
+- A send holds the ID of the number that was connected when you or the assistant asked. When that
+  number is gone, the text ends unsent, also when you connected another.
 - The provider can't mark a text with nixie's own key. So the probe looks for a text to the same
   number with the same words, sent since the attempt began. It answers `unknown` for none or
   several, while another open send has the same number and words, and always in a restored store. It
   never answers `missing`, because nixie would then send the text again.
-- The provider's own refusal ends the send with its words. A rate limit, a server error or silence
-  is an unknown outcome.
+- The provider's own refusal ends the send with its words. A rate limit is one too, because Twilio
+  [sends no text that it answers with 429](https://www.twilio.com/docs/api/errors/20429). A server
+  error or silence is an unknown outcome.
+- When the provider says nothing, the caller hears that no answer came. The wait covers the attempt
+  and the probe, so nobody hears "still going" of a text that nixie has given up on.
 
 ### Hearing a text
 
@@ -226,11 +239,13 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
 - `checkWait` refuses a wait while no number is connected. A wait names a sender and words, never a
   text, so forgetting a text ends none.
 - A task needs no tool to read the text that woke it, because the message holds the words.
-- **The poll** is a worker with `everyMs: options.pollEveryMs` and
-  `backOffMs: { first: 60_000, longest: 3_600_000 }`, or as long as the provider asks. It uses
-  `runsWhileHeld: 'paused'`, so it goes on in a pause and waits in a restored store. Its `reaches`
-  is the provider, `coveredBy` the action that connected the number. New texts, their firings and
-  the poll's place are one commit.
+- **The poll** is a worker that asks every `options.pollEveryMs`. After a failure it waits a minute,
+  then twice as long each time, up to an hour. It keeps that wait itself and hands the kernel its
+  `failures`, because a worker's `backOffMs` holds it asleep also when you connect a new key. So the
+  new key is tried at once. It uses `runsWhileHeld: 'paused'`, so it goes on in a pause and waits in
+  a restored store. Its `reaches` is the provider, `coveredBy` the action that connected the number.
+  New texts, their firings and the poll's place are one commit. The health page shows a poll that
+  keeps failing, as it shows each worker that does, so texts has no check of its own.
 - **For a sign-up code**, the tools' own words tell the assistant to set the wait first with a short
   window, type the code, then forget the text. When a site refuses the number, it asks you to take
   over.
@@ -250,6 +265,20 @@ direction, time). A sender is sealed, so a list from one sender opens the texts 
 The page is `/texts`, a `WebModule` that needs `texts.list`. It has the form to connect a number, or
 the connected number with the button to disconnect it, and the texts that came in, each with a
 button to forget it.
+
+### The import from v1
+
+- Each text that v1 kept comes in with its ID, its short ID, its sender, its words and the time that
+  the provider gave it. It wakes nobody. A text you forgot stays out.
+- v1's record of a text, and v1's records of who it woke, name the text they copied. So forgetting a
+  text erases them too.
+- v1's list of the sends it matched to a text at the provider stays out, because nixie looks for a
+  sent text only while the send is open. What was sent stays in the imported history.
+- The number and its key stay out, because v1 read them from the deployment's files. You connect
+  them on the page, and the poll starts there, so no old text arrives twice.
+- A rule that names `phone.send`, `phone.list`, `phone.read` or `phone.forget` names the operation
+  that does its work now. An allow on a wake tool stays out, because `threads.wait` waits for more
+  than texts, and the report says which operation to name.
 
 ### What arrives in the middle
 
@@ -279,8 +308,9 @@ These v1 tests move over with their cases:
 New tests cover the 24 hours, a second text with the same words while the first is unsettled, and a
 wait with no number connected.
 
-These journeys in `bun verify` prove it, with the in-memory provider. The action `deliver-text` is
-NEW in v2:
+These journeys in `bun verify` prove it. A stand-in for the provider answers over HTTP on the same
+machine, as Twilio's documentation says that Twilio does, so the adapter and the key are tried too.
+The action `deliver-text` is NEW in v2:
 
 - wait for a number, deliver a text from it, and see the wake with the code;
 - deliver a text from another number, and see that it is kept and wakes nobody;
