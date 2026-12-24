@@ -88,10 +88,10 @@ the schedule is the same and its record can be read, the repeat keeps its start 
 time, a moved time and its next time, takes the new payload and subjects, and reads no zone. Two
 schedules are the same when all their fields match, once the defaults and a start date that was left
 out are filled in and the clock times are put in order. A feature that writes today's date as the
-start date makes a new schedule each day, and loses the skip. A repeat of every hour or every minute
-needs no date to count from, so nixie fills none in, and adding or dropping one there makes a new
-schedule. A schedule whose record was erased or can no longer be opened counts as a different one,
-so setting it again replaces it.
+start date makes a new schedule each day, and loses the skip. A repeat of every hour, with an
+interval of 1, needs no date to count from, so nixie fills none in, and adding or dropping one there
+makes a new schedule. A schedule whose record was erased or can no longer be opened counts as a
+different one, so setting it again replaces it.
 
 ## Subjects and pauses
 

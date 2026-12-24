@@ -260,7 +260,10 @@ test.each([
     1,
   );
 
-  expect(fire?.dedupeKey).toBe(`water-the-tomatoes|${first}`);
+  expect(fire).toStrictEqual({
+    scheduledFor: Date.parse(first),
+    dedupeKey: `water-the-tomatoes|${first}`,
+  });
 });
 
 test('it gives the next hour of an hourly schedule whose start date is over', () => {
@@ -273,5 +276,8 @@ test('it gives the next hour of an hourly schedule whose start date is over', ()
     1,
   );
 
-  expect(fire?.dedupeKey).toBe('water-the-tomatoes|2027-03-09T11:00:00.000Z');
+  expect(fire).toStrictEqual({
+    scheduledFor: Date.parse('2027-03-09T11:00:00Z'),
+    dedupeKey: 'water-the-tomatoes|2027-03-09T11:00:00.000Z',
+  });
 });
