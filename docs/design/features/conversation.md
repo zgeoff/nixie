@@ -72,6 +72,9 @@ export function createConversation(options: CreateConversationOptions) {
 - **[A forget is narrow](../../decisions/0072-forget-is-narrow.md).** A memory that quotes a
   forgotten message keeps its own text and history, and the page says so before you press. In v1 the
   memory lost its history.
+- **Forgetting a tool call leaves the call as the model wrote it.** Its row and its result lose
+  their words, and the assistant no longer reads them. The transcript keeps what the model typed
+  into the call. v1 clears its transcripts on a forget.
 - **One Stop, and the conversation goes on.** v1 has two controls. One ends the turn and cancels
   nothing. The other cancels what is queued, takes back the waiting cards and timers, and leaves the
   conversation stopped until you restart it. Here Stop ends the turn, cancels what is queued, and
@@ -194,11 +197,14 @@ apply: async (tx, input) => {
   results it holds.
 - The input is one object that holds one of the two IDs, because some models take no choice of
   objects as a tool's input.
-- The agent keeps a call's input before the call has an action, so a forget of the action would
-  leave the input. Once the action is known, the agent's event `agent.tool-use-acted` ties the input
-  to it, and the forget then takes both.
+- A forget of the action takes its record and its result. The agent keeps the call as the model
+  wrote it in the transcript, and the forget leaves that, as
+  [decision 0072](../../decisions/0072-forget-is-narrow.md) says. The confirmation says "What nixie
+  wrote to make this call stays in its own record of the conversation." The line comes before the
+  general one, which says that replies and memories can still repeat the text.
 - The card shows the words of a message. For a tool call it shows the tool's name and the time,
-  since the result can be very long.
+  since the result can be very long. It says too that what nixie wrote to make the call stays,
+  because the card is all you see before you allow the forget.
 
 ### What the assistant is told
 
@@ -277,8 +283,8 @@ outbox: chatting.guardOutbox(threads.outbox), // NEW: drops the late notice of a
 - A send that has begun finishes, and the assistant hears how it went.
 - A cancelled send ends at its next try. One that waits to try again may stand in the kernel for up
   to 30 minutes, and one stopped in a pause until you resume. It never goes. Until then an open page
-  says that you stopped it. After a reload the send reads as waiting, because the page has no way to
-  read `conversation.stopped`.
+  says that you stopped it. After a reload the send reads as waiting, because no operation gives the
+  page the sends that you stopped.
 - When an earlier try may have reached the service, the page says that it may have gone.
 - Cards that wait for you stay open.
 - When the turn still waits for a script, that script stops within a second. nixie holds that stop
@@ -292,7 +298,11 @@ outbox: chatting.guardOutbox(threads.outbox), // NEW: drops the late notice of a
   each send by its short ID and its sentence, since two mails share a tool's name.
 - The page passes each sentence, from the `summary` that `kernel.activity` gave it, because no port
   of the kernel gives a feature the sentence of an action. The assistant reads it marked as outside
-  text. The page leaves it out for a private action.
+  text. The page leaves it out for a private action, and cuts one that is longer than the operation
+  takes, so that a long sentence never refuses the press.
+- When you forget one of those sends, the line that named it goes. The record of the stop keeps its
+  copy of the sentence, because a forget leaves the input of an action that wrote nothing to the
+  item. The send still never goes out.
 - The activity keeps what was cancelled, with the reason above. The assistant may send the same mail
   when you ask again.
 - It costs one operation, one event, a small table and two wraps in the app, and one small read
@@ -311,7 +321,7 @@ outbox: chatting.guardOutbox(threads.outbox), // NEW: drops the late notice of a
   as you edit around it.
 - An undo, a redo or a Mac's Control-Y can bring back text that you pasted, and the browser doesn't
   say which text it was. Once the box has held a paste or a drop, what they bring back counts as
-  pasted. In a box that never held one, it counts as typed.
+  pasted, your own words included. In a box that never held one, it counts as typed.
 - When an edit arrives with no event, or lands away from the cursor, as an autocorrect can, the page
   finds it by the letters that changed. The marks around it stay.
 - Sending trims the blank space you typed at either end, and moves the spans to match. It leaves the
@@ -427,8 +437,8 @@ In `bun verify`, a scripted reply proves each journey:
 1. Paste a line into a typed message and send it. The model input shows the line in a marked block.
 2. Let the assistant write, use a tool and write again. Reload, and the tool still stands between
    the two replies.
-3. Let the assistant ask to forget that tool call. Allow the card, and the words are gone from the
-   conversation and from the activity.
+3. Let the assistant ask to forget that tool call. Allow the card, and the words are gone from its
+   row in the conversation, from the activity and from what the assistant reads next.
 
 These cases prove a message that cuts in:
 
@@ -444,3 +454,7 @@ These cases prove Stop:
 3. Press Stop while nixie is paused, then restart nixie and resume. The mail never goes.
 4. Name a mail that has just begun, and a send of a task. Both finish.
 5. Press Stop, then ask for the same mail again. It goes.
+6. Press Stop with a queued mail whose sentence is longer than the operation takes. The mail never
+   goes.
+7. Press Stop, then forget the mail it cancelled. The line that named it is gone, and the mail never
+   goes.
