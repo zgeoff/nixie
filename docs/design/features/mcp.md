@@ -392,7 +392,8 @@ serves both, and runs under Bun. When it serves only one, the stand-in server co
 
 **Tests to carry over from v1,** in `modules/mcp/src/` on v1:
 
-- `call/build-call-outcome.test.ts`, all but the hash cases: texts, pictures, data, cuts.
+- `call/build-call-outcome.test.ts`, all but the hash cases: texts, pictures, data checked against
+  the output form, cuts.
 - `call/run-proxied-call.heavy.test.ts`: a refusal with the next try, an ended sign-in during a
   call, a rule on a whole server, outside text in every reply.
 - `health/plan-health.test.ts` and `health/create-health-tracker.heavy.test.ts`: the waits, the
@@ -401,7 +402,6 @@ serves both, and runs under Bun. When it serves only one, the stand-in server co
 - `name/pick-name-refusal.test.ts`, `registry/pick-form-refusal.test.ts`,
   `declaration/pick-annotation-effects.test.ts` and `listing/pick-listing-refusal.test.ts`: which
   tools and listings nixie takes, and what a hint means.
-- `listing/build-result-validator.test.ts`: data checked against the output form.
 - `signin/create-sign-in.heavy.test.ts` and `signin/discover-authorization.test.ts`.
 - `notice/make-tool-change-notifier.heavy.test.ts`: who hears of a change, and that nobody wakes.
 - `apps/web/src/routes/settings.mcp.test.tsx`, without the cases on proposals.
