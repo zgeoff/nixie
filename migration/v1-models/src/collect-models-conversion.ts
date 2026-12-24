@@ -70,11 +70,8 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
       operation: 'models.choose',
       input: buildInput(picked.choice),
       provider: picked.provider,
+      ...(askedAs === null ? {} : { note: { what: askedAs, detail: NOW_ASKS } }),
     });
-
-    if (askedAs !== null) {
-      unrepresentable.push({ what: askedAs, detail: NOW_ASKS });
-    }
   };
 
   // v1's activity line is one of the small requests.
@@ -112,6 +109,17 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
   for (const profileID of Object.keys(profiles).filter((id) => !named.has(id))) {
     const what = `models.profiles.${profileID}`;
 
+    // v1 kept the names of its profiles and of its list apart, and v2 has one set of names.
+    if (Object.hasOwn(selectable, profileID)) {
+      unrepresentable.push({
+        what,
+        detail:
+          "nothing in v1 named this profile, and a model in v1's list has its name, so it didn't come over: add it in the app under another name if you want it",
+      });
+
+      continue;
+    }
+
     addUse(
       what,
       profileID,
@@ -124,7 +132,7 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
           },
         },
       }),
-      what,
+      `${what}.ask`,
     );
   }
 
@@ -136,12 +144,7 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
   const windows = collectWindowChanges(profiles, roles, selectable);
 
   return {
-    changes: [...own.changes, ...changes, ...windows.changes],
-    unrepresentable: [
-      ...unrepresentable,
-      ...own.unrepresentable,
-      ...windows.unrepresentable,
-      V1_LIMITS,
-    ],
+    changes: [...own, ...changes, ...windows.changes],
+    unrepresentable: [...unrepresentable, ...windows.unrepresentable, V1_LIMITS],
   };
 }

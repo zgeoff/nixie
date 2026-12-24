@@ -8,7 +8,7 @@ export function renderProfilePrices(
 ): string {
   const prices = profile['prices'];
   const pin = profile['provider_pin'];
-  const name = typeof pin === 'string' ? `${profileID} (only from ${pin})` : profileID;
+  const name = pin === undefined ? profileID : `${profileID} (pinned)`;
 
   if (!isRecord(prices)) {
     return `${name}: no price`;
@@ -17,10 +17,15 @@ export function renderProfilePrices(
   const long = prices['long_prompt'];
 
   const longText = isRecord(long)
-    ? `; past ${String(long['over_tokens'])} tokens, ${renderRates(long)}`
+    ? `; past ${renderNumber(long['over_tokens'])} tokens, ${renderRates(long)}`
     : '';
 
   return `${name}: ${renderRates(prices)}${longText}`;
+}
+
+// A misplaced key could sit in any field, so only a number is repeated.
+function renderNumber(value: unknown): string {
+  return typeof value === 'number' ? String(value) : '(not a number)';
 }
 
 const RATES = [
@@ -33,6 +38,6 @@ const RATES = [
 
 function renderRates(rates: Readonly<Record<string, unknown>>): string {
   return RATES.filter(([name]) => rates[name] !== undefined)
-    .map(([name, label]) => `$${String(rates[name])} ${label}`)
+    .map(([name, label]) => `$${renderNumber(rates[name])} ${label}`)
     .join(', ');
 }

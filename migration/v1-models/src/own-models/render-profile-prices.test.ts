@@ -21,5 +21,20 @@ test('it names every rate that a profile wrote, the ones for a long prompt too',
 test('it says that a profile had no price', () => {
   const text = renderProfilePrices('fig', { provider_pin: 'plot-b' });
 
-  expect(text).toBe('fig (only from plot-b): no price');
+  expect(text).toBe('fig (pinned): no price');
+});
+
+test('it repeats no text from a price or a pin, where a misplaced key could sit', () => {
+  const text = renderProfilePrices('plum', {
+    provider_pin: 'plum-secret-1',
+    prices: {
+      input: 'plum-secret-2',
+      output: 2,
+      long_prompt: { over_tokens: 'plum-secret-3', input: 'plum-secret-4', output: 4 },
+    },
+  });
+
+  expect(text).toBe(
+    'plum (pinned): $(not a number) in, $2 out; past (not a number) tokens, $(not a number) in, $4 out',
+  );
 });

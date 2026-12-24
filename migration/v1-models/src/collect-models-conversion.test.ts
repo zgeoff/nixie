@@ -75,6 +75,11 @@ test('it turns the roles, each selectable model and a profile that nothing names
           taskModels: { deepest: { choice: large, about: 'The dear one', asksFirst: true } },
         },
         provider: 'anthropic-key',
+        note: {
+          what: 'models.selectable.deepest.ask',
+          detail:
+            'v1 started no task by this name. v2 lets the assistant ask for it, and asks you before a task starts on it: remove it in the app to keep every task off it',
+        },
       },
       {
         what: 'models.profiles.spare',
@@ -89,17 +94,14 @@ test('it turns the roles, each selectable model and a profile that nothing names
           },
         },
         provider: 'openai-key',
+        note: {
+          what: 'models.profiles.spare.ask',
+          detail:
+            'v1 started no task by this name. v2 lets the assistant ask for it, and asks you before a task starts on it: remove it in the app to keep every task off it',
+        },
       },
     ],
-    unrepresentable: [
-      {
-        what: 'models.selectable.deepest.ask',
-        detail:
-          'v1 started no task by this name. v2 lets the assistant ask for it, and asks you before a task starts on it: remove it in the app to keep every task off it',
-      },
-      expect.objectContaining({ what: 'models.profiles.spare' }),
-      ctx.limits,
-    ],
+    unrepresentable: [ctx.limits],
   });
 });
 
@@ -307,17 +309,14 @@ test('it leaves out a price that the profiles of a model disagree on, and says s
 
   expect({
     model: conversion.changes[0]?.input['model'],
-    unrepresentable: conversion.unrepresentable,
+    note: conversion.changes[0]?.note,
   }).toStrictEqual({
     model: expect.not.objectContaining({ prices: expect.anything() }),
-    unrepresentable: [
-      {
-        what: 'models.profiles.cheap.prices',
-        detail:
-          "v1's profiles of garden/thistle-2 don't share one price, and v2 keeps one for a model. For a million tokens, v1 had cheap (only from plot-a): $0.1 in, $0.4 out; dear (only from plot-b): $3 in, $15 out. Set one in the app, because until then no task with a dollar limit runs on it",
-      },
-      ctx.limits,
-    ],
+    note: {
+      what: 'models.profiles.cheap.prices',
+      detail:
+        "v1's profiles of garden/thistle-2 don't share one price, and v2 keeps one for a model. For a million tokens, v1 had cheap (pinned): $0.1 in, $0.4 out; dear (pinned): $3 in, $15 out. Set one in the app, because until then no task with a dollar limit runs on it",
+    },
   });
 });
 
@@ -374,10 +373,10 @@ test('it takes no price for a pinned profile that has none from one pinned elsew
 
   expect({
     model: conversion.changes[0]?.input['model'],
-    unrepresentable: conversion.unrepresentable.map((item) => item.what),
+    note: conversion.changes[0]?.note?.what,
   }).toStrictEqual({
     model: expect.not.objectContaining({ prices: expect.anything() }),
-    unrepresentable: ['models.profiles.dear', 'models.profiles.cheap.prices', 'models.limits'],
+    note: 'models.profiles.cheap.prices',
   });
 });
 
@@ -417,14 +416,46 @@ test('it lets a task start freely only on the models that v1 ran tasks on, and r
     freeNames: written
       .filter((input) => input.includes('"asksFirst":false'))
       .map((input) => /"taskModels":\{"(?<name>\w+)"/u.exec(input)?.groups?.['name']),
-    reported: conversion.unrepresentable.map((item) => item.what),
+    noted: conversion.changes.flatMap((change) => change.note?.what ?? []),
   }).toStrictEqual({
     freeNames: ['unmarked', 'open'],
-    reported: [
+    noted: [
       'models.selectable.marked.ask',
       'models.selectable.misspelt.ask',
-      'models.profiles.spare',
-      'models.limits',
+      'models.profiles.spare.ask',
     ],
+  });
+});
+
+test('it keeps the model of the list when a profile that nothing names has its name', () => {
+  const ctx = setupTest();
+
+  const conversion = collectModelsConversion({
+    profiles: { daily: ctx.daily, swift: ctx.quick },
+    roles: { conversation: 'daily' },
+    selectable: { swift: { profile: 'daily', description: 'For a list.' } },
+  });
+
+  expect({
+    changes: conversion.changes.map((change) => change.what),
+    unrepresentable: conversion.unrepresentable.map((item) => item.what),
+  }).toStrictEqual({
+    changes: ['models.roles.conversation', 'models.selectable.swift'],
+    unrepresentable: ['models.profiles.swift', 'models.limits'],
+  });
+});
+
+test('it says that a model which the list lacks has no price when v1 had none', () => {
+  const ctx = setupTest();
+
+  const conversion = collectModelsConversion({
+    profiles: { daily: { ...ctx.daily, model: 'thistle-2', context_window: 256_000 } },
+    roles: { conversation: 'daily' },
+  });
+
+  expect(conversion.changes[0]?.note).toStrictEqual({
+    what: 'models.profiles.daily.prices',
+    detail:
+      "v1's config had no price for this model. Set one in the app, because until then no task with a dollar limit runs on it",
   });
 });

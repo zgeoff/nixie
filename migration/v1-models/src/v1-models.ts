@@ -61,7 +61,7 @@ async function runModelsConversion(
     unrepresentable.push({
       what: 'spendStop',
       detail:
-        "v2 has no model gateway to price replies, so each reply is priced from nixie's own list",
+        "v2 has no model gateway to price replies, so each reply is priced from nixie's own list, or from the price that you set for a model",
     });
   }
 
@@ -74,10 +74,18 @@ async function runModelsConversion(
       .with({ kind: 'done' }, () => {
         toConnect.add(change.provider);
         applied.push({ what: change.what, detail: `on the provider ${change.provider}` });
+
+        if (change.note !== undefined) {
+          unrepresentable.push(change.note);
+        }
       })
       .with({ kind: 'asked' }, () => {
         toConnect.add(change.provider);
         pending.push({ what: change.what, detail: 'waits for the owner to approve it' });
+
+        if (change.note !== undefined) {
+          pending.push({ ...change.note, detail: `once you approve it: ${change.note.detail}` });
+        }
       })
       .with({ kind: 'refused' }, { kind: 'denied' }, { kind: 'invalid' }, (failed) => {
         unrepresentable.push({ what: change.what, detail: failed.detail });

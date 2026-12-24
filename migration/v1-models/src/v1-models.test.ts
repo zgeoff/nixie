@@ -222,3 +222,62 @@ test('it refuses a v1 config file that is not YAML', async () => {
     },
   ]);
 });
+
+test.each([
+  {
+    name: 'made',
+    result: { kind: 'done', value: {} },
+    pending: ['models.connect.anthropic-key'],
+    unrepresentable: ['models.limits', 'models.selectable.deep.ask'],
+  },
+  {
+    name: 'waiting for approval',
+    result: { kind: 'asked', questionShortID: 'q7' },
+    pending: [
+      'models.selectable.deep',
+      'models.selectable.deep.ask',
+      'models.connect.anthropic-key',
+    ],
+    unrepresentable: ['models.limits'],
+  },
+  {
+    name: 'refused',
+    result: { kind: 'refused', detail: 'Claude, with an API key has no effort max.' },
+    pending: [],
+    unrepresentable: ['models.limits', 'models.selectable.deep'],
+  },
+] as const)(
+  'it says that a model now asks first only when the import kept it: $name',
+  async (row) => {
+    const ctx = setupTest();
+
+    const path = ctx.writeConfig(`
+models:
+  profiles:
+    deep:
+      api: anthropic-messages
+      base_url: https://api.anthropic.com
+      credential: deployment:orchard
+      model: claude-haiku-5-5
+      effort: max
+      context_window: 1000000
+  selectable:
+    deep:
+      profile: deep
+      description: For a plan.
+      ask: true
+`);
+
+    ctx.answerNext(row.result);
+
+    const report = await ctx.convert(path);
+
+    expect({
+      pending: report?.pending.map((item) => item.what),
+      unrepresentable: report?.unrepresentable.map((item) => item.what),
+    }).toStrictEqual({
+      pending: [...row.pending],
+      unrepresentable: [...row.unrepresentable],
+    });
+  },
+);

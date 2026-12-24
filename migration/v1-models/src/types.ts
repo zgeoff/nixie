@@ -9,6 +9,9 @@ export interface ModelChange {
 
   // The provider it runs at, which the user has to connect.
   readonly provider: string;
+
+  // What the user should know of it once it is made. A change that is refused leaves nothing to say.
+  readonly note?: ConversionItem;
 }
 
 export interface ModelsConversion {
