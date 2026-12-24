@@ -3,6 +3,7 @@ import type { LongHostAnswer } from '@heynixie/local-server';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
 import type { HOST_ACTIONS } from '../host/constants.ts';
+import { escapeControls } from '../host/escape-controls.ts';
 import type { PlaceCommand } from './parse-place-args.ts';
 
 export interface PlaceCommandRun {
@@ -58,7 +59,8 @@ export async function runPlaceCommand(run: PlaceCommandRun): Promise<number> {
     })
     .exhaustive();
 
-  run.print(JSON.stringify(answer));
+  // a name may come from outside, such as from a proposal of the assistant
+  run.print(escapeControls(JSON.stringify(answer)));
 
   return match(answer)
     .with({ kind: P.union('asked', 'refused', 'unfinished') }, () => 1)

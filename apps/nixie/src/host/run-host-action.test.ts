@@ -125,7 +125,7 @@ test.each<[string, ActionResult, ActAnswer]>([
 ])('it says what may have gone out, for a send that nixie %s', async (_name, result, answer) => {
   const ran = await runHostAction(
     { actByName: () => Promise.resolve(result) },
-    { operation: 'spending.read', input: {} },
+    { operation: 'places.list', input: {} },
   );
 
   expect(ran).toStrictEqual(answer);
