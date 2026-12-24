@@ -1010,23 +1010,26 @@ test('it never lets you press Stop for a turn that ended while the tab was hidde
   });
 
   // Until the page hears that nixie took the message, it could show the message's copy beside it.
-  await page.waitForText('Sent');
+  await page.waitForText('And the ferns? Sent');
 
   const couldStop = await page.readPressable();
 
   await page.releaseReplies();
 
-  // The live preview shows the newer reply before the held reads bring the older one.
-  await page.waitForText('The beans need water.');
+  // The live preview can show the newer reply before the held reads end. Only a message that a read
+  // brought can be forgotten.
+  await page.waitForText('And the ferns?\nForget');
 
   const answered = await page.waitForText('So do the ferns.');
 
   expect({
     couldStop,
     sent: answered.match(/And the ferns\?/gu)?.length,
+    hasReply: answered.includes('The beans need water.'),
   }).toStrictEqual({
     couldStop: false,
     sent: 1,
+    hasReply: true,
   });
 });
 
