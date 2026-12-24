@@ -40,6 +40,11 @@ export function buildScriptedReplies(
       ? []
       : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
 
+  const placeProposal =
+    reply.placeProposal === undefined
+      ? []
+      : [{ toolUse: { name: 'places_propose', input: { places: reply.placeProposal } } }];
+
   const notebook = buildNotebookReplies(reply, forConversation);
 
   const skillRead = (reply.skillRead?.names ?? []).map((name) => ({
@@ -53,6 +58,7 @@ export function buildScriptedReplies(
     ...reminder,
     ...ruleCondition,
     ...ruleWrite,
+    ...placeProposal,
     ...notebook,
     ...skillRead,
     ...codeRun,
