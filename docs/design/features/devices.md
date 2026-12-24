@@ -66,12 +66,13 @@ Everything else stays as in v1. These are easy to overlook:
 - With an automatic lock set, notifications leave out their details, even while the browser is open.
 - A call keeps playing when the browser locks by itself.
 - A message keeps the name that its browser had when you sent it.
-- Two browsers with the same name also show their short IDs.
+- Two browsers with the same name also show the start of their session ID, which `nixie sessions`
+  prints whole. v1 shows a short ID, and in v2 a feature never sees one.
 
 ## A choice only you can make
 
 **When you sign out of the browser you are using, should the browsers that it signed in stay?** As
-built, they all end, as they do when you sign a browser out from another one.
+the core is built, they all end, as they do when you sign a browser out from another one.
 
 - **They stay (my pick).** Signing yourself out is tidying up. If your laptop set up a tablet in the
   hall, the tablet goes on working. Signing a browser out from another one still ends everything
@@ -81,8 +82,9 @@ built, they all end, as they do when you sign a browser out from another one.
   before it signs you out. A covered browser can't read the list, so its cover can only say that
   others end too.
 
-This page describes the second, which is built. The first changes `devices.sign-out` alone: it ends
-its own session and that session's unused codes.
+This page describes the first. `devices.sign-out` ends its own session and that session's unused
+codes, and `endsDescendants` in `build-sign-out.ts` is the one line that decides it. The second also
+needs the names in the header's "Sign out" and other words on the cover.
 
 ## The detail a builder needs
 
@@ -164,7 +166,7 @@ nixie passkeys revoke <passkey_id>      # NEW: with no tap, for when every passk
 | `devices.list`                | none                                   | the live sessions, oldest first                                      |                                           |
 | `devices.rename`              | `sessionID`, `deviceName` (1–100)      | `null`                                                               | `not-found`                               |
 | `devices.revoke`              | `sessionID`                            | `ended`, the name of each session it ended, `null` for no name       | `not-found`                               |
-| `devices.sign-out`            | none                                   | the same                                                             |                                           |
+| `devices.sign-out`            | none                                   | the same, for the session that asks alone                            |                                           |
 | `devices.list-passkeys`       | none                                   | each passkey, removed ones too                                       |                                           |
 | `devices.revoke-passkey`      | `passkeyID`                            | `endedAtMs`                                                          | `not-found`, or `needed` with `neededFor` |
 | `devices.read-lock`           | none                                   | `isLocked`, `lockNumber`, `afterMinutes`, `locksAtMs`, `nowMs`       |                                           |
@@ -182,8 +184,10 @@ form says the same for each. nixie holds at most 10 live passkeys.
 
 ### Signing out
 
-- `devices.revoke` and `devices.sign-out` end the session, every session that its codes signed in,
-  the ones under those, and every unused code of each, in one commit.
+- `devices.revoke` ends the session, every session that its codes signed in, the ones under those,
+  and every unused code of each, in one commit. It walks through a session that ended earlier too.
+- `devices.sign-out` ends the session that asks and its unused codes. The browsers it signed in
+  stay.
 - Each `onSessionEnd` hook writes in that commit. The browser's notifications go with it, its live
   views close, and an approval that it sent and nixie hadn't finished writes nothing.
 - Signing a browser out ends the call it carries, whichever browser does it.
@@ -196,18 +200,19 @@ form says the same for each. nixie holds at most 10 live passkeys.
 
 **Browsers.** The browser you are using comes first and says "This browser". Each other row has its
 name, when it was last used, "Locked" when it is, and "Signed in from" with a name when another
-browser made its code. A session of a kind other than the first shows its kind.
+browser made its code. When that browser is gone from the list, the row says so. A session of a kind
+other than the first shows its kind.
 
 - "Rename" edits the name in place.
 - "Sign out" is on each row but your own. For your own, use the button in the header.
 - Before you confirm, the page names every browser that ends too, which it works out from
   `issuedOn`. Afterwards it names what `ended` returned, because one may have signed in meanwhile.
-- The header's "Sign out" names them as well, and asks first when there are any. NEW, in the web
-  client's shell.
-- The cover of a locked browser has a "Sign out" too. It can't name the others, so it says "This
-  also signs out any browser you signed in from here." NEW, in the web client's cover.
-- A browser can end that no list showed: one signed in from a browser that has since lapsed. Only
-  `ended` names it.
+- The browser you are using can be one of them, when its code came from the one you sign out. The
+  page says so, and that you then need a code from the host.
+- The page can't follow `issuedOn` through a browser that has signed out or lapsed. It names each
+  younger browser whose maker is gone as one that may end too.
+- The header's "Sign out" asks nothing about other browsers, because they stay. Your own row says
+  so. The cover of a locked browser says it too. NEW, in the web client's cover.
 - "Sign in another browser" shows the code, the address to open and when the code ends. nixie never
   shows a code twice: `reused` offers a new one. Leaving the page drops it.
 - The button makes a code for the first kind of session only. A code for a wall screen is on the
@@ -232,10 +237,10 @@ when it was added and when it was last used. Removed ones are at the end, with t
   list doesn't repeat it.
 
 **Automatic lock.** The page takes a number of minutes, or off, for the browser you are using. It
-shows only while you have a passkey. The form is on the `/lock` page today. Move it here, and drop
-"Lock" from the menu, so that one page holds all of this. It says that notifications hide their
-details even while the browser is open, and that a call keeps playing when the browser locks by
-itself.
+shows while you have a passkey, and while a time is set, because a browser still locks itself after
+you remove the last passkey. The form is on the `/lock` page today. Move it here, and drop "Lock"
+from the menu, so that one page holds all of this. It says that notifications hide their details
+even while the browser is open, and that a call keeps playing when the browser locks by itself.
 
 **Lock now** stays in the header, and shows only while you have a passkey. The cover says "Lost your
 passkey? Sign out and enrol this browser again with a new code." Both are NEW in the web client.
@@ -265,7 +270,7 @@ The operations, tables, hooks, enrolment form, passkey dialog, cover and "Lock n
 steps are left:
 
 1. Add the page with the browsers: list, rename, sign out and code.
-2. Name what else ends in the header's "Sign out".
+2. Make `devices.sign-out` end its own session alone, and say so on your own row and on the cover.
 3. Add the passkeys: the list, the removal, the built dialog and the link to Locked secrets.
 4. Move the automatic lock form here, and add the lines on the form, the cover and "Lock now".
 5. Grant the host the four operations, add the rule `allow-host-passkey-removal`, and add the
@@ -283,13 +288,14 @@ Tests:
 - Port the v1 tests of the commands: `create-session-commands.heavy.test.ts` and
   `create-passkey-commands.heavy.test.ts` in `apps/server/src/cli/`.
 - The rules behind the operations are proven in `modules/devices/src`, so add nothing there.
-- The page tests cover a sign-out that names every browser that ends, one that ended a browser the
-  page hadn't seen, `reused`, a removal refused with `needed`, two rows with one name, and the link
-  to Locked secrets, which is hidden with no vault.
+- The page tests cover a sign-out that names every browser that ends, your own among them, one that
+  may end a browser whose maker is gone, one that ended a browser the page hadn't seen, `reused`, a
+  removal refused with `needed`, two rows with one name, and the link to Locked secrets, which is
+  hidden with no vault.
 - Add a test that `nixie passkeys revoke` ends a passkey with nobody signed in, and asks nothing.
 
-Add a `feature-devices` journey to `bun verify`: make a code, sign in a second browser with it,
-rename it, sign it out from the first, and see its page go to the enrolment form. The existing
+Add a `feature-devices` map to `bun verify`: make a code, sign in a second browser with it, rename
+it, sign it out from the first, and see its page go to the enrolment form. The existing
 `feature-sign-in`, `feature-lock` and `feature-locked-secrets` journeys cover enrolment, the lock
 and a first passkey. A second passkey needs a real device, because a tab's virtual authenticator
 refuses to hold two.
