@@ -160,7 +160,7 @@ export function openNixieHost(
 ): Promise<OpenedHost> {
   return openWiredHost(
     store,
-    { opening, openNetwork: deps.openNetwork ?? openPublicNetwork, buildNixie },
+    { opening, openNetwork: openPublicNetwork, buildNixie },
     options,
     deps,
   );

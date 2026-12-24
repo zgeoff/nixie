@@ -43,9 +43,6 @@ export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGu
 
   // the platform's fetch, which each command that asks a running nixie sends through
   readonly fetch: typeof fetch;
-
-  // Makes the network of a start. Left out, it reaches every public address.
-  readonly openNetwork?: NixieStartDeps['openNetwork'];
   readonly print: (line: string) => void;
 
   // Resolves when the operator asks the running host to stop, such as on SIGTERM.

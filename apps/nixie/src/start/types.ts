@@ -127,9 +127,6 @@ export interface NixieHostDeps {
   // What the network a start opens may reach. Left out, it reaches every public address and no other.
   readonly networkSettings?: NetworkSettings;
 
-  // Makes that network. Left out, it is the one that finds each address as the machine does.
-  readonly openNetwork?: (settings: NetworkSettings) => Network;
-
   // Each secret the start read from a mounted file, for the secrets service to scrub. Left out, the secrets service knows
   // only the secrets it keeps.
   readonly mountedSecrets?: Set<string>;
