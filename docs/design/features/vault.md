@@ -10,7 +10,7 @@ without a tap of your passkey.
 ```ts
 // The assistant, on a page it has read. nixie types and presses the control in one step.
 await assistant.act('vault.sign-in', { viewID: 'vue_3k9a', entryID: 'acc_7k2d', submit: 'E9' });
-// → { status: 'signed-in' | 'next-step' | 'stayed', page: { viewID, text } }
+// → { status: 'signed-in' | 'next-step' | 'stayed', page: { text } }
 
 await assistant.act('vault.sign-up', {
   viewID: 'vue_3k9a',
@@ -61,6 +61,7 @@ export interface VaultOptions {
     readonly fill: (request: FillRequest) => Promise<FillReport>; // secrets checks it, the browser types
     readonly readLanding: (tab: BrowserTab, signal: AbortSignal) => Promise<Landing>;
     readonly savePage: (tab: BrowserTab, signal: AbortSignal) => Promise<Uint8Array>;
+    readonly desktop: SubjectRef; // for uses and the lane
     readonly clearSite: (origins: readonly string[], signal: AbortSignal) => Promise<void>;
   };
 
@@ -70,7 +71,7 @@ export interface VaultOptions {
   // Which secrets another feature's operation opens, for the key that a tap brings.
   readonly opens: Readonly<Record<string, WiredReadPort<[input: unknown], readonly string[]>>>;
 
-  readonly passkeys: { isPasskeyLive; readAskedAction; readActionWork }; // as secrets takes them today
+  readonly passkeys: PasskeyPorts; // isPasskeyLive, readAskedAction and readActionWork, as secrets takes them today
   readonly pendingNoticeAfterMs?: number; // 7 days
   readonly failedPagesKept?: number; // 50
 }
@@ -86,6 +87,7 @@ const vault = createVault({
     readLanding: computer.readLanding,
     savePage: computer.savePage,
     clearSite: computer.clearSite,
+    desktop: computer.desktop,
   },
   isWider: rules.isWider,
   opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wired, input) },
@@ -144,12 +146,12 @@ tapLevels: {
 - **The vault owns the locks, and secrets keeps only sealed values.** Secrets then works in a nixie
   with no passkeys.
 - **Changing a password makes the new one before anything is typed.** nixie stores it sealed beside
-  the old one for the length of the fill, so a crash can't lose a password that the site accepted
-  while nixie was saving it. The entry holds one password before the fill and one after.
+  the old one for the length of the fill, because secrets makes the value and the vault never holds
+  it. The entry has one password before the fill and one after.
 - **A forget erases the entry at once.** Only clearing the site's cookies stays open and tries
   again. In v1 the whole forget waited for it.
-- **The key pair and the tap keys go when the vault is left out.** v1 kept a passkey from being
-  removed while the vault was switched off. A distribution without the vault has no locked entries.
+- **A nixie without the vault has no locks.** v1 kept a passkey from being removed while the vault
+  was switched off. Leaving the vault out now leaves nothing to guard.
 
 Everything else stays as in v1. A builder could overlook these:
 
@@ -322,14 +324,15 @@ apply: async (tx, { entryID }) => {
   const entry = await readEntry(tx, entryID);
 
   await kit.uses.passwords.remove(tx, entry.refs);
-  await tx.withdrawQuestions({ uses: entry.subject });
+  await tx.withdrawQuestions(entry.subject);
   await tx.forget(entry.subject); // its words, its failed pages, the results that opened it
 
-  return tx.send({ desktop: entry.desktop, origins: entry.origins });
+  return tx.send({ origins: entry.origins }); // for a card, nothing is sent
 },
 send: {
-  lane: (intent) => ({ name: intent.desktop, atOnce: 1 }), // after a fill in progress
+  lane: () => ({ name: browser.desktop, atOnce: 1 }), // after a fill in progress
   retry: { kind: 'repeatable' },
+  tries: () => Number.POSITIVE_INFINITY,
   timeLimitMs: 30_000,
   attempt: (intent, context) => browser.clearSite(intent.origins, context.signal),
 },
@@ -338,8 +341,8 @@ send: {
 - Clearing signs the assistant out of the site. It goes ahead when another entry has the same site,
   and the assistant signs in again with that one.
 - A card has no site, so its forget sends nothing.
-- The clear tries again while the computer moves or the sandbox host is silent. When the tries run
-  out, your activity shows it as failed, with a button to try again.
+- The clear tries again for as long as it fails, such as while the computer moves or the sandbox
+  host is silent. Until then your activity shows it as open.
 
 ### Events and tables
 
@@ -374,14 +377,30 @@ of its lock. No table and no event holds a value.
 
 ### When something arrives in the middle
 
-| Arrives                     | A fill                                                                                                                               |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| a forget of its entry       | One that is out ends first, because the clear waits in the same lane. A queued one is refused with `unknown-entry`                   |
-| a pause                     | One that is out ends. A queued one waits, and a locked one asks for your passkey again after the resume                              |
-| a crash after the first key | It ends as failed, and says that the site may have taken it. A sign-up stays pending, and a password change keeps the old one        |
-| a crash before it           | The view is gone with the browser's memory of the page, so it is refused with `page-changed`, and the assistant opens the page again |
-| a silent browser            | The time limit ends it, as a crash after the first key does                                                                          |
-| the same request twice      | The second waits its turn, and finds that the page changed                                                                           |
+| Arrives                     | A fill                                                                                                                        |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| a forget of its entry       | One that is out ends first, because the clear waits in the same lane. A queued one is refused with `unknown-entry`            |
+| a pause                     | One that is out ends. A queued one waits, and a locked one asks for your passkey again after the resume                       |
+| a crash after the first key | It ends as failed, and says that the site may have taken it. A sign-up stays pending, and a password change keeps the old one |
+| a restart while it waits    | The computer slept, which closed the page. The fill is refused with `page-changed`, and the assistant opens the page again    |
+| a silent browser            | The time limit ends it, as a crash after the first key does                                                                   |
+| the same request twice      | The second waits its turn, and finds that the page changed                                                                    |
+
+### What the wallet gets
+
+```ts
+interface Card {
+  readonly entry: SubjectRef;
+  readonly group: SubjectRef;
+  readonly label: string;
+  readonly version: number;
+  readonly isLocked: boolean;
+}
+
+vault.readCard; // WiredReadPort<[entryID], Card | null>
+vault.listCards; // WiredReadPort<[], readonly Card[]>
+vault.sealCard; // (card) => its three secrets, still closed. A fill opens them at the approved shop
+```
 
 ## How it's built
 

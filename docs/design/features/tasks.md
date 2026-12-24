@@ -82,7 +82,8 @@ export function createTasks(options: CreateTasksOptions) {
     readTaskName, // the agent: the name of a task's thread
     readTaskContext, // the agent: whether the task has the persona and memory
     needsPrice, // models: whether the task run counts dollars
-    readTaskModel, // NEW. models: the model the task asked for, or null
+    readTaskModel, // NEW. models, through buildAgentModel: the model the task asked for, or null
+    readTaskSkills, // NEW. skills: the names a task was given, or 'all'
   };
 }
 ```
@@ -146,8 +147,6 @@ alwaysAsk: ['tasks.use-guarded-model'], // NEW. A model that you marked to ask f
   that is left of them.
 - **A task that asks waits for the next message from whoever it asked.** v1 matches a reply to the
   question by an ID, which the assistant can get wrong.
-- **A task on a trigger reports at the assistant's next turn by default.** A daily report wakes
-  nobody. A task that starts now still wakes the assistant.
 - **A failure, a limit and a task that ends itself always wake the assistant.** v1 wakes it for a
   failure on a trigger.
 - **A report at the limit ends the task run.** v1 sends the report and then pauses a task that has
@@ -161,6 +160,8 @@ alwaysAsk: ['tasks.use-guarded-model'], // NEW. A model that you marked to ask f
 - **An interrupted task waits for the next message.** v1 goes on by itself.
 - **A task may read more: a brief of 20,000 characters and a name of 120.** v1 stops at 8,000
   and 80.
+- **Forgetting something erases the results that showed it to a task**, and the task goes on. v1
+  clears the transcript of each task that could have read it.
 - **nixie says when nothing can start a task any more**, an hour after its trigger went away.
 
 Everything else stays as in v1. These are the parts to watch for:
@@ -169,6 +170,8 @@ Everything else stays as in v1. These are the parts to watch for:
   keeps them. A task you resume by itself works through a pause of the rest, its times included.
 - A stop cancels what is queued, and what has begun runs to its end. A result that comes after the
   task ended goes to the conversation.
+- A task on a trigger reports at the assistant's next turn, and one that starts now wakes it. The
+  assistant can choose otherwise.
 - Two threads may wake each other 20 times in a row. After that a message arrives without waking.
 - A task can't start a task, and gets no tool, skill or account that its starter lacks.
 - A step that a restart cuts off is recorded, and the times that came due meanwhile still count.
@@ -239,7 +242,7 @@ What isn't listed here is built, and stays as it is.
 {
   brief: string | null; // null once forgotten
   when: When | null;
-  waitID: string | null; // what triggers_skip and triggers_postpone take
+  triggerID: string | null; // what triggers_skip and triggers_postpone take
   waitsFor: { kind: 'card' | 'answer' | 'trigger'; what: string }[];
   limits: { turns: number | null; dollars: number | null; uses: Record<string, number> };
   used: { turns: number; dollars: number } | null; // of the task run that is open
@@ -258,6 +261,10 @@ What isn't listed here is built, and stays as it is.
     openedAtMs; endedAtMs }[]; cursor: string | null }
 ```
 
+- An unknown model is refused with each name you chose and what it is for, which is how the
+  assistant learns the names. The refusal of an unknown skill lists the skills the same way.
+- `tasks.read` and `tasks.runs` change nothing. `tasks.change` changes data, can't be undone,
+  reaches nothing outside nixie and widens no access.
 - **`tasks.create`** gives the effect `tasks.use-guarded-model` for a model that asks first, and its
   card names the model. So does `tasks.change`. The card also shows the limits, the skills and how
   it reports, when they were given.
@@ -273,8 +280,9 @@ What isn't listed here is built, and stays as it is.
   `tasks.change`. Today it says to stop the task and create it again.
 - **`tasks.message`, `tasks.send` and `tasks.post`** stay as built, and only `tasks.send` takes
   `asks`. A message with `asks` always wakes, so it refuses `wake: false`.
-- **`tasks.list`** marks its reports as words from outside, and so do `tasks.read` and `tasks.runs`,
-  because a task can repeat what it read.
+- **`tasks.list`** is new for a task, because a task can message another one and needs its ID. A
+  task gets it as it gets any other tool. The list marks its reports as words from outside, and so
+  do `tasks.read` and `tasks.runs`, because a task can repeat what it read.
 - **`tasks.questions`** returns the name of the tool that each card is about, and filters by it. It
   replaces `family`, so the distribution no longer keeps a list of other features' operations for
   it.
@@ -390,8 +398,6 @@ await parts.work.begin(tx.wired, threadID, {
   limits.
 - **You forget a task.** It stops first. Its brief, transcripts and reports go, its trigger fires no
   more, and its asks close.
-- **You forget something that a task read.** The results that showed it are erased, and the task
-  goes on.
 - **The same create comes twice**, from a replayed script or a second try. With no `when`, it is
   refused with the ID of the first task. With one, the wait is set again and the task is returned.
 - **A one-off gets a message after its report.** The refusal says that the task has ended. The

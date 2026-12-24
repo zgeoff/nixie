@@ -31,7 +31,7 @@ const spending = createSpending({
 });
 
 // The app hands the port to each paid feature
-createImages({ paid: spending.paid /* … */ });
+createImages({ paid: spending.paidFor('images.draw') /* … */ }); // a name from the list above
 
 // The app also passes each priced model request on
 modelChoice.buildAgentModel({
@@ -50,7 +50,7 @@ A paid feature declares the port it needs, and never learns who fills it:
 ```ts
 interface PaidPort {
   // For check, so nobody approves a call that has no room
-  readRoom: WiredReadPort<[charge: Omit<Charge, 'key'>], Room>;
+  readRoom: WiredReadPort<[dollars: number], Room>;
   // For apply, in the commit that queues the send
   charge: WiredPort<[charge: Charge], Room>;
   // For record, in the commit that ends the send. false gives the money back
@@ -59,7 +59,6 @@ interface PaidPort {
 
 interface Charge {
   key: string; // the action's ID, or a call and its minute. One key charges once
-  tool: string; // a name from the app's list
   dollars: number;
 }
 
@@ -74,10 +73,11 @@ await you.act('spending.show-in', { currency: 'EUR' }); // or null, for dollars 
 
 ## What changes from v1, and why
 
-- **You set an allowance on a page.** v1 reads it from a file on the host, so raising one means a
-  restart.
+- **You set an allowance on a page.** v1 reads it from a file on the host.
 - **Every paid call is charged before it goes,** in the same commit that queues it. So two calls at
-  once, or one that waited for your approval, can't pass the allowance together.
+  once can't pass the allowance together.
+- **A paid tool has one allowance, for the day.** v1 has one for the month as well, which is the
+  first choice below.
 - **The model figures come from nixie's own records.** v1 reads them from its model gateway, and v2
   has no gateway.
 - **The page shows paid tools beside models.** v1 shows tools only through a command on the host.
@@ -104,9 +104,10 @@ dollar figure from this feature.
 1. **Does a paid tool have a monthly allowance as well?** I'd keep only the day. It stops a runaway
    the same day, and the provider's cap covers the month. v1 has both: 50 dollars a month for search
    and calls, 20 for drawing and 10 for listening. With only the day, search could reach 150 dollars
-   in a month.
+   in a month. Keeping the month adds a second amount to each tool here and on the page, and a call
+   then needs room in both.
 2. **Does raising an allowance take a passkey tap?** I'd say no. Only you can do it, a task's limit
-   takes none either, and the most it risks is a day's money.
+   takes none either, and your provider's cap still holds.
 
 ## The three operations
 
@@ -115,7 +116,9 @@ dollar figure from this feature.
 ```ts
 {
   day: '2026-11-03',
-  tools: [{ tool: 'web.search', label: 'Web search', dollars: 5, usedToday: 1.2, usedThisMonth: 9 }],
+  tools: [
+    { tool: 'web.search', label: 'Web search', dollars: 5, usedToday: 1.2, usedThisMonth: 9 },
+  ],
   models: [
     { provider: 'openrouter', model: 'fern-4', today: 0.8, thisMonth: 14.1, unpricedThisMonth: 2 },
   ],
@@ -123,16 +126,15 @@ dollar figure from this feature.
 }
 ```
 
-**`spending.set-allowance`** takes a tool and its dollars a day, from 0 to 10,000, or null.
+**`spending.set-allowance`** takes a tool and its dollars a day, 0 or more, or null for no limit.
 
-- 0 turns the tool's paid use off. null takes the limit away.
+- 0 turns the tool's paid use off.
 - A lower allowance than today's use stops the next call, and takes back nothing.
 - A tool that isn't in the app's list is refused, with the names that are.
 - It changes data and doesn't widen access. It is your own action, so it raises no card.
 
-**`spending.show-in`** takes a currency of three letters, or null. A currency that the source
-doesn't have is refused once the rates are known. Before the first rate, the page shows dollars
-alone.
+**`spending.show-in`** takes a currency of three letters, or null. Until a rate is read, and for a
+currency that the source doesn't have, the page shows dollars alone and says why.
 
 ## Charging
 
@@ -149,15 +151,15 @@ alone.
 - A paid read stays a read, because `charge` and `settle` name the events they write with
   `recordsUse`.
 - A call charges each minute before the minute starts. With no room, the [call](calls.md) ends.
-- A tool that the app didn't list throws at its first charge, which a test of the app's wiring
-  finds.
+- The app picks the tool's name, and the compiler refuses one that isn't in its list. So no paid
+  feature can name the wrong allowance.
 
 The assistant reads the tool and the day it works again, such as "Web search has used today's
 allowance. It works again on 4 November." It reads no figure, so it doesn't hold back while there is
 room. The words belong to the paid feature's refusal.
 
-A paid tool's price doesn't count toward a task's own dollar limit, as in v1. That limit counts
-model requests.
+A paid tool's price doesn't count toward a task's own dollar limit. As in v1, that limit counts
+model requests alone.
 
 ## Model requests
 
@@ -240,8 +242,8 @@ Carry these v1 tests across:
 - `adapters/rates-frankfurter/src/build-frankfurter-rates.test.ts`
 - `apps/web/src/spend/format-spend-amount.test.ts`
 
-New tests cover two charges for the last of the room, a charge after an approval that waited past
-midnight, a repeated key, and a zone that can't be read.
+New tests cover two charges for the last of the room, a charge on each side of midnight, a repeated
+key, and a zone that can't be read.
 
 With `bun verify`, add a map for spending. Set an allowance to 0 and see the assistant's search
 refused with the day it works again. Raise it and see the search go. Send a message and see its cost

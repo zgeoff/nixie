@@ -9,7 +9,7 @@ a card. You answer it once, or press "Always allow" and never see that question 
 For a short while you can give more freedom with a mandate, a set of allow rules that ends at a
 time. When you keep approving the same thing, nixie offers you the rule. You can read every rule in
 plain words, see when it last decided something, and test a change before you save it. The assistant
-can propose a rule change too, and you approve it on a card.
+can propose a mandate too, and you approve it on a card.
 
 ## The whole feature in code
 
@@ -56,8 +56,8 @@ await you.act('rules.test', { draft: { rule: 'rul_3k9a', body }, action });
 await assistant.act('rules.propose-mandate', { title: 'Sort the calendar', expires, rules });
 
 // The capabilities table
-'rules.list': ['you', 'conversation'], // NEW: 'conversation'
-'rules.change': ['you', 'conversation'], // NEW: 'conversation'. No starter rule allows it
+'rules.list': ['you'],
+'rules.change': ['you', 'conversation'], // NEW: 'conversation', if you make the third choice below
 'rules.history': ['you'],
 'rules.test': ['you'],
 'rules.list-standing': ['you', 'conversation'],
@@ -71,8 +71,6 @@ await assistant.act('rules.propose-mandate', { title: 'Sort the calendar', expir
 
 - **You write any rule in the client.** v1 lets you narrow or remove an allow rule there, and the
   rest live in files. With one place to change a rule, no two copies can disagree.
-- **The assistant can propose any rule change.** In v1 it proposes only a mandate, so you do the
-  typing for a lasting rule. The card shows the rule in words, and one that allows more takes a tap.
 - **A mandate that you start yourself starts at once.** v1 makes you approve your own proposal.
 - **A card closes when what it was about has changed.** v1 refuses your answer and redraws the card.
   The assistant asks again if it still wants to.
@@ -91,8 +89,7 @@ no tap, and a mandate's rules stop on time even while nixie is off.
 
 ## What shouldn't come along
 
-- **Rule files, and the page that settles their conflicts.** The client and the assistant replace
-  them.
+- **Rule files, and the page that settles their conflicts.** You change every rule in the client.
 - **Undo on a task's approved rules.** You can retire the rule, and nixie takes a task's rules back
   when the task ends.
 - **Rules that depend on whether nixie read outside content.** They need every feature to track
@@ -118,6 +115,9 @@ no tap, and a mandate's rules stop on time even while nixie is off.
 2. **How do you edit a rule?** I'd use a form with the usual fields, and one box for the rest as
    JSON, as v1's mandate form does. The built page has only the JSON box, which costs nothing more
    but makes you learn the format.
+3. **May the assistant propose a lasting rule?** I'd say yes. In v1 it proposes only a mandate, so
+   you do the typing for a rule that stays. Each proposal is a card with the rule in words, and one
+   that lets nixie do more takes a tap. No rule allows it to change a rule without the card.
 
 ## The rules page
 
@@ -134,7 +134,7 @@ mandate.
 ```ts
 words: RuleWords | null, // the words the cards use. null when the rule can't be read
 lastDecidedAtMs: number | null, // from tx.readLastCredited
-mandate: string | null, // 'man_4k2' while a mandate holds the rule
+mandateID: string | null, // 'man_4k2' while a mandate holds the rule
 ```
 
 **The form** makes a new rule at `/rules/new`, and edits one that is in force:
@@ -144,14 +144,15 @@ mandate: string | null, // 'man_4k2' while a mandate holds the rule
 | Name            | `name`                | one line                                                 |
 | Ruling          | `ruling`              | allow, ask or refuse                                     |
 | Actions         | `effects`             | one a line, such as `mail.send` or `mail.*`              |
-| Places          | `impact.destinations` | one a line, as its kind and its ID, or nowhere           |
-| Asked by        | `cause`, `subjects`   | one a line, such as a task                               |
+| Places          | `impact.destinations` | one a line, such as `email sam@shop.example`, or nowhere |
+| Part of         | `cause`, `subjects`   | one a line: `tasks.run` for any task, or one task's ID   |
 | Price           | `impact.price`        | at most, in dollars                                      |
 | Ends            | `expiresAtMs`         | a date and time, or never                                |
 | Note            | `note`                | your own words. A condition needs one                    |
 | Everything else | the other fields      | a JSON box, for checks, exceptions, a condition and more |
 
-The form keeps a field that it can't show in the JSON box, so saving never drops one.
+Lines with the same kind of place become one entry. A field that the form can't show, such as
+`actors`, `uses` or a price with a lowest amount, stays in the JSON box, so saving never drops one.
 
 - Saving an edit sends the version you started from. When the rule changed since, the page shows the
   new one and offers "Save over version 5". This is built.
@@ -199,8 +200,9 @@ off, "Always allow", taps and "Approve all routine" are built. These five are le
 - A held action says which rule holds it, and a refused one gives the rule's note. This is built.
 - An approval says what you edited, by field. A private field says only that it changed.
 - A mandate that starts or ends is a message that wakes nothing. This is built.
-- `rules.list` gives it each rule's body and version, so it can propose an edit. A proposal made
-  from an old version is refused with the current one.
+- With the third choice, `rules.list-standing` also gives each rule's body and version, so the
+  assistant can propose an edit. A proposal made from an old version is refused with the current
+  one. Deny rules stay out of that list, as in v1, so only you change one.
 
 ## Names in the consent lists
 
@@ -243,7 +245,7 @@ The engine, its tables, events and workers are built. Six steps are left:
 1. `findNameIssue`, and `rules.suggest` on the 14-day list.
 2. The new fields of `rules.list` and `rules.test`, everyone's mandates in `rules.list-standing`,
    and a policy that works out no problems.
-3. `rules.list` and `rules.change` for the conversation.
+3. `rules.change` for the conversation, with the third choice.
 4. The rules page: words, the form, new, retire, restore and forget, the tester's fields, mandates.
 5. The approvals page: one card, pictures, the rule form, offers.
 6. The pop-up.

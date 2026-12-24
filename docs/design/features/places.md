@@ -132,6 +132,9 @@ Everything else stays as in v1. A builder could overlook these:
    see it in the conversation, and lifting it takes you one tap.
 2. **Should approving a proposal take a passkey tap, as in v1?** My pick is no, because marking a
    place known takes none.
+3. **Does marking a whole mail domain known, such as `@shop.example`, let nixie write to anyone
+   there without asking?** v1 does. My pick is yes, because you chose the whole domain, and you can
+   mark one address instead.
 
 ## The detail a builder needs
 

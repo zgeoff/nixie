@@ -61,6 +61,9 @@ Starter rules: none of its own. `allow-reads` covers the tools that say they onl
 server do everything without asking, you write a rule that allows the destination
 `{ kind: 'server', in: ['garden'] }`.
 
+A server's tools never start loaded. The assistant finds them by search in the regular tools, and
+calls them by name in `execute`. Neither surface needs a line for MCP.
+
 ## What changes from v1, and why
 
 - **A changed tool counts at once.** v1 stops a tool whose input grew until you accept the change.
@@ -92,8 +95,7 @@ Everything else stays as in v1. These are easy to overlook:
 - **Servers in the config file.** Two places to add one would need a rule for which wins.
 - **The override files.** With one, you could correct what a tool says it does, name its recipient
   argument, fill in a key that makes a repeat safe, or name a tool that checks whether a lost call
-  arrived. A rule on the tool replaces the first. The rest go, so nixie asks you once about a change
-  whose answer was lost.
+  arrived. A rule on the tool replaces the first. The rest rarely earn a file for each server.
 - **The two host commands,** `mcp allow` and `mcp notices`. The first has nothing left to allow, and
   the conversation shows the changes.
 - **Bringing your servers over from v1.** You connect each one again, because its sign-in has to be
@@ -108,6 +110,9 @@ Everything else stays as in v1. These are easy to overlook:
    page of its own. Pick: none of them now, because v1 works without them and each one can be added
    later without changing the rest. Events would come first, as one more trigger that a task can
    wait for.
+3. **Which server does CI test against?** Pick: `@modelcontextprotocol/server-everything`, the
+   protocol project's own test server, pinned as a development dependency. Without it, CI tests only
+   against a stand-in that nixie wrote, which can share nixie's own mistakes.
 
 ## The detail a builder needs
 
@@ -257,8 +262,7 @@ and a call goes out before the first listing is back.
    server's description of itself and then to the sign-in site's. Each new host goes through
    `context.checkDestination`. It keeps the sign-in site, its three addresses and its issuer. It
    sets `runsWhileHeld: true`, so you can sign in during a pause.
-2. `mcp.sign-in` calls `signIns.begin`, and your browser goes to the address it returns. It takes a
-   passkey tap from the last ten minutes, as every action of yours that widens access does.
+2. `mcp.sign-in` calls `signIns.begin`, and your browser goes to the address it returns.
 
 ```ts
 await kit.uses.signIns.begin(tx, {
@@ -323,7 +327,7 @@ All are about `mcp.server`, whose ID is new each time you connect. Everything th
 | you disconnect the server    | Its tools and its key or token go in one commit, and the sign-in site is told. A queued call ends unsent |
 | the same name, a new server  | An approved call for the old one is refused, because the `version` differs                               |
 | a pause                      | Calls wait, and listings go on                                                                           |
-| a crash during a call        | The call's outcome is unknown: a read fails, and a change asks you once                                  |
+| a crash during a call        | The same as when no answer comes                                                                         |
 | a forget of a call           | Its words and pictures go. The server keeps what it got                                                  |
 | a sign-in that ends mid-call | The server refuses the call, and the next is refused before it leaves                                    |
 
@@ -340,10 +344,9 @@ with a text reply. No app has it yet.
 
 **A server that somebody else wrote, in CI.** Today that test is skipped unless a variable names a
 running server, and nothing sets it. It moves to `apps/nixie/e2e/`, which runs after each merge, and
-starts `@modelcontextprotocol/server-everything`, pinned as a development dependency. It lists,
-calls a text tool and a picture tool, and disconnects, in the current form and in the older one. The
-first thing to check is that the package serves both, and runs under Bun. When it serves only one,
-the stand-in server covers the other.
+starts the server from the third choice. It lists, calls a text tool and a picture tool, and
+disconnects, in the current form and in the older one. The first thing to check is that the package
+serves both, and runs under Bun. When it serves only one, the stand-in server covers the other.
 
 **Tests to carry over from v1,** in `modules/mcp/src/` on v1:
 
@@ -352,7 +355,11 @@ the stand-in server covers the other.
   call, a rule on a whole server, outside text in every reply.
 - `health/plan-health.test.ts` and `health/create-health-tracker.heavy.test.ts`: the waits, the
   third failure, and a sign-in that counts as no failure.
-- `registry/collect-string-arguments.test.ts`, for `content`, and `name/pick-name-refusal.test.ts`.
+- `registry/collect-string-arguments.test.ts`, for `content`.
+- `name/pick-name-refusal.test.ts`, `registry/pick-form-refusal.test.ts`,
+  `declaration/pick-annotation-effects.test.ts` and `listing/pick-listing-refusal.test.ts`: which
+  tools and listings nixie takes, and what a hint means.
+- `listing/build-result-validator.test.ts`: data checked against the output form.
 - `signin/create-sign-in.heavy.test.ts` and `signin/discover-authorization.test.ts`.
 - `notice/make-tool-change-notifier.heavy.test.ts`: who hears of a change, and that nobody wakes.
 - `apps/web/src/routes/settings.mcp.test.tsx`, without the cases on proposals.
