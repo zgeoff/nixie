@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.182.3](https://github.com/zgeoff/nixie/compare/v0.182.2...v0.182.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* **computer:** end a desktop that outlived its connection ([#2484](https://github.com/zgeoff/nixie/issues/2484)) ([efc8709](https://github.com/zgeoff/nixie/commit/efc87091fa3fb195373fa95f60a34cddfa8163d3))
+
 ## [0.182.2](https://github.com/zgeoff/nixie/compare/v0.182.1...v0.182.2) (2026-12-23)
 
 
