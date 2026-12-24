@@ -116,7 +116,7 @@ function setupTest() {
     added: string,
     headers: Readonly<Record<string, string>> = {},
   ) => {
-    const profile = { ...routes[name].route, model: 'fern-1' };
+    const profile = { ...routes[name].route, model: 'fern-1', cacheLifetime: 'short' } as const;
     const isMessages = profile.api === 'anthropic-messages';
 
     const pin =
@@ -171,6 +171,7 @@ test.each([
       baseURL: 'https://models.example.test',
       model: 'garden-1',
       credential: { kind: 'api_key' },
+      cacheLifetime: 'short',
     },
     send: (url) => {
       sent.push(url);
@@ -346,6 +347,18 @@ test.each([
     'a tool of the provider that is loaded in the middle',
     ',"input":[{"type":"additional_tools","role":"developer","tools":[{"type":"web_search","name":"moss","description":"Looks up moss.","parameters":{},"strict":false}]}]',
     'input.0',
+  ],
+  [
+    'anthropic key',
+    'a longer cache than you chose',
+    ',"system":[{"type":"text","text":"Help.","cache_control":{"type":"ephemeral","ttl":"1h"}}]',
+    'system.0.cache_control.ttl',
+  ],
+  [
+    'openai key',
+    'a longer cache than you chose',
+    ',"prompt_cache_retention":"24h"',
+    'prompt_cache_retention',
   ],
 ] as const)(
   'it sends no request on the %s route that holds %s',

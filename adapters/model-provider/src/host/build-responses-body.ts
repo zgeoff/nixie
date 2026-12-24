@@ -1,5 +1,6 @@
 import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
+import type { ProviderProfile } from '../types.ts';
 
 const inputPart = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('input_text'), text: z.string() }),
@@ -83,23 +84,30 @@ const item = z.discriminatedUnion('type', [
   }),
 ]);
 
-// Every shape in which nixie sends a request to the Responses API, on any of its routes. Each object
-// but a reasoning item is strict, so a field that nixie never sends is refused.
-export const responsesBody = z.strictObject({
-  model: z.string(),
-  input: z.array(z.union([prompt, item])),
-  stream: z.literal(true),
-
-  // The provider keeps no copy of the conversation.
-  store: z.literal(false),
-  prompt_cache_key: z.string().optional(),
+const LONG_CACHE = {
   prompt_cache_retention: z.literal('24h').optional(),
   prompt_cache_options: z.strictObject({ ttl: z.literal('30m') }).optional(),
-  max_output_tokens: z.number().optional(),
-  tools: z.array(tool).optional(),
-  tool_choice: z.literal('auto').optional(),
-  parallel_tool_calls: z.literal(true).optional(),
-  reasoning: z.strictObject({ effort, summary: z.literal('auto').optional() }).optional(),
-  include: z.tuple([z.literal('reasoning.encrypted_content')]).optional(),
-  text: z.strictObject({ verbosity: z.literal('low') }).optional(),
-});
+};
+
+// Every shape in which nixie sends a request to the Responses API, on any of its routes, for one
+// lifetime of the cache. Each object but a reasoning item is strict, so a field that nixie never sends
+// is refused.
+export function buildResponsesBody(lifetime: ProviderProfile['cacheLifetime']) {
+  return z.strictObject({
+    model: z.string(),
+    input: z.array(z.union([prompt, item])),
+    stream: z.literal(true),
+
+    // The provider keeps no copy of the conversation.
+    store: z.literal(false),
+    prompt_cache_key: z.string().optional(),
+    ...(lifetime === 'long' ? LONG_CACHE : {}),
+    max_output_tokens: z.number().optional(),
+    tools: z.array(tool).optional(),
+    tool_choice: z.literal('auto').optional(),
+    parallel_tool_calls: z.literal(true).optional(),
+    reasoning: z.strictObject({ effort, summary: z.literal('auto').optional() }).optional(),
+    include: z.tuple([z.literal('reasoning.encrypted_content')]).optional(),
+    text: z.strictObject({ verbosity: z.literal('low') }).optional(),
+  });
+}

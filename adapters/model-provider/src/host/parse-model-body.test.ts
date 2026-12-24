@@ -14,6 +14,7 @@ function setupTest() {
           api: 'anthropic-messages',
           model: 'garden/moss-mini',
           credential: { kind: 'openrouter_key', ...pinned },
+          cacheLifetime: 'short',
         },
         encoder.encode(body).buffer,
       );

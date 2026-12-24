@@ -2,20 +2,23 @@ import { isRecord } from '@zgeoff/std';
 import type { z } from 'zod';
 import { buildUpstreamPin } from '../protocol/build-upstream-pin.ts';
 import type { ProviderProfile } from '../types.ts';
-import { messagesBody } from './messages-body.ts';
-import { responsesBody } from './responses-body.ts';
+import { buildMessagesBody } from './build-messages-body.ts';
+import { buildResponsesBody } from './build-responses-body.ts';
 
 type ParsedBody =
   | { readonly kind: 'taken'; readonly body: string }
   | { readonly kind: 'refused'; readonly reason: string };
 
-const BODIES = { 'anthropic-messages': messagesBody, 'openai-responses': responsesBody } as const;
+const BODIES = {
+  'anthropic-messages': { short: buildMessagesBody('short'), long: buildMessagesBody('long') },
+  'openai-responses': { short: buildResponsesBody('short'), long: buildResponsesBody('long') },
+} as const;
 
 // The body to send for a guest's request, or why it may not go out, because a hostile answer can take
 // over the guest that reads it. The body is written again from what was checked, because a provider
 // could read the guest's own bytes another way, such as a field that is there twice.
 export function parseModelBody(
-  profile: Pick<ProviderProfile, 'api' | 'model' | 'credential'>,
+  profile: Pick<ProviderProfile, 'api' | 'model' | 'credential' | 'cacheLifetime'>,
   body: ArrayBuffer | null,
 ): ParsedBody {
   const asked = parseJSON(body);
@@ -32,7 +35,7 @@ export function parseModelBody(
     return refuse('the request names another upstream than the one that was chosen');
   }
 
-  const parsed = BODIES[profile.api].safeParse(asked);
+  const parsed = BODIES[profile.api][profile.cacheLifetime].safeParse(asked);
 
   return parsed.success
     ? { kind: 'taken', body: JSON.stringify(parsed.data) }

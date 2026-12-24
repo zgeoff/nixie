@@ -11,7 +11,10 @@ export interface OpenRequest {
   readonly key: string;
 
   // What the user chose for the request.
-  readonly profile: Pick<ProviderProfile, 'api' | 'baseURL' | 'model' | 'credential'>;
+  readonly profile: Pick<
+    ProviderProfile,
+    'api' | 'baseURL' | 'model' | 'credential' | 'cacheLifetime'
+  >;
   readonly send: SendOut;
 
   // Aborts once the request ended.
