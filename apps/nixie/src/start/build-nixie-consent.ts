@@ -19,12 +19,15 @@ interface TapSource {
 }
 
 // What you do that widens access takes a passkey tap, and one tap covers the next ten minutes. Any
-// other actor's widening asks, and the host issues sign-in codes by rule alone.
+// other actor's widening asks. The host issues sign-in codes and marks places known by rule alone,
+// because nobody is there to ask.
 export function buildNixieConsent(actors: Actors, taps: TapSource): ConsentOptions {
   return {
     you: actors.owner.id,
     widensAccess: 'ask',
-    widenByRule: [{ actorID: actors.host.id, operations: [...HOST_CODE_OPERATIONS] }],
+    widenByRule: [
+      { actorID: actors.host.id, operations: [...HOST_CODE_OPERATIONS, 'places.mark'] },
+    ],
     alwaysAsk: [],
     neverAsk: CONTEXT_OPERATIONS,
     neverStanding: [],

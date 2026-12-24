@@ -61,3 +61,24 @@ test.each<[string, object, readonly string[]]>([
 
   expect(entries).toStrictEqual([...expected]);
 });
+
+test('it says that your page is closed while the assistant acts in a browser, and says it to nobody else', async () => {
+  const ctx = await startPlacesHost();
+  const open = await ctx.readList();
+
+  ctx.browser.isActing = true;
+
+  const closed = await ctx.readList();
+  const seen = await ctx.assistant.act('places.list', {});
+
+  expect([open.isPageClosed, closed.isPageClosed, seen]).toStrictEqual([
+    undefined,
+    true,
+    {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [],
+      value: { places: [expect.objectContaining({ level: 'yours' })], total: 1, nextAfter: null },
+    },
+  ]);
+});

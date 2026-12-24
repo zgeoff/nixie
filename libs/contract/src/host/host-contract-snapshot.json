@@ -289,6 +289,169 @@
       }
     }
   },
+  "places": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "list"
+              }
+            },
+            "required": ["kind"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "mark-known"
+              },
+              "place": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "place"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "unmark"
+              },
+              "placeID": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "placeID"]
+          }
+        ]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "listed"
+              },
+              "places": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "placeID": {
+                      "type": ["string", "null"]
+                    },
+                    "place": {
+                      "type": ["string", "null"]
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "level": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": ["string", "null"]
+                    },
+                    "addedBy": {
+                      "type": ["string", "null"]
+                    },
+                    "addedAtMs": {
+                      "type": ["number", "null"]
+                    }
+                  },
+                  "required": ["placeID", "place", "kind", "level", "name", "addedBy", "addedAtMs"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["kind", "places"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "marked"
+              },
+              "placeID": {
+                "type": "string"
+              },
+              "isNew": {
+                "type": "boolean"
+              }
+            },
+            "required": ["kind", "placeID", "isNew"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "unmarked"
+              }
+            },
+            "required": ["kind"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "asked"
+              }
+            },
+            "required": ["kind"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "reason", "detail"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "STARTING": {
+        "status": null,
+        "data": null
+      },
+      "UNSUPPORTED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
   "stageBackup": {
     "input": [
       {

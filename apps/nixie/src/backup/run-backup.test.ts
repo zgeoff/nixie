@@ -88,6 +88,7 @@ test('it refuses a backup that a running nixie took on and did not finish within
       ping: implementer.ping.handler(() => ({})),
       backup: implementer.backup.handler(() => new Promise<never>(() => {})),
       stageBackup: implementer.stageBackup.handler(() => ({ kind: 'staging' })),
+      places: implementer.places.handler(() => ({ kind: 'unmarked' })),
       exportLog: implementer.exportLog.handler(() => ({ kind: 'asked' })),
     }),
   );

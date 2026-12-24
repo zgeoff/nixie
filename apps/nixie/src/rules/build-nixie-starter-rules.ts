@@ -1,5 +1,9 @@
 import type { RuleBody } from '@heynixie/rules';
-import { HOST_CODE_OPERATIONS, SIGN_IN_OPERATIONS } from '../start/constants.ts';
+import {
+  HOST_CODE_OPERATIONS,
+  HOST_PLACE_OPERATIONS,
+  SIGN_IN_OPERATIONS,
+} from '../start/constants.ts';
 import type { Actors } from '../start/types.ts';
 
 // The generic rules every installation starts with, naming no person: what each allows runs unasked
@@ -25,6 +29,25 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       effects: ['reminders.cancel'],
       impact: { destinations: 'none' },
       note: "Cancelling a reminder never asks, though it can't be undone.",
+    },
+    {
+      name: 'deny-blocked',
+      ruling: 'deny',
+      impact: {
+        destinations: [
+          { kind: 'host', in: ['@blocked'] },
+          { kind: 'address', in: ['@blocked'] },
+          { kind: 'phone-number', in: ['@blocked'] },
+        ],
+      },
+      note: 'nixie never reaches a place you blocked. Without this rule, a block does nothing.',
+    },
+    {
+      name: 'allow-host-places',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: [...HOST_PLACE_OPERATIONS],
+      note: "Marking a place known, or unmarking it, never asks when you type it on nixie's own machine.",
     },
     {
       name: 'allow-sign-in',

@@ -1,4 +1,6 @@
 export { createPlaces } from './create-places.ts';
+export { describePlaceRefusal } from './operations/describe-place-refusal.ts';
+export type { PlaceRefusal } from './operations/place-refusal.ts';
 export { formatPlace } from './parse/format-place.ts';
 export { parsePlace } from './parse/parse-place.ts';
 
