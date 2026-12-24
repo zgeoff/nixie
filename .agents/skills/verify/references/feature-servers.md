@@ -37,8 +37,9 @@ bun verify browser click --role button --name 'Connect it'
 ```
 
 To use a tool, queue a reply that calls it, and send a message. `read_beds` and `draw_plan` only
-read, and `draw_plan` answers with a picture. `water_bed` waits for approval. Queue another reply
-for the turn that the approval starts, then approve the call on "Approvals":
+read, and `draw_plan` answers with a picture. `water_bed` waits for approval. It takes `bed` and
+`flood`, and its form allows other arguments, which nixie refuses. Queue another reply for the turn
+that the approval starts, then approve the call on "Approvals":
 
 ```wringer
 bun verify action script-reply --text Watered. --server-tool '{"server":"greenhouse","tool":"water_bed"}'
