@@ -303,8 +303,8 @@ describe: async (input, tx) => ({
 });
 ```
 
-An edit is refused before a card shows when one of its texts holds a hidden character or half of a
-character. The check of the finished file can't find those: a later change can take a hidden
+nixie refuses an edit before it shows a card when one of its texts holds a hidden character or half
+of a character. The check of the finished file can't find those: a later change can take a hidden
 character out again, or join two halves into a character that no box showed.
 
 When the edit changes a skill of yours, the card adds that yours stays as you wrote it, behind the
@@ -320,7 +320,8 @@ assistant's.
 
 - `isUserWorded` is true when the actor is you, or `tx.action.edits` isn't empty. An undo writes no
   words, so it records false. Otherwise your undo of the assistant's edit would make the skill
-  yours, and the assistant could no longer retire what it wrote.
+  yours, and the assistant could no longer retire what it wrote. When the undo puts back a version
+  whose words were yours, nixie knows that from the version.
 - `follows` holds the ID and the version number of the skill that was in force, when that was
   another record. `skills.open` takes `before` from it, so the assistant's first change to a skill
   of yours shows only the changed words. `isRevival` marks an edit that also brought the skill back.
@@ -381,7 +382,8 @@ for the conversation, and versions. The steps left:
 3. Take `readListed` in place of the conversation's thread, in the catalog and the operations, and
    `listed` in the gate, and add `pickNamed`, `readFolder` and the missing names. The list of a task
    joins once tasks has `readTaskSkills`.
-4. Add `included` with the first feature that brings a skill.
+4. Add `included`, and opening an included skill by its `name` with `skills.open`, with the first
+   feature that brings a skill, which is [wall screens](wall-screens.md).
 5. Turn on undo, let you change the skill in force, and add `skills.open`, `skills.switch`,
    `skills.notices` and `skills.undo`.
 6. Build the page and the line in the conversation.
