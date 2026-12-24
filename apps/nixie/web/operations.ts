@@ -5222,7 +5222,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Offers {{ owner.name }} one card with the rules that let a task run without asking at each run, and returns the IDs of the rules once they are approved. Use it when tasks_create returns rule changes. It works only for a task that runs more than once and was given its tools by name. A yes writes every rule and a no writes none. The rules cover only that task and end with it, and a rule of {{ owner.name }}'s that denies an action still denies it.
+    // Writes the rules that let a task run without asking, all of them or none. They cover only that task and end with it, and a rule that refuses an action still refuses it.
     // effects: rules.grant-task
     readonly 'rules.grant-task': {
       readonly input: {
@@ -6587,7 +6587,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Changes a task that has not ended, and keeps its ID, its thread and all that you leave out. Use it to give a task a new brief, another time or trigger, other tools or limits, or another way to report. An ongoing task gets a new brief as a message and works by it from then on. A task that starts fresh each time works by it from its next start. New limits hold from the next run. When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant_task to offer the rules on one card. To give a task one more piece of work, use tasks_message.
+    // Changes a task that has not ended, and keeps its ID, its thread and all that you leave out. Use it to give a task a new brief, another time or trigger, other tools or limits, or another way to report. An ongoing task gets a new brief as a message and works by it from then on. A task that starts fresh each time works by it from its next start. New limits hold from the next run. When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. To give a task one more piece of work, use tasks_message.
     // effects: tasks.change, tasks.use-guarded-model, tasks.give-own-note
     readonly 'tasks.change': {
       readonly input: {
@@ -6621,6 +6621,7 @@ declare module '@heynixie/contract' {
           readonly changes: readonly string[];
           readonly mayStillAsk: readonly string[];
           readonly refused: readonly string[];
+          readonly elsewhere: string;
         } | null;
       };
       readonly refusal:
@@ -6688,7 +6689,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Creates a task that works on its own from your brief, and returns its taskID. Its report reaches you as a message after this turn. Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary. When an open task may already cover the work, check tasks_list and send the work to it with tasks_message. For a task that repeats, name its tools in actions, so that {{ owner.name }} can answer for all of them once. When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant_task to offer the rules on one card. To change a task that has not ended, use tasks_change.
+    // Creates a task that works on its own from your brief, and returns its taskID. Its report reaches you as a message after this turn. Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary. When an open task may already cover the work, check tasks_list and send the work to it with tasks_message. For a task that repeats, name its tools in actions, so that {{ owner.name }} can answer for all of them once. When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. To change a task that has not ended, use tasks_change.
     // effects: tasks.create, tasks.use-guarded-model, tasks.give-own-note
     readonly 'tasks.create': {
       readonly input: {
@@ -6730,6 +6731,7 @@ declare module '@heynixie/contract' {
           readonly changes: readonly string[];
           readonly mayStillAsk: readonly string[];
           readonly refused: readonly string[];
+          readonly elsewhere: string;
         } | null;
       };
       readonly refusal:
@@ -7262,6 +7264,7 @@ declare module '@heynixie/contract' {
           readonly changes: readonly string[];
           readonly mayStillAsk: readonly string[];
           readonly refused: readonly string[];
+          readonly elsewhere: string;
         } | null;
       };
       readonly refusal:

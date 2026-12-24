@@ -1,6 +1,5 @@
 import { toExactOptional } from '@zgeoff/std';
-import invariant from 'tiny-invariant';
-import { z } from 'zod';
+import type { z } from 'zod';
 import type { WaitClock } from '../types.ts';
 import { addToolSearches } from './add-tool-searches.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
@@ -13,7 +12,6 @@ import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildServerToolReplies } from './build-server-tool-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
 import { buildToolReplies } from './build-tool-replies.ts';
-import { collectToolResults } from './collect-tool-results.ts';
 import type { controlRoutes } from './control-routes.ts';
 import { hasText } from './has-text.ts';
 import { isWorkingLineRequest } from './is-working-line-request.ts';
@@ -73,9 +71,7 @@ export function buildScriptedReplies(
       ...calls,
       ...(reply.toolUses === undefined ? [] : buildToolReplies(reply.toolUses)),
       ...serverTool,
-      ...(reply.task === undefined
-        ? []
-        : [buildTaskStart(reply.task), ...buildTaskGrant(reply.task)]),
+      ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
       ...(reply.forget === undefined
         ? []
         : [{ toolUse: { name: 'conversation_forget', input: reply.forget } }]),
@@ -116,7 +112,7 @@ function pickMatch(
 type TaskScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['task']>;
 
 function buildTaskStart(task: TaskScript): ScriptedReply {
-  const { reply: _reply, memory: _memory, grant: _grant, persona, ...start } = task;
+  const { reply: _reply, memory: _memory, persona, ...start } = task;
 
   return {
     toolUse: {
@@ -125,29 +121,6 @@ function buildTaskStart(task: TaskScript): ScriptedReply {
     },
     when: isConversationTurn,
   };
-}
-
-const createdSchema = z.looseObject({ taskID: z.string() });
-
-// The offer names the task by the result of the call that created it.
-function buildTaskGrant(task: TaskScript): ScriptedReply[] {
-  if (task.grant !== true) {
-    return [];
-  }
-
-  const input = (body: ScriptedBody) => {
-    const created = collectToolResults(body, 'tasks_create').findLast(
-      (result) => result.input['name'] === task.name,
-    );
-
-    const found = createdSchema.safeParse(created?.value).data;
-
-    invariant(found !== undefined, `the request holds no created task "${task.name}"`);
-
-    return { taskID: found.taskID };
-  };
-
-  return [{ toolUse: { name: 'rules_grant_task', input }, when: isConversationTurn }];
 }
 
 function buildTaskTurn(task: TaskScript): ScriptedReply[] {

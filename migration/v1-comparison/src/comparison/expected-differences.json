@@ -1654,7 +1654,7 @@
       ]
     },
     {
-      "what": "v2 creates every task with tasks_create, now or on a trigger, one-off or ongoing, where v1 starts, defines and closes one with a tool for each, and v2 changes one with tasks_change, and reads it and its past runs with tasks_read and tasks_runs. Its task and time tools have names and words of their own, a task's rules come as one rules_grant_task card, and v2 has no task_report, because a task's final answer is its report",
+      "what": "v2 creates every task with tasks_create, now or on a trigger, one-off or ongoing, where v1 starts, defines and closes one with a tool for each, and v2 changes one with tasks_change, and reads it and its past runs with tasks_read and tasks_runs. Its task and time tools have names and words of their own, nixie asks for a task's rules on one card by itself, and v2 has no task_report, because a task's final answer is its report",
       "why": {
         "kind": "decision",
         "decision": "One operation, tasks.create, makes every task, one-off or ongoing, with a wait that starts it. tasks.stop is v1's task.close"
@@ -1798,13 +1798,6 @@
           "thread": "conversation",
           "part": "the tool tasks_message",
           "digest": "4c944dea1787",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool rules_grant_task",
-          "digest": "72091ebcc3e5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]

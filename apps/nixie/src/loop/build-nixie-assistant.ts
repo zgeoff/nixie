@@ -81,7 +81,7 @@ export interface NixieReach {
 export interface NixieAssistantNeeds {
   readonly files: FilesService;
   readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
-  readonly ruling: Pick<ReturnType<typeof createRules>, 'readTaskProposal' | 'takeBackTask'>;
+  readonly ruling: Pick<ReturnType<typeof createRules>, 'offerTaskRules' | 'takeBackTask'>;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
   // Hears what each model request used as it ends.
@@ -330,8 +330,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     models: needs.modelChoice,
     wakeLimit: WAKE_LIMIT,
     rules: {
-      readProposal: (wired, grant) =>
-        needs.ruling.readTaskProposal(wired, { ...grant, actorID: actors.assistant.id }),
+      offer: (wired, grant) =>
+        needs.ruling.offerTaskRules(wired, { ...grant, actorID: actors.assistant.id }),
       takeBack: needs.ruling.takeBackTask,
     },
     ...(readCarriedTask === undefined

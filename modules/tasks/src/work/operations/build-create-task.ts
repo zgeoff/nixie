@@ -19,7 +19,7 @@ import type { SettingField } from '../definition/format-setting.ts';
 import { pickNextDefinition } from '../definition/pick-next-definition.ts';
 import { readSettingFacts } from '../definition/read-setting-facts.ts';
 import { writeDefinitionChanged } from '../definition/write-definition-changed.ts';
-import { offeredRules, readOfferedRules } from '../grant/read-offered-rules.ts';
+import { offeredRules, writeRulesOffered } from '../grant/write-rules-offered.ts';
 import { createTaskInput } from '../inputs/create-task-input.ts';
 import type { CreateTaskInput } from '../inputs/create-task-input.ts';
 import { readTaskTools } from '../read-task-tools.ts';
@@ -51,7 +51,7 @@ const DESCRIPTION = [
   'Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary.',
   'When an open task may already cover the work, check tasks_list and send the work to it with tasks_message.',
   'For a task that repeats, name its tools in actions, so that {{ owner.name }} can answer for all of them once.',
-  'When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant_task to offer the rules on one card.',
+  "When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself.",
   'To change a task that has not ended, use tasks_change.',
 ].join(' ');
 
@@ -147,7 +147,9 @@ export function buildCreateTask(
         ...(sentence === null ? {} : { sentence }),
         tools: tools.map((tool) => tool.name),
         firstAtMs: wait?.nextAtMs ?? null,
-        rules: await readOfferedRules(tx, parts, task),
+
+        // a task that was there already had its card
+        rules: plan.kind === 'new' ? await writeRulesOffered(tx, parts, task) : null,
       } as const);
     },
   };

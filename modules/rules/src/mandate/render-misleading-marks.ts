@@ -1,3 +1,5 @@
+import { renderCodePoint } from './render-code-point.ts';
+
 // The marks that turn the direction of the text around them, or start a new line that no escape shows.
 const TURNING = String.raw`\p{Bidi_Control}\p{Zl}\p{Zp}`;
 
@@ -16,8 +18,4 @@ export function renderMisleadingMarks(text: string): string {
   return text.replaceAll(MISLEADING, (marks) =>
     Array.from(marks, (mark) => renderCodePoint(mark)).join(''),
   );
-}
-
-function renderCodePoint(mark: string): string {
-  return `U+${(mark.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`;
 }

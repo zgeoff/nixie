@@ -29,6 +29,7 @@ export async function readTaskGrant(
     task: { type: TASK_SUBJECT_TYPE, id: taskID },
     runType: RUN_SUBJECT_TYPE,
     operations: actions === null ? [] : pickGivenOperations(readTaskTools(parts), actions),
-    runsAgain: task.is_ongoing === 1 || (wait !== null && !wait.comesOnce),
+    places: [],
+    startsLater: task.is_ongoing === 1 || wait !== null,
   };
 }

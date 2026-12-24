@@ -48,7 +48,7 @@ function setupTest(task: WholeTask) {
     'tasks.change': {
       kind: 'changed',
       firstAtMs: null,
-      rules: { changes: ['Let it use shed_dig'], mayStillAsk: [], refused: [] },
+      rules: { changes: ['Let it use shed_dig'], mayStillAsk: [], refused: [], elsewhere: '' },
     },
     'rules.grant-task': { rules: ['rule-1'] },
     'tasks.post': {

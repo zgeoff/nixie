@@ -20,7 +20,12 @@ import { READ_IMPACT } from './constants.ts';
 import { buildTestRules } from './draft/build-test-rules.ts';
 import { buildGrantTask } from './grant/build-grant-task.ts';
 import { buildTakeBackTask } from './grant/build-take-back-task.ts';
+import { collectWiderPlaces } from './grant/collect-wider-places.ts';
+import { TASK_OFFERED_KIND } from './grant/constants.ts';
 import { createTaskGrants } from './grant/create-task-grants.ts';
+import { createTaskOffers } from './grant/create-task-offers.ts';
+import { parseTaskPlaces } from './grant/parse-task-places.ts';
+import { runOfferRound } from './grant/run-offer-round.ts';
 import type { RuledTask } from './grant/types.ts';
 import { buildLapseWorker } from './lapse/build-lapse-worker.ts';
 import { buildEndMandate } from './mandate/build-end-mandate.ts';
@@ -59,6 +64,8 @@ import { buildMandatesMigration } from './schema/build-mandates-migration.ts';
 import { buildMandatesProjection } from './schema/build-mandates-projection.ts';
 import { buildSuggestionsMigration } from './schema/build-suggestions-migration.ts';
 import { buildSuggestionsProjection } from './schema/build-suggestions-projection.ts';
+import { buildTaskOffersMigration } from './schema/build-task-offers-migration.ts';
+import { buildTaskOffersProjection } from './schema/build-task-offers-projection.ts';
 import { buildTaskRuleCardsMigration } from './schema/build-task-rule-cards-migration.ts';
 import { buildTaskRulesMigration } from './schema/build-task-rules-migration.ts';
 import { buildTaskRulesProjection } from './schema/build-task-rules-projection.ts';
@@ -148,6 +155,7 @@ export function createRules(options: RulesOptions) {
       answer: { shortIDPrefix: 'ans' },
       suggestion: { shortIDPrefix: 'sug' },
       mandate: { shortIDPrefix: 'man' },
+      'task-offer': { shortIDPrefix: 'ofr' },
     },
     migrations: [
       ...core.migrations,
@@ -157,6 +165,7 @@ export function createRules(options: RulesOptions) {
       buildSuggestionsMigration(),
       buildMandatesMigration(),
       buildTaskRuleCardsMigration(),
+      buildTaskOffersMigration(),
     ],
     uses: news === null ? {} : { messages: threads.messages.use({ 'mandate-news': mandateNews }) },
   });
@@ -239,12 +248,14 @@ export function createRules(options: RulesOptions) {
   const grants = createTaskGrants({
     consent,
     items,
+    placeLists,
     readActiveRules: (tx) => readStoredRules(tx, 'active'),
     readEffects,
     readZone,
     writeRule,
   });
 
+  const taskOffers = createTaskOffers(grants);
   const messages = 'messages' in kit.uses ? kit.uses.messages : null;
 
   const mandates = createMandates({
@@ -424,6 +435,12 @@ export function createRules(options: RulesOptions) {
       wakesOn: { kinds: [ANSWER_KEPT_KIND] },
       work: (context) => runSuggestRound(suggesting, context),
     }),
+    kit.worker({
+      name: 'task-offers',
+      everyMs: DAY_MS,
+      wakesOn: { kinds: [TASK_OFFERED_KIND] },
+      work: runOfferRound,
+    }),
   ];
 
   const feature = kit.feature({
@@ -437,6 +454,7 @@ export function createRules(options: RulesOptions) {
       buildAnswersProjection(),
       buildSuggestionsProjection(),
       buildMandatesProjection(),
+      buildTaskOffersProjection(),
     ],
     workers,
     forgetWidens: (tx, subject) => readForgetWidens(items, tx, subject),
@@ -523,12 +541,22 @@ export function createRules(options: RulesOptions) {
     // may suggest a rule.
     recordAnswer: kit.port((tx, answered: AnsweredAsk) => writeAnswer(suggesting, tx, answered)),
 
-    // The rules that would let the task run without asking now, in words. It writes none of them.
-    readTaskProposal: kit.readPort(grants.readProposal),
+    // Has nixie open a card with the rules that would let the task run without asking, and gives them in
+    // words, or null when no rule is due. It writes none of the rules.
+    offerTaskRules: kit.port(taskOffers.writeOffer),
 
-    // Takes back what a yes to the task's card added, once the task has ended.
+    // Takes back what a yes to the task's card added, once the task ended or was given more, and closes a
+    // card that still waits.
     takeBackTask: kit.port(async (tx, task: SubjectRef) => {
+      await taskOffers.writeOffersClosed(tx, task);
       await grants.writeTakenBack(tx, { task });
     }),
+
+    // Each place that a task asks for, in the one form that rules compare, or why one is no place.
+    parseTaskPlaces: (lines: readonly string[]) =>
+      parseTaskPlaces(lines, new Set(Object.keys(placeLists))),
+
+    // The places asked for that a starter's own places don't cover, both as parseTaskPlaces gives them.
+    collectWiderPlaces,
   };
 }

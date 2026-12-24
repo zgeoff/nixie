@@ -39,7 +39,8 @@ await assistant.act('rules.propose-mandate', { title: 'Sort the calendar', until
 - **A mandate that you start yourself starts at once.** In v1 you approve your own proposal.
 - **A new card pops up on every page of nixie.** v1 shows it on the conversation it came from.
 - **An ask or a deny catches a text in any capitals.** A deny on the topic `Health` stops `health`
-  too. v1 compares the exact text, apart from addresses. An allow still covers the exact text alone.
+  too. An allow still covers the exact text alone. So does a condition that you write, in any rule.
+  To catch each spelling there, compare `args.topic.lowerAscii()` with a text in lower case.
 - **A card closes when what it was about has changed.** v1 refuses your answer and redraws the card.
   The assistant asks again if it still wants to.
 - **A card that you put off returns at the time you chose, even in quiet hours.** In v1 it returns
@@ -151,7 +152,7 @@ rules.waiting; // { wakesOn: ['kernel.question'], read }
 'rules.list-standing': ['you', 'conversation'],
 'rules.propose-mandate': ['you', 'conversation'],
 'rules.end-mandate': ['you'],
-'rules.grant-task': ['you', 'conversation'],
+'rules.grant-task': ['you'], // NEW: not 'conversation'. Rules' own worker opens the card
 'rules.take-back-task': ['you'], // NEW
 'rules.suggest': [], // only the feature's own worker
 ```
@@ -293,6 +294,17 @@ retires it. **Edit** lets you untick places when it names more than one. It keep
 when the rule names one, because a rule that names no site allows contact with any. Both use
 `rules.change`.
 
+**A new task's card opens by itself.** Tasks calls `offerTaskRules` as it makes a task that starts
+later or more than once. Rules keeps `rules.task-offered`, and its worker opens the card, as it does
+for a suggested rule. The tools `tasks_create` and `tasks_change` no longer tell the assistant to
+ask for it. The card lists the task's places. It adds one rule for what has no destination and no
+contact, as today, one for the sites among the places, and one for the rest. A list with a site in
+it holds each contact to the list, so an address in the same rule would make every mail ask. An
+allow with a list of places covers only an action that has a destination, or one that contacts
+nothing but sites on the list, such as a read of a page there. This needs a change in how rules
+match (NEW). When the task's tools or places change while the card waits, nixie closes it and opens
+a new one. [Tasks](tasks.md) says when.
+
 **After you approve a new task's rules**, the card has **Undo**. It takes back what that approval
 wrote, and nothing from another card for the same task. A rule that the card added stays when you
 changed it since, and the page names it. From a rule of your own, only the exception that the card
@@ -377,7 +389,9 @@ The engine, its tables, events and workers are built. Eight steps are left:
    problem.
 2. Text that an ask or a deny catches in any capitals, in a check that compares a text or a pattern.
    An allow still covers the exact text alone. An operation can take two spellings as one name, as
-   memory does with a topic, and a deny on `Health` must not miss `health`.
+   memory does with a topic, and a deny on `Health` must not miss `health`. Compare a pattern as it
+   is written too, because lower case changes some letters by what follows them, such as a Greek
+   sigma, and the pattern could then miss text that it catches today.
 3. `findNameIssue`, `rules.suggest` on the 14-day list, and `rules.waiting`.
 4. The new fields of `rules.list` and `rules.test`, everyone's mandates in `rules.list-standing`,
    and a policy that works out no problems.
