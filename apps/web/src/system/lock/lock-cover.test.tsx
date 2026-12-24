@@ -15,6 +15,8 @@ function setupTest() {
 
   const tapped: PromptEnd = {
     kind: 'answered',
+    credentialID: 'passkey-1',
+    derived: null,
     response: {
       id: 'passkey-1',
       rawId: 'passkey-1',

@@ -70,10 +70,13 @@ async function setupTest() {
   return {
     runtime,
     lines,
-    putSecret: (value: string) =>
-      nixie.host.writePorts((wired) =>
+    putSecret: async (value: string) => {
+      const added = await nixie.host.writePorts((wired) =>
         kit.uses.tokens.put({ wired }, { value, label: 'the shed' }),
-      ),
+      );
+
+      return added.ref;
+    },
     runProgram: (program: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['code.run'])

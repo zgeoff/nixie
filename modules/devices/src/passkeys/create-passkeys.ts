@@ -10,6 +10,8 @@ import type {
   AddedPasskey,
   DeviceKit,
   DeviceScope,
+  DevicesOptions,
+  PasskeyAddition,
   PasskeyPort,
   SetUp,
   SetUpAllowance,
@@ -25,6 +27,7 @@ import type { NewCredential } from '../webauthn/verify-registration.ts';
 import { readPasskeyRoom } from './read-passkey-room.ts';
 import { readSetUpCheck } from './read-set-up-check.ts';
 import { writePasskeyEnds } from './write-passkey-ends.ts';
+import type { PasskeyEndParts } from './write-passkey-ends.ts';
 
 export interface PasskeysOptions {
   readonly kit: DeviceKit;
@@ -36,8 +39,8 @@ export interface PasskeysOptions {
   // Throws while the service is not running.
   readonly readContext: () => ServiceContext;
 
-  // Hears of each passkey once its end has committed.
-  readonly onEnded: (passkeyID: string) => void;
+  readonly onPasskeyAdded: DevicesOptions['onPasskeyAdded'];
+  readonly endParts: PasskeyEndParts;
 }
 
 interface Passkeys {
@@ -149,6 +152,7 @@ export function createPasskeys(options: PasskeysOptions): Passkeys {
           rpID: address.rpID,
           userID: read.userID,
           excludedIDs: excluded.map((passkey) => passkey.credential_id),
+          salt: request.salt ?? null,
         });
 
         pending.add(asked.challenge, setUp.sessionID, setUp);
@@ -196,7 +200,9 @@ export function createPasskeys(options: PasskeysOptions): Passkeys {
             inputs,
             credential,
             label: request.label,
-            onEnded: options.onEnded,
+            lockCopy: request.lockCopy ?? null,
+            onPasskeyAdded: options.onPasskeyAdded,
+            endParts: options.endParts,
           }),
         );
       },
@@ -236,7 +242,9 @@ interface NewPasskey {
   readonly inputs: InputTimes;
   readonly credential: NewCredential;
   readonly label: string | null;
-  readonly onEnded: (passkeyID: string) => void;
+  readonly lockCopy: PasskeyAddition['lockCopy'];
+  readonly onPasskeyAdded: DevicesOptions['onPasskeyAdded'];
+  readonly endParts: PasskeyEndParts;
 }
 
 // Judges everything again in the write that stores the passkey, because a code can be spent, a
@@ -266,11 +274,10 @@ async function writeNewPasskey(tx: WriteTx<DeviceScope>, added: NewPasskey): Pro
   const ended = await readPasskeyLabels(tx, replaced);
   const deviceName = await readDeviceName(tx, added.setUp.sessionID);
 
-  await writePasskeyEnds(tx, {
+  await writePasskeyEnds(tx, added.endParts, {
     passkeys: replaced,
     how: 'replaced',
     by: subject.id,
-    onEnded: added.onEnded,
   });
 
   await tx.append({
@@ -287,6 +294,14 @@ async function writeNewPasskey(tx: WriteTx<DeviceScope>, added: NewPasskey): Pro
       allowedBy: check.allowedBy,
     },
   });
+
+  for (const onPasskeyAdded of added.onPasskeyAdded) {
+    await onPasskeyAdded(tx.wired, {
+      passkeyID: subject.id,
+      allowedBy: check.allowedBy.kind === 'passkey' ? check.allowedBy.passkeyID : null,
+      lockCopy: added.lockCopy,
+    });
+  }
 
   return { kind: 'added', passkeyID: subject.id, ended: [...ended] };
 }

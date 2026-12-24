@@ -16,6 +16,9 @@ export function buildSmall(actors: Actors, options: SmallOptions) {
   const ports = createKernelPorts();
 
   const signedIn = createDevices({
+    onPasskeyAdded: [],
+    onPasskeyEnd: [],
+    readPasskeyNeeds: null,
     sessionKinds: [{ name: 'app', actor: actors.owner, hasFeed: true }],
 
     // It serves no browser, so nobody taps.

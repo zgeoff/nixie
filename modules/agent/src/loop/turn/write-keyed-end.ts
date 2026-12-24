@@ -1,11 +1,13 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { ToolOutcome } from '../../types.ts';
 import { CUT_ACTION_TEXT, FORGOTTEN_RESULT_TEXT, LOOP_KINDS } from '../constants.ts';
-import type { ToolUseRef } from '../state/types.ts';
+import { toFilesClear } from '../state/to-files-clear.ts';
+import type { KeptFiles, ToolUseRef } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { pickShownItemIssue } from './pick-shown-item-issue.ts';
 import { readHasForgotten } from './read-has-forgotten.ts';
+import { readKeptFiles } from './read-kept-files.ts';
 import { sendToolUseEnded } from './send-tool-use-ended.ts';
 import { toStoredTool } from './to-stored-tool.ts';
 import type { KeyedUse, Moved, StepRun } from './types.ts';
@@ -43,10 +45,12 @@ async function writeToolUseEnd(run: StepRun, end: KeyedEnd): Promise<Moved> {
     });
   }
 
+  const kept = await readKeptFiles(run, { pictures: used.outcome.pictures }, true);
+
   await run.ctx.write(async (tx) => {
     const outcome = await readCurrentOutcome(tx, used.outcome, end.startSeq);
 
-    const parts = buildToolUseEnd(turnID, ref.id, { ...used, outcome });
+    const parts = buildToolUseEnd(turnID, ref.id, { ...used, outcome }, kept);
 
     await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.toolUseEnded, parts);
   });
@@ -77,6 +81,7 @@ async function readCurrentOutcome(
         sources: [],
         shownItems: [],
         loads: [],
+        pictures: [],
       }
     : outcome;
 }
@@ -90,7 +95,7 @@ function withoutChanged(outcome: ToolOutcome): ToolOutcome {
 type EndedUse = Pick<KeyedUse, 'outcome' | 'questionShortID'>;
 
 // The result copies its sources, so forgetting one erases it and the next request renews.
-function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse) {
+function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse, kept: KeptFiles) {
   const outcome = used.outcome;
   const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
   const shownItems = outcome.shownItems ?? [];
@@ -112,6 +117,9 @@ function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse) {
       ...(used.questionShortID === null ? {} : { questionShortID: used.questionShortID }),
       ...(changed === undefined ? {} : { hasChanged: true }),
       ...(outcome.actionID === undefined ? {} : { actionID: outcome.actionID }),
+      ...((outcome.pictures ?? []).length === 0
+        ? {}
+        : toFilesClear({ pictures: kept.pictures ?? [] })),
     },
     payload: {
       text: outcome.text,

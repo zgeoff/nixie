@@ -110,8 +110,8 @@ async function setupTest() {
     exportLog: (nixie: NixieHost) => runLogExport(nixie.hostCommands, path),
     writeRule: (nixie: NixieHost, body: RuleBody) =>
       nixie.you.act('rules.change', { kind: 'write', body }),
-    putSecret: (nixie: NixieHost, value: string, clientSecret: string) =>
-      nixie.host.writePorts((wired) =>
+    putSecret: async (nixie: NixieHost, value: string, clientSecret: string) => {
+      const added = await nixie.host.writePorts((wired) =>
         kit.uses.tokens.put(
           { wired },
           {
@@ -125,7 +125,10 @@ async function setupTest() {
             },
           },
         ),
-      ),
+      );
+
+      return added.ref;
+    },
     postPicture: async (nixie: NixieHost, name: string) => {
       const bytes = await encodeTestPicture({ width: 4, height: 3 }, 'png');
 

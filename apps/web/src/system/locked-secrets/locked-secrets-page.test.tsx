@@ -1,0 +1,301 @@
+import { expect, test } from 'bun:test';
+import type { OutputOf } from '@heynixie/contract';
+import { waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { PromptEnd } from '../passkeys/types.ts';
+import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { render } from '../test-utils/render.tsx';
+import { pickField } from '../utils/pick-field.ts';
+import { LockedSecretsPage } from './locked-secrets-page.tsx';
+import type { LockView } from './types.ts';
+
+type ListedPasskey = OutputOf<'devices.list-passkeys'>[number];
+
+function setupTest() {
+  const stub = buildStubNixie({ 'devices.list-passkeys': [] });
+  const sheets: PromptEnd[] = [];
+  const requests: string[] = [];
+
+  const nixie = {
+    ...stub.nixie,
+    passkeys: {
+      prompts: {
+        tap: () => Promise.resolve(sheets.shift() ?? ({ kind: 'cancelled' } as const)),
+        makePasskey: () => Promise.resolve({ kind: 'cancelled' } as const),
+      },
+      request: () => {
+        requests.push('add a passkey');
+
+        return Promise.resolve('left' as const);
+      },
+    },
+  };
+
+  return {
+    stub,
+    sheets,
+    requests,
+    show: () => render(<LockedSecretsPage />, { nixie }),
+    buildPasskey: (passkeyID: string, label: string): ListedPasskey => ({
+      passkeyID,
+      label,
+      isSynced: false,
+      allowedBy: 'host-code',
+      addedAtMs: 1_800_000_000_000,
+      lastUsedAtMs: null,
+      endedAtMs: null,
+      neededFor: [],
+    }),
+    buildView: (holderIDs: readonly string[]): LockView => ({
+      salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
+      publicKey: 'cHVibGlj',
+      publicKeyDigest: 'digest-1',
+      copies: holderIDs.map((passkeyID) => ({ passkeyID, copy: 'Y29weQ' })),
+      recoveryCopy: 'cmVjb3Zlcnk',
+      recoveryVersion: 1,
+      locked: 2,
+    }),
+  };
+}
+
+test('it asks you to add a passkey first when you have none, and opens the page that adds one', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.show();
+
+  await rendered.findByText('Add a passkey first. It is what will open your locked secrets.');
+  await userEvent.click(rendered.getByRole('button', { name: 'Add another passkey' }));
+
+  expect({
+    requests: ctx.requests,
+    setUp: rendered.queryByRole('button', { name: 'Set up locks' }),
+  }).toStrictEqual({ requests: ['add a passkey'], setUp: null });
+});
+
+test('it offers to set up locks with one of your passkeys, and none that you removed', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', [
+    ctx.buildPasskey('passkey-1', 'Shed laptop'),
+    { ...ctx.buildPasskey('passkey-2', 'Lost phone'), endedAtMs: 1_800_000_000_000 },
+    ctx.buildPasskey('passkey-3', 'Greenhouse tablet'),
+  ]);
+
+  const rendered = ctx.show();
+
+  await rendered.findByRole('button', { name: 'Set up locks' });
+
+  const names = rendered.getAllByRole('option').map((option) => option.textContent);
+
+  expect({
+    names,
+    recovery: rendered.queryByRole('button', { name: 'Make a new recovery code' }),
+  }).toStrictEqual({ names: ['Shed laptop', 'Greenhouse tablet'], recovery: null });
+});
+
+test('it offers a copy to a passkey that holds none, by another passkey or by the recovery code', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', [
+    ctx.buildPasskey('passkey-1', 'Shed laptop'),
+    ctx.buildPasskey('passkey-2', 'Greenhouse tablet'),
+  ]);
+
+  ctx.stub.updateLockView(ctx.buildView(['passkey-1']));
+
+  const rendered = ctx.show();
+
+  await rendered.findByText('2 secrets are locked.');
+
+  const forms = rendered
+    .getAllByRole('form')
+    .map((form) => ({ name: form.getAttribute('aria-label'), text: form.textContent }));
+
+  expect(forms).toStrictEqual([
+    {
+      name: 'Let Greenhouse tablet open locked secrets',
+      text: 'Greenhouse tablet opens no locked secret yet.Use a passkey that doesRecovery code Use the recovery code',
+    },
+  ]);
+});
+
+test('it takes only the recovery code when no passkey holds a copy', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', [ctx.buildPasskey('passkey-1', 'Shed laptop')]);
+  ctx.stub.updateLockView(ctx.buildView([]));
+
+  const rendered = ctx.show();
+
+  await rendered.findByText('Shed laptop opens no locked secret yet.');
+
+  expect(rendered.queryByRole('button', { name: 'Use a passkey that does' })).toBeNull();
+  expect(rendered.getByRole('button', { name: 'Make a new recovery code' })).toBeDisabled();
+});
+
+test('it says that a typed text is no recovery code, and asks nixie for nothing', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', [ctx.buildPasskey('passkey-1', 'Shed laptop')]);
+  ctx.stub.updateLockView(ctx.buildView([]));
+
+  const rendered = ctx.show();
+
+  const field = await rendered.findByLabelText('Recovery code');
+
+  await userEvent.type(field, 'ABCD EFGH');
+  await userEvent.click(rendered.getByRole('button', { name: 'Use the recovery code' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({ alert: alert.textContent, asked: ctx.stub.askedTaps }).toStrictEqual({
+    alert: 'That is no recovery code. It has 52 letters and digits, in groups of 4.',
+    asked: [],
+  });
+});
+
+test('it says that every passkey opens your locked secrets once each holds a copy', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', [
+    ctx.buildPasskey('passkey-1', 'Shed laptop'),
+    ctx.buildPasskey('passkey-2', 'Greenhouse tablet'),
+  ]);
+
+  ctx.stub.updateLockView(ctx.buildView(['passkey-1', 'passkey-2']));
+
+  const rendered = ctx.show();
+
+  await rendered.findByText('Every passkey opens your locked secrets.');
+
+  expect(rendered.queryByLabelText('Recovery code')).toBeNull();
+  expect(rendered.getByRole('button', { name: 'Make a new recovery code' })).toBeEnabled();
+});
+
+test('it shows the recovery code of new locks until you leave the page', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', [ctx.buildPasskey('passkey-1', 'Shed laptop')]);
+  ctx.stub.updateValue('secrets.set-up-lock', { publicKeyDigest: 'digest-1', recoveryVersion: 1 });
+
+  ctx.stub.updateAskedTap({
+    kind: 'asked',
+    options: {
+      challenge: 'challenge-1',
+      rpId: 'nixie.example',
+      timeout: 300_000,
+      allowCredentials: [{ id: 'fern', type: 'public-key' }],
+      userVerification: 'required',
+    },
+    passkeys: [{ passkeyID: 'passkey-1', credentialID: 'fern' }],
+    lock: { salt: 'c2FsdC1vZi10aGUtdmF1bHQ', copies: [], opens: null },
+  });
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: new Uint8Array(32).fill(7),
+  });
+
+  const gate = ctx.stub.hold('secrets.set-up-lock');
+  const rendered = ctx.show();
+
+  const setUp = await rendered.findByRole('button', { name: 'Set up locks' });
+
+  await userEvent.click(setUp);
+
+  const sent = await waitFor(
+    () => {
+      const call = ctx.stub.calls.find((made) => made.operation === 'secrets.set-up-lock');
+
+      expect(call).toBeDefined();
+
+      return call;
+    },
+    { timeout: 4000 },
+  );
+
+  // nixie now holds the copy that the page made for the code
+  ctx.stub.updateLockView({
+    ...ctx.buildView(['passkey-1']),
+    recoveryCopy: String(pickField(sent?.input, 'recoveryCopy')),
+  });
+
+  gate.resolve();
+
+  const code = await rendered.findByLabelText('Recovery code');
+
+  expect(code.textContent).toMatch(/^(?:[A-Z2-7]{4} ){12}[A-Z2-7]{4}$/u);
+
+  rendered.unmount();
+
+  const again = ctx.show();
+
+  await again.findByText('Every passkey opens your locked secrets.');
+
+  expect(again.queryByLabelText('Recovery code')).toBeNull();
+});
+
+test('it takes the recovery code off the page once another tab replaced it', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', [ctx.buildPasskey('passkey-1', 'Shed laptop')]);
+  ctx.stub.updateValue('secrets.set-up-lock', { publicKeyDigest: 'digest-1', recoveryVersion: 1 });
+
+  ctx.stub.updateAskedTap({
+    kind: 'asked',
+    options: {
+      challenge: 'challenge-1',
+      rpId: 'nixie.example',
+      timeout: 300_000,
+      allowCredentials: [{ id: 'fern', type: 'public-key' }],
+      userVerification: 'required',
+    },
+    passkeys: [{ passkeyID: 'passkey-1', credentialID: 'fern' }],
+    lock: { salt: 'c2FsdC1vZi10aGUtdmF1bHQ', copies: [], opens: null },
+  });
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: new Uint8Array(32).fill(7),
+  });
+
+  const gate = ctx.stub.hold('secrets.set-up-lock');
+  const rendered = ctx.show();
+
+  const setUp = await rendered.findByRole('button', { name: 'Set up locks' });
+
+  await userEvent.click(setUp);
+
+  const sent = await waitFor(
+    () => {
+      const call = ctx.stub.calls.find((made) => made.operation === 'secrets.set-up-lock');
+
+      expect(call).toBeDefined();
+
+      return call;
+    },
+    { timeout: 4000 },
+  );
+
+  // nixie now holds the copy that the page made for the code
+  ctx.stub.updateLockView({
+    ...ctx.buildView(['passkey-1']),
+    recoveryCopy: String(pickField(sent?.input, 'recoveryCopy')),
+  });
+
+  gate.resolve();
+
+  await rendered.findByLabelText('Recovery code');
+
+  ctx.stub.updateLockView({ ...ctx.buildView(['passkey-1']), recoveryVersion: 2 });
+
+  // the browser reads the locks again when you come back to the page
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText(/was replaced, so it opens nothing now/u);
+
+  expect(rendered.queryByLabelText('Recovery code')).toBeNull();
+});

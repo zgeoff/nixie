@@ -39,7 +39,6 @@ entries:
 | Label | What the step builds                                                                |
 | ----- | ----------------------------------------------------------------------------------- |
 | `8d`  | [model providers](../design/core/model-providers.md)                                |
-| `8e`  | [pictures in a model request](../design/core/agent-pictures.md)                     |
 | `10c` | the review of v2's prompts beside v1's, once the comparison covers the whole script |
 
 Give each entry one of these reasons:

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { FailureKind, Stop, TurnOutcome } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { ToolUseOutcome } from '../types.ts';
+import { KEPT_FILES_SCHEMA } from './kept-files-schema.ts';
 import type {
   ClearReason,
   LoopRecord,
@@ -121,6 +122,7 @@ const requestStarted = z.object({
   requestID: z.string(),
   purpose: z.enum(PURPOSES),
   cutBy: z.string().exactOptional(),
+  leftBeforeSeq: z.number().exactOptional(),
   contextWindow: z.number(),
   choice,
 });
@@ -152,6 +154,7 @@ const toolUseEnded = z.object({
   questionShortID: z.string().exactOptional(),
   hasChanged: z.boolean().default(false),
   actionID: z.string().exactOptional(),
+  pictures: KEPT_FILES_SCHEMA.shape.pictures,
 });
 
 const requestEnded = z.object({
@@ -291,6 +294,7 @@ const messageInput = z.object({
   sinceOwnerMs: z.number().exactOptional(),
   scopeID: z.string().exactOptional(),
   shownItems: shownItems.exactOptional(),
+  ...KEPT_FILES_SCHEMA.shape,
   zone,
   wokeAtMs: z.number().exactOptional(),
   endsBatch: z.literal(true).exactOptional(),

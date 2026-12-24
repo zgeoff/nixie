@@ -11,6 +11,7 @@ import { STORY_ACCOUNTS, STORY_SECRETS } from './story-secrets.ts';
 
 const NAMED = z.object({ name: z.string() });
 const REF = z.object({ ref: z.string() });
+const LOCKED = z.object({ lockID: z.string() });
 const SAVED = z.object({ file: field.file() });
 const NOTHING = z.object({});
 
@@ -60,9 +61,9 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
 
           invariant(secret !== undefined, `the story has no key of the ${input.name}`);
 
-          const ref = await keys.put(tx, secret);
+          const added = await keys.put(tx, secret);
 
-          return done({ ref });
+          return done({ ref: added.ref });
         },
       }),
       'shed.replace': kit.operation({
@@ -72,12 +73,12 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
         impact: () => CHANGES,
         describe: () => ({ sentence: 'Replace a key.', fields: [] }),
         apply: async (tx, input) => {
-          const ref = await keys.put(tx, {
+          const added = await keys.put(tx, {
             ref: input.ref,
             value: `${STORY_MARK}-replaced-key-larkspur`,
           });
 
-          return done({ ref });
+          return done({ ref: added.ref });
         },
       }),
       'shed.remove': kit.operation({
@@ -90,6 +91,18 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
           const isRemoved = await keys.remove(tx, input.ref);
 
           return done(isRemoved);
+        },
+      }),
+      'shed.lock': kit.operation({
+        description: 'Locks a kept secret.',
+        input: REF,
+        output: LOCKED,
+        impact: () => CHANGES,
+        describe: () => ({ sentence: 'Lock a key.', fields: [] }),
+        apply: async (tx, input) => {
+          const locked = await keys.lock(tx, [input.ref]);
+
+          return done(locked);
         },
       }),
       'shed.save-file': kit.operation({
@@ -129,6 +142,8 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
             sites: entry.sites,
             isEnded: entry.isEnded,
             isTooShortToScrub: entry.isTooShortToScrub,
+            fingerprint: entry.fingerprint,
+            lockID: entry.lockID,
           }));
 
           return done(z.json().parse({ kept, removed: list.removed }));
@@ -144,6 +159,7 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
       'shed.replace': ['you'],
       'shed.remove': ['you'],
       'shed.list': ['you'],
+      'shed.lock': ['you'],
       'shed.save-file': ['you'],
     },
   };

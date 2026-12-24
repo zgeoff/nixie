@@ -191,6 +191,7 @@ export function buildNixieAssistant(
         readTaskName: tasked.readTaskName,
         wordRuling: renderHeld,
       }),
+    files: parts.files.readThreadFile,
     appVersion: NIXIE_VERSION,
     outage: options.outage,
   });

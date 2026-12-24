@@ -14,14 +14,14 @@ import type { LoopModel, ModelWait } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { endWhenSilent } from './end-when-silent.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
-import { readHasLostWords } from './read-has-lost-words.ts';
+import { probeRequestLost } from './probe-request-lost.ts';
 import type { BuiltRequest } from './read-model-request.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
 import { sendTurnRestarted } from './send-turn-restarted.ts';
 import { sendUpdate } from './send-update.ts';
 import { sendWaitEnded } from './send-wait-ended.ts';
 import { startForgetWatch } from './start-forget-watch.ts';
-import type { StepRun } from './types.ts';
+import type { SentIDs, StepRun } from './types.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
 export type AnswerEvent = Extract<ModelEvent, { kind: 'answer' }>;
@@ -35,9 +35,7 @@ export type SentRequest =
   | ({
       readonly kind: 'answer';
       readonly event: AnswerEvent;
-
-      // The records whose words the request held.
-      readonly sentIDs: ReadonlySet<string>;
+      readonly sentIDs: SentIDs;
     } & StartedRequest)
   | { readonly kind: 'ended' }
   | { readonly kind: 'stopped' }
@@ -108,7 +106,7 @@ interface RequestRoute {
   readonly model: LoopModel;
   readonly provider: ModelProvider;
 
-  // Aborts once a forget took words that the request holds.
+  // Aborts once a forget took something that the request holds.
   readonly lost: AbortSignal;
   readonly signal: AbortSignal;
 }
@@ -125,10 +123,10 @@ async function runOpenedRequest(
   const model = route.model;
 
   const started = await run.ctx.write(async (tx) => {
-    const hasLost = await readHasLostWords(tx, run, sending.built.sentIDs);
+    const isLost = await probeRequestLost(tx, run, sending.built.sentIDs);
 
-    // The next step builds the request again without them.
-    if (hasLost) {
+    // The next step builds the request again without it.
+    if (isLost) {
       return null;
     }
 
@@ -142,6 +140,7 @@ async function runOpenedRequest(
         contextWindow: model.contextWindow,
         choice: { ...model.choice },
         ...(start.cutBy === null ? {} : { cutBy: start.cutBy }),
+        ...(run.picturesLeftBeforeSeq === null ? {} : { leftBeforeSeq: run.picturesLeftBeforeSeq }),
       },
       payload: {},
     });
@@ -197,7 +196,12 @@ async function runOpenedRequest(
   }
 
   if (ended.event.kind === 'answer') {
-    return { kind: 'answer', ...started, event: ended.event, sentIDs: sending.built.sentIDs };
+    return {
+      kind: 'answer',
+      ...started,
+      event: ended.event,
+      sentIDs: sending.built.sentIDs,
+    };
   }
 
   await writeRequestEnd(run, {

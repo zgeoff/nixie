@@ -8,7 +8,7 @@ const NOTE_MAX_CHARS = 1000;
 const effectPatternSchema = z
   .string()
   .regex(
-    /^[a-z0-9*][a-z0-9*-]*\.[a-z0-9*][a-z0-9.*-]*$/u,
+    /^[a-z0-9*][a-z0-9*-]*\.[A-Za-z0-9._*-]+$/u,
     'an effect is a feature and a name joined by a dot, such as notebook.write, and * matches any run of text',
   )
   .describe(

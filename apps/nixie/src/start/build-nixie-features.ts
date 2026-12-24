@@ -17,6 +17,7 @@ import { createRules } from '@heynixie/rules';
 import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
 import type { Encoder } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
+import type { SecretsService } from '@heynixie/secrets';
 import type { TaskGrant } from '@heynixie/tasks';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -265,6 +266,8 @@ function pickSandboxRuntime(
 
 // The features that the capabilities table types against, built before it.
 export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOptions) {
+  const ports = createKernelPorts();
+
   const held: { readTaskGrant: ReadTaskGrant; zones: ZoneReads | null } = {
     readTaskGrant: () => Promise.resolve(null),
     zones: null,
@@ -290,6 +293,11 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     })),
     origin: options.origin,
     transport: WEB_TRANSPORT,
+
+    // Secrets reads a passkey through devices, so each takes the other's ports as it calls them.
+    onPasskeyAdded: [(wired, added) => vault.handlePasskeyAdded(wired, added)],
+    onPasskeyEnd: [(wired, passkeyID) => vault.handlePasskeyEnd(wired, passkeyID)],
+    readPasskeyNeeds: (wired, passkeyID) => vault.readPasskeyNeeds(wired, passkeyID),
   });
 
   // The rules come before the capabilities table, and the tasks a card offers rules for after it.
@@ -309,8 +317,13 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
 
   const modelChoice = buildNixieModels(options.model);
 
-  const vault = secrets.create({
+  const vault: SecretsService = secrets.create({
     alsoKnown: options.mountedSecrets,
+    locks: {
+      isPasskeyLive: signedIn.isPasskeyLive,
+      readAskedAction: ports.readAskedAction,
+      readActionWork: ports.readActionWork,
+    },
     browsers: {
       isSessionOpen: signedIn.isSessionOpen,
       sessionType: SESSION_SUBJECT_TYPE,
@@ -345,8 +358,6 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     scan: makeGuestScan(vault.scanText),
     onFailure: sandboxLog.logSandboxFailure,
   });
-
-  const ports = createKernelPorts();
 
   const health = createHealth({
     checks: [

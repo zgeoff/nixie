@@ -4,7 +4,7 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { SESSION_SUBJECT_TYPE } from '../constants.ts';
 import { createDevices } from '../create-devices.ts';
-import type { DeviceOperations, PasskeyPort } from '../types.ts';
+import type { DeviceOperations, DevicesService, PasskeyAddition, PasskeyPort } from '../types.ts';
 import { createTestAuthenticator } from './create-test-authenticator.ts';
 import type { TestAuthenticator } from './create-test-authenticator.ts';
 
@@ -20,8 +20,40 @@ const OWNER = { id: 'owner', label: 'Owner' };
 export async function startPasskeyHost(origin = 'https://nixie.example') {
   const lockedByHand: string[] = [];
 
-  const create = (address: string) =>
+  // What another service heard in the write of each passkey, with how the passkey stood in that write.
+  const heard: unknown[] = [];
+
+  // What each passkey is needed for, and the passkeys that somebody asked it of.
+  const needs = new Map<string, readonly string[]>();
+
+  const askedNeeds: string[] = [];
+  const failing: { on: 'added' | 'ended' | null } = { on: null };
+
+  const create = (address: string): DevicesService =>
     createDevices({
+      onPasskeyAdded: [
+        async (wired: WiredTx, added: PasskeyAddition) => {
+          const isLive = await device.isPasskeyLive(wired, added.passkeyID);
+
+          heard.push({ kind: 'added', ...added, isLive });
+
+          invariant(failing.on !== 'added', 'the lock of the shed is stuck');
+        },
+      ],
+      onPasskeyEnd: [
+        async (wired: WiredTx, passkeyID: string) => {
+          const isLive = await device.isPasskeyLive(wired, passkeyID);
+
+          heard.push({ kind: 'ended', passkeyID, isLive });
+
+          invariant(failing.on !== 'ended', 'the lock of the shed is stuck');
+        },
+      ],
+      readPasskeyNeeds: (_wired, passkeyID) => {
+        askedNeeds.push(passkeyID);
+
+        return Promise.resolve(needs.get(passkeyID) ?? []);
+      },
       onLockByHand: [
         (_wired: WiredTx, sessionID: string) => {
           lockedByHand.push(sessionID);
@@ -37,7 +69,7 @@ export async function startPasskeyHost(origin = 'https://nixie.example') {
       transport: 'http',
     });
 
-  let device = create(origin);
+  let device: DevicesService = create(origin);
 
   let testHost = await startTestHost({
     features: [],
@@ -138,6 +170,17 @@ export async function startPasskeyHost(origin = 'https://nixie.example') {
 
     // The session of each lock that was pressed, as whatever a lock ends hears of it.
     lockedByHand,
+
+    heard,
+    needs,
+    askedNeeds,
+
+    // Makes whoever hears of a passkey throw in the write that adds or ends it.
+    failHearing: (on: 'added' | 'ended') => {
+      failing.on = on;
+    },
+    readIsPasskeyLive: (passkeyID: string) =>
+      testHost.host.readPorts((wired) => device.isPasskeyLive(wired, passkeyID)),
 
     // The answers of the ports that other packages ask in a transaction of their own.
     readPorts: (sessionID: string) =>

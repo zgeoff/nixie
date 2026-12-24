@@ -6,6 +6,7 @@ test.each([
     '<owner-message id="msg_zwv5" from="your human">',
     '<owner-message id="<id>" from="your human">',
   ],
+  ['<dropped-image n="1" file="fle_5l67"/>', '<dropped-image n="1" file="<id>"/>'],
   ['{"kind":"set","reminderID":"rem_lh5q"}', '{"kind":"set","reminderID":"<id>"}'],
   ['{"itemID":"mem_92mm","shortID":"mem_92mm"}', '{"itemID":"<id>","shortID":"<id>"}'],
   ['{"source":"msg_799q"}', '{"source":"<id>"}'],

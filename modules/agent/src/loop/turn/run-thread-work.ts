@@ -13,6 +13,7 @@ import { collectLoadedNames } from './collect-loaded-names.ts';
 import { hasLeftBehind } from './has-left-behind.ts';
 import { hasStartedFresh, pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickKnownTurn } from './pick-known-turn.ts';
+import { pickPictureLimit } from './pick-picture-limit.ts';
 import { pickStartingDefinitions } from './pick-starting-definitions.ts';
 import { collectOpenTurn, pickStep } from './pick-step.ts';
 import type { OpenTurn, Step, StepFacts } from './pick-step.ts';
@@ -139,6 +140,7 @@ export async function runThreadWork(
               ownerName: runtime.ownerName,
             }),
       settings: stepRuntime.settings,
+      pictureLimit: model === null ? null : stepRuntime.pictureLimit,
       hasContext: runtime.context.length > 0,
       isLasting: threadStep.isLasting,
       newMessageID: findJoinedMessageID(turn?.records ?? []),
@@ -156,11 +158,13 @@ export async function runThreadWork(
       readDefinitions,
       records,
       allRecords: read.records,
+      picturesLeftBeforeSeq: null,
       forgetSeq: read.forgetSeq,
     };
 
     const isStuck = step.kind === 'wait' || (model === null && MODEL_STEPS.has(step.kind));
     let isTurnFull = false;
+    let picturesLeftBeforeSeq: number | null = null;
 
     if (turn !== null && JOINED_STEPS.has(step.kind)) {
       const isFresh = hasStartedFresh(turn.records);
@@ -170,6 +174,10 @@ export async function runThreadWork(
       const isMoved = joined.kind === 'joined';
 
       isTurnFull = joined.kind === 'full';
+
+      if (joined.kind === 'full') {
+        picturesLeftBeforeSeq = joined.leftBeforeSeq ?? null;
+      }
 
       // The turn has no room for what the user sent, and still tries again at once for it.
       if (joined.kind === 'full' && joined.askedBy !== null && step.kind === 'wait') {
@@ -224,7 +232,7 @@ export async function runThreadWork(
 
     hasRunTurn ||= turn !== null && !isOnlyEnding;
 
-    const moved = await runStep(run, step);
+    const moved = await runStep({ ...run, picturesLeftBeforeSeq }, step);
 
     if (moved === 'recheck') {
       return endForRecheck(ctx, recheckMs, isTurnFull);
@@ -287,11 +295,14 @@ function findTurnChoice(turn: readonly LoopRecord[]): ModelChoice | null {
 }
 
 function buildStepRuntime(runtime: LoopRuntime, model: LoopModel | null): StepRuntime {
+  const pictureLimit = pickPictureLimit(model?.pictures, runtime.threadPictureLimit);
+
   return model === null
-    ? { ...runtime, model: null }
+    ? { ...runtime, model: null, pictureLimit }
     : {
         ...runtime,
         model,
+        pictureLimit,
         settings: { ...runtime.settings, contextWindow: model.contextWindow },
       };
 }

@@ -40,7 +40,7 @@ flowchart LR
 | Sets effort, up to `max`                                                                                            | kept        | v2 refuses `max` today                                                                                                                                                  |
 | Sets the cache time and a pinned upstream provider for each model                                                   | kept        | Both are part of a choice. `it keeps a provider pin only on Messages API key profiles`                                                                                  |
 | Turns tool search off for a pinned upstream                                                                         | kept        |                                                                                                                                                                         |
-| Sets picture limits and turns off tool search for a model                                                           | changed     | The adapter's list knows both, and the distribution can correct a line. `it refuses an images.bytes past 48 MiB, naming the key and the largest value`                  |
+| Sets picture limits and turns off tool search for a model                                                           | changed     | The adapter's list knows both, and the distribution can correct a line, up to 24 MiB. `it refuses an images.bytes past 48 MiB, naming the key and the largest value`    |
 | Takes a model key on a page after a tap, shows its fingerprint alone, and uses a replaced key from the next request | kept        | `#readStoredFingerprint reads a new fingerprint once the key is replaced`, `it sends a replaced key with the next request, also from a step that read its model before` |
 | Renews a plan's sign-in, and shares one renewal                                                                     | kept, built | The secrets service does it. `it counts a 429, a 200 with no access token and an unknown 4xx code as service errors, never as a refusal`                                |
 | Fails a task after 3 tries when the sign-in has ended                                                               | changed     | The task waits. You fix it once, and nothing has to start again                                                                                                         |
@@ -63,8 +63,16 @@ const models = createModels({
     createAnthropicKey(),
     createOpenaiKey(),
     createOpenRouter({ adjust: { 'garden/fern-large': { pictures: null, canLoadTools: false } } }),
-    // A model at home. within is one address, because its key goes over plain http
-    createDeploymentProvider({ profile, contextWindow, within: '192.168.1.20/32', readKey }),
+    // A model at home. within is one address, because its key goes over plain http. pictures is null for
+    // a model that sees none, because a server refuses a picture that its model can't see. The standard
+    // distribution passes null unless NIXIE_MODEL_SEES_PICTURES is yes
+    createDeploymentProvider({
+      profile,
+      contextWindow,
+      within: '192.168.1.20/32',
+      readKey,
+      pictures: null,
+    }),
   ],
   first: { choice: { provider: 'anthropic-key', model: 'fern-4', effort: 'high' }, readKey },
 });

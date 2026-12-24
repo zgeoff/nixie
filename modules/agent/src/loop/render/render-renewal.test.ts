@@ -131,3 +131,27 @@ test.each([
 
   expect(rendered).toBeNull();
 });
+
+test('it says that a reply was cut short', () => {
+  const ctx = setupTest();
+
+  const rendered = renderRenewal(
+    ctx.record,
+    {
+      kind: 'present',
+      payload: {
+        messages: [
+          {
+            from: 'assistant',
+            isCutShort: true,
+            atMs: Date.parse('2026-10-13T04:00:00Z'),
+            text: 'The beans and',
+          },
+        ],
+      },
+    },
+    { ownerName: 'Robin' },
+  );
+
+  expect(rendered).toEndWith('[You, Tue 13 Oct, 15:00, Sydney, cut short]\nThe beans and');
+});

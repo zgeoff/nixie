@@ -11,6 +11,7 @@ import type { ChosenModel, ModelRequestEnd, ModelTurnEnd } from '../service/type
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope, LoopUpdate } from '../types.ts';
+import { buildFakeFiles } from './build-fake-files.ts';
 import { buildGardenSurface } from './build-garden-surface.ts';
 import { buildGarden } from './build-garden.ts';
 import { buildScriptedProvider } from './build-scripted-provider.ts';
@@ -33,7 +34,7 @@ export async function startGarden(options: GardenOptions = {}) {
   const dug: string[] = [];
   const ordered: string[] = [];
   const looks = { count: 0 };
-  const hooks: GardenHooks = {};
+  const hooks: GardenHooks = { files: new Map(), attached: new Map() };
   const surface = buildScriptedSurface(options.tools ?? []);
   const turnEnds: ModelTurnEnd[] = [];
   const requestEnds: ModelRequestEnd[] = [];
@@ -124,6 +125,7 @@ export async function startGarden(options: GardenOptions = {}) {
           canLoadTools: model.canLoadTools,
           ...pickConnectedSeq(model, choice.provider),
           isPriced: true,
+          ...(options.pictures === undefined ? {} : { pictures: options.pictures }),
           reaches: [{ origin: toOrigin(choice.provider) }],
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
         };
@@ -149,6 +151,10 @@ export async function startGarden(options: GardenOptions = {}) {
           scriptedNames: (options.tools ?? []).map((tool) => tool.name),
           bedSuffix: facts.bedSuffix,
         }),
+      files: buildFakeFiles(hooks.files),
+      ...(options.threadPictures === undefined
+        ? {}
+        : { pictureLimits: { garden: options.threadPictures } }),
       readContext: () => Promise.resolve(options.readContext?.() ?? []),
       listContextOperations: (): readonly string[] => contextOperations,
       words: createModelWords({ readZone: () => Promise.resolve(zone.name), files: null }),

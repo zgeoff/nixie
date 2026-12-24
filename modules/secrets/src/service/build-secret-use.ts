@@ -22,6 +22,8 @@ export function buildSecretUse(options: SecretOptions): SecretHandle & SecretUse
   return {
     service: SECRETS_SERVICE,
     put: (tx, given) => getHandle().put(tx, given),
+    lock: (tx, refs) => getHandle().lock(tx, refs),
+    unlock: (tx, ref) => getHandle().unlock(tx, ref),
     remove: (tx, ref) => getHandle().remove(tx, ref),
     list: (tx) => getHandle().list(tx),
     seal: (ref) => getHandle().seal(ref),

@@ -135,16 +135,22 @@ async function setupTest() {
 
         return [request.url, form.get('refresh_token') ?? form.get('token') ?? request.auth];
       }),
-    addCard: (value: string) =>
-      testHost.host.writePorts((wired) =>
+    addCard: async (value: string) => {
+      const added = await testHost.host.writePorts((wired) =>
         first.purse.cards.put({ wired }, { value, label: 'the card' }),
-      ),
+      );
+
+      return added.ref;
+    },
     disconnect: (account: string) => disconnect({ ...testHost, ...first }, account),
     disconnectOn: disconnect,
-    connect: () =>
-      testHost.host.writePorts((wired) =>
+    connect: async () => {
+      const added = await testHost.host.writePorts((wired) =>
         first.mail.accounts.put({ wired }, { value: 'refresh-token-parsnip-1', label: 'mail' }),
-      ),
+      );
+
+      return added.ref;
+    },
     readIsKept: async (ref: string) => {
       const list = await testHost.host.readPorts((wired) => first.mail.accounts.list({ wired }));
 

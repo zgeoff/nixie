@@ -55,6 +55,43 @@ test.each([
   ],
   [
     'agent.input',
+    {
+      turnID: 't-1',
+      messageID: 'm-1',
+      source: { type: 'threads.message', id: 'm-1' },
+      sentAtMs: 1000,
+      zone: 'Asia/Tokyo',
+      files: [{ fileID: 'f-1', mediaType: 'audio/mp4', bytes: 90, durationMs: 41_000 }],
+      pictures: [
+        {
+          fileID: 'f-2',
+          region: { left: 0, top: 0.5, width: 0.5, height: 0.25 },
+          mediaType: 'image/png',
+          unshown: 'too-big',
+        },
+      ],
+    },
+    {
+      kind: 'input',
+      wake: false,
+      turnID: 't-1',
+      messageID: 'm-1',
+      source: { type: 'threads.message', id: 'm-1' },
+      sentAtMs: 1000,
+      zone: 'Asia/Tokyo',
+      files: [{ fileID: 'f-1', mediaType: 'audio/mp4', bytes: 90, durationMs: 41_000 }],
+      pictures: [
+        {
+          fileID: 'f-2',
+          region: { left: 0, top: 0.5, width: 0.5, height: 0.25 },
+          mediaType: 'image/png',
+          unshown: 'too-big',
+        },
+      ],
+    },
+  ],
+  [
+    'agent.input',
     { turnID: 't-1', wake: true, key: 'idle:1', scopeID: 'r-1' },
     { kind: 'input', wake: true, turnID: 't-1', key: 'idle:1', scopeID: 'r-1' },
   ],
@@ -416,6 +453,18 @@ test.each([
   ['agent.renewed', { reason: 'forget', afterMessageID: null, sources: [] }, 'zone'],
   ['agent.news', { turnID: 't-1', version: '2.0.0', persona: 'p-1' }, 'zone'],
   ['agent.task-state', { turnID: 't-1' }, 'zone'],
+  [
+    'agent.input',
+    {
+      turnID: 't-1',
+      messageID: 'm-1',
+      source: { type: 'threads.message', id: 'm-1' },
+      sentAtMs: 900,
+      zone: 'Asia/Tokyo',
+      files: [{ bytes: 90 }],
+    },
+    'files.0.fileID',
+  ],
   ['agent.input', { turnID: 't-1', wake: true }, 'key'],
   ['agent.wake', {}, 'key'],
   ['agent.cursor', {}, 'messageID'],

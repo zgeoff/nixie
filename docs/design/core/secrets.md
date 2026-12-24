@@ -78,7 +78,7 @@ interface Put {
 
 interface KeptSecret {
   // …existing fields: ref, label, sites, isEnded, isTooShortToScrub
-  fingerprint: string; // 8 hex digits, keyed, so you can tell two values apart
+  fingerprint: string | null; // 8 hex digits, keyed, so you can tell two values apart. null when locked
   lockID: string | null;
 
   // Set for a sign-in while its renewals fail: when the first of them failed, and why the last did.
@@ -99,8 +99,7 @@ type Sites =
 ```ts
 const vault = secrets.create({
   alsoKnown: mountedSecrets, // a set that may grow: each secret read from a mounted file. Never stored
-  readAskedAction: ports.readAskedAction,
-  opens: { 'wallet.pay': wallet.readRefsToOpen }, // see locked secrets
+  locks: { isPasskeyLive, readAskedAction, readActionWork, opens }, // see locked secrets
   // For browser sign-ins. Left out, nixie refuses to start with a feature that signs in through your browser.
   browsers: {
     isSessionOpen: signedIn.isSessionOpen,

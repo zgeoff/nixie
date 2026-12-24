@@ -1,24 +1,27 @@
 import type { JsonObject } from '@heynixie/kernel';
 import type { AnswerMessage, ModelMessage, ModelRequest, ToolSpec } from '../../types.ts';
 import { FORGOTTEN_RESULT_TEXT, LOOP_KINDS } from '../constants.ts';
+import { collectFileMarkers } from '../render/collect-file-markers.ts';
+import { collectShownPictures } from '../render/collect-shown-pictures.ts';
 import { frameSystemMessage } from '../render/frame-system-message.ts';
 import type { InputFrame } from '../render/render-input.ts';
-import { renderInput } from '../render/render-input.ts';
+import { collectInputPictures, renderInput } from '../render/render-input.ts';
 import { renderNews } from '../render/render-news.ts';
+import { renderPictureNotice } from '../render/render-picture-notice.ts';
 import { renderRenewal } from '../render/render-renewal.ts';
 import { renderToolGroups } from '../render/render-tool-groups.ts';
 import { toBlockID } from '../render/to-block-id.ts';
 import type { LoopRecord, ZonedRecord } from '../state/types.ts';
 import { formatMessageTime } from '../time/format-message-time.ts';
 import type { LoopSettings } from '../types.ts';
-import { collectOpenTurnStart } from './collect-open-turn-start.ts';
 import { collectSentOrder } from './collect-sent-order.ts';
 import { dropOmittedTurns } from './drop-omitted-turns.ts';
 import { findOpened } from './find-opened.ts';
-import { isKeptInCompaction } from './is-kept-in-compaction.ts';
 import { parseOpened } from './parse-opened.ts';
 import { pickCacheKey } from './pick-cache-key.ts';
 import { pickNewLoads } from './pick-new-loads.ts';
+import type { PictureNotice, PicturePlan } from './pick-picture-plan.ts';
+import { pickSentRecords } from './pick-sent-records.ts';
 import { pickWords } from './pick-words.ts';
 import type { Opened, OpenedPayloads, SentDefinitions } from './types.ts';
 
@@ -31,6 +34,9 @@ export interface RequestLayout extends InputFrame {
 export interface RequestPlan extends RequestLayout, SentDefinitions {
   // The zone the transcript opened in, for a summary that keeps none of its own.
   readonly zone: string;
+
+  // Left out for a transcript that names no file.
+  readonly notices?: PicturePlan['notices'];
 }
 
 // The status lines lead every transcript, with the blocks that open it. After a compaction the summary
@@ -78,12 +84,7 @@ export function buildModelRequest(
   const summary = renderSummary(compacted, payloads.get(compacted.eventID), plan.zone);
   const before = records.slice(0, compactedIndex);
   const turnID = compacted.turnID;
-
-  const current = before.filter(
-    (record) => turnID !== null && pickTurnID(record) === turnID && isKeptInCompaction(record),
-  );
-
-  const sent = [...current, ...records.slice(compactedIndex + 1)];
+  const sent = pickSentRecords(records);
 
   const messages: ModelMessage[] = [
     ...buildLead(records, sent, payloads),
@@ -156,11 +157,7 @@ function buildRenewedMessages(
     opening?.kind === 'renewed' ? renderRenewalMessage(opening, payloads, plan) : null;
 
   const replayed = opening?.kind === 'renewed' ? renderReplayedNews(opening, payloads) : null;
-
-  const sent = [
-    ...collectOpenTurnStart(records.slice(0, openingIndex)),
-    ...records.slice(openingIndex + 1),
-  ];
+  const sent = pickSentRecords(records);
 
   return [
     ...buildLead(records, sent, payloads),
@@ -296,7 +293,17 @@ function collectMessages(
     const opened = payloads.get(record.eventID);
 
     if (record.kind === 'input') {
-      messages.push({ role: 'user', text: renderInput(record, opened, plan) });
+      const pictures = opened?.kind === 'present' ? collectInputPictures(record, plan) : [];
+
+      messages.push({
+        role: 'user',
+        text: renderInput(record, opened, plan),
+        ...(pictures.length === 0 ? {} : { pictures }),
+      });
+    }
+
+    if (record.kind === 'request-started') {
+      messages.push(...buildNotice(plan.notices?.get(record.requestID), plan.zone));
     }
 
     if (record.kind === 'news') {
@@ -363,7 +370,7 @@ function collectMessages(
           sentTools,
         );
 
-        messages.push(buildResult({ toolUseID: record.toolUseID, name, loads }, opened));
+        messages.push(buildResult({ record, name, loads }, opened, plan));
 
         for (const tool of loads) {
           sentTools.add(tool.name);
@@ -372,7 +379,31 @@ function collectMessages(
     }
   }
 
+  messages.push(...buildNotice(plan.notices?.get(null), plan.zone));
+
   return messages;
+}
+
+// The notice goes right before the request that first left the pictures out, so what comes before it reads
+// from the prompt cache on each later one. Its ID is its own, beside that of the record it follows.
+function buildNotice(notice: PictureNotice | undefined, openedZone: string): ModelMessage[] {
+  if (notice === undefined) {
+    return [];
+  }
+
+  const anchor = notice.anchor;
+
+  // A tool's result keeps no zone of its own.
+  const zone = ('zone' in anchor ? anchor.zone : null) ?? openedZone;
+
+  const text = frameSystemMessage({
+    type: 'pictures',
+    blockID: `${toBlockID(anchor.eventID)}-c`,
+    at: formatMessageTime(anchor.atMs, zone, anchor.atMs),
+    body: renderPictureNotice(notice),
+  });
+
+  return [{ role: 'user', text }];
 }
 
 // The blocks of a context record beside those that lead the transcript, or null when it has none.
@@ -404,36 +435,60 @@ function restoreToolUseInputs(
   };
 }
 
+type ToolUseEnded = Extract<LoopRecord, { kind: 'tool-use-ended' }>;
+
 interface ResultFacts {
-  readonly toolUseID: string;
+  readonly record: ToolUseEnded;
   readonly name: string;
 
   // The tools that the request holds from this result on.
   readonly loads: readonly ToolSpec[];
 }
 
-function buildResult(facts: ResultFacts, opened: Opened | undefined): ModelMessage {
-  const toolUseID = facts.toolUseID;
+// The pictures of a result need no marker, so only one that the request doesn't carry leaves its own.
+function buildResult(
+  facts: ResultFacts,
+  opened: Opened | undefined,
+  plan: RequestPlan,
+): ModelMessage {
+  const record = facts.record;
+  const toolUseID = record.toolUseID;
   const name = facts.name;
   const result = parseOpened(LOOP_KINDS.toolUseEnded, opened);
 
-  if (result?.kind === 'present') {
+  if (result?.kind !== 'present') {
     return {
       role: 'result',
       toolUseID,
       name,
-      text: result.payload.text,
-      isError: result.payload.isError,
-      ...(facts.loads.length === 0 ? {} : { loads: facts.loads }),
+      isError: false,
+      text:
+        result?.kind === 'damaged' ? '(This result could not be opened.)' : FORGOTTEN_RESULT_TEXT,
     };
   }
+
+  const markers = collectFileMarkers({
+    eventID: record.eventID,
+    blockID: toBlockID(record.eventID),
+    kept: record.pictures === undefined ? {} : { pictures: record.pictures },
+    request: plan.files,
+  });
+
+  const shown = collectShownPictures(markers, plan.files);
+
+  const lines = new Set(shown.map((picture) => picture.marker));
+
+  const missing = markers.flatMap((marker) => (lines.has(marker.line) ? [] : [marker.line]));
+  const pictures = shown.map((picture) => ({ mediaType: picture.mediaType, data: picture.data }));
 
   return {
     role: 'result',
     toolUseID,
     name,
-    isError: false,
-    text: result?.kind === 'damaged' ? '(This result could not be opened.)' : FORGOTTEN_RESULT_TEXT,
+    isError: result.payload.isError,
+    text: [result.payload.text, ...missing].join('\n'),
+    ...(pictures.length === 0 ? {} : { pictures }),
+    ...(facts.loads.length === 0 ? {} : { loads: facts.loads }),
   };
 }
 

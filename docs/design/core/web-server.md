@@ -141,8 +141,10 @@ await nixie.operations.act({ operation: 'tasks.raise-limits', input, clientActio
 const asked = await nixie.session.askTap({
   purpose: { kind: 'act', operation: 'tasks.raise-limits', input },
 });
-// → { kind: 'asked', options, lock: null } or { kind: 'no-passkey' }
-// lock: { salt, copies, opens }, when the action opens a locked secret or changes the lock
+// → { kind: 'asked', options, passkeys, lock: null } or { kind: 'no-passkey' }
+// passkeys: [{ passkeyID, credentialID }], so the page can tell whose copy a passkey opens
+// lock: { salt, copies, opens }, when the action opens a locked secret or changes the lock. For
+// add-passkey it has the salt and the copies, so the page can make the new passkey's copy
 
 await nixie.operations.act({
   operation: 'tasks.raise-limits',
@@ -151,6 +153,7 @@ await nixie.operations.act({
   tap: { evidence, key: { lockID, key } }, // key only when lock.opens was given
 });
 // → { kind: 'done', value } or { kind: 'tap-refused', why: 'lapsed' }
+// why is 'wrong-key' when the key opens nothing of that lock. The act then never ran
 ```
 
 ```ts
@@ -238,7 +241,8 @@ type WirePreview =
 - `isNewAndDone` is true when the lookup found nothing and the action ended `done`, `sending` or
   `sent`. For `kernel.answer` the value must also be `answered`, and the action behind it must have
   ended in one of those ways. A held, stale or closed answer is false.
-- A tap's key goes to `locks.run` and nowhere else, and only after the tap was verified.
+- A tap's key goes to `locks.run` and nowhere else, and only after the tap was verified. The server
+  passes on the ID of the action that the call starts, so the key belongs to that action alone.
 - For `add-passkey` and `beginPasskey`, the server takes the salt from `locks.read`.
 - With no passkey yet, `hasPasskey` is false. The page takes you through adding one, then finishes
   the press.

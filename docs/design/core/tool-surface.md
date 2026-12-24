@@ -42,7 +42,7 @@ flowchart LR
 | Keeps a list in the core of which tools belong to which group           | changed         | Each feature gives its own line, so the core names no feature                                                                                                          |
 | Keeps a newly registered tool out until the next transcript             | changed         | The model hears of it on its next turn, and a search finds it                                                                                                          |
 | Cuts the error of an outside request to 1,000 characters                | kept, not built | `it cuts the text of a server error the same way`                                                                                                                      |
-| Shows the model a picture that a tool returned                          | kept, not built | `it stores a result's images as blocks with their bytes attached, sends them in base64`, up to 4 a result                                                              |
+| Shows the model a picture that a tool returned                          | kept, built     | `it stores a result's images as blocks with their bytes attached, sends them in base64`, up to 4 a result                                                              |
 
 v2 already has the forms, the short IDs, the markers around text from outside, the times and the
 words of results. The code and its tests move with no change in behaviour.
@@ -299,8 +299,8 @@ already began with input that reads differently, it answers what became of the f
 - That text keeps today's three forms: the action ran, it was refused and did nothing, or part of it
   may have happened. It gives the action's short ID when there is one. A fault in the wording itself
   gives it at once.
-- `pictures` holds the files of fields marked `isShown`, at most 4, that the thread may open. The
-  text says how many were left out.
+- `pictures` holds the first 4 files of fields marked `isShown`, and the text says how many were
+  left out. For a picture that the thread may not open, the agent shows only its marker.
 - `changed` is set for an action that ended `done` and changes your data, unless it is private. Its
   text joins the operation's `content` fields.
 - What you changed on a card is said with the result, from `edits` on the result. A private line
@@ -340,7 +340,9 @@ already began with input that reads differently, it answers what became of the f
 - Words that a model wrote, such as a reminder's note, are in a `field.modelText()` of the message's
   value. The package puts each in a `model-text` block with a random ID, so no note can end its
   block and pass for nixie's own words. They never count as yours.
-- The line that names a file gives its name, type and size, and its length when it is a recording.
+- The agent writes the marker of an attached file, as [its design](./agent-pictures.md) shows. Each
+  marker gives the file's short ID. A recording's marker adds its name and length. A picture's
+  marker adds no name, type or size, and any other file's marker adds all three.
 
 ## What arrives in the middle
 

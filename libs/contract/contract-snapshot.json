@@ -546,6 +546,20 @@
             "properties": {
               "evidence": {
                 "$ref": "#/$defs/__schema0"
+              },
+              "key": {
+                "type": "object",
+                "properties": {
+                  "lockID": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "key": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": ["lockID", "key"]
               }
             },
             "required": ["evidence"]
@@ -1113,7 +1127,14 @@
               },
               "why": {
                 "type": "string",
-                "enum": ["malformed", "unknown-challenge", "lapsed", "other-purpose", "no-proof"]
+                "enum": [
+                  "malformed",
+                  "unknown-challenge",
+                  "lapsed",
+                  "other-purpose",
+                  "no-proof",
+                  "wrong-key"
+                ]
               }
             },
             "required": ["kind", "why"],
@@ -2422,6 +2443,30 @@
                   "userVerification": {
                     "type": "string",
                     "const": "required"
+                  },
+                  "extensions": {
+                    "type": "object",
+                    "properties": {
+                      "prf": {
+                        "type": "object",
+                        "properties": {
+                          "eval": {
+                            "type": "object",
+                            "properties": {
+                              "first": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["first"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["eval"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["prf"],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -2432,9 +2477,80 @@
                   "userVerification"
                 ],
                 "additionalProperties": false
+              },
+              "passkeys": {
+                "readOnly": true,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "credentialID": {
+                      "type": "string"
+                    },
+                    "passkeyID": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["credentialID", "passkeyID"],
+                  "additionalProperties": false
+                }
+              },
+              "lock": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "salt": {
+                        "type": "string"
+                      },
+                      "copies": {
+                        "readOnly": true,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "passkeyID": {
+                              "type": "string"
+                            },
+                            "copy": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["passkeyID", "copy"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "opens": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "lockID": {
+                                "type": "string"
+                              },
+                              "sealedKey": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["lockID", "sealedKey"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["salt", "copies", "opens"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
-            "required": ["kind", "options"],
+            "required": ["kind", "options", "passkeys", "lock"],
             "additionalProperties": false
           },
           {
@@ -2699,6 +2815,29 @@
                   "attestation": {
                     "type": "string",
                     "const": "none"
+                  },
+                  "extensions": {
+                    "type": "object",
+                    "properties": {
+                      "prf": {
+                        "type": "object",
+                        "properties": {
+                          "eval": {
+                            "type": "object",
+                            "properties": {
+                              "first": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["first"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["prf"],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -2709,7 +2848,8 @@
                   "timeout",
                   "excludeCredentials",
                   "authenticatorSelection",
-                  "attestation"
+                  "attestation",
+                  "extensions"
                 ],
                 "additionalProperties": false
               }
@@ -2948,6 +3088,22 @@
                 "type": "null"
               }
             ]
+          },
+          "lockCopy": {
+            "type": "object",
+            "properties": {
+              "publicKeyDigest": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "copy": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              }
+            },
+            "required": ["publicKeyDigest", "copy"]
           }
         },
         "required": ["clientActionID", "response", "label"],
@@ -3150,6 +3306,97 @@
             },
             "required": ["kind", "reason"],
             "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
+      "SESSION_LOCKED": {
+        "status": null,
+        "data": null
+      },
+      "STOPPED": {
+        "status": null,
+        "data": null
+      },
+      "UNAUTHORIZED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
+  "session.readLock": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "salt": {
+                "type": "string"
+              },
+              "publicKey": {
+                "type": "string"
+              },
+              "publicKeyDigest": {
+                "type": "string"
+              },
+              "copies": {
+                "readOnly": true,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "passkeyID": {
+                      "type": "string"
+                    },
+                    "copy": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["passkeyID", "copy"],
+                  "additionalProperties": false
+                }
+              },
+              "recoveryCopy": {
+                "type": "string"
+              },
+              "recoveryVersion": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "locked": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "salt",
+              "publicKey",
+              "publicKeyDigest",
+              "copies",
+              "recoveryCopy",
+              "recoveryVersion",
+              "locked"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
           }
         ]
       }

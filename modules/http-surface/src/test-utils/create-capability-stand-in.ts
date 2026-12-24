@@ -1,4 +1,6 @@
 import type { WireActionResult } from '@heynixie/contract';
+import type { ActionID } from '@heynixie/kernel';
+import { toTagged } from '@zgeoff/std';
 import type {
   DigestResult,
   EventEnvelope,
@@ -10,6 +12,9 @@ import type {
 export interface StandInOperation {
   readonly listing: Omit<Listing, 'operation' | 'toolName' | 'effects'>;
   readonly run: (input: unknown, presence: Presence | null) => WireActionResult;
+
+  // How the operation reads its input. Left out for one that takes none.
+  readonly parse?: (input: unknown) => unknown;
 
   // Left out for an operation whose result is kept.
   readonly isResultKept?: false;
@@ -88,6 +93,11 @@ export function createCapabilityStandIn(
           ? { kind: 'unreachable', operation: name }
           : operation.run(input, options?.presence ?? null);
 
+      // The kernel names the action in the write that starts it, and none for an act it denied.
+      if ('actionID' in result && result.kind !== 'denied') {
+        options?.onStarted?.(toTagged<ActionID>(result.actionID));
+      }
+
       // A press that a tap would lift keeps its key free, as the kernel leaves it.
       const isRetryable = result.kind === 'denied' && result.canRetry === true;
 
@@ -99,7 +109,11 @@ export function createCapabilityStandIn(
     },
     isResultKept: (name) => operations[name]?.isResultKept !== false,
     findAction: (name, once) => Promise.resolve(kept.get(`${name} ${once}`) ?? null),
-    digest: (name): DigestResult => ({ kind: 'parsed', inputDigest: `digest-of-${name}` }),
+    digest: (name, input): DigestResult => ({
+      kind: 'parsed',
+      inputDigest: `digest-of-${name}`,
+      input: operations[name]?.parse?.(input) ?? {},
+    }),
     async *follow(afterSeq, signal) {
       let cursor = afterSeq;
 

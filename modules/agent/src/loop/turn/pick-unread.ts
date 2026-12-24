@@ -9,6 +9,9 @@ export interface UnreadFacts {
 
   // The place in the log before which a message that is still unread had no room in a full request.
   readonly leftBeforeSeq: number;
+
+  // The messages whose pictures fit one request. Left out, all do.
+  readonly fittingIDs?: ReadonlySet<string>;
 }
 
 // What an idle thread does with its unread messages. open: the oldest of them open a turn, as many as one
@@ -33,7 +36,7 @@ export function pickUnread(unread: readonly UnreadMessage[], facts: UnreadFacts)
     // Nothing woke the thread, so a brief behind what was left still waits.
     const taken = !isWoken && waiting !== -1 ? unread.slice(0, waiting) : unread;
 
-    return { kind: 'open', batch: pickBatch(taken, BATCH_LIMIT) };
+    return { kind: 'open', batch: pickBatch(taken, BATCH_LIMIT, facts.fittingIDs) };
   }
 
   const empty = unread.filter((message) => message.text === null);

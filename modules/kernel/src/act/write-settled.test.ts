@@ -86,11 +86,10 @@ async function setupTest() {
   };
 }
 
-test('it returns secret output whole and keeps only its digest', async () => {
+test('it returns secret output whole, and keeps nothing of it', async () => {
   const ctx = await setupTest();
   const result = await ctx.pair('4417', 'north');
   const payloads = await ctx.readPayloads(result);
-  const digest = await ctx.readDigest('token-4417');
 
   expect(result).toStrictEqual({
     kind: 'done',
@@ -105,7 +104,7 @@ test('it returns secret output whole and keeps only its digest', async () => {
       result: {
         kind: 'done',
         actionID: expect.any(String),
-        value: { token: digest, timer: 'north' },
+        value: { token: '[not kept]', timer: 'north' },
         sources: [],
       },
     },
@@ -124,7 +123,7 @@ test('it keeps only the digest of a secret input field', async () => {
   });
 });
 
-test('it answers a repeat of a secret output under its key as failed, since nixie keeps only its digest', async () => {
+test('it answers a repeat of a secret output under its key as failed, since nixie keeps none of it', async () => {
   const ctx = await setupTest();
   const first = await ctx.pairOnce('4417', 'north');
   const repeat = await ctx.pairOnce('4417', 'north');

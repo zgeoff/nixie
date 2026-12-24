@@ -44,6 +44,9 @@ export interface SecretOptions {
   // For each secret that put gives none of its own.
   readonly sites?: Sites;
   readonly signIn?: DefaultSignIn;
+
+  // Whether you may see a value on a page, with secrets.reveal. Left out, nobody sees one.
+  readonly isRevealable?: boolean;
 }
 
 interface PutSites {
@@ -65,10 +68,22 @@ export type PutSecret =
       // record's own event gave it. The mark that takes the value's place then names it. Later values
       // of the secret keep it.
       readonly shortID?: string | null;
+
+      // The ref of another secret of the type. While that one is locked, this one takes its lock, and
+      // the action needs the key of its own tap for it.
+      readonly lockWith?: string;
     })
 
   // Changes what it names, and keeps the rest.
   | (PutSites & { readonly ref: string; readonly value?: string });
+
+interface PutResult {
+  readonly ref: string;
+
+  // The scrub leaves this value alone, so a reply or a result that repeats it shows it. null for a
+  // value that is locked. False when put changed no value.
+  readonly isTooShortToScrub: boolean | null;
+}
 
 export interface KeptSecret {
   readonly ref: string;
@@ -82,8 +97,15 @@ export interface KeptSecret {
   // The provider ended this sign-in. Nothing sends it, and a put of a new value brings it back.
   readonly isEnded: boolean;
 
-  // The scrub leaves this value alone, so a reply or a result that repeats it shows it.
-  readonly isTooShortToScrub: boolean;
+  // The scrub leaves this value alone, so a reply or a result that repeats it shows it. null for a
+  // locked value, whose length nixie can't tell.
+  readonly isTooShortToScrub: boolean | null;
+
+  // Eight hex digits, so you can tell two values apart. null for one that nixie can't open.
+  readonly fingerprint: string | null;
+
+  // null for one that is not locked
+  readonly lockID: string | null;
 
   // Why the last renewals of a sign-in failed, or null while they work. After a restart it is null
   // until one fails.
@@ -119,10 +141,18 @@ interface ReadTx {
 
 // A feature's secrets of one type. It never sees a value.
 export interface SecretHandle {
-  // Adds one, or changes the one ref names, and returns its ref. A change of sites or signIn throws
+  // Adds one, or changes the one ref names. A change of sites or signIn throws
   // unless the action's impact says that it widens access, so the rules always see it. Sites that
   // only take some of the present ones away need no such action.
-  readonly put: (tx: PutTx, secret: PutSecret) => Promise<string>;
+  readonly put: (tx: PutTx, secret: PutSecret) => Promise<PutResult>;
+
+  // Locks these under one new key, so nixie can't open them without your passkey. From this commit
+  // nixie holds none of their values. Only secrets that are typed into a page can be locked.
+  readonly lock: (tx: PutTx, refs: readonly string[]) => Promise<{ readonly lockID: string }>;
+
+  // Opens every secret under the lock of the one that ref names. It throws unless this action's tap
+  // brought the key of that lock.
+  readonly unlock: (tx: PutTx, ref: string) => Promise<void>;
 
   // From this commit nobody can use it. The service then tells its provider and erases it, and a
   // crash in between only delays them. Returns false for one that is gone already.
