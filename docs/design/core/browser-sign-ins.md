@@ -234,8 +234,8 @@ type NewSignInEvents = {
 - Forgetting the stored secret of a sign-in erases the secret only in nixie. Unless a renewal is
   under way, nixie doesn't ask the provider to end the sign-in, which stays live there. nixie can't
   end it afterwards, so you end it at the provider.
-- After a forget of the stored secret, a request under way goes on. nixie uses a short-lived token
-  that it holds until the token is due for renewal or a site refuses it.
+- After a forget of the stored secret, a request under way goes on, and no new one goes out. nixie
+  stops using the short-lived token that it holds.
 - Forgetting the action that connected an account keeps the account.
 
 ### What arrives in the middle
