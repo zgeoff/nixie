@@ -231,7 +231,7 @@ type SetUpRefusal = 'bad-code' | 'code-used' | 'no-proof' | 'lapsed' | 'session-
 'devices.revoke'; // { sessionID } → { ended: ['laptop', 'kitchen screen'] }
 // …with null for a name nixie can't read, or refused { kind: 'not-found' }. It no longer takes a
 // clientActionID.
-'devices.sign-out'; // {} → the same as revoke, for the session that asks
+'devices.sign-out'; // {} → { ended }, for the session that asks alone. The ones it signed in stay
 'devices.sign-out-all'; // {} → { ended: number }. The host's column alone
 ```
 
@@ -270,8 +270,9 @@ Sessions:
 - A code made in a browser dies with that browser's session, in the same write. It never adds a
   passkey, and only a session of the first kind can make one.
 - Two browsers that send `devices.issue-code` the same ID get two codes.
-- Signing a browser out, there or from another one, also ends every session made from its codes, and
-  from theirs. The page names them first. A session that lapses ends no other.
+- Signing a browser out from another one also ends every session made from its codes, and from
+  theirs. The page names them first. A browser that signs itself out ends no other, and neither does
+  a session that lapses.
 - Every end of a session runs `onSessionEnd` in its write, and says how it ended. A worker ends
   lapsed ones hourly, as `lapsed`. `devices.sign-out-all` ends them as `restored`.
 - `devices.sign-out-all` ends every live session and every code, whoever made it and whether or not
