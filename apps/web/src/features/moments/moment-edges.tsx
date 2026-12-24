@@ -156,6 +156,10 @@ const firstPage: string | null = null;
 const earlierMessages = 10;
 const laterMessages = 50;
 
+// A moment holds what tasks and features sent too, which the read leaves out unless asked. It never
+// gives a message whose sentence its type composes, such as a reminder.
+const SPEAKERS = ['user', 'assistant', 'others'] as const;
+
 // Reads forward from the moment's first message, and back from it, so a long silence on either side
 // hides nothing.
 function useMessagesAround(moment: MomentRead): MessagesAround {
@@ -172,6 +176,7 @@ function useMessagesAround(moment: MomentRead): MessagesAround {
         threadID: moment.threadID,
         to: startMs,
         newestFirst: true,
+        include: [...SPEAKERS],
         limit: earlierMessages,
         ...(context.pageParam === null ? {} : { after: context.pageParam }),
       }),
@@ -185,6 +190,7 @@ function useMessagesAround(moment: MomentRead): MessagesAround {
       runRead(nixie, 'threads.read', {
         threadID: moment.threadID,
         from: startMs,
+        include: [...SPEAKERS],
         limit: laterMessages,
         ...(context.pageParam === null ? {} : { after: context.pageParam }),
       }),
