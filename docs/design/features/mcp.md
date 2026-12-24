@@ -57,16 +57,15 @@ return kit.feature({
   next. nixie looks every hour too, so you hear of a change when nothing is at work.
 - **nixie's return address for a sign-in is a new one.** Add it to the client that you registered on
   each server before you sign in there again. The server's row on the page shows it.
-- **A tool takes only the arguments that its form names.** v1 also passes on others. You lose a tool
-  that works only with arguments it doesn't name. The assistant reads that the tool takes no such
-  argument.
+- **A tool takes only the arguments that its form names.** You lose a tool that works only with
+  arguments it doesn't name. The assistant reads that the tool takes no such argument.
 - **A new private range means a new sign-in too.** A sign-in is renewed only within the range that
   it began with.
 
 These are additions:
 
 - **You read every change yourself.** A line in the conversation names the tools that are new,
-  changed or gone. In v1 the assistant is told, and new tools aren't named.
+  changed or gone.
 - **A server can take a key.** In v1 you sign in to each one.
 - **A server on nixie's own machine works** when its origin is in `NIXIE_LOCAL_ORIGINS`, as a model
   at home does.
@@ -443,7 +442,7 @@ changes its tools on demand, so the stand-in server covers a change of tools.
 - `notice/make-tool-change-notifier.heavy.test.ts`: who hears of a change, and that nobody wakes.
 - `apps/web/src/routes/settings.mcp.test.tsx`, without the cases on proposals.
 
-Tests of what v1 lacks: a change of description keeps the tools and the sign-in; a server that
+Tests written for v2: a change of description keeps the tools and the sign-in; a server that
 trickles its reply is cut at 60 seconds; an imported server lists its tools after a sign-in when a
 rule asks about its origin; a sign-in site with no address for ending a sign-in works; a deny with
 `has(args.force)` stops a call that sets it; a tool that changes while its card is open makes the
