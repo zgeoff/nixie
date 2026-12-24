@@ -1,20 +1,21 @@
 # instructions
 
-The persona and the prompts say how the assistant works. The user writes them part by part on one
-page, and approves a change that the assistant proposes.
+On one page, the user writes the persona and the prompts that the assistant works by, part by part.
+The user also approves a change that the assistant proposes.
 
 ## Sub-features
 
 - persona: the user writes who the assistant is. nixie comes with none.
 - part: the user edits one part of a prompt, or the layout that puts the parts in order.
 - reset: the user puts the built-in text of a part back.
-- safety: the page says when the user's words replace or leave out the safety part.
-- history: each version shows who made it and why. "Use this text" puts its words into the editor.
+- safety: the user sees on the page when their words replace or leave out the safety part.
+- history: the user sees who made each version and why. "Use this text" puts that version's words
+  into the editor.
 - proposal: the assistant proposes a change, which waits on a card.
-- summaries: the prompt "Summaries" asks for a summary of a long conversation. Can't be driven: no
-  command fills a conversation up to the size where the summary comes.
-- unused: the page says that a prompt isn't in use after an upgrade drops a part the user changed,
-  and so does the health page. Can't be driven: a test build has one version of nixie.
+- summaries: nixie uses the prompt "Summaries" to ask for a summary of a long conversation. Can't be
+  driven: no command fills a conversation up to the size where the summary comes.
+- unused: the user sees on the page and on the health page that a prompt isn't in use after an
+  upgrade drops a part they changed. Can't be driven: a test build has one version of nixie.
 
 ## How a user reaches it
 
@@ -47,7 +48,7 @@ conversation" to put it back.
 
 ## Gotchas
 
-- "Edit" and "Reset" carry the name of their text, such as "Reset Layout in Tasks". The prompts are
-  "The conversation", "Tasks" and "Summaries".
+- Name the text too when you click "Edit" or "Reset", such as "Reset Layout in Tasks". The prompts
+  are "The conversation", "Tasks" and "Summaries".
 - A change holds from the next turn on, so read the system prompt after another message.
 - A change lasts until `up --restart`, and shows in every other feature's turns.
