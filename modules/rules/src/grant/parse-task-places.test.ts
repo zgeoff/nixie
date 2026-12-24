@@ -1,0 +1,44 @@
+import { expect, test } from 'bun:test';
+import { parseTaskPlaces } from './parse-task-places.ts';
+
+test.each([
+  ['Address Sam@Shop.example', 'address sam@shop.example'],
+  [' address  *@BÜCHER.example ', 'address *@bücher.example'],
+  ['address sam@xn--bcher-kva.example', 'address sam@bücher.example'],
+  ['host Shop.example.', 'host shop.example'],
+  ['host bücher.example', 'host xn--bcher-kva.example'],
+  ['origin HTTPS://Shop.example:443', 'origin https://shop.example'],
+  ['address', 'address'],
+  ['address @known', 'address @known'],
+  ['room Kitchen', 'room Kitchen'],
+])('it writes %s as %s', (line, place) => {
+  expect(parseTaskPlaces([line], new Set(['@known']))).toStrictEqual({
+    kind: 'parsed',
+    places: [place],
+  });
+});
+
+test('it lists a place once that was written in two ways', () => {
+  const parsed = parseTaskPlaces(
+    ['address sam@shop.example', 'address SAM@shop.example'],
+    new Set(),
+  );
+
+  expect(parsed).toStrictEqual({ kind: 'parsed', places: ['address sam@shop.example'] });
+});
+
+test.each([
+  ['sam@shop.example', /Write its kind first/u],
+  ['', /Write its kind first/u],
+  ['address sam@shop.example\naddress *', /Write its kind first/u],
+  ['address sam@shop.example\u{202E}', /Write its kind first/u],
+  ['Nowhere', /Leave places out/u],
+  ['address @known', /No list of places is called @known\./u],
+  ['host https://shop.example', /a host has no scheme/u],
+  ['origin shop.example', /an origin is a scheme/u],
+])('it refuses %j, and says why', (line, reason) => {
+  expect(parseTaskPlaces(['host shop.example', line], new Set())).toStrictEqual({
+    kind: 'invalid',
+    sentence: expect.stringMatching(reason),
+  });
+});

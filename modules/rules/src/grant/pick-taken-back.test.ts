@@ -7,6 +7,7 @@ test.each([
 ])('it $does', (row) => {
   const picked = pickTakenBack({
     change: 'added',
+    blocks: 0,
     granted: { name: 'sow in the task', ruling: 'allow' },
     current: { name: 'sow in the task', ruling: 'allow' },
     isUnchanged: row.isUnchanged,
@@ -19,6 +20,7 @@ test.each([
 test("it takes only the card's block out of the user's rule, and keeps what was edited since", () => {
   const picked = pickTakenBack({
     change: 'excepted',
+    blocks: 1,
     granted: {
       name: 'ask in runs',
       ruling: 'ask',
@@ -49,6 +51,25 @@ test("it takes only the card's block out of the user's rule, and keeps what was 
   });
 });
 
+test('it takes back each block the card added, and one that you wrote the same way stays', () => {
+  const own = { effects: ['garden.sow'] };
+  const mail = { effects: ['garden.sow'], impact: { destinations: [{ kind: 'address' }] } };
+
+  const picked = pickTakenBack({
+    change: 'excepted',
+    blocks: 2,
+    granted: { name: 'ask', ruling: 'ask', except: [own, own, mail] },
+    current: { name: 'ask', ruling: 'ask', except: [own, own, mail] },
+    isUnchanged: true,
+    isTaskOver: false,
+  });
+
+  expect(picked).toStrictEqual({
+    kind: 'edit',
+    body: { name: 'ask', ruling: 'ask', except: [own] },
+  });
+});
+
 test("it takes the card's block out of a rule that you changed to an allow, which stays one", () => {
   const block = {
     effects: ['garden.sow'],
@@ -58,6 +79,7 @@ test("it takes the card's block out of a rule that you changed to an allow, whic
 
   const picked = pickTakenBack({
     change: 'excepted',
+    blocks: 1,
     granted: { name: 'ask', ruling: 'ask', except: [block] },
     current: { name: 'ask', ruling: 'allow', except: [block] },
     isUnchanged: false,
@@ -70,6 +92,7 @@ test("it takes the card's block out of a rule that you changed to an allow, whic
 test("it leaves no empty list of blocks on the user's rule", () => {
   const picked = pickTakenBack({
     change: 'excepted',
+    blocks: 1,
     granted: { name: 'ask', ruling: 'ask', except: [{ cause: ['tasks.run'] }] },
     current: { name: 'ask', ruling: 'ask', except: [{ cause: ['tasks.run'] }] },
     isUnchanged: true,
@@ -82,6 +105,7 @@ test("it leaves no empty list of blocks on the user's rule", () => {
 test('it leaves an allow alone while the task goes on, since the allow would then cover it', () => {
   const picked = pickTakenBack({
     change: 'excepted',
+    blocks: 1,
     granted: { name: 'ask', ruling: 'ask', except: [{ cause: ['tasks.run'] }] },
     current: { name: 'ask', ruling: 'allow', except: [{ cause: ['tasks.run'] }] },
     isUnchanged: false,
@@ -101,6 +125,7 @@ test.each([
 ])('it finds %s', (_title, current, kind) => {
   const picked = pickTakenBack({
     change: 'excepted',
+    blocks: 1,
     granted: { name: 'ask', ruling: 'ask', except: [{ cause: ['tasks.run'] }] },
     current,
     isUnchanged: false,

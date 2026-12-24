@@ -2,8 +2,9 @@ import { isDeepStrictEqual } from 'node:util';
 import type { RuleBody } from '../types.ts';
 
 export interface GrantedRule {
-  // added: the card wrote the rule. excepted: it added the last except block to a rule of the user's.
+  // added: the card wrote the rule. excepted: it added the last except blocks to a rule of the user's.
   readonly change: 'added' | 'excepted';
+  readonly blocks: number;
 
   // the rule as the card left it, and as it stands now; null for one that can't be read
   readonly granted: RuleBody | null;
@@ -24,7 +25,7 @@ export type TakenBack =
   | { readonly kind: 'leave' };
 
 // What the end of a task, or an undo of its card, takes back of one rule: only what the card added, and
-// nothing of an added rule that changed since. The block stays in a rule that you made an allow until
+// nothing of an added rule that changed since. The blocks stay in a rule that you made an allow until
 // the task is over, because the allow would then cover the task's actions.
 export function pickTakenBack(rule: GrantedRule): TakenBack {
   if (rule.change === 'added') {
@@ -32,16 +33,17 @@ export function pickTakenBack(rule: GrantedRule): TakenBack {
   }
 
   const current = rule.current;
-  const added = rule.granted?.except?.at(-1);
+  const granted = rule.granted?.except ?? [];
+  const added = granted.slice(Math.max(0, granted.length - rule.blocks));
 
-  if (current === null || added === undefined) {
+  if (current === null || added.length === 0) {
     return { kind: 'leave' };
   }
 
   const except = current.except ?? [];
-  const index = except.findIndex((block) => isDeepStrictEqual(block, added));
+  const kept = collectOthers(except, added);
 
-  if (index === -1) {
+  if (kept.length === except.length) {
     return { kind: 'gone' };
   }
 
@@ -50,7 +52,17 @@ export function pickTakenBack(rule: GrantedRule): TakenBack {
   }
 
   const { except: _except, ...body } = current;
-  const kept = except.toSpliced(index, 1);
 
   return { kind: 'edit', body: kept.length === 0 ? body : { ...body, except: kept } };
+}
+
+type ExceptBlocks = NonNullable<RuleBody['except']>;
+
+// The blocks without one of each that the card added.
+function collectOthers(except: ExceptBlocks, added: ExceptBlocks): ExceptBlocks {
+  return added.reduce((others, block) => {
+    const index = others.findIndex((other) => isDeepStrictEqual(other, block));
+
+    return index === -1 ? others : others.toSpliced(index, 1);
+  }, except);
 }

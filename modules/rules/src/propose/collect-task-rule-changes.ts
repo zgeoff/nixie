@@ -1,9 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { SubjectRef } from '@heynixie/kernel';
+import { isSiteKind } from '../match/is-site-kind.ts';
 import { matchRule } from '../match/match-rule.ts';
 import { isNamed } from '../policy/is-named.ts';
 import type { ConsentOptions } from '../policy/types.ts';
-import type { MatchFields, RuleBody, RuledAction, StoredRule } from '../types.ts';
+import type { MatchFields, PlaceReach, RuleBody, RuledAction, StoredRule } from '../types.ts';
 
 interface TaskOperation {
   readonly operation: string;
@@ -19,6 +20,9 @@ export interface TaskRuleInput {
   readonly runType: string;
   readonly actorID: string;
   readonly operations: readonly TaskOperation[];
+
+  // each reach that a yes covers, which gets rules of its own
+  readonly reaches: readonly PlaceReach[];
   readonly atMs: number;
 }
 
@@ -26,6 +30,9 @@ export interface TaskRuleChange {
   // null for a new rule
   readonly rule: StoredRule | null;
   readonly body: RuleBody;
+
+  // how many except blocks it adds at the end of the rule, which is none for a new one
+  readonly blocks: number;
 }
 
 export interface TaskRuleChanges {
@@ -39,8 +46,8 @@ export interface TaskRuleChanges {
   readonly refused: readonly string[];
 }
 
-// A yes to a task: an exception for the task on each ask rule its runs always meet, and one allow that
-// lists every operation no rule covers, each naming the task's subject and run type. Denies and rules that
+// A yes to a task: exceptions for the task on each ask rule its runs always meet, and for each reach one
+// allow that lists every operation no rule covers, each naming the task's subject and run type. Denies and rules that
 // read arguments, places or a condition keep deciding each action.
 export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
   const probes = input.operations.map((operation) => ({
@@ -58,10 +65,13 @@ export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
     return operation === null ? [] : [{ operation, action: buildProbe(input, operation) }];
   });
 
-  // an exception covers only what the added allow could: the task's own operations, inside nixie
-  const taskFields: MatchFields = buildTaskFields(
-    input,
-    grantable.map((probe) => probe.operation),
+  // an exception covers only what an added allow could: the task's own operations, within each reach
+  const blocks = input.reaches.map((reach) =>
+    buildTaskFields(
+      input,
+      grantable.map((probe) => probe.operation),
+      reach,
+    ),
   );
 
   const excepted = live.filter(
@@ -71,32 +81,31 @@ export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
       grantable.some((probe) => isMatch(rule.body, probe.action)),
   );
 
-  const uncovered = grantable.filter(
-    (probe) =>
-      !live.some(
-        (rule) =>
-          isCoveringAllow(rule.body, probe.action) ||
-          (isTaskAllow(rule.body, input) && isMatch(rule.body, probe.action)),
-      ),
-  );
+  const added = input.reaches.flatMap((reach): readonly TaskRuleChange[] => {
+    const uncovered = grantable.filter(
+      (probe) =>
+        !live.some(
+          (rule) =>
+            isCoveringAllow(rule.body, probe.action) ||
+            (isTaskAllow(rule.body, input, reach) && isListing(rule.body, probe.action)),
+        ),
+    );
+
+    const operations = uncovered.map((probe) => probe.operation);
+
+    return operations.length === 0
+      ? []
+      : [{ rule: null, body: buildAllowRule(input, operations, reach), blocks: 0 }];
+  });
 
   return {
     changes: [
       ...excepted.map((rule) => ({
         rule,
-        body: { ...rule.body, except: [...(rule.body.except ?? []), taskFields] },
+        body: { ...rule.body, except: [...(rule.body.except ?? []), ...blocks] },
+        blocks: blocks.length,
       })),
-      ...(uncovered.length === 0
-        ? []
-        : [
-            {
-              rule: null,
-              body: buildAllowRule(
-                input,
-                uncovered.map((probe) => probe.operation),
-              ),
-            },
-          ]),
+      ...added,
     ],
     mayStillAsk: probes
       .filter(
@@ -159,14 +168,18 @@ function pickGrantable(
   return effects.length === 0 && operation.effects.length > 0 ? null : { ...operation, effects };
 }
 
-function buildTaskFields(input: TaskRuleInput, operations: readonly TaskOperation[]): MatchFields {
+function buildTaskFields(
+  input: TaskRuleInput,
+  operations: readonly TaskOperation[],
+  reach: PlaceReach,
+): MatchFields {
   return {
     effects: [...new Set(operations.flatMap((operation) => toEffects(operation)))],
     cause: [input.runType],
     subjects: [input.task],
 
-    // a task's yes never lets its action reach a place outside nixie
-    impact: { destinations: 'none' },
+    // a task's yes lets its action reach no place but those the card named
+    impact: { destinations: reach },
   };
 }
 
@@ -204,19 +217,38 @@ function isCoveringAllow(body: RuleBody, action: RuledAction): boolean {
   );
 }
 
-// The allow a yes to this task wrote, whatever it is called and lists by now.
-function isTaskAllow(body: RuleBody, input: TaskRuleInput): boolean {
-  const written = buildAllowRule(input, []);
+// The allow a yes to this task wrote for the reach, whatever it is called and lists by now.
+function isTaskAllow(body: RuleBody, input: TaskRuleInput, reach: PlaceReach): boolean {
+  const written = buildAllowRule(input, [], reach);
 
   return isDeepStrictEqual({ ...body, name: written.name, effects: written.effects }, written);
 }
 
-function buildAllowRule(input: TaskRuleInput, operations: readonly TaskOperation[]): RuleBody {
+function buildAllowRule(
+  input: TaskRuleInput,
+  operations: readonly TaskOperation[],
+  reach: PlaceReach,
+): RuleBody {
   return {
-    name: `tools of the task ${input.task.id}`,
+    name: `tools of the task ${input.task.id}${pickReachWords(reach)}`,
     ruling: 'allow',
-    ...buildTaskFields(input, operations),
+    ...buildTaskFields(input, operations, reach),
   };
+}
+
+function pickReachWords(reach: PlaceReach): string {
+  if (reach === 'none') {
+    return '';
+  }
+
+  return reach.some((entry) => isSiteKind(entry.kind)) ? ' at its sites' : ' at its other places';
+}
+
+// Whether the rule lists every effect of the operation, wherever the action goes.
+function isListing(body: RuleBody, action: RuledAction): boolean {
+  const { impact: _impact, ...rest } = body;
+
+  return isMatch(rest, action);
 }
 
 function toFixedFields(body: RuleBody): RuleBody {

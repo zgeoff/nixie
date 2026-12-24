@@ -17,6 +17,7 @@ test.each([
       renderTaskChange(
         {
           rule: null,
+          blocks: 0,
           body: {
             name: 'briefs',
             ruling: 'allow',

@@ -24,8 +24,35 @@ async function setupTest() {
     apply: () => Promise.resolve(done({ ok: true })),
   };
 
+  const recipient = z.object({ to: z.string() });
+
+  const writeTo = kit.operation({
+    ...work,
+    input: recipient,
+    output: z.null(),
+    impact: (input) => ({
+      changesData: true,
+      undoable: false,
+      destinations: input.to === '' ? [] : [{ kind: 'address', id: input.to }],
+      contacts: ['https://api.post.example'],
+      widensAccess: false,
+    }),
+    apply: (tx, input) => (input.to === '' ? done(null) : tx.send({ to: input.to })),
+    send: {
+      intent: recipient,
+      retry: { kind: 'repeatable' },
+      waitMs: 5000,
+      attempt: () => Promise.resolve(null),
+      record: () => Promise.resolve(done(null)),
+    },
+  });
+
   const garden = kit.feature({
-    operations: { 'garden.sow': kit.operation(work), 'garden.dig': kit.operation(work) },
+    operations: {
+      'garden.sow': kit.operation(work),
+      'garden.dig': kit.operation(work),
+      'garden.write-to': writeTo,
+    },
   });
 
   const web = buildTestFetch({ moves: new Map(), contacted: [] });
@@ -37,9 +64,27 @@ async function setupTest() {
     ['prices', ['web.open']],
     ['errand', ['garden.sow']],
     ['anything', []],
+    ['letters', ['garden.write-to', 'web.open']],
   ]);
 
+  const places = new Map([['letters', ['address sam@shop.example', 'host seeds.test']]]);
   const once = new Set(['errand']);
+
+  const readTask = (taskID: string): RuledTask | null => {
+    const operations = open.get(taskID);
+
+    return operations === undefined
+      ? null
+      : {
+          name: `The ${taskID} task`,
+          task: { type: 'tasks.task', id: taskID },
+          runType: 'tasks.run',
+          actorID: 'assistant',
+          startsLater: !once.has(taskID),
+          operations,
+          places: places.get(taskID) ?? [],
+        };
+  };
 
   const rules = createRules({
     maxMandateHours: 24,
@@ -57,21 +102,7 @@ async function setupTest() {
       latestWordWins: true,
       questionLimitMs: 60_000,
     },
-    readTask: (_wired, taskID): Promise<RuledTask | null> => {
-      const operations = open.get(taskID);
-
-      const task = {
-        name: `The ${taskID} task`,
-        task: { type: 'tasks.task', id: taskID },
-        runType: 'tasks.run',
-        actorID: 'assistant',
-        runsAgain: !once.has(taskID),
-      };
-
-      const found = operations === undefined ? null : { ...task, operations };
-
-      return Promise.resolve(found);
-    },
+    readTask: (_wired, taskID) => Promise.resolve(readTask(taskID)),
   });
 
   const features = [rules.feature, garden, web] as const;
@@ -141,7 +172,45 @@ async function setupTest() {
         seenDescriptionVersion: card.description.version,
       });
     },
+    reject: (card: Awaited<ReturnType<typeof readCards>>[number] | undefined) => {
+      invariant(card?.description.kind === 'drawn', 'a card is open');
+
+      return owner.act('kernel.answer', {
+        questionID: card.id,
+        choice: 'reject',
+        seenDescriptionVersion: card.description.version,
+      });
+    },
     undo: (grantActionID: string) => owner.actByName('rules.take-back-task', { grantActionID }),
+    places,
+    offer: (taskID: string) => {
+      const task = readTask(taskID);
+
+      invariant(task !== null, 'the task is open');
+
+      return testHost.host.writePorts((wired) => rules.offerTaskRules(wired, task));
+    },
+    openCards: async () => {
+      await testHost.runWorker('rules.task-offers');
+
+      return readCards();
+    },
+    writeTo: async (taskID: string, to: string) => {
+      const capability = testHost.host.capability(
+        { id: 'assistant', label: 'the assistant' },
+        ['garden.write-to'],
+        {
+          cause: [
+            { type: 'tasks.task', id: taskID },
+            { type: 'tasks.run', id: 'run-1' },
+          ],
+        },
+      );
+
+      const result = await capability.act('garden.write-to', { to });
+
+      return result.kind;
+    },
     takeBack: (taskID: string) =>
       testHost.host.writePorts((wired) =>
         rules.takeBackTask(wired, { type: 'tasks.task', id: taskID }),
@@ -215,6 +284,7 @@ test("it shows every change in full, an exception on the user's own rule include
         value:
           'Add the rule "tools of this task": Allow garden.sow when it reaches no place outside nixie, its cause is a tasks.run and its cause is this task.',
       },
+      { label: 'Asks you first', value: 'Before it reaches any place outside nixie' },
     ],
   });
 });
@@ -292,6 +362,23 @@ test('it writes nothing, and says the card changed, when a rule changed after yo
     answered: 'stale',
     after: before,
   });
+});
+
+test('it writes nothing when the task got one more place after you saw its card', async () => {
+  const ctx = await setupTest();
+
+  await ctx.grant('letters');
+
+  const [card] = await ctx.readCards();
+
+  ctx.places.set('letters', [...(ctx.places.get('letters') ?? []), 'address kim@shop.example']);
+
+  const answered = await ctx.approve(card);
+  const rules = await ctx.readRules();
+
+  invariant(answered.kind === 'done', 'the answer was heard');
+
+  expect({ answered: answered.value.kind, rules }).toStrictEqual({ answered: 'stale', rules: [] });
 });
 
 test('it leaves another card of the assistant open', async () => {
@@ -463,7 +550,7 @@ test('it opens no card when the rules already let the task run', async () => {
   expect(granted).toMatchObject({ kind: 'refused', refusal: { code: 'nothing_to_change' } });
 });
 
-test('it opens no card for a task that runs only once', async () => {
+test('it opens no card for a task that started at once', async () => {
   const ctx = await setupTest();
   const granted = await ctx.grant('errand');
 
@@ -471,7 +558,7 @@ test('it opens no card for a task that runs only once', async () => {
     granted: expect.objectContaining({
       kind: 'refused',
       sentence:
-        'That task runs only once, so there is no rule to offer. The rules decide each action it takes.',
+        'That task started at once, so there is no rule to offer. The rules decide each action it takes.',
     }),
     cards: [],
   });
@@ -488,5 +575,196 @@ test('it opens no card for a task that was given no tool by name', async () => {
         'No tool was named for that task that it can use now, so there is no rule to offer. The rules decide each action it takes.',
     }),
     cards: [],
+  });
+});
+
+test("it lists the task's places on the card, with a rule for its sites and one for the rest", async () => {
+  const ctx = await setupTest();
+
+  await ctx.offer('letters');
+
+  const [card] = await ctx.openCards();
+
+  invariant(card?.description.kind === 'drawn', 'a card is open');
+
+  expect(card.description.value.fields).toStrictEqual([
+    { label: 'Tools', value: 'garden.write-to, web.open' },
+    { label: 'Places', value: 'address sam@shop.example, host seeds.test' },
+    {
+      label: 'Change 1',
+      value:
+        'Add the rule "tools of this task": Allow garden.write-to or web.open when it reaches no place outside nixie, its cause is a tasks.run and its cause is this task.',
+    },
+    {
+      label: 'Change 2',
+      value:
+        'Add the rule "tools of this task at its sites": Allow garden.write-to or web.open when every place it reaches is host seeds.test, its cause is a tasks.run and its cause is this task.',
+    },
+    {
+      label: 'Change 3',
+      value:
+        'Add the rule "tools of this task at its other places": Allow garden.write-to or web.open when every place it reaches is address sam@shop.example, its cause is a tasks.run and its cause is this task.',
+    },
+    {
+      label: 'Asks you first',
+      value: "Before it reaches any place outside nixie that isn't listed here",
+    },
+  ]);
+});
+
+test('it lets the task reach the places on its card, and asks before any other', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRule({ name: 'ask in runs', ruling: 'ask', cause: ['tasks.run'] });
+  await ctx.offer('letters');
+
+  const [card] = await ctx.openCards();
+
+  await ctx.approve(card);
+
+  const listed = await ctx.writeTo('letters', 'Sam@Shop.example');
+  const other = await ctx.writeTo('letters', 'kim@shop.example');
+  const nowhere = await ctx.writeTo('letters', '');
+  const site = await ctx.openPageIn('letters', 'https://seeds.test/prices');
+  const otherSite = await ctx.openPageIn('letters', 'https://slate.test/prices');
+  const otherTask = await ctx.writeTo('tidy', 'sam@shop.example');
+
+  expect({ listed, other, nowhere, site, otherSite, otherTask }).toStrictEqual({
+    listed: 'done',
+    other: 'asked',
+    nowhere: 'asked',
+    site: 'done',
+    otherSite: 'asked',
+    otherTask: 'asked',
+  });
+});
+
+test('it takes back every exception the card added to your rule', async () => {
+  const ctx = await setupTest();
+
+  const ask: RuleBody = { name: 'ask in runs', ruling: 'ask', cause: ['tasks.run'] };
+
+  await ctx.writeRule(ask);
+  await ctx.offer('letters');
+
+  const [card] = await ctx.openCards();
+
+  await ctx.approve(card);
+  await ctx.takeBack('letters');
+
+  const left = await ctx.readRules();
+
+  expect(left.map((rule) => rule.body)).toStrictEqual([ask]);
+});
+
+test('it opens one card by itself for a task that starts later, however often it looks', async () => {
+  const ctx = await setupTest();
+  const offered = await ctx.offer('tidy');
+  const before = await ctx.readCards();
+
+  await ctx.openCards();
+
+  const cards = await ctx.openCards();
+
+  expect({
+    offered,
+    before,
+    cards: cards.map((card) => [card.operation, card.actorID]),
+  }).toStrictEqual({
+    offered: {
+      changes: [
+        'Add the rule `tools of this task`: **Allow** `garden.sow` when it reaches no place outside nixie, its cause is a `tasks.run` and its cause is `this task`.',
+      ],
+      mayStillAsk: [],
+      refused: [],
+      elsewhere:
+        'any call that reaches a place outside nixie. To let the task reach one, add it to places with tasks_change',
+    },
+    before: [],
+    cards: [['rules.grant-task', 'system/rules']],
+  });
+});
+
+test.each(['errand', 'anything'])('it offers nothing for the task %s', async (taskID) => {
+  const ctx = await setupTest();
+  const offered = await ctx.offer(taskID);
+
+  expect({ offered, cards: await ctx.openCards() }).toStrictEqual({ offered: null, cards: [] });
+});
+
+test('it offers nothing when your rules already let the task run', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRule({ name: 'sowing', ruling: 'allow', effects: ['garden.sow'] });
+
+  const offered = await ctx.offer('tidy');
+
+  expect({ offered, cards: await ctx.openCards() }).toStrictEqual({ offered: null, cards: [] });
+});
+
+test('it reads your rules again as it opens the card', async () => {
+  const ctx = await setupTest();
+
+  await ctx.offer('tidy');
+  await ctx.writeRule({ name: 'sowing', ruling: 'allow', effects: ['garden.sow'] });
+
+  const cards = await ctx.openCards();
+
+  expect(cards).toStrictEqual([]);
+});
+
+test('it closes the card that waits, and opens a new one, once the task is given more', async () => {
+  const ctx = await setupTest();
+
+  await ctx.offer('tidy');
+
+  const [first] = await ctx.openCards();
+
+  ctx.places.set('tidy', ['address sam@shop.example']);
+
+  await ctx.offer('tidy');
+
+  const between = await ctx.readCards();
+  const [second, ...others] = await ctx.openCards();
+
+  expect({ between, others, isNew: second?.id !== first?.id }).toStrictEqual({
+    between: [],
+    others: [],
+    isNew: true,
+  });
+});
+
+test.each(['due', 'open'])('it leaves no card once the task ends with one %s', async (state) => {
+  const ctx = await setupTest();
+
+  await ctx.offer('tidy');
+
+  const shown = state === 'open' ? await ctx.openCards() : await ctx.readCards();
+
+  ctx.open.delete('tidy');
+
+  await ctx.takeBack('tidy');
+
+  expect({ shown: shown.length, left: await ctx.openCards() }).toStrictEqual({
+    shown: state === 'open' ? 1 : 0,
+    left: [],
+  });
+});
+
+test('it leaves the task to ask once you say no, and opens no other card by itself', async () => {
+  const ctx = await setupTest();
+
+  await ctx.offer('tidy');
+
+  const [card] = await ctx.openCards();
+
+  await ctx.reject(card);
+
+  const cards = await ctx.openCards();
+  const sown = await ctx.workIn('tidy', 'garden.sow');
+
+  expect({ cards, sown }).toStrictEqual({
+    cards: [],
+    sown: 'asked',
   });
 });

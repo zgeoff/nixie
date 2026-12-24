@@ -1,23 +1,18 @@
 import { match } from 'ts-pattern';
 import { PLACE_LIST_NAME } from '../constants.ts';
-import type { HeldList, MatchFields, RuledAction, RuledPlace } from '../types.ts';
+import type { HeldList, PlaceReach, RuledAction, RuledPlace } from '../types.ts';
 import { isPatternMatch } from './is-pattern-match.ts';
+import { isSiteKind } from './is-site-kind.ts';
 import { normalizeAddress } from './normalize-address.ts';
 import { normalizeHost } from './normalize-host.ts';
 import { normalizeOrigin } from './normalize-origin.ts';
-
-type DestinationList = NonNullable<NonNullable<MatchFields['impact']>['destinations']>;
 
 type HeldPlaces = Pick<RuledAction['impact'], 'destinations' | 'contacts'>;
 
 // Whether a rule's list of places fits an action. An allow covers one only when each place fits, and
 // reads a host as plain https there and nowhere else. An ask or a deny catches any one place, and
 // reads a host as every way to reach it and its subdomains.
-export function isPlacesMatch(
-  listed: DestinationList,
-  held: HeldPlaces,
-  isCovering: boolean,
-): boolean {
+export function isPlacesMatch(listed: PlaceReach, held: HeldPlaces, isCovering: boolean): boolean {
   if (listed === 'none') {
     return held.destinations.length === 0 && held.contacts !== 'any' && held.contacts.length === 0;
   }
@@ -25,7 +20,7 @@ export function isPlacesMatch(
   return isCovering ? isCovered(listed, held) : isCaught(listed, held);
 }
 
-type Entry = Exclude<DestinationList, 'none'>[number];
+type Entry = Exclude<PlaceReach, 'none'>[number];
 
 // A shop's checkout shows a payment frame of another site, which the card names and an allow for the
 // shop needn't.
@@ -68,10 +63,6 @@ function isEntryCovering(entry: Entry, place: RuledPlace): boolean {
   }
 
   return entry.kind === place.kind && isListed(entry, toComparedID(place), place.lists);
-}
-
-function isSiteKind(kind: string): boolean {
-  return kind === 'host' || kind === 'origin';
 }
 
 function isRangeOf(entry: Entry, place: RuledPlace): boolean {
