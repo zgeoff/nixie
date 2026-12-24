@@ -30,6 +30,7 @@ import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import type { HOST_ACTIONS } from '../host/constants.ts';
 import type { Nixie } from './assemble-nixie.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
@@ -105,8 +106,10 @@ export interface NixieHost {
   readonly health: Pick<Health, 'status' | 'readReport'>;
 
   // The host commands', which issue a sign-in code while nobody is signed in, sign every device out,
-  // export the log, and ask for a backup.
-  readonly hostCommands: Capability<Pick<NixieOperations, HostCommandOperation | 'backups.stage'>>;
+  // export the log, ask for a backup, and run the operations that a host command names.
+  readonly hostCommands: Capability<
+    Pick<NixieOperations, HostCommandOperation | 'backups.stage' | (typeof HOST_ACTIONS)[number]>
+  >;
   readonly stop: Host<NixieOperations>['stop'];
 
   // Cuts every secret the secrets service knows from each line.
