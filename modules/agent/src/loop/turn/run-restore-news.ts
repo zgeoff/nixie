@@ -5,7 +5,13 @@ import { readIsRestoreUntold, writeNews } from './write-news.ts';
 // Tells a turn that a restore cut of the restore, before its next request. Returns whether it did: a
 // model that has heard of the restore hears nothing twice.
 export async function runRestoreNews(run: StepRun, turn: OpenTurn): Promise<boolean> {
-  const isUntold = await run.ctx.read((tx) => readIsRestoreUntold(tx, run));
+  const openedAtMs = turn.records.find((record) => record.kind === 'input')?.atMs;
+
+  if (openedAtMs === undefined) {
+    return false;
+  }
+
+  const isUntold = await run.ctx.read((tx) => readIsRestoreUntold(tx, run, openedAtMs));
 
   if (!isUntold) {
     return false;
@@ -17,7 +23,7 @@ export async function runRestoreNews(run: StepRun, turn: OpenTurn): Promise<bool
     writeNews(
       tx,
       run,
-      { turnID: turn.turnID, messages: [], unread: [], isRestored: true },
+      { turnID: turn.turnID, messages: [], unread: [], cutOpenedAtMs: openedAtMs },
       definitions,
     ),
   );

@@ -225,7 +225,7 @@ async function goOn(
       }));
 
       heard = again.stored.heard;
-      gone = pickGone(again.stored);
+      gone = pickGone(again.stored) ?? opened.restoredEnd;
       forgotten = step.forgotten(again.forgetSeq);
     }
 

@@ -836,7 +836,7 @@ test.each([
 ])(
   'it tells $title once of a restore that cut a request, before the turn asks again',
   async (row) => {
-    const ctx = await setupTest({ runsWhileHeld: 'user' });
+    const ctx = await setupTest();
 
     const cut = ctx.scriptHeld({ text: 'Lost.' });
 
@@ -853,6 +853,9 @@ test.each([
 
     await ctx.writeRestored();
     await ctx.crashNow();
+
+    // One that waits through the hold joins the turn before its next request.
+    await ctx.sayTo(row.threadID, 'Use the small spade.');
     await ctx.resume();
     await ctx.settle();
     await ctx.sayTo(row.threadID, 'Is it done?');

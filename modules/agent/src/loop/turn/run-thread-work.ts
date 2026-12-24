@@ -221,9 +221,9 @@ export async function runThreadWork(
       }
 
       if (step.kind === 'request' && !known.hasLookedForRestore) {
-        known.hasLookedForRestore = true;
-
         const hasTold = await runRestoreNews(run, turn);
+
+        known.hasLookedForRestore = true;
 
         if (hasTold) {
           continue;

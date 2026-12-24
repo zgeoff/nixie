@@ -44,9 +44,9 @@ so a crash between an action and its stored answer never makes the action run tw
 the first action's result, even when the program now passes other input, because that action is what
 happened.
 
-A restore ends each script that the copy holds unfinished, before the user resumes nixie. The copy
-may lack a call that the script made after it was taken, so going on could send the same thing
-twice. The caller hears that part of the work may have happened. What the script had set up stays.
+A restore ends each script that was unfinished in the backup, even when the user has already resumed
+nixie. The backup may lack a call that the script made after the backup was taken, so going on could
+send the same thing twice. The caller hears that part of the work may have happened.
 
 nixie keeps its own copy of each answer, in the words the program heard, though the kernel keeps
 most results. An operation can go while a script waits, and an upgrade can word a result in another
