@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
-import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { NoRoomNotice } from './no-room-notice.tsx';
@@ -22,12 +21,7 @@ function setupTest(refusal: unknown) {
   return {
     stub,
     render: (refusedActionID: string | null) =>
-      render(
-        <LiveProvider onRefused={() => {}}>
-          <NoRoomNotice refusedActionID={refusedActionID} />
-        </LiveProvider>,
-        { nixie: stub.nixie },
-      ),
+      render(<NoRoomNotice refusedActionID={refusedActionID} />, { nixie: stub.nixie }),
   };
 }
 
