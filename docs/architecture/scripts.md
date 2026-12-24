@@ -40,7 +40,7 @@ the rest:
 
 ```text
 reminders: set and change reminders for anything owed by a time.
-nixie.reminders.list({ include?: "upcoming" | "all" }): ({ reminderID: string; …; state: string })[] — Lists reminders, each with its ID, text, due time and state.
+nixie.reminders.set({ text: string; dueAt: string }): { kind: "set"; reminderID: string; occurrenceID: string; dueAt: string } — Sets a one-time reminder, and returns its reminderID.
 Help has more: nixie.reminders.cancel, nixie.reminders.reschedule.
 
 These areas have functions too. Call nixie.scripts.help for an area before you call one of its functions:
