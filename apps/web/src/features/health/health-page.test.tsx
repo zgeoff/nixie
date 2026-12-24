@@ -278,7 +278,7 @@ test.each<[OutputOf<'backups.read'>, string]>([
   expect(line).toBeInTheDocument();
 });
 
-test('it says which copy nixie came back from once you resume it, with no wait for the next minute', async () => {
+test('it says which backup nixie was restored from once you resume it, with no wait for the next minute', async () => {
   const streams = buildLiveStreams();
 
   const stub = buildStubNixie({
@@ -333,7 +333,7 @@ test('it says which copy nixie came back from once you resume it, with no wait f
     text: line.textContent,
     copyTakenAt: line.querySelector('time')?.dateTime,
   }).toStrictEqual({
-    text: expect.stringContaining('nixie came back from a copy taken on '),
+    text: expect.stringContaining('nixie was restored from a backup taken on '),
     copyTakenAt: '2026-12-01T08:30:00.000Z',
   });
 });
