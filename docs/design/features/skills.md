@@ -376,9 +376,9 @@ for the conversation, and versions. The steps left:
 1. Keep `files` a list, and take `isOwner`. Add the rest of `TextEdit` with the card, once
    `libs/text-edit` is built.
 2. Record `isUserWorded` and add the two refusals that rest on whose words they are and who retired.
-3. Take `readListed` in place of the conversation's thread, in the catalog and the operations, and
-   `listed` in the gate, and add `pickNamed`, `readFolder` and the missing names. The list of a task
-   joins once tasks has `readTaskSkills`.
+3. Take `readListed` in place of the conversation's thread, in the catalog and the operations, put
+   `makeGate` in place of `gate`, and add `pickNamed`, `readFolder` and the missing names. The list
+   of a task joins once tasks has `readTaskSkills`.
 4. Add `included`, and opening an included skill by its `name` with `skills.open`, with the first
    feature that brings a skill, which is [wall screens](wall-screens.md).
 5. Turn on undo, let you change the skill in force, and add `skills.open`, `skills.switch`,

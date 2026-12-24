@@ -140,9 +140,11 @@ No rule or grant names the working line, because nobody calls it.
 - Once the result of a code run is gone, the page can't tell which code run it was. The forget then
   takes the action alone. The confirmation says "The result of this run is gone already, so nixie
   forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a
-  long output. If the run wrote a file, forget that file on the Files page to take those too." The
-  forget of a run whose result is private takes the action alone too, because the page doesn't open
-  private words by itself. The confirmation then says "private" in place of "gone already".
+  long output. If the run wrote a file, forget that file on the Files page to take those too." A
+  private result that you haven't opened hides it too, because nixie records each time that you open
+  private words, and the page never does that by itself. The confirmation then says "private" in
+  place of "gone already", and that the whole code run goes when you open the result first. Once
+  this page shows the result, the forget takes the code run from what is on screen.
 - While a code run is still going, nothing says yet which files it writes. The confirmation says
   "This code run is still going. If it finishes before you forget it, any file it wrote and any full
   copy of a long output stay. To take them too, choose Keep, and forget it once it has finished."

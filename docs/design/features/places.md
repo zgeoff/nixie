@@ -63,7 +63,8 @@ export function createPlaces(options: PlacesOptions) {
 
 - **A block is an entry in the list.** v1 rewrites a generated deny rule each time you block a
   place. Here one rule you can read denies `@blocked`, and places never edits a rule.
-- **One tool proposes a place, with or without a name.** v1 has a second tool for one contact.
+- **One tool proposes a place, with or without a name.** v1 has a second tool for one contact. The
+  card shows a name only for a new entry, because a yes never renames a place you hold already.
 - **Approving a proposal takes no passkey tap, unless it lifts a block.** Marking the same place
   known on the page takes none either, and you can take a mark back at once.
 - **The list lives only in nixie.** v1 also reads a seed file from a repo.
@@ -73,7 +74,9 @@ export function createPlaces(options: PlacesOptions) {
   there. In v2 the [activity](activity.md) list shows it, and the places page shows the list as it
   stands.
 - **A block of an address also covers its forms with a plus part.** Blocking `robin@shop.example`
-  stops a mail to `robin+news@shop.example` too. A known address still covers itself alone.
+  stops a mail to `robin+news@shop.example` too, and blocking that one stops
+  `robin+news+daily@shop.example`. A block of a form with a plus part leaves `robin@shop.example`
+  open, so block that address to stop them all. A known address still covers itself alone.
 - **You can't block a public suffix**, such as `co.uk`, because a block covers every site under it.
 - **An addition: you can forget an entry for good**, as with every other record in nixie.
 
@@ -110,14 +113,14 @@ takes a tap for every proposal.
 You or the assistant give a place as text. One function, `parsePlace`, reads it, and every operation
 and list uses that function.
 
-| You write                            | Kind                     | Kept as              | Covers                                         |
-| ------------------------------------ | ------------------------ | -------------------- | ---------------------------------------------- |
-| `https://www.Shop.example:8443/cart` | site                     | `shop.example`       | the site. A block also covers its subdomains   |
-| `*.shop.example`                     | site, with subdomains    | `*.shop.example`     | the site and every subdomain                   |
-| `Robin@Shop.example`                 | address                  | `robin@shop.example` | that address                                   |
-| `@shop.example`                      | mail domain              | `@shop.example`      | every address there                            |
-| `@*.shop.example`                    | mail domain, with others | `@*.shop.example`    | every address there and at its subdomains      |
-| `+44 7700 900123`                    | number                   | `+447700900123`      | that number, from 6 to 15 digits after the `+` |
+| You write                            | Kind                     | Kept as              | Covers                                           |
+| ------------------------------------ | ------------------------ | -------------------- | ------------------------------------------------ |
+| `https://www.Shop.example:8443/cart` | site                     | `shop.example`       | the site. A block also covers its subdomains     |
+| `*.shop.example`                     | site, with subdomains    | `*.shop.example`     | the site and every subdomain                     |
+| `Robin@Shop.example`                 | address                  | `robin@shop.example` | that address. A block also covers its plus forms |
+| `@shop.example`                      | mail domain              | `@shop.example`      | every address there                              |
+| `@*.shop.example`                    | mail domain, with others | `@*.shop.example`    | every address there and at its subdomains        |
+| `+44 7700 900123`                    | number                   | `+447700900123`      | that number, from 6 to 15 digits after the `+`   |
 
 - Host names are read as a browser reads them, so a lookalike in another alphabet is another place.
   A URL whose host holds a backslash is unreadable.
@@ -126,8 +129,12 @@ and list uses that function.
   domain in its own letters, and the keeper runs this function on what it is given.
 - Text with a name around an address, such as `Robin <robin@shop.example>`, is unreadable, because
   the name could look like another address. So is an address with a space, a bracket, a quote, a
-  comma, a `*` or a character that doesn't show.
-- Digits with no `+` and no dot are unreadable. A browser would read them as an IP address.
+  comma, a `*`, a character that doesn't show or shows as a blank, or one that only looks like
+  another, such as the wide form of `@`.
+- Digits with no `+` and no dot are unreadable, with dashes between them too. A browser would read
+  them as an IP address or as the name of a site.
+- An IPv4 address in its IPv6 form, such as `[::ffff:93.184.216.34]`, is the IPv4 address, because a
+  request to it reaches the same machine.
 - `www.` stays when the rest is a public suffix. v1's package for public suffixes, `tldts`, comes
   along.
 
@@ -200,8 +207,9 @@ type Refused =
 - Your own places have no `placeID`, because nothing stores them.
 - `isYou` tells a change of yours from the assistant's. The assistant blocks only what is on the
   list, and gets `already` for a place that is blocked. You and the host commands may add a place.
-- While the assistant acts in a browser, each change you make on the page is refused, because the
-  browser it drives could be showing this page. Without `readIsActing`, nothing is refused.
+- While the assistant acts in a browser, each change you make on the page, but a forget, is refused,
+  because the browser it drives could be showing this page. Without `readIsActing`, nothing is
+  refused.
 - "Mark known" on a card works then too, as in v1. The card's choice sends `onCard: true`, which the
   page never sends. The entry then says that a card added it.
 
@@ -281,7 +289,9 @@ list is short.
 - Switching a blocked place to Known, or removing it, runs `places.lift-block` and asks for a tap.
 - Forget is on each row. It runs `kernel.forget`, which erases the words as well. For a blocked
   place the page says that nixie can reach the place again, and the forget takes a tap.
-- While the assistant acts in a browser, an alert says so and the controls are off.
+- While the assistant acts in a browser, an alert says so and the controls are off. The page alone
+  holds back a forget then, because `kernel.forget` asks no feature whether it may run. A forget of
+  a blocked place still takes your tap.
 
 The module also names a place for other pages, such as the place "Sam" on the activity page.
 
