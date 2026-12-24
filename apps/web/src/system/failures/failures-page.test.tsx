@@ -195,7 +195,7 @@ test('it drops the line of a place that its work no longer names within a minute
     nixie: { ...stub.nixie, startTimer: timer.startTimer },
   });
 
-  const line = await rendered.findByText(/kept from https:\/\/north\.example/u);
+  await rendered.findByText(/kept from https:\/\/north\.example/u);
 
   stub.updateValue('kernel.status', {
     holds: [],
@@ -209,7 +209,7 @@ test('it drops the line of a place that its work no longer names within a minute
   });
 
   await waitFor(() => {
-    expect(line).not.toHaveTextContent('north.example');
+    expect(rendered.queryByText(/kept from https:\/\/north\.example/u)).toBeNull();
   });
 
   const places = within(rendered.getByRole('list', { name: 'Refused places' }));
