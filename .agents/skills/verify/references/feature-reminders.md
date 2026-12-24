@@ -1,52 +1,63 @@
 # reminders
 
-The model sets a reminder for a time the user named. When the time comes, nixie puts the reminder's
-words into the conversation, and the model reads them in a turn of its own. The user sees each
-reminder that waits on the reminders page, and can cancel it there.
+The model sets a reminder for one time or on a schedule. When a time comes, nixie puts the
+reminder's note and name into the conversation, and the model reads them in a turn of its own. The
+user sees the reminders that wait on the reminders page, and can cancel or forget one there.
 
 ## Sub-features
 
-- reminders-page: `/reminders` lists each reminder that waits, with its words, when it is due and a
-  "Cancel" button. With none, it says "No reminder waits."
-- ended: "Show delivered and cancelled reminders" adds the others.
-- due: the conversation shows the reminder's words after "nixie · reminders", with the time it was
-  set for.
-- reschedule: the model can move a reminder that still waits to another time. Can't be driven: no
-  flag of `script-reply` calls `reminders_reschedule`, and the page has no button for it.
-- cancel: a cancelled reminder leaves the list and never comes due.
+- reminders-page: `/reminders` lists each reminder that waits, the one set last first, with its
+  name, its note, its time in words, its next time and the last 3 times it came. With none, it says
+  "No reminder waits."
+- came: a one-time reminder stays on the page for a day after it came, and says so.
+- due: the conversation shows the note and the name after "nixie · reminders", with the time it was
+  set for, and how late it came when that is over a minute.
+- change: the model edits a reminder, or skips or snoozes the next time of a repeat. The page has no
+  button for these.
+- cancel: "Cancel" cancels at the first press. The reminder leaves the page and never comes.
+- forget: "Forget" asks first, then erases the name and the note.
 
 ## How a user reaches it
 
-- Ask in the conversation to be reminded of something at a time.
+- Ask in the conversation to be reminded of something, once or again and again.
 - Open "Reminders" in the main navigation.
 
 ## How to drive it
 
-Queue a reply that sets a reminder due in 30 minutes, and send a message as the
-[chat map](feature-chat.md) says. Then read the page and the stored reminder:
+Queue a reply that sets a reminder, and send a message as the [chat map](feature-chat.md) says. Give
+`inMinutes` for one time, or `schedule` for a repeat. Then read the page, and the reminder's short
+ID in the list of short IDs:
 
 ```wringer
-bun verify action script-reply --reminder '{"text":"Check the bees","inMinutes":30}' --text 'I will remind you.'
+bun verify action script-reply --reminder '{"name":"Bees","note":"Check the bees","schedule":{"repeat":{"frequency":"weekly","byDay":["tue"],"at":["19:00"]}}}' --text 'I will remind you.'
 bun verify browser goto /reminders
 bun verify browser snapshot --until-text 'Check the bees'
-bun verify db query "select * from reminders_items"
+bun verify db query "select short_id from events_short_ids where subject_type = 'reminders.reminder'"
 ```
 
-Queue the reply for the turn that the reminder starts, move the clock past its time, and read the
-conversation:
+Change it by that ID, each with a message to answer. A snooze must land after the next time and
+before the one after it, counted in minutes from now:
+
+```wringer
+bun verify action script-reply --edit-reminder '{"reminderID":"rem_4k2p","note":"Feed the bees"}' --text 'I changed it.'
+bun verify action script-reply --skip-reminder rem_4k2p --text 'I skipped one.'
+bun verify action script-reply --snooze-reminder '{"reminderID":"rem_4k2p","inMinutes":12000}' --text 'I moved it.'
+```
+
+To see one arrive, queue the reply for the turn that it starts, then move the clock past its time.
+With `--off`, nixie is off meanwhile, so the reminder comes late, once:
 
 ```wringer
 bun verify action script-reply --text 'Time to look at the bees.'
-bun verify action advance-clock --minutes 31
+bun verify action advance-clock --minutes 60 --off
 bun verify browser goto /
 bun verify browser snapshot --until-text 'Time to look at the bees.'
 ```
 
-To cancel one, set another reminder, press "Cancel" on the page, then "Cancel the reminder". Then
-move the clock past its time, and read that the conversation holds no new message.
-
 ## Gotchas
 
-- A reminder is due on nixie's clock, which each `advance-clock` moves ahead of the real time.
-- Forget the message that a reminder put into the conversation as the [chat map](feature-chat.md)
-  says. The reminders page has no forget.
+- A reminder is due on nixie's clock, which each `advance-clock` moves ahead of the real time. One
+  call moves it a day at most, so a weekly repeat can take 7.
+- A schedule reads in the user's zone, which nixie takes from the browser.
+- To forget the message that a reminder put into the conversation, press its own "Forget", as the
+  [chat map](feature-chat.md) says. A forget on the reminders page erases that message too.
