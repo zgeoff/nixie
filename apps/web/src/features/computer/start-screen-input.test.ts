@@ -32,7 +32,7 @@ test('it sends nothing until input is on', () => {
   ctx.press('keydown', { key: 'a', code: 'KeyA' });
   ctx.point('pointerdown', { button: 0, clientX: 330, clientY: 220 });
 
-  expect(ctx.sent).toBeEmpty();
+  expect(ctx.sent).toStrictEqual([]);
 });
 
 test('it lifts a key as it was pressed, whatever Shift does between', () => {
@@ -64,7 +64,7 @@ test('it leaves the chord of a paste to the paste', () => {
   ctx.input.setOn(true);
   ctx.press('keydown', { key: 'v', code: 'KeyV', ctrlKey: true });
 
-  expect(ctx.sent).toBeEmpty();
+  expect(ctx.sent).toStrictEqual([]);
 });
 
 test('it sends a click at its place on the desktop, with the button that was pressed', () => {
