@@ -189,8 +189,8 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
   shows the title and the words that change. A link and its removal withdraw them too.
 - `note`, `reflect` and `edit` name the moment as their source. A forget of the moment then erases
   the words from the records of those actions. What a model typed into the call stays stored in its
-  transcript, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md). nixie sends it
-  to no model again, because the forget erases the end of that tool use.
+  transcript, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md). The thread's
+  next request leaves it out, because the forget erases the end of that tool use.
 
 ### What a read returns
 
@@ -318,8 +318,8 @@ Both messages set `isForThread: true`, so your own chat never shows them.
 
 - When a task keeps a moment, the conversation gets a message with `wake: false`: "Another of your
   tasks (Garden plan) kept a moment: How the garden gets watered. Moment mom_7q3n. Moments kept this
-  week: 3." The title is marked as a model's words. It copies the moment, so it goes when the moment
-  does.
+  week: 3." The title and the task's name are each marked as a model's words. It copies the moment,
+  so it goes when the moment does.
 - When you forget a moment, the conversation gets "Alex forgot moment mom_7q3n" with `wake: false`,
   in the shape of the conversation's own message about a forgotten message:
   `{ momentID, ownerName }`, shown as `events`. `moments.forget` delivers it in the same
