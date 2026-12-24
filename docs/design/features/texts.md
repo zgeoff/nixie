@@ -171,8 +171,8 @@ createPlaces({ own: [texts.readOwnPlaces, …] }); // so @owner covers the assis
   its contact. The card shows the number and the words, and you can edit the words. `content` is
   `['body']`.
 - **Connecting** widens access, takes `keySecret` as a secret input and names the provider in
-  `contacts`. It asks for an API key, which you can revoke alone, where the account's main token
-  opens everything.
+  `contacts`. It asks for an API key because you can revoke that key alone, while the account's main
+  token opens everything.
 - **Forgetting** says `undoable: false` and erases the text's words, the messages that woke for it
   and the results that opened it. The provider's ID stays, so the poll knows the text.
 - `isOffered` hides the assistant's four tools until a number is connected. After a disconnect,
@@ -205,8 +205,9 @@ send: {
 - The provider's own refusal ends the send with its words. A rate limit is one too, because Twilio
   [sends no text that it answers with 429](https://www.twilio.com/docs/api/errors/20429). A server
   error or silence is an unknown outcome.
-- The caller hears that no answer came. With a wait of 5 seconds it heard that the text is still
-  going, because an attempt alone may take 15 seconds before nixie asks the provider about it.
+- With the 60-second wait, the caller hears that no answer came. A 5-second wait would end while the
+  text is still going, because an attempt alone may take 15 seconds before nixie asks the provider
+  about it.
 
 ### Hearing a text
 
@@ -240,12 +241,13 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
   text, so forgetting a text ends none.
 - A task needs no tool to read the text that woke it, because the message holds the words.
 - **The poll** is a worker that asks every `options.pollEveryMs`. After a failure it waits a minute,
-  then twice as long each time, up to an hour. It keeps that wait itself and hands the kernel its
-  `failures`, because a worker's `backOffMs` holds it asleep also when you connect a new key. So the
-  new key is tried at once. It uses `runsWhileHeld: 'paused'`, so it goes on in a pause and waits in
-  a restored store. Its `reaches` is the provider, `coveredBy` the action that connected the number.
-  New texts, their firings and the poll's place are one commit. The health page shows a poll that
-  keeps failing, as it shows each worker that does, so texts has no check of its own.
+  then twice as long each time, up to an hour. The poll keeps that wait itself and hands the kernel
+  its `failures`, so nixie tries a new key as soon as you connect it. A worker's `backOffMs` would
+  hold the poll asleep even then. The poll uses `runsWhileHeld: 'paused'`, so it goes on in a pause
+  and waits in a restored store. Its `reaches` is the provider, `coveredBy` the action that
+  connected the number. New texts, their firings and the poll's place are one commit. The health
+  page shows a poll that keeps failing, as it shows each worker that does, so texts has no check of
+  its own.
 - **For a sign-up code**, the tools' own words tell the assistant to set the wait first with a short
   window, type the code, then forget the text. When a site refuses the number, it asks you to take
   over.
@@ -262,9 +264,9 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
 The tables are `texts_number` (one row, with the poll's place) and `texts_texts` (provider's ID,
 direction, time). A sender is sealed, so a list from one sender opens the texts to filter them.
 
-The page is `/texts`, a `WebModule` that needs `texts.list`. It has the form to connect a number, or
-the connected number with the button to disconnect it, and the texts that came in, each with a
-button to forget it.
+The page is `/texts`, a `WebModule` that needs `texts.connect`. It has the form to connect a number,
+or the connected number with buttons to replace its key and to disconnect it, and the texts that
+came in, each with a button to forget it.
 
 ### The import from v1
 
