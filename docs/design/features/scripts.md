@@ -7,8 +7,8 @@ watering only the dry beds. You see each code run and each action of a script on
 and your rules decide each one.
 
 This page is mostly about code runs, which are the feature `code`. They come from v1 and are built.
-One part waits: the app gives a program no note, page or skill yet, because the features that own
-them don't lend their words yet. The `NEW` marks below show what this page added to code runs.
+The app gives a program no note, page or skill yet, because the features that own them can't hand
+one over yet. The `NEW` marks below show what this page added to code runs.
 
 Scripts are built, and nothing of them is left to port, because v1 has none.
 [Scripts](../../architecture/scripts.md) says how they work.
@@ -52,7 +52,7 @@ await act('code.read-sent', { fileIDs: ['fle_9c2e', 'fle_3k9a'] }); // => { sent
   isn't open to it and may have been forgotten. The files service gives one answer for an unknown
   file, a forgotten one and one that isn't the asker's. A short ID that names nothing nixie knows,
   or names something other than a file, gets a different answer before that. So a thread that
-  guesses one can learn that it exists, and never what it names or whose it is.
+  guesses a short ID can learn that the ID exists, and never what it names or whose it is.
 - **A forget during a code run lets the program end, and then keeps nothing of it,** when the
   forgotten thing was an input. v1 destroys the sandbox when you forget the conversation. nixie
   still does that when you forget or stop the thread that asked.
@@ -259,20 +259,20 @@ Run a python program in a sandbox with no network
 | `code.ran`            | `files`, the IDs of the files it wrote, and `streams`, NEW | what the program printed | `quotes` each file, note, page and skill it read                                     |
 | `code.file-sent`, NEW | the file's ID                                              | nothing                  | `copies` what the message copies: the code run that wrote the file, or else the file |
 
-The files service keeps each file as a copy of the code run, and a kept stream as a copy of each
-input too. A kept stream is what the program printed, and a forget of an input takes the code run's
-output but never goes on from there to a copy of the code run.
+The files service keeps each file as a copy of the code run. It keeps a kept stream as a copy of
+each input too, because a forget of an input takes what the program printed, but never goes on from
+there to a copy of the code run.
 
-One case stays. A program reads a file that an earlier code run wrote, or one that came with a
-message, and you then forget that code run or that message. The file goes, and so does what the
-later program printed, but its kept stream stays. Forget the file first, or forget the later code
-run, to remove the stream. The tables `code_runs` and `code_outputs` hold IDs alone, apart from one
-new column.
+A kept stream can outlast one kind of forget. A program reads a file that an earlier code run wrote,
+or one that came with a message, and you then forget that code run or that message. The file goes,
+and so does what the later program printed, but the later code run's kept stream stays. Forget the
+file first, or forget the later code run, to remove the stream. The tables `code_runs` and
+`code_outputs` hold IDs alone, apart from one new column.
 
 **Kept streams.** `code.ran` gains the clear field `streams`, the IDs from `files` that are kept
 streams. `code_outputs` gains the column `is_stream`, which `code.send-file` reads to refuse one.
-Every `code.ran` and `code.run-imported` event holds the field, and it is empty for no kept stream.
-The import marks v1's kept streams too, and leaves them off the Files page.
+Every `code.ran` and `code.run-imported` event holds the field, which is empty when the code run has
+no kept stream. The import marks v1's kept streams too, and leaves them off the Files page.
 
 **Sent files.** `code.send-file` appends `code.file-sent` in the same transaction as the message.
 Its subject is a new one, `code.send`. The new table `code_sends` holds the event's ID and the
@@ -318,12 +318,12 @@ feature handles scripts by itself.
 
 ## How it's built
 
-Built: the sandbox, its limits and its clean-up, files in and out, the result, sending and its mark,
-forgetting, the card, the import of v1's code runs, and the three ports with a stand-in feature in
-the tests. Scripts are built too. The [build issue](https://github.com/zgeoff/nixie/issues/2338)
-still has two steps for them: what `execute` shows the model of the actions it can call, and a check
-with models from other providers. Three lines of the app are left, and each waits for the feature
-that owns the words:
+These parts of code runs are built: the sandbox, its limits and its clean-up, files in and out, the
+result, sending and its mark, forgetting, the card, the import of v1's code runs, and the three
+ports, with a stand-in feature in the tests. Scripts are built too. The
+[build issue](https://github.com/zgeoff/nixie/issues/2338) still has two steps for them: what
+`execute` shows the model of the actions it can call, and a check with models from other providers.
+Three lines of the app are left, and each waits for the feature that owns the words:
 
 - Pass `notes`, once the notebook has `readText`. Refused and failed code runs then close on the
   activity page.
@@ -346,12 +346,12 @@ These v1 tests came across, from `modules/connectors/src/code/`:
 - From `build-code-run-body-fields.test.ts`, the skills by name on the card.
 
 New tests cover a private note, 4 tables beside a chart, a forget of a note during and after a code
-run, each of the two faults, a sent file in a nixie with no code image, the mark of a sent file
-before and after a forget, a kept stream that the import brings, and `isCodeFile` on a file that a
-code run wrote, an imported one and one that you uploaded.
+run, a slow sandbox, a file name that isn't valid text, a sent file in a nixie with no code image,
+the mark of a sent file before and after a forget, a kept stream that the import brings, and
+`isCodeFile` on a file that a code run wrote, an imported one and one that you uploaded.
 
-Once the notebook and skills lend their words, extend the `code` map of `bun verify` with these
-journeys:
+Once the notebook and skills can hand over a note and a skill, extend the `code` map of `bun verify`
+with these journeys:
 
 - Ask for a chart of a note. The assistant describes the chart, sends it, and you open it.
 - Put a rule on code runs, ask again with a skill, and read the note and the skill on the card.
