@@ -48,6 +48,7 @@ export interface ThreadsPorts {
 
   // Returns false, and changes nothing, for a thread that the feature didn't open.
   readonly interrupt: (wired: WiredTx, feature: string, threadID: string) => Promise<boolean>;
+  readonly lookAgain: (wired: WiredTx, threadID: string) => Promise<boolean>;
   readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;
   readonly readAllowed: (wired: WiredRead, threadID: string) => Promise<Allowed | null>;
 

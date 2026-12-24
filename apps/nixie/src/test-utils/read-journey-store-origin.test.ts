@@ -44,21 +44,22 @@ async function setupTest() {
       ids: systemIDs,
       roles: NIXIE_ROLES,
       build: (actors) => {
-        const built = buildNixie(actors, {
+        const plan = buildNixie(actors, {
           zone: 'UTC',
           clock: systemClock,
           ids: systemIDs,
           log: () => {},
         });
 
-        onTestFinished(() => built.built.search.close());
+        onTestFinished(() => plan.built.search.close());
 
-        return built;
+        const imports =
+          summary === null
+            ? [() => Promise.reject(new Error('the import stopped before it activated'))]
+            : [];
+
+        return { plan, imports };
       },
-      imports:
-        summary === null
-          ? [() => Promise.reject(new Error('the import stopped before it activated'))]
-          : [],
       summary: () => summary,
     }).catch(() => ({ kind: 'stopped' }) as const);
 

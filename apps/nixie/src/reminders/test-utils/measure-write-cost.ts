@@ -12,6 +12,7 @@ import invariant from 'tiny-invariant';
 import { installNixieHost } from '../../start/install-nixie-host.ts';
 import { startNixieHost } from '../../start/start-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
+import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 
 const WARM_UP_ACTS = 5;
 
@@ -78,17 +79,7 @@ try {
   const started = await startNixieHost(config, {
     ...deps,
     model: {
-      bootstrap: {
-        profile: {
-          api: 'anthropic-messages',
-          model: 'orchard-large',
-          baseURL: 'https://models.orchard.test/v1',
-          credential: { kind: 'api_key' },
-          effort: 'medium',
-          cacheLifetime: 'short',
-        },
-        contextWindow: 200_000,
-      },
+      ...buildScriptedModels(),
       harness: () => scripted.provider,
     },
   });

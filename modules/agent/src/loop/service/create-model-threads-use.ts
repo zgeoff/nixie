@@ -20,7 +20,11 @@ export function createModelThreadsUse<S extends Scope>(
     ...(options.onWoken === undefined ? {} : { onWoken: options.onWoken }),
     ...(options.runsWhileHeld === undefined ? {} : { runsWhileHeld: options.runsWhileHeld }),
     runStep: (step) =>
-      attachment.getPorts().runTurns(step, { options, binding: attachment.getBinding() }),
+      attachment.getPorts().runTurns(step, {
+        options,
+        binding: attachment.getBinding(),
+        lookAgain: running.lookAgain,
+      }),
   });
 
   const removeGuestsOfEnded = async (wired: WiredTx, threadID: string, after: Leave) => {
@@ -43,6 +47,7 @@ export function createModelThreadsUse<S extends Scope>(
       await removeGuestsOfEnded(wired, threadID, after);
     },
     interrupt: running.interrupt,
+    lookAgain: running.lookAgain,
     readWaiting: running.readWaiting,
     countWaits: running.countWaits,
     readAllowed: running.readAllowed,

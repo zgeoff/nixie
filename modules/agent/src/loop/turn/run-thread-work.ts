@@ -1,4 +1,5 @@
-import { P, match } from 'ts-pattern';
+import { match } from 'ts-pattern';
+import type { ModelChoice } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import { renderHeadsUp } from '../render/render-heads-up.ts';
 import { pickIdleWakeAtMs } from '../state/pick-idle-wake-at-ms.ts';
@@ -27,6 +28,7 @@ import { runTaskState } from './run-task-state.ts';
 import { runToolUse } from './run-tool-use.ts';
 import { runUnreadJoin } from './run-unread-join.ts';
 import { runUnreadTurn } from './run-unread-turn.ts';
+import { sendModelWait } from './send-model-wait.ts';
 import { sendRetryUpdate } from './send-retry-update.ts';
 import type {
   Definitions,
@@ -77,9 +79,14 @@ export async function runThreadWork(
   // Whether this step has gone on with a turn.
   let hasRunTurn = false;
 
+  // The provider that the turn began with, once the rules refuse its place. The turn then takes the
+  // model chosen now, and keeps that one.
+  let refusedProvider: string | null = null;
+
   while (!ctx.signal.aborted) {
     const read = await ctx.read(async (tx) => ({
       records: await readThreadRecords(tx, thread.threadID),
+      forgetSeq: await tx.readLastForgetSeq(),
       nowMs: tx.nowMs,
     }));
 
@@ -93,14 +100,17 @@ export async function runThreadWork(
 
     hasRunTurn ||= turn !== null;
 
-    const found = turn === null ? null : await runtime.readModel();
-    const waitsFor = found !== null && 'waitsFor' in found ? found.waitsFor : null;
-    const model = found !== null && 'waitsFor' in found ? null : found;
+    const newest = turn === null ? null : findTurnChoice(turn.records);
+    const begun: ModelChoice | null = newest?.provider === refusedProvider ? null : newest;
+    const found = turn === null ? null : await runtime.readModel(begun);
+    const model = found?.kind === 'ready' ? found : null;
+    const waitsFor = found === null || found.kind === 'ready' ? null : found;
     const stepRuntime = buildStepRuntime(runtime, model);
     const readDefinitions = makeDefinitionsReader(runtime);
 
     let step = pickStep(records, {
       model: model?.model ?? null,
+      provider: model?.provider ?? null,
       digest: turn === null ? null : await readTurnDigest(ctx, turn, readDefinitions),
       settings: stepRuntime.settings,
       hasContext: runtime.context.length > 0,
@@ -118,6 +128,7 @@ export async function runThreadWork(
       readDefinitions,
       records,
       allRecords: read.records,
+      forgetSeq: read.forgetSeq,
     };
 
     const isStuck = step.kind === 'wait' || (model === null && MODEL_STEPS.has(step.kind));
@@ -179,6 +190,17 @@ export async function runThreadWork(
       return endForRecheck(ctx, recheckMs);
     }
 
+    if (typeof moved === 'object') {
+      if (begun !== null) {
+        refusedProvider = begun.provider;
+        continue;
+      }
+
+      sendModelWait(run, moved.blockedBy);
+
+      return endForRecheck(ctx, recheckMs);
+    }
+
     if (moved === 'wait') {
       // An interrupted step opens no turn, so the next one looks at once at what came since.
       if (step.kind !== 'wait' && threadStep.isInterrupted()) {
@@ -193,6 +215,14 @@ export async function runThreadWork(
 
   // The work was cut short, so the thread is due now.
   return { nextAtMs: ctx.atMs, isTurnOpen: true };
+}
+
+// What the turn's newest request went out on, which the turn keeps for the rest of its requests. null
+// before the first one.
+function findTurnChoice(turn: readonly LoopRecord[]): ModelChoice | null {
+  const started = turn.findLast((record) => record.kind === 'request-started');
+
+  return started?.kind === 'request-started' ? started.choice : null;
 }
 
 function buildStepRuntime(runtime: LoopRuntime, model: LoopModel | null): StepRuntime {
@@ -310,6 +340,7 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
             requestID: close.requestID,
             purpose: close.purpose,
             outcome: 'interrupted',
+            cutBy: 'restart',
           },
           payload: { detail: 'the request had no recorded end when nixie restarted' },
         });
@@ -318,10 +349,13 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
           turnID: close.turnID,
           requestID: close.requestID,
           startedAtMs: close.startedAtMs,
+          startedSeq: close.startedSeq,
+          sentTo: close.sentTo,
           purpose: close.purpose,
-          isAnswered: false,
+          error: null,
+          cutBy: 'restart',
           usage: null,
-          source: null,
+          isFree: false,
         });
       });
 
@@ -389,17 +423,18 @@ async function runTurnRequest(run: StepRun, turnID: string, cutBy: string | null
     return 'continue';
   }
 
-  const request = await readModelRequest(run);
+  const built = await readModelRequest(run);
 
-  if (request === null) {
+  if (built === null) {
     return runRenewal(run, 'definitions');
   }
 
-  const sent = await runModelRequest(run, turnID, request, { purpose: 'turn', cutBy });
+  const sent = await runModelRequest(run, turnID, built, { purpose: 'turn', cutBy });
 
   return match(sent)
     .returnType<Promise<Moved>>()
-    .with({ kind: P.union('stopped', 'stale', 'refused') }, () => Promise.resolve<Moved>('recheck'))
+    .with({ kind: 'stopped' }, () => Promise.resolve<Moved>('recheck'))
+    .with({ kind: 'refused' }, (refused) => Promise.resolve<Moved>({ blockedBy: refused.wait }))
     .with({ kind: 'ended' }, () => Promise.resolve<Moved>('continue'))
     .with({ kind: 'answer' }, async (answer) => {
       await writeAnswer(run, turnID, answer, false);

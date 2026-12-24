@@ -1,9 +1,8 @@
 import { openEventLog } from '@heynixie/events';
 import type { KeyRing } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
-import { createUpgradeCopy, readStoreNames, writeExportFile } from '@heynixie/store-sqlite';
-import { makeLogFileWriter } from '../export/make-log-file-writer.ts';
-import type { LogFilePlaces } from '../export/make-log-file-writer.ts';
+import { createUpgradeCopy, makeExportFileWriter } from '@heynixie/store-sqlite';
+import type { ExportPlaces } from '@heynixie/store-sqlite';
 import type { NixieHostDeps, NixieOpening } from './open-nixie-host.ts';
 
 // What opens the installation in a start. An upgrade copies the store beside the data file first,
@@ -12,7 +11,7 @@ import type { NixieHostDeps, NixieOpening } from './open-nixie-host.ts';
 export function buildCopiedOpening(
   store: Store,
   keyRing: KeyRing,
-  places: LogFilePlaces,
+  places: ExportPlaces,
   deps: Pick<NixieHostDeps, 'clock' | 'ids'>,
 ): NixieOpening {
   const upgrade = createUpgradeCopy(store, {
@@ -30,7 +29,7 @@ export function buildCopiedOpening(
         store,
         log: openEventLog({ keyRing, ids: deps.ids, projections: [], inMemory: [] }),
       },
-      writeFile: makeLogFileWriter(places, { writeFile: writeExportFile, readStoreNames }),
+      writeFile: makeExportFileWriter(places),
     },
   };
 }

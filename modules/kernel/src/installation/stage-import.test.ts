@@ -135,8 +135,7 @@ async function setupTest() {
     create: () =>
       createInstallation(kept, {
         ...opening,
-        build: () => buildTestPlan({ features: [orchard] }),
-        imports: [],
+        build: () => ({ plan: buildTestPlan({ features: [orchard] }), imports: [] }),
       }),
 
     // The pantry service's shelves, which a read refuses while the table is missing.

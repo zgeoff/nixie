@@ -104,7 +104,6 @@ async function writeRetried(nixie: StoryNixie): Promise<void> {
     fail: {
       error: 'overloaded',
       detail: 'the shed is full',
-      source: { provider: 'scripted', api: 'scripted', model: 'scripted' },
     },
     usage: USAGE,
   });

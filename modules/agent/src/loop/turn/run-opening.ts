@@ -51,6 +51,7 @@ export async function runOpening(
         reason,
         digest: buildDefinitionsDigest(tx, definitions),
         model: model.model,
+        provider: model.provider,
         zone: run.runtime.timeZone,
       },
       payload: {

@@ -112,6 +112,9 @@ export interface Files {
 // Hands files on with a message, in the transaction that delivers it.
 export interface GivenFiles {
   readonly fileIDs: readonly string[];
+
+  // Texts in fields that take a file or a text. One that names no file is left out.
+  readonly maybeFileIDs: readonly string[];
   readonly threadID: string;
 
   // An upload the message claims goes when the message does.
@@ -136,7 +139,7 @@ export interface GiveRefusal {
 }
 
 // Hands on the files that a message's schema marks with field.file().
-export interface GiveRequest extends Omit<GivenFiles, 'fileIDs'> {
+export interface GiveRequest extends Omit<GivenFiles, 'fileIDs' | 'maybeFileIDs'> {
   // The JSON Schema of the value, whose field.file() marks show where each file is named.
   readonly schema: Readonly<Record<string, unknown>>;
   readonly value: unknown;

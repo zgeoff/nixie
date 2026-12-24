@@ -14,7 +14,8 @@
     "@heynixie/logger": "workspace:*",
     "@orpc/client": "catalog:",
     "@orpc/server": "catalog:",
-    "@zgeoff/std": "catalog:"
+    "@zgeoff/std": "catalog:",
+    "ts-pattern": "catalog:"
   },
   "devDependencies": {
     "@zgeoff/testing": "catalog:",

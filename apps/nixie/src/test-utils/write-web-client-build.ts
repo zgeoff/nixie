@@ -2,27 +2,37 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+// The distribution serves the client's build, so the tests build it from the client's folder by path,
+// with a web entry of the distribution's.
+const clientFolder = join(import.meta.dir, '..', '..', '..', '..', 'apps', 'web');
+const entryFolder = join(import.meta.dir, '..', '..', 'web');
+
 // Each built file's bytes by its path under the build folder.
 type ClientBuild = ReadonlyMap<string, Uint8Array>;
 
-const builds = new Map<string, Promise<ClientBuild>>();
+type WebEntry = 'main.ts' | 'test-utils/start-garden-web.tsx';
+
+// A build runs React Compiler and takes several seconds. Both clients are built while the test file
+// loads, so the cost never lands on whichever test runs first.
+const [client, gardenClient] = await Promise.all([
+  createClientBuild('main.ts'),
+  createClientBuild('test-utils/start-garden-web.tsx'),
+]);
+
+const builds: Readonly<Record<WebEntry, ClientBuild>> = {
+  'main.ts': client,
+  'test-utils/start-garden-web.tsx': gardenClient,
+};
 
 // Writes the web client's build into a folder of its own in folder, and returns that folder. The
-// client is built once per web entry and test process and kept as bytes, because a build per test would spend the
-// test's time on Vite. Concurrent callers share one build.
+// client is built once per web entry and test process and kept as bytes.
 export async function writeWebClientBuild(
   folder: string,
-  entry: 'main.ts' | 'test-utils/start-garden-web.tsx' = 'main.ts',
+  entry: WebEntry = 'main.ts',
 ): Promise<string> {
-  const build = builds.get(entry) ?? createClientBuild(entry);
-
-  builds.set(entry, build);
-
-  const files = await build;
-
   const webDir = join(folder, 'web');
 
-  for (const [path, bytes] of files) {
+  for (const [path, bytes] of builds[entry]) {
     await mkdir(dirname(join(webDir, path)), { recursive: true });
     await writeFile(join(webDir, path), bytes);
   }
@@ -30,17 +40,25 @@ export async function writeWebClientBuild(
   return webDir;
 }
 
-// The distribution serves the client's build, so the tests build it from the client's folder by path,
-// with a web entry of the distribution's.
-const clientFolder = join(import.meta.dir, '..', '..', '..', '..', 'apps', 'web');
-const entryFolder = join(import.meta.dir, '..', '..', 'web');
-
-async function createClientBuild(entry: string): Promise<ClientBuild> {
-  const outFolder = await mkdtemp(join(tmpdir(), 'web-client-build-'));
+async function createClientBuild(entry: WebEntry): Promise<ClientBuild> {
+  const outFolder = await mkdtemp(join(tmpdir(), `web-client-build-${String(process.pid)}-`));
 
   try {
     const build = Bun.spawn(
-      ['bun', 'x', 'vite', 'build', '--outDir', outFolder, '--emptyOutDir', '--logLevel', 'error'],
+      [
+        'bun',
+        'x',
+        'vite',
+        'build',
+        '--outDir',
+        outFolder,
+        '--emptyOutDir',
+        '--logLevel',
+        'error',
+
+        // Vite allows one build per project at a time, and each of these has a folder of its own.
+        '--bypass-lock',
+      ],
       {
         cwd: clientFolder,
         env: { ...process.env, WEB_ENTRY: join(entryFolder, entry) },

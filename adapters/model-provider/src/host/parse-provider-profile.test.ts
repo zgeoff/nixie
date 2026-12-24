@@ -66,17 +66,7 @@ test.each([
 test.each([
   { name: 'an unknown API', overrides: { api: 'gemini' }, issue: 'set api to' },
   { name: 'a missing model', overrides: { model: ' ' }, issue: 'set model' },
-  { name: 'an unknown effort', overrides: { effort: 'max' }, issue: 'set effort' },
-  {
-    name: 'a base URL with a password',
-    overrides: { baseURL: 'https://u:p@model.test' },
-    issue: 'user name or password',
-  },
-  {
-    name: 'a base URL with a query',
-    overrides: { baseURL: 'https://model.test/?key=k' },
-    issue: 'query or fragment',
-  },
+  { name: 'an unknown effort', overrides: { effort: 'huge' }, issue: 'set effort' },
   {
     name: 'a base URL whose host ends in a dot',
     overrides: { baseURL: 'https://model.test./v1' },
@@ -118,4 +108,27 @@ test.each([
   const ctx = setupTest(row.overrides);
 
   expect(ctx.parsed).toStrictEqual({ kind: 'invalid', issue: expect.stringContaining(row.issue) });
+});
+
+test.each([
+  ['a user name', 'https://fern-hidden@model.test'],
+  ['a password', 'https://u:fern-hidden@model.test'],
+  ['a query', 'https://model.test/?key=fern-hidden'],
+  ['a fragment', 'https://model.test/#fern-hidden'],
+  ['a *', 'https://*.fern-hidden.test'],
+])('it refuses a base_url with %s, naming the key and never the value', (_name, baseURL) => {
+  const ctx = setupTest({ baseURL });
+
+  expect(ctx.parsed).toStrictEqual({
+    kind: 'invalid',
+    issue: expect.toSatisfy(
+      (issue: string) => issue.startsWith('baseURL') && !issue.includes('fern-hidden'),
+    ),
+  });
+});
+
+test('it reads the effort max', () => {
+  const ctx = setupTest({ effort: 'max' });
+
+  expect(ctx.parsed).toMatchObject({ kind: 'valid', profile: { effort: 'max' } });
 });

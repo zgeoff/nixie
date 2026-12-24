@@ -11,13 +11,12 @@ import type { Feature, HealthCheck, Log, OperationsOf, WiredReadPort } from '@he
 import { createLogExport } from '@heynixie/log-export';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
-import { pickModelReach } from '@heynixie/model-provider';
 import type { ProviderProfile } from '@heynixie/model-provider';
+import type { ModelsOptions } from '@heynixie/models';
 import { createRules } from '@heynixie/rules';
 import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
 import type { Encoder } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
-import type { MountedSecret } from '@heynixie/secrets';
 import type { TaskGrant } from '@heynixie/tasks';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -42,21 +41,14 @@ import {
 } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { makeFenceSource } from './make-fence-source.ts';
-import { makeModelSend } from './make-model-send.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
 import { NO_BACKUPS } from './no-backups.ts';
 import type { NixieBackups } from './open-nixie-backups.ts';
 import { systemIDs } from './system-ids.ts';
 import type { Actors, UntypedFeature } from './types.ts';
 
-// The deployment's model: the profile of its one credential binding, which runs until the owner
-// chooses another, and how a request on a profile goes out.
-export interface NixieModelDeps {
-  readonly bootstrap: { readonly profile: ProviderProfile; readonly contextWindow: number } | null;
-
-  // The deployment's key, which each request carries on its way out. Left out for a harness that
-  // sends none.
-  readonly key?: MountedSecret;
+// How a request to a model goes out, and what the deployment sets up until the user chooses a model.
+export interface NixieModelDeps extends Partial<ModelsOptions<ProviderProfile>> {
   readonly harness: Harness<ProviderProfile>;
 
   // The sandboxes the harness sends from. Left out for a harness that opens none.
@@ -209,14 +201,13 @@ export function assembleNixieFeatures(
       options.model === null
         ? null
         : {
-            readRole: parts.modelChoice.readRole,
-            send: makeModelSend(parts.vault, options.model.key),
-            pickReach: pickModelReach,
+            readModel: parts.modelChoice.readModel,
+            noteRequestEnded: parts.modelChoice.noteRequestEnded,
             harness: options.model.harness,
             guest: options.model.sandboxes?.kind ?? null,
             readHost: parts.own.readHost,
           },
-    prices: { priceAnswer: parts.modelChoice.priceAnswer, hasPrices: parts.modelChoice.hasPrices },
+    prices: parts.modelChoice,
     readDeviceName: parts.signedIn.readDeviceName,
   };
 
@@ -309,7 +300,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     },
   });
 
-  const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
+  const modelChoice = buildNixieModels(options.model);
 
   const vault = secrets.create({
     alsoKnown: options.mountedSecrets,
@@ -350,7 +341,14 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   const ports = createKernelPorts();
 
   const health = createHealth({
-    checks: [...options.checks, ...own.checks, backups.check, createWorkCheck(ports.readStatus)],
+    checks: [
+      ...options.checks,
+      ...own.checks,
+      backups.check,
+      assistant.turnsCheck,
+      modelChoice.check,
+      createWorkCheck(ports.readStatus),
+    ],
     clock: options.clock,
   });
 

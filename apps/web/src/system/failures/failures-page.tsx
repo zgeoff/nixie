@@ -3,9 +3,9 @@ import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
+import { useEachMinute } from '../utils/use-each-minute.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { FailureSentence } from './failure-sentence.tsx';
-import { useEachMinute } from './use-each-minute.ts';
 
 // Each thing nixie does in the background that keeps failing, whether or not it has failed for long
 // enough to show on every page.

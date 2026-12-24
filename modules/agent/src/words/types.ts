@@ -62,6 +62,9 @@ export interface OutsideWords {
 
 export interface ShownOutput {
   readonly value: unknown;
+
+  // Where the value holds a file that the thread may open or a damaged one, with its short ID.
+  readonly files: readonly ValuePath[];
   readonly outside: readonly OutsideWords[];
 }
 

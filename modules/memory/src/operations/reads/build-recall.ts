@@ -49,7 +49,7 @@ export function buildRecall(
     output: recallOutput,
     content: ['query'],
     impact: () => READS_MEMORY,
-    describe: () => ({ sentence: 'Recall memory', fields: [], approvingChangesNothing: true }),
+    describe: () => ({ sentence: 'Recall memory', fields: [] }),
     sources: (output) => output.items.map((item) => ({ type: MEMORY_ITEM_TYPE, id: item.itemID })),
     prepare: (input) =>
       input.query === undefined || input.query.trim() === ''

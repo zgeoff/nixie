@@ -67,7 +67,6 @@ export function buildContext(
     describe: () => ({
       sentence: 'Read the memory for a turn',
       fields: [],
-      approvingChangesNothing: true,
     }),
     sources: (output) =>
       [...output.pinned, ...output.triggered].map((item) => ({

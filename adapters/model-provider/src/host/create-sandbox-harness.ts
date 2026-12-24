@@ -40,38 +40,34 @@ export function createSandboxHarness(plan: SandboxHarnessPlan): SandboxHarness {
       answer: (key, request) => answerModelGuest(requests, key, request),
       carryOver: null,
     },
-    harness: (profile, send, openGuest) => {
-      const origin = new URL(profile.baseURL).origin;
+    harness: (profile, send, openGuest) => ({
+      stream: (request, signal) =>
+        streamListed(requests, { key: request.cacheKey, profile, send }, (requestID) =>
+          sandboxModelProvider({
+            profile: toGuestProfile(profile, requestID),
+            clock: plan.clock,
+            startGuest: async () => {
+              const guest = await openGuest(request.cacheKey, signal);
 
-      return {
-        stream: (request, signal) =>
-          streamListed(requests, { key: request.cacheKey, origin, send }, (requestID) =>
-            sandboxModelProvider({
-              profile: toGuestProfile(profile, requestID),
-              clock: plan.clock,
-              startGuest: async () => {
-                const guest = await openGuest(request.cacheKey, signal);
-
-                return startModelGuest(guest, {
-                  clock: plan.clock,
-                  writeScript: () => writeScript(guest),
-                });
-              },
-            }).stream(request, signal),
-          ),
-      };
-    },
+              return startModelGuest(guest, {
+                clock: plan.clock,
+                writeScript: () => writeScript(guest),
+              });
+            },
+          }).stream(request, signal),
+        ),
+    }),
   };
 }
 
 interface RequestRoute {
   readonly key: string;
-  readonly origin: string;
+  readonly profile: ProviderProfile;
   readonly send: SendOut;
 }
 
 // Lists the request while it streams. Its end, however it comes, also ends what it still has out to
-// the provider.
+// the provider. A failure ends that first, so a request it calls free can't go out late.
 async function* streamListed(
   requests: Map<string, OpenRequest>,
   route: RequestRoute,
@@ -81,12 +77,32 @@ async function* streamListed(
 
   const over = new AbortController();
 
-  requests.set(requestID, { ...route, over: over.signal, isSent: false });
+  const open: OpenRequest = { ...route, over: over.signal, isSent: false, mayCost: false };
 
-  try {
-    yield* stream(requestID);
-  } finally {
+  requests.set(requestID, open);
+
+  const end = () => {
     requests.delete(requestID);
     over.abort();
+  };
+
+  try {
+    for await (const event of stream(requestID)) {
+      if (event.kind === 'failed') {
+        end();
+      }
+
+      yield event.kind === 'failed' && !open.mayCost ? toFree(event) : event;
+    }
+  } finally {
+    end();
   }
+}
+
+// The provider never got the request, or refused it with its status, so any usage that the guest
+// reports is none of its own.
+function toFree(event: Extract<ModelEvent, { kind: 'failed' }>): ModelEvent {
+  const { usage: _usage, ...rest } = event;
+
+  return { ...rest, isFree: true };
 }

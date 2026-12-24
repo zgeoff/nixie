@@ -18,6 +18,7 @@ import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { seedRecordedVersion } from '@heynixie/events/test-utils';
 import { createFolderStorage } from '@heynixie/files';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
+import { requestBackup } from '@heynixie/local-server';
 import { parseLogLines } from '@heynixie/logger';
 import { startImpRuntime } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
@@ -38,7 +39,6 @@ import { waitFor } from '@zgeoff/testing';
 import { claimFreePorts } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { requestHostBackup } from './host/request-host-backup.ts';
 import { runNixieCommand } from './run-nixie-command.ts';
 import type { CommandIO } from './run-nixie-command.ts';
 import { createNixieInstallation } from './start/install-nixie-host.ts';
@@ -47,6 +47,10 @@ import { startNixieHost } from './start/start-nixie-host.ts';
 import { systemIDs } from './start/system-ids.ts';
 import { findServingURL } from './test-utils/find-serving-url.ts';
 import { writeInstalledStore } from './test-utils/write-installed-store.ts';
+
+// The model files never download in a test, so a test that needs them runs only where this names a
+// folder that holds them.
+const encoderDir = process.env['NIXIE_ENCODER_DIR'] ?? '';
 
 function setupTest() {
   const stack = new AsyncDisposableStack();
@@ -62,6 +66,9 @@ function setupTest() {
   const rootKeyPath = join(folder, 'root.key');
 
   writeFileSync(rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
+
+  // the key file that modelEnv names
+  writeFileSync(join(folder, 'model.key'), 'orchard-key-1');
 
   const dataPath = join(folder, 'nixie.db');
   const lines: string[] = [];
@@ -626,7 +633,7 @@ test('it refuses a start whose model settings are incomplete, before it opens th
 
   expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
     code: 1,
-    line: 'refused model: NIXIE_MODEL_API is set, so set NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
+    line: 'refused model: NIXIE_MODEL_API is set, so set NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
   });
 });
 
@@ -797,7 +804,7 @@ test("it refuses a host backup into a relative folder, so the host's working fol
   await ctx.writeInstalledStore();
   await ctx.startRunning();
 
-  const answer = await requestHostBackup(ctx.socketPath, fetch, 'saved', 60_000);
+  const answer = await requestBackup(ctx.socketPath, fetch, 'saved', 60_000);
 
   expect({ answer }).toStrictEqual({
     answer: {
@@ -1566,6 +1573,38 @@ test('it refuses check-encoder without NIXIE_ENCODER_DIR with the usage line and
   });
 });
 
+test('it refuses check-encoder on a folder that holds no model with exit code 1', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['check-encoder'], { NIXIE_ENCODER_DIR: '/absent/encoder' });
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused encoder: Error: the encoder model in \/absent\/encoder is not the pinned one/u,
+      ),
+    ],
+  });
+});
+
+test.skipIf(encoderDir === '')(
+  'it reports check-encoder on the real model with exit code 0',
+  async () => {
+    const ctx = setupTest();
+    const modelDir = process.env['NIXIE_ENCODER_DIR'] ?? '';
+
+    const code = await ctx.run(['check-encoder'], { NIXIE_ENCODER_DIR: modelDir });
+
+    expect({ code, lines: ctx.lines }).toStrictEqual({
+      code: 0,
+      lines: [
+        `the encoder in ${modelDir} encoded a query as 768 numbers and matched it by meaning`,
+      ],
+    });
+  },
+);
+
 test('it exits 1 when the host socket cannot open, and a later start works', async () => {
   const ctx = setupTest();
   const socketPath = `${ctx.dataPath}.host.sock`;
@@ -1923,7 +1962,7 @@ test.each([
       NIXIE_MODEL_IMAGE: 'Secret-Marker-91',
     },
     1,
-    /^refused model: set effort to low, medium, high or xhigh; api, model, baseURL, effort and credential are NIXIE_MODEL_API, NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT and NIXIE_MODEL_CREDENTIAL$/u,
+    /^refused model: set effort to low, medium, high, xhigh or max; api, model, baseURL, effort, credential and within are NIXIE_MODEL_API, NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL and NIXIE_MODEL_WITHIN$/u,
   ],
 ] as const)(
   'it refuses a start over a bad %s with its own refusal, printing no setting value',
@@ -2114,13 +2153,11 @@ test.each([
   {
     title: 'without a code image',
     env: {},
-    images: 'nixie-model-guest-aaaaaaaaaaaa',
     held: ['nixie-model-guest-aaaaaaaaaaaa'],
   },
   {
     title: 'with a code image',
     env: { NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}` },
-    images: 'nixie-model-guest-aaaaaaaaaaaa nixie-code-bbbbbbbbbbbb',
     held: ['nixie-code-bbbbbbbbbbbb', 'nixie-model-guest-aaaaaaaaaaaa'],
   },
 ])(
@@ -2149,11 +2186,11 @@ test.each([
 
     expect({
       code,
-      images: model.readImageAdds().join(' '),
+      adds: model.readImageAdds().toSorted(),
       lines: ctx.readLog(),
     }).toStrictEqual({
       code: 0,
-      images: row.images,
+      adds: [...row.held],
       lines: [{ event: 'nixie.running', dataPath: ctx.dataPath }, { event: 'nixie.stopped' }],
     });
   },
@@ -2461,6 +2498,8 @@ test('it answers health with each part once a start has checked it', async () =>
         { part: 'store', isReady: true },
         { part: 'disk', isReady: true },
         { part: 'backups', isReady: true, note: 'backups are off' },
+        { part: 'turns', isReady: true },
+        { part: 'models', isReady: true },
         { part: 'work', isReady: true },
       ],
     },
@@ -2505,6 +2544,8 @@ test('it names the sandboxes in its health when their host is away as nixie star
       { part: 'disk', isReady: true },
       { part: 'sandboxes', isReady: false, reason: 'The sandbox host does not answer.' },
       { part: 'backups', isReady: true, note: 'backups are off' },
+      { part: 'turns', isReady: true },
+      { part: 'models', isReady: true },
       { part: 'work', isReady: true },
     ],
   });

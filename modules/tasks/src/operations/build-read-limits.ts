@@ -25,7 +25,6 @@ export function buildReadLimits(): Operation<
     describe: () => ({
       sentence: 'Read the task limits',
       fields: [],
-      approvingChangesNothing: true,
     }),
     apply: async (tx) => {
       const read = await tasksSettings.read(tx);

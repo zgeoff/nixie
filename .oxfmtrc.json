@@ -6,6 +6,8 @@
     ".claude/hooks/start.ts",
     // another project's list of patterns, as data
     "modules/secrets/src/scan/public-rules.generated.ts",
+    // written by bun run models:list, with one model on a line
+    "adapters/model-provider/src/providers/models.json",
     "CHANGELOG.md",
     ".release-please-manifest.json"
   ],

@@ -223,7 +223,7 @@ test('it reads the idle wake of a start with a model as milliseconds', () => {
 
   expect(picked).toMatchObject({
     kind: 'picked',
-    settings: { wakeAfterMs: 900_000, model: { profile: { model: 'garden-model-1' } } },
+    settings: { wakeAfterMs: 900_000, model: { choice: { model: 'garden-model-1' } } },
   });
 });
 
@@ -294,8 +294,8 @@ test('it reads the model a start runs from its settings', () => {
     kind: 'picked',
     settings: {
       model: {
-        profile: { api: 'anthropic-messages', model: 'garden-model-1' },
-        contextWindow: 200_000,
+        choice: { provider: 'home', model: 'garden-model-1' },
+        home: { contextWindow: 200_000 },
         keyPath: '/keys/model.key',
         impdURL: 'http://127.0.0.1:7070',
         image: `guest@sha256:${'a'.repeat(64)}`,
@@ -320,7 +320,7 @@ test('it refuses a start whose model settings are incomplete, naming what to set
     kind: 'refused',
     reason: 'model',
     detail:
-      'NIXIE_MODEL_API is set, so set NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
+      'NIXIE_MODEL_API is set, so set NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
   });
 });
 

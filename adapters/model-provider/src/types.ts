@@ -1,9 +1,12 @@
+import type { EFFORTS } from './constants.ts';
+
 // The provider shapes are agent's, so the loop and this adapter share one copy. The adapter keeps
 // only what a profile, the broker and the guest's API parsing need.
 export type {
   AnswerBlock,
   AnswerMessage,
   FailureKind,
+  ModelChoice,
   ModelEvent,
   ModelMessage,
   ModelProvider,
@@ -26,9 +29,12 @@ export type ProviderAPI = 'anthropic-messages' | 'openai-responses';
 export type ProviderCredential =
   | { readonly kind: 'api_key' }
   | { readonly kind: 'claude_plan' }
+
+  // upstream names the one provider behind OpenRouter that may answer
+  | { readonly kind: 'openrouter_key'; readonly upstream?: string }
   | { readonly kind: 'chatgpt_plan'; readonly accountID: string; readonly planType: string };
 
-export type Effort = 'low' | 'medium' | 'high' | 'xhigh';
+export type Effort = (typeof EFFORTS)[number];
 
 export interface ProviderProfile {
   readonly api: ProviderAPI;
@@ -40,12 +46,15 @@ export interface ProviderProfile {
   // short keeps the provider's prompt cache for minutes, long for an hour
   readonly cacheLifetime: 'short' | 'long';
 
+  // set for a model that the provider package doesn't list, such as one that runs at home
+  readonly unlisted?: { readonly contextWindow: number };
+
   // the most output tokens of one answer; the provider package's own limit for the model when unset
   readonly maxTokens?: number;
 }
 
-// Dollars per million tokens. A profile writes every cache entry at its one cache lifetime, so a
-// cache write takes cacheWrite on a short lifetime and cacheWrite1h on a long one.
+// Dollars per million tokens. A cache write kept for an hour takes cacheWrite1h, and any other takes
+// cacheWrite.
 export interface PriceRates {
   readonly input: number;
   readonly cacheWrite: number;
@@ -60,6 +69,27 @@ export interface ModelPrices extends PriceRates {
   readonly longPrompt?: PriceRates & { readonly overTokens: number };
 }
 
+// How many pictures one request may hold, and the bytes of each request's pictures together.
+export interface PictureLimits {
+  readonly count: number;
+  readonly bytes: number;
+}
+
+// One model as a provider lists it.
+export interface ListedModel {
+  readonly id: string;
+  readonly name: string;
+  readonly contextWindow: number;
+
+  // the usual one first
+  readonly efforts: readonly Effort[];
+  readonly rates: ModelPrices | null;
+
+  // null for a model that sees no picture
+  readonly pictures?: PictureLimits | null;
+  readonly canLoadTools?: boolean;
+}
+
 export type { MemoryKillRead } from '@heynixie/sandbox';
 
 export type SendRequest = (url: string, init: BunFetchRequestInit) => Promise<Response>;
@@ -70,4 +100,7 @@ export interface APIError {
   readonly status: number | null;
   readonly code: string | null;
   readonly message: string;
+
+  // when the API said that it takes another request
+  readonly retryAtMs?: number;
 }

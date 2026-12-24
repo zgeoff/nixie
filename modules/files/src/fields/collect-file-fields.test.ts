@@ -9,7 +9,15 @@ test('it holds a file under two fields at once to the types both take, and shows
   const schema = z.toJSONSchema(z.intersection(shown, typed));
 
   expect(collectFileFields(schema, { cover: 'a' })).toStrictEqual([
-    { path: ['cover'], fileID: 'a', mediaTypes: ['image/png'], maxBytes: null, isShown: true },
+    {
+      path: ['cover'],
+      fileID: 'a',
+      mediaTypes: ['image/png'],
+      maxBytes: null,
+      isShown: true,
+      isSure: true,
+      isName: false,
+    },
   ]);
 });
 
@@ -19,8 +27,24 @@ test('it reads the types a field takes and whether the model sees it', () => {
   );
 
   expect(collectFileFields(schema, { shown: 'a', plain: 'b' })).toStrictEqual([
-    { path: ['shown'], fileID: 'a', mediaTypes: ['image/*'], maxBytes: null, isShown: true },
-    { path: ['plain'], fileID: 'b', mediaTypes: null, maxBytes: null, isShown: false },
+    {
+      path: ['shown'],
+      fileID: 'a',
+      mediaTypes: ['image/*'],
+      maxBytes: null,
+      isShown: true,
+      isSure: true,
+      isName: false,
+    },
+    {
+      path: ['plain'],
+      fileID: 'b',
+      mediaTypes: null,
+      maxBytes: null,
+      isShown: false,
+      isSure: true,
+      isName: false,
+    },
   ]);
 });
 
@@ -28,6 +52,14 @@ test('it leaves out every value that a field marks as something else', () => {
   const schema = z.toJSONSchema(z.object({ cover: field.file(), note: field.outsideText() }));
 
   expect(collectFileFields(schema, { cover: 'a', note: 'b' })).toStrictEqual([
-    { path: ['cover'], fileID: 'a', mediaTypes: null, maxBytes: null, isShown: false },
+    {
+      path: ['cover'],
+      fileID: 'a',
+      mediaTypes: null,
+      maxBytes: null,
+      isShown: false,
+      isSure: true,
+      isName: false,
+    },
   ]);
 });

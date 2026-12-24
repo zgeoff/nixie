@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
+import { useEachMinute } from '../utils/use-each-minute.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { formatAge } from './format-age.ts';
 import type { UnsentEntry } from './types.ts';
@@ -47,8 +48,13 @@ interface UnsentStatusProps {
 function UnsentStatus(props: UnsentStatusProps): ReactNode {
   const nixie = useNixieClient();
   const message = props.entry.message;
-  const age = formatAge(message.writtenAtMs, nixie.now());
+  const [nowMs, setNowMs] = useState(() => nixie.now());
+  const age = formatAge(message.writtenAtMs, nowMs);
   const reason = message.refusal?.reason ?? '';
+
+  useEachMinute(() => {
+    setNowMs(nixie.now());
+  });
 
   return match(props.entry.state)
     .with('sending', () => (

@@ -165,7 +165,9 @@ const listedMandates = z.object({ mandates: z.array(listedMandate) });
 async function writeMandateEnded(nixie: StoryNixie, title: string): Promise<void> {
   const listed = await nixie.act('rules.list-standing', {});
 
-  const opened = listedMandates.parse(listed).mandates.find((one) => one.title?.includes(title));
+  const opened = listedMandates
+    .parse(listed)
+    .mandates.find((one) => one.title?.includes(title) === true);
 
   invariant(opened !== undefined, 'the list holds the mandate that was just opened');
 

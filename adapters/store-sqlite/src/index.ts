@@ -6,7 +6,6 @@ export {
   type GuardedFolders,
 } from './backup/read-folders-issue.ts';
 
-export { readStoreNames } from './backup/read-store-names.ts';
 export { readWayBack, type RefusedStart } from './backup/read-way-back.ts';
 
 export {
@@ -26,6 +25,7 @@ export {
 
 export { copyStore, type StagedCopyRequest } from './staging/copy-store.ts';
 export { createFolderStaging, type FolderStagingOptions } from './staging/create-folder-staging.ts';
+export { createFilesFolder } from './files-folder/create-files-folder.ts';
 export { openNodeFolder } from './files-folder/open-node-folder.ts';
 export { readOutage } from './heartbeat/read-outage.ts';
 export { startHeartbeat, type HeartbeatOptions } from './heartbeat/start-heartbeat.ts';
@@ -42,12 +42,6 @@ export { createStoreCheck } from './checks/create-store-check.ts';
 export { openWriterLock, type HeldWriterLock, type WriterLock } from './open-writer-lock.ts';
 export { sqliteWorkerEntry } from './sqlite/sqlite-worker-entry.ts';
 export { restoreStoreCopy, type RestoreRequest } from './restore-store-copy.ts';
-
-export {
-  writeExportFile,
-  type ExportFileRequest,
-  type ExportFileResult,
-} from './write-export-file.ts';
-
+export { makeExportFileWriter, type ExportPlaces } from './export-file/make-export-file-writer.ts';
 export type { StoreFiles } from './opening/types.ts';
 export { COPY_FILES, writeStoreCopy, type StoreCopyRequest } from './write-store-copy.ts';

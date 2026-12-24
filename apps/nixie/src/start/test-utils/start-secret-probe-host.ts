@@ -9,6 +9,7 @@ import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { NetworkSettings } from '../pick-network-settings.ts';
 import { systemIDs } from '../system-ids.ts';
@@ -54,17 +55,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
       ...(plan.networkSettings === undefined ? {} : { networkSettings: plan.networkSettings }),
       ...(plan.mountedSecrets === undefined ? {} : { mountedSecrets: plan.mountedSecrets }),
       model: {
-        bootstrap: {
-          profile: {
-            api: 'anthropic-messages',
-            model: 'orchard-large',
-            baseURL: 'https://models.orchard.test/v1',
-            credential: { kind: 'api_key' },
-            effort: 'medium',
-            cacheLifetime: 'short',
-          },
-          contextWindow: 200_000,
-        },
+        ...buildScriptedModels(),
         harness: () => scripted.provider,
       },
     },

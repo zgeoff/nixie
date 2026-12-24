@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { buildFieldSchema } from '@heynixie/kernel';
 import { hasFileMark } from '../messages/has-file-mark.ts';
 import type { AnyMessageType, GivenFiles } from '../types.ts';
 
@@ -7,7 +7,7 @@ export function collectFileTypes(
   types: ReadonlyMap<string, AnyMessageType>,
 ): ReadonlyMap<string, GivenFiles['schema']> {
   const schemas = [...types].map(
-    ([name, type]) => [name, z.toJSONSchema(type.value, { unrepresentable: 'any' })] as const,
+    ([name, type]) => [name, buildFieldSchema(type.value, 'output')] as const,
   );
 
   return new Map(schemas.filter(([, schema]) => hasFileMark(schema)));

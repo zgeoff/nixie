@@ -88,8 +88,7 @@ async function setupTest() {
     create: () =>
       createInstallation(kept, {
         ...opening,
-        build: () => buildTestPlan({ features: [orchard] }),
-        imports: [],
+        build: () => ({ plan: buildTestPlan({ features: [orchard] }), imports: [] }),
       }),
     activate: (summary: ImportSummary | null, actors: readonly ActorRole[] = roles) =>
       activateImport({ store, clock, actors }, summary),

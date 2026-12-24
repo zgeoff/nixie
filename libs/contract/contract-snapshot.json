@@ -324,15 +324,53 @@
                           "type": "string"
                         },
                         "waitsFor": {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": ["sandbox-host"]
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "sandbox-host"
+                                }
+                              },
+                              "required": ["kind"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "model"
+                                },
+                                "provider": {
+                                  "type": ["string", "null"]
+                                },
+                                "text": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["kind", "provider", "text"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "place"
+                                },
+                                "origin": {
+                                  "type": "string"
+                                },
+                                "text": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["kind", "origin", "text"],
+                              "additionalProperties": false
                             }
-                          },
-                          "required": ["kind"],
-                          "additionalProperties": false
+                          ]
                         }
                       },
                       "required": ["kind", "threadID", "waitsFor"],

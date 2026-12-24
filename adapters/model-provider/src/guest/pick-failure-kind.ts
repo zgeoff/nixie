@@ -26,7 +26,7 @@ const codeKinds: ReadonlyMap<string, FailureKind> = new Map([
   ['data_residency_mismatch', 'account'],
   ['vector_store_timeout', 'server_error'],
   ['authentication_error', 'auth'],
-  ['permission_error', 'auth'],
+  ['permission_error', 'model_not_found'],
   ['overloaded_error', 'overloaded'],
   ['rate_limit_error', 'rate_limit'],
   ['rate_limit_exceeded', 'rate_limit'],
@@ -42,11 +42,22 @@ const transientKinds: ReadonlySet<FailureKind> = new Set([
   'server_error',
 ]);
 
+// The codes that name the key, the sign-in or the account behind it, such as invalid_api_key and
+// account_deactivated.
+const credentialCodePattern = /api_?key|authentication|account|organi[sz]ation|credential|oauth/iu;
+
 // Picks the kind of a failed request from the API's status and the error's code. A message that
 // quotes another code changes nothing.
 export function pickFailureKind(error: APIError): FailureKind {
-  if (error.status === 401 || error.status === 403) {
+  if (error.status === 401) {
     return 'auth';
+  }
+
+  // a key that works can still be refused one model
+  if (error.status === 403) {
+    return error.code !== null && credentialCodePattern.test(error.code)
+      ? 'auth'
+      : 'model_not_found';
   }
 
   if (error.status === 402) {

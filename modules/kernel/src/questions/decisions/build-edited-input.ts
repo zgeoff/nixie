@@ -132,7 +132,9 @@ function pickChild(input: JsonValue, key: string | number): JsonValue | undefine
     return typeof key === 'number' ? input[key] : undefined;
   }
 
-  return isJsonObject(input) && typeof key === 'string' ? input[key] : undefined;
+  return isJsonObject(input) && typeof key === 'string' && Object.hasOwn(input, key)
+    ? input[key]
+    : undefined;
 }
 
 function hasValueAt(input: JsonValue, path: Path, value: JsonValue): boolean {

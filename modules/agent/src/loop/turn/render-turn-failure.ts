@@ -36,11 +36,6 @@ function renderModelFailure(error: string, canWriteAgain: boolean): string {
   return match(error)
     .returnType<string>()
     .with(
-      'auth',
-      () =>
-        `nixie could not answer: the model provider refused the credential. Check the model key${afterFix}.`,
-    )
-    .with(
       'billing',
       'quota',
       'account',

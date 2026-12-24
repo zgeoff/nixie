@@ -25,7 +25,7 @@ export function collectSettingsValues<Schema extends z.ZodObject>(
   const issues: SettingsIssue[] = [];
 
   for (const entry of stored) {
-    const field = fields[entry.key];
+    const field = Object.hasOwn(fields, entry.key) ? fields[entry.key] : undefined;
 
     if (field === undefined || entry.kind === 'erased') {
       continue;

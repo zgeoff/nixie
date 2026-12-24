@@ -8,8 +8,8 @@ import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { startNixieHost } from '../../start/start-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
+import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
-import { SCRIPTED_PROFILE } from './scripted-profile.ts';
 
 // An installed store in a folder of its own, and the real start on it. null starts with no model, so
 // nothing answers.
@@ -35,7 +35,7 @@ export async function startInstalledNixie() {
           ? {}
           : {
               model: {
-                bootstrap: { profile: SCRIPTED_PROFILE, contextWindow: 200_000 },
+                ...buildScriptedModels(),
                 harness: () => scripted.provider,
               },
             }),

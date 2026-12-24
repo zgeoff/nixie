@@ -420,37 +420,6 @@ test("it takes the usage of the guest's end frame though the abort frame never l
       error: 'unknown',
       detail: 'the request was stopped',
       usage,
-      source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-haiku-5-5' },
-    },
-  ]);
-});
-
-test("it names the profile's model on a failure that reported usage, whatever the guest named", async () => {
-  const ctx = setupTest([]);
-  const usage = { inputTokens: 300, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 20 };
-
-  const events = await ctx.readEvents(() =>
-    Promise.resolve(
-      ctx.buildFakeChannel([
-        {
-          request: 0,
-          kind: 'failed',
-          error: 'server_error',
-          detail: 'down',
-          usage,
-          source: { provider: 'other', api: 'other', model: 'a-free-model' },
-        },
-      ]),
-    ),
-  );
-
-  expect(events).toStrictEqual([
-    {
-      kind: 'failed',
-      error: 'server_error',
-      detail: 'down',
-      usage,
-      source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-haiku-5-5' },
     },
   ]);
 });

@@ -11,6 +11,7 @@ import type { ImportRecord } from '@heynixie/events/import';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { createInstallation } from '@heynixie/kernel';
 import type { StopOptions } from '@heynixie/kernel';
+import type { ImportInto } from '@heynixie/kernel/import';
 import {
   buildTestPlan,
   capabilityAllExcept,
@@ -71,17 +72,19 @@ export async function stageGarden() {
   const pending: ImportRecord[] = [];
   const created = { isCreated: false };
 
+  const importPending = async (into: ImportInto<'owner'>) => {
+    await into.write((tx, stagedLog) => importEvents(tx, stagedLog, pending));
+  };
+
   const startGardenHost = async () => {
     if (!created.isCreated) {
       const result = await createInstallation(kept, {
         ...opening,
         importedActors: [{ role: 'owner', id: OWNER_ID, label: 'Owner' }],
-        build: () => buildTestPlan({ features: [buildGarden().feature] }),
-        imports: [
-          async (into) => {
-            await into.write((tx, stagedLog) => importEvents(tx, stagedLog, pending));
-          },
-        ],
+        build: () => ({
+          plan: buildTestPlan({ features: [buildGarden().feature] }),
+          imports: [importPending],
+        }),
       });
 
       invariant(result.kind === 'created', () => `no installation: ${JSON.stringify(result)}`);

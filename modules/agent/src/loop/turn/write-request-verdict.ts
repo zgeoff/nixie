@@ -10,13 +10,14 @@ import type { StepRun } from './types.ts';
 // once, and records a limit the thread reached, which ends the turn before another request.
 export async function writeRequestVerdict(
   tx: WriteTx<LoopScope>,
-  run: Pick<StepRun, 'thread' | 'records'>,
+  run: Pick<StepRun, 'thread' | 'records' | 'runtime'>,
   end: Omit<RequestEnded, 'scopeID'>,
 ): Promise<void> {
-  const verdict = await run.thread.requestEnded?.(tx.wired, {
-    ...end,
-    ...pickOpenedScope(run.records, end.turnID),
-  });
+  const ended: RequestEnded = { ...end, ...pickOpenedScope(run.records, end.turnID) };
+
+  await run.runtime.hearPriced(tx.wired, ended);
+
+  const verdict = await run.thread.requestEnded?.(tx.wired, ended);
 
   if (verdict !== 'limit') {
     return;

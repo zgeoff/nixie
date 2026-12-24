@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { LISTED_ACTORS, buildNixieFeatures, startNixieHost, systemIDs } from '@heynixie/nixie';
+import { buildScriptedModels } from '@heynixie/nixie/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, convertV1Rules } from '@heynixie/v1-rules';
 import { buildMockV1RuleSource } from '@heynixie/v1-rules/test-utils';
@@ -36,17 +37,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
   const scripted = buildScriptedProvider();
 
   const model: NixieModel = {
-    bootstrap: {
-      profile: {
-        api: 'anthropic-messages',
-        model: 'orchard-large',
-        baseURL: 'https://models.orchard.test/v1',
-        credential: { kind: 'api_key' },
-        effort: 'medium',
-        cacheLifetime: 'short',
-      },
-      contextWindow: 200_000,
-    },
+    ...buildScriptedModels(),
     harness: () => scripted.provider,
   };
 
@@ -102,22 +93,10 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('reminders.set', { text, dueAtMs }),
-    setPrices: async () => {
-      const owner = nixie.host.capability(nixie.actors.owner, [
-        'models.set-profile',
-        'models.set-roles',
-      ]);
-
-      await owner.act('models.set-profile', {
-        profileID: 'quick',
-        model: 'scripted',
-        effort: 'low',
-        contextWindow: 50_000,
-        prices: { input: 1, output: 5, cached_input: 0.1, cache_write: 1.25, cache_write_1h: 2 },
-      });
-
-      return owner.act('models.set-roles', { task: 'quick' });
-    },
+    setPrices: () =>
+      nixie.host
+        .capability(nixie.actors.owner, ['models.choose'])
+        .act('models.choose', { task: { provider: 'shed', model: 'orchard-small' } }),
     readLimits: () =>
       nixie.host.capability(nixie.actors.owner, ['tasks.limits']).act('tasks.limits', {}),
     listTasks: () =>
@@ -997,7 +976,7 @@ test("it keeps v1's dollar limit and holds the task's run with one notice when i
         (message) =>
           message.state === 'present' &&
           message.text ===
-            `The task "Meter" is held: it has a dollar limit, and its model has no price, so nixie can't count what it spends. It goes on by itself once the model has a price. Set one in the model settings.`,
+            `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to let it go on.`,
       ),
       'no notice yet',
     );
@@ -1013,7 +992,7 @@ test("it keeps v1's dollar limit and holds the task's run with one notice when i
       (message) =>
         message.state === 'present' &&
         message.text ===
-          `The task "Meter" is held: it has a dollar limit, and its model has no price, so nixie can't count what it spends. It goes on by itself once the model has a price. Set one in the model settings.`,
+          `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to let it go on.`,
     ).length,
     limits,
     tasks,
@@ -1049,7 +1028,7 @@ test("it runs the held task metered, after a restart, once prices are set, and s
           (message) =>
             message.state === 'present' &&
             message.text ===
-              `The task "Meter" is held: it has a dollar limit, and its model has no price, so nixie can't count what it spends. It goes on by itself once the model has a price. Set one in the model settings.`,
+              `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to let it go on.`,
         ),
       'no notice yet',
     );
@@ -1093,7 +1072,7 @@ test("it runs the held task metered, after a restart, once prices are set, and s
       (message) =>
         message.state === 'present' &&
         message.text ===
-          `The task "Meter" is held: it has a dollar limit, and its model has no price, so nixie can't count what it spends. It goes on by itself once the model has a price. Set one in the model settings.`,
+          `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to let it go on.`,
     ).length,
   }).toStrictEqual({
     tasks: [
@@ -1598,10 +1577,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'memory.forget',
     'memory.notices',
     'memory.undo',
+    'models.choose',
+    'models.connect',
+    'models.disconnect',
     'models.read',
-    'models.remove-profile',
-    'models.set-profile',
-    'models.set-roles',
     'reminders.forget',
     'rules.change',
     'rules.end-mandate',

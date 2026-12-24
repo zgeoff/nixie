@@ -1,10 +1,10 @@
 import { BlockList, isIPv4 } from 'node:net';
 import { isOneOf, isRecord } from '@zgeoff/std';
-import type { Effort, ProviderAPI, ProviderCredential, ProviderProfile } from '../types.ts';
+import { EFFORTS } from '../constants.ts';
+import type { ProviderAPI, ProviderCredential, ProviderProfile } from '../types.ts';
 import { PRIVATE_IPV4 } from './private-ipv4.ts';
 
 const APIS = ['anthropic-messages', 'openai-responses'] as const satisfies readonly ProviderAPI[];
-const EFFORTS = ['low', 'medium', 'high', 'xhigh'] as const satisfies readonly Effort[];
 const LIFETIMES = ['short', 'long'] as const;
 
 export type ParsedProfile =
@@ -33,14 +33,14 @@ export function parseProviderProfile(input: unknown): ParsedProfile {
   }
 
   if (typeof effort !== 'string' || !isOneOf(effort, EFFORTS)) {
-    return { kind: 'invalid', issue: 'set effort to low, medium, high or xhigh' };
+    return { kind: 'invalid', issue: 'set effort to low, medium, high, xhigh or max' };
   }
 
   if (typeof cacheLifetime !== 'string' || !isOneOf(cacheLifetime, LIFETIMES)) {
     return { kind: 'invalid', issue: 'set cacheLifetime to short or long' };
   }
 
-  const urlIssue = pickBaseURLIssue(baseURL);
+  const urlIssue = pickBaseURLIssue(baseURL, input['within'] !== undefined);
 
   if (urlIssue !== null || typeof baseURL !== 'string') {
     return { kind: 'invalid', issue: urlIssue ?? 'set baseURL' };
@@ -72,7 +72,7 @@ export function parseProviderProfile(input: unknown): ParsedProfile {
 }
 
 // The guest's request carries the whole URL, so a credential in it would reach the guest.
-function pickBaseURLIssue(baseURL: unknown): string | null {
+function pickBaseURLIssue(baseURL: unknown, hasRange: boolean): string | null {
   const url = typeof baseURL === 'string' ? URL.parse(baseURL) : null;
 
   if (
@@ -83,9 +83,10 @@ function pickBaseURLIssue(baseURL: unknown): string | null {
     return "set baseURL to the provider's https URL";
   }
 
-  // the broker sends the real key to the base URL, so plain http stays on this machine or network
-  if (url.protocol === 'http:' && !isLocalHost(url.hostname)) {
-    return 'baseURL uses http to a public host: use https, or http only to a loopback or private address';
+  // The broker sends the real key to the base URL, so plain http stays on this machine or network. A
+  // name can resolve anywhere, so only the range beside it keeps it there.
+  if (url.protocol === 'http:' && !isLocalHost(url.hostname) && !hasRange) {
+    return 'baseURL uses http to a host that may be public: use https, or a loopback or private address, or set within to the private range of its name';
   }
 
   // the same machine under another name, which no rule would match
@@ -99,6 +100,10 @@ function pickBaseURLIssue(baseURL: unknown): string | null {
 
   if (url.search !== '' || url.hash !== '' || baseURL.includes('?') || baseURL.includes('#')) {
     return 'baseURL holds a query or fragment: give an origin and a path only';
+  }
+
+  if (baseURL.includes('*')) {
+    return 'baseURL holds a *: name the one address';
   }
 
   return null;

@@ -79,7 +79,6 @@ export function buildListQuestions(
     describe: () => ({
       sentence: 'List the questions that wait for an answer',
       fields: [],
-      approvingChangesNothing: true,
     }),
     apply: async (tx, input) => {
       const threadID =

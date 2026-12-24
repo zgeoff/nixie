@@ -2,7 +2,7 @@ import { isRecord } from '@zgeoff/std';
 import { OUTSIDE_TEXT_MARK } from '../constants.ts';
 import { renderZonedTime } from '../time/render-zoned-time.ts';
 import type { BoundShortIDs, DamagedFile, ShownOutput, ThreadFileInfo } from '../types.ts';
-import { buildReplacedValue } from './build-replaced-value.ts';
+import { buildReplacedPath, buildReplacedValue } from './build-replaced-value.ts';
 import type { Replacement } from './build-replaced-value.ts';
 import { collectFieldSlots } from './collect-field-slots.ts';
 import { resolveShownFiles } from './resolve-shown-files.ts';
@@ -59,9 +59,18 @@ export async function resolveOutput(
     }),
   );
 
+  const all = [...replacements, ...files.replacements];
+  const toShown = (path: Replacement['path']) => buildReplacedPath(output, path, all);
+
   return {
-    value: buildReplacedValue(output, [...replacements, ...files.replacements]),
-    outside: [...outside, ...files.names],
+    value: buildReplacedValue(output, all),
+    files: files.replacements
+      .filter((file) => isRecord(file.value))
+      .map((file) => toShown(file.path)),
+    outside: [...outside, ...files.names].map((words) => ({
+      path: toShown(words.path),
+      value: words.value,
+    })),
   };
 }
 

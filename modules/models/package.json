@@ -2,7 +2,7 @@
   "name": "@heynixie/models",
   "version": "0.0.0",
   "private": true,
-  "description": "model profiles, the profile each role runs on, and their prices",
+  "description": "the providers the user connects, and the model that the conversation, tasks and small requests run on",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -10,8 +10,15 @@
   "dependencies": {
     "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
     "@heynixie/settings": "workspace:*",
+    "@heynixie/wire": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "tiny-invariant": "catalog:"
   }
 }

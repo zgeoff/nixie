@@ -14,7 +14,6 @@ export type {
   Sites,
 } from './service/attach-use.ts';
 
-export type { MountedSecret } from './service/build-mounted-use.ts';
 export type { SecretsService } from './service/types.ts';
 export { secrets } from './service/secrets.ts';
 export type { SignInHandle } from './service/build-sign-in-use.ts';

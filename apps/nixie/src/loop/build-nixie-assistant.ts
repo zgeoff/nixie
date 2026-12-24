@@ -27,7 +27,6 @@ import type {
 } from './build-nixie-assistant-features.ts';
 import { collectFeatureNames } from './collect-feature-names.ts';
 import { makeStatusContext } from './make-status-context.ts';
-import { readRoleModel } from './read-role-model.ts';
 
 // What the capabilities table gives the assistant, read as the assistant is built.
 export interface NixieAssistantReach {
@@ -150,17 +149,42 @@ export function buildNixieAssistant(
     ...(source === null || source.guest === null
       ? {}
       : { guest: sandboxes.persistent(source.guest) }),
-    readModel: (wired, feature) => {
-      const role = feature === TASKS_FEATURE ? 'task' : 'conversation';
-
+    readModel: async (wired, asked) => {
       if (source === null) {
-        return Promise.resolve(null);
+        return { kind: 'model', provider: null, text: 'This nixie runs no model.' };
       }
 
-      return source.readHost().isReady
-        ? readRoleModel(source, wired, role)
-        : Promise.resolve({ waitsFor: { kind: 'sandbox-host' } });
+      if (!source.readHost().isReady) {
+        return { kind: 'sandbox-host' };
+      }
+
+      const role = asked.feature === TASKS_FEATURE ? 'task' : 'conversation';
+
+      const read = await source.readModel(wired, { role, inTurn: asked.inTurn });
+
+      invariant(read !== null, 'only small requests can have no model');
+
+      if (read.kind === 'waiting') {
+        return { kind: 'model', provider: read.provider, text: read.text };
+      }
+
+      if (role !== 'task' || read.isPriced) {
+        return read;
+      }
+
+      const needsPrice = await tasked.needsPrice(wired, asked.threadID);
+
+      return needsPrice
+        ? {
+            kind: 'model',
+            provider: read.provider,
+            text: "The task has a dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to let it go on.",
+          }
+        : read;
     },
+    watchedThreadID: CONVERSATION_THREAD_ID,
+    modelWakesOn: ['models.provider', 'models.settings', 'secrets.secret', 'rules.rule'],
+    ...(source === null ? {} : { onRequestPriced: source.noteRequestEnded }),
     readContext,
     contextOperations,
     words: built.words,

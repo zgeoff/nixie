@@ -10,10 +10,13 @@ import { collectAnswerText } from './build-model-request.ts';
 import { pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickOpenedScope } from './pick-opened-scope.ts';
 import { pickUnkeptAnswer } from './pick-unkept-answer.ts';
+import { readHasLostWords } from './read-has-lost-words.ts';
 import type { AnswerEvent } from './run-model-request.ts';
+import { sendTurnRestarted } from './send-turn-restarted.ts';
 import { sendUpdate } from './send-update.ts';
 import { toJsonObject } from './to-json-object.ts';
 import type { AnsweredRequest, StepRun } from './types.ts';
+import { writeForgottenAnswer } from './write-forgotten-answer.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
 // The answer, its reply and the turn's end commit together, so a kill can neither lose the reply
@@ -40,6 +43,26 @@ export async function writeAnswer(
       if (isStale) {
         return false;
       }
+    }
+
+    const ended = {
+      turnID,
+      requestID,
+      startedAtMs: answer.startedAtMs,
+      startedSeq: answer.startedSeq,
+      sentTo: answer.sentTo,
+      purpose: 'turn',
+      error: null,
+      usage: event.usage ?? null,
+      isFree: false,
+    } as const;
+
+    const hasLost = await readHasLostWords(tx, run, answer.sentIDs);
+
+    if (hasLost) {
+      await writeForgottenAnswer(tx, run, ended);
+
+      return false;
     }
 
     const messageID =
@@ -73,15 +96,7 @@ export async function writeAnswer(
     }
 
     if (!isRepeat) {
-      await writeRequestVerdict(tx, run, {
-        turnID,
-        requestID,
-        startedAtMs: answer.startedAtMs,
-        purpose: 'turn',
-        isAnswered: true,
-        usage: event.usage ?? null,
-        source: event.message.source,
-      });
+      await writeRequestVerdict(tx, run, ended);
     }
 
     if (isFinal) {
@@ -121,6 +136,10 @@ export async function writeAnswer(
     throw error;
   }
 
+  if (!isKept && !isRepeat) {
+    sendTurnRestarted(run, turnID);
+  }
+
   if (isKept && isFinal) {
     sendUpdate(run.runtime, { kind: 'turn-ended', threadID, turnID, outcome: 'finished' });
   }
@@ -142,7 +161,7 @@ function collectToolUseInputs(event: AnswerEvent): Map<string, JsonObject> {
 }
 
 // Whether a held answer no longer fits what the thread holds now: the user interrupted, something came
-// that the model has yet to read, or a record was erased since the step read them.
+// that the model has yet to read, or its request held words that were forgotten since.
 async function readIsStale(
   tx: ReadTx<LoopScope>,
   run: StepRun,
@@ -152,13 +171,9 @@ async function readIsStale(
 
   const records = pickCurrentTranscript(stored);
 
-  const erased = new Set(run.records.flatMap((record) => (record.erased ? [record.eventID] : [])));
+  const hasLost = await readHasLostWords(tx, run, answer.sentIDs);
 
-  return (
-    run.thread.step.isInterrupted() ||
-    pickUnkeptAnswer(answer, records) === null ||
-    records.some((record) => record.erased && !erased.has(record.eventID))
-  );
+  return hasLost || run.thread.step.isInterrupted() || pickUnkeptAnswer(answer, records) === null;
 }
 
 // Every token the request read, and the answer's, which the next request reads too.
@@ -209,10 +224,12 @@ async function writeUnkeptAnswer(run: StepRun, unkept: UnkeptAnswer): Promise<vo
       turnID: unkept.turnID,
       requestID: unkept.answer.requestID,
       startedAtMs: unkept.answer.startedAtMs,
+      startedSeq: unkept.answer.startedSeq,
+      sentTo: unkept.answer.sentTo,
       purpose: 'turn',
-      isAnswered: false,
+      error: 'unknown',
       usage: unkept.answer.event.usage ?? null,
-      source: unkept.answer.event.message.source,
+      isFree: false,
     });
   });
 }

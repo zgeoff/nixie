@@ -22,6 +22,9 @@ function setupTest(known: Readonly<Record<string, SubjectRef>>) {
     cover: cover.optional(),
     photoFirst: z.union([photo, words]).optional(),
     wordsFirst: z.union([words, photo]).optional(),
+    link: z.union([z.url(), field.file()]).optional(),
+    timeOrFile: z.union([field.time(), field.file()]).optional(),
+    captions: z.record(field.file(), z.string()).optional(),
   });
 
   const schema = z.toJSONSchema(toolInput);
@@ -129,5 +132,63 @@ test('it resolves an imported v1 short ID beside a short ID of the new shape', a
   expect(translated).toStrictEqual({
     kind: 'translated',
     value: { plants: ['plant-1', 'plant-2'], source: { type: 'garden.bed', id: 'bed-1' } },
+  });
+});
+
+test.each([
+  ['a file, by its short ID', 'fle_7q3z', 'file-1'],
+  ['a link, as it is', 'https://example.com/bed.png', 'https://example.com/bed.png'],
+  ['the short ID of another record, as it is', 'bed_4k2a', 'bed_4k2a'],
+])('it passes on in a choice of a link or a file %s', async (_name, link, passed) => {
+  const ctx = setupTest({
+    bed_4k2a: { type: 'garden.bed', id: 'bed-1' },
+    fle_7q3z: { type: 'files.file', id: 'file-1' },
+  });
+
+  const translated = await ctx.resolve({ plants: [], source: 'bed_4k2a', link });
+
+  expect(translated).toStrictEqual({
+    kind: 'translated',
+    value: { plants: [], source: { type: 'garden.bed', id: 'bed-1' }, link: passed },
+  });
+});
+
+test("it resolves a file's short ID in the name of a key", async () => {
+  const ctx = setupTest({
+    bed_4k2a: { type: 'garden.bed', id: 'bed-1' },
+    fle_7q3z: { type: 'files.file', id: 'file-1' },
+  });
+
+  const translated = await ctx.resolve({
+    plants: [],
+    source: 'bed_4k2a',
+    captions: { fle_7q3z: 'the bed in June' },
+  });
+
+  expect(translated).toStrictEqual({
+    kind: 'translated',
+    value: {
+      plants: [],
+      source: { type: 'garden.bed', id: 'bed-1' },
+      captions: { 'file-1': 'the bed in June' },
+    },
+  });
+});
+
+test("it resolves a file's short ID in a choice of a time or a file", async () => {
+  const ctx = setupTest({
+    bed_4k2a: { type: 'garden.bed', id: 'bed-1' },
+    fle_7q3z: { type: 'files.file', id: 'file-1' },
+  });
+
+  const translated = await ctx.resolve({
+    plants: [],
+    source: 'bed_4k2a',
+    timeOrFile: 'fle_7q3z',
+  });
+
+  expect(translated).toStrictEqual({
+    kind: 'translated',
+    value: { plants: [], source: { type: 'garden.bed', id: 'bed-1' }, timeOrFile: 'file-1' },
   });
 });
