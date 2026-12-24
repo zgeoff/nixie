@@ -158,7 +158,6 @@ const description = z.object({
   sentence: z.string(),
   fields: z.array(descriptionField),
   approveLabel: z.string().exactOptional(),
-  approvingChangesNothing: z.literal(true).exactOptional(),
 });
 
 const leftOut = z.object({ name: z.string(), reason: z.string() });

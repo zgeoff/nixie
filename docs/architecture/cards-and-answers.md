@@ -32,6 +32,18 @@ it takes the answer. A card that reads differently now gets `stale`, so the user
 words they didn't see. The version covers private words too, though the card shows only that they
 are there. An approval that leaves them closed is still refused when they changed.
 
+An answer to a card whose action can no longer do anything is wasted, so a feature keeps such a card
+off the page in two places:
+
+- Before a card goes up, an operation's `check` refuses an action that can't work, such as a forget
+  of a message that is gone.
+- While a card waits, its action names what it acts on in the `uses` of its impact. When that thing
+  changes, the feature calls `tx.withdrawQuestions` in the same commit. The cards close, and whoever
+  asked hears why.
+
+A forget withdraws each card that names what it erases in `uses` or was drawn from its words, with
+no call from the feature. A question about a send that may have gone stays open.
+
 The first answer to commit counts, and any later one hears what became of the action. The page
 answers several routine cards with one `kernel.answer` for each, so a stale card holds back no
 other. The kernel doesn't know which cards are routine, because another distribution may judge that

@@ -13,6 +13,9 @@ export async function startChatHost() {
   const gives: GivenFiles[] = [];
   const giving: { refusal: FileRefusal | null } = { refusal: null };
 
+  // The operation that the rules ask about, or null for none.
+  const asking: { operation: string | null } = { operation: null };
+
   const createParts = () => {
     const built = createTestConversation({
       ownerID: 'owner',
@@ -50,6 +53,11 @@ export async function startChatHost() {
     services: first.built.services,
     actors: [{ id: 'owner', label: 'Owner' }, { id: 'assistant', label: 'Assistant' }, helper],
     startMs: 1_800_000_000_000,
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind: input.operation === asking.operation && input.check.kind === 'new' ? 'ask' : 'allow',
+        reason: { text: 'the test policy', credits: [] },
+      }),
   });
 
   const [chat] = first.built.features;
@@ -61,6 +69,7 @@ export async function startChatHost() {
     chat,
     gives,
     giving,
+    asking,
     owner: testHost.capability(),
     helper: testHost.host.capability(helper, ['conversation.post']),
     read: testHost.read,

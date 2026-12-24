@@ -264,6 +264,21 @@ test('it delivers the result as it stands at delivery, without what a forget era
   ]);
 });
 
+test('it says what withdrew the question when a forget erased the action it held', async () => {
+  const ctx = await setupTest();
+  const actionID = await ctx.askDamaged();
+
+  await ctx.forgetAction(actionID);
+  await ctx.runWorker('kernel.due');
+
+  expect(ctx.notices.map((notice) => notice.question)).toStrictEqual([
+    {
+      shortID: expect.stringMatching(/^qst_/u),
+      withdrawnBy: { kind: 'forget', subject: { type: 'kernel.action', id: actionID } },
+    },
+  ]);
+});
+
 test('it delivers the notice of a forgotten action whose record was damaged, and the notices beside it', async () => {
   const ctx = await setupTest();
   const damagedID = await ctx.askDamaged();

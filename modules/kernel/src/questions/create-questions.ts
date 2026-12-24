@@ -234,6 +234,7 @@ async function withdrawQuestions(
       questionID: row.question_id,
       reason: row.reason,
       cause: action?.cause ?? [],
+      uses: row.uses === null ? [] : QUESTION_SCHEMAS.uses.parse(JSON.parse(row.uses)),
       inputErased: await parts().actions.readIsInputErased(ktx, actionID),
       raisedEventErased: erased.has(row.raised_event_id),
       isSendOver: await readIsSendOver(ktx, row.send_id),
