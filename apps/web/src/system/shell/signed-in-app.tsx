@@ -52,6 +52,8 @@ export interface SignedInAppProps {
 const SIGNED_OUT_NOTICE =
   'You signed out. The browsers you signed in from here stay signed in, and you can sign them out on the Devices page of a browser you trust.';
 
+const SESSION_ENDED_NOTICE = describeCallError(new ORPCError('UNAUTHORIZED'));
+
 // Everything the pages need, built once per enrolment and once more after each unlock: the query cache, the live stream, each
 // module's own state, and the router. A refused session anywhere signs the owner out; a stopping
 // nixie keeps the session while the reads try again.
@@ -77,7 +79,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       page.hasEnded = true;
 
       if (!page.isSigningOut) {
-        clearPage(describeCallError(new ORPCError('UNAUTHORIZED')));
+        clearPage(SESSION_ENDED_NOTICE);
       }
     };
 
@@ -130,6 +132,8 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
     const signOut = async (): Promise<void> => {
       page.isSigningOut = true;
 
+      let notice = SIGNED_OUT_NOTICE;
+
       try {
         await props.client.session.signOut({});
       } catch (error) {
@@ -137,6 +141,9 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
           page.isSigningOut = false;
           throw error;
         }
+
+        // another browser may have ended the session first, and with it those signed in from here
+        notice = SESSION_ENDED_NOTICE;
       }
 
       // the words you wrote leave this browser with the session
@@ -146,7 +153,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
         globalThis.reportError(error);
       }
 
-      clearPage(SIGNED_OUT_NOTICE);
+      clearPage(notice);
     };
 
     return {
