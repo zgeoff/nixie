@@ -24,10 +24,6 @@ export const CONFIG_SETTINGS = {
     shape: 'text',
     about: 'How long the conversation is idle before nixie wakes it, such as 15m.',
   },
-  NIXIE_TELLS_FORGETS: {
-    shape: 'text',
-    about: 'Whether the model reads a line when you forget a message: yes or no. yes by default.',
-  },
   NIXIE_LOG_LEVEL: { shape: 'text', about: 'debug, info, warn or error. info by default.' },
   NIXIE_PORT: { shape: 'number', about: 'The port that serves the API and the web client.' },
   NIXIE_LISTEN: {
