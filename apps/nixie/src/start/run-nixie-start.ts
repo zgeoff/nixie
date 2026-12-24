@@ -217,7 +217,7 @@ async function openHost(
       {
         reason: 'model',
         detail:
-          'check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset NIXIE_MODEL_API to start nixie without a model',
+          'check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset them all to start nixie without a model',
       },
       { ...toErrorFields(started.error), ...pickErrorPath(started.error) },
     );

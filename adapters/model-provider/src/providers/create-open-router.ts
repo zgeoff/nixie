@@ -1,6 +1,7 @@
 import type { ListedModel, PictureLimits } from '../types.ts';
 import { buildProvider } from './build-provider.ts';
 import { buildSites } from './build-sites.ts';
+import { PRICES_FROM } from './constants.ts';
 import { readListedModels } from './read-listed-models.ts';
 import type { ModelSource, PastedKey } from './types.ts';
 
@@ -34,6 +35,7 @@ export function createOpenRouter(options: OpenRouterOptions = {}): ModelSource<P
       asks: "Paste an API key. Make one in OpenRouter's settings, under Keys.",
     },
     models: toAdjusted(readListedModels('openrouter'), adjust),
+    pricesFrom: PRICES_FROM,
     route: ROUTE,
     pickCredential: (choice) => ({
       kind: 'openrouter_key',

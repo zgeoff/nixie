@@ -78,6 +78,7 @@ interface Provider<Profile> {
   connect: PastedKey | CodeSignIn | DeploymentKey | { kind: 'none' };
   reaches: { origin: string; within?: string }; // where its model requests go
   models: readonly OfferedModel[];
+  pricesFrom?: string; // the day the prices were listed, for the page. Left out for prices you typed
   buildProfile: (choice: ModelChoice) => Profile;
   findPrice: (model: string, usage: ModelUsage) => number | null; // dollars. null when no price is known
 }
@@ -126,7 +127,8 @@ await act('models.disconnect', { provider: 'openrouter' });
 
 await act('models.read', {});
 // → { providers: [{ id: 'chatgpt-plan', name, state: 'connected', signIn: null, account: 'fern@example.com, plan plus',
-//                   fingerprint: '3f9a11c2', lastDay: null, asks, models: [...] }],
+//                   connect: 'code', isPlainHTTP: false, fingerprint: '3f9a11c2', lastDay: null, asks: null,
+//                   pricesFrom: '2027-03-01', models: [...] }],
 //     conversation: { choice, waiting: null },
 //     task: { choice: null, waiting: null },
 //     small: null,
@@ -144,7 +146,11 @@ interface ModelChoice {
 }
 
 type ProviderState = 'connected' | 'not-connected' | 'ended' | 'key-refused';
-type SignInUnderWay = { state: 'waiting' | 'failed'; endsAtMs: number; reason: string | null }; // signIn on a provider
+type SignInUnderWay = {
+  state: 'waiting' | 'failed';
+  endsAtMs: number | null;
+  reason: string | null;
+}; // signIn on a provider
 ```
 
 The operations are yours alone. The key is secret input, and the code is secret output. Connecting
@@ -261,6 +267,7 @@ and the old one isn't sent to a company that never saw it. A turn under way keep
 ### The deployment's first key
 
 - With no choice made, every role runs on `first.choice`. With none, nixie starts and waits for one.
+  The deployment still gives it the sandbox host and the model image, which every model needs.
 - nixie keeps the key and the digest of its file in one commit, so the next start takes it once.
 - `first` and `createDeploymentProvider` take `readKey`, and `prices` and `lastDay` where you know
   them.

@@ -1,5 +1,6 @@
 import { buildProvider } from './build-provider.ts';
 import { buildSites } from './build-sites.ts';
+import { PRICES_FROM } from './constants.ts';
 import { readListedModels } from './read-listed-models.ts';
 import type { ModelSource, PastedKey } from './types.ts';
 
@@ -19,6 +20,7 @@ export function createClaudePlan(): ModelSource<PastedKey> {
       asks: 'Paste the token that the command `claude setup-token` prints. It lasts a year.',
     },
     models: readListedModels('anthropic'),
+    pricesFrom: PRICES_FROM,
     route: ROUTE,
   });
 }

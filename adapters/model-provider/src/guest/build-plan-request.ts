@@ -6,9 +6,9 @@ export interface PlanRequest {
   readonly init: RequestInit;
 }
 
-// The model gateway's plan route takes the request at <baseURL>/responses with a plain JSON body,
-// and refuses an account header, because it holds the login. The provider package sends the
-// request to <baseURL>/codex/responses, compresses the body, and names the account from its token.
+// A ChatGPT plan takes plain JSON at <baseURL>/responses, and reads the account from the real token.
+// The provider package sends to <baseURL>/codex/responses, compresses the body, and names the
+// stand-in's account.
 export function buildPlanRequest(baseURL: string, init: RequestInit = {}): PlanRequest {
   const headers = new Headers(init.headers);
 

@@ -3,6 +3,7 @@ import type { Provider } from '@earendil-works/pi-ai/models';
 import { createModels, getSupportedThinkingLevels } from '@earendil-works/pi-ai/models';
 import { anthropicProvider } from '@earendil-works/pi-ai/providers/anthropic';
 import { openaiProvider } from '@earendil-works/pi-ai/providers/openai';
+import { openaiCodexProvider } from '@earendil-works/pi-ai/providers/openai-codex';
 import { openrouterProvider } from '@earendil-works/pi-ai/providers/openrouter';
 import type { Effort, ListedModel } from '../types.ts';
 import { toListedRates } from './to-listed-rates.ts';
@@ -13,6 +14,7 @@ export function listModels(): Readonly<Record<string, readonly ListedModel[]>> {
   return {
     anthropic: collectModels(anthropicProvider()),
     openai: collectModels(openaiProvider()),
+    chatgpt: collectModels(openaiCodexProvider()),
     openrouter: collectModels(openrouterProvider()),
   };
 }

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
+import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
 import {
   COPY_FILES,
   openSqliteStore,
@@ -14,9 +15,11 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { startModelHost } from '../start/test-utils/start-model-host.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { openBrowserPage } from './open-browser-page.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
+import { setupProcessSandboxes } from './setup-process-sandboxes.ts';
 import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney } from './start-served-journey.ts';
 import { startStreamCounter } from './start-stream-counter.ts';
@@ -123,6 +126,26 @@ async function setupTest() {
       invariant(joined.kind === 'joined', `the restore ended ${joined.kind}`);
 
       return { dataPath, rootKeyPath: store.rootKeyPath };
+    },
+
+    // Serves the web client from a new nixie whose settings name no model. Its shed is a provider
+    // that gives the answer once it holds a key.
+    startNew: async (answer: string) => {
+      const shed = serveScriptedModelAPI([
+        buildMessagesStream({ blocks: [{ type: 'text', text: answer }], stopReason: 'end_turn' }),
+      ]);
+
+      onTestFinished(() => shed.stop());
+
+      const host = await startModelHost({
+        runtime: setupProcessSandboxes(),
+        baseURL: shed.baseURL,
+        shedURL: `${shed.baseURL}/shed`,
+        isNew: true,
+        webDir: await writeWebClientBuild(folder),
+      });
+
+      return { ...host, requests: shed.requests };
     },
 
     // Serves the web client's build beside the API, on the installed store unless the test names
@@ -1434,4 +1457,46 @@ test('it goes on to the page that finishes an outside sign-in once a signed-out 
   const shown = await page.waitForText('No sign-in waits for this page.');
 
   expect(shown).toInclude('Finish signing in');
+});
+
+test('it answers the message that waited once you connect the first model on the page and choose it', async () => {
+  const ctx = await setupTest();
+  const fresh = await ctx.startNew('Sow the peas in March.');
+  const page = await openBrowserPage(fresh.url, fresh.issueCode);
+
+  await page.signInWithPasskey();
+  await page.waitForSelector('textarea');
+  await page.send('When should I sow the peas?');
+  await page.waitForText('When should I sow the peas?');
+  await page.view.navigate(`${fresh.url}/models`);
+  await page.waitForText('The shed');
+  await page.view.scrollTo('li[aria-label="The shed"] button');
+  await page.view.click('li[aria-label="The shed"] button');
+  await page.waitForSelector('form[aria-label="Connect The shed"] input');
+  await page.view.scrollTo('form[aria-label="Connect The shed"] input');
+  await page.view.click('form[aria-label="Connect The shed"] input');
+  await page.view.type('a-shed-key');
+  await page.clickButton('Save the key');
+  await page.waitForSelector('optgroup[label="The shed"]');
+  await page.updateChoice('select[aria-label=Model]', 'The shed');
+  await page.clickButton('Use it');
+
+  const texts = await waitFor(async () => {
+    const read = await fresh.readTexts();
+
+    expect(read).toHaveLength(2);
+
+    return read;
+  });
+
+  await page.view.navigate(`${fresh.url}/`);
+  await page.waitForText('Sow the peas in March.');
+
+  expect({
+    texts,
+    keys: fresh.requests.map((request) => request.headers['x-api-key']),
+  }).toStrictEqual({
+    texts: ['When should I sow the peas?', 'Sow the peas in March.'],
+    keys: ['a-shed-key'],
+  });
 });

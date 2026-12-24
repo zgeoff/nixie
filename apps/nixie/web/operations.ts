@@ -2806,12 +2806,12 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Connects a model provider with a pasted key. Connecting again puts the new key in the place of the old one.
+    // Connects a model provider with a pasted key, or starts a sign-in whose code models.read-sign-in shows. The old key or sign-in works until the new one is kept.
     // effects: models.connect
     readonly 'models.connect': {
       readonly input: {
         readonly provider: string;
-        readonly key: string;
+        readonly key?: string;
         readonly lastDay?: string;
       };
       readonly output: null;
@@ -2823,6 +2823,11 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'takes-no-key';
             readonly name: string;
+          }
+        | {
+            readonly kind: 'needs-key';
+            readonly name: string;
+            readonly asks: string;
           };
     };
 
@@ -2845,9 +2850,18 @@ declare module '@heynixie/contract' {
           readonly id: string;
           readonly name: string;
           readonly state: 'connected' | 'not-connected' | 'ended' | 'key-refused';
+          readonly connect: 'paste' | 'code' | 'none';
+          readonly account: string | null;
+          readonly signIn: {
+            readonly state: 'waiting' | 'failed';
+            readonly endsAtMs: number | null;
+            readonly reason: string | null;
+          } | null;
+          readonly isPlainHTTP: boolean;
           readonly fingerprint: string | null;
           readonly lastDay: string | null;
           readonly asks: string | null;
+          readonly pricesFrom: string | null;
           readonly models: readonly {
             readonly id: string;
             readonly name: string;
@@ -2909,6 +2923,20 @@ declare module '@heynixie/contract' {
         >;
         readonly issues: readonly string[];
       };
+      readonly refusal: never;
+    };
+
+    // Shows the code to type at a model provider while a sign-in waits for it.
+    // effects: models.read-sign-in
+    readonly 'models.read-sign-in': {
+      readonly input: {
+        readonly provider: string;
+      };
+      readonly output: {
+        readonly address: string;
+        readonly code: string;
+        readonly endsAtMs: number;
+      } | null;
       readonly refusal: never;
     };
 

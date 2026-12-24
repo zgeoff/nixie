@@ -108,6 +108,15 @@ async function setupTest(
       });
     },
 
+    // Starts a nixie whose settings name no model, on the same runtime and shed.
+    startNew: () =>
+      startModelHost({
+        runtime,
+        baseURL: api.baseURL,
+        shedURL: `${shed.baseURL}/shed`,
+        isNew: true,
+      }),
+
     // Waits until the conversation shows this many messages.
     waitForTexts: (count: number) =>
       waitFor(async () => {
@@ -455,4 +464,35 @@ test('it goes on with a turn whose key was refused once the key file holds anoth
     answer: 'Sow the peas in March.',
     keys: ['orchard-secret-key', 'orchard-new-key'],
   });
+});
+
+test('it answers the message that waited once you connect the first model and choose it', async () => {
+  const ctx = await setupTest(
+    [],
+    [
+      buildMessagesStream({
+        blocks: [{ type: 'text', text: 'Sow the peas in March.' }],
+        stopReason: 'end_turn',
+      }),
+    ],
+  );
+
+  const fresh = await ctx.startNew();
+
+  await fresh.post('When should I sow the peas?');
+  await fresh.you.act('models.connect', { provider: 'shed', key: 'a-shed-key' });
+
+  await fresh.you.act('models.choose', {
+    conversation: { provider: 'shed', model: 'claude-sonnet-5-5', effort: 'low' },
+  });
+
+  const texts = await waitFor(async () => {
+    const read = await fresh.readTexts();
+
+    expect(read).toHaveLength(2);
+
+    return read;
+  });
+
+  expect(texts).toStrictEqual(['When should I sow the peas?', 'Sow the peas in March.']);
 });
