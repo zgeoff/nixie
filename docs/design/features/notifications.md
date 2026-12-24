@@ -182,10 +182,12 @@ const push = kit.operation({
 
 `postWebPush` encrypts the payload with `node:crypto`, as RFC 8291 says, with a new key pair and a
 new salt for each push. A test holds it to the RFC's own example. It pads each payload to 1 KiB,
-because the length of a push would tell the push service which page the notice links to. v1 uses the
-`web-push` package, which also wants the private key to sign the token with, and secrets never gives
-one out. nixie would take one function from it, so v2 doesn't add the package. It builds the signed
-token itself.
+because the length of a push would tell the push service which page the notice links to. The push
+service can still tell a ring from a count, and a silent push from a loud one. It has to know how
+long to keep a push and how urgent it is, or a ring could arrive after the call has ended. v1 uses
+the `web-push` package, which also wants the private key to sign the token with, and secrets never
+gives one out. nixie would take one function from it, so v2 doesn't add the package. It builds the
+signed token itself.
 
 | The push service answers  | The attempt                                                                                                          |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -237,8 +239,8 @@ feature's own events. Each round does this, in order:
   that had nothing to say, told it nothing.
 - For a count, the attempt asks the questions of step 6 again, because it can come long after the
   notice: a push can wait for a busy service, or for the next start after a crash. When one of them
-  holds it, the push ends as `held`. A notice that reached no browser, and had a push held, covers
-  nothing, so its items are new again.
+  holds it, the push ends as `held`. A notice that reached no browser, and had a push held, no
+  longer covers the items it brought, so they are new again.
 - An alert ends as `nothing` when its attempt counts zero, and so does a push when there is a later
   count for the same browser.
 - When something else changes while an alert still waits for a busy push service, and no browser has
@@ -338,6 +340,8 @@ The page is **Notifications**, at `/notifications`. It shows one of these:
 - Below, it shows your quiet hours as two times, with **Save** and **Clear**, the two waits in
   seconds, and what waits: each source's label and count, linked to its page. When nothing waits, it
   says "Nothing waits for you now."
+- When the browser fails to answer, it says "This browser did not say whether notifications are on.
+  Load the page again."
 - On each visit, the page sends nixie the registration that the browser holds. It says "on" only
   once nixie has taken it, so a write that failed never leaves you without notifications.
 - A registration works only with the key it was made with. When its `applicationServerKey` differs
