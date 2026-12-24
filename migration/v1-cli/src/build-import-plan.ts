@@ -4,6 +4,7 @@ import { openRootKeyRing, openSqliteStore } from '@heynixie/store-sqlite';
 import { v1Code } from '@heynixie/v1-code';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { v1Definitions } from '@heynixie/v1-definitions';
+import { v1Images } from '@heynixie/v1-images';
 import { createKernelTarget } from '@heynixie/v1-import';
 import type { ImportPlan, ImportTarget } from '@heynixie/v1-import';
 import { v1Loop } from '@heynixie/v1-loop';
@@ -120,6 +121,9 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         }),
         v1Definitions({ definitionsDir: settings.definitionsDir }),
         v1Code(),
+
+        // after the code runs, whose files some images came from
+        v1Images(),
       ];
     },
   };

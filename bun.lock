@@ -420,6 +420,7 @@
         "@heynixie/v1-code": "workspace:*",
         "@heynixie/v1-conversation": "workspace:*",
         "@heynixie/v1-definitions": "workspace:*",
+        "@heynixie/v1-images": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
         "@heynixie/v1-loop": "workspace:*",
         "@heynixie/v1-memory": "workspace:*",
@@ -503,6 +504,24 @@
       },
       "devDependencies": {
         "@heynixie/instructions": "workspace:*",
+      },
+    },
+    "migration/v1-images": {
+      "name": "@heynixie/v1-images",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/images": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/secrets": "workspace:*",
       },
     },
     "migration/v1-import": {
@@ -794,6 +813,7 @@
       "name": "@heynixie/images",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/events": "workspace:*",
         "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/secrets": "workspace:*",
@@ -1560,6 +1580,8 @@
     "@heynixie/v1-conversation": ["@heynixie/v1-conversation@workspace:migration/v1-conversation"],
 
     "@heynixie/v1-definitions": ["@heynixie/v1-definitions@workspace:migration/v1-definitions"],
+
+    "@heynixie/v1-images": ["@heynixie/v1-images@workspace:migration/v1-images"],
 
     "@heynixie/v1-import": ["@heynixie/v1-import@workspace:migration/v1-import"],
 

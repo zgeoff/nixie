@@ -1,0 +1,700 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { openEventLog, openLocalKeyRing } from '@heynixie/events';
+import { importEvents } from '@heynixie/events/import';
+import type { ImportRecord } from '@heynixie/events/import';
+import { createStoreStorage, files } from '@heynixie/files';
+import { buildFileImport, writeImportedBytes } from '@heynixie/files/import';
+import { encodeTestPicture } from '@heynixie/files/test-utils';
+import { createImages } from '@heynixie/images';
+import { allowAll, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
+import type { ScrubPayload } from '@heynixie/kernel';
+import {
+  activateImport,
+  buildSubjectsService,
+  buildTestCapabilities,
+  createTestIDs,
+  manualClock,
+  stageImport,
+} from '@heynixie/kernel/test-utils';
+import { secrets } from '@heynixie/secrets';
+import { createTestStore } from '@heynixie/storage/test-utils';
+import type { StagedStore } from '@heynixie/v1-import/extension';
+import { buildV1Record, createV1TestSource } from '@heynixie/v1-import/test-utils';
+import invariant from 'tiny-invariant';
+import { buildV1ImageSQL } from './test-utils/build-v1-image-sql.ts';
+import type { V1ImageRow } from './test-utils/build-v1-image-sql.ts';
+import { v1Images } from './v1-images.ts';
+
+interface V1TestImage {
+  // its call is the record before it
+  readonly row: V1ImageRow;
+  readonly content: Uint8Array;
+  readonly prompt?: string;
+  readonly references?: readonly string[];
+
+  // the code file that an import copied
+  readonly file?: string;
+
+  // what became of its tool result in v1
+  readonly fate?: 'forgotten' | 'lost';
+}
+
+interface V1Named {
+  readonly sequence: number;
+  readonly imageID: string;
+  readonly name: string | null;
+  readonly fate?: 'forgotten';
+}
+
+interface V1Contents {
+  readonly images: readonly V1TestImage[];
+  readonly names?: readonly V1Named[];
+
+  // code files that the import of code runs brought, by their v1 ID
+  readonly codeFiles?: readonly string[];
+
+  // rows beyond the images above, such as a damaged one
+  readonly extraSQL?: readonly string[];
+}
+
+// A v1 source that holds the images, a staged store whose history holds each record as the general
+// import writes it, then a kernel host with the images on the same store, as nixie starts once the
+// import activates.
+async function setupTest(contents: V1Contents) {
+  const names = contents.names ?? [];
+
+  const v1 = createV1TestSource({
+    records: [
+      ...contents.images.flatMap((image) => [
+        buildV1Record({ sequence: image.row.sequence - 1, kind: 'tool_called' }),
+        buildV1Record({
+          sequence: image.row.sequence,
+          kind: 'tool_result',
+          parent: image.row.sequence - 1,
+        }),
+      ]),
+      ...names.map((named) =>
+        buildV1Record({
+          sequence: named.sequence,
+          kind: 'image.named',
+          payload: JSON.stringify({ image: named.imageID }),
+        }),
+      ),
+    ].toSorted((left, right) => left.sequence - right.sequence),
+    extraSQL: [
+      ...buildV1ImageSQL(contents.images.map((image) => image.row)),
+      ...(contents.extraSQL ?? []),
+    ],
+  });
+
+  onTestFinished(() => {
+    v1.close();
+  });
+
+  const keyRing = openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 7));
+  const ids = createTestIDs();
+  const log = openEventLog({ keyRing, ids, projections: [], inMemory: [] });
+  const owner = { role: 'owner', id: crypto.randomUUID(), label: 'Owner' };
+  const assistant = { role: 'assistant', id: crypto.randomUUID(), label: 'Assistant' };
+  const clock = manualClock(1_000_000);
+  const opening = { keyRing, clock, ids, roles: { owner: 'Owner', assistant: 'Assistant' } };
+
+  const images = createImages({
+    providers: [],
+    defaults: {
+      defaultProfile: 'studio',
+      profiles: {
+        studio: {
+          provider: 'studio',
+          model: 'studio-1',
+          dollars: { '1024x1024': 0.04, '1536x1024': 0.04, '1024x1536': 0.04 },
+        },
+      },
+    },
+    isOwner: (actor) => actor.id === owner.id,
+    paid: {
+      readRoom: () => Promise.resolve({ kind: 'room' }),
+      charge: () => Promise.resolve({ kind: 'room' }),
+      settle: () => Promise.resolve(),
+    },
+    clock,
+  });
+
+  const features = [images.feature];
+  const secretsService = secrets.create({ alsoKnown: new Set() });
+  const desk = buildSubjectsService('desk', ['thread']);
+
+  const store = await createTestStore(
+    listOwnerSchemas([
+      ...features,
+      ...[secretsService, desk].flatMap((service) => service.owner ?? []),
+    ]),
+  );
+
+  const services = [
+    secretsService,
+    desk,
+    files.create({
+      storage: createStoreStorage(store),
+      userID: owner.id,
+      threadType: 'desk.thread',
+      scrubBytes: (bytes) => bytes,
+      uploads: [],
+    }),
+  ];
+
+  const kept = { ...store, close: () => Promise.resolve() };
+
+  const staged = await stageImport(kept, {
+    ...opening,
+    features,
+    services,
+    importedActors: [owner, assistant],
+  });
+
+  invariant(staged.kind === 'staged', () => `the store stages: ${JSON.stringify(staged)}`);
+
+  await store.withWriteTransaction((tx) => log.bindKeyRing(tx));
+
+  const eventIDs = new Map<number, string>();
+
+  const eventIDOf = (sequence: number) => {
+    const eventID = eventIDs.get(sequence) ?? crypto.randomUUID();
+
+    eventIDs.set(sequence, eventID);
+
+    return eventID;
+  };
+
+  const buildHistory = (
+    sequence: number,
+    kind: string,
+    content: ImportRecord['content'],
+  ): ImportRecord => ({
+    eventID: eventIDOf(sequence),
+    seq: sequence,
+    atMs: sequence * 1000,
+    actorID: assistant.id,
+    kind: `history.${kind}`,
+    subject: { type: 'history.thread', id: 'conversation' },
+    content,
+  });
+
+  const buildResult = (image: V1TestImage): ImportRecord['content'] => {
+    if (image.fate !== undefined) {
+      return { kind: 'erased', erasedAtMs: image.fate === 'forgotten' ? 1 : null };
+    }
+
+    const prompt = image.prompt;
+    const references = image.references;
+
+    const result = {
+      image: image.row.imageID,
+      ...(prompt === undefined ? {} : { prompt }),
+      ...(references === undefined ? {} : { references: [...references] }),
+    };
+
+    return {
+      kind: 'present',
+      payload: { fields: { result }, payload: {} },
+      attachments: [{ attachmentID: `${eventIDOf(image.row.sequence)}:0`, bytes: image.content }],
+    };
+  };
+
+  const history = [
+    ...contents.images.flatMap((image) => {
+      const input = image.file === undefined ? {} : { file: image.file };
+
+      return [
+        buildHistory(image.row.sequence - 1, 'tool_called', {
+          kind: 'present',
+          payload: { fields: { input }, payload: {} },
+        }),
+        buildHistory(image.row.sequence, 'tool_result', buildResult(image)),
+      ];
+    }),
+    ...names.map((named) => {
+      const content: ImportRecord['content'] =
+        named.fate === 'forgotten'
+          ? { kind: 'erased', erasedAtMs: 1 }
+          : {
+              kind: 'present',
+              payload: { fields: { name: named.name }, payload: { image: named.imageID } },
+            };
+
+      return buildHistory(named.sequence, 'image.named', content);
+    }),
+  ].toSorted((left, right) => (left.seq ?? 0) - (right.seq ?? 0));
+
+  const codeFiles = (contents.codeFiles ?? []).map((shortID) => ({
+    shortID,
+    fileID: crypto.randomUUID(),
+  }));
+
+  await store.withWriteTransaction(async (tx) => {
+    await importEvents(tx, log, history);
+
+    for (const codeFile of codeFiles) {
+      const built = buildFileImport(
+        {
+          ...codeFile,
+          name: 'chart.png',
+          mediaType: 'image/png',
+          content: new Uint8Array([1]),
+          feature: 'code',
+          threadIDs: [],
+          atMs: 1000,
+          actorID: assistant.id,
+          references: [],
+        },
+        () => crypto.randomUUID(),
+      );
+
+      await importEvents(tx, log, built.records);
+      await writeImportedBytes(tx, codeFile.fileID, built.sealed);
+    }
+  });
+
+  const target: StagedStore = {
+    write: (work) => store.withWriteTransaction((tx) => work(tx, log)),
+    read: (work) => store.withReadTransaction((tx) => work(tx, log)),
+    eventIDOf,
+    actors: { ownerID: owner.id, assistantID: assistant.id, systemID: 'system/history' },
+  };
+
+  const importer = v1Images();
+
+  return {
+    check: () => importer.check(v1.source),
+    runImport: () => importer.run(v1.source, target),
+    verify: () => importer.verify(v1.source, target),
+    readHistory: (sequence: number) =>
+      store.withReadTransaction((tx) => log.readPayload(tx, eventIDOf(sequence))),
+    startNixie: async () => {
+      const activated = await activateImport(
+        {
+          store: kept,
+          clock,
+          actors: [
+            { role: 'owner', label: 'Owner' },
+            { role: 'assistant', label: 'Assistant' },
+          ],
+        },
+        { sourceFingerprint: 'synthetic', manifest: {} },
+      );
+
+      invariant(activated.kind === 'activated', () => `activates: ${JSON.stringify(activated)}`);
+
+      const installation = await openInstallation(kept, {
+        ...opening,
+        rootKeyTexts: [],
+        beforeUpgrade: null,
+        endUpgrade: null,
+      });
+
+      invariant(installation.kind === 'opened', () => `opens: ${JSON.stringify(installation)}`);
+
+      const started = await startHost(installation, {
+        features,
+        services,
+        capabilities: buildTestCapabilities(features, services),
+        policy: allowAll,
+        policyTimeoutMs: 5000,
+        you: owner.id,
+        whenUnknown: { read: 'fail', change: 'ask' },
+        scrubText: (text) => text,
+        scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
+        outbox: () => Promise.resolve({ kind: 'delivered' }),
+        log: () => {},
+      });
+
+      invariant(started.kind === 'started', `nixie did not start: ${JSON.stringify(started)}`);
+      onTestFinished(() => started.host.stop({ graceMs: 0 }));
+
+      const user = started.host.capability(owner, [
+        'images.list',
+        'images.read',
+        'images.forget',
+        'files.open',
+        'kernel.forget',
+      ]);
+
+      return {
+        list: () => user.actByName('images.list', { isForgotten: false, limit: 30 }),
+        read: (imageID: string) => user.actByName('images.read', { imageID }),
+        forget: (imageID: string) => user.actByName('images.forget', { imageID }),
+        openFile: (file: string) => user.actByName('files.open', { file }),
+        forgetCodeFile: (shortID: string) => {
+          const codeFile = codeFiles.find((each) => each.shortID === shortID);
+
+          invariant(codeFile !== undefined, `the test brought no code file ${shortID}`);
+
+          return user.act('kernel.forget', {
+            subject: { type: 'files.file', id: codeFile.fileID },
+          });
+        },
+      };
+    },
+  };
+}
+
+test('it reports each image that it brought, and verify finds nothing amiss', async () => {
+  const content = await encodeTestPicture({ width: 8, height: 6 }, 'png');
+
+  const ctx = await setupTest({
+    images: [
+      {
+        row: {
+          imageID: 'heron00001',
+          uuid: 'uuid-heron',
+          sequence: 2,
+          source: 'draw',
+          size: '8x6',
+        },
+        content,
+        prompt: 'a heron',
+        references: [],
+      },
+      {
+        row: {
+          imageID: 'storm00001',
+          uuid: 'uuid-storm',
+          sequence: 4,
+          source: 'draw',
+          size: '8x6',
+        },
+        content,
+        fate: 'forgotten',
+      },
+      {
+        row: { imageID: 'gate000001', uuid: 'uuid-gate', sequence: 6, source: 'draw', size: '8x6' },
+        content,
+        fate: 'lost',
+      },
+    ],
+  });
+
+  const report = await ctx.runImport();
+  const mismatches = await ctx.verify();
+
+  expect({ report, mismatches }).toStrictEqual({
+    report: {
+      counts: {
+        images: 1,
+        bytesCopied: content.byteLength,
+        imagesForgotten: 1,
+        imagesLost: 1,
+        alreadyImported: 0,
+      },
+      accounted: {
+        images: { kind: 'rows', imported: 1, skipped: 1, pending: 0, unrepresentable: 1 },
+      },
+      excluded: [
+        { table: 'images', rows: 1, reason: 'v1 had forgotten the image' },
+        {
+          table: 'images',
+          rows: 1,
+          reason:
+            "the key of the tool result that held the image is gone, so the image can't be read",
+        },
+      ],
+    },
+    mismatches: [],
+  });
+});
+
+test('it brings an edit with its prompt, its newest name, its pin and the image it started from', async () => {
+  const content = await encodeTestPicture({ width: 8, height: 6 }, 'png');
+
+  const ctx = await setupTest({
+    images: [
+      {
+        row: {
+          imageID: 'heron00001',
+          uuid: 'uuid-heron',
+          sequence: 2,
+          source: 'draw',
+          size: '8x6',
+        },
+        content,
+        prompt: 'a heron',
+        references: [],
+      },
+      {
+        row: {
+          imageID: 'storm00001',
+          uuid: 'uuid-storm',
+          sequence: 4,
+          parentID: 'heron00001',
+          source: 'draw',
+          isPinned: true,
+          size: '8x6',
+        },
+        content,
+        prompt: 'make the sky stormy',
+        references: [],
+      },
+    ],
+    names: [
+      { sequence: 5, imageID: 'storm00001', name: 'Rain' },
+      { sequence: 6, imageID: 'storm00001', name: 'Storm' },
+    ],
+  });
+
+  await ctx.runImport();
+
+  const nixie = await ctx.startNixie();
+  const read = await nixie.read('uuid-storm');
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: {
+      imageID: 'uuid-storm',
+      fromImageID: 'uuid-heron',
+      origin: 'drawn',
+      size: '8x6',
+      name: 'Storm',
+      prompt: 'make the sky stormy',
+      isPinned: true,
+      isForgotten: false,
+      madeAtMs: 4000,
+    },
+  });
+});
+
+test('it brings an edit of a forgotten image without the link to it', async () => {
+  const content = await encodeTestPicture({ width: 8, height: 6 }, 'png');
+
+  const ctx = await setupTest({
+    images: [
+      {
+        row: {
+          imageID: 'heron00001',
+          uuid: 'uuid-heron',
+          sequence: 2,
+          source: 'draw',
+          size: '8x6',
+        },
+        content,
+        fate: 'forgotten',
+      },
+      {
+        row: {
+          imageID: 'storm00001',
+          uuid: 'uuid-storm',
+          sequence: 4,
+          parentID: 'heron00001',
+          source: 'draw',
+          size: '8x6',
+        },
+        content,
+        prompt: 'make the sky stormy',
+        references: [],
+      },
+    ],
+  });
+
+  await ctx.runImport();
+
+  const nixie = await ctx.startNixie();
+  const listed = await nixie.list();
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: { images: [{ imageID: 'uuid-storm', fromImageID: null }] },
+  });
+});
+
+test('it leaves out a name that v1 forgot or took away', async () => {
+  const content = await encodeTestPicture({ width: 8, height: 6 }, 'png');
+
+  const ctx = await setupTest({
+    images: [
+      {
+        row: {
+          imageID: 'heron00001',
+          uuid: 'uuid-heron',
+          sequence: 2,
+          source: 'draw',
+          size: '8x6',
+        },
+        content,
+        references: [],
+      },
+      {
+        row: { imageID: 'gate000001', uuid: 'uuid-gate', sequence: 4, source: 'draw', size: '8x6' },
+        content,
+        references: [],
+      },
+    ],
+    names: [
+      { sequence: 5, imageID: 'heron00001', name: 'Heron' },
+      { sequence: 6, imageID: 'heron00001', name: null },
+      { sequence: 7, imageID: 'gate000001', name: 'Gate', fate: 'forgotten' },
+    ],
+  });
+
+  await ctx.runImport();
+
+  const nixie = await ctx.startNixie();
+  const listed = await nixie.list();
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: {
+      images: [
+        { imageID: 'uuid-gate', name: null },
+        { imageID: 'uuid-heron', name: null },
+      ],
+    },
+  });
+});
+
+test('it erases the v1 records of an image that you forget', async () => {
+  const content = await encodeTestPicture({ width: 8, height: 6 }, 'png');
+
+  const ctx = await setupTest({
+    images: [
+      {
+        row: {
+          imageID: 'heron00001',
+          uuid: 'uuid-heron',
+          sequence: 2,
+          source: 'draw',
+          size: '8x6',
+        },
+        content,
+        prompt: 'a heron',
+        references: [],
+      },
+    ],
+    names: [{ sequence: 3, imageID: 'heron00001', name: 'Heron' }],
+  });
+
+  await ctx.runImport();
+
+  const nixie = await ctx.startNixie();
+  const forgotten = await nixie.forget('uuid-heron');
+  const left = await Promise.all([1, 2, 3].map((sequence) => ctx.readHistory(sequence)));
+
+  expect(forgotten.kind).toBe('done');
+  expect(left.map((payload) => payload.kind)).toStrictEqual(['erased', 'erased', 'erased']);
+});
+
+test('it brings the picture of a code run, which goes when you forget its file', async () => {
+  const content = await encodeTestPicture({ width: 8, height: 6 }, 'png');
+
+  const ctx = await setupTest({
+    images: [
+      {
+        row: {
+          imageID: 'chart00001',
+          uuid: 'uuid-chart',
+          sequence: 2,
+          source: 'file',
+          sourceSequence: 1,
+          size: '8x6',
+        },
+        content,
+        file: 'beds000001',
+      },
+    ],
+    codeFiles: ['beds000001'],
+  });
+
+  await ctx.runImport();
+
+  const nixie = await ctx.startNixie();
+  const before = await nixie.read('uuid-chart');
+
+  await nixie.forgetCodeFile('beds000001');
+
+  const after = await nixie.read('uuid-chart');
+
+  expect({ before, after }).toMatchObject({
+    before: { kind: 'done', value: { origin: 'file', isForgotten: false } },
+    after: { kind: 'done', value: { isForgotten: true } },
+  });
+});
+
+test('it brings nothing twice', async () => {
+  const content = await encodeTestPicture({ width: 8, height: 6 }, 'png');
+
+  const ctx = await setupTest({
+    images: [
+      {
+        row: {
+          imageID: 'heron00001',
+          uuid: 'uuid-heron',
+          sequence: 2,
+          source: 'draw',
+          size: '8x6',
+        },
+        content,
+        references: [],
+      },
+    ],
+  });
+
+  await ctx.runImport();
+
+  const again = await ctx.runImport();
+
+  expect(again.counts).toMatchObject({ images: 0, alreadyImported: 1 });
+});
+
+test('it names an image that the import never brought, when it verifies', async () => {
+  const content = await encodeTestPicture({ width: 8, height: 6 }, 'png');
+
+  const ctx = await setupTest({
+    images: [
+      {
+        row: {
+          imageID: 'heron00001',
+          uuid: 'uuid-heron',
+          sequence: 2,
+          source: 'draw',
+          size: '8x6',
+        },
+        content,
+        references: [],
+      },
+    ],
+  });
+
+  const mismatches = await ctx.verify();
+
+  expect(mismatches).toStrictEqual([{ what: 'image heron00001', detail: 'it was not imported' }]);
+});
+
+test('it refuses an image whose record v1 no longer holds', async () => {
+  const ctx = await setupTest({
+    images: [],
+    extraSQL: buildV1ImageSQL([
+      { imageID: 'heron00001', uuid: 'uuid-heron', sequence: 90, source: 'draw', size: '8x6' },
+    ]),
+  });
+
+  const refusals = await ctx.check();
+
+  expect(refusals).toStrictEqual([
+    {
+      code: 'image-record-missing',
+      detail:
+        "the v1 image heron00001 points at record 90, which the v1 data doesn't hold; restore the v1 data from a backup taken by v1, and import again",
+    },
+  ]);
+});
+
+test('it refuses a source whose images break the form that v1 kept', async () => {
+  const ctx = await setupTest({
+    images: [],
+    extraSQL: buildV1ImageSQL([
+      { imageID: 'heron00001', uuid: 'uuid-heron', sequence: 90, source: 'draw', size: 'large' },
+    ]),
+  });
+
+  const refusals = await ctx.check();
+
+  expect(refusals.map((refusal) => refusal.code)).toStrictEqual(['source-damaged']);
+});

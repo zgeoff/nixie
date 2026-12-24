@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { systemIDs } from '@heynixie/nixie';
 import { buildV1TaskCodeFiles } from '@heynixie/v1-code/test-utils';
+import { buildV1ImageSQL } from '@heynixie/v1-images/test-utils';
 import { runImport } from '@heynixie/v1-import';
 import type { ImportOutcome } from '@heynixie/v1-import';
 import { buildV1Record, createV1Source } from '@heynixie/v1-import/test-utils';
@@ -218,6 +219,7 @@ async function writeCombinedImport(
       ...buildV1TaskContents(meterTasks).extraSQL,
       ...reminders.extraSQL,
       ...meterFiles.sql,
+      ...buildV1ImageSQL([]),
       ...buildV1BudgetSQL(fixture.budgets),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
       ...sends,
