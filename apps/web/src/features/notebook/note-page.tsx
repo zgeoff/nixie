@@ -109,14 +109,17 @@ export function NotePage(props: NotePageProps): ReactNode {
           <p>Its record is damaged. You can still forget it.</p>
         </>
       ) : null}
-      {found?.kind === 'note' ? <NoteView note={found} search={search} /> : null}
-      {found === undefined ? null : forget}
+      {found?.kind === 'note' ? <NoteView forget={forget} note={found} search={search} /> : null}
+      {found?.kind === 'private' || found?.kind === 'damaged' ? forget : null}
     </main>
   );
 }
 
 interface NoteViewProps {
   readonly note: ReadNote;
+
+  // comes before the history, which loads later and grows
+  readonly forget: ReactNode;
   readonly search: NoteSearch;
 }
 
@@ -178,6 +181,7 @@ function NoteView(props: NoteViewProps): ReactNode {
         <NoteText key={note.version} note={note} text={note.body ?? ''} />
       )}
       <NoteLinks note={note} search={search} />
+      {props.forget}
       {note.isPrivate && openedHere === null ? null : (
         <NoteHistory noteID={note.noteID} search={search} shownVersion={note.version} />
       )}

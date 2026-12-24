@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
+import type { EditRefusal } from '../refusals/note-refusals.ts';
 import { pickEditedContent } from './pick-edited-content.ts';
+import type { EditFacts } from './pick-edited-content.ts';
 
 function setupTest() {
   const note = {
@@ -22,7 +24,7 @@ function setupTest() {
   return { note, facts };
 }
 
-test.each([
+test.each<[string, EditFacts['input'], Partial<EditFacts>, EditRefusal]>([
   ['an edit that sets nothing, before it asks for a version', {}, {}, { kind: 'unchanged' }],
   [
     'a body beside an addition, before it asks for a version',
@@ -99,7 +101,7 @@ test.each([
 ])('it refuses %s', (_what, input, facts, refusal) => {
   const ctx = setupTest();
 
-  expect<unknown>(pickEditedContent({ ...ctx.facts, ...facts, input })).toStrictEqual({
+  expect(pickEditedContent({ ...ctx.facts, ...facts, input })).toStrictEqual({
     kind: 'refused',
     refusal,
   });

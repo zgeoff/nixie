@@ -88,8 +88,10 @@ test('it hides no other note behind a damaged one, and the damaged one can still
   const read = await ctx.asAssistant('notebook.read', { noteID });
   const forgotten = await ctx.asOwner('notebook.forget', { noteID });
 
-  expect<unknown>({
-    listed: listed.notes.map((note) => [note.kind, note.noteID]).toSorted(),
+  const kinds = new Map(listed.notes.map((note) => [note.noteID, note.kind]));
+
+  expect({
+    listed: [kinds.size, kinds.get(bad.noteID), kinds.get(good.noteID)],
     tagged: tagged.notes,
     found: found.notes.map((note) => note.noteID),
     linked: linked.kind === 'note' ? linked.links?.map((shown) => shown.title) : null,
@@ -97,10 +99,7 @@ test('it hides no other note behind a damaged one, and the damaged one can still
     read,
     forgotten: forgotten.kind,
   }).toStrictEqual({
-    listed: [
-      ['damaged', bad.noteID],
-      ['note', good.noteID],
-    ].toSorted(),
+    listed: [2, 'damaged', 'note'],
     tagged: [],
     found: [good.noteID],
     linked: [null],

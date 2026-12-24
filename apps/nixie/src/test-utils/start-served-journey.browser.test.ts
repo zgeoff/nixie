@@ -395,7 +395,7 @@ test('it keeps the forget button of a note in place when the history loads', asy
   await page.holdReplies('notebook.versions');
   await page.watchButton('Forget this note');
   await page.view.click('a[href="/notebook"]');
-  await page.view.click('a[href^="/notebook/"]');
+  await page.view.click('ul[aria-label="Notes"] a');
   await page.waitForText('Forget this note');
   await page.waitForPaint();
   await page.releaseReplies();
