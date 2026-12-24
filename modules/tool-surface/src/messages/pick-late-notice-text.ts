@@ -1,6 +1,7 @@
 import type { ActionResult, LateNotice } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { pickHoldText } from '../render/pick-hold-text.ts';
+import { renderWithNote } from '../render/render-with-note.ts';
 
 // What the message is: news of what became of an action, or the user's word on a question.
 type LateNoticeType = 'outcome' | 'approval';
@@ -72,8 +73,10 @@ export function pickLateNoticeText(
     )
     .with({ kind: 'rejected' }, (rejected) =>
       shortID === undefined
-        ? outcome(withNote(`${call} was rejected by the owner, so it did not run.`, rejected.note))
-        : approval(withNote(`Declined \`${shortID}\`.`, rejected.note)),
+        ? outcome(
+            renderWithNote(`${call} was rejected by the owner, so it did not run.`, rejected.note),
+          )
+        : approval(renderWithNote(`Declined \`${shortID}\`.`, rejected.note)),
     )
     .with({ kind: 'expired' }, (expired) => {
       const lapsed = `Your action ${shortID === undefined ? '' : `${shortID} `}(${settled.toolName}) lapsed.`;
@@ -175,10 +178,6 @@ function outcome(text: string): LateNoticeText {
   return { kind: 'text', text, type: 'outcome' };
 }
 
-function withNote(sentence: string, note: string | undefined): string {
-  return note === undefined ? sentence : `${sentence} ${note}`;
-}
-
 function approval(text: string): LateNoticeText {
   return { kind: 'text', text, type: 'approval' };
 }
@@ -199,7 +198,10 @@ function pickLaterText(
   const until = formatTime(later.untilMs);
 
   return approval(
-    withNote(`Deferred \`${later.shortID}\` until ${until}. It is not answered yet.`, later.note),
+    renderWithNote(
+      `Deferred \`${later.shortID}\` until ${until}. It is not answered yet.`,
+      later.note,
+    ),
   );
 }
 

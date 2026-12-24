@@ -86,17 +86,31 @@ const pasted = z.strictObject({
 const fromThread = z.strictObject({ thread: field.id(THREAD_SUBJECT_TYPE) });
 const fromFeature = z.strictObject({ feature: z.string() });
 
-const entry = z.strictObject({
-  messageID: field.id(MESSAGE_SUBJECT_TYPE),
-  who: speaker,
-  sentBy: z.union([fromThread, fromFeature]).exactOptional(),
-  atMs: field.time(),
-  text: field.outsideText().nullable(),
+const rest = {
   pasted: z.array(pasted).exactOptional(),
   fileIDs: z.array(field.file()).exactOptional(),
   isCut: z.boolean(),
+};
+
+const said = z.strictObject({
+  messageID: field.id(MESSAGE_SUBJECT_TYPE),
+  who: z.enum(['user', 'assistant']),
+  atMs: field.time(),
+  text: z.string().nullable(),
+  ...rest,
 });
 
+// Words that neither the user nor the reader said, which alone read as text from outside.
+const passedOn = z.strictObject({
+  messageID: field.id(MESSAGE_SUBJECT_TYPE),
+  who: z.enum(['assistant', 'others']),
+  sentBy: z.union([fromThread, fromFeature]),
+  atMs: field.time(),
+  text: field.outsideText().nullable(),
+  ...rest,
+});
+
+const entry = z.union([said, passedOn]);
 const output = z.strictObject({ entries: z.array(entry), next: z.string().nullable() });
 
 const refusal = z.strictObject({
@@ -168,6 +182,8 @@ export function buildReadRecord(
         : search.encodeQuery(request.about),
     apply: async (tx, request, vector) => {
       const cursor = pickRecordCursor(request.after);
+      const own = tx.action.cause.find((subject) => subject.type === THREAD_SUBJECT_TYPE)?.id;
+      const readerID = own ?? null;
 
       if (request.message !== undefined) {
         const start = cursor.kind === 'message' ? cursor.start : 0;
@@ -175,13 +191,13 @@ export function buildReadRecord(
         const read = await readWholeMessage(tx, {
           messageID: request.message,
           start,
+          readerID,
           types: listWordTypes(),
         });
 
         return read.kind === 'page' ? done(read.page) : refuse({ kind: read.kind });
       }
 
-      const own = tx.action.cause.find((subject) => subject.type === THREAD_SUBJECT_TYPE)?.id;
       const threadID = request.thread ?? own;
 
       if (threadID === undefined || (await readThreadRow(tx, threadID)) === null) {
@@ -207,6 +223,7 @@ export function buildReadRecord(
           order: request.order ?? 'oldest',
           afterSeq: cursor.kind === 'page' ? cursor.seq : null,
           limit,
+          readerID,
         });
 
         return done(page);
@@ -238,6 +255,7 @@ export function buildReadRecord(
         order: request.about === undefined ? 'newest' : 'best',
         after: cursor.kind === 'found' ? cursor.place : null,
         limit,
+        readerID,
       });
 
       return done(page);

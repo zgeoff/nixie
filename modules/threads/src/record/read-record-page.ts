@@ -11,6 +11,9 @@ export interface PageRequest {
   // The place of the last message of the page before.
   readonly afterSeq: number | null;
   readonly limit: number;
+
+  // The thread that reads, or null when none does.
+  readonly readerID: string | null;
 }
 
 // One page in time order, with no search. Its cursor is the place of its last message.
@@ -33,7 +36,7 @@ export async function readRecordPage(
   }
 
   const rows = await select.execute();
-  const entries = await readRecordEntries(tx, rows.slice(0, page.limit));
+  const entries = await readRecordEntries(tx, rows.slice(0, page.limit), page.readerID);
 
   const last = rows[entries.length - 1];
 

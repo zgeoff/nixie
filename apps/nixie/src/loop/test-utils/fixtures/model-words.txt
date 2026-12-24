@@ -75,7 +75,7 @@ This call was rejected by the owner, so it did not run.
 
 {"actionID":"action-1","isError":true,"isPrivate":false,"kind":"rejected","sources":[]}
 
-This call was rejected by the owner, so it did not run.
+This call was rejected by the owner, so it did not run. Not in the frost.
 
 ## a result that is rejected earlier
 
@@ -160,7 +160,9 @@ Done.
 
 {"actionID":"action-1","isError":false,"isPrivate":false,"kind":"sent","sources":"untraced"}
 
-Done.
+<tool-result source="untrusted" fence="fence">
+{"receipt":"parcel-27"}
+</tool-result fence="fence">
 
 ## a result that is sent and failed
 

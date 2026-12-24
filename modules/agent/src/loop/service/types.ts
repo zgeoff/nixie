@@ -13,7 +13,7 @@ import type {
   WiredTx,
   WriteTx,
 } from '@heynixie/kernel';
-import type { Message, OwnThreads, RunnerOptions } from '@heynixie/threads';
+import type { Message, OwnThreads, Recent, RunnerOptions } from '@heynixie/threads';
 import type { AGENT_SERVICE } from '../../constants.ts';
 import type {
   ContextSource,
@@ -245,6 +245,14 @@ export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature>
 
   // What the thread's open turn waits for before it can reach its model, or null.
   readonly readModelWait: (threadID: string) => ModelWait | null;
+
+  // What a new wait of the thread just missed, in the words that its message would have there. A read
+  // that fails gives a sentence that says so, because the wait it came with stands either way.
+  readonly wordMessage: (
+    wired: WiredRead,
+    recent: Recent,
+    threadID: string,
+  ) => Promise<string | null>;
 
   // A message in words for the user's own pages, as the thread's model reads it, or null when nothing
   // is left to read.

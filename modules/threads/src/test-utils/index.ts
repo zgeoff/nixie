@@ -11,6 +11,7 @@ export {
 } from './build-desk.ts';
 
 export { buildMessage, type MessageFacts } from './build-message.ts';
+export { buildRecent } from './build-recent.ts';
 export { buildScript } from './build-script.ts';
 export { buildScripts, type ScriptsScope } from './build-scripts.ts';
 export { buildYard, type YardOutside } from './build-yard.ts';

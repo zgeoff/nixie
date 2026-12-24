@@ -109,6 +109,8 @@ export function buildSmall(actors: Actors, options: SmallOptions) {
     isKindNamed: (kind): boolean => capabilities.callers.some((caller) => caller === kind),
     wakeLimit: { times: WAKE_LIMIT, tells: CONVERSATION_THREAD_ID },
     homeZone: options.homeZone,
+    wordRecent: (wired, recent, threadID): Promise<string | null> =>
+      running.wordMessage(wired, recent, threadID),
 
     // It keeps no files, and says so to whoever sends one.
     giveFiles: (_wired, request) => Promise.resolve(refuseFiles(request)),

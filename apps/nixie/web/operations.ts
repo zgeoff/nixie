@@ -5164,30 +5164,48 @@ declare module '@heynixie/contract' {
         readonly message?: string;
       };
       readonly output: {
-        readonly entries: readonly {
-          // field: id of threads.message
-          readonly messageID: string;
-          readonly who: 'user' | 'assistant' | 'others';
-          readonly sentBy?:
-            | {
-                // field: id of threads.thread
-                readonly thread: string;
-              }
-            | {
-                readonly feature: string;
-              };
+        readonly entries: readonly (
+          | {
+              // field: id of threads.message
+              readonly messageID: string;
+              readonly who: 'user' | 'assistant';
 
-          // field: time
-          readonly atMs: number;
-          readonly text: string | null;
-          readonly pasted?: readonly {
-            readonly start: number;
-            readonly end: number;
-            readonly source: 'pasted' | 'dropped';
-          }[];
-          readonly fileIDs?: readonly string[];
-          readonly isCut: boolean;
-        }[];
+              // field: time
+              readonly atMs: number;
+              readonly text: string | null;
+              readonly pasted?: readonly {
+                readonly start: number;
+                readonly end: number;
+                readonly source: 'pasted' | 'dropped';
+              }[];
+              readonly fileIDs?: readonly string[];
+              readonly isCut: boolean;
+            }
+          | {
+              // field: id of threads.message
+              readonly messageID: string;
+              readonly who: 'assistant' | 'others';
+              readonly sentBy:
+                | {
+                    // field: id of threads.thread
+                    readonly thread: string;
+                  }
+                | {
+                    readonly feature: string;
+                  };
+
+              // field: time
+              readonly atMs: number;
+              readonly text: string | null;
+              readonly pasted?: readonly {
+                readonly start: number;
+                readonly end: number;
+                readonly source: 'pasted' | 'dropped';
+              }[];
+              readonly fileIDs?: readonly string[];
+              readonly isCut: boolean;
+            }
+        )[];
         readonly next: string | null;
       };
       readonly refusal: {

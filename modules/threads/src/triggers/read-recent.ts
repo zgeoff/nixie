@@ -1,6 +1,7 @@
 import type { ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { typeKey } from '../messages/type-key.ts';
 import type { Recent, ThreadsScope } from '../types.ts';
 import type { Offer } from './collect-triggers.ts';
 import { toOfferedName } from './to-offered-name.ts';
@@ -43,5 +44,6 @@ export async function readRecent(
       type,
       value: z.json().parse(offer.trigger.message.value.parse(one.value)),
       copies: one.copies,
+      [typeKey]: offer.trigger.message,
     }));
 }

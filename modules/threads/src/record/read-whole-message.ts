@@ -22,6 +22,9 @@ export interface WholeRead {
   readonly messageID: string;
   readonly start: number;
 
+  // The thread that reads, or null when none does.
+  readonly readerID: string | null;
+
   // The types that hold words.
   readonly types: readonly string[];
 }
@@ -49,11 +52,12 @@ export async function readWholeMessage(
   const value = parseTextValue(row, payloads.get(row.event_id));
   const text = value?.text ?? '';
   const start = read.start;
+  const readerID = read.readerID;
 
   const measureBytes = (end: number) =>
     Buffer.byteLength(
       JSON.stringify({
-        entries: [toRecordEntry(row, { value, start, end })],
+        entries: [toRecordEntry(row, { readerID, value, start, end })],
         next: LONGEST_NEXT,
       }),
     );
@@ -67,7 +71,7 @@ export async function readWholeMessage(
   return {
     kind: 'page',
     page: {
-      entries: [toRecordEntry(row, { value, start: page.start, end: page.end })],
+      entries: [toRecordEntry(row, { readerID, value, start: page.start, end: page.end })],
       next: page.next === null ? null : `m${String(page.next)}`,
     },
   };

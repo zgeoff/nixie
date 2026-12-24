@@ -19,7 +19,7 @@ import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { createTasks } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
-import type { PastedSpan } from '@heynixie/threads';
+import type { PastedSpan, Recent } from '@heynixie/threads';
 import { buildChores, buildYard } from '@heynixie/threads/test-utils';
 import { createTime } from '@heynixie/time';
 import { timers } from '@heynixie/timers';
@@ -305,6 +305,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       filing,
       outbox: service.outbox,
       rules,
+      running,
       features: [
         chat.feature,
         time,
@@ -510,6 +511,10 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
       await waitForQuiet();
     },
+
+    // What a new wait of the conversation just missed, in words.
+    wordRecent: (recent: Recent) =>
+      testHost.host.writePorts((wired) => parts.running.wordMessage(wired, recent, 'conversation')),
 
     // Passes on words to the conversation, as a feature of its own, with the parts that were pasted.
     relay: async (text: string, pasted: readonly PastedSpan[]) => {

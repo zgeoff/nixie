@@ -2,6 +2,7 @@ import { done, field, invalid, refuse } from '@heynixie/kernel';
 import type { InvalidInput, Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { THREAD_SUBJECT_TYPE, WAIT_SUBJECT_TYPE } from '../../constants.ts';
+import { typeKey } from '../../messages/type-key.ts';
 import type { Recent, ThreadsScope } from '../../types.ts';
 import type { KnownTriggers } from '../collect-triggers.ts';
 import { pickEndTooNearAtMs } from '../pick-end-too-near-at-ms.ts';
@@ -110,11 +111,9 @@ export function buildWait(deps: TriggerDeps): WaitOperation {
       const recent: { atMs: number; text: string }[] = [];
 
       for (const one of set.recent) {
-        const text = await (deps.wordRecent === undefined
-          ? formatRecent(deps, request.when.on, one)
-          : deps.wordRecent(tx.wired, one, threadID));
+        const worded = await deps.wordRecent?.(tx.wired, one, threadID);
 
-        recent.push({ atMs: one.atMs, text });
+        recent.push({ atMs: one.atMs, text: worded ?? formatRecent(one) });
       }
 
       return done({ waitID: toWaitID(set.waitID), isNew: set.isNew, recent });
@@ -161,8 +160,8 @@ function pickWaitExpiry(known: KnownTriggers, wait: ThreadWait): number | null {
 }
 
 // The words of the match's own message type, or its value for a type with no words.
-function formatRecent(deps: Pick<TriggerDeps, 'getKnown'>, on: string, recent: Recent): string {
-  const formatWords = deps.getKnown().offers.get(on)?.trigger.message.formatWords;
+function formatRecent(recent: Recent): string {
+  const formatWords = recent[typeKey].formatWords;
 
   return formatWords === undefined ? JSON.stringify(recent.value) : formatWords(recent.value);
 }

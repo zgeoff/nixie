@@ -1044,7 +1044,7 @@ test('it tells the model a send is under way, keeping the result private', async
   });
 });
 
-test('it reads the late notice of a send that went through as done', async () => {
+test('it reads the late notice of a send that went through as its answer, fenced', async () => {
   const ctx = await setupTest();
 
   const surface = ctx.makeSurface(null)(ctx.openThread(['garden.post']));
@@ -1053,7 +1053,13 @@ test('it reads the late notice of a send that went through as done', async () =>
 
   const notice = await ctx.readLateNotice('garden.post');
 
-  expect([notice.kind, notice.text, notice.isError]).toStrictEqual(['sent', 'Done.', false]);
+  expect([notice.kind, notice.text, notice.isError]).toStrictEqual([
+    'sent',
+    expect.stringMatching(
+      /^<tool-result source="untrusted" fence="(?<fence>[0-9a-f]{12})">\n\{"receipt":"r-1"\}\n<\/tool-result fence="\k<fence>">$/u,
+    ),
+    false,
+  ]);
 });
 
 test('it reads the late notice of a send the far side refused as failed, fencing the reason', async () => {

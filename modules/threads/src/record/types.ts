@@ -11,7 +11,8 @@ export interface RecordEntry {
   readonly messageID: string;
   readonly who: Speaker;
 
-  // Who sent an entry from others: the sending thread, or the feature that delivered it.
+  // Who sent an entry that is neither the user's nor the reader's own: the thread that said or sent
+  // it, or the feature that delivered it.
   readonly sentBy?: { readonly thread: string } | { readonly feature: string };
   readonly atMs: number;
 
