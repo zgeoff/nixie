@@ -23,7 +23,6 @@ function setupTest(files: readonly Pick<FileFacts, 'name' | 'madeWith'>[], next:
       })),
       next,
     },
-    'code.read-imported': { hasImported: false },
     'conversation.read': [
       {
         messageID: 'msg-1',
@@ -41,9 +40,7 @@ function setupTest(files: readonly Pick<FileFacts, 'name' | 'madeWith'>[], next:
   return {
     read,
     updateValue: stub.updateValue,
-    calls: stub.calls,
-    describe: (type: string, id: string, openedResult?: OutputOf<'kernel.result'>['result']) =>
-      describeFileForget({ type, id }, read, openedResult),
+    describe: (type: string, id: string) => describeFileForget({ type, id }, read),
 
     // Sets the one action that nixie knows, and what came back from it.
     setAction: (
@@ -211,42 +208,6 @@ test('it still forgets the whole code run when its other files do not load', asy
   });
 });
 
-test.each([
-  ['files.file', 'file-0', 'code.run', 'one of them'],
-  ['files.file', 'file-0', 'threads.message', 'it'],
-  ['threads.message', 'msg-1', 'threads.message', 'one of them'],
-])(
-  'it says that an imported code run may keep what it printed, when you forget a %s, %s, made with a %s',
-  async (type, id, madeWithType, words) => {
-    const ctx = setupTest(
-      [{ name: 'plan.csv', madeWith: { type: madeWithType, id: 'msg-1' } }],
-      null,
-    );
-
-    ctx.updateValue('code.read-imported', { hasImported: true });
-
-    const described = await ctx.describe(type, id);
-
-    expect(described?.lines).toContainEqual({
-      sentence: `A code run from version 1 that read ${words} may keep what it printed.`,
-      items: [],
-    });
-  },
-);
-
-test('it says that an imported code run may keep what it printed when nixie cannot say whether one came over', async () => {
-  const ctx = setupTest([{ name: 'plan.csv', madeWith: { type: 'code.run', id: 'run-1' } }], null);
-
-  const described = await describeFileForget({ type: 'files.file', id: 'file-0' }, (name, input) =>
-    name === 'code.read-imported' ? Promise.reject(new Error('no answer')) : ctx.read(name, input),
-  );
-
-  expect(described?.lines).toContainEqual({
-    sentence: 'A code run from version 1 that read one of them may keep what it printed.',
-    items: [],
-  });
-});
-
 test('it forgets the whole code run from its action, and names every file that goes', async () => {
   const run = { type: 'code.run', id: 'run-1' };
   const ctx = setupTest([{ name: 'plan.csv', madeWith: run }], null);
@@ -401,77 +362,53 @@ test('it forgets the whole code run from the private result that you opened', as
 
   ctx.setAction(
     { operation: 'code.run', result: 'done' },
-    { kind: 'done', actionID: 'action-1', value: null, isPrivate: true },
-  );
-
-  const described = await ctx.describe('kernel.action', 'action-1', {
-    kind: 'done',
-    actionID: 'action-1',
-    value: { kind: 'ran', run: 'run-1' },
-    isPrivate: true,
-  });
-
-  const reads = ctx.calls.map((call) => call.operation);
-
-  expect({ described, readsResult: reads.includes('kernel.result') }).toStrictEqual({
-    readsResult: false,
-    described: {
-      lines: [
-        {
-          sentence:
-            'nixie forgets the whole code run: its output, with the full copy of a long output.',
-          items: [],
-        },
-        {
-          sentence:
-            'If another code run read that copy, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
-          items: [],
-        },
-      ],
-      forget: { operation: 'code.forget', input: { run: 'run-1' } },
+    {
+      kind: 'done',
+      actionID: 'action-1',
+      value: { kind: 'ran', run: 'run-1' },
+      isPrivate: true,
     },
-  });
-});
-
-test('it says that a private result is closed when what you opened came before the code run ended', async () => {
-  const ctx = setupTest([], null);
-
-  ctx.setAction(
-    { operation: 'code.run', result: 'done' },
-    { kind: 'done', actionID: 'action-1', value: null, isPrivate: true },
   );
 
-  const described = await ctx.describe('kernel.action', 'action-1', {
-    kind: 'sending',
-    actionID: 'action-1',
-    sendID: 'send-1',
-  });
+  const described = await ctx.describe('kernel.action', 'action-1');
 
   expect(described).toStrictEqual({
     lines: [
       {
         sentence:
-          'The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. To take those too, choose Keep, press Show private, and then forget it.',
+          'nixie forgets the whole code run: its output, with the full copy of a long output.',
+        items: [],
+      },
+      {
+        sentence:
+          'If another code run read that copy, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
         items: [],
       },
     ],
+    forget: { operation: 'code.forget', input: { run: 'run-1' } },
   });
 });
 
-test('it says nothing of an imported code run when you forget a code run from its action', async () => {
-  const ctx = setupTest([{ name: 'plan.csv', madeWith: { type: 'code.run', id: 'run-1' } }], null);
+test.each<{ name: string; result: OutputOf<'kernel.result'>['result'] }>([
+  { name: 'nothing', result: null },
+  { name: 'a send', result: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' } },
+])(
+  'it never says that a result is gone when the page holds $name from before the code run ended',
+  async (row) => {
+    const ctx = setupTest([], null);
 
-  ctx.setAction(
-    { operation: 'code.run', result: 'done' },
-    { kind: 'done', actionID: 'action-1', value: { kind: 'ran', run: 'run-1' } },
-  );
+    ctx.setAction({ operation: 'code.run', result: 'done' }, row.result);
 
-  ctx.updateValue('code.read-imported', { hasImported: true });
+    const described = await ctx.describe('kernel.action', 'action-1');
 
-  const described = await ctx.describe('kernel.action', 'action-1');
-
-  expect(described?.lines).not.toContainEqual({
-    sentence: 'A code run from version 1 that read one of them may keep what it printed.',
-    items: [],
-  });
-});
+    expect(described).toStrictEqual({
+      lines: [
+        {
+          sentence:
+            "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
+          items: [],
+        },
+      ],
+    });
+  },
+);
