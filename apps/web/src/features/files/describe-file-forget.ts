@@ -176,15 +176,11 @@ async function describeCodeRunAction(
 
   const ran = contents.value.result;
 
-  if (isMatching({ kind: 'done', isPrivate: true }, ran)) {
-    return describeActionAlone(
-      "What came back from this run is private, so nixie can't tell which run it was, and forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.",
-    );
-  }
-
   if (!isMatching({ kind: 'done', value: { kind: 'ran', run: P.string } }, ran)) {
+    const state = isMatching({ isPrivate: true }, ran) ? 'private' : 'gone already';
+
     return describeActionAlone(
-      'The result of this run is gone already, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.',
+      `The result of this run is ${state}, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.`,
     );
   }
 

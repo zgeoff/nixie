@@ -314,7 +314,7 @@ test.each<{ name: string; sentence: string; result: OutputOf<'kernel.result'>['r
   {
     name: 'is private',
     sentence:
-      "What came back from this run is private, so nixie can't tell which run it was, and forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.",
+      'The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.',
     result: { kind: 'done', actionID: 'action-1', value: null, isPrivate: true },
   },
 ])(
