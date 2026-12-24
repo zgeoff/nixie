@@ -12,6 +12,8 @@ export interface ControlHandlers {
   // answers the time it moved the clock to, or null when no task with the name waits for one
   readonly advanceToTask: (name: string) => Promise<string | null>;
 
+  readonly updateSandboxHost: (state: 'on' | 'off') => Promise<void>;
+
   // how many requests of the scripted model hold the text, after waiting for one to come
   readonly countModelRequests: (text: string) => Promise<number>;
 
@@ -55,6 +57,13 @@ export function serveControl(handlers: ControlHandlers): Bun.Server<undefined> {
         POST: makeRouteHandler(controlRoutes.advanceToTask, async (task) => ({
           dueAt: await handlers.advanceToTask(task.name),
         })),
+      },
+      [controlRoutes.updateSandboxHost.path]: {
+        POST: makeRouteHandler(controlRoutes.updateSandboxHost, async (host) => {
+          await handlers.updateSandboxHost(host.state);
+
+          return host;
+        }),
       },
       [controlRoutes.modelReceived.path]: {
         POST: makeRouteHandler(controlRoutes.modelReceived, async (received) => ({
