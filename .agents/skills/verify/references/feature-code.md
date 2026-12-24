@@ -13,8 +13,8 @@ each file that the model sends, as the [files map](feature-files.md) says.
   input files. The closed part "What nixie will run" opens to show the program.
 - activity: the code run's row on the "Activity" page opens to show the program, then what it
   printed.
-- forget: the user forgets a code run from the Files page, as the [files map](feature-files.md)
-  says.
+- forget: the user forgets a code run that wrote a file on the Files page, as the
+  [files map](feature-files.md) says.
 
 ## How a user reaches it
 

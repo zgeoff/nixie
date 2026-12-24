@@ -89,6 +89,10 @@ export function createReminders(options: ReminderOptions) {
     describe: describeReminder, // what a card shows, and which parts you can change
     expiresAtMs: (input) => input.dueAtMs, // when a card about it closes by itself
     apply: async (tx, input) => {
+      if (input.dueAtMs <= tx.action.appliedAtMs) {
+        return refuse(inThePast); // the time may have come since check
+      }
+
       const reminder = tx.newSubject('reminders.reminder');
       const payload = toPayload(tx, reminder, input);
 
@@ -117,19 +121,18 @@ across from v1:
 
 - Refuse the action in `check` when it would do nothing, such as a cancel of a reminder that already
   came. No card goes up. Test for it again in `apply`, because things can change up to that point.
-- Name in the `uses` of the impact each thing that `check` depends on, such as the reminder. In each
+- Name each thing that `check` depends on, such as the reminder, in the impact's `uses`. In each
   commit that changes one, call `tx.withdrawQuestions` for it, which closes the cards that name it.
   A forget closes them with no call.
 - Name a subject of the feature's own as well when `check` depends on another feature's thing,
-  because a feature can close only the cards that name its own subjects. A card that skips a time
-  names both the wait, which the threads service owns, and its timer.
+  because a feature can close only the cards that name its own subjects. For an action that skips
+  the next time of a wait, name both the wait, which the threads service owns, and its timer.
 - Return the time from `expiresAtMs` when the action works only until then, such as a reminder's due
   time.
-- Name in `uses` only a thing that has a short ID, which it gets with its first event. The rule that
-  "Always allow" offers names each thing the action uses by that ID, so a card that names one
-  without an ID offers no rule. When no such thing stands for what may change, leave the test to
-  `check`. A card for a backup does this: it stays when another backup starts to wait, and your yes
-  is then refused.
+- Leave a thing that has no short ID out of `uses`. It gets one with its first event. An "Always
+  allow" rule holds an action to the short ID of each thing it uses, so nixie can't offer the rule
+  for a thing without one. A card that is already up then stays, and `apply` refuses your yes. A
+  backup works this way: its card stays while an earlier backup waits to be sent.
 
 ## When the designs don't answer
 

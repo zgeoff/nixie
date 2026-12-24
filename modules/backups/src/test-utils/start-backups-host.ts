@@ -121,6 +121,23 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
       started.clock.advance(hours * HOUR_MS);
     },
     stage: () => running.host.capability().act('backups.stage', {}),
+    approve: async (actionID: string) => {
+      const you = running.host.capability();
+
+      const questions = await you.act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', 'the open questions are read');
+
+      const question = questions.value.find((one) => one.actionID === actionID);
+
+      invariant(question?.description.kind === 'drawn', 'the action has a card');
+
+      return you.act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+    },
     pause: () => running.host.capability().act('kernel.pause', {}),
     resume: () => running.host.capability().act('kernel.resume', {}),
     round: () => running.host.runWorker('backups.stage'),

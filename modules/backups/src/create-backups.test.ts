@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Manifest } from '@heynixie/backup-set';
 import { waitForQuiet } from '@heynixie/kernel/test-utils';
+import invariant from 'tiny-invariant';
 import { startBackupsHost } from './test-utils/start-backups-host.ts';
 import type { BackupsHostOptions } from './test-utils/start-backups-host.ts';
 
@@ -277,18 +278,34 @@ test('it refuses with the sequence while a set is staged', async () => {
 
 test('it shows no card for a backup that a waiting set would refuse', async () => {
   const ctx = await setupTest({ asksForBackup: true });
-  const asked = await ctx.stage();
 
   await ctx.round();
 
   const answer = await ctx.stage();
 
-  expect(asked.kind).toBe('asked');
-
   expect(answer).toMatchObject({
     kind: 'refused',
     refusal: { code: 'set-waits', set: 1 },
   });
+});
+
+test('it refuses an approved backup once a set waits', async () => {
+  const ctx = await setupTest({ asksForBackup: true });
+  const asked = await ctx.stage();
+
+  invariant(asked.kind === 'asked', 'the policy asks about a backup');
+
+  await ctx.round();
+
+  const answer = await ctx.approve(asked.actionID);
+  const asks = await ctx.readKind('backups.asked');
+
+  expect(answer).toMatchObject({
+    kind: 'done',
+    value: { result: { kind: 'refused', refusal: { code: 'set-waits', set: 1 } } },
+  });
+
+  expect(asks).toStrictEqual([]);
 });
 
 test('it stages nothing after a restore until the resume, then what is due', async () => {

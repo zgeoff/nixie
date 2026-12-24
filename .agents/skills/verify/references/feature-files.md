@@ -1,8 +1,7 @@
 # files
 
 A file that a code run made stays in nixie, and the assistant sends it into the conversation. The
-user opens an image there, and downloads any other file. The Files page lists every file nixie
-keeps.
+user opens an image there, and downloads any other file. The Files page lists the files.
 
 ## Sub-features
 
@@ -16,8 +15,8 @@ keeps.
 
 - Ask in the conversation for a file, such as a table or a chart. It comes in a message of its own,
   above the reply.
-- Open the "Files" page, at `/files`. Press "Open" on a file to see it, or "Forget", then "Forget
-  for good".
+- Open the "Files" page, at `/files`. Press "Open" on a file to see an image, or a button that
+  downloads any other file. Press "Forget", then "Forget for good", to forget it.
 
 ## How to drive it
 
@@ -50,12 +49,14 @@ bun verify browser goto /files
 bun verify browser click --role button --name Forget
 bun verify browser snapshot --until-text 'A code run wrote this file'
 bun verify browser click --role button --name 'Forget for good'
+bun verify browser snapshot --until-text 'nixie keeps no files'
 bun verify db query "select run_id from code_runs"
 ```
 
 ## Gotchas
 
-- When the Files page lists more than one file, press the file's "Forget" by its ref.
+- When the Files page lists more than one file, press the file's "Forget" by its ref, and wait until
+  its row is gone.
 - `send` sends the first file the program wrote. When the program writes none, the turn fails. Read
   why in the `scripted-model.refused` record.
 - `browser click` shows that the download started with no error on the page. `bun verify` can't open
