@@ -4,12 +4,14 @@ import { z } from 'zod';
 import { NOTE_SUBJECT_TYPE, READS_NOTES } from '../../constants.ts';
 import { walkInput } from '../../inputs/walk-input.ts';
 import type { WalkInput } from '../../inputs/walk-input.ts';
+import { hasPrivateWords } from '../../links/has-private-words.ts';
 import { linkFields } from '../../links/link-view.ts';
 import { readWalk } from '../../links/read-walk.ts';
 import type { WalkNode } from '../../links/read-walk.ts';
 import { subjectSchema, toSubject } from '../../links/to-subject.ts';
 import { noteIDSchema, toNoteID } from '../../notes/to-note-id.ts';
 import { buildReader } from '../../reads/build-reader.ts';
+import { hideGoneNoteReason } from '../../reads/hide-gone-note-reason.ts';
 import { isNoteShown } from '../../reads/is-note-shown.ts';
 import { pickNoteSources } from '../../reads/pick-note-sources.ts';
 import { readLinkReasons } from '../../reads/read-link-reasons.ts';
@@ -55,7 +57,9 @@ export function buildWalk(
     describeRefusal: describeNoteRefusal,
     impact: () => READS_NOTES,
     describe: () => ({ sentence: 'Follow the links of a note', fields: [] }),
-    isPrivate: (_input, output) => output.records.some((record) => record.isPrivate),
+    isPrivate: (_input, output) =>
+      output.records.some((record) => record.isPrivate) ||
+      output.gone.some((gone) => hasPrivateWords({ isPrivate: false, gone })),
     sources: (output, opened) =>
       pickNoteSources(
         opened,
@@ -107,7 +111,7 @@ export function buildWalk(
           item: link.item,
           to: toSubject({ type: link.to_type, id: link.to_id }),
           type: link.type,
-          ...(reasons.get(link.event_id) ?? { reason: null }),
+          ...hideGoneNoteReason(reader, all, link, reasons.get(link.event_id)),
         })),
         gone: walked.gone.map((subject) => toSubject(subject)),
         isCut: walked.isCut,

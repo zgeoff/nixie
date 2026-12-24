@@ -121,8 +121,32 @@ test('it refuses a part-of link that closes a loop, and withdraws one that waits
   }).toStrictEqual({ refused: { kind: 'loop' }, waiting: 0 });
 });
 
-test('it never makes a waiting edit stale', async () => {
+test('it closes a waiting part-of link once your yes to another would make it a loop', async () => {
   const ctx = await setupTest();
+
+  const beds = { type: 'notebook.note', id: ctx.beds } as const;
+  const rows = { type: 'notebook.note', id: ctx.rows } as const;
+
+  ctx.hold('notebook.link');
+
+  await ctx.assistant().act('notebook.link', { fromNoteID: ctx.beds, to: rows, type: 'part-of' });
+  await ctx.assistant().act('notebook.link', { fromNoteID: ctx.rows, to: beds, type: 'part-of' });
+
+  const waiting = await ctx.readOpenQuestions();
+
+  await ctx.approve();
+
+  const left = await ctx.readOpenQuestions();
+
+  expect({ waiting: waiting.length, left: left.length }).toStrictEqual({ waiting: 2, left: 0 });
+});
+
+test('it leaves an edit that waits on you open, and your yes still works', async () => {
+  const ctx = await setupTest();
+
+  ctx.hold('notebook.edit');
+
+  await ctx.assistant().act('notebook.edit', { noteID: ctx.beds, version: 1, title: 'Plots' });
 
   await ctx.asAssistant('notebook.link', {
     fromNoteID: ctx.beds,
@@ -130,13 +154,11 @@ test('it never makes a waiting edit stale', async () => {
     type: 'cites',
   });
 
-  const edited = await ctx.asAssistant('notebook.edit', {
-    noteID: ctx.beds,
-    version: 1,
-    title: 'Plots',
-  });
+  await ctx.approve();
 
-  expect(edited.version).toBe(2);
+  const read = await ctx.asOwner('notebook.read', { noteID: ctx.beds });
+
+  expect(read).toMatchObject({ kind: 'note', title: 'Plots', version: 2 });
 });
 
 test('it unlinks one link, and one whose target is forgotten, and says when there was none', async () => {

@@ -1,4 +1,5 @@
 import type { ThreadsService } from '@heynixie/threads';
+import { P, match } from 'ts-pattern';
 import { z } from 'zod';
 
 type RecordedMessage = Awaited<ReturnType<ThreadsService['readRecord']>>[number];
@@ -19,7 +20,7 @@ export function formatMessageWords(
   wording: MessageWording,
 ): string | null {
   const said = saidText.safeParse(message.value);
-  const writer = pickWriter(message.from.kind, wording);
+  const writer = pickWriter(message.from, wording);
 
   if (!said.success || writer === null) {
     return null;
@@ -33,12 +34,12 @@ export function formatMessageWords(
   return `${writer}, ${formatWhen(message.atMs, wording.zone)}: "${shown}"`;
 }
 
-function pickWriter(kind: string, wording: MessageWording): string | null {
-  if (kind === 'user' || kind === 'heard') {
-    return wording.userWord;
-  }
-
-  return kind === 'thread' ? wording.threadWord : null;
+function pickWriter(from: RecordedMessage['from'], wording: MessageWording): string | null {
+  return match(from)
+    .with({ kind: P.union('user', 'heard') }, () => wording.userWord)
+    .with({ kind: 'thread' }, () => wording.threadWord)
+    .with({ kind: P.union('actor', 'feature') }, () => null)
+    .exhaustive();
 }
 
 function formatWhen(atMs: number, zone: string): string {

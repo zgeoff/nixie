@@ -104,7 +104,7 @@ test('it hides no other note behind a damaged one, and the damaged one can still
     found: [good.noteID],
     linked: [null],
     refused: refused.map(() => ({ kind: 'damaged' })),
-    read: { kind: 'damaged', noteID },
+    read: { kind: 'damaged', noteID, isPrivate: false },
     forgotten: 'forgotten',
   });
 });

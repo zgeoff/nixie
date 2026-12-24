@@ -1,3 +1,4 @@
+import { P, match } from 'ts-pattern';
 import type { ChecklistChange } from '../inputs/checklist-change.ts';
 import type { ChecklistItem } from '../types.ts';
 import { buildItem } from './build-item.ts';
@@ -43,17 +44,14 @@ export function buildChangedChecklist(
 }
 
 function buildChangedItem(item: ChecklistItem, change: ItemChange): ChecklistItem {
-  if ('check' in change || 'uncheck' in change) {
-    return { ...item, isChecked: 'check' in change };
-  }
-
-  if ('move' in change) {
-    return { ...item, section: change.section };
-  }
-
-  return {
-    ...item,
-    text: change.text ?? item.text,
-    detail: change.detail === undefined ? item.detail : change.detail,
-  };
+  return match(change)
+    .with({ check: P.number }, () => ({ ...item, isChecked: true }))
+    .with({ uncheck: P.number }, () => ({ ...item, isChecked: false }))
+    .with({ move: P.number }, (move) => ({ ...item, section: move.section }))
+    .with({ edit: P.number }, (edit) => ({
+      ...item,
+      text: edit.text ?? item.text,
+      detail: edit.detail === undefined ? item.detail : edit.detail,
+    }))
+    .exhaustive();
 }

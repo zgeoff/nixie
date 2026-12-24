@@ -1,7 +1,6 @@
 import { done, invalid, refuse } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
-import { P, match } from 'ts-pattern';
 import { z } from 'zod';
 import { buildNoteLines } from '../../cards/build-note-lines.ts';
 import type { NoteLine } from '../../cards/build-note-lines.ts';
@@ -119,10 +118,9 @@ function buildWrittenText(input: WriteInput): Pick<NoteContent, 'body' | 'checkl
 function collectWriteLines(input: WriteInput): readonly NoteLine[] {
   return [
     { label: 'Title', value: input.title, path: ['title'] },
-    match(input)
-      .returnType<NoteLine>()
-      .with({ body: P.string }, (text) => ({ label: 'Text', value: text.body, path: ['body'] }))
-      .otherwise(() => ({ label: 'Checklist', value: getNoteText(buildWrittenText(input)) })),
+    input.checklist === undefined
+      ? { label: 'Text', value: input.body ?? '', path: ['body'] }
+      : { label: 'Checklist', value: getNoteText(buildWrittenText(input)) },
     ...(input.tags === undefined || input.tags.length === 0 ? [] : collectTagLines(input.tags)),
   ];
 }

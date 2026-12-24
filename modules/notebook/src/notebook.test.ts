@@ -142,6 +142,7 @@ test('it keeps the reason of a link closed once the private note it points at is
 test.each([
   ['notebook.read', (ctx: Ctx) => ({ noteID: ctx.open.noteID })],
   ['notebook.list-broken-links', () => ({})],
+  ['notebook.walk', (ctx: Ctx) => ({ noteID: ctx.open.noteID })],
 ] as const)(
   'it folds what %s gave the assistant about a link to a forgotten private note',
   async (name, build) => {
@@ -162,6 +163,68 @@ test.each([
     }).toStrictEqual({ hasReason: true, record: 'done', words: [] });
   },
 );
+
+test.each([
+  ['notebook.versions', {}, 'done'],
+  ['notebook.read', {}, 'done'],
+  ['notebook.read', { version: 99 }, 'refused'],
+  ['notebook.walk', {}, 'done'],
+] as const)(
+  'it folds which private note %s of the assistant opened, given %o',
+  async (name, input, ending) => {
+    const ctx = await setupTest();
+
+    const noteID = ctx.secret.noteID;
+
+    const given = await ctx.assistant().actByName(name, { noteID, ...input });
+
+    invariant('actionID' in given, 'the read ran');
+
+    const record = await ctx.owner().actByName('kernel.result', { actionID: given.actionID });
+
+    expect({
+      given: given.kind,
+      record: record.kind,
+      hasNoteID: JSON.stringify(record).includes(noteID),
+    }).toStrictEqual({ given: ending, record: 'done', hasNoteID: false });
+  },
+);
+
+test('it folds a read of a private note that is damaged', async () => {
+  const ctx = await startNotebookTestHost({ hasDamage: true });
+
+  const note = await ctx.asAssistant('notebook.write', {
+    title: 'Hives',
+    body: 'By the lane.',
+    isPrivate: true,
+  });
+
+  await ctx.damageNote(note.noteID);
+
+  const given = await ctx.assistant().act('notebook.read', { noteID: note.noteID });
+
+  invariant(given.kind === 'done', 'the read ran');
+
+  const record = await ctx.owner().actByName('kernel.result', { actionID: given.actionID });
+
+  expect({
+    given: given.value,
+    hasNoteID: JSON.stringify(record).includes(note.noteID),
+  }).toStrictEqual({
+    given: { kind: 'damaged', noteID: note.noteID, isPrivate: true },
+    hasNoteID: false,
+  });
+});
+
+test('it lists no note that links to a private note', async () => {
+  const ctx = await setupTest();
+
+  const subject = { type: 'notebook.note', id: ctx.secret.noteID } as const;
+
+  const linking = await ctx.asOwner('notebook.list-linking', { subject });
+
+  expect(linking).toStrictEqual({ notes: [] });
+});
 
 test.each(['owner', 'assistant'] as const)(
   'it gives %s through its ports only the private notes they may see',

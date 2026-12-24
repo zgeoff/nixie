@@ -24,6 +24,7 @@ test('it writes a note with every field, and gives its ID and version', async ()
       noteID: written.noteID,
       shortID: written.shortID,
       version: 1,
+      newestVersion: 1,
       versionCount: 1,
       versionAtMs: ctx.clock.now(),
       title: 'Beds',

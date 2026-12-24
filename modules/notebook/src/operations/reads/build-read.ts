@@ -33,6 +33,9 @@ const readNote = z.strictObject({
   noteID: noteIDSchema,
   shortID: z.string(),
   version: z.int(),
+  newestVersion: z.int(),
+
+  // less than newestVersion when an import left out a version that could not be read
   versionCount: z.int(),
   versionAtMs: field.time(),
   title: z.string(),
@@ -66,7 +69,7 @@ const readNote = z.strictObject({
 const readOutput = z.discriminatedUnion('kind', [
   readNote,
   z.strictObject({ kind: z.literal('private'), noteID: noteIDSchema }),
-  z.strictObject({ kind: z.literal('damaged'), noteID: noteIDSchema }),
+  z.strictObject({ kind: z.literal('damaged'), noteID: noteIDSchema, isPrivate: z.boolean() }),
 ]);
 
 const readRefusal = z.union([
@@ -100,7 +103,7 @@ export function buildRead(
     describe: () => ({ sentence: 'Read a note', fields: [] }),
     isPrivate: (_input, output) => {
       if (output.kind !== 'note') {
-        return false;
+        return output.kind === 'damaged' && output.isPrivate;
       }
 
       const shown = [
@@ -132,7 +135,7 @@ export function buildRead(
       const read = await NOTEBOOK_NOTES.read(tx, note, input.version ?? row.version);
 
       if (read.kind === 'damaged') {
-        return done({ kind: 'damaged', noteID });
+        return done({ kind: 'damaged', noteID, isPrivate: row.isPrivate });
       }
 
       if (read.kind !== 'found') {
@@ -167,7 +170,8 @@ export function buildRead(
         noteID,
         shortID: row.shortID,
         version: read.item.version,
-        versionCount: row.version,
+        newestVersion: row.version,
+        versionCount: row.version - row.firstVersion + 1,
         versionAtMs: read.item.atMs,
         title: content.title,
         tags: [...content.tags],

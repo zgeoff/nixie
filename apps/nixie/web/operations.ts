@@ -3290,6 +3290,7 @@ declare module '@heynixie/contract' {
             readonly noteID: string;
             readonly shortID: string;
             readonly version: number;
+            readonly newestVersion: number;
             readonly versionCount: number;
 
             // field: time
@@ -3353,6 +3354,7 @@ declare module '@heynixie/contract' {
 
             // field: id of notebook.note
             readonly noteID: string;
+            readonly isPrivate: boolean;
           };
       readonly refusal:
         | {
@@ -3387,6 +3389,7 @@ declare module '@heynixie/contract' {
 
             // field: id of notebook.note
             readonly noteID: string;
+            readonly isPrivate: boolean;
             readonly versions: readonly {
               readonly version: number;
 

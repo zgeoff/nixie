@@ -57,7 +57,7 @@ async function setupTest() {
 
 test.each([
   ['you', null, 'you'],
-  ['the conversation', CONVERSATION_THREAD_ID, '.+'],
+  ['the conversation', CONVERSATION_THREAD_ID, 'your human'],
 ] as const)('it shows %s who wrote a message, when, and its words', async (_, threadID, writer) => {
   const ctx = await setupTest();
   const titles = await ctx.readTitles(threadID);

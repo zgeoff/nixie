@@ -1,7 +1,7 @@
 import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { LINK_TYPES, READS_NOTES } from '../../constants.ts';
+import { LINK_TYPES, NOTE_SUBJECT_TYPE, READS_NOTES } from '../../constants.ts';
 import { listLinkingInput } from '../../inputs/list-linking-input.ts';
 import type { ListLinkingInput } from '../../inputs/list-linking-input.ts';
 import { noteIDSchema, toNoteID } from '../../notes/to-note-id.ts';
@@ -39,6 +39,15 @@ export function buildListLinking(): Operation<
     describe: () => ({ sentence: 'List the notes that link to a record', fields: [] }),
     apply: async (tx, input) => {
       const rows = await readNoteRows(tx);
+
+      // Even a count would say that something links to the private note.
+      if (
+        input.subject.type === NOTE_SUBJECT_TYPE &&
+        rows.get(input.subject.id)?.isPrivate === true
+      ) {
+        return done({ notes: [] });
+      }
+
       const links = await readLinksAt(tx, input.subject);
 
       const notes = [...new Set(links.map((link) => link.from_id))].flatMap((id) => {

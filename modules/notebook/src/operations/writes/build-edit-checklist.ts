@@ -1,7 +1,7 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
-import { match } from 'ts-pattern';
+import { P, match } from 'ts-pattern';
 import { z } from 'zod';
 import { buildNoteLines } from '../../cards/build-note-lines.ts';
 import type { NoteLine } from '../../cards/build-note-lines.ts';
@@ -185,39 +185,31 @@ function buildChangeLine(
 
   return match(change)
     .returnType<NoteLine>()
-    .when(
-      (add) => 'add' in add,
-      (add) => ({
-        label: `Add${place}`,
-        value: [
-          add.add,
-          ...(add.detail === undefined ? [] : [add.detail]),
-          ...(add.section === undefined ? [] : [`Section: ${add.section}`]),
-        ].join('\n'),
-        path: ['changes', index, 'add'],
-      }),
-    )
-    .when(
-      (check) => 'check' in check,
-      (check) => ({ label: `Check${place}`, value: getName(check.check) }),
-    )
-    .when(
-      (uncheck) => 'uncheck' in uncheck,
-      (uncheck) => ({ label: `Uncheck${place}`, value: getName(uncheck.uncheck) }),
-    )
-    .when(
-      (move) => 'move' in move,
-      (move) => ({
-        label: `Move${place}`,
-        value: `${getName(move.move)}\nSection: ${move.section ?? 'none'}`,
-      }),
-    )
-    .otherwise((edit) => ({
+    .with({ add: P.string }, (add) => ({
+      label: `Add${place}`,
+      value: [
+        add.add,
+        ...(add.detail === undefined ? [] : [add.detail]),
+        ...(add.section === undefined ? [] : [`Section: ${add.section}`]),
+      ].join('\n'),
+      path: ['changes', index, 'add'],
+    }))
+    .with({ check: P.number }, (check) => ({ label: `Check${place}`, value: getName(check.check) }))
+    .with({ uncheck: P.number }, (uncheck) => ({
+      label: `Uncheck${place}`,
+      value: getName(uncheck.uncheck),
+    }))
+    .with({ move: P.number }, (move) => ({
+      label: `Move${place}`,
+      value: `${getName(move.move)}\nSection: ${move.section ?? 'none'}`,
+    }))
+    .with({ edit: P.number }, (edit) => ({
       label: `Change${place}`,
       value: [
         getName(edit.edit),
         ...(edit.text === undefined ? [] : [`New text: ${edit.text}`]),
         ...(edit.detail === undefined ? [] : [`Detail: ${edit.detail ?? 'none'}`]),
       ].join('\n'),
-    }));
+    }))
+    .exhaustive();
 }

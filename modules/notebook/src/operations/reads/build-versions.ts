@@ -29,6 +29,7 @@ const versionsOutput = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('versions'),
     noteID: noteIDSchema,
+    isPrivate: z.boolean(),
     versions: z.array(listedVersion),
 
     // what to pass as after for the older versions, or null after the last
@@ -55,6 +56,7 @@ export function buildVersions(
     describeRefusal: describeNoteRefusal,
     impact: () => READS_NOTES,
     describe: () => ({ sentence: 'List the versions of a note', fields: [] }),
+    isPrivate: (_input, output) => output.kind === 'versions' && output.isPrivate,
     apply: async (tx, input) => {
       const note = await readNoteRow(tx, input.noteID);
 
@@ -95,6 +97,7 @@ export function buildVersions(
       return done({
         kind: 'versions',
         noteID,
+        isPrivate: note.isPrivate,
         versions: page.map((version) => ({
           version: version.row.version,
           atMs: version.row.at_ms,
