@@ -360,3 +360,49 @@ test.each([
     });
   },
 );
+
+test.each(['pasted', 'dropped'] as const)(
+  'it labels one typed event that changes your words on both sides of %s text as pasted',
+  (source) => {
+    expect(
+      buildSpanState(
+        {
+          spans: [
+            { end: 4, source: 'typed', start: 0 },
+            { end: 10, source, start: 4 },
+            { end: 14, source: 'typed', start: 10 },
+          ],
+          text: 'teh OTHERS adn',
+          hadOthersWords: true,
+        },
+        buildPendingInput({
+          inputType: 'insertReplacementText',
+          selectionEnd: 14,
+          selectionStart: 14,
+        }),
+        'the OTHERS and',
+      ),
+    ).toStrictEqual({
+      spans: [
+        { end: 1, source: 'typed', start: 0 },
+        { end: 14, source: 'pasted', start: 1 },
+      ],
+      text: 'the OTHERS and',
+      hadOthersWords: true,
+    });
+  },
+);
+
+test('it labels what you type over a selected paste as typed', () => {
+  expect(
+    buildSpanState(
+      { spans: [{ end: 6, source: 'pasted', start: 0 }], text: 'PASTED', hadOthersWords: true },
+      buildPendingInput({ inputType: 'insertText', selectionEnd: 6, selectionStart: 0 }),
+      'mine',
+    ),
+  ).toStrictEqual({
+    spans: [{ end: 4, source: 'typed', start: 0 }],
+    text: 'mine',
+    hadOthersWords: true,
+  });
+});
