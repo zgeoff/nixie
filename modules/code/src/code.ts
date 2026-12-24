@@ -9,7 +9,6 @@ import {
   SEND_SHORT_ID_PREFIX,
 } from './constants.ts';
 import { buildForgetRun } from './operations/build-forget-run.ts';
-import { buildReadImported } from './operations/build-read-imported.ts';
 import { buildReadSent } from './operations/build-read-sent.ts';
 import { buildRunCode } from './operations/build-run-code.ts';
 import { buildSendFile } from './operations/build-send-file.ts';
@@ -71,7 +70,6 @@ export function code(options: CodeOptions) {
         }),
       ),
       'code.read-sent': kit.operation(buildReadSent()),
-      'code.read-imported': kit.operation(buildReadImported()),
       'code.forget': kit.operation(buildForgetRun()),
     },
     projections: [kit.projection(codeProjection)],
