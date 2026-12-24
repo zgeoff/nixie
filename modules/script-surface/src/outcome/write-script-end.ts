@@ -72,6 +72,8 @@ export async function writeScriptEnd(
       isPrivate,
       ...(isPrivate
         ? {
+            // nixie words why it stopped a script, so nothing private is in it.
+            ...(end.state === 'stopped' ? ended : {}),
             actions: words.actions.map((action) => omitWhy(action)),
             pictures: [],
           }

@@ -361,6 +361,8 @@ sent with.
   was made, and that nothing after the copy is known. It says so even when you resumed before that
   turn. It comes from the hold, writes no message and wakes nobody. A thread that opened after the
   restore says nothing.
+- A turn that the restore cut hears the same news before its next request, also on a task's thread.
+  Without that news, the model could ask again for something that went out after the copy was taken.
 - A tool use that the model asked for before a restore, with no action recorded for it, ends as
   unknown when its operation may reach outside. nixie doesn't run it, because it may have gone out
   after the copy was taken. The model reads that nixie doesn't know whether it ran. A use that

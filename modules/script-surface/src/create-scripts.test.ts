@@ -296,6 +296,24 @@ async function setupTest() {
     });
   };
 
+  const restore = async (start: { readonly isResumed?: true } = {}): Promise<void> => {
+    await running.host.writeRestored({ copyID: 'copy-1', takenAtMs: running.host.clock.now() });
+
+    running.host.clock.advance(1);
+
+    if (start.isResumed === true) {
+      await running.host.capability().actByName('kernel.resume', {});
+    }
+
+    current.parts = createParts();
+
+    running.host = await running.host.crash(current.parts.features, current.parts.services);
+
+    bindWords();
+
+    await waitForQuiet();
+  };
+
   const wake = () =>
     running.host.write(current.parts.bench.feature, (tx) =>
       current.parts.bench.messages.deliver(tx.wired, 'home', 'text', {
@@ -420,6 +438,29 @@ async function setupTest() {
 
         return message;
       }),
+
+    // Holds a script for good as it reaches the moment, as a copy taken then finds it.
+    pauseAt: (moment: string): Promise<void> => {
+      const reached = Promise.withResolvers<void>();
+
+      moments.at = (next) => {
+        if (next !== moment) {
+          return Promise.resolve();
+        }
+
+        moments.at = () => Promise.resolve();
+
+        reached.resolve();
+
+        return new Promise(() => {});
+      };
+
+      return reached.promise;
+    },
+
+    // Starts nixie on the store as one restored from a copy.
+    restore,
+    resume: () => running.host.capability().actByName('kernel.resume', {}),
     readScripts: () =>
       running.host.read(current.parts.scripts.feature, (tx) =>
         tx.db.selectFrom('scripts_scripts').selectAll().execute(),
@@ -1644,4 +1685,105 @@ test('it counts the start of a script as work that may reach outside, so no rest
   const ctx = await setupTest();
 
   expect(ctx.mayReachOutside('scripts.run')).toBeTrue();
+});
+
+test('it ends a script that a restore cut, sends nothing again, and tells its caller that it may have acted', async () => {
+  const ctx = await setupTest();
+
+  const reached = ctx.pauseAt('replay');
+
+  await ctx.run(["return await nixie.yard.fetch({ page: 'seeds' });"]);
+
+  await reached;
+
+  await ctx.restore();
+  await ctx.resume();
+
+  const message = await ctx.waitForMessage();
+  const scripts = await ctx.readScripts();
+
+  expect({ message, fetched: ctx.fetched, states: scripts.map((one) => one.state) }).toStrictEqual({
+    message: {
+      threadID: 'home',
+      type: 'scripts.ended',
+      value: {
+        state: 'stopped',
+        isPrivate: false,
+        why: 'nixie was restored from a backup, and part of this may have happened. Look before you do it again',
+        actions: [],
+        pictures: [],
+      },
+    },
+    fetched: [],
+    states: ['stopped'],
+  });
+});
+
+test('it ends a script that waited for a card in a restored copy, before the user resumes', async () => {
+  const ctx = await setupTest();
+
+  await ctx.run(["return await nixie.yard.plant({ seed: 'oak' });"]);
+  await ctx.waitForOutcome();
+  await ctx.restore();
+
+  const scripts = await ctx.readScripts();
+
+  expect({ states: scripts.map((one) => one.state), planted: ctx.planted }).toStrictEqual({
+    states: ['stopped'],
+    planted: [],
+  });
+});
+
+test('it ends a script that a restore cut when the user resumes before nixie starts again', async () => {
+  const ctx = await setupTest();
+
+  const reached = ctx.pauseAt('replay');
+
+  await ctx.run(["return await nixie.yard.fetch({ page: 'seeds' });"]);
+
+  await reached;
+
+  await ctx.restore({ isResumed: true });
+  await ctx.waitForMessage();
+
+  const scripts = await ctx.readScripts();
+
+  expect({ states: scripts.map((one) => one.state), fetched: ctx.fetched }).toStrictEqual({
+    states: ['stopped'],
+    fetched: [],
+  });
+});
+
+test('it says why a restore ended a script that had read something private', async () => {
+  const ctx = await setupTest();
+
+  await ctx.run([
+    `await nixie.shed.readLetter({});
+     return await nixie.yard.plant({ seed: 'oak' });`,
+  ]);
+
+  await ctx.waitForOutcome();
+  await ctx.restore();
+  await ctx.resume();
+
+  const message = await ctx.waitForMessage();
+
+  expect(message.value).toMatchObject({
+    state: 'stopped',
+    isPrivate: true,
+    why: expect.stringContaining('nixie was restored from a backup'),
+  });
+});
+
+test('it goes on with a script that was started after the restore', async () => {
+  const ctx = await setupTest();
+
+  await ctx.restore();
+  await ctx.run(["return await nixie.yard.plant({ seed: 'peas' });"]);
+  await ctx.resume();
+  await ctx.settle();
+
+  const scripts = await ctx.readScripts();
+
+  expect(scripts.map((one) => one.state)).toStrictEqual(['returned']);
 });

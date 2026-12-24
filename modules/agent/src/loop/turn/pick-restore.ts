@@ -9,11 +9,13 @@ export interface RestoreFacts {
   readonly holds: readonly StoreHold[];
   readonly pastHolds: readonly PastHold[];
 
+  // When the thread opened, or the turn that a restore may have cut.
   readonly openedAtMs: number;
 }
 
 // The newest restore that may have taken something from the thread, whether the user has resumed since
-// or not. A thread that opened after a restore missed nothing.
+// or not. What opened after a restore missed nothing. The host that restored may have a clock behind
+// the copy's, so either time counts.
 export function pickRestore(facts: RestoreFacts): Restore | null {
   const restores = [
     ...facts.pastHolds.flatMap((hold) =>
@@ -34,7 +36,7 @@ export function pickRestore(facts: RestoreFacts): Restore | null {
 
   return (
     restores
-      .filter((restore) => restore.atMs > facts.openedAtMs)
+      .filter((restore) => Math.max(restore.atMs, restore.takenAtMs) > facts.openedAtMs)
       .toSorted((left, right) => right.atMs - left.atMs)[0] ?? null
   );
 }

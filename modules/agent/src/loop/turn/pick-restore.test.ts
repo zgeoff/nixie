@@ -20,6 +20,13 @@ function setupTest() {
       reason: { kind: 'restored', copyID: 'copy-2', takenAtMs: 250 },
       sinceMs: 300,
     },
+
+    // One whose host had a clock behind the time that the copy was taken.
+    behind: {
+      subject: everything,
+      reason: { kind: 'restored', copyID: 'copy-3', takenAtMs: 600 },
+      sinceMs: 500,
+    },
     paused: { subject: everything, reason: { kind: 'paused' }, sinceMs: 400 },
   } as const;
 }
@@ -38,6 +45,13 @@ test.each([
     pastHolds: ['lifted'],
     openedAtMs: 10,
     expected: { copyID: 'copy-1', takenAtMs: 50, atMs: 100 },
+  },
+  {
+    title: 'a restore on a host whose clock is behind the copy',
+    holds: ['behind'],
+    pastHolds: [],
+    openedAtMs: 550,
+    expected: { copyID: 'copy-3', takenAtMs: 600, atMs: 500 },
   },
   {
     title: 'none for a pause',

@@ -1,4 +1,4 @@
-import type { PastHold, WriteTx } from '@heynixie/kernel';
+import type { PastHold, ReadTx, WriteTx } from '@heynixie/kernel';
 import { EVENTS_TYPE, LOOP_KINDS } from '../constants.ts';
 import type { NewsItem } from '../render/render-news.ts';
 import type { LoopRecord } from '../state/types.ts';
@@ -12,6 +12,7 @@ import { collectRetriedTurns } from './collect-retried-turns.ts';
 import { collectToldHolds } from './collect-told-holds.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
 import { pickRestore } from './pick-restore.ts';
+import type { Restore } from './pick-restore.ts';
 import { pickTurnRoom } from './pick-turn-room.ts';
 import { pickWords } from './pick-words.ts';
 import { readToldTools } from './read-told-tools.ts';
@@ -25,6 +26,10 @@ export interface NewTurn {
   // Every message that waited as the turn took its own, those too. A hold is told once, at the first
   // turn after it, so it counts one that it kept back and that the turn had no room for.
   readonly unread: readonly UnreadMessage[];
+
+  // When the turn opened, for one that a restore cut. Its model hears of that also on a thread that
+  // works for a run.
+  readonly cutOpenedAtMs?: number;
 }
 
 // Tells the turn what happened outside the conversation, in the transaction that keeps its messages,
@@ -51,13 +56,8 @@ export async function writeNews(
 
   const pastHolds = await readPastHolds(tx, run);
 
-  const restore = step.isLasting
-    ? pickRestore({
-        holds: await tx.readHolds(),
-        pastHolds,
-        openedAtMs: step.openedAtMs,
-      })
-    : null;
+  const openedAtMs = turn.cutOpenedAtMs ?? (step.isLasting ? step.openedAtMs : null);
+  const restore = openedAtMs === null ? null : await readRestore(tx, run.thread.cause, openedAtMs);
 
   const news = collectNews({
     told,
@@ -113,6 +113,17 @@ export async function writeNews(
   }
 
   await appendNews(news.items.slice(ownCount), events);
+}
+
+// Whether nixie was restored since the turn opened, and the thread's model has yet to hear so.
+export async function readIsRestoreUntold(
+  tx: ReadTx<LoopScope>,
+  run: Pick<StepRun, 'thread' | 'allRecords'>,
+  openedAtMs: number,
+): Promise<boolean> {
+  const restore = await readRestore(tx, run.thread.cause, openedAtMs);
+
+  return restore !== null && restore.copyID !== pickToldNews(run.allRecords)?.restoredCopyID;
 }
 
 function pickToldNews(records: readonly LoopRecord[]): ToldNews | null {
@@ -186,4 +197,17 @@ function readPastHolds(tx: WriteTx<LoopScope>, run: StepRun): Promise<readonly P
   const read = run.allRecords.findLast((record) => record.kind === 'input' && !record.wake);
 
   return tx.readPastHolds(run.thread.cause, read?.atMs ?? 0);
+}
+
+// Reads every hold that was lifted, because a message that waited for the resume is read after it.
+async function readRestore(
+  tx: ReadTx<LoopScope>,
+  cause: StepRun['thread']['cause'],
+  openedAtMs: number,
+): Promise<Restore | null> {
+  return pickRestore({
+    holds: await tx.readHolds(),
+    pastHolds: await tx.readPastHolds(cause, 0),
+    openedAtMs,
+  });
 }
