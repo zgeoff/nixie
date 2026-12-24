@@ -155,7 +155,7 @@ function pickErrors(ruled: RulesRuling) {
 
 function pickByRules(consent: ConsentOptions, facts: ConsentFacts): Ruling {
   const input = facts.input;
-  const ruled = pickUnaskedRuling(consent, input.operation, facts.ruleRuling(null));
+  const ruled = pickUnaskedRuling(consent, input, facts.ruleRuling(null));
 
   if (ruled.kind === 'deny') {
     return buildRuledDeny(ruled);

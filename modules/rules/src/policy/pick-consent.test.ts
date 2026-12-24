@@ -652,7 +652,18 @@ test('it refuses a later attempt when a deny changed since the answer and cannot
 
 test('it lets a read that never asks run under a rule that asks', () => {
   const ctx = setupTest();
-  const input = buildMockPolicyInput({ operation: 'garden.read-beds', effects: [] });
+
+  const input = buildMockPolicyInput({
+    operation: 'garden.read-beds',
+    effects: [],
+    impact: {
+      changesData: false,
+      undoable: true,
+      destinations: [],
+      contacts: [],
+      widensAccess: false,
+    },
+  });
 
   expect(ctx.pick({ input }, { neverAsk: ['garden.read-beds'] })).toStrictEqual({
     kind: 'allow',
@@ -669,6 +680,13 @@ test('it still asks about another operation whose effect has the name of a read 
   const input = buildMockPolicyInput({
     operation: 'garden.open-gate',
     effects: ['garden.read-beds'],
+    impact: {
+      changesData: false,
+      undoable: true,
+      destinations: [],
+      contacts: [],
+      widensAccess: false,
+    },
   });
 
   expect(ctx.pick({ input }, { neverAsk: ['garden.read-beds'] }).kind).toBe('ask');
@@ -676,7 +694,18 @@ test('it still asks about another operation whose effect has the name of a read 
 
 test('it asks about an operation that is on both the list of what always asks and of what never does', () => {
   const ctx = setupTest();
-  const input = buildMockPolicyInput({ operation: 'garden.read-beds', effects: [] });
+
+  const input = buildMockPolicyInput({
+    operation: 'garden.read-beds',
+    effects: [],
+    impact: {
+      changesData: false,
+      undoable: true,
+      destinations: [],
+      contacts: [],
+      widensAccess: false,
+    },
+  });
 
   expect(
     ctx.pick({ input }, { alwaysAsk: ['garden.read-beds'], neverAsk: ['garden.read-beds'] }).kind,

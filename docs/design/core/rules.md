@@ -32,7 +32,7 @@ flowchart LR
 | A deny beats an ask, and an ask beats an allow, however narrow each is                                                      | kept, built | `it picks a deny over an ask and an allow that match the same call`, `it picks an ask over an allow that matches the same call`                                                                                                                                                   |
 | An allow must cover every place, and an ask or a deny catches any one                                                       | kept        | Built for destinations. Contacts are new                                                                                                                                                                                                                                          |
 | A condition that fails skips an allow, and asks for an ask or a deny                                                        | kept, built | `it asks at stage 9 and lists the error when the condition of an allow rule errors`, `it asks with the cause condition_error at stage 6 when the condition of a deny rule errors`                                                                                                 |
-| Reads and fetches go anywhere that no deny blocks, and never ask                                                            | changed     | Built only for reads inside nixie. The starter rule changes. An ask rule that you add catches a read too, and approving its card runs the read. A read with a secret in its input can't wait on a card, so it fails. The memory that a turn opens with never asks, as in v1       |
+| Reads and fetches go anywhere that no deny blocks, and never ask                                                            | changed     | Built only for reads inside nixie. The starter rule changes. An ask rule that you add catches a read too, and approving its card runs the read. A read with a secret in its input can't wait on a card, so it fails. Reading the memory a turn opens with never asks, as in v1    |
 | A deny or an ask on a site also catches its subdomains, and never a lookalike                                               | kept        | `it names a typed domain with its subdomains`, `#isPlaceCovered covers every subdomain with subdomains and never a lookalike`                                                                                                                                                     |
 | `@known`, `@owner` and `@assistant` stand for places nixie looks up                                                         | kept        | `it lets @known in an ask rule ask for a call to a place you know, past an allow rule`. The port is built and nothing fills it                                                                                                                                                    |
 | `@task` stands for the places that a job's definition lists                                                                 | changed     | A rule names the task and the place, so one page shows every grant                                                                                                                                                                                                                |
@@ -133,8 +133,9 @@ interface ConsentOptions {
   // An action of anyone but you with one of these effects asks, whatever an allow rule says.
   alwaysAsk: readonly Effect[];
 
-  // The operations of the reads that nixie makes by itself, such as the memory a turn opens with.
-  // No rule that asks holds one, and only a deny stops it. The assistant can choose none of them.
+  // The operations of the reads that nixie makes by itself, such as the memory a turn opens with. A rule
+  // that asks doesn't hold one, and a deny stops it. One that changes data, widens access or always
+  // asks still asks. The assistant can't choose an operation listed here.
   neverAsk: readonly string[];
 
   // No card offers a standing rule for these effects, and no suggestion covers them.
@@ -258,8 +259,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - A deny refuses an action on the `alwaysAsk` list, with no question.
 - A read on the `neverAsk` list runs unless a deny refuses it, or a deny can't be checked. An ask, a
   rule that can't be read and a missing allow don't hold it, and its record credits none of them.
-- An action is on the `neverAsk` list by the name of its operation alone, never by an effect.
-  `alwaysAsk` and widening still ask.
+- Put an action on the `neverAsk` list by the name of its operation, never by an effect. An action
+  that changes data, widens access or is on the `alwaysAsk` list still asks.
 - `alwaysAsk` is checked against the effects of the one action, not against all that its operation
   lists.
 - Your own action never meets a rule or the `alwaysAsk` list. It takes the tap that approving it
@@ -382,6 +383,10 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - **Taking a place off a list stops no attempt you approved.** A keeper says when a place joined,
   and not when it left. So after you unmark a known place, a deny on every place but the known ones
   still lets an approved mail try again.
+- **The assistant can word the memory search of a task it starts.** It writes the task's brief, and
+  nixie looks up memory by those words as the task's turn begins, without asking. The memory goes to
+  the model you chose for the task, and activity shows the read. To stop it, deny `memory.context`
+  for `tasks.run`.
 - **A deny on a command's first words doesn't stop every way to run it.** The same program has other
   spellings, such as its full path. Deny the operation to stop every command.
 - **A deny on a shared host blocks every site under it.** You see the rule's name, and can add an

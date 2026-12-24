@@ -18,6 +18,7 @@ import { buildStubKeeper } from './test-utils/build-stub-keeper.ts';
 import { buildTestFetch } from './test-utils/build-test-fetch.ts';
 import { buildWalletFeature } from './test-utils/build-wallet-feature.ts';
 import { startDeskHost } from './test-utils/start-desk-host.ts';
+import type { RuleBody } from './types.ts';
 
 interface NotebookTables {
   readonly notebook_notes: { note_id: string };
@@ -2608,24 +2609,43 @@ test('it flags an effect that no installed feature has in the action it tests', 
   });
 });
 
-test('it tests a read that never asks as allowed under a draft that asks', async () => {
-  const desk = await startDeskHost({ consent: { neverAsk: ['desk.read-drawer'] } });
+test('it lets a read that never asks run past a rule that asks, and tests it the same way', async () => {
+  const desk = await startDeskHost({ consent: { neverAsk: ['web.open'] } });
+
+  const body: RuleBody = { name: 'ask reads', ruling: 'ask', impact: { changesData: false } };
+
+  await desk.you.act('rules.change', { kind: 'write', body });
+
+  const opened = await desk.assistant.act('web.open', { url: 'https://garden.test/peas' });
 
   const tested = await desk.you.act('rules.test', {
-    draft: { body: { name: 'ask reads', ruling: 'ask', impact: { changesData: false } } },
+    draft: { body },
     action: {
-      operation: 'desk.read-drawer',
+      operation: 'web.open',
       actorID: 'assistant',
-      input: {},
-      impact: { changesData: false, undoable: true, widensAccess: false, destinations: [] },
+      input: { url: 'https://garden.test/peas' },
+      impact: {
+        changesData: false,
+        undoable: true,
+        widensAccess: false,
+        destinations: [{ kind: 'host', id: 'garden.test' }],
+      },
     },
   });
 
   const allowed = {
-    kind: 'allow',
-    text: 'nixie never asks before desk.read-drawer, and no rule refuses it',
+    kind: 'allow' as const,
+    text: 'nixie never asks before web.open, and no rule refuses it',
     credits: [],
   };
 
-  expect(tested).toMatchObject({ kind: 'done', value: { current: allowed, draft: allowed } });
+  expect({ opened: opened.kind, tested }).toStrictEqual({
+    opened: 'done',
+    tested: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { current: allowed, draft: allowed, issues: [] },
+      sources: expect.any(Array),
+    },
+  });
 });

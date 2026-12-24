@@ -151,7 +151,6 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
     },
 
-    // The operation that each open question is about.
     readAskedOperations: async () => {
       const listed = await readYou().act('kernel.questions', { state: 'open' });
 
@@ -1559,18 +1558,20 @@ test('it asks before a memory read that the model makes, under your rule that as
   });
 });
 
-test("it gives the model no way to make the turn's own memory read, by either of its names", async () => {
-  const ctx = await setupTest([]);
+test.each(['memory.context', 'memory_context'])(
+  "it answers the model that it has no tool named %s, the turn's own memory read",
+  async (name) => {
+    const ctx = await setupTest([]);
 
-  await ctx.remember('Allergic to hazelnuts');
+    const heard = await ctx.callTool(name, {
+      threadID: CONVERSATION_THREAD_ID,
+      text: 'hazelnuts',
+      given: [],
+    });
 
-  const input = { threadID: CONVERSATION_THREAD_ID, text: 'hazelnuts', given: [] };
-
-  const byOperation = await ctx.callTool('memory.context', input);
-  const byToolName = await ctx.callTool('memory_context', input);
-
-  expect(`${byOperation}\n${byToolName}`).not.toContain('Allergic to hazelnuts');
-});
+    expect(heard).toBe(`You have no tool named ${name}.`);
+  },
+);
 
 test('it tells the model once that you unpinned a memory', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Gone.' }, { text: 'Still here.' }]);

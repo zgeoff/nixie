@@ -1,20 +1,39 @@
 import type { RulesRuling } from '../match/pick-ruling.ts';
+import type { RuledAction } from '../types.ts';
 import { isDenyUnchecked } from './is-deny-unchecked.ts';
 import type { ConsentOptions } from './types.ts';
 
-// The rules' ruling, with no ask left in it for an operation that never asks: a deny refuses it, and so
-// does one that can't be checked. Anything else lets it run and credits no rule, because none decided.
+interface JudgedRead {
+  readonly operation: string;
+  readonly impact: Pick<RuledAction['impact'], 'changesData' | 'widensAccess'>;
+}
+
+// The rules' ruling, with no ask left in it for a read that never asks: a deny refuses it, and so does
+// one that can't be checked. Anything else lets it run and credits no rule, because none decided. An
+// action that changes data or widens access keeps its ask, whatever the list says.
 export function pickUnaskedRuling(
   consent: Pick<ConsentOptions, 'neverAsk'>,
-  operation: string,
+  action: JudgedRead,
   ruled: RulesRuling,
 ): RulesRuling {
-  if (ruled.kind !== 'ask' || !consent.neverAsk.includes(operation)) {
+  const operation = action.operation;
+  const isRead = !action.impact.changesData && !action.impact.widensAccess;
+
+  if (ruled.kind !== 'ask' || !isRead || !consent.neverAsk.includes(operation)) {
     return ruled;
   }
 
   if (isDenyUnchecked(ruled)) {
-    return { ...ruled, kind: 'deny' };
+    const denies = ruled.credits.filter((rule) => rule.body?.ruling === 'deny');
+
+    return {
+      kind: 'deny',
+      text: denies
+        .map((rule) => `the rule ${rule.body?.name} may refuse ${operation}, and can't be checked`)
+        .join('; '),
+      credits: denies,
+      ...(ruled.conditionErrors === undefined ? {} : { conditionErrors: ruled.conditionErrors }),
+    };
   }
 
   return {

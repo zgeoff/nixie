@@ -105,7 +105,7 @@ export function buildTestRules(
       const decide = (inForce: readonly StoredRule[]): RulesRuling => {
         const ruled = pickUnaskedRuling(
           consent,
-          action.operation,
+          action,
           pickRuling(inForce, action, () => ({ condition })),
         );
 

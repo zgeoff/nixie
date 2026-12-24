@@ -34,7 +34,11 @@ test.each<{ readonly title: string; readonly ruled: RulesRuling }>([
   },
 ])('it lets a read that never asks run and credits no rule when $title', (row) => {
   expect(
-    pickUnaskedRuling({ neverAsk: ['garden.read-beds'] }, 'garden.read-beds', row.ruled),
+    pickUnaskedRuling(
+      { neverAsk: ['garden.read-beds'] },
+      { operation: 'garden.read-beds', impact: { changesData: false, widensAccess: false } },
+      row.ruled,
+    ),
   ).toStrictEqual({
     kind: 'allow',
     text: 'nixie never asks before garden.read-beds, and no rule refuses it',
@@ -42,19 +46,29 @@ test.each<{ readonly title: string; readonly ruled: RulesRuling }>([
   });
 });
 
-test("it refuses a read that never asks when a deny can't be checked", () => {
+test("it refuses a read that never asks when a deny can't be checked, and credits no rule that asks", () => {
   const rule = buildMockStoredRule({ name: 'no late reads', ruling: 'deny' });
 
   const ruled: RulesRuling = {
     kind: 'ask',
-    text: "the rule no late reads may decide garden.read-beds, and can't be checked",
-    credits: [rule],
+    text: "the rule ask reads asks before garden.read-beds; the rule no late reads may decide garden.read-beds, and can't be checked",
+    credits: [buildMockStoredRule({ name: 'ask reads', ruling: 'ask' }), rule],
+    held: { by: 'ask-rule', rule: 'ask reads' },
     conditionErrors: [{ rule: 'no late reads', ruling: 'deny', code: 'place_list_unreadable' }],
   };
 
   expect(
-    pickUnaskedRuling({ neverAsk: ['garden.read-beds'] }, 'garden.read-beds', ruled),
-  ).toStrictEqual({ ...ruled, kind: 'deny' });
+    pickUnaskedRuling(
+      { neverAsk: ['garden.read-beds'] },
+      { operation: 'garden.read-beds', impact: { changesData: false, widensAccess: false } },
+      ruled,
+    ),
+  ).toStrictEqual({
+    kind: 'deny',
+    text: "the rule no late reads may refuse garden.read-beds, and can't be checked",
+    credits: [rule],
+    conditionErrors: [{ rule: 'no late reads', ruling: 'deny', code: 'place_list_unreadable' }],
+  });
 });
 
 test.each(['allow', 'deny'] as const)(
@@ -67,7 +81,11 @@ test.each(['allow', 'deny'] as const)(
     };
 
     expect(
-      pickUnaskedRuling({ neverAsk: ['garden.read-beds'] }, 'garden.read-beds', ruled),
+      pickUnaskedRuling(
+        { neverAsk: ['garden.read-beds'] },
+        { operation: 'garden.read-beds', impact: { changesData: false, widensAccess: false } },
+        ruled,
+      ),
     ).toStrictEqual(ruled);
   },
 );
@@ -76,6 +94,25 @@ test('it keeps the ask of an operation that is not on the list', () => {
   const ruled: RulesRuling = { kind: 'ask', text: 'no rule allows garden.water', credits: [] };
 
   expect(
-    pickUnaskedRuling({ neverAsk: ['garden.read-beds'] }, 'garden.water', ruled),
+    pickUnaskedRuling(
+      { neverAsk: ['garden.read-beds'] },
+      { operation: 'garden.water', impact: { changesData: false, widensAccess: false } },
+      ruled,
+    ),
+  ).toStrictEqual(ruled);
+});
+
+test.each([
+  ['changes data', { changesData: true, widensAccess: false }],
+  ['widens access', { changesData: false, widensAccess: true }],
+] as const)('it keeps the ask of an operation on the list that %s', (_title, impact) => {
+  const ruled: RulesRuling = { kind: 'ask', text: 'no rule allows garden.read-beds', credits: [] };
+
+  expect(
+    pickUnaskedRuling(
+      { neverAsk: ['garden.read-beds'] },
+      { operation: 'garden.read-beds', impact },
+      ruled,
+    ),
   ).toStrictEqual(ruled);
 });
