@@ -9,6 +9,6 @@ export const tapKeyNeeds = z.object({
   salt: z.string(),
   copies: z.array(heldKeyCopy).readonly(),
 
-  // Left out where the tap takes the copies alone, and no key goes with it.
+  // Left out where the browser needs the copies alone, and sends no key.
   opens: opensSchema.optional(),
 });

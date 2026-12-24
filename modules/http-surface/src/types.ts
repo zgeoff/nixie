@@ -43,7 +43,7 @@ export type DigestResult =
       readonly kind: 'parsed';
       readonly inputDigest: string;
 
-      // the input as the operation reads it, which is what a lock is looked up by
+      // the input as the operation reads it, which is what the key of a tap is looked up by
       readonly input: unknown;
     }
   | {
@@ -224,7 +224,7 @@ interface GivenKey {
 
 // What the transport needs of whoever keeps values sealed under a key that only a passkey opens.
 export interface TapKeysPort {
-  // null for an act that no key goes with.
+  // null for an act that has to do with no key.
   readonly readNeeds: (act: NamedAct) => Promise<(TapKeyNeeds & { readonly for: KeyFor }) | null>;
 
   // Holds the key for its one action while the work runs, and until that action ends. The work's

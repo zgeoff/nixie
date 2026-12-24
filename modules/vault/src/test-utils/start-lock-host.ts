@@ -22,19 +22,6 @@ import { seedSkippedLock } from './seed-skipped-lock.ts';
 import { seedSkippedPair } from './seed-skipped-pair.ts';
 
 const VERSION = z.object({ secret: REF });
-const COPY = z.object({ passkeyID: z.string(), copy: z.string() });
-
-const LOCK = z.object({
-  salt: z.string(),
-  publicKey: z.string(),
-  publicKeyDigest: z.string(),
-  copies: z.array(COPY),
-  recoveryCopy: z.string(),
-  recoveryVersion: z.number(),
-  locked: z.number(),
-});
-
-const SHOWN = z.object({ lock: LOCK.nullable() });
 const task = { type: 'safe.task', id: 'task-1' } as const;
 
 interface AskedAct {
@@ -175,11 +162,11 @@ export async function startLockHost(options: LockHostOptions = {}) {
   const you = testHost.capability();
 
   const readLock = async () => {
-    const shown = await running.testHost.capability().actByName('vault.read-lock', {});
+    const shown = await running.testHost.capability().act('vault.read-lock', {});
 
     invariant(shown.kind === 'done', () => `the read ended ${JSON.stringify(shown)}`);
 
-    return SHOWN.parse(shown.value).lock;
+    return shown.value.lock;
   };
 
   const readView = async () => {

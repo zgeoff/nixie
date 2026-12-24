@@ -59,6 +59,16 @@ test('#askTap gives the salt and the copies for a tap that adds a passkey', asyn
   });
 });
 
+test('#askTap leaves the salt and the key out for a tap that adds a passkey where no key goes with a tap', async () => {
+  const ctx = startTapKeysTransport({ hasTapKeys: false });
+
+  const asked = await ctx.laptop.client.session.askTap({ purpose: { kind: 'add-passkey' } });
+
+  invariant(asked.kind === 'asked', 'a passkey can answer');
+
+  expect([asked.options.extensions, 'tapKey' in asked]).toStrictEqual([undefined, false]);
+});
+
 test.each([
   ['the salt that the copies take', true, { salt: 'c2FsdA' }],
   ['no salt where no key goes with a tap', false, {}],

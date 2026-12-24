@@ -25,7 +25,7 @@ const clientActionIDReused = {
 const operationSchema = z.string().min(1).max(200);
 
 // What a passkey answered, as the browser gives it.
-// key is the one that session.askTap named, opened, and nixie reads it only once the tap counts.
+// key opens what the act needs, and nixie reads it only once the tap counts.
 const tapSchema = z.object({
   evidence: z.json(),
   key: z.object({ keyID: z.string().max(200), key: z.string().max(200) }).optional(),
@@ -47,7 +47,7 @@ const askedTapSchema = z.discriminatedUnion('kind', [
     // Which passkey each credential in the options is.
     passkeys: z.array(askedPasskeySchema).readonly(),
 
-    // Left out for a tap that no key goes with.
+    // Left out for a tap that has to do with no key.
     tapKey: tapKeyNeeds.optional(),
   }),
   z.object({ kind: z.literal('no-passkey') }),

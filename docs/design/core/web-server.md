@@ -149,7 +149,7 @@ const asked = await nixie.session.askTap({
 });
 // → { kind: 'asked', options, passkeys, tapKey? } or { kind: 'no-passkey' }
 // passkeys: [{ passkeyID, credentialID }], so the page can tell whose copy a passkey opens
-// tapKey: { salt, copies, opens? }, left out when no key goes with the tap. opens is { keyID, sealedKey }.
+// tapKey: { salt, copies, opens? }, left out for a tap that has to do with no key. opens is { keyID, sealedKey }.
 // For add-passkey there is no opens, and the page makes the new passkey's copy from the others
 
 await nixie.operations.act({
