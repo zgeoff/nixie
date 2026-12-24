@@ -45,8 +45,8 @@ await you.act('texts.disconnect', {});
   one, with what it matches and when it ends. The assistant finds the wait with `triggers_list`.
 - **A task given only some tools names `texts.arrived` among them to hear texts.** [Tasks](tasks.md)
   takes a trigger's name there, as it takes a tool's.
-- **A task needs a rule before it can text a stranger unasked.** In v1 a task's definition can list
-  numbers for that. In v2 a rule for that task names them, as [tasks](tasks.md) says.
+- **A task texts a stranger unasked only at a number in its `places`.** Your one yes to
+  [the task](tasks.md#your-one-yes) covers them. In v1 a task's definition can list numbers.
 - **The app's code sets the poll time and the provider's address.** v1 had both in the deployment's
   settings.
 - **You connect the number on a page.** v1 read it from the deployment's files, and in v2 only the

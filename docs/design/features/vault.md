@@ -53,8 +53,9 @@ await you.act('vault.forget', { entryID }); // a tap, which a recent one covers
   site's page has moved on. When the page stays, the new one goes.
 - **A forget erases the entry's words at once.** The computer then clears the site's cookies, and
   tries again until it has. In v1 the whole forget stayed open until then.
-- **A rule names the sites that a task may sign up on,** as one of the task's own rules. v1 read
-  them from a list in the task's definition, named `@task`.
+- **A task signs up unasked only on a site in its `places`.** Your one yes to
+  [the task](tasks.md#your-one-yes) covers them. v1 read them from a list in the task's definition,
+  named `@task`.
 
 Everything else stays as in v1. A builder could overlook these:
 

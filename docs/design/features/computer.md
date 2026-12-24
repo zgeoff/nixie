@@ -43,8 +43,9 @@ await you.act('computer.hand-back', {});
   waits for the move, or is refused. v1 refused before the card.
 - **A failed move runs again after the computer next sleeps, or when nixie starts.** v1 tried again
   at the next call and made the assistant wait for the copy.
-- **A rule names the sites that a task may act on,** as one of the task's own rules. v1 read them
-  from a list in the task's definition, named `@task`.
+- **A task acts unasked on the sites in its `places`,** beside those you marked known. Your one yes
+  to [the task](tasks.md#your-one-yes) covers its clicks, forms and downloads there. v1 read the
+  sites from a list in the task's definition, named `@task`.
 
 Everything else stays as in v1. A builder could overlook these:
 
@@ -132,7 +133,8 @@ const computer = createComputer({
 
 connections: [computer.watch], // the web server's live connections
 
-// Consent. A card for a click, a fill or a download never offers to allow every one.
+// Consent. A card for a click, a fill or a download never offers to allow every one. A task's card
+// covers them at the sites it names.
 neverStanding: ['computer.browser-click', 'computer.browser-fill', 'computer.browser-download'],
 
 // Starter rules. Reads are covered by allow-reads.

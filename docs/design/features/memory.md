@@ -57,7 +57,7 @@ export function memory(options: MemoryOptions) {
   message, a note, a photo or an action. Forgetting one version of a cited note leaves the citation
   whole.
 - **A new task reads memory and gets its tools, unless whoever starts it leaves them out.** In v1 a
-  task had neither until it was given them. It still writes notes about the assistant only when you
+  task had neither until it was given them. It still writes facts about the assistant only when you
   allow that for the task.
 - **Related facts come as context after the step, not inside another tool's result.** Reminders,
   tasks, coding jobs and skills then never know that memory exists, and a forget leaves no copy in
@@ -121,8 +121,9 @@ Everything else stays as in v1. These are easy to miss:
 1. **When does the page say that a fact is "from your own words"?** My pick is when all its sources
    are your messages, because you can check that by opening them. A message that you only pasted or
    forwarded doesn't count, because its words are somebody else's. The
-   [conversation](conversation.md) marks what you pasted. v1 also asks that the step which wrote the
-   fact had read nothing from outside, which shows nowhere.
+   [conversation](conversation.md) marks what you pasted. The other way asks too that nothing from
+   outside was in what the assistant had been given for that turn, as in v1. The page can't show you
+   that part.
 
 ## How the app wires it
 
@@ -148,7 +149,7 @@ const remembering = memory({
   // some words in it that you typed or said
   probeOwnMessage: (wired, action, messageID) => boolean,
   readTranscript: running.readTranscript, // built: where the thread's transcript opened
-  readOwnNotesGrant: tasked.readOwnNotesGrant, // whether a task may write the assistant's own notes
+  readOwnNotesGrant: tasked.readOwnNotesGrant, // whether a task may write a `self` fact
 });
 
 const remember = makeMemoryContext({
@@ -293,7 +294,7 @@ interface Recall {
 - `memory.edit` leaves merged facts active. The assistant retires them after it.
 - Each write reports as effects its own name and the subject of each fact it touches:
   `memory.change-owner`, `memory.change-shared` or `memory.change-self`. `impact` reads the subject
-  from the fact. A rule can then allow edits, and still ask about the assistant's own notes.
+  from the fact. A rule can then allow edits, and still ask about those of the assistant itself.
 - `sourceIDs` counts as content, like the text, so no rule pins it, because a rule can't pin a list.
 - A write names each source in its `uses`. So "allow from now on" on a card covers later facts from
   the same sources alone, and the card shows those sources beside the offer. To allow more, such as
@@ -319,10 +320,10 @@ interface Recall {
 - With `includeHistory`, a fact has each past version, its earlier labels, and what replaced it.
 - A recall that would be too long leaves out the last facts, and names their short IDs in `leftOut`.
   It never cuts a fact's text without saying so.
-- A task with memory writes facts about you and about you both under your rules. Unless
-  `readOwnNotesGrant` is true for its thread, or when the app doesn't pass that port, it gets
-  `own-notes-not-allowed` for any write that touches a `self` fact, before or after the change, also
-  when you approve it on a card.
+- A task with memory writes facts about you and about you both under your rules. For a write that
+  touches a `self` fact, before or after the change, it gets `own-notes-not-allowed` unless
+  `readOwnNotesGrant` is true for its thread. That holds even when you approve the write on a card.
+  With no `readOwnNotesGrant` port, every task is refused.
 - Each recalled fact has its usage: "came up 14 times (9 in searches, 5 by itself), last 3 days
   ago".
 

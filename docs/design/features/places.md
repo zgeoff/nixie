@@ -348,6 +348,7 @@ createRules({
 // in TAP_LEVELS. recent is the usual level, a tap in the last ten minutes. It is named here because
 // a proposal that lifts a block has places.lift-block in its effects, and the strongest level wins
 { 'places.mark': 'none', 'places.propose': 'none', 'places.lift-block': 'recent' }
+// and in alwaysAsk, so that a task's card says that it asks: 'places.propose'
 
 // in buildNixieConsent, so a host command may mark a place with nobody there to ask
 widenByRule: [{ actorID: actors.host.id, operations: [...HOST_CODE_OPERATIONS, 'places.mark'] }],

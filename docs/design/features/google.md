@@ -57,8 +57,8 @@ await you.act('google.connect', {}); // → { authorizeURL, expiresAtMs }
 - **A task given only some tools names `google.mail-arrived` among them to hear new mail.**
   [Tasks](tasks.md) takes a trigger's name there, as it takes a tool's. An answer to a mail that the
   task sent still wakes it, whatever its list says.
-- **A task needs a rule before it can mail a stranger unasked.** In v1 a task's definition can list
-  addresses for that. In v2 a rule for that task names them, as [tasks](tasks.md) says.
+- **A task mails a stranger unasked only at an address in its `places`.** Your one yes to
+  [the task](tasks.md#your-one-yes) covers them. In v1 a task's definition can list addresses.
 - **The count of failed calls leaves out a change that is refused before its card.** v1 counted
   those too.
 - **The app's code sets the times,** such as how often nixie looks for mail. v1 had them in the
