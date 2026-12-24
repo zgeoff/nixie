@@ -82,9 +82,10 @@ export async function startGarden(options: GardenOptions = {}) {
 
     const provider = options.provider ?? scripted.provider;
     const guests = options.guests;
+    const harness = guests === undefined ? () => provider : buildGuestHarness(provider);
 
     const running = agent.create<unknown>({
-      harness: guests === undefined ? () => provider : buildGuestHarness(provider),
+      harness: options.runsNoModel === true ? null : harness,
       ...(guests === undefined ? {} : { guest: guests.guest }),
       readModel: async (_wired, asked) => {
         await hooks.choosing?.();
@@ -145,7 +146,7 @@ export async function startGarden(options: GardenOptions = {}) {
           bedSuffix: facts.bedSuffix,
         }),
       readContext: () => Promise.resolve(options.readContext?.() ?? []),
-      listContextOperations: () => ['garden.look'],
+      listContextOperations: (): readonly string[] => contextOperations,
       words: createModelWords({ readZone: () => Promise.resolve(zone.name), files: null }),
       newFence: () => 'c0ffee123456',
       ownerName: 'Robin',
@@ -155,6 +156,9 @@ export async function startGarden(options: GardenOptions = {}) {
       appVersion: facts.appVersion,
       outage: facts.outage,
     });
+
+    // Below the agent, as a distribution lists them, so a service that asks while it is made throws.
+    const contextOperations = ['garden.look'];
 
     return {
       ...garden,

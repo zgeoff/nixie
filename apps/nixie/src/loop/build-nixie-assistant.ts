@@ -94,7 +94,7 @@ export function buildNixieAssistant(
           hasPersona: task.context.persona,
         }),
       ),
-    contextOperations,
+    listContextOperations: () => contextOperations,
     ownerName,
     prices: options.prices,
     wakeLimit: WAKE_LIMIT,
@@ -141,18 +141,12 @@ export function buildNixieAssistant(
   // With no model the service still owns the transcript and agent.thread, which install and import
   // need, and each turn waits for a model.
   const running: AgentService = agent.create<ProviderProfile>({
-    harness: (profile, send, openGuest) => {
-      invariant(source !== null, 'a request goes out only on a model that is set');
-
-      return source.harness(profile, send, openGuest);
-    },
+    harness: source?.harness ?? null,
     ...(source === null || source.guest === null
       ? {}
       : { guest: sandboxes.persistent(source.guest) }),
     readModel: async (wired, asked) => {
-      if (source === null) {
-        return { kind: 'model', provider: null, text: 'This nixie runs no model.' };
-      }
+      invariant(source !== null, 'a model is read only for a nixie that runs one');
 
       if (!source.readHost().isReady) {
         return { kind: 'sandbox-host' };
@@ -186,7 +180,7 @@ export function buildNixieAssistant(
     modelWakesOn: ['models.provider', 'models.settings', 'secrets.secret', 'rules.rule'],
     ...(source === null ? {} : { onRequestPriced: source.noteRequestEnded }),
     readContext,
-    contextOperations,
+    listContextOperations: () => contextOperations,
     words: built.words,
     newFence: options.newFence,
     ownerName,

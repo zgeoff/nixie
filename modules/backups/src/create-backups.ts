@@ -18,8 +18,20 @@ import type { BackupsOptions, BackupsTables, WaitingRead } from './types.ts';
 export function createBackups(options: BackupsOptions) {
   const source = options.source;
   const clock = options.clock;
-  const startedAtMs = clock.now();
-  const memory: BackupsMemory = { isLookGood: false, lastReceivedAtMs: null, lastCheck: null };
+
+  const memory: BackupsMemory = {
+    startedAtMs: null,
+    isLookGood: false,
+    lastReceivedAtMs: null,
+    lastCheck: null,
+  };
+
+  // The first use, which is as nixie starts: the worker, the health and the waiting items all ask then.
+  const readStartedAtMs = (): number => {
+    memory.startedAtMs ??= clock.now();
+
+    return memory.startedAtMs;
+  };
 
   // Null with backups off, when nothing is ever seen.
   const seen = source === null ? null : memory;
@@ -51,7 +63,7 @@ export function createBackups(options: BackupsOptions) {
                 runRound(context, {
                   ...source,
                   listKeptFiles: options.listKeptFiles,
-                  startedAtMs,
+                  startedAtMs: readStartedAtMs(),
                   memory,
                 }),
             },
@@ -61,7 +73,12 @@ export function createBackups(options: BackupsOptions) {
   const readHealth = (): PartReport =>
     source === null
       ? { isReady: true, note: 'backups are off' }
-      : pickHealth({ ...memory, nowMs: clock.now(), everyMs: source.everyMs, startedAtMs });
+      : pickHealth({
+          ...memory,
+          nowMs: clock.now(),
+          everyMs: source.everyMs,
+          startedAtMs: readStartedAtMs(),
+        });
 
   const check: HealthCheck = {
     part: 'backups',
@@ -84,7 +101,7 @@ export function createBackups(options: BackupsOptions) {
       return pickWaiting({
         nowMs: tx.nowMs,
         everyMs: source.everyMs,
-        startedAtMs,
+        startedAtMs: readStartedAtMs(),
         lastPublished,
         firstFailed: await readSet(tx, { states: ['failed'], order: 'oldest', above }),
         firstUnanswered: await readSet(tx, {

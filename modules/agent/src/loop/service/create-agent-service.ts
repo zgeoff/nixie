@@ -29,7 +29,6 @@ import { openChosenProvider } from './open-chosen-provider.ts';
 import { runUntilHeard } from './run-until-heard.ts';
 import type { AgentOptions, AgentService, ChosenModel, MessageReader } from './types.ts';
 
-// What a turn waits for on a nixie that runs no model.
 const NO_MODEL_WAIT: ModelWait = {
   kind: 'model',
   provider: null,

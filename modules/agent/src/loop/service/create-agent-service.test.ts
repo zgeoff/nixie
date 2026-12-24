@@ -1223,6 +1223,18 @@ test('#readRetry gives why a turn waits for its model and when it tries again, a
   });
 });
 
+test('it keeps what you say and waits for a model, on a nixie that runs none', async () => {
+  const ctx = await setupTest({ runsNoModel: true });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  expect({ waitsFor: ctx.readModelWait(), requests: ctx.requests }).toStrictEqual({
+    waitsFor: { kind: 'model', provider: null, text: 'This nixie runs no model.' },
+    requests: [],
+  });
+});
+
 test('#readModelWait gives what a turn waits for in place of its retry, and nothing once it goes on', async () => {
   const ctx = await setupTest();
 

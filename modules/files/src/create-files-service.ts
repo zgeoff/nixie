@@ -59,7 +59,7 @@ import type {
 } from './types.ts';
 
 export interface FilesOptions extends OpenRules {
-  // null keeps no file: staging one throws, and none is ever read.
+  // null keeps no file: staging one throws, no client uploads one, and none is ever read.
   readonly storage: FileStorage | null;
 
   // What a client may upload; nothing when empty.
@@ -124,8 +124,17 @@ export function createFilesService(options: FilesOptions): FilesService {
   const storage = options.storage;
   const heldFiles = createHeldFiles();
 
+  // Called before a file is noted, so a nixie that keeps none notes none.
+  const getStorage = () => {
+    invariant(storage !== null, 'this nixie keeps no files');
+
+    return storage;
+  };
+
+  const uploads = storage === null ? [] : options.uploads;
+
   const uploadLimits = {
-    uploads: options.uploads,
+    uploads,
     picture: options.picture ?? {
       longEdge: PICTURE_LONG_EDGE,
       maxBytes: STORED_PICTURE_MAX_BYTES,
@@ -141,10 +150,10 @@ export function createFilesService(options: FilesOptions): FilesService {
   // An upload takes its name and the facts of what was stored only then, so one whose put fails still
   // waits for the bytes it said.
   const writeSealed = async (fileID: string, key: Uint8Array, stored: StoredBytes) => {
-    invariant(storage !== null, 'this nixie keeps no files');
+    const place = getStorage();
 
     try {
-      await storage.write(fileID, sealBytes(key, stored.bytes, ['file', fileID]));
+      await place.write(fileID, sealBytes(key, stored.bytes, ['file', fileID]));
 
       const held = heldFiles.get(fileID);
 
@@ -286,6 +295,8 @@ export function createFilesService(options: FilesOptions): FilesService {
 
   const ports: FilesPorts = {
     stage: async (file, asker) => {
+      getStorage();
+
       // The caller may still change its buffer, even grow it, while the write below waits, so the
       // size recorded and the bytes sealed both come from this one copy.
       const given = new Uint8Array(file.bytes);
@@ -467,9 +478,7 @@ export function createFilesService(options: FilesOptions): FilesService {
     checkInput: checkInputFiles,
     owner: kit.feature({
       operations: {
-        'files.upload': kit.operation(
-          buildUploadFile({ uploads: options.uploads, expect: expectUpload }),
-        ),
+        'files.upload': kit.operation(buildUploadFile({ uploads, expect: expectUpload })),
         'files.open': kit.operation(buildOpenFile(options)),
         'files.look': kit.operation(buildLookAtFile(options)),
         'files.list': kit.operation(buildListFiles()),

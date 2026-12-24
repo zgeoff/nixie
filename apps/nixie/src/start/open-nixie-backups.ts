@@ -1,4 +1,4 @@
-import type { BackupsOptions } from '@heynixie/backups';
+import type { BackupSource } from '@heynixie/backups';
 import type { KeyRing } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import {
@@ -10,8 +10,6 @@ import {
 import type { KeptFolder } from '@heynixie/store-sqlite';
 import type { NixieHostDeps } from './build-nixie.ts';
 import type { NixieSettings } from './pick-nixie-settings.ts';
-
-export type NixieBackups = Omit<BackupsOptions, 'clock' | 'listKeptFiles'>;
 
 export interface BackupPlaces {
   readonly dataPath: string;
@@ -28,7 +26,7 @@ export function openNixieBackups(
   keyRing: KeyRing,
   places: BackupPlaces,
   deps: Pick<NixieHostDeps, 'clock' | 'ids' | 'log'>,
-): NixieBackups {
+): BackupSource {
   return {
     everyMs: places.backup.everyMs,
     staging: createFolderStaging({ folder: places.backup.folder }),

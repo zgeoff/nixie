@@ -80,6 +80,11 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
   time.readNow = started.clock.now;
   store.readHeadSeq = () => running.host.read(running.shed, (tx) => tx.readHeadSeq());
 
+  // A start's health asks each part at once, and the backups count their waits from then.
+  const askHealth = () => running.backups.check.check(new AbortController().signal);
+
+  await askHealth();
+
   const startNext = async (how: 'restart' | 'crash') => {
     const next = createParts();
 
@@ -87,6 +92,8 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
 
     running.backups = next.backups;
     running.shed = next.shed;
+
+    await askHealth();
   };
 
   return {
@@ -108,7 +115,7 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
     readKind: (kind: string) => running.host.readKindPayloads(kind),
     readWaiting: () =>
       running.host.read(running.shed, (tx) => running.backups.waiting.read(tx.wired)),
-    readHealth: () => running.backups.check.check(new AbortController().signal),
+    readHealth: askHealth,
     read: async () => {
       const result = await running.host.capability().act('backups.read', {});
 
