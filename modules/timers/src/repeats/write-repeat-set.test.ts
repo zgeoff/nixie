@@ -244,6 +244,24 @@ test('it drops a skip when the schedule changes', async () => {
   expect(next).toStrictEqual(['2027-06-01T08:00', '2027-06-02T08:00']);
 });
 
+test('it comes from the next hour once an hourly schedule drops its start date', async () => {
+  const ctx = await setupTest();
+
+  await ctx.repeat({
+    schedule: {
+      repeat: { frequency: 'hourly', starts: '2027-07-01' },
+      zone: 'UTC',
+      catchUp: 'once',
+    },
+  });
+
+  const set = await ctx.repeat({
+    schedule: { repeat: { frequency: 'hourly' }, zone: 'UTC', catchUp: 'once' },
+  });
+
+  expect(set).toStrictEqual({ nextAtMs: Date.parse('2027-06-01T01:00Z') });
+});
+
 test('it takes the same schedule in place of one that is damaged', async () => {
   const ctx = await setupTest();
 

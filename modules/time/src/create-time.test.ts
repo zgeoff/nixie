@@ -869,6 +869,45 @@ test('#time.skip drops the next time alone, and returns it with the next 3', asy
   });
 });
 
+test('it keeps a skip when the same schedule is set again with its defaults written out', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const choreID = await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'weekly', byDay: ['tue', 'wed'], at: ['09:00'] } },
+  });
+
+  await ctx.act('time.skip', { triggerID: await ctx.readWaitID(choreID) });
+
+  await ctx.act('chores.change', {
+    choreID,
+    when: {
+      on: 'time.repeats',
+      match: {
+        schedule: {
+          repeat: {
+            frequency: 'weekly',
+            interval: 1,
+            byDay: [{ day: 'tue' }, { day: 'wed' }],
+            at: ['09:00'],
+            starts: '2027-06-01',
+          },
+          zone: 'owner',
+          catchUp: 'once',
+        },
+      },
+    },
+  });
+
+  await ctx.passTo('2027-06-01T09:00Z');
+  await ctx.passTo('2027-06-02T09:00Z');
+
+  const came = await ctx.readCame();
+
+  expect(came).toStrictEqual([
+    `time.came {"dueAtMs":${String(Date.parse('2027-06-02T09:00Z'))},"isLate":false,"missed":0}`,
+  ]);
+});
+
 test('#time.skip closes its card once the time it would drop has come', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 

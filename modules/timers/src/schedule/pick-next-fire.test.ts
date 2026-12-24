@@ -245,3 +245,33 @@ test.each([
 
   expect(fire?.dedupeKey).toBe(`water-the-tomatoes|${localTime}`);
 });
+
+test.each([
+  [{ frequency: 'hourly' }, 'Australia/Sydney', '2027-02-28T13:00:00.000Z'],
+  [{ frequency: 'hourly', interval: 2 }, 'Australia/Sydney', '2027-02-28T13:00:00.000Z'],
+  [{ frequency: 'minutely', interval: 30 }, 'UTC', '2027-03-01T00:00:00.000Z'],
+])('it gives no time of %j in %s before midnight on its start date', (repeat, zone, first) => {
+  const ctx = setupTest();
+
+  const [fire] = ctx.readFires(
+    ctx.buildSchedule({ repeat: { ...repeat, starts: '2027-03-01' } }),
+    Date.parse('2027-01-10T10:20:00Z'),
+    zone,
+    1,
+  );
+
+  expect(fire?.dedupeKey).toBe(`water-the-tomatoes|${first}`);
+});
+
+test('it gives the next hour of an hourly schedule whose start date is over', () => {
+  const ctx = setupTest();
+
+  const [fire] = ctx.readFires(
+    ctx.buildSchedule({ repeat: { frequency: 'hourly', starts: '2027-03-01' } }),
+    Date.parse('2027-03-09T10:20:00Z'),
+    'UTC',
+    1,
+  );
+
+  expect(fire?.dedupeKey).toBe('water-the-tomatoes|2027-03-09T11:00:00.000Z');
+});
