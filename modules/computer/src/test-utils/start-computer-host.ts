@@ -7,12 +7,42 @@ import { createFakeProxies } from '@heynixie/sandboxes/test-utils';
 import { threads } from '@heynixie/threads';
 import { buildBench } from '@heynixie/threads/test-utils';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { createComputer } from '../create-computer.ts';
 import type { ComputerOptions } from '../types.ts';
 import { createFakeDesktop } from './create-fake-desktop.ts';
+import { openUserPage } from './open-user-page.ts';
+import type { FakeUserPage } from './open-user-page.ts';
 
 export const USER: Actor = { id: 'user', label: 'you' };
-export const ASSISTANT: Actor = { id: 'assistant', label: 'the assistant' };
+const ASSISTANT: Actor = { id: 'assistant', label: 'the assistant' };
+
+const REACH = [
+  'computer.browser-open',
+  'computer.browser-navigate',
+  'computer.browser-reload',
+  'computer.browser-read',
+  'computer.browser-screenshot',
+  'computer.browser-scroll',
+  'computer.browser-click',
+  'computer.browser-fill',
+  'computer.browser-download',
+  'computer.browser-close',
+  'computer.screenshot',
+  'computer.screen-click',
+  'computer.screen-type',
+  'computer.screen-scroll',
+  'computer.run',
+  'computer.read-file',
+  'computer.write-file',
+  'computer.export-file',
+  'computer.hand-over',
+  'computer.cancel-hand-over',
+  'computer.take-back',
+] as const;
+
+const saidSchema = z.object({ type: z.string(), value: z.unknown() });
+const wakesSchema = z.object({ wakes: z.boolean() });
 
 export interface ComputerHostOptions {
   readonly policy?: Policy;
@@ -65,6 +95,7 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
         sleep: (durationMs, signal) => readClock().sleep(durationMs, signal),
       },
       threadID: 'conversation',
+      ownerName: 'marlow',
       scanText: () => null,
       pageChecks: {
         findRequestRefusal: () => null,
@@ -107,60 +138,83 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
     parts.bench.work.open(wired, { id: 'conversation', cause: [] }),
   );
 
-  const reach = [
-    'computer.browser-open',
-    'computer.browser-navigate',
-    'computer.browser-reload',
-    'computer.browser-read',
-    'computer.browser-screenshot',
-    'computer.browser-scroll',
-    'computer.browser-click',
-    'computer.browser-fill',
-    'computer.browser-download',
-    'computer.browser-close',
-    'computer.screenshot',
-    'computer.screen-click',
-    'computer.screen-type',
-    'computer.screen-scroll',
-    'computer.run',
-    'computer.read-file',
-    'computer.write-file',
-    'computer.export-file',
-  ] as const;
+  const buildRunning = (host: typeof testHost, started: typeof parts) => {
+    const user = host.host.capability(USER, [
+      'kernel.answer',
+      'kernel.pause',
+      'kernel.questions',
+      'computer.watch',
+      'computer.take-over',
+      'computer.hand-back',
+      'computer.read',
+    ]);
 
-  const user = testHost.host.capability(USER, ['kernel.answer', 'kernel.questions']);
+    return {
+      ...host,
+      user,
+      computer: started.computer,
+
+      // The assistant in the conversation.
+      assistant: host.host.capability(ASSISTANT, REACH, {
+        cause: [{ type: 'threads.thread', id: 'conversation' }],
+      }),
+
+      // The assistant in other work.
+      elsewhere: host.host.capability(ASSISTANT, REACH, { cause: [] }),
+
+      // Approves the one open question.
+      approve: async () => {
+        const read = await user.act('kernel.questions', { state: 'open' });
+
+        invariant(read.kind === 'done', 'the open questions are read');
+
+        const [question] = read.value;
+
+        invariant(question?.description.kind === 'drawn', 'a question is open');
+
+        return user.act('kernel.answer', {
+          questionID: question.id,
+          choice: 'approve',
+          seenDescriptionVersion: question.description.version,
+        });
+      },
+
+      // What the conversation heard of the desktop, oldest first.
+      readHeard: async () => {
+        const log = await host.readOpenedLog();
+
+        return log
+          .filter((event) => event.envelope.kind === 'threads.delivered')
+          .map((event) => {
+            const said = saidSchema.parse(JSON.parse(event.texts[0] ?? ''));
+            const wakes = wakesSchema.parse(event.envelope.clear).wakes;
+
+            return { type: said.type, value: said.value, wakes };
+          });
+      },
+
+      // Opens the page of the user that shows the live view.
+      openPage: async (): Promise<FakeUserPage> => {
+        const watched = await user.act('computer.watch', {});
+
+        invariant(watched.kind === 'done', 'the live view opens');
+
+        return openUserPage(started.computer.watch, watched.value);
+      },
+    };
+  };
 
   return {
-    ...testHost,
+    ...buildRunning(testHost, parts),
     desktop,
-    computer: parts.computer,
-    createParts,
 
-    // The assistant in the conversation.
-    assistant: testHost.host.capability(ASSISTANT, reach, {
-      cause: [{ type: 'threads.thread', id: 'conversation' }],
-    }),
+    // Starts nixie again on the same store and the same desktop.
+    restartComputer: async () => {
+      const next = createParts();
 
-    user,
+      const host = await testHost.restart(next.features, next.services);
 
-    // Approves the one open question.
-    approve: async () => {
-      const read = await user.act('kernel.questions', { state: 'open' });
-
-      invariant(read.kind === 'done', 'the open questions are read');
-
-      const [question] = read.value;
-
-      invariant(question?.description.kind === 'drawn', 'a question is open');
-
-      return user.act('kernel.answer', {
-        questionID: question.id,
-        choice: 'approve',
-        seenDescriptionVersion: question.description.version,
-      });
+      return buildRunning(host, next);
     },
-
-    // The assistant in other work.
-    elsewhere: testHost.host.capability(ASSISTANT, reach, { cause: [] }),
   };
 }

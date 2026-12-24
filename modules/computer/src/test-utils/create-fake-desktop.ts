@@ -84,8 +84,17 @@ export interface FakeDesktop {
     question: Extract<FromGuest, { kind: 'question' }>['question'],
   ) => Promise<NixieAnswer>;
 
+  // Tells nixie something on the connection that asked last.
+  readonly say: (message: FromGuest) => void;
+
   // Ends the guest, as a sleep or a crash does. The next connection starts another.
   readonly end: () => void;
+
+  // Sends bytes of the screen to every page that watches.
+  readonly pushScreen: (bytes: Uint8Array) => void;
+
+  // What pages sent to the screen, in order.
+  readonly typed: Uint8Array[];
 
   // Reads a tab as the guest would.
   readonly readPage: (tab: string) => GuestPage;
@@ -190,6 +199,20 @@ export async function createFakeDesktop(): Promise<FakeDesktop> {
       desktop.files.set(ask.path, new TextEncoder().encode(ask.text));
 
       return { kind: 'done' };
+    }
+
+    if (ask.kind === 'hand-back') {
+      return {
+        kind: 'handed-back',
+        origins: ['https://tide.example', 'http://reef.example'],
+        tabs: [...desktop.tabs.values()].map((tab) => ({
+          tab: tab.tab,
+          origin: new URL(tab.address).origin,
+        })),
+        hasRestarted: false,
+        front: readFront(),
+        text: 'what the window says',
+      };
     }
 
     if (ask.kind === 'run') {
@@ -374,7 +397,7 @@ export async function createFakeDesktop(): Promise<FakeDesktop> {
         const frame = parseFrame(bytes, toGuestMessage);
 
         if (frame.kind === 'screen') {
-          connection?.pushScreen(frame.bytes);
+          desktop.typed.push(frame.bytes);
 
           return;
         }
@@ -475,6 +498,7 @@ export async function createFakeDesktop(): Promise<FakeDesktop> {
     asked: [],
     hellos: [],
     gaveUp: [],
+    typed: [],
     connections: new Set(),
     tabs: new Map(),
     isNewDisk: true,
@@ -493,6 +517,9 @@ export async function createFakeDesktop(): Promise<FakeDesktop> {
         to.push({ kind: 'question', id, question });
       });
     },
+    say: (message) => {
+      state.last?.push(message);
+    },
     end: () => {
       state.guest += 1;
       state.firstTab = null;
@@ -504,6 +531,13 @@ export async function createFakeDesktop(): Promise<FakeDesktop> {
       }
 
       streams.clear();
+    },
+    pushScreen: (bytes) => {
+      for (const connection of desktop.connections) {
+        if (connection.isWatching) {
+          connection.pushScreen(bytes);
+        }
+      }
     },
     readPage: (name) => {
       const tab = desktop.tabs.get(name);

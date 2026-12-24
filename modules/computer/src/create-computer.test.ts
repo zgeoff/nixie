@@ -456,10 +456,9 @@ test('it forgets the words and the picture of a page with its view', async () =>
 test('it closes a tab', async () => {
   const ctx = await setupTest();
   const view = await ctx.open();
-
-  await ctx.assistant.act('computer.browser-close', { tabID: view.tabID });
-
+  const closed = await ctx.assistant.act('computer.browser-close', { tabID: view.tabID });
   const read = await ctx.assistant.act('computer.browser-read', { tabID: view.tabID });
 
+  expect(closed.kind).toBe('done');
   expect(read).toMatchObject({ kind: 'refused', refusal: { kind: 'tab-closed' } });
 });

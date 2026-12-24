@@ -5,7 +5,7 @@ import { readView } from '../state/read-view.ts';
 import type { SavedScreen } from '../state/read-view.ts';
 import type { ComputerScope } from '../types.ts';
 
-export type ScreenEffect = 'computer.screen-act' | 'computer.window-act';
+type ScreenEffect = 'computer.screen-act' | 'computer.window-act';
 
 // The screen as the saved view shows it, which the card, the rules and the act all go by.
 export interface ScreenTarget {

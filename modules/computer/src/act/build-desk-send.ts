@@ -1,6 +1,3 @@
-import { DESKTOP_SUBJECT_TYPE } from '../constants.ts';
-import type { ActIntent } from './act-intent.ts';
-
 const DESKTOP_LANE = 'desktop';
 
 // Everything that goes to the desktop goes through one lane, so one act runs at a time, and nothing
@@ -11,12 +8,6 @@ export function buildDeskSend(timeLimitMs: number, waitMs: number) {
     whenUnknown: 'fail',
     timeLimitMs,
     waitMs,
-    lane: (intent: Pick<ActIntent, 'desktopID'>) => ({
-      name:
-        intent.desktopID === null
-          ? DESKTOP_LANE
-          : { type: DESKTOP_SUBJECT_TYPE, id: intent.desktopID },
-      atOnce: 1,
-    }),
+    lane: () => ({ name: DESKTOP_LANE, atOnce: 1 }),
   } as const;
 }

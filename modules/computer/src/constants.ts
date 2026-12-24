@@ -33,3 +33,6 @@ export const HAND_OVER_LAPSES_AFTER_MS = 60 * 60_000;
 
 // How long the desktop stays awake after its last use.
 export const AWAKE_AFTER_USE_MS = 30 * 60_000;
+
+// How long the desktop counts as in use by the assistant after an act.
+export const ACTING_FOR_MS = 5000;

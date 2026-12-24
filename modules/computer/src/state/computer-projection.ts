@@ -91,7 +91,12 @@ async function writeOpening(db: ComputerDb, event: EventEnvelope): Promise<void>
     .execute();
 }
 
-const NO_ASK = { ask_event_id: null, ask_thread: null, ask_lapses_at_ms: null };
+const NO_ASK = {
+  ask_event_id: null,
+  ask_thread: null,
+  asked_at_ms: null,
+  ask_lapses_at_ms: null,
+};
 
 async function addControlRow(db: ComputerDb, event: EventEnvelope): Promise<void> {
   await db
@@ -102,6 +107,7 @@ async function addControlRow(db: ComputerDb, event: EventEnvelope): Promise<void
       files_changed_seq: 0,
       held_by: null,
       held_since_ms: null,
+      held_thread: null,
       held_seq: 0,
       handed_back_event_id: null,
       ...NO_ASK,
@@ -126,11 +132,14 @@ async function writeFilesChanged(db: ComputerDb, event: EventEnvelope): Promise<
 async function writeTakenOver(db: ComputerDb, event: EventEnvelope): Promise<void> {
   await writeFilesChanged(db, event);
 
+  const taken = parseClear.takenOver(event.clear);
+
   await db
     .updateTable('computer_control')
     .set({
-      held_by: parseClear.takenOver(event.clear).connection,
+      held_by: taken.connection,
       held_since_ms: event.atMs,
+      held_thread: taken.thread,
       held_seq: event.seq,
     })
     .where('desktop_id', '=', event.subject.id)
@@ -147,6 +156,7 @@ async function writeHandedBack(db: ComputerDb, event: EventEnvelope): Promise<vo
     .set({
       held_by: null,
       held_since_ms: null,
+      held_thread: null,
       held_seq: event.seq,
       handed_back_event_id: event.eventID,
     })
@@ -165,6 +175,7 @@ async function writeAsk(db: ComputerDb, event: EventEnvelope): Promise<void> {
     .set({
       ask_event_id: event.eventID,
       ask_thread: clear.thread,
+      asked_at_ms: event.atMs,
       ask_lapses_at_ms: clear.lapsesAtMs,
       ask_seq: event.seq,
     })

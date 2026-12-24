@@ -9,7 +9,7 @@ import {
   describeTarget,
   readControlAsk,
   requirePageTarget,
-} from './read-page-target.ts';
+} from './require-page-target.ts';
 
 const input = z.strictObject({
   viewID: browserInput.viewID,

@@ -8,7 +8,7 @@ export interface StagedPage {
   readonly files: StagedViewFiles;
 }
 
-export interface StagedViewFiles {
+interface StagedViewFiles {
   readonly text: StagedFile | null;
   readonly picture: StagedFile | null;
 }

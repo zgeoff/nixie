@@ -13,7 +13,7 @@ const viewClear = z.object({
 });
 
 const openedClear = z.object({ action: z.string(), isNewDisk: z.boolean() });
-const takenClear = z.object({ connection: z.string() });
+const takenClear = z.object({ connection: z.string(), thread: z.string().nullable() });
 
 // how: who or what ended it. lastTab: the newest tab that the user left open.
 const handedClear = z.object({

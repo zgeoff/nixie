@@ -8,7 +8,7 @@ export interface AskOptions {
   readonly openFill?: (page: FoundPage) => Promise<readonly TypedValue[] | null>;
 }
 
-export interface TypedValue {
+interface TypedValue {
   readonly control: string;
   readonly value: string;
 }
@@ -39,4 +39,22 @@ export interface GuestConnection {
   // Settles once the connection has ended, whoever ended it.
   readonly ended: Promise<void>;
   readonly close: () => Promise<void>;
+}
+
+// What a connection to the guest needs of the store.
+export interface DesktopFacts {
+  // Names this start of nixie to the guest.
+  readonly nixie: string;
+
+  // the number of the next tab, past every one that nixie knew
+  readonly firstTab: number;
+
+  // the sites whose sign-ins are to go before anything else happens
+  readonly origins: readonly string[];
+  readonly clearingIDs: readonly string[];
+}
+
+// Names this start of nixie to the guest. The first act that needs it sets it.
+export interface DesktopRun {
+  id: string | null;
 }

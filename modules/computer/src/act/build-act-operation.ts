@@ -25,9 +25,9 @@ import type { ActRefusal } from './act-refusal.ts';
 import { buildDeskSend } from './build-desk-send.ts';
 import type { ActRefused } from './types.ts';
 
-export type ActCheckTx = ReadTx<ComputerScope> & { readonly action: ActionOrigin };
+type ActCheckTx = ReadTx<ComputerScope> & { readonly action: ActionOrigin };
 
-export interface ActReach {
+interface ActReach {
   // The sites it acts on.
   readonly hosts: readonly string[];
 
@@ -70,7 +70,7 @@ export interface Acted<Value> {
 }
 
 // What the record of an act that went is given.
-export interface Written<Input, Value> {
+interface Written<Input, Value> {
   readonly by: ActIntent;
   readonly input: Input;
   readonly value: Value;
@@ -152,7 +152,9 @@ export function buildActOperation<Input extends object, Output, Value>(
         undoable: false,
         widensAccess: false,
         destinations: [...new Set(reach.hosts)].map((id) => ({ kind: 'host' as const, id })),
-        contacts: spec.opens === 'own' ? 'any' : [],
+
+        // With no page to name, whatever it acts on may reach any site.
+        contacts: spec.opens === 'own' || reach.hosts.length === 0 ? 'any' : [],
         ...(reach.effects === undefined ? {} : { effects: reach.effects }),
         ...(control === null || spec.whileHeld === 'runs'
           ? {}

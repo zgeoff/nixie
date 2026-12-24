@@ -26,7 +26,20 @@ export interface ControlInput {
   readonly control: string;
 }
 
-export async function readPageTarget(
+export async function requirePageTarget(
+  tx: ReadTx<ComputerScope>,
+  input: ControlInput,
+): Promise<PageTarget> {
+  const target = await readPageTarget(tx, input);
+
+  if (target === null) {
+    throw new Error('an act reached a view or a control that its check refuses');
+  }
+
+  return target;
+}
+
+async function readPageTarget(
   tx: ReadTx<ComputerScope>,
   input: ControlInput,
 ): Promise<PageTarget | null> {
@@ -46,19 +59,6 @@ export async function readPageTarget(
   );
 
   return { view, control, hosts: [...new Set(hosts)] };
-}
-
-export async function requirePageTarget(
-  tx: ReadTx<ComputerScope>,
-  input: ControlInput,
-): Promise<PageTarget> {
-  const target = await readPageTarget(tx, input);
-
-  if (target === null) {
-    throw new Error('an act reached a view or a control that its check refuses');
-  }
-
-  return target;
 }
 
 export async function checkPageTarget(tx: ReadTx<ComputerScope>, input: ControlInput) {

@@ -39,10 +39,12 @@ export const COMPUTER_MIGRATIONS: readonly Migration[] = [
         files_changed_seq INTEGER NOT NULL,
         held_by TEXT,
         held_since_ms INTEGER,
+        held_thread TEXT,
         held_seq INTEGER NOT NULL,
         handed_back_event_id TEXT,
         ask_event_id TEXT,
         ask_thread TEXT,
+        asked_at_ms INTEGER,
         ask_lapses_at_ms INTEGER,
         ask_seq INTEGER NOT NULL) STRICT`.execute(db);
     },

@@ -1,6 +1,8 @@
 import { files } from '@heynixie/files';
+import type { LiveConnection } from '@heynixie/http-surface';
 import { defineFeature } from '@heynixie/kernel';
 import { sandboxes } from '@heynixie/sandboxes';
+import { threads } from '@heynixie/threads';
 import { buildBrowserClick } from './browser/build-browser-click.ts';
 import { buildBrowserClose } from './browser/build-browser-close.ts';
 import { buildBrowserDownload } from './browser/build-browser-download.ts';
@@ -11,21 +13,52 @@ import { buildBrowserRead } from './browser/build-browser-read.ts';
 import { buildBrowserReload } from './browser/build-browser-reload.ts';
 import { buildBrowserScreenshot } from './browser/build-browser-screenshot.ts';
 import { buildBrowserScroll } from './browser/build-browser-scroll.ts';
+import {
+  ACTING_FOR_MS,
+  CLEARING_SUBJECT_TYPE,
+  COMPUTER_KINDS,
+  DESKTOP_SUBJECT_TYPE,
+} from './constants.ts';
+import { buildCancelHandOver } from './control/build-cancel-hand-over.ts';
+import { buildHandBack, buildTakeBack } from './control/build-hand-back.ts';
+import { buildHandOver } from './control/build-hand-over.ts';
+import { buildReadComputer } from './control/build-read-computer.ts';
+import { buildTakeOver } from './control/build-take-over.ts';
+import { buildWatch, watchOutput } from './control/build-watch.ts';
+import { COMPUTER_MESSAGE_TYPES } from './control/computer-message-types.ts';
+import { createLiveDesk } from './control/create-live-desk.ts';
+import { createPagePorts } from './ports/create-page-ports.ts';
+import { readBrowserView } from './ports/read-browser-view.ts';
+import { readWaitingAsks } from './ports/read-waiting-asks.ts';
 import { COMPUTER_MIGRATIONS } from './schema/computer-migrations.ts';
 import { buildScreenClick } from './screen/build-screen-click.ts';
 import { buildScreenScroll } from './screen/build-screen-scroll.ts';
 import { buildScreenType } from './screen/build-screen-type.ts';
 import { buildScreenshot } from './screen/build-screenshot.ts';
+import { copyDesktop } from './session/copy-desktop.ts';
+import type { DesktopPlan } from './session/open-desktop.ts';
 import { buildExportFile } from './shell/build-export-file.ts';
 import { buildReadFile } from './shell/build-read-file.ts';
 import { buildRun } from './shell/build-run.ts';
 import { buildWriteFile } from './shell/build-write-file.ts';
 import { computerProjection } from './state/computer-projection.ts';
 import type { ComputerOptions, ComputerTables } from './types.ts';
+import { openLiveWatch } from './watch/open-live-watch.ts';
+import { buildClearSites } from './workers/build-clear-sites.ts';
+import { createStayAwake } from './workers/create-stay-awake.ts';
+
+// A page may be a whole screen behind before nixie gives up on it.
+const MAX_WAITING_BYTES = 8 * 1024 * 1024;
 
 // The assistant's one lasting desktop. Each call builds its own kit, so every host installs a fresh
 // feature.
 export function createComputer(options: ComputerOptions) {
+  const guest = {
+    pageChecks: options.pageChecks,
+    timeZone: options.timeZone,
+    locale: options.locale ?? null,
+  };
+
   const kit = defineFeature<ComputerTables>()({
     name: 'computer',
     subjects: {
@@ -42,25 +75,40 @@ export function createComputer(options: ComputerOptions) {
         network: 'public',
         tunnels: 'browser',
         idleMs: 3 * 60_000,
-        carryOver: null,
+        carryOver: (from, to) => copyDesktop(guest, from, to),
       }),
       files: files.use(),
+      messages: threads.messages.use(COMPUTER_MESSAGE_TYPES),
     },
   });
+
+  const live = createLiveDesk();
+
+  const desktop: DesktopPlan = {
+    sandboxes: kit.uses.desktop,
+    ...guest,
+    run: { id: null },
+    acts: { open: 0, lastEndedAtMs: 0 },
+    now: () => options.clock.now(),
+  };
 
   const plan = {
     files: kit.uses.files,
     solver: options.solver,
     scanText: options.scanText,
     wasTyped: options.wasTyped,
-    isWatched: () => false,
-    desktop: {
-      sandboxes: kit.uses.desktop,
-      pageChecks: options.pageChecks,
-      timeZone: options.timeZone,
-      locale: options.locale ?? null,
-      run: { id: null },
-    },
+    isWatched: () => live.watches.size > 0,
+    desktop,
+  };
+
+  const control = {
+    live,
+    desktop,
+    deliver: kit.uses.messages.deliver,
+    threadID: options.threadID,
+    ownerName: options.ownerName,
+    lapsesAfterMs: options.handOverLapsesAfterMs,
+    handBackAfterMs: options.handBackAfterMs,
   };
 
   const feature = kit.feature({
@@ -84,9 +132,59 @@ export function createComputer(options: ComputerOptions) {
       'computer.read-file': kit.operation(buildReadFile(plan)),
       'computer.write-file': kit.operation(buildWriteFile(plan)),
       'computer.export-file': kit.operation(buildExportFile(plan)),
+      'computer.hand-over': kit.operation(buildHandOver(control)),
+      'computer.cancel-hand-over': kit.operation(buildCancelHandOver()),
+      'computer.take-back': kit.operation(buildTakeBack(control)),
+      'computer.watch': kit.operation(buildWatch(control)),
+      'computer.take-over': kit.operation(buildTakeOver(control)),
+      'computer.hand-back': kit.operation(buildHandBack(control)),
+      'computer.read': kit.operation(buildReadComputer()),
     },
     projections: [kit.projection(computerProjection)],
+    workers: [createStayAwake(control), buildClearSites(desktop)],
   });
 
-  return { feature };
+  const watch: LiveConnection = {
+    operation: 'computer.watch',
+    maxWaitingBytes: MAX_WAITING_BYTES,
+    open: (value, socket) =>
+      openLiveWatch(
+        { live, desktop, now: () => options.clock.now() },
+        watchOutput.parse(value),
+        socket,
+      ),
+  };
+
+  const clearSite = kit.port(async (tx, origins: readonly string[]): Promise<void> => {
+    await tx.append({
+      kind: COMPUTER_KINDS.siteNoted,
+      subject: tx.newSubject(CLEARING_SUBJECT_TYPE),
+      payload: { origins: [...origins] },
+    });
+  });
+
+  return {
+    feature,
+
+    // The live view, for the web server.
+    watch,
+
+    // For features that type into a page: the view of a page, the fill, where it landed, and a copy
+    // of the page.
+    readView: kit.readPort((tx, viewID: string) => readBrowserView(tx, viewID, desktop.run)),
+    ...createPagePorts(desktop),
+
+    // Notes sites whose sign-ins are to go from the browser, which the next opening of it does first.
+    clearSite,
+
+    // Whether the assistant uses the desktop now, or did a moment ago.
+    readIsActing: (): boolean =>
+      desktop.acts.open > 0 || desktop.now() - desktop.acts.lastEndedAtMs < ACTING_FOR_MS,
+
+    // The open ask to take over, for notifications.
+    waiting: {
+      wakesOn: [DESKTOP_SUBJECT_TYPE],
+      read: kit.readPort(readWaitingAsks),
+    },
+  };
 }

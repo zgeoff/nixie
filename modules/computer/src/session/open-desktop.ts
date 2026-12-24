@@ -1,13 +1,12 @@
 import { SendRefusedError } from '@heynixie/kernel';
-import type { ActionID, AttemptContext, ReadTx } from '@heynixie/kernel';
+import type { ActionID, AttemptContext } from '@heynixie/kernel';
 import type { OpenSandbox, PersistentSandboxes } from '@heynixie/sandboxes';
 import { CLEARING_SUBJECT_TYPE, DESKTOP_KEY } from '../constants.ts';
-import { readControl } from '../state/read-control.ts';
 import { readOpenings } from '../state/read-openings.ts';
-import { readSitesToClear } from '../state/read-sites-to-clear.ts';
 import type { ComputerScope, PageChecks } from '../types.ts';
 import { connectGuest } from './connect-guest.ts';
-import type { GuestConnection } from './types.ts';
+import { readDesktopFacts } from './read-desktop-facts.ts';
+import type { DesktopFacts, DesktopRun, GuestConnection } from './types.ts';
 
 export interface DesktopPlan {
   readonly sandboxes: Pick<PersistentSandboxes, 'open'>;
@@ -16,7 +15,11 @@ export interface DesktopPlan {
   readonly locale: string | null;
 
   // Names this start of nixie to the guest. Every connection of one start gives the same.
-  readonly run: { id: string | null };
+  readonly run: DesktopRun;
+
+  // The acts that have the desktop open, and when the last one let go.
+  readonly acts: { open: number; lastEndedAtMs: number };
+  readonly now: () => number;
 }
 
 export interface Desktop extends AsyncDisposable {
@@ -33,9 +36,65 @@ export async function openDesktop(
   context: OpeningContext,
   by: 'last' | 'own',
 ): Promise<Desktop> {
-  const sandbox = await (by === 'own' ? openOwn(plan, context) : openLast(plan, context));
+  const acts = plan.acts;
 
-  return connectDesktop(plan, sandbox, context);
+  const end = (): void => {
+    acts.open -= 1;
+    acts.lastEndedAtMs = plan.now();
+  };
+
+  acts.open += 1;
+
+  try {
+    const sandbox = await (by === 'own' ? openOwn(plan, context) : openLast(plan, context));
+    const desktop = await connectWith(plan, sandbox, context);
+
+    return {
+      ...desktop,
+      [Symbol.asyncDispose]: async () => {
+        end();
+
+        await desktop[Symbol.asyncDispose]();
+      },
+    };
+  } catch (error) {
+    end();
+    throw error;
+  }
+}
+
+// Reads what the connection needs, and forgets each site once it is clear.
+export async function connectWith(
+  plan: DesktopPlan,
+  sandbox: OpenSandbox,
+  context: Pick<OpeningContext, 'write'> & { readonly signal?: AbortSignal },
+): Promise<Desktop> {
+  const facts = await readFactsOrClose(plan, sandbox, context);
+
+  return connectDesktop(plan, sandbox, {
+    facts,
+    ...(context.signal === undefined ? {} : { signal: context.signal }),
+    onCleared: (clearingIDs) =>
+      context.write(async (tx) => {
+        for (const id of clearingIDs) {
+          await tx.forget({ type: CLEARING_SUBJECT_TYPE, id });
+        }
+      }),
+  });
+}
+
+async function readFactsOrClose(
+  plan: DesktopPlan,
+  sandbox: OpenSandbox,
+  context: Pick<OpeningContext, 'write'>,
+): Promise<DesktopFacts> {
+  try {
+    return await context.write((tx) => readDesktopFacts(tx, plan.run));
+  } catch (error) {
+    await sandbox.close();
+
+    throw error;
+  }
 }
 
 async function openOwn(plan: DesktopPlan, context: OpeningContext): Promise<OpenSandbox> {
@@ -99,23 +158,38 @@ export function openWithAction(
   });
 }
 
+export interface Connecting {
+  readonly facts: DesktopFacts;
+  readonly signal?: AbortSignal;
+  readonly onCleared: (clearingIDs: readonly string[]) => Promise<void>;
+}
+
 // Says hello to the guest, and first clears each site whose sign-in is to go, so nobody meets it.
 export async function connectDesktop(
   plan: DesktopPlan,
   sandbox: OpenSandbox,
-  context: Pick<OpeningContext, 'read' | 'write'> & { readonly signal?: AbortSignal },
+  connecting: Connecting,
 ): Promise<Desktop> {
-  try {
-    const nixie = await readRunID(plan, context);
-    const firstTab = await context.read(readNextTab);
+  const facts = connecting.facts;
+  const signal = connecting.signal ?? new AbortController().signal;
 
+  try {
     const guest = await connectGuest(sandbox, {
-      hello: { nixie, timeZone: plan.timeZone(), locale: plan.locale, firstTab },
+      hello: {
+        nixie: facts.nixie,
+        timeZone: plan.timeZone(),
+        locale: plan.locale,
+        firstTab: facts.firstTab,
+      },
       pageChecks: plan.pageChecks,
-      ...(context.signal === undefined ? {} : { signal: context.signal }),
+      signal,
     });
 
-    await clearSites(guest, context);
+    await clearSites(guest, facts, signal);
+
+    if (facts.clearingIDs.length > 0) {
+      await connecting.onCleared(facts.clearingIDs);
+    }
 
     return {
       guest,
@@ -132,41 +206,18 @@ export async function connectDesktop(
   }
 }
 
-async function readRunID(plan: DesktopPlan, context: Pick<OpeningContext, 'write'>) {
-  plan.run.id ??= await context.write((tx) => Promise.resolve(tx.newID()));
-
-  return plan.run.id;
-}
-
-// No tab gets a name that an earlier one had, so an act on a closed tab never reaches another.
-async function readNextTab(tx: ReadTx<ComputerScope>): Promise<number> {
-  const control = await readControl(tx);
-
-  return (control?.last_tab ?? 0) + 1;
-}
-
 async function clearSites(
   guest: GuestConnection,
-  context: Pick<OpeningContext, 'read' | 'write'> & { readonly signal?: AbortSignal },
+  facts: DesktopFacts,
+  signal: AbortSignal,
 ): Promise<void> {
-  const noted = await context.read(readSitesToClear);
-
-  if (noted.clearingIDs.length === 0) {
+  if (facts.origins.length === 0) {
     return;
   }
 
-  const reply = await guest.ask(
-    { kind: 'clear-sites', origins: [...noted.origins] },
-    { signal: context.signal ?? new AbortController().signal },
-  );
+  const reply = await guest.ask({ kind: 'clear-sites', origins: [...facts.origins] }, { signal });
 
   if (reply.kind !== 'done') {
     throw new SendRefusedError('a sign-in that is to go from the browser is still there');
   }
-
-  await context.write(async (tx) => {
-    for (const id of noted.clearingIDs) {
-      await tx.forget({ type: CLEARING_SUBJECT_TYPE, id });
-    }
-  });
 }

@@ -30,6 +30,9 @@ export interface ComputerOptions {
   readonly locale?: string;
   readonly timeZone: () => string;
 
+  // The configured name of the user, as the messages about the desktop call them.
+  readonly ownerName: string;
+
   // How long a take-over lasts with no input. 30 minutes when left out.
   readonly handBackAfterMs?: number;
 
@@ -86,6 +89,9 @@ interface ControlTable {
   held_by: string | null;
   held_since_ms: number | null;
 
+  // the thread whose ask the take-over answered, or null
+  held_thread: string | null;
+
   // of the newest take-over or hand-back, or 0
   held_seq: number;
 
@@ -93,6 +99,7 @@ interface ControlTable {
   handed_back_event_id: string | null;
   ask_event_id: string | null;
   ask_thread: string | null;
+  asked_at_ms: number | null;
   ask_lapses_at_ms: number | null;
 
   // of the newest ask or its end, or 0
