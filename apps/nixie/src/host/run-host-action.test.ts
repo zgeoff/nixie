@@ -92,7 +92,7 @@ test.each([
     'a raise of no task',
     'tasks.raise-limits',
     { taskID: 'pea-task', turns: 4 },
-    '{"kind":"not-found"}',
+    'There is no task with that ID.',
   ],
 ])('it refuses %s in the words of the operation', async (_name, operation, input, detail) => {
   const ctx = await setupTest();

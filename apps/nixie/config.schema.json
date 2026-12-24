@@ -24,6 +24,10 @@
       "description": "How long the conversation is idle before nixie wakes it, such as 15m.",
       "type": ["string", "null"]
     },
+    "tells_forgets": {
+      "description": "Whether the model reads a line when you forget a message: yes or no. yes by default.",
+      "type": ["string", "null"]
+    },
     "log_level": {
       "description": "debug, info, warn or error. info by default.",
       "type": ["string", "null"]
