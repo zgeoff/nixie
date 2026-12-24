@@ -174,23 +174,6 @@ test("it reads what a start's network may reach", () => {
   });
 });
 
-test('it refuses a start that sets settings no part of this build reads, naming each one', () => {
-  const picked = pickNixieSettings(
-    readNixieSettings({
-      NIXIE_DATA_PATH: '/data/nixie.db',
-      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-      NIXIE_DEFINITIONS_DIR: '/definitions',
-    }).settings,
-    'start',
-  );
-
-  expect(picked).toStrictEqual({
-    kind: 'refused',
-    reason: 'not-wired',
-    detail: 'this build reads none of these yet; unset NIXIE_DEFINITIONS_DIR',
-  });
-});
-
 test('it reads the owner name a start shows the model, with no model set', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
@@ -369,24 +352,6 @@ test('it installs with model and serve settings set, since install runs and serv
   });
 });
 
-test('it refuses a start while an owner token path is set, and says how browsers sign in', () => {
-  const picked = pickNixieSettings(
-    readNixieSettings({
-      NIXIE_DATA_PATH: '/data/nixie.db',
-      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-      NIXIE_OWNER_TOKEN_PATH: '/keys/owner.token',
-    }).settings,
-    'start',
-  );
-
-  expect(picked).toStrictEqual({
-    kind: 'refused',
-    reason: 'owner-token',
-    detail:
-      'nixie signs browsers in with enrolment codes now; unset NIXIE_OWNER_TOKEN_PATH, set NIXIE_PORT to serve, and run nixie enrol-code for a code',
-  });
-});
-
 test("it reads the code image a start runs the model's code in, beside the model", () => {
   const picked = pickNixieSettings(
     readNixieSettings({
@@ -419,8 +384,6 @@ test.each([
   'NIXIE_OWNER_NAME',
   'NIXIE_WAKE_AFTER',
   'NIXIE_ENCODER_DIR',
-  'NIXIE_OWNER_TOKEN_PATH',
-  'NIXIE_DEFINITIONS_DIR',
   'NIXIE_MODEL_API',
   'NIXIE_CODE_IMAGE',
 ])('it reads an empty %s as unset', (name) => {
@@ -466,46 +429,11 @@ test.each(['NIXIE_DATA_PATH', 'NIXIE_ROOT_KEY_PATH'])(
   },
 );
 
-test.each([
-  [
-    'an owner token before an unwired setting',
-    { NIXIE_OWNER_TOKEN_PATH: '/keys/owner.token', NIXIE_DEFINITIONS_DIR: '/definitions' },
-    {
-      kind: 'refused',
-      reason: 'owner-token',
-      detail:
-        'nixie signs browsers in with enrolment codes now; unset NIXIE_OWNER_TOKEN_PATH, set NIXIE_PORT to serve, and run nixie enrol-code for a code',
-    },
-  ],
-  [
-    'an unwired setting before incomplete model settings',
-    { NIXIE_DEFINITIONS_DIR: '/definitions', NIXIE_MODEL_API: 'anthropic-messages' },
-    {
-      kind: 'refused',
-      reason: 'not-wired',
-      detail: 'this build reads none of these yet; unset NIXIE_DEFINITIONS_DIR',
-    },
-  ],
-] as const)('it reports %s for a start', (_name, extra, expected) => {
+test('it installs with a code image and no model, since install reads neither', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
       NIXIE_DATA_PATH: '/data/nixie.db',
       NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-      ...extra,
-    }).settings,
-    'start',
-  );
-
-  expect(picked).toStrictEqual(expected);
-});
-
-test('it installs with an owner token, an unwired setting and a code image with no model, since install reads none of them', () => {
-  const picked = pickNixieSettings(
-    readNixieSettings({
-      NIXIE_DATA_PATH: '/data/nixie.db',
-      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-      NIXIE_OWNER_TOKEN_PATH: '/keys/owner.token',
-      NIXIE_DEFINITIONS_DIR: '/definitions',
       NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}`,
     }).settings,
     'install',
