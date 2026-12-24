@@ -444,28 +444,36 @@ test.each([
 });
 
 test.each([
-  ['a deny written after the answer refuses it', 'deny', 'deny'],
-  ['an ask written after the answer leaves it allowed', 'ask', 'allow'],
-] as const)(
-  'it lets the latest word win on an attempt after an answer: %s',
-  (_title, kind, expected) => {
-    const ctx = setupTest();
-    const answeredAtMs = Date.UTC(2031, 2, 2);
-    const asked: (number | null)[] = [];
-    const rule = buildMockStoredRule({ name: 'later', ruling: kind });
+  ['a deny written after the answer refuses an attempt', buildMockAttemptCheck(9), 'deny', 'deny'],
+  ['an ask written after the answer allows an attempt', buildMockAttemptCheck(9), 'ask', 'allow'],
+  [
+    'a deny written after the answer refuses the action',
+    buildMockAnswerCheck({ id: 'owner', label: 'you' }),
+    'deny',
+    'deny',
+  ],
+  [
+    'an ask written after the answer allows the action',
+    buildMockAnswerCheck({ id: 'owner', label: 'you' }),
+    'ask',
+    'allow',
+  ],
+] as const)('it lets the latest word win after an answer: %s', (_title, check, kind, expected) => {
+  const ctx = setupTest();
+  const asked: (number | null)[] = [];
+  const rule = buildMockStoredRule({ name: 'later', ruling: kind });
 
-    const ruling = ctx.pick({
-      input: buildMockPolicyInput({ check: buildMockAttemptCheck(answeredAtMs) }),
-      ruleRuling: (latestAfterMs) => {
-        asked.push(latestAfterMs);
+  const ruling = ctx.pick({
+    input: buildMockPolicyInput({ check }),
+    ruleRuling: (latestAfterSeq) => {
+      asked.push(latestAfterSeq);
 
-        return { kind, text: 'the rule later decides', credits: [rule] };
-      },
-    });
+      return { kind, text: 'the rule later decides', credits: [rule] };
+    },
+  });
 
-    expect({ kind: ruling.kind, asked }).toStrictEqual({ kind: expected, asked: [answeredAtMs] });
-  },
-);
+  expect({ kind: ruling.kind, asked }).toStrictEqual({ kind: expected, asked: [9] });
+});
 
 test('it asks the rules again about an attempt that no answer let through', () => {
   const ctx = setupTest();

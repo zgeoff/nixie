@@ -75,6 +75,7 @@ export interface KernelOpening {
   readonly owners: ActionsEnv['owners'];
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
   readonly neverForgotten: ReadonlySet<string>;
+  readonly forgetWidens: KernelContext['forgetWidens'];
   readonly wired: WiredRegistry;
   readonly signal: AbortSignal;
 }
@@ -143,6 +144,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     scrubText: opening.scrubText,
     operations,
     neverForgotten: opening.neverForgotten,
+    forgetWidens: opening.forgetWidens,
     inputChecks: opening.inputChecks,
     outbox: opening.outbox,
     onAnswered: opening.onAnswered,

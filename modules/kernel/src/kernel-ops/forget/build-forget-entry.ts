@@ -1,4 +1,5 @@
-import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
+import type { SubjectRef } from '../../core-tier/types.ts';
+import type { KernelOperationEntry, KernelOpsKit, KernelReadTx } from '../../kernel-parts.ts';
 import type { KernelOperations } from '../../types.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { describeForgetRefusal } from './describe-forget-refusal.ts';
@@ -14,7 +15,6 @@ const FORGET_IMPACT = {
   changesData: true,
   undoable: false,
   destinations: [],
-  widensAccess: false,
 } as const;
 
 export function buildForgetEntry(kit: KernelOpsKit): KernelOperationEntry {
@@ -29,7 +29,10 @@ export function buildForgetEntry(kit: KernelOpsKit): KernelOperationEntry {
 
       return refused ?? undefined;
     },
-    impact: () => FORGET_IMPACT,
+    impact: async (request, tx) => ({
+      ...FORGET_IMPACT,
+      widensAccess: await readForgetWidens(kit, kit.enterRead(tx), request.subject),
+    }),
     describe: (request) => ({
       sentence: `Forget the ${request.subject.type} ${request.subject.id} and everything copied from it.`,
       fields: [],
@@ -53,4 +56,19 @@ export function buildForgetEntry(kit: KernelOpsKit): KernelOperationEntry {
   };
 
   return { operation, outside: null, impact: null };
+}
+
+// Only the feature that owns the subject knows. A subject of a feature that is left out lets nothing
+// more through, because none of its actions can run.
+function readForgetWidens(
+  kit: KernelOpsKit,
+  ktx: KernelReadTx,
+  named: SubjectRef,
+): Promise<boolean> {
+  const [owner = ''] = named.type.split('.');
+  const readWidens = kit.context.forgetWidens.get(owner);
+
+  return readWidens === undefined
+    ? Promise.resolve(false)
+    : readWidens(kit.featureRead(ktx, owner, []), { type: named.type, id: named.id });
 }

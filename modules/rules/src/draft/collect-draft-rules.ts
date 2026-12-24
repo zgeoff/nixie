@@ -30,7 +30,7 @@ export function collectDraftRules(
     shortID: replaced?.shortID ?? 'draft',
     version: (replaced?.version ?? 0) + 1,
     atMs,
-    changedAtMs: atMs,
+    changedSeq: replaced?.changedSeq ?? 0,
     body: draft.body,
     issues,
   };

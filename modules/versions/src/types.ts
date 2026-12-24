@@ -124,6 +124,9 @@ export interface ItemHead {
   readonly flags: readonly string[];
   readonly createdAtMs: number;
   readonly changedAtMs: number;
+
+  // The log's place of its last change of any kind, which tells what came later though the clock moves.
+  readonly changedSeq: number;
 }
 
 export interface VersionHead {

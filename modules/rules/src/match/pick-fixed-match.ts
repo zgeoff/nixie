@@ -7,7 +7,7 @@ import { isFieldsMatch } from './is-fields-match.ts';
 // rule fits, so the rule and its blocks are read against opposite guesses.
 export function pickFixedMatch(rule: RuleBody, action: RuledAction): RuleMatch {
   // A list with no time is one that may hold the place, so the action as it stands is the wider guess.
-  const least = filterHeldLists(action, (list) => list.sinceMs !== null);
+  const least = filterHeldLists(action, (list) => list.sinceSeq !== null);
   const isLive = rule.expiresAtMs === undefined || action.atMs < rule.expiresAtMs;
 
   if (!isLive || !isRuleMatch(rule, action) || isBlocked(rule, least)) {

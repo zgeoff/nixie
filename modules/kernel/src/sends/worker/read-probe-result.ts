@@ -10,6 +10,7 @@ import { toSiteHost } from '../../places/to-site-host.ts';
 import type { ActionID, ContactPlace, ProbeResult, SendID } from '../../types.ts';
 import { buildSendKey } from '../build-send-key.ts';
 import { readKeptPlaces } from '../steps/read-kept-places.ts';
+import { readSendApproval } from '../steps/read-send-approval.ts';
 import { readSendIntent } from '../steps/read-send-intent.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { runSendProbe } from './run-send-probe.ts';
@@ -128,6 +129,8 @@ function writeAllowedPlaces(
   }
 
   return withWriteSkippingWait(deps, async (ktx, marks) => {
+    const approval = await readSendApproval(ktx, deps, due);
+
     const allowed: ContactPlace[] = [];
 
     for (const place of kept) {
@@ -142,7 +145,7 @@ function writeAllowedPlaces(
           kind: 'attempt',
           sendID: toTagged<SendID>(due.send_id),
           attempt: due.attempts,
-          answeredAtMs: due.answered_at_ms,
+          answeredSeq: approval.answeredSeq,
         },
         isLook: true,
       });

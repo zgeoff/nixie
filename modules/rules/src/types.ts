@@ -39,19 +39,19 @@ export interface StoredRule {
   readonly version: number;
   readonly atMs: number;
 
-  // when the rule last changed in any way, a restore included, for the latest-word check
-  readonly changedAtMs: number;
+  // the log's place of the rule's last change of any kind, a restore included, for the latest-word check
+  readonly changedSeq: number;
   readonly body: RuleBody | null;
 
   // what the client shows about the rule: an effect name no feature has, or a condition that fails its check
   readonly issues: readonly string[];
 }
 
-// A list that holds a place, such as @known, and when the place joined it. sinceMs is null when the
-// list couldn't be read, so the place may be on it.
+// A list that holds a place, such as @known, and the log's place of the event that put it there.
+// sinceSeq is null when the list couldn't be read, so the place may be on it.
 export interface HeldList {
   readonly name: string;
-  readonly sinceMs: number | null;
+  readonly sinceSeq: number | null;
 }
 
 // A place an action reaches, with each list that holds it. A site that a request goes to over plain

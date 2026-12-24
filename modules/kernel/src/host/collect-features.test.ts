@@ -103,6 +103,7 @@ test('it collects every operation with the feature that owns it, and each subjec
       ['garden.bed', 'bed'],
     ]),
     neverForgotten: new Set(),
+    forgetWidens: new Map(),
   });
 });
 

@@ -1,6 +1,6 @@
 import { KERNEL_SHORT_ID_PREFIXES, NAMESPACE_NAME, WORD_NAME } from '../constants.ts';
 import { kitKey } from '../feature-kit/kit-key.ts';
-import type { InstalledOperation } from '../kernel-parts.ts';
+import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
 import type { AnyScope, Feature, Worker } from '../types.ts';
 import { findDeclaredIssue } from './find-declared-issue.ts';
 import { findRecordsUseIssue } from './find-records-use-issue.ts';
@@ -13,6 +13,7 @@ export type CollectedFeatures =
       readonly operations: ReadonlyMap<string, InstalledOperation>;
       readonly shortIDPrefixes: ReadonlyMap<string, string>;
       readonly neverForgotten: ReadonlySet<string>;
+      readonly forgetWidens: KernelContext['forgetWidens'];
     }
   | { readonly kind: 'refused'; readonly issue: string };
 
@@ -52,7 +53,13 @@ export function collectFeatures(features: readonly Feature[]): CollectedFeatures
     ),
   );
 
-  return { kind: 'collected', operations, shortIDPrefixes, neverForgotten };
+  const forgetWidens = new Map(
+    features.flatMap((feature) =>
+      feature.forgetWidens === null ? [] : [[feature.name, feature.forgetWidens] as const],
+    ),
+  );
+
+  return { kind: 'collected', operations, shortIDPrefixes, neverForgotten, forgetWidens };
 }
 
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([

@@ -315,6 +315,9 @@ export interface KernelContext {
   // The subject types that only their own feature can end.
   readonly neverForgotten: ReadonlySet<string>;
 
+  // By feature, whether forgetting a subject of it widens access. One not here never does.
+  readonly forgetWidens: ReadonlyMap<string, NonNullable<Feature['forgetWidens']>>;
+
   // What the services ask of every input, before the operation's own check.
   readonly inputChecks: readonly InputCheck[];
   readonly outbox: Outbox;

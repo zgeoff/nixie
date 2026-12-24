@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import type { EndedAction, ReadOwnActions } from './act/types.ts';
 import type { SubjectID } from './authoring/field.ts';
 import type { UseLimit } from './authoring/is-use-allowed.ts';
-import type { Description, Effect, Impact } from './authoring/types.ts';
+import type { Description, Effect, Impact, InvalidInput } from './authoring/types.ts';
 import type {
   AttachmentOpened,
   DerivedAttachments,
@@ -92,13 +92,6 @@ export interface Issue {
 
   // The issues of each branch of a union that no branch matched, in the union's order.
   readonly branches?: readonly (readonly Issue[])[];
-}
-
-// One thing wrong with a call's input, as a check returns it.
-export interface InvalidInput {
-  readonly kind: 'invalid';
-  readonly path: Issue['path'];
-  readonly message: string;
 }
 
 export type Applied<Output, Refusal> =
@@ -516,7 +509,13 @@ export interface Feature<S extends Scope = AnyScope, Ops extends OperationMap = 
 
   // Who may use what it brings, by the caller names of the capabilities table.
   readonly usableBy: readonly string[];
+
+  // Whether forgetting one of its subjects widens access, or null when forgetting none of them does.
+  readonly forgetWidens: ForgetWidens<S> | null;
 }
+
+// Read in the transaction that judges the forget, for a subject of the feature. It must not throw.
+type ForgetWidens<S extends Scope> = (tx: ReadTx<S>, subject: SubjectRef) => Promise<boolean>;
 
 // A feature that brings others says who may use them, because nobody can name them before they come.
 // The kernel asks for them each time it lists operations, so features must not throw, and must read
@@ -531,6 +530,9 @@ export interface FeatureParts<S extends Scope, Ops> {
   readonly projections?: readonly Projection<ScopeTables<S>>[];
   readonly inMemory?: readonly MemoryProjection[];
   readonly workers?: readonly Worker<S>[];
+
+  // Whether forgetting one of its subjects lets nixie do more, as a deny's does. Left out: never.
+  readonly forgetWidens?: ForgetWidens<S>;
 }
 
 interface PortOptions<S extends Scope> {

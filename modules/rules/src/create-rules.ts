@@ -13,6 +13,7 @@ import { versioned } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildChangeRule } from './change/build-change-rule.ts';
+import { readForgetWidens } from './change/read-forget-widens.ts';
 import { READ_IMPACT } from './constants.ts';
 import { buildTestRules } from './draft/build-test-rules.ts';
 import { buildGrantTask } from './grant/build-grant-task.ts';
@@ -185,7 +186,7 @@ export function createRules(options: RulesOptions) {
         stored.push({
           ...base,
           atMs: read.item.atMs,
-          changedAtMs: head.changedAtMs,
+          changedSeq: head.changedSeq,
           body: read.item.body,
           issues,
         });
@@ -195,7 +196,7 @@ export function createRules(options: RulesOptions) {
         stored.push({
           ...base,
           atMs: head.changedAtMs,
-          changedAtMs: head.changedAtMs,
+          changedSeq: head.changedSeq,
           body: null,
           issues: [issue],
         });
@@ -399,11 +400,12 @@ export function createRules(options: RulesOptions) {
       buildMandatesProjection(),
     ],
     workers,
+    forgetWidens: (tx, subject) => readForgetWidens(items, tx, subject),
   });
 
   const policy = kit.policy(async (input, tx) => {
-    // Your own action and an answer are judged by no rule.
-    const isRuled = input.actor.id !== consent.you && input.check.kind !== 'answer';
+    // Your own action is judged by no rule.
+    const isRuled = input.actor.id !== consent.you;
     const stored = isRuled ? await readStoredRules(tx, 'active') : [];
     const hasCondition = stored.some((rule) => rule.body?.condition !== undefined);
 
@@ -418,8 +420,10 @@ export function createRules(options: RulesOptions) {
 
     const ruling = pickConsent(consent, {
       input,
-      ruleRuling: (latestAfterMs) =>
-        pickRuling(collectRulesSince(stored, action, latestAfterMs), action, () => ({ condition })),
+      ruleRuling: (latestAfterSeq) =>
+        pickRuling(collectRulesSince(stored, action, latestAfterSeq), action, () => ({
+          condition,
+        })),
       uses: collectNamedUses(uses, consent.neverNamed),
       pins: listed?.pins ?? {},
       argumentNames: listed === undefined ? [] : collectArgumentNames(listed.input),

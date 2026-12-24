@@ -586,14 +586,58 @@ test('it leaves a content argument out of args, so a condition that reads one er
   expect(result).toStrictEqual({ kind: 'error', code: 'no_such_key', missing: 'body' });
 });
 
-test('it leaves a content argument out for has, which reads it as missing', () => {
+test.each([
+  ['has(args.body)'],
+  ['!has(args.body)'],
+  ['has(args.body.text)'],
+  ['"body" in args'],
+  ['size(args) == 1'],
+  ['args.size() == 1'],
+  ['args == args'],
+])('it errors for %s when the content argument was given, as a direct read does', (cel) => {
   const ctx = setupTest();
 
   expect(
-    ctx.evaluate('has(args.body)', { args: { body: 'a' }, contentArgs: new Set(['body']) }),
-  ).toStrictEqual({
-    kind: 'false',
+    ctx.evaluate(cel, { args: { body: 'a', to: 'b' }, contentArgs: new Set(['body']) }),
+  ).toStrictEqual({ kind: 'error', code: 'no_such_key', missing: 'body' });
+});
+
+test('it finds a content argument that was given with its name in another Unicode form', () => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.evaluate('"caf\u{E9}" in args', {
+      args: { 'cafe\u{301}': 'a' },
+      contentArgs: new Set(['cafe\u{301}']),
+    }),
+  ).toStrictEqual({ kind: 'error', code: 'no_such_key', missing: 'caf\u{E9}' });
+});
+
+test.each([
+  ['has(args.body)', 'false'],
+  ['!has(args.body)', 'true'],
+  ['has(args.to)', 'true'],
+  ['"to" in args', 'true'],
+  ['size(args) == 1', 'true'],
+] as const)('it gives %s as %s when the content argument was left out', (cel, kind) => {
+  const ctx = setupTest();
+
+  expect(ctx.evaluate(cel, { args: { to: 'b' }, contentArgs: new Set(['body']) })).toStrictEqual({
+    kind,
   });
+});
+
+test.each([
+  ['has(args.to)', 'true'],
+  ['has(args.cc)', 'false'],
+  ['args.to == "b"', 'true'],
+  ['operation == "other.act" && has(args.body)', 'false'],
+] as const)('it gives %s as %s beside a content argument that was given', (cel, kind) => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.evaluate(cel, { args: { body: 'a', to: 'b' }, contentArgs: new Set(['body']) }),
+  ).toStrictEqual({ kind });
 });
 
 test('it reads an argument that is not content', () => {

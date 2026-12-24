@@ -51,7 +51,7 @@ export async function writeDestinationCheck(
         kind: 'attempt',
         sendID: claim.sendID,
         attempt: claim.attempt,
-        answeredAtMs: null,
+        answeredSeq: null,
       },
     });
   });

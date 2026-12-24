@@ -5,6 +5,9 @@ interface DeskPorts {
   // Each mail that went out, in order, with one entry for each try.
   readonly tried: string[];
 
+  // Each command that ran, in order.
+  readonly ran: string[];
+
   // How many tries fail before one goes through.
   readonly outage: { failures: number };
 }
@@ -43,7 +46,11 @@ export function buildDeskFeature(ports: DeskPorts) {
     output: z.null(),
     impact: () => ({ ...CHANGES, destinations: [], contacts: 'any' }),
     describe: (input) => ({ sentence: `Run ${input.command}`, fields: [] }),
-    apply: () => done(null),
+    apply: (_tx, input) => {
+      ports.ran.push(input.command);
+
+      return done(null);
+    },
   });
 
   const print = kit.operation({

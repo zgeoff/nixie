@@ -62,7 +62,7 @@ test('#toRuledAction reads the places and the things used that the policy read, 
   });
 
   const action = toRuledAction(input, 'UTC', {
-    places: [{ kind: 'host', id: 'seeds.example', lists: [{ name: '@known', sinceMs: 0 }] }],
+    places: [{ kind: 'host', id: 'seeds.example', lists: [{ name: '@known', sinceSeq: 0 }] }],
     contacts: [{ kind: 'host', id: 'seeds.example', lists: [] }],
     uses: [{ type: 'vault.card', id: 'crd4' }],
   });
@@ -77,7 +77,7 @@ test('#toRuledAction reads the places and the things used that the policy read, 
       undoable: false,
       widensAccess: false,
       destinations: [
-        { kind: 'host', id: 'seeds.example', lists: [{ name: '@known', sinceMs: 0 }] },
+        { kind: 'host', id: 'seeds.example', lists: [{ name: '@known', sinceSeq: 0 }] },
       ],
       contacts: [{ kind: 'host', id: 'seeds.example', lists: [] }],
       uses: [{ type: 'vault.card', id: 'crd4' }],

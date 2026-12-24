@@ -1,9 +1,11 @@
 import { parseOrNull } from '../act/parse-or-null.ts';
 import { readSubjectEvents } from '../act/read-subject-events.ts';
 import type { EventEnvelope, EventLog } from '../core-tier/types.ts';
+import { ANSWER_HELD } from '../holds/constants.ts';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, JudgedImpact } from '../types.ts';
 import { isAsk } from './claim-question.ts';
+import { parseQuestionClear } from './parse-question-clear.ts';
 import { parseQuestionPayload } from './parse-question-payload.ts';
 
 export interface ApprovedCard {
@@ -11,6 +13,9 @@ export interface ApprovedCard {
 
   // The places the card named. A list that a forget erased, or that can't be read, names nothing.
   readonly contacts: JudgedImpact['contacts'];
+
+  // The log's place of the approval as it was given, or 0 when its record can't be read.
+  readonly answeredSeq: number;
 }
 
 // The card of the action that somebody approved last, or null when nobody approved one.
@@ -27,7 +32,13 @@ export async function readApprovedCard(
     .where('choice', '=', 'approve')
     .execute();
 
-  let latest: { readonly event: EventEnvelope; readonly byActorID: string | null } | null = null;
+  interface Approval {
+    readonly event: EventEnvelope;
+    readonly byActorID: string | null;
+    readonly answeredSeq: number;
+  }
+
+  let latest: Approval | null = null;
 
   // What an attempt asked names no place, so its answer approves none.
   for (const question of questions.filter((asked) => !isAsk(asked))) {
@@ -38,7 +49,11 @@ export async function readApprovedCard(
     const answered = events.find((event) => event.kind === 'kernel.question-answered');
 
     if (answered !== undefined && answered.seq > (latest?.event.seq ?? 0)) {
-      latest = { event: answered, byActorID: question.answered_by };
+      latest = {
+        event: answered,
+        byActorID: question.answered_by,
+        answeredSeq: pickAnsweredSeq(events, answered),
+      };
     }
   }
 
@@ -53,5 +68,27 @@ export async function readApprovedCard(
       ? parseOrNull(() => parseQuestionPayload('kernel.question-answered', read.payload))
       : null;
 
-  return { byActorID: latest.byActorID, contacts: answer?.contacts ?? [] };
+  return {
+    byActorID: latest.byActorID,
+    contacts: answer?.contacts ?? [],
+    answeredSeq: latest.answeredSeq,
+  };
+}
+
+// An approval that was held closes its question only once its work goes on, so it counts from the
+// event that held it.
+function pickAnsweredSeq(events: readonly EventEnvelope[], answered: EventEnvelope): number {
+  const clear = parseOrNull(() => parseQuestionClear('kernel.question-answered', answered.clear));
+
+  if (clear === null) {
+    return 0;
+  }
+
+  if (clear.givenAtMs === undefined) {
+    return answered.seq;
+  }
+
+  const held = events.findLast((event) => event.kind === ANSWER_HELD && event.seq < answered.seq);
+
+  return held?.seq ?? 0;
 }

@@ -17,7 +17,7 @@ export interface ConsentFacts {
   readonly input: PolicyInput;
 
   // the rules' ruling on this action
-  readonly ruleRuling: (latestAfterMs: number | null) => RulesRuling;
+  readonly ruleRuling: (latestAfterSeq: number | null) => RulesRuling;
 
   // what an offered rule pins: the things the action uses, by short ID, how the operation has each
   // argument pinned, every argument it takes, and whether a feature that another feature brought declares it
@@ -28,8 +28,8 @@ export interface ConsentFacts {
 }
 
 // What the standard consent decides before and around the rules: your own action runs, with the tap
-// that approving it would take; an answer stands, with the tap its action takes; a matching deny
-// refuses, and otherwise an action that widens access or always asks becomes a question.
+// that approving it would take; an answer stands, with the tap its action takes, against every rule
+// but a deny changed since; a matching deny refuses, and otherwise an action that widens access or always asks becomes a question.
 export function pickConsent(consent: ConsentOptions, facts: ConsentFacts): Ruling {
   const input = facts.input;
 
@@ -41,18 +41,19 @@ export function pickConsent(consent: ConsentOptions, facts: ConsentFacts): Rulin
     .with({ kind: 'reach' }, () => pickReachRuling(facts))
     .with({ kind: 'answer' }, (answer) => {
       const answerer = answer.answeredBy.id === consent.you ? 'you' : answer.answeredBy.label;
+      const standing = pickAfterAnswer(consent, facts, answer.answeredSeq);
 
-      return pickTapRuling(consent, input, {
-        presence: answer.presence,
-        text: `${answerer} approved it`,
-      });
+      return standing.kind === 'deny'
+        ? standing
+        : pickTapRuling(consent, input, {
+            presence: answer.presence,
+            text: `${answerer} approved it`,
+          });
     })
-    .with({ kind: 'attempt', answeredAtMs: P.number }, (attempt) => {
-      const deniedAfterMs = consent.latestWordWins ? attempt.answeredAtMs : null;
-
-      return pickAfterAnswer(facts, deniedAfterMs);
-    })
-    .with({ kind: 'new' }, { kind: 'attempt', answeredAtMs: null }, () =>
+    .with({ kind: 'attempt', answeredSeq: P.number }, (attempt) =>
+      pickAfterAnswer(consent, facts, attempt.answeredSeq),
+    )
+    .with({ kind: 'new' }, { kind: 'attempt', answeredSeq: null }, () =>
       pickByRules(consent, facts),
     )
     .exhaustive();
@@ -122,10 +123,15 @@ function pickReachRuling(facts: ConsentFacts): Ruling {
 }
 
 // An answer stands against every rule but a deny: with the latest word winning, only a deny changed
-// after the answer stops a later attempt; otherwise any matching deny does. Such a deny that can't be
-// checked stops it too: the send may never be taken back, and you can ask for it again.
-function pickAfterAnswer(facts: ConsentFacts, deniedAfterMs: number | null): Ruling {
-  const ruled = facts.ruleRuling(deniedAfterMs);
+// after the answer, and otherwise any. Such a deny that can't be checked stops the action too, because
+// it may never be taken back, and you can ask for it again.
+function pickAfterAnswer(
+  consent: ConsentOptions,
+  facts: ConsentFacts,
+  answeredSeq: number,
+): Ruling {
+  const deniedAfterSeq = consent.latestWordWins ? answeredSeq : null;
+  const ruled = facts.ruleRuling(deniedAfterSeq);
 
   if (ruled.kind === 'deny' || isDenyUnchecked(ruled)) {
     return buildRuledDeny(ruled);

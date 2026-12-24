@@ -1,6 +1,7 @@
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { FileFacts } from '../host/types.ts';
 import type { Contact, Destination } from '../places/types.ts';
+import type { Issue } from '../types.ts';
 
 // What an operation says about one action before it runs: its impact and its description.
 
@@ -89,3 +90,10 @@ export interface Description {
 }
 
 export type SchemaNode = Readonly<Record<string, unknown>>;
+
+// One thing wrong with a call's input, as a check returns it.
+export interface InvalidInput {
+  readonly kind: 'invalid';
+  readonly path: Issue['path'];
+  readonly message: string;
+}

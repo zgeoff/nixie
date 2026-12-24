@@ -33,6 +33,13 @@ async function setupTest() {
 
       return restarted.capability();
     },
+    restartWithWideningForgets: async () => {
+      const restarted = await host.restart([
+        buildTestGarden({ label: 'a bed', forgetWidens: true }),
+      ]);
+
+      return restarted.capability();
+    },
     plant: async (name: string) => {
       const planted = await capability.act('garden.plant', { name });
 
@@ -93,6 +100,26 @@ test('#kernel.forget tells the policy it changes data and has no undo', async ()
     { changesData: true, undoable: false, destinations: [], contacts: [], widensAccess: false },
     { changesData: true, undoable: false, destinations: [], contacts: [], widensAccess: false },
   ]);
+});
+
+test('#kernel.forget tells the policy that it widens access when the feature of the subject says so', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plant('herbs');
+  const capability = await ctx.restartWithWideningForgets();
+
+  await capability.act('kernel.forget', {
+    subject: { type: 'garden.bed', id: planted.value.bedID },
+  });
+
+  await capability.act('kernel.forget', {
+    subject: { type: 'kernel.action', id: planted.actionID },
+  });
+
+  const widens = ctx.judged
+    .filter((input) => input.operation === 'kernel.forget')
+    .map((input) => input.impact.widensAccess);
+
+  expect(widens).toStrictEqual([true, true, false, false]);
 });
 
 test('#kernel.forget erases nothing more the second time', async () => {

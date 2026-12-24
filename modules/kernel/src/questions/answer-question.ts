@@ -42,6 +42,7 @@ export async function answerQuestion(
       ? undefined
       : {
           row,
+          headSeq: await area.context.log.readHeadSeq(ktx.tx),
           reading: await readAnswerFacts(ktx, area.parts, row, heldAtMs),
           heldBy:
             row.send_id === null
@@ -137,6 +138,7 @@ export async function answerQuestion(
       presence: answerer.presence,
       cause: answerer.cause,
       atMs: before.reading.facts.nowMs,
+      answeredSeq: when.kind === 'held' ? when.seq : before.headSeq,
       ...(heldAtMs === null ? {} : { wasHeld: true }),
     },
     heldAtMs,

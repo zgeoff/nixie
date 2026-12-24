@@ -766,6 +766,46 @@ test('it takes one tap for ten minutes of widening, in the browser that tapped a
   });
 });
 
+test('it forgets a deny only with the tap that retiring it takes', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const laptop = await ctx.signIn(nixie, 'laptop');
+  const passkey = await ctx.addPasskey(laptop.client);
+
+  await laptop.client.act('rules.change', {
+    kind: 'write',
+    body: { name: 'no ferns', ruling: 'deny', effects: ['reminders.write'] },
+  });
+
+  const listed = await laptop.client.act('rules.list', {});
+
+  invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+  const deny = listed.value.find((rule) => rule.body?.name === 'no ferns');
+
+  invariant(deny !== undefined, 'the deny is in force');
+
+  const input: InputOf<'kernel.forget'> = { subject: { type: 'rules.rule', id: deny.item } };
+  const press = { clientActionID: 'press-1' };
+
+  const untapped = await laptop.client.act('kernel.forget', input, press);
+
+  const tap = await ctx.tap(laptop.client, passkey.authenticator, {
+    operation: 'kernel.forget',
+    input,
+  });
+
+  const tapped = await laptop.client.act('kernel.forget', input, { ...press, tap });
+
+  expect({ untapped, tapped: tapped.kind }).toStrictEqual({
+    untapped: { kind: 'needs-tap', level: 'recent', hasPasskey: true },
+    tapped: 'done',
+  });
+});
+
 test('it approves a card with a tap, and opens no window for a card that had changed', async () => {
   const ctx = await setupTest();
   const nixie = await ctx.startHost();

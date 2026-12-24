@@ -23,6 +23,10 @@ export type Check =
       readonly cause: readonly SubjectRef[];
       readonly atMs: number;
 
+      // The log's newest event when the answer was given. What changed since has a greater seq, whatever
+      // the clock did.
+      readonly answeredSeq: number;
+
       // The answer was held while its work waited, and now runs as it was given. Left out for one
       // given now.
       readonly wasHeld?: true;
@@ -31,7 +35,10 @@ export type Check =
       readonly kind: 'attempt';
       readonly sendID: SendID;
       readonly attempt: number;
-      readonly answeredAtMs: number | null;
+
+      // The log's place of the approval that lets the send go, or null when nobody approved it. It is 0
+      // when the approval's record can't be read, so everything counts as changed since.
+      readonly answeredSeq: number | null;
     }
 
   // Work with no action, such as a poll, before it goes to a place. Its ask raises no question.

@@ -273,6 +273,33 @@ test('it lists a restored item again', async () => {
   expect(heads.map((head) => head.item.id)).toStrictEqual([first.item.item.id]);
 });
 
+test('it lists the place in the log of the last change, which grows though the clock is set back', async () => {
+  const ctx = await setupTest();
+
+  ctx.clock.advance(5000);
+
+  const first = await ctx.seed.bed({ name: 'herbs', plants: ['basil'] });
+
+  ctx.clock.setBack(4000);
+
+  const second = await ctx.seed.bed({ name: 'roses', plants: ['rugosa'] });
+  const written = await ctx.read((tx) => ctx.beds.list(tx));
+
+  await ctx.write((tx) =>
+    ctx.beds.flag(tx, first.item.item, { base: 1, name: 'watered', on: true }),
+  );
+
+  const flagged = await ctx.read((tx) => ctx.beds.list(tx));
+
+  const readOrder = (heads: typeof written) =>
+    heads.toSorted((left, right) => left.changedSeq - right.changedSeq).map((head) => head.item.id);
+
+  expect({ written: readOrder(written), flagged: readOrder(flagged) }).toStrictEqual({
+    written: [first.item.item.id, second.item.item.id],
+    flagged: [second.item.item.id, first.item.item.id],
+  });
+});
+
 test('it answers unchanged for a retire of a retired item, and records no change', async () => {
   const ctx = await setupTest();
   const first = await ctx.seed.bed({ name: 'herbs', plants: ['basil'] });
