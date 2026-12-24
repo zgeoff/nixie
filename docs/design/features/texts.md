@@ -176,7 +176,8 @@ createPlaces({ own: [texts.readOwnPlaces, …] }); // so @owner covers the assis
 - **Forgetting** says `undoable: false` and erases the text's words, the messages that woke for it
   and the results that opened it. The provider's ID stays, so the poll knows the text.
 - `isOffered` hides the assistant's four tools until a number is connected. After a disconnect,
-  `texts.list` and `texts.read` stay for the texts that are kept.
+  `texts.list` and `texts.read` stay for the texts that are kept. It hides them from your browser
+  too, so the page is there for whoever may use `texts.connect`, and never waits for a read.
 
 ### Sending once
 
