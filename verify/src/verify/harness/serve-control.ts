@@ -9,6 +9,9 @@ export interface ControlHandlers {
 
   readonly advanceClock: (minutes: number) => number;
 
+  // moves the clock to just after the next time of the task, and answers that time
+  readonly advanceToTask: (name: string) => Promise<string | null>;
+
   // how many requests of the scripted model hold the text, after waiting for one to come
   readonly countModelRequests: (text: string) => Promise<number>;
 
@@ -46,6 +49,11 @@ export function serveControl(handlers: ControlHandlers): Bun.Server<undefined> {
       [controlRoutes.advanceClock.path]: {
         POST: makeRouteHandler(controlRoutes.advanceClock, (advance) => ({
           minutes: handlers.advanceClock(advance.minutes),
+        })),
+      },
+      [controlRoutes.advanceToTask.path]: {
+        POST: makeRouteHandler(controlRoutes.advanceToTask, async (task) => ({
+          dueAt: await handlers.advanceToTask(task.name),
         })),
       },
       [controlRoutes.modelReceived.path]: {

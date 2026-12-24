@@ -105,6 +105,14 @@ export const controlRoutes = {
     input: z.strictObject({ minutes: z.int().min(1).max(1440) }),
     output: z.strictObject({ minutes: z.int().positive() }),
   },
+  advanceToTask: {
+    method: 'POST',
+    path: '/control/advance-to-task',
+    input: z.strictObject({ name: z.string().min(1) }),
+
+    // the time the task was due, or null when no task with the name waits for one
+    output: z.strictObject({ dueAt: z.string().nullable() }),
+  },
   modelReceived: {
     method: 'POST',
     path: '/control/model-received',
