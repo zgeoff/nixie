@@ -29,7 +29,9 @@ bun verify action disk --state real
 bun verify browser snapshot --wait-ms 90000 --until-no-text '93% full'
 ```
 
-To turn the sandbox host off and on, run `action sandbox-host` the same way.
+To check the sandbox host the same way, turn it off with
+`bun verify action sandbox-host --state off` and on again with `--state on`. Its reason says that
+the host does not answer.
 
 To see a late backup, start the test build with `NIXIE_VERIFY_BACKUPS=1`. nixie then makes a copy
 each hour, and nothing takes it. Move the clock past two of those hours:

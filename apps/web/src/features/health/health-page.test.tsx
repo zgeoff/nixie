@@ -246,8 +246,32 @@ test('it leaves out the backups and the providers in an app without those featur
 
   await ctx.rendered.findByText('All is well.');
 
-  expect(ctx.rendered.getAllByRole('heading').map((heading) => heading.textContent)).toStrictEqual([
-    'Health',
-    'Well',
-  ]);
+  ctx.stub.updateValue('health.read', {
+    status: 'ready',
+    parts: [{ part: 'store', isReady: true, note: 'a copy is under way' }],
+  });
+
+  ctx.passMinute();
+
+  // this read went out after both others, so nixie has answered those too
+  await ctx.rendered.findByText('A copy is under way.');
+
+  expect({
+    asked: ctx.stub.calls.map((call) => call.operation),
+    headings: ctx.rendered.getAllByRole('heading').map((heading) => heading.textContent),
+  }).toStrictEqual({
+    asked: ['health.read', 'backups.read', 'models.read', 'health.read'],
+    headings: ['Health', 'Well'],
+  });
+});
+
+test('it keeps the report while a read that began a moment ago is open as the minute ends', async () => {
+  const ctx = setupTest({ status: 'ready', parts: [{ part: 'disk', isReady: true }] });
+
+  await ctx.rendered.findByText('All is well.');
+
+  ctx.stub.hold('health.read');
+  ctx.passMinute();
+
+  expect(ctx.rendered.queryByText('All is well.')).toBeInTheDocument();
 });

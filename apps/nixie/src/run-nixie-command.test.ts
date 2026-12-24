@@ -2739,7 +2739,10 @@ test('it says in its health how full the disk is, by the volume it is given to r
     return found;
   });
 
-  expect(line).toMatchObject({
+  expect(line).toStrictEqual({
+    event: 'health.part_unready',
+    level: 'warn',
+    feature: 'health',
     part: 'disk',
     reason: 'the volume that holds nixie.db is 93% full',
   });
