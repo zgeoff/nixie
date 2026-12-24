@@ -25,9 +25,9 @@ const kit = defineFeature<object>()({
   migrations: [],
   uses: {
     keys: secrets.use({ type: 'key' }),
-    signIns: secrets.signIns.use<MCPScope>({ type: 'sign-in', onSignedIn, onFailed, onChanged }), // NEW, mcp
-    messages: threads.messages.use({ 'tools-listed': toolsListed, 'tools-changed': toolsChanged }), // NEW, mcp
-    files: files.use(), // NEW, mcp: the pictures in a reply
+    signIns: secrets.signIns.use<MCPScope>({ type: 'sign-in', onSignedIn, onFailed, onChanged }),
+    messages: threads.messages.use({ 'tools-listed': toolsListed, 'tools-changed': toolsChanged }),
+    files: files.use(), // the pictures in a reply
   },
 });
 
@@ -94,15 +94,15 @@ Everything else stays as in v1. These are easy to overlook:
 const mcp = createMCP({
   usableBy: ['you', 'conversation', 'tasks'], // who may use the tools of every server
   clock: parts.clock,
-  news: { threadID: CONVERSATION_THREAD_ID }, // NEW, mcp: where a change of tools is told
-  returnURL: origin === null ? null : buildSignInReturnURL(origin), // NEW, mcp: shown on the page
-  limits: { listingMs: 10_000, textChars: 100_000 }, // NEW, mcp: optional, and these are the defaults
+  news: { threadID: CONVERSATION_THREAD_ID }, // where a change of tools is told
+  returnURL: origin === null ? null : buildSignInReturnURL(origin), // shown on the page
+  limits: { listingMs: 10_000, textChars: 100_000 }, // optional, and these are the defaults
 });
 
 // The capabilities table. A server's tools need no row, because usableBy covers them.
 'mcp.connect': ['you'],
 'mcp.disconnect': ['you'],
-'mcp.find-sign-in': ['you'], // NEW, mcp, as are the next two
+'mcp.find-sign-in': ['you'],
 'mcp.sign-in': ['you'],
 'mcp.list-servers': ['you', 'conversation'],
 ```
@@ -137,7 +137,7 @@ calls them by name in `execute`. Neither way of acting needs a line for MCP.
 | `mcp.disconnect`   | `server`                                                                                              | whether it was connected                            | Changes data, can't be undone, stays inside nixie                                                                             |
 | `mcp.list-servers` | nothing                                                                                               | each server and `returnURL`, as below               | A read inside nixie                                                                                                           |
 
-`mcp.connect` and `mcp.disconnect` are built. `mcp.connect` gains four fields:
+`mcp.connect` takes these fields beside the name and the address:
 
 - `about` is one line of 200 characters at most. It becomes the `about` of the server's feature.
 - `within` is one private range, such as `192.168.1.0/24`, that the server's address may be in. It
@@ -152,10 +152,11 @@ calls them by name in `execute`. Neither way of acting needs a line for MCP.
   the range changes, or a scope goes, and the server then needs you to sign in. An added scope takes
   effect the next time you sign in, and a new description changes nothing else.
 
-Refusals: `name-taken` is built. `mcp.find-sign-in`, `mcp.sign-in` and `mcp.disconnect` take the
-name of a connected server. The first two refuse `not-connected`, and `takes-a-key` for a server
-with a key. `mcp.sign-in` refuses `no-site` when no site was found, and `no-address` while nixie has
-no web address of its own.
+`mcp.connect` refuses a `name-taken`, a change of a server that is `not-connected`, and
+`needs-a-key` when another change took the key away at the same time. `mcp.find-sign-in`,
+`mcp.sign-in` and `mcp.disconnect` take the name of a connected server. The first two refuse
+`not-connected`, and `takes-a-key` for a server with a key. `mcp.sign-in` refuses `no-site` when no
+site was found, and `no-address` while nixie has no web address of its own.
 
 ```ts
 // mcp.list-servers. The page and the assistant read the same.
@@ -182,25 +183,23 @@ interface ListedServer {
 
 ### A server's tool
 
-Built, apart from the lines marked `NEW`, which are all mcp's own:
-
 ```ts
 [`${server.name}.${tool.name}`]: kit.operation({
   description: tool.description,
   input, // the server's own form, checked before the call
-  content: collectTextArguments(tool.inputSchema), // NEW
+  content: collectTextArguments(tool.inputSchema),
   output: z.object({
     text: field.outsideText(),
-    data: toOutputSchema(tool.outputSchema), // NEW: only for a tool that lists an output form
-    pictures: z.array(field.file({ isShown: true })), // NEW
+    data: toOutputSchema(tool.outputSchema), // only for a tool that lists an output form
+    pictures: z.array(field.file({ isShown: true })),
   }),
-  refusal: unavailable, // NEW: { kind: 'unavailable', why: 'needs-sign-in' | 'unreachable', nextTryAtMs }
-  check: () => findTrouble(server), // NEW: refuses before anybody is asked to approve
+  refusal: unavailable, // { kind: 'unavailable', why: 'needs-sign-in' | 'unreachable', nextTryAtMs }
+  check: () => findTrouble(server), // refuses before anybody is asked to approve
   impact, // the server and its host as destinations, its origin and range as the contact.
-  // NEW: undoable is true for a read, and when destructiveHint is false
-  describe, // basis: tool.version. NEW: in place of the connection's ID
-  apply: (tx, given) => tx.send({ version: tool.version, input: given, actionID: tx.action.id }), // NEW
-  send: { intent, retry: { kind: 'never' }, waitMs: 65_000, timeLimitMs: 65_000, attempt, record }, // NEW: 65, not 30
+  // undoable is true for a read, and when destructiveHint is false
+  describe, // basis: tool.version
+  apply: (tx, given) => tx.send({ version: tool.version, input: given, actionID: tx.action.id }),
+  send: { intent, retry: { kind: 'never' }, waitMs: 65_000, timeLimitMs: 65_000, attempt, record },
 });
 ```
 
@@ -246,19 +245,18 @@ pictures. The action's ID comes from the intent, because `record` gets no action
 
 ### Listing the tools
 
-One worker, `mcp.list-tools`, lists each server on its own schedule. It is built for the first
-listing of a server. Three things are left:
+One worker, `mcp.list-tools`, lists each server on its own schedule:
 
-- **Look again.** The worker wakes on `threads.thread` too, which the start of any work writes to. A
-  server is then due when its last listing is more than a minute old. Every server is due when nixie
-  starts, and an hour after its last listing. A server that needs a sign-in isn't due. A listing
-  that changed nothing appends nothing.
-- **Go on during a pause,** with `runsWhileHeld: 'paused'`, so a server you connect then still
+- **It looks again.** The worker wakes on `threads.thread` too, which the start of any work writes
+  to. A server is then due when its last listing is more than a minute old. Every server is due when
+  nixie starts, and an hour after its last listing. A server that needs a sign-in isn't due. A
+  listing that changed nothing appends nothing.
+- **It goes on during a pause,** with `runsWhileHeld: 'paused'`, so a server you connect then still
   lists. In a restored store it waits until you resume.
-- **Say why a tool was left out.** `buildListedTools` returns the reason for each: a name that the
-  assistant can't use, a form that nixie can't check, or a hint that isn't true or false. A name is
-  too long when `garden_dig` would pass 64 characters. Two tools whose names differ only in a dot, a
-  hyphen or a capital clash, and the later one is left out.
+- **It says why a tool was left out.** `buildListedTools` returns the reason for each: a name that
+  the assistant can't use, a form that nixie can't check, or a hint that isn't true or false. A name
+  is too long when `garden_dig` would pass 64 characters. Two tools whose names differ only in a
+  dot, a hyphen or a capital clash, and the later one is left out.
 
 **When the tools changed,** the commit that appends `mcp.listed` also delivers two messages, which
 wake nobody. The first listing after you connect a server tells nobody.
