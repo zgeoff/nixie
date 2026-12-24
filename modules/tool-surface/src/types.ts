@@ -1,5 +1,5 @@
 import type { InstructionGate, SurfaceHost } from '@heynixie/agent';
-import type { Log, RulingReason, WiredRead } from '@heynixie/kernel';
+import type { Log, RulingReason, SubjectRef, WiredRead } from '@heynixie/kernel';
 import type { TriggerListing } from '@heynixie/threads';
 import type { WordingFaults } from './create-wording-faults.ts';
 import type { ToolWords } from './list/create-tool-words.ts';
@@ -8,6 +8,9 @@ import type { ToolWords } from './list/create-tool-words.ts';
 export interface ThreadNames {
   // For another thread to read, such as the conversation, or a task by its name.
   readonly other: string;
+
+  // What the name comes from, such as the task. Forgetting one erases each copy of the name.
+  readonly sources: readonly SubjectRef[];
 }
 
 // What a thread may wait for now.

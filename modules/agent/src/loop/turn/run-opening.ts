@@ -1,3 +1,4 @@
+import type { SubjectRef } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { TOOL_SEARCH_NAME } from '../../constants.ts';
 import { LOOP_KINDS } from '../constants.ts';
@@ -9,6 +10,7 @@ import { pickDefinitions } from './pick-definitions.ts';
 import { pickStartingDefinitions } from './pick-starting-definitions.ts';
 import { collectOpenTurn } from './pick-step.ts';
 import { readCurrentBlocks } from './read-current-blocks.ts';
+import { readHasForgotten } from './read-has-forgotten.ts';
 import { readTurnContext } from './read-turn-context.ts';
 import { toStoredTool } from './to-stored-tool.ts';
 import type { Definitions, Moved, StepRun } from './types.ts';
@@ -48,6 +50,13 @@ export async function runOpening(
       return;
     }
 
+    const hasForgotten = await readHasForgotten(tx, definitions.sources, run.forgetSeq);
+
+    // The next step renders the prompt again without it.
+    if (hasForgotten) {
+      return;
+    }
+
     const status = blocks.filter((block) => block.isStatus === true);
     const given = blocks.filter((block) => block.isStatus !== true);
 
@@ -67,6 +76,7 @@ export async function runOpening(
         provider: model.provider,
         carried: carried.map((tool) => tool.name),
         zone: run.runtime.timeZone,
+        sources: definitions.sources.map((source) => ({ type: source.type, id: source.id })),
       },
       payload: {
         system: definitions.system,
@@ -82,10 +92,11 @@ export async function runOpening(
         })),
       },
       references: [
-        ...[...named, ...status.flatMap((block) => block.sources)].map((target) => ({
-          role: 'copies',
-          target,
-        })),
+        ...collectOnce([
+          ...named,
+          ...definitions.sources,
+          ...status.flatMap((block) => block.sources),
+        ]).map((target) => ({ role: 'copies', target })),
         ...(status.length === 0 ? [] : context.repeated),
       ],
     });
@@ -110,19 +121,22 @@ export async function runOpening(
 }
 
 // The thread's prompt and tools now. A turn that already sent a request keeps the prompt and the tools
-// that it started with, so a summary or a rebuild in the middle of it changes neither. The tools that
-// were loaded since come in their form of now. A model that can't load tools keeps no search.
+// that it started with, through a summary or a rebuild. The tools that were loaded since come in their
+// form of now. A model that can't load tools keeps no search.
 async function readOpeningDefinitions(run: StepRun, canLoadTools: boolean): Promise<Definitions> {
   const now = await run.readDefinitions();
 
   const turn = collectOpenTurn(run.records)?.records ?? [];
   const isSent = turn.some((record) => record.kind === 'request-started');
 
+  // An opening that doesn't say what its prompt quotes is never kept, since a forget may have missed it.
   const last = isSent
-    ? run.records.findLast((record) => record.kind === 'opened' && !record.erased)
+    ? run.records.findLast(
+        (record) => record.kind === 'opened' && !record.erased && record.sources !== undefined,
+      )
     : undefined;
 
-  if (last?.kind !== 'opened') {
+  if (last?.kind !== 'opened' || last.sources === undefined) {
     return now;
   }
 
@@ -143,6 +157,7 @@ async function readOpeningDefinitions(run: StepRun, canLoadTools: boolean): Prom
 
   return {
     system: kept.system,
+    sources: last.sources,
     loaded,
     carried: now.carried,
     groups: now.groups.map((group) => ({
@@ -152,4 +167,10 @@ async function readOpeningDefinitions(run: StepRun, canLoadTools: boolean): Prom
       waiting: group.waiting.filter((name) => !held.has(name)),
     })),
   };
+}
+
+function collectOnce(subjects: readonly SubjectRef[]): readonly SubjectRef[] {
+  const once = new Map(subjects.map((subject) => [`${subject.type}/${subject.id}`, subject]));
+
+  return [...once.values()].map((subject) => ({ type: subject.type, id: subject.id }));
 }

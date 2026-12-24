@@ -16,6 +16,7 @@ import { parsePromptBody } from './state/parse-prompt-body.ts';
 import type {
   InstructionsOptions,
   PromptContexts,
+  PromptID,
   PromptOverrides,
   PromptRegistry,
 } from './types.ts';
@@ -39,8 +40,22 @@ const READ_IMPACT = {
   widensAccess: false,
 } as const;
 
+// A rendered prompt, with the persona and the override it quotes. Forgetting one erases each copy of it.
+interface RenderedPrompt {
+  readonly text: string;
+  readonly sources: readonly SubjectRef[];
+}
+
 interface RenderedTask extends Omit<PromptContexts['task'], 'persona'> {
   readonly hasPersona: boolean;
+}
+
+// The persona and overrides committed so far, each with the item that holds it.
+interface HeldPrompts {
+  readonly persona: string;
+  readonly personaItem: SubjectRef | null;
+  readonly overrides: PromptOverrides;
+  readonly overrideItems: Partial<Record<PromptID, SubjectRef>>;
 }
 
 // The owner's persona and prompt overrides, each a versioned item that only the owner changes, and
@@ -148,22 +163,28 @@ export function instructions(options: InstructionsOptions = {}) {
     inMemory: [current.projection],
   });
 
-  const collectHeld = (): { persona: string; overrides: PromptOverrides } => {
+  const collectHeld = (): HeldPrompts => {
     const active = current.list().filter((entry) => entry.state === 'active');
     let persona = '';
+    let personaItem: SubjectRef | null = null;
+    const overrideItems: Partial<Record<PromptID, SubjectRef>> = {};
 
     const overrides: Record<string, { parts: Record<string, string>; template: string | null }> =
       {};
 
     for (const entry of active) {
+      const item = { type: 'instructions.prompt', id: entry.itemID };
+
       if (entry.body.kind === 'persona') {
         persona = entry.body.text;
+        personaItem = item;
       } else if (Object.keys(entry.body.parts).length > 0 || entry.body.template !== null) {
         overrides[entry.body.prompt] = { parts: entry.body.parts, template: entry.body.template };
+        overrideItems[entry.body.prompt] = item;
       }
     }
 
-    return { persona, overrides };
+    return { persona, personaItem, overrides, overrideItems };
   };
 
   return {
@@ -171,24 +192,30 @@ export function instructions(options: InstructionsOptions = {}) {
 
     // The session prompt from the persona and overrides committed so far. Call it after the host
     // has started, when the replay has filled them in.
-    renderSession: (context: Omit<PromptContexts['session'], 'persona'>) => {
+    renderSession: (context: Omit<PromptContexts['session'], 'persona'>): RenderedPrompt => {
       const held = collectHeld();
 
-      return renderPrompt(
-        registry,
-        'session',
-        { ...context, persona: held.persona },
-        held.overrides,
-      );
+      return {
+        text: renderPrompt(
+          registry,
+          'session',
+          { ...context, persona: held.persona },
+          held.overrides,
+        ),
+        sources: collectSources(held, 'session', true),
+      };
     },
 
     // The prompt of one task. A task created without the persona reads none.
-    renderTask: (context: RenderedTask) => {
+    renderTask: (context: RenderedTask): RenderedPrompt => {
       const { hasPersona, ...shown } = context;
       const held = collectHeld();
       const persona = hasPersona ? held.persona : '';
 
-      return renderPrompt(registry, 'task', { ...shown, persona }, held.overrides);
+      return {
+        text: renderPrompt(registry, 'task', { ...shown, persona }, held.overrides),
+        sources: collectSources(held, 'task', hasPersona),
+      };
     },
     readOverrides: (): PromptOverrides => collectHeld().overrides,
   };
@@ -284,4 +311,14 @@ function trimLineBreaks(text: string): string {
 
 function pickPromptKey(body: PromptBody): string {
   return body.kind === 'persona' ? 'persona' : body.prompt;
+}
+
+function collectSources(
+  held: HeldPrompts,
+  prompt: PromptID,
+  hasPersona: boolean,
+): readonly SubjectRef[] {
+  const persona = hasPersona ? held.personaItem : null;
+
+  return [persona, held.overrideItems[prompt]].flatMap((item) => item ?? []);
 }

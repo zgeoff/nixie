@@ -52,6 +52,7 @@ export async function readModelRequest(run: StepRun): Promise<BuiltRequest | nul
     sentIDs: {
       records: sentRecordIDs,
       files: shown.map((file) => file.fileID),
+      quoted: [],
     },
   };
 }

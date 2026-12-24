@@ -669,3 +669,56 @@ test('it removes the copy that quotes the persona once the persona is forgotten'
     { timeoutMs: 1500 },
   );
 });
+
+test.each([
+  { what: 'the persona', kind: 'persona', text: 'You know that the gate code is 4417.' },
+  {
+    what: 'the override of the task prompt',
+    kind: 'override',
+    prompt: 'task',
+    parts: { frame: 'You know that the gate code is 4417.' },
+    template: null,
+  },
+] as const)('it removes the copy of a task that quotes $what once it is forgotten', async (row) => {
+  const ctx = await setupTest(['Compared the kettles.', 'Noted.']);
+
+  const { what: _what, ...change } = row;
+
+  const changed = await ctx.you.act('instructions.change', { ...change, base: null });
+
+  const prompt = 'sources' in changed ? changed.sources?.[0] : undefined;
+
+  invariant(prompt?.type === 'instructions.prompt', 'the prompt was not kept');
+
+  await ctx.you.act('models.keep-copies', { forHours: 'always' });
+
+  await ctx.you.act('tasks.create', {
+    name: 'Compare kettles',
+    brief: 'Compare three kettles and report the quietest.',
+  });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const readQuoting = async () => {
+    const bodies = await Promise.all([...ctx.copies.keys()].map((id) => ctx.downloadCopy(id)));
+
+    return bodies.filter((body) => body?.includes('4417') === true).length;
+  };
+
+  await waitFor(() => {
+    expect(ctx.copies.size).toBe(2);
+  });
+
+  const before = await readQuoting();
+
+  await ctx.you.act('kernel.forget', { subject: prompt });
+
+  await waitFor(async () => {
+    expect({ wasQuoted: before > 0, after: await readQuoting() }).toStrictEqual({
+      wasQuoted: true,
+      after: 0,
+    });
+  });
+});

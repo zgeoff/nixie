@@ -282,6 +282,85 @@ test('it keeps the prompt and tools through a rebuild in the middle of a turn', 
   ]);
 });
 
+test('it still names what the kept prompt quotes after a rebuild in the middle of a turn', async () => {
+  const ctx = await setupTest();
+  const gate = await ctx.openGate();
+
+  ctx.hooks.persona = 'The gate code is 4417.';
+  ctx.hooks.promptSources = [gate];
+
+  const refused = ctx.scriptHeld({ fail: { error: 'overflow', detail: 'prompt is too long' } });
+
+  ctx.script({ text: 'Water them.' }, { text: 'Plums.' });
+
+  await ctx.say('What now?');
+
+  await refused.entered;
+
+  ctx.hooks.persona = 'You tend an orchard.';
+  ctx.hooks.promptSources = [];
+
+  refused.release();
+
+  await ctx.settle();
+
+  const before = await ctx.readRecordTexts();
+
+  await ctx.forgetSubject(gate);
+
+  const after = await ctx.readRecordTexts();
+
+  expect({
+    systems: ctx.requests.map((request) => request.system),
+    before: before.filter((text) => text.includes('4417')).length,
+    after: after.filter((text) => text.includes('4417')).length,
+  }).toStrictEqual({
+    systems: ['The gate code is 4417.', 'The gate code is 4417.'],
+    before: 2,
+    after: 0,
+  });
+});
+
+test('it keeps no prompt whose source is forgotten before the transcript opens', async () => {
+  const reading = { hook: () => Promise.resolve() };
+
+  const ctx = await setupTest({
+    readContext: () => [
+      async () => {
+        await reading.hook();
+
+        return [];
+      },
+    ],
+  });
+
+  const gate = await ctx.openGate();
+
+  ctx.hooks.persona = 'The gate code is 4417.';
+  ctx.hooks.promptSources = [gate];
+
+  // The step has rendered the prompt by the time it reads the context.
+  reading.hook = async () => {
+    reading.hook = () => Promise.resolve();
+    ctx.hooks.persona = 'You tend a garden.';
+    ctx.hooks.promptSources = [];
+
+    await ctx.forgetSubject(gate);
+  };
+
+  ctx.script({ text: 'Hello.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  const texts = await ctx.readRecordTexts();
+
+  expect({
+    systems: ctx.requests.map((request) => request.system),
+    quoting: texts.filter((text) => text.includes('4417')),
+  }).toStrictEqual({ systems: ['You tend a garden.'], quoting: [] });
+});
+
 test('it offers a tool that a restart added in the next transcript', async () => {
   const ctx = await setupTest();
 

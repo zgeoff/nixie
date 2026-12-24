@@ -108,6 +108,7 @@ const opened = z.object({
   provider: z.string(),
   carried: z.array(z.string()),
   zone,
+  sources: z.array(subjectRef).exactOptional(),
 });
 
 const choice = z.object({

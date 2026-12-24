@@ -1,4 +1,4 @@
-import type { AgentSurface, SurfaceHost } from '@heynixie/agent';
+import type { AgentSurface, QuotingText, SurfaceHost } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { Log, WiredRead } from '@heynixie/kernel';
 import { renderHeld } from '@heynixie/rules';
@@ -14,7 +14,7 @@ export interface SurfaceBuilderNeeds {
   readonly readTriggers: ReadTriggers;
 
   // The name of the task that a thread works for, or null for any other thread.
-  readonly readTaskName: (wired: WiredRead, threadID: string) => Promise<string | null>;
+  readonly readTaskName: (wired: WiredRead, threadID: string) => Promise<QuotingText | null>;
   readonly log: Log;
 }
 
@@ -30,13 +30,13 @@ export function makeSurfaceBuilder(
       tools: TOOL_WORDING,
       threadNames: async (wired, threadID) => {
         if (threadID === CONVERSATION_THREAD_ID) {
-          return { other: 'the conversation' };
+          return { other: 'the conversation', sources: [] };
         }
 
         const taskName = await needs.readTaskName(wired, threadID);
 
         if (taskName !== null) {
-          return { other: `"${taskName}"` };
+          return { other: `"${taskName.text}"`, sources: taskName.sources };
         }
 
         const shortID = await host.shortIDs.readShortID(
@@ -44,7 +44,7 @@ export function makeSurfaceBuilder(
           wired,
         );
 
-        return { other: shortID ?? threadID };
+        return { other: shortID ?? threadID, sources: [] };
       },
       wordRuling: renderHeld,
       ownerName: needs.ownerName,
