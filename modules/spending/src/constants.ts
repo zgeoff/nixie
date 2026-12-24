@@ -9,6 +9,8 @@ export const SPENDING_KINDS = {
   requested: 'spending.requested',
 } as const;
 
+// Two zones are never further apart than this, so a charge dated later came from a wrong clock.
+export const MOST_DAYS_AHEAD = 2;
 export const MICROS_IN_DOLLAR = 1_000_000;
 
 // Far above any real cost, and low enough that a year of them adds up as a whole number.
