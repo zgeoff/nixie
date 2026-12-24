@@ -550,7 +550,7 @@
               "key": {
                 "type": "object",
                 "properties": {
-                  "lockID": {
+                  "keyID": {
                     "type": "string",
                     "maxLength": 200
                   },
@@ -559,7 +559,7 @@
                     "maxLength": 200
                   }
                 },
-                "required": ["lockID", "key"]
+                "required": ["keyID", "key"]
               }
             },
             "required": ["evidence"]
@@ -2495,62 +2495,48 @@
                   "additionalProperties": false
                 }
               },
-              "lock": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "salt": {
-                        "type": "string"
-                      },
-                      "copies": {
-                        "readOnly": true,
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "passkeyID": {
-                              "type": "string"
-                            },
-                            "copy": {
-                              "type": "string"
-                            }
-                          },
-                          "required": ["passkeyID", "copy"],
-                          "additionalProperties": false
+              "tapKey": {
+                "type": "object",
+                "properties": {
+                  "salt": {
+                    "type": "string"
+                  },
+                  "copies": {
+                    "readOnly": true,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "passkeyID": {
+                          "type": "string"
+                        },
+                        "copy": {
+                          "type": "string"
                         }
                       },
-                      "opens": {
-                        "anyOf": [
-                          {
-                            "type": "object",
-                            "properties": {
-                              "lockID": {
-                                "type": "string"
-                              },
-                              "sealedKey": {
-                                "type": "string"
-                              }
-                            },
-                            "required": ["lockID", "sealedKey"],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                      "required": ["passkeyID", "copy"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "opens": {
+                    "type": "object",
+                    "properties": {
+                      "keyID": {
+                        "type": "string"
+                      },
+                      "sealedKey": {
+                        "type": "string"
                       }
                     },
-                    "required": ["salt", "copies", "opens"],
+                    "required": ["keyID", "sealedKey"],
                     "additionalProperties": false
-                  },
-                  {
-                    "type": "null"
                   }
-                ]
+                },
+                "required": ["salt", "copies"],
+                "additionalProperties": false
               }
             },
-            "required": ["kind", "options", "passkeys", "lock"],
+            "required": ["kind", "options", "passkeys"],
             "additionalProperties": false
           },
           {
@@ -3089,7 +3075,7 @@
               }
             ]
           },
-          "lockCopy": {
+          "keyCopy": {
             "type": "object",
             "properties": {
               "publicKeyDigest": {
@@ -3306,97 +3292,6 @@
             },
             "required": ["kind", "reason"],
             "additionalProperties": false
-          }
-        ]
-      }
-    ],
-    "errors": {
-      "FORBIDDEN": {
-        "status": null,
-        "data": null
-      },
-      "SESSION_LOCKED": {
-        "status": null,
-        "data": null
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "session.readLock": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {}
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "anyOf": [
-          {
-            "type": "object",
-            "properties": {
-              "salt": {
-                "type": "string"
-              },
-              "publicKey": {
-                "type": "string"
-              },
-              "publicKeyDigest": {
-                "type": "string"
-              },
-              "copies": {
-                "readOnly": true,
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "passkeyID": {
-                      "type": "string"
-                    },
-                    "copy": {
-                      "type": "string"
-                    }
-                  },
-                  "required": ["passkeyID", "copy"],
-                  "additionalProperties": false
-                }
-              },
-              "recoveryCopy": {
-                "type": "string"
-              },
-              "recoveryVersion": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "locked": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              }
-            },
-            "required": [
-              "salt",
-              "publicKey",
-              "publicKeyDigest",
-              "copies",
-              "recoveryCopy",
-              "recoveryVersion",
-              "locked"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "null"
           }
         ]
       }

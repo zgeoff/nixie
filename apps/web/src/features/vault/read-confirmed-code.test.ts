@@ -12,14 +12,16 @@ function setupTest() {
 
     // What nixie holds once it stored this recovery copy.
     updateHeldCopy: (recoveryCopy: string) => {
-      stub.updateLockView({
-        salt: 'c2FsdA',
-        publicKey: 'public-key',
-        publicKeyDigest: 'digest-1',
-        copies: [],
-        recoveryCopy,
-        recoveryVersion: 2,
-        locked: 0,
+      stub.updateValue('vault.read-lock', {
+        lock: {
+          salt: 'c2FsdA',
+          publicKey: 'public-key',
+          publicKeyDigest: 'digest-1',
+          copies: [],
+          recoveryCopy,
+          recoveryVersion: 2,
+          locked: 0,
+        },
       });
     },
   };

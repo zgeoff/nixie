@@ -10,8 +10,8 @@ import { createHTTPTransport } from '../create-http-transport.ts';
 import { createLiveFeeds } from '../live/create-live-feeds.ts';
 import { createCapabilityStandIn } from './create-capability-stand-in.ts';
 import type { StandInOperation } from './create-capability-stand-in.ts';
-import { createLocksStandIn } from './create-locks-stand-in.ts';
 import { createSessionStandIn } from './create-session-stand-in.ts';
+import { createTapKeysStandIn } from './create-tap-keys-stand-in.ts';
 
 const NEEDS = {
   salt: 'c2FsdA',
@@ -19,18 +19,18 @@ const NEEDS = {
   for: 'this-call',
 } as const;
 
-interface LocksTransportOptions {
-  // False for a nixie where nothing can be locked.
-  readonly hasLocks: boolean;
+interface TapKeysTransportOptions {
+  // False for a nixie where no key goes with a tap.
+  readonly hasTapKeys: boolean;
 }
 
 // A shelf's name, which the operation reads without the space around it.
 const SHELF = z.object({ shelf: z.string().trim().exactOptional() });
 
-// A transport over stand-ins, with one browser signed in. shed.open opens the lock lock-1,
-// shed.approve opens it for the action that waits on a card, shed.rekey changes the lock and opens
-// nothing, and shed.sweep has to do with no lock.
-export function startLocksTransport(options: LocksTransportOptions) {
+// A transport over stand-ins, with one browser signed in. shed.open takes the key key-1,
+// shed.approve takes it for the action that waits on a card, shed.rekey takes the copies and no key,
+// and shed.sweep takes neither.
+export function startTapKeysTransport(options: TapKeysTransportOptions) {
   const clock = createFakeClock({ startMs: 1000 });
   const sessions = createSessionStandIn();
 
@@ -41,12 +41,12 @@ export function startLocksTransport(options: LocksTransportOptions) {
     'shed.sweep': buildDone('action-sweep'),
   });
 
-  const opens = { lockID: 'lock-1', sealedKey: 'sealed-1' };
+  const opens = { keyID: 'key-1', sealedKey: 'sealed-1' };
 
-  const locks = createLocksStandIn({
+  const tapKeys = createTapKeysStandIn({
     'shed.open': { ...NEEDS, opens },
     'shed.approve': { ...NEEDS, opens, for: { actionID: toTagged<ActionID>('action-waiting') } },
-    'shed.rekey': { ...NEEDS, opens: null },
+    'shed.rekey': NEEDS,
   });
 
   const transport = createHTTPTransport({
@@ -54,7 +54,7 @@ export function startLocksTransport(options: LocksTransportOptions) {
     listOffered: () => Promise.resolve(you.listOffered()),
     live: createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, log: () => {} }),
     signedIn: sessions,
-    ...(options.hasLocks ? { locks } : {}),
+    ...(options.hasTapKeys ? { tapKeys } : {}),
     readHeadSeq: you.readHeadSeq,
     readCurrentPreviews: () => Promise.resolve([]),
     clock,
@@ -85,7 +85,7 @@ export function startLocksTransport(options: LocksTransportOptions) {
 
   return {
     sessions,
-    locks,
+    tapKeys,
     acts: you.acts,
     laptop,
     signIn,

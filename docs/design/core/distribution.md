@@ -242,7 +242,7 @@ apps/small/
   src/build-small.ts      the one function, with no rules feature
   src/surfaces/           its tool sets: execute alone
   src/parcels/            a feature of its own: it reads a carrier's page and books a redirect with a key
-  src/decide.ts           its policy, in about 20 lines
+  src/decide.ts           its policy, in about 30 lines
   src/main.ts             install, start, enrol-code
   src/test-utils/start-first-hour.test.ts  the story below
 ```
@@ -253,8 +253,8 @@ const runsFreely = new Set([actors.owner.id, actors.host.id, actors['sign-in'].i
 
 const decide: Policy = (_wired, input) =>
   Promise.resolve(
-    runsFreely.has(input.actor.id) || !input.impact.changesData
-      ? { kind: 'allow', reason: { text: 'Reads and your own actions run.', credits: [] } }
+    runsFreely.has(input.actor.id) || !input.impact.changesData || input.operation === 'scripts.run'
+      ? { kind: 'allow', reason /* one for a script, one for the rest */ }
       : {
           kind: 'ask',
           reason: { text: 'A change asks.', credits: [] },
@@ -262,6 +262,11 @@ const decide: Policy = (_wired, input) =>
         },
   );
 ```
+
+You get no card when a script starts, because a script only composes calls. You still get one for
+each change that the script makes. In the standard distribution a script starts with no card too,
+under the starter rule `allow-undoable-changes`, and your own ask or deny rule on `scripts.run`
+wins. There, each change that a script makes meets the same rules as any other change.
 
 The host and the sign-in actor reach only their own rows of the table, such as making a sign-in
 code. Without them in the set, nobody could sign in.
@@ -278,8 +283,8 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 - Ask for a reminder, and it arrives. Ask to redirect a parcel, and approve the card. The carrier's
   stand-in gets the key, and the model never does. Forget the message that asked. Back up, restore,
   and resume.
-- Each change goes through `execute`, so approve one card for the script and one for the change that
-  it makes. Stop nixie before the carrier answers, start it again, and one redirect went out.
+- Each change goes through `execute`. Approve one card, for the change that the script makes. Stop
+  nixie before the carrier answers, start it again, and one redirect went out.
 
 ## Constraints
 

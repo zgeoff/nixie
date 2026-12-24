@@ -43,14 +43,16 @@ function setupTest() {
 test('it says that a passkey added with a host code opens no locked secret, while you have locks', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateLockView({
-    salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
-    publicKey: 'cHVibGlj',
-    publicKeyDigest: 'digest-1',
-    copies: [],
-    recoveryCopy: 'cmVjb3Zlcnk',
-    recoveryVersion: 1,
-    locked: 1,
+  ctx.stub.updateValue('vault.read-lock', {
+    lock: {
+      salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
+      publicKey: 'cHVibGlj',
+      publicKeyDigest: 'digest-1',
+      copies: [],
+      recoveryCopy: 'cmVjb3Zlcnk',
+      recoveryVersion: 1,
+      locked: 1,
+    },
   });
 
   const rendered = ctx.show();
@@ -77,7 +79,7 @@ test('it says that a passkey added with a host code opens no locked secret, whil
 test('it closes with no note after a host code added a passkey, when you have no locks', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateLockView(null);
+  ctx.stub.updateValue('vault.read-lock', { lock: null });
 
   const rendered = ctx.show();
 

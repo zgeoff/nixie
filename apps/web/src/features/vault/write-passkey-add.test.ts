@@ -46,13 +46,13 @@ async function setupTest() {
       userVerification: 'required' as const,
     },
     passkeys: [{ credentialID: 'cred-desk', passkeyID: 'passkey-desk' }],
-    lock: { salt, copies, opens: null },
+    tapKey: { salt, copies },
   };
 
   const stub = buildStubNixie({});
 
   stub.updateAskedTap(asked);
-  stub.updateLockView(view);
+  stub.updateValue('vault.read-lock', { lock: view });
 
   // What the sheet of the passkey that allows it ends with, then the sheets that make the new one.
   const allowing: { end: PromptEnd } = {
@@ -124,7 +124,7 @@ test('it gives a passkey added with a passkey that holds a copy its own copy, in
           clientActionID: expect.any(String),
           response: { id: 'cred-phone' },
           label: null,
-          lockCopy: {
+          keyCopy: {
             publicKeyDigest: 'digest-1',
             copy: expect.any(String),
           },
@@ -133,7 +133,7 @@ test('it gives a passkey added with a passkey that holds a copy its own copy, in
     },
   });
 
-  const copy = pickField(pickField(ctx.stub.passkeyAdds.finished.at(0), 'lockCopy'), 'copy');
+  const copy = pickField(pickField(ctx.stub.passkeyAdds.finished.at(0), 'keyCopy'), 'copy');
 
   invariant(typeof copy === 'string');
 
@@ -146,7 +146,9 @@ test('it gives a passkey added with a passkey that holds a copy its own copy, in
 test('it reads the locks once the first prompt opened them, so a page that loaded earlier still gives the copy', async () => {
   const ctx = await setupTest();
 
-  ctx.stub.updateLockView({ ...ctx.view, publicKeyDigest: 'digest-of-now' });
+  ctx.stub.updateValue('vault.read-lock', {
+    lock: { ...ctx.view, publicKeyDigest: 'digest-of-now' },
+  });
 
   ctx.making.push({
     kind: 'answered',
@@ -157,7 +159,7 @@ test('it reads the locks once the first prompt opened them, so a page that loade
 
   await ctx.add();
 
-  expect(pickField(ctx.stub.passkeyAdds.finished.at(0), 'lockCopy')).toStrictEqual({
+  expect(pickField(ctx.stub.passkeyAdds.finished.at(0), 'keyCopy')).toStrictEqual({
     publicKeyDigest: 'digest-of-now',
     copy: expect.any(String),
   });
@@ -166,7 +168,7 @@ test('it reads the locks once the first prompt opened them, so a page that loade
 test('it adds a passkey without a copy when the one that allows it holds none', async () => {
   const ctx = await setupTest();
 
-  ctx.stub.updateAskedTap({ ...ctx.asked, lock: { ...ctx.asked.lock, copies: [] } });
+  ctx.stub.updateAskedTap({ ...ctx.asked, tapKey: { ...ctx.asked.tapKey, copies: [] } });
 
   ctx.making.push({
     kind: 'answered',
@@ -202,8 +204,8 @@ test('it adds a passkey without a copy when the new one derives no key as it is 
 test('it adds a passkey without a copy when no locks are set up', async () => {
   const ctx = await setupTest();
 
-  ctx.stub.updateAskedTap({ ...ctx.asked, lock: null });
-  ctx.stub.updateLockView(null);
+  ctx.stub.updateAskedTap({ ...ctx.asked, tapKey: undefined });
+  ctx.stub.updateValue('vault.read-lock', { lock: null });
 
   ctx.making.push({
     kind: 'answered',

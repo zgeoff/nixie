@@ -21,12 +21,12 @@ export type {
   HTTPTransportOptions,
   LiveConnection,
   LiveFeeds,
-  LocksPort,
   OpenCapability,
   OperationCapability,
   ServerSocket,
   SessionPort,
   SocketEvents,
+  TapKeysPort,
   TurnPreview,
   Watchers,
 } from './types.ts';

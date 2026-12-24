@@ -8,7 +8,7 @@ import type { LockNeeds } from './types.ts';
 
 type Purpose = ContractInputs['session']['askTap']['purpose'];
 
-export type AskedLockTap = Pick<AskedTap, 'options' | 'passkeys'> & { readonly lock: LockNeeds };
+export type AskedLockTap = Pick<AskedTap, 'options' | 'passkeys'> & { readonly tapKey: LockNeeds };
 
 // Asks nixie what a tap that changes the lock takes. It throws when nixie can take none.
 export async function askLockTap(nixie: NixieClient, purpose: Purpose): Promise<AskedLockTap> {
@@ -16,7 +16,7 @@ export async function askLockTap(nixie: NixieClient, purpose: Purpose): Promise<
 
   return match(asked)
     .returnType<AskedLockTap>()
-    .with({ kind: 'asked', lock: P.nonNullable }, (answer) => answer)
+    .with({ kind: 'asked', tapKey: P.nonNullable }, (answer) => answer)
     .with({ kind: 'asked' }, () => {
       throw new LockStepError('No locks are set up here, so nothing changed.');
     })

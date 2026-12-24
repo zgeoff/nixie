@@ -29,7 +29,7 @@ function setupTest() {
       extensions: { prf: { eval: { first: salt } } },
     },
     passkeys: [{ credentialID: 'cred-desk', passkeyID: 'passkey-desk' }],
-    lock: { salt, copies: [], opens: null },
+    tapKey: { salt, copies: [] },
   });
 
   const sheet: { end: PromptEnd } = {
@@ -74,14 +74,16 @@ function setupTest() {
         expect(stub.calls).toHaveLength(1);
       });
 
-      stub.updateLockView({
-        salt,
-        publicKey: readSent('publicKey'),
-        publicKeyDigest: 'digest-1',
-        copies: [{ passkeyID: 'passkey-desk', copy: readSent('copy') }],
-        recoveryCopy: readSent('recoveryCopy'),
-        recoveryVersion: 1,
-        locked: 0,
+      stub.updateValue('vault.read-lock', {
+        lock: {
+          salt,
+          publicKey: readSent('publicKey'),
+          publicKeyDigest: 'digest-1',
+          copies: [{ passkeyID: 'passkey-desk', copy: readSent('copy') }],
+          recoveryCopy: readSent('recoveryCopy'),
+          recoveryVersion: 1,
+          locked: 0,
+        },
       });
 
       gate.resolve();
@@ -175,6 +177,9 @@ test('it sends the tap of the passkey with its one change', async () => {
       clientActionID: expect.any(String),
       tap: { evidence: { id: 'cred-desk' } },
     },
+
+    // the page shows the recovery code only once nixie holds its copy
+    { operation: 'vault.read-lock', input: {} },
   ]);
 });
 

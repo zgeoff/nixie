@@ -4,7 +4,7 @@ import { openPasskeyCopy } from './open-passkey-copy.ts';
 import type { LockClosed } from './types.ts';
 
 export type TapKeyEnd =
-  | { readonly kind: 'opened'; readonly key: { readonly lockID: string; readonly key: string } }
+  | { readonly kind: 'opened'; readonly key: { readonly keyID: string; readonly key: string } }
 
   // the act opens nothing locked
   | { readonly kind: 'none' }
@@ -12,24 +12,24 @@ export type TapKeyEnd =
 
 // The key of the one lock that an act opens, to send beside its tap.
 export async function openTapKey(asked: AskedTap, answered: AnsweredPrompt): Promise<TapKeyEnd> {
-  const lock = asked.lock;
+  const needs = asked.tapKey;
 
-  if (lock === null || lock.opens === null) {
+  if (needs?.opens === undefined) {
     return { kind: 'none' };
   }
 
-  const opened = await openPasskeyCopy(asked.passkeys, lock, answered);
+  const opened = await openPasskeyCopy(asked.passkeys, needs, answered);
 
   if (opened.kind === 'closed') {
     return opened;
   }
 
   try {
-    const key = await openSealedKey(lock.opens.sealedKey, opened.privateKey);
+    const key = await openSealedKey(needs.opens.sealedKey, opened.privateKey);
 
     return key === null
       ? { kind: 'closed', why: 'bad-copy' }
-      : { kind: 'opened', key: { lockID: lock.opens.lockID, key } };
+      : { kind: 'opened', key: { keyID: needs.opens.keyID, key } };
   } finally {
     opened.privateKey.fill(0);
   }

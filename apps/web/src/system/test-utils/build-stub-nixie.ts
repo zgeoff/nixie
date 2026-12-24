@@ -56,9 +56,6 @@ export interface StubNixie {
   // Answers this lock from the next call on. It starts open, and never locks itself.
   readonly updateLock: (lock: Partial<LockAnswer>) => void;
 
-  // What nixie holds of your locks, from the next call on. It starts with none set up.
-  readonly updateLockView: (view: ContractOutputs['session']['readLock']) => void;
-
   // Answers a page that finishes an outside sign-in with this from the next call on. It starts as
   // not-found.
   readonly updateFinishedSignIn: (answer: ContractOutputs['session']['finishSignIn']) => void;
@@ -174,7 +171,6 @@ export function buildStubNixie(
     lock: { isLocked: false, lockNumber: 0, afterMinutes: null, locksAtMs: null, nowMs: 0 },
   };
 
-  const held: { lockView: ContractOutputs['session']['readLock'] } = { lockView: null };
   const inputs: unknown[] = [];
   const signOuts = { count: 0 };
   const lists = { count: 0 };
@@ -266,12 +262,8 @@ export function buildStubNixie(
         };
 
         return Response.json({
-          json: tapAnswer.current ?? { kind: 'asked', options, passkeys: [], lock: null },
+          json: tapAnswer.current ?? { kind: 'asked', options, passkeys: [] },
         });
-      }
-
-      if (new URL(url).pathname.endsWith('/session/readLock')) {
-        return Response.json({ json: held.lockView });
       }
 
       if (new URL(url).pathname.endsWith('/session/recordInput')) {
@@ -350,9 +342,6 @@ export function buildStubNixie(
     },
     updateAddedPasskey: (answer) => {
       passkeyAnswers.added = answer;
-    },
-    updateLockView: (view) => {
-      held.lockView = view;
     },
     updateFinishedSignIn: (answer) => {
       finished.answer = answer;

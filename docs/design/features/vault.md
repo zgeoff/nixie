@@ -120,9 +120,9 @@ createRules({
 - **Operations.** The assistant has `vault.list`, `vault.inspect`, `vault.sign-in`, `vault.sign-up`,
   `vault.change-password` and `vault.add-site`. You alone have `vault.add`, `vault.edit`,
   `vault.pick-password`, `vault.lock`, `vault.unlock`, `vault.forget` and the group operations.
-- **The locks** are the vault's own: `vault.set-up-lock`, `vault.add-lock-copy` and
-  `vault.replace-recovery-copy`, which you alone run. The page also calls `secrets.reveal`, which
-  the secrets service owns. The vault never sees a value that it keeps.
+- **The locks** are the vault's own: `vault.read-lock`, `vault.set-up-lock`, `vault.add-lock-copy`
+  and `vault.replace-recovery-copy`, which you alone run. The page also calls `secrets.reveal`,
+  which the secrets service owns. The vault never sees a value that it keeps.
 - **What a rule sees.** `uses` names the entry, its group and the desktop, and `destinations` names
   the site.
 - **Moving an entry** to another group has the effect `vault.widen-group` when

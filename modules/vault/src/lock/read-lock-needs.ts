@@ -37,7 +37,7 @@ export async function readLockNeeds(
   const copies = view?.copies ?? [];
 
   if (CHANGES_LOCK.has(target.act.operation)) {
-    return { salt, copies, opens: null, for: target.for };
+    return { salt, copies, for: target.for };
   }
 
   const refs = await readRefsToOpen(tx, options, target.act);
@@ -69,7 +69,7 @@ export async function readLockNeeds(
 
   return sealedKey === null
     ? null
-    : { salt, copies, opens: { lockID: lock.lock_id, sealedKey }, for: target.for };
+    : { salt, copies, opens: { keyID: lock.lock_id, sealedKey }, for: target.for };
 }
 
 type ApprovedQuestion = Extract<AskedFrom, { readonly questionID: unknown }>['questionID'];

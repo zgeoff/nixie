@@ -653,6 +653,36 @@ test('it runs no other operation for a reader token, and notes no refusal of it'
   });
 });
 
+test('it reads your locks for your own open browser alone, and refuses a locked, a signed-out and a read-only one', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const phone = await ctx.signIn(nixie, 'phone');
+  const laptop = await ctx.signIn(nixie, 'laptop');
+
+  await ctx.addPasskey(phone.client);
+
+  const open = await phone.client.act('vault.read-lock', {});
+
+  await phone.client.act('devices.lock', {});
+  await laptop.client.session.signOut({});
+
+  const locked = await toSettledResult(phone.client.act('vault.read-lock', {}));
+  const signedOut = await toSettledResult(laptop.client.act('vault.read-lock', {}));
+  const stranger = await toSettledResult(ctx.buildClient(null).act('vault.read-lock', {}));
+  const reader = await ctx.buildClient('dashboard-token').act('vault.read-lock', {});
+
+  expect({ open, locked, signedOut, stranger, reader }).toMatchObject({
+    open: { kind: 'done', value: { lock: null } },
+    locked: { status: 'rejected', reason: { code: 'SESSION_LOCKED' } },
+    signedOut: { status: 'rejected', reason: { code: 'UNAUTHORIZED' } },
+    stranger: { status: 'rejected', reason: { code: 'UNAUTHORIZED' } },
+    reader: { kind: 'unreachable', operation: 'vault.read-lock' },
+  });
+});
+
 test("it leaves a reader's reads out of activity", async () => {
   const ctx = await setupTest();
   const nixie = await ctx.startHost();

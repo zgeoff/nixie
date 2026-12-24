@@ -138,6 +138,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'devices.lock': ['you'],
     'devices.set-auto-lock': ['you'],
     'secrets.reveal': ['you'],
+    'vault.read-lock': ['you'],
     'vault.set-up-lock': ['you'],
     'vault.add-lock-copy': ['you'],
     'vault.replace-recovery-copy': ['you'],

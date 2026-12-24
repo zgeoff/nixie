@@ -97,7 +97,7 @@ export function createTaps(options: TapsOptions): Taps {
         const asked = await issueTapOptions(
           options.address.rpID,
           read.usable.map((passkey) => passkey.credential_id),
-          request.salt ?? null,
+          request.salt,
         );
 
         pending.add(asked.challenge, request.sessionID, {

@@ -1,17 +1,17 @@
-import type { LocksPort } from '../types.ts';
+import type { TapKeysPort } from '../types.ts';
 
-type LockNeeds = NonNullable<Awaited<ReturnType<LocksPort['readNeeds']>>>;
+type TapKeyNeeds = NonNullable<Awaited<ReturnType<TapKeysPort['readNeeds']>>>;
 
-export interface LocksStandIn extends LocksPort {
+export interface TapKeysStandIn extends TapKeysPort {
   // What the transport asked, and what it told while a key was held, in order.
   readonly calls: readonly unknown[];
 
-  // Makes every later key open nothing, as one that was made for an older lock does.
+  // Makes every later key open nothing, as one that was made for an older key does.
   readonly refuseKeys: () => void;
 }
 
-// Locks kept in memory, for the transport's tests. It takes any key.
-export function createLocksStandIn(needs: Readonly<Record<string, LockNeeds>>): LocksStandIn {
+// What takes the key of a tap, kept in memory for the transport's tests. It takes any key.
+export function createTapKeysStandIn(needs: Readonly<Record<string, TapKeyNeeds>>): TapKeysStandIn {
   const calls: unknown[] = [];
   const state = { isRefusing: false };
 
@@ -40,17 +40,12 @@ export function createLocksStandIn(needs: Readonly<Record<string, LockNeeds>>): 
 
       return { kind: 'ran' };
     },
-    read: () => {
-      calls.push({ kind: 'read' });
+    readCopies: () => {
+      calls.push({ kind: 'read-copies' });
 
       return Promise.resolve({
         salt: 'c2FsdA',
-        publicKey: 'public-key-1',
-        publicKeyDigest: 'digest-1',
         copies: [{ passkeyID: 'passkey-1', copy: 'copy-1' }],
-        recoveryCopy: 'recovery-copy-1',
-        recoveryVersion: 1,
-        locked: 2,
       });
     },
   };
