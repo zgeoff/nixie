@@ -34,11 +34,16 @@ async function setupTest() {
       const written = await testHost.nixie.hostCommands.act('log.export', { path });
 
       invariant(written.kind === 'done', `the export ended ${written.kind}`);
-      invariant(written.value.withheld === 0, 'the export left no text out as a secret');
 
-      return readTableRows(path, 'events')
-        .filter((row) => JSON.stringify(row).includes(words))
-        .map((row) => row['kind']);
+      const rows = readTableRows(path, 'events');
+      const withheld = rows.filter((row) => row['payload_status'] === 'withheld');
+
+      invariant(
+        withheld.every((row) => row['kind'] === 'secrets.secret-stored'),
+        'the export left out no text but the secrets that nixie stores',
+      );
+
+      return rows.filter((row) => JSON.stringify(row).includes(words)).map((row) => row['kind']);
     },
 
     // The first match in the newest result of a tool of each pattern, by its id group.
