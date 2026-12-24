@@ -14,8 +14,8 @@ import { open } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import invariant from 'tiny-invariant';
-import { listSteps } from './test-utils/list-steps.ts';
-import { readTableRows } from './test-utils/read-table-rows.ts';
+import { listSteps } from '../test-utils/list-steps.ts';
+import { readTableRows } from '../test-utils/read-table-rows.ts';
 import { writeExportFile } from './write-export-file.ts';
 import type { CreateNewFile } from './write-export-file.ts';
 
