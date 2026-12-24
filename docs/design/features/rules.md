@@ -302,7 +302,7 @@ ask for it. The card lists the task's places. It adds one rule for what has no d
 contact, as today, one for the sites among the places, and one for the rest. A list with a site in
 it holds each contact to the list, so an address in the same rule would make every mail ask. A rule
 with a list of places covers only an action that has a destination, which needs a change in how
-rules match (NEW). [Tasks](tasks.md#your-one-yes) says when.
+rules match (NEW). [Tasks](tasks.md) says when.
 
 **After you approve a new task's rules**, the card has **Undo**. It takes back what that approval
 wrote, and nothing from another card for the same task. A rule that the card added stays when you
