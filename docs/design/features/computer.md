@@ -80,6 +80,7 @@ const kit = defineFeature<ComputerTables>()({
   subjects: {
     desktop: { shortIDPrefix: 'dsk', neverForgotten: true },
     view: { shortIDPrefix: 'vue' },
+    clearing: { shortIDPrefix: 'clr', neverForgotten: true }, // nixie forgets it once the site is clear
   },
   migrations: COMPUTER_MIGRATIONS,
   uses: {
@@ -457,6 +458,7 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
 | `computer.opened`, on the desktop                             | the action, whether the disk is new      | nothing                                 |
 | `computer.files-changed`, on the desktop                      | nothing                                  | nothing                                 |
 | `computer.taken-over`, `computer.handed-back`, on the desktop | the connection, how it ended             | the sites and tabs                      |
+| `computer.site-noted`, on the clearing                        | nothing                                  | the origins to clear                    |
 | `computer.asked`, `computer.ask-ended`, on the desktop        | the thread, when it lapses, how it ended | the reason                              |
 
 - The tables are `computer_views`, `computer_openings`, `computer_sites_to_clear` and
