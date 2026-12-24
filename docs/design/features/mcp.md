@@ -67,8 +67,7 @@ These are additions:
 
 Everything else stays as in v1. These are easy to overlook:
 
-- nixie speaks both the protocol's current form and the older one that starts with a handshake. The
-  code built so far speaks only the current one, so a server that hasn't moved yet fails.
+- nixie speaks both the protocol's current form and the older one that starts with a handshake.
 - nixie never repeats a call by itself, and never follows a redirect.
 - A tool with no hints counts as one that changes things and can't be undone. A tool whose hints say
   that it destroys nothing counts as undoable, so a rule can tell the two apart.
@@ -370,8 +369,8 @@ Everything they hold is sealed.
 
 ## How it's built
 
-Built: connecting with a key, disconnecting, the first listing with its limits and waits, and a call
-with a text reply. No app has it yet.
+Each step is built, and the standard distribution has the feature. The server in CI, from the third
+choice, is left.
 
 1. **Calls and forms.** The older protocol, `version`, `content`, output forms, pictures, and the
    reasons for tools left out.
@@ -384,11 +383,11 @@ with a text reply. No app has it yet.
    v1 keeps the description only in its config file, so the import takes it from `--v1-config`.
    Without that file, you type it again under "Change".
 
-**A server that somebody else wrote, in CI.** Today that test is skipped unless a variable names a
-running server, and nothing sets it. It moves to `apps/nixie/e2e/`, which runs after each merge, and
-starts the server from the third choice. It lists, calls a text tool and a picture tool, and
-disconnects, in the current form and in the older one. The first thing to check is that the package
-serves both, and runs under Bun. When it serves only one, the stand-in server covers the other.
+**A server that somebody else wrote, in CI.** The test is in `apps/nixie/e2e/`, which runs after
+each merge. It lists, calls a text tool and a picture tool, and disconnects, in the current form and
+in the older one. It is skipped unless a variable names a running server, and nothing sets it until
+the third choice is made. The package, at 2.5.0, serves both forms and runs under Bun. It never
+changes its tools on demand, so the stand-in server covers a change of tools.
 
 **Tests to carry over from v1,** in `modules/mcp/src/` on v1:
 
@@ -414,5 +413,5 @@ never probes for the protocol's form.
 
 **Journeys in `bun verify`:** connect a server with a key and see its tools; ask the assistant to
 use one that reads, and one that asks first; change the server's tools and read the line in the
-conversation; stop the server and see its trouble and the next try; sign in to a server, end the
-sign-in there, and sign in again; disconnect.
+conversation; stop the server and see its trouble and the next try; disconnect. A sign-in needs a
+site on https, which the test build can't have, so `bun verify` stops at its form.
