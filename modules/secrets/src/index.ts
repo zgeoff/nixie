@@ -13,6 +13,7 @@ export type {
   SignIn,
 } from './service/attach-use.ts';
 
+export type { FillRequest } from './sealed/types.ts';
 export type { SecretsService } from './service/types.ts';
 export { secrets } from './service/secrets.ts';
 export type { SignInHandle } from './service/build-sign-in-use.ts';
@@ -33,4 +34,5 @@ export type {
 } from './sign-in/types.ts';
 
 export type { KeptImport } from './import/types.ts';
-export type { Sites } from './types.ts';
+export type { PasswordRules, Sites } from './types.ts';
+export type { FillPage, FillReport, FoundPage, OpenedFill } from './use/types.ts';

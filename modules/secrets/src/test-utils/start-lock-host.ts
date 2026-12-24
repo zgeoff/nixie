@@ -7,7 +7,9 @@ import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { TestLockClient } from '../lock/cipher/test-utils/create-test-lock-client.ts';
+import type { FillRequest } from '../sealed/types.ts';
 import { secrets } from '../service/secrets.ts';
+import type { FillPage } from '../use/types.ts';
 import { createStandInBrowser } from './create-stand-in-browser.ts';
 import type { StandInFill } from './create-stand-in-browser.ts';
 
@@ -23,8 +25,13 @@ interface AskedAct {
   readonly input: unknown;
 }
 
+interface LockHostOptions {
+  // The browser that fills a page; a stand-in by default.
+  readonly fillPage?: FillPage;
+}
+
 // A host with a safe, whose passwords can be locked, and with the browser's calls to nixie.
-export async function startLockHost() {
+export async function startLockHost(options: LockHostOptions = {}) {
   const live = new Set<string>();
   const asks = new Set<string>();
 
@@ -33,43 +40,58 @@ export async function startLockHost() {
   const lines: string[] = [];
   const ports = createKernelPorts();
   const browser = createStandInBrowser();
-
-  const service = secrets.create({
-    alsoKnown: new Set(),
-    locks: {
-      isPasskeyLive: (_wired, passkeyID) => Promise.resolve(live.has(passkeyID)),
-      readAskedAction: ports.readAskedAction,
-      readActionWork: (wired, actionID) => {
-        const run = interruption.run;
-
-        interruption.run = null;
-        run?.();
-
-        return ports.readActionWork(wired, actionID);
-      },
-      opens: {
-        'safe.unlock': (_wired, input) => Promise.resolve([REF.parse(input).ref]),
-        'safe.sign-in': (_wired, input) => Promise.resolve(REFS.parse(input).refs),
-        'safe.put': (_wired, input) => {
-          const lockWith = NEW.parse(input).lockWith;
-          const refs = lockWith === undefined ? [] : [lockWith];
-
-          return Promise.resolve(refs);
-        },
-      },
-    },
-  });
-
-  const fill = browser.takeSecrets(service.unsealing);
   const filling = { isTwice: false };
 
-  const safe = buildSafe(async (request) => {
-    if (filling.isTwice) {
-      await fill(request);
-    }
+  const alsoKnown = new Set<string>();
 
-    return fill(request);
-  });
+  const create = () => {
+    const service = secrets.create({
+      alsoKnown,
+      locks: {
+        isPasskeyLive: (_wired, passkeyID) => Promise.resolve(live.has(passkeyID)),
+        readAskedAction: ports.readAskedAction,
+        readActionWork: (wired, actionID) => {
+          const run = interruption.run;
+
+          interruption.run = null;
+          run?.();
+
+          return ports.readActionWork(wired, actionID);
+        },
+        opens: {
+          'safe.unlock': (_wired, input) => Promise.resolve([REF.parse(input).ref]),
+          'safe.sign-in': (_wired, input) => Promise.resolve(REFS.parse(input).refs),
+          'safe.put': (_wired, input) => {
+            const lockWith = NEW.parse(input).lockWith;
+            const refs = lockWith === undefined ? [] : [lockWith];
+
+            return Promise.resolve(refs);
+          },
+        },
+      },
+    });
+
+    const drive = options.fillPage;
+
+    const fill =
+      drive === undefined
+        ? browser.takeSecrets(service.unsealing)
+        : (request: FillRequest) => service.unsealing.fillPage(request, drive);
+
+    const safe = buildSafe(async (request) => {
+      if (filling.isTwice) {
+        await fill(request);
+      }
+
+      return fill(request);
+    });
+
+    return { service, safe };
+  };
+
+  const first = create();
+  const service = first.service;
+  const safe = first.safe;
 
   const testHost = await startTestHost({
     features: [safe.feature],
@@ -280,6 +302,26 @@ export async function startLockHost() {
 
       await testHost.host.writePorts((wired) => service.handlePasskeyEnd(wired, passkeyID));
     },
+
+    // Starts nixie again on the same store. What was only in memory is gone.
+    restart: async () => {
+      const next = create();
+
+      const restarted = await testHost.restart([next.safe.feature], [next.service]);
+
+      return restarted.capability();
+    },
+
+    // Signs in as work of the task.
+    askSignIn: async (refs: readonly string[]) => {
+      const asked = await testHost
+        .capability(undefined, { cause: [task] })
+        .act('safe.sign-in', { refs: [...refs] });
+
+      invariant(asked.kind === 'sending', asked.kind);
+
+      return asked.actionID;
+    },
     holdTask: () => testHost.write(safe.feature, (tx) => tx.hold(task, 'limit')),
     releaseTask: () => testHost.write(safe.feature, (tx) => tx.release(task, 'limit')),
     stopTask: () => testHost.write(safe.feature, (tx) => tx.stopCause(task)),
@@ -320,6 +362,7 @@ export async function startLockHost() {
   };
 }
 
+const LABEL = z.object({ label: z.string() });
 const LINE = z.object({ line: z.string().nullable() });
 const LOCK = z.object({ lockID: z.string() });
 const inside = { changesData: true, undoable: false, destinations: [], widensAccess: false };
@@ -367,6 +410,18 @@ function buildSafe(fill: StandInFill) {
           });
 
           return done({ ref: added.ref });
+        },
+      }),
+      'safe.make': kit.operation({
+        description: 'Makes a password and keeps it.',
+        input: LABEL,
+        output: REF,
+        impact: () => inside,
+        describe: () => ({ sentence: 'Make a password', fields: [] }),
+        apply: async (tx, input) => {
+          const made = await passwords.put(tx, { make: {}, label: input.label });
+
+          return done({ ref: made.ref });
         },
       }),
       'safe.lock': kit.operation({

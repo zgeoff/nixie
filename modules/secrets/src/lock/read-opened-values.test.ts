@@ -172,3 +172,79 @@ test('it types nothing that is under two locks, because a tap opens one', async 
     typed: [],
   });
 });
+
+test('it asks again after a pause and a resume dropped the key of a sign-in that waits', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const actionID = await ctx.askSignIn([ref]);
+  const approval = await ctx.readApproval();
+  const held = await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+
+  ctx.clock.advance(1000);
+
+  await ctx.holdTask();
+
+  ctx.clock.advance(1000);
+
+  await ctx.releaseTask();
+  await ctx.you.act('kernel.answer', approval);
+
+  const again = await waitFor(async () => {
+    const next = await ctx.readApproval();
+
+    expect(next.questionID).not.toBe(approval.questionID);
+
+    return next;
+  });
+
+  expect({ held, again, typed: ctx.browser.typed }).toMatchObject({
+    held: { kind: 'ran' },
+    again: { choice: 'approve' },
+    typed: [],
+  });
+});
+
+test('it types a password whose key a waiting sign-in still holds', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const actionID = await ctx.askSignIn([ref]);
+  const approval = await ctx.readApproval();
+
+  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+  await ctx.you.act('kernel.answer', approval);
+
+  await waitFor(() => {
+    expect(ctx.browser.typed).toStrictEqual([{ control: 'E1', value: 'sow-deep-at-dawn' }]);
+  });
+});
+
+test('it asks again after a restart dropped the key of a sign-in that waits', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const actionID = await ctx.askSignIn([ref]);
+  const approval = await ctx.readApproval();
+
+  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+
+  const you = await ctx.restart();
+
+  await you.act('kernel.answer', approval);
+
+  await waitFor(async () => {
+    const open = await you.act('kernel.questions', { state: 'open' });
+
+    expect({ open, typed: ctx.browser.typed }).toMatchObject({
+      open: { kind: 'done', value: [{ description: { kind: 'drawn' } }] },
+      typed: [],
+    });
+  });
+});
