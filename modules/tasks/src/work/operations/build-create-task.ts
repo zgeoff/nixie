@@ -58,6 +58,12 @@ export function buildCreateTask(
     content: ['name', 'brief'],
     output: createTaskOutput,
     refusal: createRefusal,
+
+    // Looking for the name opens every open task, and the result holds nothing of the others.
+    sources: (output, touched) =>
+      touched.filter(
+        (subject) => subject.type !== TASK_SUBJECT_TYPE || subject.id === output.taskID,
+      ),
     check: async (input, tx) => {
       const plan = await readCreatePlan(tx, parts, input, tx.action.cause);
 
@@ -121,9 +127,10 @@ export function buildCreateTask(
   };
 }
 
-// The tools the task will have. A create that repeats a task leaves it the ones it was given.
+// The tools the task will have. A create that repeats a task leaves it the ones it was given. Only
+// one with a when can repeat a task, so any other opens none, and a forget of one leaves its card.
 async function readToolsShown(tx: ReadTx<TasksScope>, input: CreateTaskInput): Promise<string> {
-  const named = await readNamedTask(tx, input.name);
+  const named = input.when === undefined ? null : await readNamedTask(tx, input.name);
 
   const actions =
     named?.brief === input.brief ? parseActions(named.task.actions) : (input.actions ?? null);

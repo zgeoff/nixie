@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startTaskHost } from './start-task-host.ts';
 
 type TaskHost = Awaited<ReturnType<typeof startTaskHost>>;
@@ -2332,6 +2333,111 @@ test('it keeps the name of a forgotten task out of every data file', async () =>
   expect({ tasks, holdsName: ctx.readStoredText().includes('marker-kettle-3048') }).toStrictEqual({
     tasks: [],
     holdsName: false,
+  });
+});
+
+test('it keeps the result of creating a task after you forget another that was open', async () => {
+  const ctx = await startTaskHost();
+  const sown = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  const watering = await ctx.attempt('tasks.create', {
+    name: 'Water',
+    brief: 'Water the beds.',
+    when: ctx.daily,
+  });
+
+  invariant(watering.kind === 'done', 'the task was created');
+
+  await ctx.act('tasks.forget', { taskID: sown });
+
+  const read = await ctx.act('kernel.result', { actionID: watering.actionID });
+
+  expect(read).toStrictEqual({
+    result: expect.objectContaining({ kind: 'done', value: watering.value }),
+    input: expect.objectContaining({ kind: 'present' }),
+    card: null,
+  });
+});
+
+test('it erases the result of creating a task and of setting its time again once you forget it', async () => {
+  const ctx = await startTaskHost();
+
+  const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily };
+
+  const first = await ctx.attempt('tasks.create', sow);
+  const again = await ctx.attempt('tasks.create', sow);
+  const [task] = await ctx.readTasks();
+
+  invariant(first.kind === 'done' && again.kind === 'done', 'both creates went through');
+
+  await ctx.act('tasks.forget', { taskID: task?.taskID });
+
+  const results = [
+    await ctx.act('kernel.result', { actionID: first.actionID }),
+    await ctx.act('kernel.result', { actionID: again.actionID }),
+  ];
+
+  const result = {
+    kind: 'failed',
+    actionID: expect.any(String),
+    reason: 'the record of this action was forgotten',
+  };
+
+  // The second create wrote nothing of the task, so its input stays.
+  expect(results).toStrictEqual([
+    { result, input: { kind: 'forgotten' }, card: null },
+    { result, input: { kind: 'present', value: sow }, card: null },
+  ]);
+});
+
+test('it keeps the card, the words and the result of a task that waits for nothing after you forget another', async () => {
+  const ctx = await startTaskHost({ asks: ['tasks.create'] });
+
+  await ctx.attempt('tasks.create', { name: 'Sow', brief: 'Sow peas.', ongoing: true });
+  await ctx.answer('approve');
+
+  const [sow] = await ctx.readTasks();
+
+  const asked = await ctx.attempt('tasks.create', {
+    name: 'Water',
+    brief: 'Water the beds.',
+    ongoing: true,
+  });
+
+  invariant(asked.kind === 'asked', 'the create waits for an answer');
+
+  await ctx.answer('approve');
+  await ctx.attempt('tasks.create', { name: 'Dig', brief: 'Dig a bed.', ongoing: true });
+  await ctx.act('tasks.forget', { taskID: sow?.taskID });
+
+  const open = await ctx.readQuestions();
+  const [water] = await ctx.readTasks();
+  const read = await ctx.act('kernel.result', { actionID: asked.actionID });
+  const listed = await ctx.act('kernel.activity', { actionID: asked.actionID });
+
+  const summary = expect.objectContaining({ sentence: 'Create an ongoing task' });
+  const withoutSow: unknown = expect.not.arrayContaining([{ type: 'tasks.task', id: sow?.taskID }]);
+
+  expect({ open, read, listed }).toStrictEqual({
+    open: [expect.objectContaining({ operation: 'tasks.create' })],
+    read: {
+      result: {
+        kind: 'done',
+        actionID: asked.actionID,
+        value: {
+          kind: 'created',
+          taskID: water?.taskID,
+          isRepeat: false,
+          tools: expect.any(Array),
+          firstAtMs: null,
+          rules: null,
+        },
+        sources: withoutSow,
+      },
+      input: { kind: 'present', value: { name: 'Water', brief: 'Water the beds.', ongoing: true } },
+      card: null,
+    },
+    listed: expect.objectContaining({ records: [expect.objectContaining({ summary })] }),
   });
 });
 
