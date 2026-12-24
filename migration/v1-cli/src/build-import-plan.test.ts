@@ -675,18 +675,13 @@ test("it cancels a reminder of the assistant without asking once v1's ask on sch
 
 test.each([
   {
-    case: 'with its phone and image tools',
-    toolEffects: new Map([
-      ['phone.forget', ['delete']],
-      ['image.forget', ['delete']],
-    ]),
-    phone: 'phone.forget: v2 has no such operation',
+    case: 'with its image tools',
+    toolEffects: new Map([['image.forget', ['delete']]]),
     image: 'image.forget: v2 has no such operation',
   },
   {
-    case: 'without phone or image tools',
+    case: 'without image tools',
     toolEffects: null,
-    phone: "phone.forget: the import doesn't know which coarse effects v1 gave it",
     image: "image.forget: the import doesn't know which coarse effects v1 gave it",
   },
 ])(
@@ -732,20 +727,19 @@ test.each([
         applied: [],
         pending: [
           {
-            what: 'v1 rule tidying',
-            detail: expect.stringContaining(
-              `left out notebook.forget: nixie asks before it erases a note, whatever v1 allowed; left out ${row.phone}.`,
-            ),
-          },
-        ],
-        unrepresentable: [
-          {
             what: 'v1 rule allow-personal-erasure',
             detail: expect.stringContaining(
-              `it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; ${row.phone}; ${row.image}.`,
+              `phone.forget is texts.forget in v2; left out notebook.forget: nixie asks before it erases a note, whatever v1 allowed; left out ${row.image}.`,
+            ),
+          },
+          {
+            what: 'v1 rule tidying',
+            detail: expect.stringContaining(
+              'phone.forget is texts.forget in v2; left out notebook.forget: nixie asks before it erases a note, whatever v1 allowed.',
             ),
           },
         ],
+        unrepresentable: [],
       },
       forgotten: { kind: 'asked', reason: { text: 'no rule allows notebook.forget' } },
       retired: { kind: 'done', value: { kind: 'retired' } },
@@ -1135,7 +1129,7 @@ test('it asks before the assistant sets a reminder that a v1 ask on schedules al
   expect(set).toMatchObject({ kind: 'asked' });
 });
 
-test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on sends that no ported operation meets', async () => {
+test('it leaves a v1 allow on reads alone as a question, and brings a v1 ask on sends over to the texts that nixie sends', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.rules).toIncludeAllMembers([
@@ -1148,11 +1142,13 @@ test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on s
   const rules = ctx.outcome.manifest.conversions['rules'];
 
   expect({
+    applied: rules?.applied.map((item) => item.what),
     pending: rules?.pending.map((item) => item.what),
     unrepresentable: rules?.unrepresentable.map((item) => item.what),
   }).toStrictEqual({
+    applied: expect.toIncludeAllMembers(['v1 rule ask-sends']),
     pending: ['v1 rule reads'],
-    unrepresentable: ['v1 rule ask-sends'],
+    unrepresentable: [],
   });
 });
 
@@ -1193,6 +1189,7 @@ test.each([
     'schedule',
     ['reminders.cancel', 'reminders.set'],
   ],
+  ['a deny on sends holds a text', 'deny' as const, 'send', ['texts.send']],
   [
     'a deny on policy_widen holds a proposal of places and tasks.create',
     'deny' as const,
@@ -1237,6 +1234,9 @@ test.each([
       'notebook.find',
       'notebook.read',
       'notebook.versions',
+      'texts.list',
+      'texts.read',
+      'threads.list-waits',
       'places.list',
       'tasks.questions',
       'reminders.list',
@@ -1257,6 +1257,8 @@ test.each([
       'notebook.find',
       'notebook.read',
       'notebook.versions',
+      'texts.list',
+      'texts.read',
       'places.list',
       'tasks.questions',
       'reminders.list',
@@ -1466,7 +1468,7 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
   ]);
 });
 
-test.each(['send', 'fetch'])(
+test.each(['fetch'])(
   '#convertV1Rules lists a deny on %s as matching nothing, since no installed operation does what a v1 tool with it did',
   (effect) => {
     const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: [effect] }]);
@@ -1635,11 +1637,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'tasks.post',
     'tasks.raise-limits',
     'tasks.set-limits',
-    'threads.list-waits',
+    'texts.connect',
+    'texts.disconnect',
     'threads.read',
     'threads.read-restored',
-    'threads.stop-wait',
-    'threads.wait',
     'vault.add-lock-copy',
     'vault.read-lock',
     'vault.replace-recovery-copy',

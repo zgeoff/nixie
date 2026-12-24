@@ -141,3 +141,14 @@ export interface ConnectedNumber {
   readonly startsAtMs: number;
   readonly placeMs: number;
 }
+
+// What the event of an arrived text holds, the words sealed.
+export interface TextArrivedClear {
+  readonly providerID: string;
+  readonly receivedAtMs: number;
+}
+
+export interface TextArrivedPayload {
+  readonly from: string;
+  readonly body: string;
+}

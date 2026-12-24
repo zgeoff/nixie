@@ -15,6 +15,7 @@ import { v1Reminders } from '@heynixie/v1-reminders';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, v1Rules } from '@heynixie/v1-rules';
 import { v1Tasks } from '@heynixie/v1-tasks';
 import type { V1TasksOptions } from '@heynixie/v1-tasks';
+import { v1Texts } from '@heynixie/v1-texts';
 import invariant from 'tiny-invariant';
 import { buildStarterRulesImporter } from './build-starter-rules-importer.ts';
 import { collectInstalledEffects } from './collect-installed-effects.ts';
@@ -91,6 +92,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         v1Notebook(),
         v1Reminders(),
         v1Places(),
+        v1Texts(),
         v1Models({ v1ConfigFile: settings.v1ConfigFile }),
         v1Tasks({
           taskTools,

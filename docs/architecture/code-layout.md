@@ -100,6 +100,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `migration/v1-reminders`    | migration    | the import extension for v1's reminders                                                                                                                                | `./test-utils`                          |
 | `migration/v1-rules`        | migration    | the import extension for v1's rules                                                                                                                                    | `./test-utils`                          |
 | `migration/v1-tasks`        | migration    | the import extension for v1's tasks                                                                                                                                    | `./test-utils`                          |
+| `migration/v1-texts`        | migration    | the import extension for the texts that v1's phone number received                                                                                                     |                                         |
 | `verify`                    | verify       | the verify CLI, which drives a running nixie as its user would and records what it checked                                                                             |                                         |
 
 <!-- end generated:packages -->

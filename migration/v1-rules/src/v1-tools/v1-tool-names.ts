@@ -47,6 +47,25 @@ export const V1_TOOL_NAMES: V1ToolNames = {
     mergedWith: ['place.propose'],
   },
   'place.narrow': { kind: 'renamed', operation: 'places.block' },
+  'phone.send': { kind: 'renamed', operation: 'texts.send' },
+  'phone.list': { kind: 'renamed', operation: 'texts.list' },
+  'phone.read': { kind: 'renamed', operation: 'texts.read' },
+  'phone.forget': { kind: 'renamed', operation: 'texts.forget' },
+  'phone.wake_set': {
+    kind: 'gone',
+    fix: 'this release waits for a text with threads.wait, which waits for anything else too, so name that',
+    successor: 'threads.wait',
+  },
+  'phone.wake_list': {
+    kind: 'gone',
+    fix: 'this release lists every wait with threads.list-waits, so name that',
+    successor: 'threads.list-waits',
+  },
+  'phone.wake_cancel': {
+    kind: 'gone',
+    fix: 'this release ends any wait with threads.stop-wait, so name that',
+    successor: 'threads.stop-wait',
+  },
   'task.list_runs': {
     kind: 'gone',
     fix: 'this release lists a task and its schedule with tasks.list, so name that',
