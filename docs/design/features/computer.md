@@ -29,7 +29,7 @@ await assistant.act('computer.hand-over', { reason: 'The bank wants a code from 
 // You, on the Computer page.
 await you.act('computer.watch', {}); // opened as a live connection
 await you.act('computer.take-over', { connectionID });
-await you.act('computer.hand-back', {});
+await you.act('computer.hand-back', { connectionID });
 ```
 
 ## What changes from v1, and why
@@ -94,14 +94,16 @@ const kit = defineFeature<ComputerTables>()({
       carryOver: copyDisk, // the profile and the files, without the browser's caches
     }),
     files: files.use(),
-    messages: threads.messages.use({/* handedBack, watchOpened, watchClosed, askLapsed */}),
-    timers: timers.use({ onDue: endWhenDue }), // an idle take-over, an ask that lapses
+    messages: threads.messages.use({/* watched, takenOver, handedBack, askLapsed */}),
   },
 });
 
 export interface ComputerOptions {
   readonly image: string;
   readonly limits: SandboxLimits;
+  readonly clock: Clock; // when the last input of a take-over was
+  readonly threadID: string; // hears of the desktop when no other thread asked: the conversation
+  readonly ownerName: string; // what the messages about the desktop call you
 
   // What a typed text or an address must not hold, and what the browser may let out of a page.
   readonly scanText: SecretsService['scanText']; // (text, { shapes }) => { rule } | null
@@ -123,6 +125,9 @@ export interface ComputerOptions {
 const computer = createComputer({
   image,
   limits,
+  clock,
+  threadID: CONVERSATION_ID,
+  ownerName: settings.ownerName,
   scanText: secretsService.scanText,
   pageChecks: secretsService.unsealing.pageChecks,
   wasTyped: threads.wasTyped,
@@ -152,6 +157,7 @@ neverStanding: ['computer.browser-click', 'computer.browser-fill'],
 | `run`, `write-file`, `export-file`, `browser-close`                                                | threads          | its own name                                                                        |
 | `hand-over`, `cancel-hand-over`, `take-back`                                                       | the conversation | its own name                                                                        |
 | `watch`, `take-over`, `hand-back`                                                                  | you alone        | its own name                                                                        |
+| `read`, who holds the desktop and the open ask, for the page and the banner                        | you alone        | a read                                                                              |
 
 "Threads" means the conversation and the tasks. No starter rule covers `computer.window-act`, so an
 act on another window asks, as in v1.
@@ -229,13 +235,15 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
 }
 ```
 
-| The action                                             | `destinations`                | `contacts` | Opens the desktop with |
-| ------------------------------------------------------ | ----------------------------- | ---------- | ---------------------- |
-| opens, navigates to or downloads from an address       | its host                      | `'any'`    | its own attempt        |
-| runs a command, or reads, writes or exports a file     | none                          | `'any'`    | its own attempt        |
-| watches or takes over                                  | none                          | `'any'`    | itself                 |
-| reads, pictures, scrolls, clicks or fills an open page | the page's host, and a link's | `[]`       | the last opening       |
-| acts on or pictures the whole screen                   | the host of the page in front | `[]`       | the last opening       |
+| The action                                             | `destinations`                | `contacts` | Opens the desktop with                               |
+| ------------------------------------------------------ | ----------------------------- | ---------- | ---------------------------------------------------- |
+| opens, navigates to or downloads from an address       | its host                      | `'any'`    | its own attempt                                      |
+| runs a command, or reads, writes or exports a file     | none                          | `'any'`    | its own attempt                                      |
+| watches                                                | none                          | `'any'`    | itself                                               |
+| takes over                                             | none                          | `'any'`    | the watch, open already                              |
+| hands or takes back                                    | none                          | `'any'`    | the watch, or the last opening once the page is gone |
+| reads, pictures, scrolls, clicks or fills an open page | the page's host, and a link's | `[]`       | the last opening                                     |
+| acts on or pictures the whole screen                   | the host of the page in front | `[]`       | the last opening                                     |
 
 - The desktop's own program, the guest, outlives the act that started it. The sandboxes service
   stops what an opening started once that opening closes, so the first act starts the guest as a
@@ -368,14 +376,16 @@ const takeOver = kit.operation({
   computer, and can watch.
 - **A hand-back** is a send too. It reads the open tabs, the window in front and the terminal's
   text. Its `record` releases the hold, however the send ended.
-- **It ends by itself** after 30 minutes with no input, or when nixie restarts. The assistant can
-  end it with `take-back`.
-- **An ask to take over** lapses after an hour. Your taking over answers it, and the assistant can
-  withdraw it.
-- **The assistant hears** when a watch opens or closes, when you take over, and what is open when
-  you hand back: the sites you visited, the tabs, the window in front and whether the browser
-  restarted. A message goes to the thread that asked, and otherwise to the conversation. It never
-  hears what you typed.
+- **It ends by itself** after 30 minutes with no input, or when nixie restarts. The worker
+  `stay-awake` ends it, and leaves out what the window in front says, because no rule judged that
+  page. The assistant can end it with `take-back`.
+- **An ask to take over** lapses after an hour, which the same worker sees to. Your taking over
+  answers it, and the assistant can withdraw it.
+- **The assistant hears** when you start and stop watching, when you take over, and what is open
+  when you hand back. The worker tells of a watch that closed at its next round, so a page that
+  loads again says nothing. A hand-back tells the sites you visited, the tabs, the window in front
+  and whether the browser restarted. A message goes to the thread that asked, and otherwise to the
+  conversation. It never hears what you typed.
 
 ### Staying awake
 
@@ -392,7 +402,9 @@ kit.worker({
   name: 'stay-awake',
   everyMs: 60_000,
   runsWhileHeld: true,
-  wakesOn: { kinds: ['computer.opened', 'computer.viewed', 'computer.taken-over'] },
+  wakesOn: {
+    kinds: ['computer.opened', 'computer.viewed', 'computer.taken-over', 'computer.asked'],
+  },
   work: async ({ read }) => {
     const cards = await read((tx) => tx.readOpenQuestions({ uses: DESKTOP })); // 72 hours at most
     const live = await read(readWatchAndTakeOver);
@@ -410,6 +422,7 @@ The distribution hands these to the vault and the wallet. Neither of them import
 ```ts
 interface BrowserView {
   readonly tab: string; // names the tab and the page it showed, as the guest does: 't2.7'
+  readonly guest: string; // a tab belongs to one guest, so a later one types nothing
   readonly opening: DesktopOpening | null; // as it stands when the view is read
   readonly origin: string; // 'https://shop.example'
   readonly host: string;
@@ -441,8 +454,8 @@ computer.readView; // WiredReadPort<[viewID], BrowserView | null>
 // The caller reads the view in its attempt, and hands it on. Each of the next three opens the desktop
 // with view.opening, and touches only view.tab.
 computer.fillPage; // (fill: OpenedFill, view) => Promise<FillReport>
-computer.readLanding; // (view, signal) => Promise<Landing>. Waits out a bank's check, 5 minutes at most
-computer.savePage; // (view, signal) => Promise<Uint8Array>, scrubbed, for a fill that failed
+computer.readLanding; // (view, { bankOrigins, signal }) => Promise<Landing>. Waits out a bank's check, 5 minutes at most
+computer.readPageCopy; // (view, signal) => Promise<Uint8Array>, scrubbed, for a fill that failed
 computer.clearSite; // WiredPort<[origins], void>. Notes the sites, which the next opening of any kind clears
 computer.readIsActing; // for the places page, which takes no change while the assistant acts
 computer.waiting; // the open ask to take over, for notifications: an alert, with wakesOn: ['computer.desktop']
@@ -507,6 +520,8 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
   last connection closes, and the guest ends by itself 3 minutes later, or at once on a hangup or a
   stop signal. It handles the hangup itself before the display starts, because Playwright catches it
   while Chromium is open. It stops Xvfb first, because Xvfb never ends on a hangup.
+- **A move.** nixie ends the old desktop's guest before it copies the profile, so the browser writes
+  its sign-ins down and changes nothing during the copy.
 - **One nixie.** Each connection names the nixie that opened it. A guest that an earlier nixie
   started, such as one that a sandbox host froze and woke again, ends, and a new one starts.
 - **Start.** A new guest ends any earlier guest and every process of the three accounts before it
