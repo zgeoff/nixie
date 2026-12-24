@@ -292,6 +292,10 @@ What isn't listed here is built, and stays as it is.
   context: { persona: boolean; memory: boolean };
   threadID: string | null; // the thread that works now, or worked last
   passed: Passed[]; // the last 20 times that came late or went by, each with why
+
+  // What a one-off between its starts was sent, oldest first. Its next start reads it.
+  // text is marked as words from outside, as a report is
+  unread: { messageID: string; from: string; text: string | null; atMs: number }[];
 }
 
 // PassedTime is what readPassed gives. The two new reasons are tasks' own.
@@ -401,16 +405,17 @@ task run with an open card or ask goes on, and the start waits for it.
 Something that happens, such as a mail, never ends a waiting task run, because it can be the very
 thing that the run waits for. The run hears it and goes on, whatever the trigger's `whileRunning`
 says. Without that, a task that starts when the conversation goes quiet would never start again
-after a wait with no end.
+after a wait with no end. A task run with an open turn, card or ask still follows `whileRunning`.
 
 A task run that waits holds no slot, and the task shows as waiting from the end of its turn until
 the next turn opens. The agent service says whether a turn is open:
 
 ```ts
-// NEW, in place of probeInterrupted, which answers only whether the last turn was interrupted. asking is
-// an open turn with a request to the model out, so a pause shows as requested until that ends.
-work.readTurnState(wired, threadID); // 'asking' | 'open' | 'over' | 'interrupted' | null
-work.isStepping(wired, threadID); // NEW. Whether a step is under way
+// NEW, in place of probeInterrupted, which answers only whether the last turn was interrupted
+work.readTurnState(wired, threadID); // 'open' | 'over' | 'interrupted' | null
+
+// NEW. Whether a step is under way, or a request to the model is out. A pause lets it end first
+work.isStepping(wired, threadID);
 ```
 
 What a task says as it starts to wait isn't its report. Until that task run ends, the list and the
@@ -457,6 +462,10 @@ alone.
 | a task wrote or asked                    | unless `wake` is `false`                    |
 
 With `report: 'none'`, the report is still in `tasks.runs` and on the task's page.
+
+When the only time of a task passes while you have it paused, nothing can start it any more. A
+one-off then ends as skipped, and an ongoing task rests. The assistant hears it of both, and of a
+one-off it hears that it has to create the task again.
 
 ### What a task run may use
 
@@ -507,8 +516,8 @@ await parts.work.begin(tx.wired, threadID, {
   delivered message alone, in the same transaction. `tasks_unwoken` has a row for each, which goes
   when a forget takes the message. A thread's own record of a message doesn't say whether it woke
   anyone, so the page asks `tasks.read-unwoken` for the messages that it shows.
-- `tasks.model-taken` holds the name of the model that a run took once its own was gone, so the run
-  keeps that one from then on.
+- `tasks.model-taken` names the model that the task run of a one-off took once its own was gone, or
+  null for the usual one.
 - `tasks_asks` has a row for each open ask: the task run, whoever was asked, and since when.
 - The name, the brief and a report's words stay in sealed events, and the tables keep only their
   event IDs.
@@ -528,8 +537,15 @@ await parts.work.begin(tx.wired, threadID, {
   the conversation is, with its steps and what it used. The tasks web module also draws the
   conversation's line for a message, which links here. A message box sends `tasks.post`. A message
   between tasks says when it didn't wake its reader.
+- The page asks `threads.read` for you, the assistant and others, so what another task said shows as
+  soon as it arrives, read or not. A message between two tasks has a type of its own, `tasks.told`,
+  with `hasWords`, because the read leaves out a type without it. The brief shows there too, as a
+  message from nixie.
+- What a one-off was sent between its starts is in no thread yet. The page lists it from `unread`,
+  above the message box, with "Waiting for its next start".
 - Its buttons pause, resume, interrupt, stop and forget. After a pause during a step, the page says
-  "Pause requested" until the step ends. Change opens a form for every field of `tasks.change`.
+  "Pause requested" until the step ends, which `work.isStepping` tells it. Change opens a form for
+  every field of `tasks.change`.
 - The page splits its open actions into queued and begun with
   `kernel.activity({ about, state: 'open' })`. Before a stop, it lists what the stop cancels and
   what runs to its end.
@@ -557,8 +573,9 @@ await parts.work.begin(tx.wired, threadID, {
   fails, and the assistant hears why.
 - **You remove the task's model.** The task waits, and says which name is gone. It goes on once the
   name is back or you give the task another model. The waiting task run takes that model at once, in
-  a one-off too, because it could otherwise block each later start. No other change reaches a
-  one-off that works.
+  a one-off too, because it could otherwise block each later start. The task run of a one-off then
+  keeps that model, so the next change of model waits for the next start, as any other does. No
+  other change reaches a one-off that works.
 - **Your stored limits can't be read.** `tasks.create`, `tasks.change` and `tasks.raise-limits` are
   refused. A start from a trigger opens held, as at a limit, and says why. It goes on as soon as you
   set the limits, so no start is lost.
