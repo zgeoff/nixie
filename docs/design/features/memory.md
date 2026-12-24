@@ -291,6 +291,8 @@ interface Recall {
 - Each write reports as effects its own name and the subject of each fact it touches:
   `memory.change-owner`, `memory.change-shared` or `memory.change-self`. `impact` reads the subject
   from the fact. A rule can then allow edits, and still ask about the assistant's own notes.
+- `sourceIDs` counts as content, like the text, so no rule pins it. Every fact must cite something,
+  and a rule can't pin a list. Without this, "allow from now on" could never cover a memory write.
 - A move is one transaction and takes sub-topics and retired facts along. When it waited on a card,
   it leaves a fact that joined the topic after the card was made. Order the two by the fact's
   `changedSeq` and `tx.action.startedSeq`.
