@@ -10,15 +10,24 @@ export type OpenedFile =
   | { readonly kind: 'refused'; readonly result: unknown }
   | { readonly kind: 'missing' };
 
+export interface OpenFileOptions {
+  // A small WebP of a picture. A file that has none is missing.
+  readonly size?: 'thumbnail';
+}
+
 // Fetches a file's bytes from nixie's file route, which acts files.open for you first. Anything
 // that is not a picture comes back typed as bytes to download. Any other failed answer, such as a
 // refused session, throws the oRPC error its status names, as an oRPC call does.
-export async function openFile(options: NixieLinkOptions, fileID: string): Promise<OpenedFile> {
+export async function openFile(
+  options: NixieLinkOptions,
+  fileID: string,
+  opening: OpenFileOptions = {},
+): Promise<OpenedFile> {
   const send = makeLinkFetch(options.fetch);
 
   const request = await readFileRequest(options, {
     fileID,
-    query: {},
+    query: opening.size === undefined ? {} : { size: opening.size },
     operation: 'files.open',
     input: { file: fileID },
   });
