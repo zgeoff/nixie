@@ -84,11 +84,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 async function removeLeftovers(impd: TestImpd): Promise<void> {
   const imps = await impd.client.imps.list();
 
-  await Promise.all(imps.map((imp) => impd.client.imps.destroy({ name: imp.name })));
+  await Promise.all(imps.map((imp) => impd.client.imps.remove({ name: imp.name })));
 
   const secrets = await impd.client.secrets.list();
 
-  await Promise.all(secrets.map((secret) => impd.client.secrets.delete({ name: secret.name })));
+  await Promise.all(secrets.map((secret) => impd.client.secrets.remove({ name: secret.name })));
 }
 
 const seededImages = new WeakMap<Pick<TestImpd, 'seedImage'>, Map<string, Promise<void>>>();

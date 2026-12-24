@@ -54,7 +54,7 @@ async function setupTest() {
   const isolation = await setupIsolationAdapter({
     port: buildImpPort(config),
     removeSecret: async (name) => {
-      await client.secrets.delete({ name });
+      await client.secrets.remove({ name });
     },
     publicEgress: config.publicEgress,
     secret,

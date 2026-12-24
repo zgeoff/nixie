@@ -1,6 +1,12 @@
 import { SandboxHostError } from '@heynixie/sandbox';
 import type { ImpClient } from '@impz/client';
-import { ORPCError, createImpClient, openReverseForward } from '@impz/client';
+import {
+  ORPCError,
+  OperationError,
+  createImpClient,
+  openReverseForward,
+  waitForOperation,
+} from '@impz/client';
 import type { ImpPort } from '../types';
 
 export interface ImpConnection {
@@ -37,7 +43,7 @@ export function buildImpPort(connection: ImpConnection): ImpPort {
       return found ? found.rules.map((rule) => rule.upstream ?? null) : null;
     },
     readGrants: async (name) => {
-      const grants = await client.grants.details({ name });
+      const grants = await client.grants.list({ name });
 
       return grants.map((grant) => ({ secret: grant.secret, paths: grant.filter?.paths ?? null }));
     },
@@ -64,7 +70,7 @@ export function buildImpPort(connection: ImpConnection): ImpPort {
       });
     },
     removeSecret: async (name) => {
-      await client.secrets.delete({ name });
+      await client.secrets.remove({ name });
     },
     listImages: async () => {
       const images = await client.images.list();
@@ -96,12 +102,15 @@ function buildLifecycleCalls(client: ImpClient): LifecycleCalls {
   return {
     readFeatures: (signal) => readFeatures(client, signal),
     createImp: async (input) => {
-      await withHostError('create', () =>
-        client.imps.create({
+      await withHostError('create', async () => {
+        const operation = await client.imps.create({
           ...input,
           policy: { mode: input.policy.mode, allow: [...input.policy.allow] },
-        }),
-      );
+        });
+
+        // impd answers a create before the imp boots, and reports a failed boot only here
+        await waitForOperation(client, operation.id);
+      });
     },
     readImpBackup: async (name) => {
       try {
@@ -117,7 +126,7 @@ function buildLifecycleCalls(client: ImpClient): LifecycleCalls {
     },
     removeImp: async (name) => {
       try {
-        await client.imps.destroy({ name });
+        await client.imps.remove({ name });
       } catch (error) {
         requireNotFound(error);
       }
@@ -153,12 +162,13 @@ async function readFeatures(
 }
 
 // impd's refusal, such as RAM_BUDGET_EXCEEDED, arrives as an ORPCError whose name is plain Error,
-// so a log line would not say which call failed or why. The error is rethrown with the call named.
+// and a create that fails later as an OperationError, so a log line would not say which call failed
+// or why. The error is rethrown with the call named.
 async function withHostError(call: string, run: () => Promise<unknown>): Promise<void> {
   try {
     await run();
   } catch (error) {
-    if (error instanceof ORPCError) {
+    if (error instanceof ORPCError || error instanceof OperationError) {
       throw new SandboxHostError(
         { call, code: String(error.code), hostMessage: error.message },
         { cause: error },

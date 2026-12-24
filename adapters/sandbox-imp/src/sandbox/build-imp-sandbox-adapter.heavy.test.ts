@@ -143,7 +143,7 @@ test('it calls impd to create, grant, sleep, wake and destroy, in that order', a
     ['imps/wake', { name: sandbox.id, restartError: true }],
     ['imps/sleep', { name: sandbox.id }],
     ['imps/wake', { name: sandbox.id, restartError: true }],
-    ['imps/destroy', { name: sandbox.id }],
+    ['imps/remove', { name: sandbox.id }],
   ]);
 });
 
@@ -300,7 +300,7 @@ test('it lists a sandbox whose imp impd still backs up as retired', async () => 
   const ctx = await setupTest();
   const sandbox = await ctx.adapter.create(buildMockSandboxSpec({ grants: [] }));
 
-  await ctx.impd.client.imps.destroy({ name: sandbox.id });
+  await ctx.impd.client.imps.remove({ name: sandbox.id });
   await ctx.impd.client.imps.create({ name: sandbox.id, image: sandbox.spec.image });
 
   const listed = await ctx.adapter.list(sandbox.spec.owner);
@@ -359,7 +359,7 @@ test('it gets a sandbox whose imp impd still backs up as retired', async () => {
   const ctx = await setupTest();
   const sandbox = await ctx.adapter.create(buildMockSandboxSpec({ grants: [] }));
 
-  await ctx.impd.client.imps.destroy({ name: sandbox.id });
+  await ctx.impd.client.imps.remove({ name: sandbox.id });
   await ctx.impd.client.imps.create({ name: sandbox.id, image: sandbox.spec.image });
 
   const found = await ctx.adapter.read(sandbox.id);
@@ -494,7 +494,7 @@ test('it records a failed create as destroyed and removes the imp', async () => 
       .map((call) => [call.procedure, call.input]),
   ).toStrictEqual([
     ['imps/create', expect.objectContaining({ name: id })],
-    ['imps/destroy', { name: id }],
+    ['imps/remove', { name: id }],
   ]);
 
   expect(listed).toStrictEqual([]);
@@ -874,7 +874,7 @@ test('it lets a restarted adapter list and destroy what the last one made, for r
   expect(found).toBeNull();
 
   expect(ctx.readCalls().at(-1)).toMatchObject({
-    procedure: 'imps/destroy',
+    procedure: 'imps/remove',
     input: { name: made.id },
   });
 });
@@ -1061,7 +1061,7 @@ test('it removes a secret by name, and a name the broker lacks is no error', asy
   await ctx.adapter.removeSecret('model-old');
   await ctx.adapter.removeSecret('model-old');
 
-  expect(ctx.readInputs('secrets/delete')).toStrictEqual([{ name: 'model-old' }]);
+  expect(ctx.readInputs('secrets/remove')).toStrictEqual([{ name: 'model-old' }]);
 });
 
 test('it stores no secret when one already has the name', async () => {

@@ -34,7 +34,7 @@ test('it takes the grant of an imp when it rebinds the secret', async () => {
 
   await rebindSecret(ctx.impd, 'model-wide', ['api.anthropic.com']);
 
-  const grants = await ctx.impd.client.grants.details({ name: 'harbour' });
+  const grants = await ctx.impd.client.grants.list({ name: 'harbour' });
 
   expect(grants).toStrictEqual([]);
 });

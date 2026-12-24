@@ -43,7 +43,7 @@ test('it destroys each imp it made, then removes the secret, when the test finis
   const ctx = await setupTest();
 
   const removeSecret = mock(async (name: string) => {
-    await ctx.impd.client.secrets.delete({ name });
+    await ctx.impd.client.secrets.remove({ name });
   });
 
   const isolation = await setupIsolationAdapter({
@@ -69,8 +69,8 @@ test('it destroys each imp it made, then removes the secret, when the test finis
         .slice(-2)
         .map((call) => [call.procedure, call.input]),
     ).toStrictEqual([
-      ['imps/destroy', { name: sandbox.id }],
-      ['secrets/delete', { name: 'nixie-test-a' }],
+      ['imps/remove', { name: sandbox.id }],
+      ['secrets/remove', { name: 'nixie-test-a' }],
     ]);
   });
 });
@@ -96,14 +96,16 @@ test('it destroys an imp whose create was still running when the test finished',
   ignoreRejection(creating, 'the check reads the recorded calls after the test ends');
 
   onTestFinished(() => {
-    expect(ctx.readCalls().map((call) => call.procedure)).toContain('imps/destroy');
+    const name = ctx.readInputs('imps/create').at(0)?.['name'];
+
+    expect(ctx.readInputs('imps/remove')).toStrictEqual([{ name }]);
   });
 });
 
 test('it destroys an imp whose failed create could not roll it back', async () => {
   const ctx = await setupTest();
 
-  ctx.impd.fail('imps/destroy', { code: 'INTERNAL_SERVER_ERROR', status: 500 }, { times: 1 });
+  ctx.impd.fail('imps/remove', { code: 'INTERNAL_SERVER_ERROR', status: 500 }, { times: 1 });
 
   const isolation = await setupIsolationAdapter({
     port: {
@@ -128,7 +130,7 @@ test('it destroys an imp whose failed create could not roll it back', async () =
   onTestFinished(() => {
     const name = ctx.readInputs('imps/create').at(0)?.['name'];
 
-    expect(ctx.readInputs('imps/destroy')).toStrictEqual([{ name }, { name }]);
+    expect(ctx.readInputs('imps/remove')).toStrictEqual([{ name }, { name }]);
   });
 
   await expect(created).rejects.toThrow('INTERNAL_SERVER_ERROR');

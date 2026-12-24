@@ -91,7 +91,7 @@ test('it lets a conversation imp reach the tool endpoint through the reverse for
   const isolation = await setupIsolationAdapter({
     port: guested.port,
     removeSecret: async (name) => {
-      await ctx.impd.client.secrets.delete({ name });
+      await ctx.impd.client.secrets.remove({ name });
     },
     publicEgress: null,
     secret: 'nixie-test-tide',
@@ -133,7 +133,7 @@ test('it reopens the tool route of a conversation imp after a sleep and a wake',
   const isolation = await setupIsolationAdapter({
     port: guested.port,
     removeSecret: async (name) => {
-      await ctx.impd.client.secrets.delete({ name });
+      await ctx.impd.client.secrets.remove({ name });
     },
     publicEgress: null,
     secret: 'nixie-test-tide',
@@ -180,7 +180,7 @@ test('it gets no sandbox whose imp impd lost, and records the sandbox destroyed'
   const isolation = await setupIsolationAdapter({
     port: guested.port,
     removeSecret: async (name) => {
-      await ctx.impd.client.secrets.delete({ name });
+      await ctx.impd.client.secrets.remove({ name });
     },
     publicEgress: null,
     secret: 'nixie-test-reef',
@@ -190,7 +190,7 @@ test('it gets no sandbox whose imp impd lost, and records the sandbox destroyed'
     buildMockSandboxSpec({ kind: 'worker', image: 'reef-image', grants: [] }),
   );
 
-  await ctx.impd.client.imps.destroy({ name: sandbox.id });
+  await ctx.impd.client.imps.remove({ name: sandbox.id });
 
   const found = await isolation.readSandbox(sandbox.id);
   const records = await isolation.readSandboxRecords();
@@ -211,7 +211,7 @@ test('it lists no sandbox whose imp impd lost', async () => {
   const isolation = await setupIsolationAdapter({
     port: guested.port,
     removeSecret: async (name) => {
-      await ctx.impd.client.secrets.delete({ name });
+      await ctx.impd.client.secrets.remove({ name });
     },
     publicEgress: null,
     secret: 'nixie-test-reef',
@@ -221,7 +221,7 @@ test('it lists no sandbox whose imp impd lost', async () => {
     buildMockSandboxSpec({ kind: 'worker', image: 'reef-image', grants: [] }),
   );
 
-  await ctx.impd.client.imps.destroy({ name: sandbox.id });
+  await ctx.impd.client.imps.remove({ name: sandbox.id });
 
   const listed = await isolation.listSandboxes(sandbox.spec.owner);
 
@@ -321,6 +321,32 @@ test("it fails a create that impd refuses with impd's code and message", async (
   });
 });
 
+test("it fails a create that ends short of memory after impd took it, with impd's code", async () => {
+  const impd = await startImpd({ env: { IMP_RAM_BUDGET_MIB: '256' } });
+
+  onTestFinished(impd.stop);
+
+  await impd.seedImage('tide-image');
+
+  const port = buildImpPort({ url: impd.url, token: TEST_TOKEN });
+
+  await expect(
+    port.createImp({
+      name: 'nixie-a',
+      image: 'tide-image',
+      vcpus: 1,
+      memoryMib: 512,
+      diskMib: 4096,
+      policy: { mode: 'none', allow: [] },
+      backup: false,
+    }),
+  ).rejects.toMatchObject({
+    name: 'SandboxHostError',
+    call: 'create',
+    code: 'RAM_BUDGET_EXCEEDED',
+  });
+});
+
 test('it passes on a failed wake that is no impd error, such as impd not answering', async () => {
   const impd = await startImpd();
 
@@ -402,7 +428,7 @@ test('it removes a secret by its name', async () => {
   expect(
     ctx
       .readCalls()
-      .filter((call) => call.procedure === 'secrets/delete')
+      .filter((call) => call.procedure === 'secrets/remove')
       .map((call) => call.input),
   ).toStrictEqual([{ name: 'model-key' }]);
 
@@ -446,7 +472,7 @@ test('it grants a model secret to a sandbox with the path filter of its own name
   const isolation = await setupIsolationAdapter({
     port: guested.port,
     removeSecret: async (name) => {
-      await ctx.impd.client.secrets.delete({ name });
+      await ctx.impd.client.secrets.remove({ name });
     },
     publicEgress: null,
     secret: 'nixie-test-counted',
@@ -468,7 +494,7 @@ test('it grants a model secret to a sandbox with the path filter of its own name
     }),
   );
 
-  const grants = await ctx.impd.client.grants.details({ name: sandbox.id });
+  const grants = await ctx.impd.client.grants.list({ name: sandbox.id });
 
   expect(grants).toStrictEqual([
     {
@@ -487,7 +513,7 @@ test('it grants a model secret with no filter when no gateway counts', async () 
   const isolation = await setupIsolationAdapter({
     port: guested.port,
     removeSecret: async (name) => {
-      await ctx.impd.client.secrets.delete({ name });
+      await ctx.impd.client.secrets.remove({ name });
     },
     publicEgress: null,
     secret: 'nixie-test-plain',
@@ -502,7 +528,7 @@ test('it grants a model secret with no filter when no gateway counts', async () 
     }),
   );
 
-  const grants = await ctx.impd.client.grants.details({ name: sandbox.id });
+  const grants = await ctx.impd.client.grants.list({ name: sandbox.id });
 
   expect(grants).toStrictEqual([{ secret: 'nixie-test-plain', filter: null, scope: null }]);
 });
