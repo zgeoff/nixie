@@ -63,6 +63,12 @@ These are easy to overlook, and today's importers leave most of them out:
   has no gateway to apply it to.
 - **v1's suggested rules, and the counts of how often a rule fired.** The rules in v2 are new ones,
   so their counts start again. The changes you made to your rules stay readable in the history.
+- **The lists of blocked places in v1's history.** v1 writes the whole list into the record of every
+  change to its two block rules. Each block comes over as an entry in [places](places.md), and a
+  forget of that entry couldn't reach those lists. So each record keeps who changed the rule, when,
+  and whether a place was added or removed, and loses the list. The history then no longer says
+  which place you once unblocked. Any other rule keeps its sentence, so a place that it names stays
+  in the history when you forget the entry.
 
 Each one stays in the report with its count of rows and this reason.
 
@@ -173,7 +179,7 @@ doesn't know stays in the history, and the report lists it too.
 | Tasks that you keep open, and those that only a message wakes | `tasks.create` with `ongoing: true` and no `when`. It arrives resting, and its transcript opens with its brief, its messages and its last report | to build                                           |
 | Tasks that have ended                                         | history alone                                                                                                                                    | built                                              |
 | Model profiles and roles                                      | `models.set-model` for a model that v2's list lacks, then `models.choose`, as you. [Models](models.md#what-comes-across-from-v1) has the rest    | built, but for the parts that the models page adds |
-| Rules                                                         | history alone. The report lists the ID and last change of each rule in force                                                                     | to change                                          |
+| Rules                                                         | history alone, without the lists of the two block rules. The report lists the ID and last change of each rule in force                           | to change                                          |
 | Kept keys, and Google's sign-ins                              | `secrets.importKept`, which is built, called for the feature that uses each one                                                                  | with their features                                |
 | The vault's entries                                           | the vault's `importLocks`, then `secrets.importKept`, in one write. A locked entry stays locked, and the import never sees its value             | with the vault                                     |
 | The copies of the lock's key                                  | NEW: `importLocks` takes v1's copy for each passkey, under the passkey's new ID                                                                  | with the vault                                     |

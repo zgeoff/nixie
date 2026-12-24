@@ -300,7 +300,8 @@ The module also names a place for other pages, such as the place "Sam" on the ac
 - v1 keeps a place in its directory and a block in one of two rules, `place-blocked` and
   `place-blocked-personal`. The import joins the two. A place that a rule names is blocked, also
   when the directory has no entry for it. The import of the rules leaves these two out, because
-  `deny-blocked` does their work.
+  `deny-blocked` does their work. The history keeps their changes
+  [without the lists](import-from-v1.md), so they hold no place that you later forget.
 - Each entry keeps its ID, its short ID, its name and its time, and who added it. An entry of v1's
   seed file comes in as one of yours.
 - Left out, and counted in the report: an entry you removed, an entry with neither a mark nor a
