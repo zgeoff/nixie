@@ -305,7 +305,9 @@ assistant's.
 | `skills.skill-retired`, `-restored`                       | the version                                                                 |                                |
 | `skills.switched` (NEW), on a new subject `skills.switch` | `isOn`, the IDs of the skills with the name, or the name of an included one |                                |
 
-- `isUserWorded` is true when the actor is you, or `tx.action.edits` isn't empty.
+- `isUserWorded` is true when the actor is you, or `tx.action.edits` isn't empty. An undo writes no
+  words, so it records false. Otherwise your undo of the assistant's edit would make the skill
+  yours, and the assistant could no longer retire what it wrote.
 - `follows` holds the ID and the version number of the skill that was in force, when that was
   another record. `skills.open` takes `before` from it, so the assistant's first change to a skill
   of yours shows only the changed words. `isRevival` marks an edit that also brought the skill back.
