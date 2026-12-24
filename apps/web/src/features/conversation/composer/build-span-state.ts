@@ -1,38 +1,24 @@
 import type { PendingInput, Span, SpanSource, SpanState } from './types.ts';
 
-// Maps the edit that the text shows onto the spans. An edit that the browser's input event does not
-// place, such as one with no input event, makes the whole message one span. Pasted text must never read
-// as typed, so that span and what an undo brings back count as pasted once the box held such text.
+// Maps the edit that the text shows onto the spans. When the browser's input event is missing or names
+// another place, the letters that changed say where. Pasted text must never read as typed, so once the
+// box held some, what an undo brings back and what no event explains count as pasted.
 export function buildSpanState(
   state: SpanState,
   pending: PendingInput | undefined,
   text: string,
 ): SpanState {
-  const isOthers = pending?.source === 'pasted' || pending?.source === 'dropped';
-  const hadOthersWords = state.hadOthersWords || isOthers;
-  const unknownSource: SpanSource = hadOthersWords ? 'pasted' : 'typed';
-
-  const whole: SpanState = {
-    spans: text.length === 0 ? [] : [{ end: text.length, source: unknownSource, start: 0 }],
-    text,
-    hadOthersWords,
-  };
-
-  if (pending === undefined) {
-    return whole;
-  }
-
-  const edit = planEdit(state.text, text, pending.selection);
-
-  if (!isEditAtSelection(edit, pending.selection)) {
-    return whole;
-  }
-
-  const source = pending.source === 'restored' ? unknownSource : pending.source;
+  const source = pending?.source ?? 'restored';
+  const hadOthersWords = state.hadOthersWords || source === 'pasted' || source === 'dropped';
+  const edit = pickEdit(state.text, text, pending?.selection);
   const spans = state.spans.flatMap((span) => splitSpan(span, edit));
 
   if (edit.inserted > 0) {
-    spans.push({ end: edit.at + edit.inserted, source, start: edit.at });
+    spans.push({
+      end: edit.at + edit.inserted,
+      source: source === 'restored' ? pickRestoredSource(hadOthersWords) : source,
+      start: edit.at,
+    });
   }
 
   return { spans: mergeSpans(spans), text, hadOthersWords };
@@ -42,6 +28,14 @@ interface Edit {
   readonly at: number;
   readonly inserted: number;
   readonly removed: number;
+}
+
+function pickEdit(before: string, after: string, selection?: PendingInput['selection']): Edit {
+  const edit = planEdit(before, after, selection);
+
+  return selection === undefined || isEditAtSelection(edit, selection)
+    ? edit
+    : planEdit(before, after);
 }
 
 function planEdit(before: string, after: string, selection?: PendingInput['selection']): Edit {
@@ -141,6 +135,10 @@ function splitSpan(span: Readonly<Span>, edit: Edit): Span[] {
       : [];
 
   return [...head, ...tail];
+}
+
+function pickRestoredSource(hadOthersWords: boolean): SpanSource {
+  return hadOthersWords ? 'pasted' : 'typed';
 }
 
 function mergeSpans(spans: readonly Span[]): Span[] {

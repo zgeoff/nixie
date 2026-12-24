@@ -114,7 +114,7 @@ test.each(['historyUndo', 'historyRedo'])(
   },
 );
 
-test('it makes a message with no paste one typed span when an edit has no input event before it', () => {
+test('it labels what an edit with no input event added as typed when the box never held a paste', () => {
   expect(
     buildSpanState(
       { spans: [{ end: 5, source: 'typed', start: 0 }], text: 'hello', hadOthersWords: false },
@@ -128,7 +128,7 @@ test('it makes a message with no paste one typed span when an edit has no input 
   });
 });
 
-test('it makes a message that held a paste one pasted span when an edit has no input event before it', () => {
+test('it labels what an edit with no input event added as pasted once the box held a paste', () => {
   expect(
     buildSpanState(
       {
@@ -143,13 +143,16 @@ test('it makes a message that held a paste one pasted span when an edit has no i
       'hello PASTED world',
     ),
   ).toStrictEqual({
-    spans: [{ end: 18, source: 'pasted', start: 0 }],
+    spans: [
+      { end: 6, source: 'typed', start: 0 },
+      { end: 18, source: 'pasted', start: 6 },
+    ],
     text: 'hello PASTED world',
     hadOthersWords: true,
   });
 });
 
-test('it makes the whole message one pasted span when a paste lands away from the selection', () => {
+test('it finds a paste that lands away from the selection by the letters that changed', () => {
   expect(
     buildSpanState(
       {
@@ -161,7 +164,10 @@ test('it makes the whole message one pasted span when a paste lands away from th
       'hello world!!',
     ),
   ).toStrictEqual({
-    spans: [{ end: 13, source: 'pasted', start: 0 }],
+    spans: [
+      { end: 11, source: 'typed', start: 0 },
+      { end: 13, source: 'pasted', start: 11 },
+    ],
     text: 'hello world!!',
     hadOthersWords: true,
   });
@@ -289,3 +295,37 @@ test('it leaves no span for an empty message with no input event', () => {
     ),
   ).toStrictEqual({ spans: [], text: '', hadOthersWords: false });
 });
+
+test.each([
+  ['an autocorrect', 'insertReplacementText', 'PASTE then teh', 'PASTE then the'],
+  ['an input method', 'insertCompositionText', 'PASTE then ni', 'PASTE then 你'],
+])(
+  'it keeps your words beside a paste typed when %s changes letters before the cursor',
+  (_way, inputType, before, after) => {
+    expect(
+      buildSpanState(
+        {
+          spans: [
+            { end: 5, source: 'pasted', start: 0 },
+            { end: before.length, source: 'typed', start: 5 },
+          ],
+          text: before,
+          hadOthersWords: true,
+        },
+        buildPendingInput({
+          inputType,
+          selectionEnd: before.length,
+          selectionStart: before.length,
+        }),
+        after,
+      ),
+    ).toStrictEqual({
+      spans: [
+        { end: 5, source: 'pasted', start: 0 },
+        { end: after.length, source: 'typed', start: 5 },
+      ],
+      text: after,
+      hadOthersWords: true,
+    });
+  },
+);
