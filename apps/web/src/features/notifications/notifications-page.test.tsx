@@ -295,5 +295,5 @@ test('it says that nothing waits when no page has anything for you', async () =>
 
   const text = await page.findByText('Nothing waits for you now.');
 
-  expect(text.tagName).toBe('P');
+  expect([text.tagName, page.queryByRole('list')]).toStrictEqual(['P', null]);
 });
