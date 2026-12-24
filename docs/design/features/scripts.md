@@ -258,10 +258,13 @@ Run a python program in a sandbox with no network
 
 ## What is stored
 
-| Event                 | In clear                                                   | Sealed                   | References                                                                           |
-| --------------------- | ---------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------ |
-| `code.ran`            | `files`, the IDs of the files it wrote, and `streams`, NEW | what the program printed | `quotes` each file, note, page and skill it read                                     |
-| `code.file-sent`, NEW | the file's ID                                              | nothing                  | `copies` what the message copies: the code run that wrote the file, or else the file |
+| Event                 | In clear                                                   | Sealed  | References                                                                           |
+| --------------------- | ---------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
+| `code.ran`            | `files`, the IDs of the files it wrote, and `streams`, NEW | nothing | `quotes` each file, note, page and skill it read                                     |
+| `code.file-sent`, NEW | the file's ID                                              | nothing | `copies` what the message copies: the code run that wrote the file, or else the file |
+
+The result of the action holds what the program printed, and `code.ran` keeps no copy of it. No page
+shows that event, so a copy there would stay after a forget of the action alone.
 
 The files service keeps each file as a copy of the code run. It keeps a stream as a copy of each
 input too, because a forget of an input takes the code run's output and not the files that copy the
