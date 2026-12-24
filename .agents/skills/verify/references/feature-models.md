@@ -60,8 +60,8 @@ model and window the request had:
 bun verify db query "select clear from events_log where kind = 'agent.request-started' order by seq desc limit 1"
 ```
 
-To end a sign-in, press "Connect" on the ChatGPT plan, approve the code, and wait for the page to
-show the plan as connected:
+To end a sign-in, add a passkey first, because a sign-in with a code takes one too. Press "Connect"
+on the ChatGPT plan, approve the code, and wait for the page to show the plan as connected:
 
 ```wringer
 bun verify action plan-sign-in --state approved
