@@ -222,9 +222,9 @@ interface ListedServer {
 - A call with an argument that the form doesn't name is refused, because no rule could tell what it
   holds. That is so for a form that allows others outright too, and nixie shows the assistant such a
   form as one that takes only the arguments it names. When a branch of the form names arguments that
-  its top doesn't, nixie only leaves out what the form says of others. A tool that needs an argument
-  its form doesn't name is left out. An argument that is an object may still hold any names inside
-  it, and it counts as free text.
+  its top doesn't, nixie only leaves out what the form says of others. A tool is left out when the
+  top of its form requires an argument that the form doesn't name. An argument that is an object may
+  still hold any names inside it, and it counts as free text.
 - A tool is left out when a reference stands in place of its arguments, because the rules read the
   names of the arguments and follow no reference.
 - `toOutputSchema` checks the data as `toInputSchema` checks the input, and marks the whole value
