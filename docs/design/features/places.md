@@ -148,10 +148,10 @@ type Refused =
   | { kind: 'assistant-acting' }; // only for you on the page, and never for a mark with onCard
 
 'places.mark':       { place: string; name?: string; onCard?: true } → { placeID, isNew }
-'places.block':      { place: string }                 → { placeID, isNew } // a known place turns blocked
+'places.block':      { place: string; name?: string }  → { placeID, isNew } // a known place turns blocked
 'places.rename':     { placeID; name: string | null }  → null
 'places.remove':     { placeID }                       → null
-'places.lift-block': { placeID; then: 'known' | 'remove' } → null // refuses one that isn't blocked
+'places.lift-block': { placeID; becomes: 'known' | 'removed' } → null // refuses one that isn't blocked
 
 'places.propose': {
   places: { place: string; level: 'known' | 'blocked'; name?: string; why: string }[]; // 1 to 20
@@ -253,17 +253,17 @@ await places.isBlocked(wired, { kind: 'host', id: 'cdn.ads.example' }); // → {
 
 ### What is stored
 
-| Event, on `places.place` | In clear                       | Sealed                    |
-| ------------------------ | ------------------------------ | ------------------------- |
-| `places.added`           | kind, level, key, who added it | the place, its name       |
-| `places.changed`         | level, when it changed         | the name, when it changed |
-| `places.removed`         | nothing                        | nothing                   |
+| Event, on `places.place` | In clear                                     | Sealed                    |
+| ------------------------ | -------------------------------------------- | ------------------------- |
+| `places.added`           | kind, level, key, who added it               | the place, its name       |
+| `places.changed`         | level, when it changed; whether the name did | the name, when it changed |
+| `places.removed`         | nothing                                      | nothing                   |
 
 The key is `tx.fingerprint` of the kept form, so the log shows no address and no number.
 
 `places_places` has one row for each entry: `place_id`, `kind`, `level`, `key` (unique),
-`level_seq`, `added_event_id`, `name_event_id`, `added_by` and `added_at_ms`. The page and
-`places.list` open the sealed words of the rows they show. `query` opens each entry, because the
+`level_seq`, `added_event_id`, `name_event_id`, `name_seq`, `added_by` and `added_at_ms`. The page
+and `places.list` open the sealed words of the rows they show. `query` opens each entry, because the
 list is short.
 
 ### The page
