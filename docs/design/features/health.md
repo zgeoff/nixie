@@ -34,7 +34,7 @@ Everything else stays as in v1. A builder could overlook these six:
   its intervals. A check that died can't leave a green light on.
 - Failing turns and failing background work are advice. They show on the page and never change the
   word.
-- The page shows the last good backup and each plan's sign-in, as v1's does.
+- The page shows the last good backup and how each model provider stands, as v1's does for plans.
 - The checks go on during a pause.
 - The assistant can't read this report. It can say what is paused and which work keeps failing, from
   `kernel.status`.
@@ -83,8 +83,10 @@ tables, and a restart checks every part again.
 
 ### The page
 
-- The first line says how nixie is as a whole: that all is well, that something it needs is down, or
-  that it can't work.
+- The first line says how nixie is as a whole: that all is well, that something it needs isn't well,
+  or that it can't work. Advice never changes the word, so with failing advice alone the line says
+  that nixie works and that something needs a look. It says that all is well only when every part
+  is.
 - Parts that aren't ready come first, each with its reason. The others follow, each with its note
   when it has one, such as that backups are off.
 - Each part has a plain name, such as "Disk" or "Sandbox host". A part with no name of its own shows
@@ -94,10 +96,13 @@ tables, and a restart checks every part again.
 - No event says that a part changed, so the page reads again each minute while its tab is visible,
   as "What keeps failing" does.
 - Under the parts, the page says when the last good backup was, from `backups.read`. It also says
-  how each plan's sign-in stands, from `models.read`. Each line links to its own page,
-  [Backups](backups.md) or [Models](models.md). The page hides a line when your session doesn't have
-  the operation, as in an app without that feature.
+  how each model provider that you connected stands, from `models.read`, which doesn't tell a plan
+  from a key. Each line links to its own page, [Backups](backups.md) or [Models](models.md), when
+  the app has that page. The page hides a line when your session doesn't have the operation, as in
+  an app without that feature.
 - When nixie doesn't answer, the page says that, and never shows the last report as if it were now.
+  The web client tries a failed read again for minutes and keeps the old answer meanwhile, so the
+  page takes the report away at the first failed try, and when a read is still open a minute later.
 
 ### What arrives in the middle
 
@@ -115,8 +120,14 @@ tests. One step is left: the web module, with its page.
 
 Port `apps/web/src/admin/format-health.test.ts` from v1, for the parts that still exist.
 
+`bun verify` needs two stand-ins for this. An action makes nixie read its disk as 93% full, with no
+real disk filled, and a start with a backup folder and no backup job makes a backup late once the
+clock moves.
+
 These `bun verify` journeys prove it:
 
+- You open Health, and `bun verify` fills the disk. The page names the disk and how full it is.
+- nixie keeps backups, and none is received for two intervals. The page says so under "Backups".
 - You open Health, and every part is ready. `bun verify` turns the sandbox host off. Within two
   minutes the page names the host and its reason, and `/health/ready` answers `degraded`. It turns
   the host on, and the page is well again.
