@@ -197,9 +197,9 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
         throw error;
       }
 
-      // The service answered and nixie could not record it, so the outcome is unknown, not lost.
       writeBrokenLine(deps, row, error);
 
+      // The service answered and nixie could not record it, so the outcome is unknown, not lost.
       await writeEnded({ kind: 'unknown', error });
     }
   };
