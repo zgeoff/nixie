@@ -1116,7 +1116,7 @@
           "side": "v2",
           "thread": "task",
           "part": "a message",
-          "digest": "21fa2e5b5bff",
+          "digest": "17825b9a0e18",
           "steps": [6]
         }
       ]
@@ -2224,7 +2224,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "3bcc075ea23a",
+          "digest": "2c81e839fc06",
           "steps": [9]
         },
         {
@@ -2322,7 +2322,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "65034162c07f",
+          "digest": "a0536bf462d0",
           "steps": [10]
         }
       ]
