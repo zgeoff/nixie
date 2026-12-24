@@ -72,8 +72,8 @@ Everything else stays as in v1. These are easy to overlook:
 
 ## A choice only you can make
 
-**When you sign out of the browser you are using, should the browsers that it signed in stay?**
-Until this feature, they all end, as they do when you sign a browser out from another one.
+**When you sign out of the browser you are using, should the browsers that it signed in stay?** As
+the page is built, they stay.
 
 - **They stay (my pick).** Signing yourself out is tidying up. If your laptop set up a tablet in the
   hall, the tablet goes on working. Signing a browser out from another one still ends everything
@@ -245,9 +245,10 @@ you remove the last passkey. The form has no page of its own. It says that notif
 details even while the browser is open, and that a call keeps playing when the browser locks by
 itself.
 
-**Lock now** stays in the header, and shows while you have a passkey, and when the page can't tell,
-such as offline. The cover says "Lost your passkey? Sign out and enrol this browser again with a new
-code."
+**Lock now** stays in the header, and shows only while you have a passkey. It also shows when the
+page can't tell, such as offline. If it turns out that you have none, nixie refuses the lock once
+the browser is back online, the cover lifts, and the page offers to add a passkey. The cover says
+"Lost your passkey? Sign out and enrol this browser again with a new code."
 
 ### What nixie keeps
 
