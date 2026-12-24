@@ -15,6 +15,7 @@ export {
 export type { ReadZone } from './repeats/write-repeat-armed.ts';
 export { pickNextFire } from './schedule/pick-next-fire.ts';
 export { parseTiming } from './schedule/parse/parse-timing.ts';
+export { formatSchedule } from './schedule/format-schedule.ts';
 export { formatTiming } from './schedule/format-timing.ts';
 export { scheduleSchema } from './schedule/schedule-schema.ts';
 export type { NextFire, Schedule, Timing } from './schedule/types.ts';
