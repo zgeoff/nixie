@@ -6,13 +6,23 @@ import type {
   V1VersionRow,
 } from '../types';
 
+interface MockItem {
+  readonly text: string;
+  readonly section?: string;
+  readonly note?: string;
+  readonly checked: boolean;
+}
+
 interface MockVersion {
   readonly atMs: number;
   readonly isByOwner: boolean;
   readonly isPrivate: boolean;
   readonly title: string;
-  readonly body: string;
+
+  // a text, or the items of a checklist
+  readonly body: string | readonly MockItem[];
   readonly tags: readonly string[];
+  readonly retireAtMs?: number;
 }
 
 export interface MockNote {
@@ -24,10 +34,13 @@ export interface MockNote {
   // The version after which v1 retired the note; after the last version when left out.
   readonly retiredAfterVersion?: number;
   readonly isForgotten?: boolean;
+  readonly readAtMs?: number;
+  readonly openedAtMs?: number;
 }
 
 export interface MockLink {
   readonly fromNoteID: string;
+  readonly item?: number;
   readonly to:
     | { readonly note: string }
     | { readonly event: number }
@@ -58,7 +71,12 @@ export function buildV1NotebookSource(
     for (const [index, version] of note.versions.entries()) {
       sequence += 1;
 
-      versionRows.push({ note_id: note.noteID, version: index + 1, seq: sequence });
+      versionRows.push({
+        note_id: note.noteID,
+        version: index + 1,
+        seq: sequence,
+        model: 'claude-orchard',
+      });
 
       records.push({
         sequence,
@@ -72,12 +90,20 @@ export function buildV1NotebookSource(
           writer: 'assistant',
           chars: version.body.length,
           isPrivate: version.isPrivate,
+          ...(version.retireAtMs === undefined ? {} : { retireAt: version.retireAtMs }),
         }),
         sealed: isForgotten
           ? { kind: 'forgotten' }
           : {
               kind: 'open',
-              fields: { title: version.title, body: version.body, tags: [...version.tags] },
+              fields: {
+                title: version.title,
+                body:
+                  typeof version.body === 'string'
+                    ? version.body
+                    : version.body.map((item) => ({ ...item })),
+                tags: [...version.tags],
+              },
             },
       });
 
@@ -105,10 +131,10 @@ export function buildV1NotebookSource(
       version: note.versions.length,
       text_seq: versionRows.findLast((row) => row.note_id === note.noteID)?.seq ?? 0,
       is_private: note.versions.at(-1)?.isPrivate === true && !isForgotten ? 1 : 0,
-      read_at: null,
-      owner_opened_at: null,
+      read_at: note.readAtMs ?? null,
+      owner_opened_at: note.openedAtMs ?? null,
       retired_at: note.retiredAtMs ?? null,
-      retire_at: null,
+      retire_at: note.versions.at(-1)?.retireAtMs ?? null,
     });
   }
 
@@ -128,14 +154,19 @@ export function buildV1NotebookSource(
       recorded_at: link.atMs,
       kind: 'notebook.linked',
       content_source: null,
-      payload: JSON.stringify({ from: link.fromNoteID, to, type: link.type }),
+      payload: JSON.stringify({
+        from: link.fromNoteID,
+        ...(link.item === undefined ? {} : { item: link.item }),
+        to,
+        type: link.type,
+      }),
       sealed: pickLinkSealed(link.reason, isForgotten),
     });
 
     if (!isForgotten) {
       linkRows.push({
         from_note_id: link.fromNoteID,
-        from_item: 0,
+        from_item: link.item ?? 0,
         target_kind: targetKind,
         target_id: targetID,
         type: link.type,

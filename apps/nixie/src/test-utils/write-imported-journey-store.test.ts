@@ -420,10 +420,9 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
   const answer: JourneyTurn = (body) => {
     const notes = readModelToolResult(body, 'toolu_notes');
 
-    const listed =
-      /"shortID":"(?<note>\w+)","state":"active","version":\d+,"title":"Garden plan 2027"/u.exec(
-        notes ?? '',
-      )?.groups;
+    const listed = /"shortID":"(?<note>\w+)"(?:,"\w+":[^,]+)*?,"title":"Garden plan 2027"/u.exec(
+      notes ?? '',
+    )?.groups;
 
     if (body.includes(question) && readModelToolResult(body, 'toolu_search') === null) {
       return buildSearchTurn(['notebook_list'])(body);
@@ -746,7 +745,7 @@ test("it keeps the memory the model cites your message and v1's imported note fo
     )?.groups;
 
     const listed =
-      /\\"shortID\\":\\"(?<note>\w+)\\",\\"state\\":\\"active\\",\\"version\\":\d+,\\"title\\":\\"Garden plan 2027\\"/u.exec(
+      /\\"shortID\\":\\"(?<note>\w+)\\"(?:,\\"\w+\\":[^,]+)*?,\\"title\\":\\"Garden plan 2027\\"/u.exec(
         body,
       )?.groups;
 

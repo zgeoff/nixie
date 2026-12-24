@@ -1,4 +1,3 @@
-import { MAX_REASON_LENGTH } from '@heynixie/notebook';
 import type {
   Excluded,
   ImportedLink,
@@ -21,9 +20,6 @@ export interface CollectedLinks {
 
   // records kept by no event but accounted for: superseded and ended links, and their unlinks
   readonly explained: readonly number[];
-
-  // history records of links to a note v1 forgot
-  readonly historyToErase: readonly number[];
 }
 
 const LINK_TYPES: ReadonlySet<string> = new Set([
@@ -46,8 +42,7 @@ export function collectNotebookLinks(
 
   const noteIDs = new Set(source.notes.map((note) => note.note_id));
 
-  const recordNotes = collectRecordNotes(source);
-  const context = { source, records, noteIDs, forgottenIDs, recordNotes };
+  const context = { source, records, noteIDs, forgottenIDs };
 
   const excludedByNote = new Map<string, number[]>();
   const reasonUses = new Map<number, number>();
@@ -76,7 +71,7 @@ export function collectNotebookLinks(
       continue;
     }
 
-    if (row.target_kind === 'memory' || row.target_kind === 'moment') {
+    if (row.target_kind === 'moment') {
       const left = pickExcludedLink(row, context);
 
       if (left.kind === 'refused') {
@@ -116,7 +111,7 @@ export function collectNotebookLinks(
   for (const record of source.records) {
     const payload = parseRecordPayload(record);
     const from = payload?.['from'];
-    const to = parseRecordTarget(payload?.['to'], recordNotes);
+    const to = parseRecordTarget(payload?.['to']);
     const type = payload?.['type'];
 
     if (
@@ -132,8 +127,11 @@ export function collectNotebookLinks(
       continue;
     }
 
+    const item = payload?.['item'];
+
     links.push({
       fromNoteID: from,
+      item: typeof item === 'number' ? item : null,
       to,
       type,
       sequence: record.sequence,
@@ -152,7 +150,7 @@ export function collectNotebookLinks(
           {
             table: 'notebook_links',
             rows: excludedRows,
-            reason: 'links to v1 memories and moments, which this release does not import',
+            reason: 'links to v1 moments, which this release does not import',
           },
         ];
 
@@ -162,32 +160,7 @@ export function collectNotebookLinks(
     excluded,
     excludedByNote,
     explained: ended.explained,
-    historyToErase: links.flatMap((link) =>
-      link.isForgotten && !forgottenIDs.has(link.fromNoteID) && link.sequence !== null
-        ? [link.sequence]
-        : [],
-    ),
   };
-}
-
-// The note each v1 notebook record is about, so a link to the record counts as a link to the note.
-function collectRecordNotes(source: V1NotebookSource): Map<number, string> {
-  const recordNotes = new Map<number, string>();
-
-  for (const row of source.versions) {
-    recordNotes.set(row.seq, row.note_id);
-  }
-
-  for (const record of source.records) {
-    const payload = parseRecordPayload(record);
-    const owner = record.kind === 'notebook.linked' ? payload?.['from'] : payload?.['note'];
-
-    if (typeof owner === 'string' && !recordNotes.has(record.sequence)) {
-      recordNotes.set(record.sequence, owner);
-    }
-  }
-
-  return recordNotes;
 }
 
 interface LinkContext {
@@ -195,16 +168,13 @@ interface LinkContext {
   readonly records: ReadonlyMap<number, V1NotebookRecord>;
   readonly noteIDs: ReadonlySet<string>;
   readonly forgottenIDs: ReadonlySet<string>;
-
-  // the v1 note each version, retirement and link record belongs to, by sequence
-  readonly recordNotes: ReadonlyMap<number, string>;
 }
 
 type LeftOutLink =
   | { readonly kind: 'left-out' }
   | { readonly kind: 'refused'; readonly code: string; readonly detail: string };
 
-// A link to a v1 memory or moment is left out, but its record must be its own, because forgetting
+// A link to a v1 moment is left out, but its record must be its own, because forgetting
 // the note erases it.
 function pickExcludedLink(row: V1LinkRow, context: LinkContext): LeftOutLink {
   if (!context.noteIDs.has(row.from_note_id) || context.forgottenIDs.has(row.from_note_id)) {
@@ -251,14 +221,6 @@ type KeptLink =
   | { readonly kind: 'refused'; readonly code: string; readonly detail: string };
 
 function pickKeptLink(row: V1LinkRow, context: LinkContext): KeptLink {
-  if (row.from_item !== 0) {
-    return {
-      kind: 'refused',
-      code: 'link-item-unsupported',
-      detail: 'starts at an item inside the note, which this release cannot link from',
-    };
-  }
-
   if (!context.noteIDs.has(row.from_note_id) || context.forgottenIDs.has(row.from_note_id)) {
     return {
       kind: 'refused',
@@ -295,26 +257,6 @@ function pickKeptLink(row: V1LinkRow, context: LinkContext): KeptLink {
     };
   }
 
-  const targetNoteID = to.noteID;
-
-  // v2's forget of the target note would erase the link and the record of its reason.
-  if (targetNoteID !== null && context.forgottenIDs.has(targetNoteID)) {
-    return {
-      kind: 'kept',
-      link: {
-        fromNoteID: row.from_note_id,
-        to,
-        type: row.type,
-        sequence: record?.sequence ?? null,
-        atMs: row.created_at,
-        isByOwner: record?.content_source === 'owner',
-        reason: null,
-        isForgotten: true,
-        isReasonLost: false,
-      },
-    };
-  }
-
   const isReasonLost = record?.sealed.kind === 'lost';
   const reason = isReasonLost ? null : pickReason(record);
 
@@ -326,18 +268,11 @@ function pickKeptLink(row: V1LinkRow, context: LinkContext): KeptLink {
     };
   }
 
-  if (reason !== null && reason.length > MAX_REASON_LENGTH) {
-    return {
-      kind: 'refused',
-      code: 'link-reason-too-long',
-      detail: `has a reason longer than the ${MAX_REASON_LENGTH} characters this release keeps; shorten it in v1, stop v1 and import again`,
-    };
-  }
-
   return {
     kind: 'kept',
     link: {
       fromNoteID: row.from_note_id,
+      item: row.from_item === 0 ? null : row.from_item,
       to,
       type: row.type,
       sequence: record?.sequence ?? null,
@@ -355,6 +290,10 @@ function pickLinkTarget(row: V1LinkRow, context: LinkContext): ImportedLinkTarge
     return context.noteIDs.has(row.target_id) ? { kind: 'note', noteID: row.target_id } : undefined;
   }
 
+  if (row.target_kind === 'memory') {
+    return { kind: 'memory', itemID: row.target_id };
+  }
+
   const sequence = Number(row.target_id);
 
   if (
@@ -365,7 +304,7 @@ function pickLinkTarget(row: V1LinkRow, context: LinkContext): ImportedLinkTarge
     return undefined;
   }
 
-  return { kind: 'event', sequence, noteID: context.recordNotes.get(sequence) ?? null };
+  return { kind: 'record', sequence };
 }
 
 // undefined when the record sealed a reason that can no longer be read.
@@ -484,10 +423,8 @@ function parseLinkKey(
   return { from, text: JSON.stringify([from, item ?? 0, to, type]) };
 }
 
-function parseRecordTarget(
-  value: unknown,
-  recordNotes: ReadonlyMap<number, string>,
-): ImportedLinkTarget | undefined {
+// The target that a record without a row names, for a link of a forgotten note.
+function parseRecordTarget(value: unknown): ImportedLinkTarget | undefined {
   if (typeof value !== 'object' || value === null) {
     return undefined;
   }
@@ -496,10 +433,12 @@ function parseRecordTarget(
     return { kind: 'note', noteID: value.note };
   }
 
-  if ('event' in value && typeof value.event === 'string' && /^[1-9][0-9]*$/u.test(value.event)) {
-    const sequence = Number(value.event);
+  if ('memory' in value && typeof value.memory === 'string') {
+    return { kind: 'memory', itemID: value.memory };
+  }
 
-    return { kind: 'event', sequence, noteID: recordNotes.get(sequence) ?? null };
+  if ('event' in value && typeof value.event === 'string' && /^[1-9][0-9]*$/u.test(value.event)) {
+    return { kind: 'record', sequence: Number(value.event) };
   }
 
   return undefined;

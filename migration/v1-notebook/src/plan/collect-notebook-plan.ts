@@ -1,5 +1,3 @@
-import { MAX_BODY_LENGTH, MAX_TAGS, MAX_TAG_LENGTH, MAX_TITLE_LENGTH } from '@heynixie/notebook';
-import type { NoteContent } from '@heynixie/notebook';
 import type {
   Excluded,
   ImportedLink,
@@ -14,6 +12,8 @@ import type {
 } from '../types';
 import { collectNotebookLinks } from './collect-notebook-links';
 import { collectSkippedRecords } from './collect-skipped-records';
+import { parseNoteContent } from './parse-note-content';
+import type { ContentParse } from './parse-note-content';
 import { parseRecordPayload } from './parse-record-payload';
 
 // A kept note whose newest text v1 lost with its key. It is left out with its links, so no older
@@ -80,7 +80,7 @@ export function collectNotebookPlan(source: V1NotebookSource): NotebookPlan {
     ...links.links.map((link) => link.sequence),
     ...source.links.map((row) => row.reason_seq),
     ...links.explained,
-    ...skipped.explained,
+    ...skipped,
   ]) {
     if (sequence !== null) {
       explained.add(sequence);
@@ -99,7 +99,7 @@ export function collectNotebookPlan(source: V1NotebookSource): NotebookPlan {
   const skippedIDs = new Set(skippedNotes.map((note) => note.noteID));
 
   const isOfSkipped = (link: ImportedLink) =>
-    skippedIDs.has(link.fromNoteID) || (link.to.noteID !== null && skippedIDs.has(link.to.noteID));
+    skippedIDs.has(link.fromNoteID) || isToSkipped(link.to, skippedIDs);
 
   return {
     notes,
@@ -110,10 +110,6 @@ export function collectNotebookPlan(source: V1NotebookSource): NotebookPlan {
       ...collectSkippedVersions(notes),
       ...collectSkippedNotes(skippedNotes, links.links.filter(isOfSkipped)),
     ],
-    readMarksDropped:
-      source.notes.filter((note) => note.read_at !== null || note.owner_opened_at !== null).length +
-      skipped.readMarks,
-    historyToErase: links.historyToErase,
   };
 }
 
@@ -179,13 +175,6 @@ function collectNote(
     );
   }
 
-  if (note.retire_at !== null) {
-    return refuse(
-      'note-retire-scheduled',
-      'has a retirement scheduled for later, which this release cannot keep; retire it now in v1 or clear the schedule, stop v1 and import again',
-    );
-  }
-
   const isForgotten = note.state === 'forgotten';
   const versionRows = source.versions.filter((version) => version.note_id === note.note_id);
   const versions: ImportedVersion[] = [];
@@ -209,7 +198,7 @@ function collectNote(
       );
     }
 
-    const content = pickContent(record, payload['isPrivate'], isForgotten);
+    const content = pickContent(record, payload, isForgotten);
 
     if (content.kind === 'refused') {
       return refuse(content.code, `version ${row.version} ${content.detail}`);
@@ -225,6 +214,7 @@ function collectNote(
       atMs: record.recorded_at,
       isByOwner: record.content_source === 'owner',
       isPrivate: payload['isPrivate'],
+      model: row.model,
       content: content.kind === 'lost' ? null : content.content,
     });
   }
@@ -271,6 +261,8 @@ function collectNote(
       isForgotten,
       versions: versions.slice(lastLostIndex + 1),
       retirement,
+      readAtMs: isForgotten ? null : note.read_at,
+      openedAtMs: isForgotten ? null : note.owner_opened_at,
       excludedLinkSequences,
       skippedVersionSequences: versions
         .slice(0, lastLostIndex + 1)
@@ -284,13 +276,13 @@ function collectNote(
 }
 
 type PickedContent =
-  | { readonly kind: 'picked'; readonly content: NoteContent | null }
-  | { readonly kind: 'lost' }
-  | { readonly kind: 'refused'; readonly code: string; readonly detail: string };
+  | ContentParse
+  | { readonly kind: 'picked'; readonly content: null }
+  | { readonly kind: 'lost' };
 
 function pickContent(
   record: V1NotebookRecord,
-  isPrivate: boolean,
+  payload: Readonly<Record<string, unknown>>,
   isForgotten: boolean,
 ): PickedContent {
   const sealed = record.sealed;
@@ -330,43 +322,11 @@ function pickContent(
     };
   }
 
-  const fields: unknown = sealed.fields;
-
-  if (
-    typeof fields !== 'object' ||
-    fields === null ||
-    !('title' in fields) ||
-    !('body' in fields) ||
-    !('tags' in fields) ||
-    typeof fields.title !== 'string' ||
-    fields.title.trim() === '' ||
-    typeof fields.body !== 'string' ||
-    !Array.isArray(fields.tags) ||
-    !fields.tags.every((tag) => typeof tag === 'string' && tag !== '')
-  ) {
-    return {
-      kind: 'refused',
-      code: 'note-version-unreadable',
-      detail: 'holds text that is not a title, a body and a list of tags',
-    };
-  }
-
-  const tags = fields.tags.filter((tag) => typeof tag === 'string');
-
-  if (
-    fields.title.length > MAX_TITLE_LENGTH ||
-    fields.body.length > MAX_BODY_LENGTH ||
-    tags.length > MAX_TAGS ||
-    tags.some((tag) => tag.length > MAX_TAG_LENGTH)
-  ) {
-    return {
-      kind: 'refused',
-      code: 'note-version-too-long',
-      detail: `holds more than this release keeps: a title of ${MAX_TITLE_LENGTH} characters, a body of ${MAX_BODY_LENGTH}, and ${MAX_TAGS} tags of ${MAX_TAG_LENGTH}; shorten it in v1, stop v1 and import again`,
-    };
-  }
-
-  return { kind: 'picked', content: { title: fields.title, body: fields.body, tags, isPrivate } };
+  return parseNoteContent(sealed.fields, {
+    isPrivate: payload['isPrivate'] === true,
+    retireAtMs: payload['retireAt'],
+    atMs: record.recorded_at,
+  });
 }
 
 // null when the note is not retired, undefined when it is but no record explains it.
@@ -393,6 +353,10 @@ function pickRetirement(
     atMs: note.retired_at,
     isByOwner: record.content_source === 'owner',
   };
+}
+
+function isToSkipped(to: ImportedLink['to'], skippedIDs: ReadonlySet<string>): boolean {
+  return to.kind === 'note' && skippedIDs.has(to.noteID);
 }
 
 // The versions up to a note's last lost version, which the import leaves out so the numbers of the
@@ -428,7 +392,7 @@ function collectSkippedNotes(
       (link) =>
         !link.isForgotten &&
         (link.fromNoteID === note.noteID ||
-          (!skippedIDs.has(link.fromNoteID) && link.to.noteID === note.noteID)),
+          (!skippedIDs.has(link.fromNoteID) && isToSkipped(link.to, new Set([note.noteID])))),
     ).length;
 
     return [
