@@ -1,0 +1,281 @@
+import { expect, test } from 'bun:test';
+import { waitFor } from '@zgeoff/testing';
+import { COMPUTER_IMAGE, startTestComputer } from './test-utils/start-test-computer.ts';
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it keeps a page that one bridge opened for the next bridge',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const first = ctx.openBridge();
+
+    const ready = await first.greet();
+
+    await first.ask({ kind: 'open', url: 'http://garden.example/', withPicture: false });
+    await first.close();
+
+    const second = ctx.openBridge();
+
+    const again = await second.greet();
+    const reply = await second.ask({ kind: 'read', tab: 't1', withPicture: true });
+
+    expect([ready.isNewDisk, again.isNewDisk, again.guest === ready.guest]).toStrictEqual([
+      true,
+      false,
+      true,
+    ]);
+
+    expect(reply).toMatchObject({
+      kind: 'page',
+      page: { tab: 't1', title: 'Garden', picture: { base64: expect.any(String) } },
+      front: { kind: 'browser', tab: 't1', address: 'http://garden.example/', title: 'Garden' },
+    });
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it closes the browser in order and ends once nobody is connected',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const first = ctx.openBridge({ idleMs: 300 });
+
+    const ready = await first.greet();
+
+    await first.ask({ kind: 'open', url: 'http://garden.example/keep', withPicture: false });
+    await first.close();
+
+    await waitFor(
+      async () => {
+        const left = await ctx.run(
+          'ps -eo user:20,args | grep -E "^(chrome|screen|terminal)|[g]uest.js"',
+        );
+
+        expect(left).toBe('');
+      },
+      { timeoutMs: 9000 },
+    );
+
+    const second = ctx.openBridge();
+
+    const next = await second.greet();
+
+    await second.ask({ kind: 'open', url: 'http://garden.example/other', withPicture: false });
+
+    const arrived = await ctx.readArrived();
+
+    expect(next.guest).not.toBe(ready.guest);
+    expect(arrived.at(-1)).toBe('8903 http://garden.example/other bed=north');
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it starts a new guest beside an earlier one that still runs',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const first = ctx.openBridge();
+
+    const ready = await first.greet();
+
+    await first.ask({ kind: 'open', url: 'http://garden.example/', withPicture: false });
+    await ctx.run('rm /run/nixie-guest/guest.sock');
+
+    const second = ctx.openBridge();
+
+    const next = await second.greet();
+
+    const reply = await second.ask({
+      kind: 'open',
+      url: 'http://garden.example/other',
+      withPicture: false,
+    });
+
+    const guests = await ctx.run('pgrep --count --full "[g]uest.js serve"');
+
+    expect([next.guest === ready.guest, guests]).toStrictEqual([false, '1']);
+    expect(reply).toMatchObject({ kind: 'page', page: { title: 'Shed' } });
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it ends for another nixie, and a new guest takes its place',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const first = ctx.openBridge();
+
+    const ready = await first.greet('nixie-one');
+
+    const second = ctx.openBridge();
+
+    const next = await second.greet('nixie-two');
+
+    expect(next.guest).not.toBe(ready.guest);
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)('it ends when its display exits', async () => {
+  const ctx = await startTestComputer();
+
+  const bridge = ctx.openBridge();
+
+  await bridge.greet();
+  await ctx.run('pkill Xvfb');
+
+  await waitFor(async () => {
+    const guest = await ctx.run('pgrep --full "[g]uest.js serve" || echo none');
+
+    expect(guest).toEndWith('none');
+  });
+
+  const log = await ctx.readGuestLog();
+
+  expect(log).toInclude('the display exited');
+});
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it lets the terminal out by its proxy alone',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+
+    const run = async (command: string): Promise<string> => {
+      const reply = await bridge.ask({
+        kind: 'run',
+        command,
+        timeLimitMs: 5000,
+        maxOutputBytes: 10_000,
+      });
+
+      return reply.kind === 'ran' ? `${reply.stdout.text}|${String(reply.exitCode)}` : reply.kind;
+    };
+
+    const results = [
+      await run('curl --silent http://garden.example/other'),
+      await run('curl --silent --noproxy "*" http://127.0.0.1:8903/'),
+      await run('curl --silent --noproxy "*" http://127.0.0.1:8902/'),
+      await run('DISPLAY=:99 xwininfo -root 2>/dev/null'),
+      await run('ls /home/computer/profile 2>/dev/null'),
+      await run('ls /run/nixie-guest 2>/dev/null'),
+      await run('id --user --name; pwd'),
+    ];
+
+    expect(results).toStrictEqual([
+      '<title>Shed</title><h1>Tools</h1>|0',
+      '|7',
+      '|7',
+      '|1',
+      '|2',
+      '|2',
+      'root\n/home/computer/files\n|0',
+    ]);
+
+    const arrived = await ctx.readArrived();
+
+    expect(arrived).toStrictEqual(['8902 http://garden.example/other']);
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it types and clicks on the screen, and refuses the terminal',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+
+    const opened = await bridge.ask({
+      kind: 'open',
+      url: 'http://garden.example/type',
+      withPicture: false,
+    });
+
+    const shown = {
+      kind: 'browser',
+      tab: 't1',
+      page: 1,
+      address: 'http://garden.example/type',
+    } as const;
+
+    const clicked = await bridge.ask({
+      kind: 'screen-click',
+      x: 640,
+      y: 500,
+      button: 'left',
+      expect: shown,
+    });
+
+    const typed = await bridge.ask({
+      kind: 'screen-type',
+      typed: { kind: 'text', text: 'water at noon' },
+      expect: shown,
+    });
+
+    const moved = await bridge.ask({
+      kind: 'screen-click',
+      x: 640,
+      y: 500,
+      button: 'left',
+      expect: { ...shown, page: 7 },
+    });
+
+    const bar = await bridge.ask({
+      kind: 'screen-click',
+      x: 640,
+      y: 20,
+      button: 'left',
+      expect: shown,
+    });
+
+    const read = await bridge.ask({ kind: 'read', tab: 't1', withPicture: false });
+
+    expect([opened.kind, clicked.kind]).toStrictEqual(['page', 'screen']);
+    expect(typed).toMatchObject({ kind: 'screen', picture: { base64: expect.any(String) } });
+    expect(moved).toMatchObject({ kind: 'stopped', reason: 'moved', mayHaveActed: false });
+    expect(bar).toMatchObject({ kind: 'stopped', reason: 'address-bar', mayHaveActed: false });
+
+    expect(read).toMatchObject({
+      kind: 'page',
+      page: { controls: [{ name: 'Note', value: 'water at noon' }] },
+    });
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it tells at a hand-back which sites the person showed',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+    await bridge.ask({ kind: 'open', url: 'http://garden.example/', withPicture: false });
+    await bridge.ask({ kind: 'take-over' });
+
+    // the person's own keys: the address bar, an address and Enter
+    await ctx.run(
+      'export DISPLAY=:99; setpriv --reuid=1003 --regid=1003 --clear-groups sh -c "xdotool key ctrl+l && xdotool type http://shed.example/other && xdotool key Return"',
+    );
+
+    await waitFor(async () => {
+      const arrived = await ctx.readArrived();
+
+      expect(arrived).toContain('8903 http://shed.example/other');
+    });
+
+    const back = await bridge.ask({ kind: 'hand-back' });
+
+    expect(back).toMatchObject({
+      kind: 'handed-back',
+      origins: ['http://garden.example', 'http://shed.example'],
+      tabs: [{ tab: 't1', origin: 'http://shed.example' }],
+      hasRestarted: false,
+      text: 'Tools',
+    });
+  },
+);

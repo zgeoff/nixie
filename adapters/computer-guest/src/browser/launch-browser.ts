@@ -4,6 +4,7 @@ import type { BrowserContext } from 'playwright-core';
 import { chromium } from 'playwright-core';
 import { startRequestGate } from '../gate/start-request-gate.ts';
 import type { GateOptions, RequestGate } from '../gate/types.ts';
+import type { TerminalAccount } from '../shell/terminal-account.ts';
 import { VIEWPORT } from './constants.ts';
 import { removeBrowserSingletons } from './remove-browser-singletons.ts';
 import { writeBrowserPreferences } from './write-browser-preferences.ts';
@@ -11,6 +12,9 @@ import { writeBrowserPreferences } from './write-browser-preferences.ts';
 export interface BrowserLaunch extends GateOptions {
   readonly home: string;
   readonly proxyPort: number;
+
+  // the account that the browser runs as, which owns its profile
+  readonly account: TerminalAccount;
   readonly timeZone: string;
   readonly locale: string | null;
 
@@ -62,7 +66,7 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<LaunchedBrow
 
   await mkdir(profile, { recursive: true });
   await removeBrowserSingletons(profile);
-  await writeBrowserPreferences(profile);
+  await writeBrowserPreferences(profile, launch.account);
 
   const context = await chromium.launchPersistentContext(profile, {
     headless: launch.display === null,

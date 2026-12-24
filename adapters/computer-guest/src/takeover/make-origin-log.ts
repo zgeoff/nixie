@@ -14,14 +14,14 @@ export interface OriginLog {
 
 const MAX_ORIGINS = 20;
 
-// The sites that the browser showed while a person held the desktop: scheme and host alone, never a
-// path, a query or a fragment, because a reset link can carry its token in the path. A site the same
+// The sites that the browser showed while a person held the desktop: scheme, host and port
+// alone, never a path, a query or a fragment, because a reset link can carry its token in the path. A site the same
 // as the one before it is listed once.
 export function makeOriginLog(): OriginLog {
   const open: { origins: string[] | null } = { origins: null };
 
   const record = (url: string): void => {
-    const origin = toOrigin(url);
+    const origin = toWebOrigin(url);
     const origins = open.origins;
 
     if (origins === null || origin === null || origins.at(-1) === origin) {
@@ -53,13 +53,13 @@ export function makeOriginLog(): OriginLog {
   };
 }
 
-// The scheme and host of a web address, or null for a page that is no web page, such as a blank one.
-export function toOrigin(url: string): string | null {
+// The scheme, host and port of a web address, or null for a page that is no web page, such as a blank one.
+export function toWebOrigin(url: string): string | null {
   const parsed = URL.parse(url);
 
   if (parsed === null || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
     return null;
   }
 
-  return `${parsed.protocol}//${parsed.hostname}`;
+  return parsed.origin;
 }

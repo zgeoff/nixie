@@ -1,37 +1,45 @@
+import type { Clock } from '@zgeoff/std';
 import type { Page } from 'playwright-core';
 import { toOrigin } from '../page/to-origin.ts';
 
-export interface BankCheckTimes {
-  // how long after the click the guest waits for a bank's check to show
+export interface BankCheckWait {
+  // how long after the press the guest waits for a bank's check to show
   readonly settleMs: number;
 
   // how long the guest waits for the page to leave a check that showed
-  readonly timeoutMs: number;
+  readonly limitMs: number;
+  readonly clock: Clock;
+
+  // ends the wait once nobody waits for its answer
+  readonly signal: AbortSignal;
 }
 
-export const DEFAULT_BANK_CHECK_TIMES: BankCheckTimes = { settleMs: 3000, timeoutMs: 300_000 };
 const POLL_MS = 1000;
 
-// After a click: waits for a frame of another origin to show over the page, which is how a bank's
-// check shows, and then for the page to leave it. `none` when no such frame showed. A page that moves
-// whole to another origin may be a check or a receipt, so the wallet reads where the page landed.
+// After a press: waits for a frame of another origin to show over the page, which is how a bank's
+// check shows, and then for the page to leave it. A page that moves whole to another origin may be a
+// check or a receipt, so nixie judges that by where the page landed.
 export async function awaitBankCheck(
   page: Page,
   allowedOrigins: readonly string[],
-  times: BankCheckTimes,
+  wait: BankCheckWait,
 ): Promise<'none' | 'passed' | 'timeout'> {
-  await Bun.sleep(times.settleMs);
+  await wait.clock.sleep(wait.settleMs);
 
-  if (!(await probeCheckShown(page, allowedOrigins))) {
+  const hasShown = await probeCheckShown(page, allowedOrigins);
+
+  if (!hasShown) {
     return 'none';
   }
 
-  const endsAtMs = Date.now() + times.timeoutMs;
+  const endsAtMs = wait.clock.now() + wait.limitMs;
 
-  while (Date.now() < endsAtMs) {
-    await Bun.sleep(POLL_MS);
+  while (wait.clock.now() < endsAtMs && !wait.signal.aborted) {
+    await wait.clock.sleep(POLL_MS);
 
-    if (!(await probeCheckShown(page, allowedOrigins))) {
+    const isShown = await probeCheckShown(page, allowedOrigins);
+
+    if (!isShown) {
       return 'passed';
     }
   }

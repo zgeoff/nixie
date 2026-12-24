@@ -5,6 +5,7 @@ import type { DesktopWindow } from './types.ts';
 export interface ReadTab {
   readonly id: string;
   readonly url: string;
+  readonly title: string;
   readonly isVisible: boolean;
   readonly pageTop: number;
   readonly left: number;
@@ -13,18 +14,19 @@ export interface ReadTab {
   readonly height: number;
 }
 
-// With one browser window, the shown tab is the last visible one: a headless browser shows them all.
-// With several, a tab goes to the one window close to its rectangle, and to none when 2 are close,
+// A driven browser reports every tab as visible, so a window shows the tab whose title it carries. Two tabs of one title can't be told apart, and give none. With
+// several windows, a tab goes to the one window close to its rectangle, and to none when 2 are close,
 // because a window that moved between the two scans could take another's tab.
 export function pickShownTab(
   window: DesktopWindow,
   browserWindows: readonly DesktopWindow[],
   tabs: readonly ReadTab[],
+  windowTitle: string,
 ): ReadTab | null {
   const visible = tabs.filter((tab) => tab.isVisible);
 
   if (browserWindows.length === 1) {
-    return visible.at(-1) ?? null;
+    return pickTitledTab(visible, windowTitle);
   }
 
   // Each browser window shows one tab, so fewer visible tracked tabs than windows means a window is
@@ -33,9 +35,23 @@ export function pickShownTab(
     return null;
   }
 
-  return (
-    visible.findLast((tab) => pickNearestWindow(tab, browserWindows)?.id === window.id) ?? null
-  );
+  const near = visible.filter((tab) => pickNearestWindow(tab, browserWindows)?.id === window.id);
+
+  return pickTitledTab(near, windowTitle);
+}
+
+function pickTitledTab(tabs: readonly ReadTab[], windowTitle: string): ReadTab | null {
+  // the window adds the browser's own name after the last dash
+  const end = windowTitle.lastIndexOf(' - ');
+  const shown = end === -1 ? windowTitle : windowTitle.slice(0, end);
+  const matching = tabs.filter((tab) => isTitleOf(tab, shown));
+
+  return matching.length === 1 ? (matching[0] ?? null) : null;
+}
+
+// A page with no title of its own shows its address, with the parts that everybody knows left out.
+function isTitleOf(tab: ReadTab, shown: string): boolean {
+  return tab.title === '' ? shown !== '' && tab.url.includes(shown) : tab.title === shown;
 }
 
 // How far a tab's rectangle may sit from its window's, in pixels summed over the 4 edges. The window

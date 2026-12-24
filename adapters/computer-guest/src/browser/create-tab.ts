@@ -24,12 +24,15 @@ export async function createTab(state: BrowserState, page: Page): Promise<Tab> {
     pendingFetches: 0,
     pendingLoads: 0,
     typedOn: null,
+    onLeft: null,
     holdsCard: false,
   };
 
   session.on('Page.frameNavigated', (navigated) => {
     if (navigated.frame.parentId === undefined) {
       tab.documents += 1;
+
+      leaveTyped(tab);
     }
   });
 
@@ -72,12 +75,23 @@ export async function createTab(state: BrowserState, page: Page): Promise<Tab> {
   page.on('close', () => {
     state.tabs.delete(id);
 
+    leaveTyped(tab);
     ignoreRejection(session.detach(), 'the page took its session with it');
   });
 
   state.tabs.set(id, tab);
 
   return tab;
+}
+
+// Nothing that nixie typed is left once the tab shows another document.
+function leaveTyped(tab: Tab): void {
+  const onLeft = tab.onLeft;
+
+  tab.typedOn = null;
+  tab.holdsCard = false;
+  tab.onLeft = null;
+  onLeft?.();
 }
 
 function isPageLoad(request: Request, page: Page): boolean {

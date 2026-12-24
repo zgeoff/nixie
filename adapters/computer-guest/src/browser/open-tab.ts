@@ -1,3 +1,4 @@
+import type { Page } from 'playwright-core';
 import type { TabReply } from './build-stop.ts';
 import { buildStop } from './build-stop.ts';
 import { createTab } from './create-tab.ts';
@@ -24,12 +25,7 @@ export async function openTab(state: BrowserState, request: OpenRequest): Promis
     return buildStop('too-many-tabs');
   }
 
-  state.isOpening = true;
-
-  const page = await state.context.newPage().finally(() => {
-    state.isOpening = false;
-  });
-
+  const page = await openPage(state);
   const tab = await createTab(state, page);
   const reply = await goTab(tab, { address, withPicture: request.withPicture });
 
@@ -38,4 +34,25 @@ export async function openTab(state: BrowserState, request: OpenRequest): Promis
   }
 
   return reply;
+}
+
+// A browser starts with one blank page, which the first tab takes, so that no person finds an empty
+// tab beside it.
+async function openPage(state: BrowserState): Promise<Page> {
+  const pages = state.context.pages();
+  const [first] = pages;
+
+  if (state.tabs.size === 0 && pages.length === 1 && first?.url() === 'about:blank') {
+    await first.bringToFront();
+
+    return first;
+  }
+
+  state.isOpening = true;
+
+  try {
+    return await state.context.newPage();
+  } finally {
+    state.isOpening = false;
+  }
 }

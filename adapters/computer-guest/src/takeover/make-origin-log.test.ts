@@ -1,14 +1,14 @@
 import { expect, test } from 'bun:test';
-import { makeOriginLog, toOrigin } from './make-origin-log.ts';
+import { makeOriginLog, toWebOrigin } from './make-origin-log.ts';
 
 test.each([
   { url: 'https://accounts.itch.io/login?token=abc#x', origin: 'https://accounts.itch.io' },
-  { url: 'http://example.test:8080/path', origin: 'http://example.test' },
+  { url: 'http://example.test:8080/path', origin: 'http://example.test:8080' },
   { url: 'about:blank', origin: null },
   { url: 'data:text/html,hi', origin: null },
   { url: 'not a url', origin: null },
-])('#toOrigin reads $url as $origin', (row) => {
-  expect(toOrigin(row.url)).toBe(row.origin);
+])('#toWebOrigin reads $url as $origin', (row) => {
+  expect(toWebOrigin(row.url)).toBe(row.origin);
 });
 
 test('it lists the sites in the order shown, with the start site first and no repeat in a row', () => {

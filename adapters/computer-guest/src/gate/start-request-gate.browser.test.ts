@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
 import { launchBrowser } from '../browser/launch-browser.ts';
+import { OWN_ACCOUNT } from '../shell/terminal-account.ts';
 import type { ScannedRequest } from '../test-utils/start-test-proxy.ts';
 import { startTestProxy } from '../test-utils/start-test-proxy.ts';
 import type { TestPages } from '../test-utils/start-test-site.ts';
@@ -27,6 +28,7 @@ async function setupTest(options: SetupOptions) {
   const launched = await launchBrowser({
     home,
     proxyPort: proxy.port,
+    account: OWN_ACCOUNT,
     timeZone: 'UTC',
     locale: null,
     display: null,

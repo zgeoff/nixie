@@ -1,4 +1,4 @@
-import type { Tab } from './types';
+import type { Tab } from './types.ts';
 
 const CLEAR_SCRIPT = `(() => {
   for (const el of document.querySelectorAll('input')) {

@@ -37,6 +37,7 @@ export async function resolveScreenTarget(
     return { binding: { windowID: found.id, kind: found.kind }, pageTop: null };
   }
 
+  const title = await driver.readTitle(found.id);
   const read = await readTabs(tabs);
 
   // A browser window that moved while the tabs were read could sit where another's tab reports.
@@ -47,6 +48,7 @@ export async function resolveScreenTarget(
         found,
         windows.filter((window) => window.kind === 'browser'),
         read,
+        title,
       )
     : null;
 
@@ -75,6 +77,7 @@ async function readTabs(tabs: ScreenTabs): Promise<ReadTab[]> {
 // The viewport's top on the display is the window's top plus the height that its tab strip and
 // address bar take, which the page reads as the gap between its outer and inner height.
 const READ_PAGE_SCRIPT = `JSON.stringify({
+  title: document.title,
   isVisible: document.visibilityState === 'visible',
   pageTop: Math.round(window.screenY + window.outerHeight - window.innerHeight),
   left: window.screenX,
@@ -84,6 +87,7 @@ const READ_PAGE_SCRIPT = `JSON.stringify({
 })`;
 
 const pageSchema = z.object({
+  title: z.string(),
   isVisible: z.boolean(),
   pageTop: z.number(),
   left: z.number(),

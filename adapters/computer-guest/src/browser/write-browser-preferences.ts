@@ -1,23 +1,40 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
+import type { TerminalAccount } from '../shell/terminal-account.ts';
+
+// Turns the password manager, autofill, translation and tab restore off in the profile's
+// preferences file, and keeps every other preference the file holds. The browser's own account
+// reads and writes it, because a file of root's would stop the browser from keeping a cookie.
+export async function writeBrowserPreferences(
+  profile: string,
+  account: TerminalAccount,
+): Promise<void> {
+  const path = join(profile, 'Default', 'Preferences');
+  const read = Bun.spawnSync(account.wrap(['cat', '--', path]));
+  const held = parsePreferences(read.stdout.toString());
+  const text = JSON.stringify(buildOffPreferences(held));
+
+  const write = Bun.spawn(
+    account.wrap(['sh', '-c', 'mkdir -p "$(dirname "$1")" && cat > "$1"', 'sh', path]),
+    { stdin: Buffer.from(text), stdout: 'ignore', stderr: 'ignore' },
+  );
+
+  const exitCode = await write.exited;
+
+  if (exitCode !== 0) {
+    throw new Error('the preferences of the browser could not be written');
+  }
+}
 
 const preferencesSchema = z.record(z.string(), z.unknown());
 
-// Turns the password manager, autofill, translation and tab restore off in the profile's
-// preferences file, and keeps every other preference the file holds. A file that cannot be read
-// starts over.
-export async function writeBrowserPreferences(profile: string): Promise<void> {
-  const folder = join(profile, 'Default');
-  const path = join(folder, 'Preferences');
-
-  await mkdir(folder, { recursive: true });
-
-  const held = await readFile(path, 'utf8')
-    .then((text) => preferencesSchema.parse(JSON.parse(text)))
-    .catch(() => ({}));
-
-  await writeFile(path, JSON.stringify(buildOffPreferences(held)));
+// A file that can't be read starts over.
+function parsePreferences(text: string): Record<string, unknown> {
+  try {
+    return preferencesSchema.parse(JSON.parse(text));
+  } catch {
+    return {};
+  }
 }
 
 // What the profile never does: offer to save a password or a card, or fill a field of its own

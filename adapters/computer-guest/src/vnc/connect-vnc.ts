@@ -67,7 +67,7 @@ export async function connectVNC(target: VNCTarget, events: VNCLinkEvents): Prom
   };
 }
 
-const retryDelayMs = 100;
+const RETRY_DELAY_MS = 100;
 
 // The guest starts the VNC server beside the display and starts reading the wire straight after, so
 // a watch that wakes the sandbox opens its stream before the server listens. A supervised server
@@ -82,11 +82,11 @@ async function connectWhenListening(
     try {
       return await Bun.connect({ unix: target.path, socket: handler });
     } catch (error) {
-      if (Date.now() + retryDelayMs > deadlineMs) {
+      if (Date.now() + RETRY_DELAY_MS > deadlineMs) {
         throw error;
       }
 
-      await Bun.sleep(retryDelayMs);
+      await Bun.sleep(RETRY_DELAY_MS);
     }
   }
 }

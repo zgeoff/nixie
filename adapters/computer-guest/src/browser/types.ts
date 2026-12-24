@@ -28,6 +28,9 @@ export interface Tab {
   // the document that holds a value which nixie typed, or null
   typedOn: number | null;
 
+  // told once when the tab leaves that document or closes
+  onLeft: (() => void) | null;
+
   // true from the first card value typed until no card field holds one, or the tab leaves the page
   holdsCard: boolean;
 }

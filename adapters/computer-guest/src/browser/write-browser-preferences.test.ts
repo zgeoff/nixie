@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { OWN_ACCOUNT } from '../shell/terminal-account.ts';
 import { writeBrowserPreferences } from './write-browser-preferences.ts';
 
 async function setupTest() {
@@ -28,7 +29,7 @@ async function setupTest() {
 test('it turns the password manager and autofill off in a new profile', async () => {
   const ctx = await setupTest();
 
-  await writeBrowserPreferences(ctx.profile);
+  await writeBrowserPreferences(ctx.profile, OWN_ACCOUNT);
 
   const written = await ctx.readPreferences();
 
@@ -50,7 +51,7 @@ test('it keeps the other preferences of a profile and overrides the ones it turn
     }),
   );
 
-  await writeBrowserPreferences(ctx.profile);
+  await writeBrowserPreferences(ctx.profile, OWN_ACCOUNT);
 
   const written = await ctx.readPreferences();
 
@@ -66,7 +67,7 @@ test('it starts over from a preferences file it cannot read', async () => {
 
   await ctx.writePreferences('not json');
 
-  await writeBrowserPreferences(ctx.profile);
+  await writeBrowserPreferences(ctx.profile, OWN_ACCOUNT);
 
   const written = await ctx.readPreferences();
 
@@ -78,7 +79,7 @@ test('it sets the profile to open a new tab on start, not the last session', asy
 
   await ctx.writePreferences(JSON.stringify({ session: { restore_on_startup: 1 } }));
 
-  await writeBrowserPreferences(ctx.profile);
+  await writeBrowserPreferences(ctx.profile, OWN_ACCOUNT);
 
   const written = await ctx.readPreferences();
 
@@ -92,7 +93,7 @@ test('it turns off the offer to translate a page', async () => {
     JSON.stringify({ translate: { enabled: true, blocked_languages: ['fr'] } }),
   );
 
-  await writeBrowserPreferences(ctx.profile);
+  await writeBrowserPreferences(ctx.profile, OWN_ACCOUNT);
 
   const written = await ctx.readPreferences();
 
