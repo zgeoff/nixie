@@ -8,7 +8,7 @@ import type { HoldClears } from './parse-hold-clear.ts';
 
 export const HOLDS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-holds',
-  version: 6,
+  version: 7,
   kinds: [HOLD_KINDS.held, HOLD_KINDS.released, HOLD_KINDS.letThrough, HOLD_KINDS.restored],
   reset: async (db) => {
     await db.deleteFrom('kernel_holds').execute();
@@ -92,9 +92,24 @@ async function writePastHold(
   event: EventEnvelope,
   released: HoldClears[typeof HOLD_KINDS.released],
 ): Promise<void> {
+  const isRestored =
+    released.subject.type === EVERYTHING.type && released.reason === RESTORED_REASON;
+
+  const copy = isRestored
+    ? await db.selectFrom('kernel_restored_from').selectAll().executeTakeFirst()
+    : undefined;
+
   await db
     .insertInto('kernel_past_holds')
-    .columns(['event_id', 'subject_type', 'subject_id', 'since_ms', 'until_ms'])
+    .columns([
+      'event_id',
+      'subject_type',
+      'subject_id',
+      'since_ms',
+      'until_ms',
+      'copy_id',
+      'taken_at_ms',
+    ])
     .expression((insert) =>
       insert
         .selectFrom('kernel_holds')
@@ -104,6 +119,8 @@ async function writePastHold(
           'subject_id',
           'since_ms',
           select.val(event.atMs).as('until_ms'),
+          select.val(copy?.copy_id ?? null).as('copy_id'),
+          select.val(copy?.taken_at_ms ?? null).as('taken_at_ms'),
         ])
         .where('subject_type', '=', released.subject.type)
         .where('subject_id', '=', released.subject.id)

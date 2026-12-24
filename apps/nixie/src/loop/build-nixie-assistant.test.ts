@@ -2088,3 +2088,39 @@ test('it marks your read of an action as one that changes nothing, so an open ro
 
   expect(marks).toStrictEqual([true]);
 });
+
+test('it reads at most 64 of the messages you sent as it answered, and the rest in the turn after', async () => {
+  const gate = Promise.withResolvers<void>();
+
+  const ctx = await setupTest([
+    { text: 'One.', gate: gate.promise },
+    { text: 'Two.' },
+    { text: 'Three.' },
+  ]);
+
+  await ctx.post('Row 0.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  for (let row = 1; row <= 66; row += 1) {
+    await ctx.post(`Row ${String(row)}.`);
+  }
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  const newest = ctx.requests.map((request) =>
+    Math.max(
+      ...[...JSON.stringify(request.messages).matchAll(/Row (?<row>\d+)\./gu)].map((match) =>
+        Number(match.groups?.['row']),
+      ),
+    ),
+  );
+
+  expect(newest).toStrictEqual([0, 64, 66]);
+});

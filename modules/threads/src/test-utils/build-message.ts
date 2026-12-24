@@ -14,6 +14,7 @@ export function buildMessage(facts: MessageFacts): Message {
   const { declaredBy, ...given } = facts;
 
   return {
+    seq: 1,
     id: 'message-1',
     type: 'garden.note',
     atMs: 0,

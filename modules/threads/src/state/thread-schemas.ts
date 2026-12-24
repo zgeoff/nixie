@@ -80,6 +80,7 @@ export const THREAD_SCHEMAS = {
     nextAtMs: z.int().nullable(),
     heardInterrupt: z.boolean(),
     isTurnOpen: z.boolean(),
+    isTurnFull: z.boolean().optional(),
   }),
   actionCounted: z.object({
     runs: z.array(subjectRef),

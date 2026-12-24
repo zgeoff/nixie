@@ -70,8 +70,14 @@ async function readCurrentOutcome(
   const hasForgotten = await readHasForgotten(tx, [...sources, ...action], startSeq);
 
   return hasForgotten
-    ? { ...outcome, text: FORGOTTEN_RESULT_TEXT, sources: [], shownItems: [] }
+    ? { ...withoutChanged(outcome), text: FORGOTTEN_RESULT_TEXT, sources: [], shownItems: [] }
     : outcome;
+}
+
+function withoutChanged(outcome: ToolOutcome): ToolOutcome {
+  const { changed: _, ...rest } = outcome;
+
+  return rest;
 }
 
 type EndedUse = Pick<KeyedUse, 'outcome' | 'questionShortID'>;
@@ -81,6 +87,9 @@ function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse) {
   const outcome = used.outcome;
   const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
   const shownItems = outcome.shownItems ?? [];
+
+  // The question to the sources would hold a private action's words.
+  const changed = outcome.isPrivate ? undefined : outcome.changed;
 
   return {
     clear: {
@@ -92,8 +101,14 @@ function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse) {
       ...(outcome.isPrivate ? { private: true } : {}),
       ...(outcome.sources === 'untraced' ? { untraced: true } : {}),
       ...(used.questionShortID === null ? {} : { questionShortID: used.questionShortID }),
+      ...(changed === undefined ? {} : { hasChanged: true }),
+      ...(outcome.actionID === undefined ? {} : { actionID: outcome.actionID }),
     },
-    payload: { text: outcome.text, isError: outcome.isError },
+    payload: {
+      text: outcome.text,
+      isError: outcome.isError,
+      ...(changed === undefined ? {} : { changed: { ...changed } }),
+    },
     references: [
       ...sources.map((target) => ({ role: 'copies', target })),
       ...(outcome.actionID === undefined

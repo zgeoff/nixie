@@ -14,7 +14,11 @@ async function setupTest() {
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
   const steps: string[][] = [];
-  const script: { runStep: RunBenchStep } = { runStep: () => Promise.resolve() };
+
+  const script: { runStep: RunBenchStep; batchLimit: number } = {
+    runStep: () => Promise.resolve(),
+    batchLimit: 100,
+  };
 
   const createParts = () => {
     const desk = buildDesk({ model: () => Promise.resolve({ text: '' }) });
@@ -22,7 +26,9 @@ async function setupTest() {
     const bench = buildBench({
       runsWhileHeld: 'user',
       runStep: async (step) => {
-        const unread = await step.unread();
+        const read = await step.unread();
+
+        const unread = read.slice(0, script.batchLimit);
 
         steps.push(unread.map((message) => JSON.stringify(message.value)));
 
@@ -274,4 +280,46 @@ test('it starts no step in a pause for a message of the user when the cause of t
   await ctx.settle();
 
   expect(ctx.readSteps()).toStrictEqual([]);
+});
+
+test('it goes on in a pause with a full turn that a mail opened once a message of the user waits behind it', async () => {
+  const ctx = await setupTest();
+
+  const waitFull = () =>
+    ({ nextAtMs: ctx.clock.now() + 60_000, isTurnOpen: true, isTurnFull: true }) as const;
+
+  ctx.script.runStep = () => {
+    ctx.script.batchLimit = 0;
+
+    // The user's message brings a try at once, which leaves the turn full.
+    ctx.script.runStep = () => {
+      ctx.script.runStep = () => {
+        ctx.script.batchLimit = 100;
+        ctx.script.runStep = () => Promise.resolve();
+
+        return Promise.resolve();
+      };
+
+      return Promise.resolve(waitFull());
+    };
+
+    return Promise.resolve(waitFull());
+  };
+
+  await ctx.mail('The seeds shipped.');
+  await ctx.settle();
+  await ctx.pause();
+  await ctx.say('When do I sow peas?');
+  await ctx.settle();
+
+  const waiting = ctx.readSteps();
+
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  expect({ waiting, after: ctx.readSteps() }).toStrictEqual({
+    waiting: [['The seeds shipped.'], []],
+    after: [['The seeds shipped.'], [], [], ['When do I sow peas?']],
+  });
 });

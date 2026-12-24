@@ -331,7 +331,11 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
           return ended.nextAtMs === null
             ? undefined
-            : { nextAtMs: ended.nextAtMs, isTurnOpen: ended.isTurnOpen };
+            : {
+                nextAtMs: ended.nextAtMs,
+                isTurnOpen: ended.isTurnOpen,
+                ...(ended.isTurnFull ? { isTurnFull: true as const } : {}),
+              };
         } finally {
           await guests.close();
         }

@@ -43,6 +43,9 @@ export interface ThreadMessage {
   // When what the message tells of was due, where that is not when it came.
   readonly dueAtMs?: number;
 
+  // For a late result, what its action changed. Left out when it changed nothing.
+  readonly changed?: Changed;
+
   // The subject a transcript copy of the text copies, so forgetting the message erases the copy.
   readonly source: SubjectRef;
 
@@ -171,6 +174,11 @@ export interface ContextQuery {
     | 'model'
     | null;
 
+  // What the thread's actions changed since the sources were last asked, in order: with text empty,
+  // those of the answer whose tools ended just now, and beside a turn's messages those of its late
+  // results.
+  readonly changed: readonly Changed[];
+
   // Runs an operation the distribution lets a source run, for the thread and under its rules, so a
   // stopped run stops a source's reads too. The model never sees it as a tool.
   readonly act: (operation: string, input: unknown) => Promise<ActionResult | OverLimit>;
@@ -195,6 +203,13 @@ export interface ContextBlock {
   readonly opensAs?: string;
 }
 
+// What an action that ended as done changed, by its content. A private action has none.
+export interface Changed {
+  readonly operation: string;
+  readonly text: string;
+}
+
+// Reads what it quotes afresh each time: words it kept from before could be ones the user forgot since.
 export type ContextSource = (
   query: ContextQuery,
   signal: AbortSignal,
@@ -274,6 +289,9 @@ export interface ToolOutcome {
   // One per item the result delivers, in a context block's form, such as skills:k3f9@4.
   // The loop stores them with the result and gives them back while the next request carries it.
   readonly shownItems?: readonly string[];
+
+  // What the action changed, left out when it changed nothing, or is private.
+  readonly changed?: Changed;
 }
 
 export interface ToolList {

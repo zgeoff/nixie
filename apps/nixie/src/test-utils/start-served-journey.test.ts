@@ -184,6 +184,16 @@ async function setupTest() {
       return read.value.map((record) => record.kind).filter((kind) => kind.startsWith('request-'));
     },
 
+    // Waits until the conversation holds as many messages.
+    waitForMessages: (you: ReturnType<ServedJourney['client']>, count: number) =>
+      waitFor(async () => {
+        const read = await you.act('conversation.read', {});
+
+        const messages = read.kind === 'done' ? read.value : [];
+
+        expect(messages).toHaveLength(count);
+      }),
+
     // Backs up the store of a nixie that has stopped, and restores that backup over it.
     restoreStore: async () => {
       const paths = { dataPath: store.dataPath, filesDir: null, rootKeyPath: null };
@@ -1035,4 +1045,47 @@ test('it answers you in the conversation while a restored store waits for you to
     texts: ['When do I sow the peas?', 'Sow them in April.'],
     holds: ['kernel.restored'],
   });
+});
+
+test('it tells the assistant once that nixie was restored, at your next message, and asks the model nothing before it', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Sow them in April.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'We spoke of peas.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'You are welcome.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const waitForRequests = (count: number) =>
+    waitFor(() => {
+      expect(model.requests).toHaveLength(count);
+    });
+
+  const first = await ctx.start(0, { model });
+  const laptop = await first.enrol('Laptop');
+
+  const before = first.client(laptop.token);
+
+  await before.act('conversation.post', { text: 'When do I sow the peas?' });
+  await ctx.waitForMessages(before, 2);
+  await first.stop();
+  await ctx.restoreStore();
+
+  const second = await ctx.start(0, { model });
+  const tablet = await second.enrol('Tablet');
+
+  const you = second.client(tablet.token);
+  const asked = model.requests.length;
+
+  await you.act('conversation.post', { text: 'Where were we?' });
+  await ctx.waitForMessages(you, 4);
+  await you.act('conversation.post', { text: 'Thanks.' });
+
+  await waitForRequests(3);
+
+  const told = model.requests.map(
+    (request) => JSON.stringify(request).split('nixie was restored from a backup').length - 1,
+  );
+
+  expect({ asked, told }).toStrictEqual({ asked: 1, told: [0, 1, 1] });
 });

@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import type { Migration } from '../core-tier/types.ts';
 import {
   addPastHolds,
+  addPastRestores,
   addRestoredFrom,
   addRestoredTakenAt,
   createHoldTables,
@@ -36,6 +37,7 @@ export const KERNEL_MIGRATIONS: readonly Migration[] = [
   { name: 'add-restored-taken-at', up: addRestoredTakenAt },
   { name: 'add-private-openings', up: addPrivateOpenings },
   { name: 'add-question-answered-from', up: addQuestionAnsweredFrom },
+  { name: 'add-past-restores', up: addPastRestores },
 ];
 
 async function createActionTables(db: Kysely<unknown>): Promise<void> {

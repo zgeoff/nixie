@@ -1,8 +1,10 @@
 import type { PastHold } from '@heynixie/kernel';
 import type { NewsItem } from '../render/render-news.ts';
 import { renderRestart } from '../render/render-restart.ts';
+import { renderRestore } from '../render/render-restore.ts';
 import { formatHold } from '../time/format-hold.ts';
 import { collectHeldSpans } from './collect-held-spans.ts';
+import type { Restore } from './pick-restore.ts';
 import type { Outage, ProcessStart, ThreadStep, UnreadMessage } from './types.ts';
 
 // What the thread's model was told the last time it was told anything.
@@ -11,9 +13,10 @@ export interface ToldNews {
   readonly persona: string;
   readonly tools: readonly string[];
   readonly outageToMs: number | null;
+  readonly restoredCopyID: string | null;
 }
 
-export interface NewsFacts extends Pick<ThreadStep, 'isLasting' | 'runsWhileHeld'> {
+export interface NewsFacts extends Pick<ThreadStep, 'isLasting'> {
   readonly told: ToldNews | null;
   readonly start: ProcessStart;
   readonly persona: string;
@@ -22,8 +25,11 @@ export interface NewsFacts extends Pick<ThreadStep, 'isLasting' | 'runsWhileHeld
   // The messages that tell of something outside the thread.
   readonly events: readonly UnreadMessage[];
 
-  // The holds on the thread's work that were lifted while something waited for it.
+  // The holds that kept something from the thread, and were lifted since it was last told.
   readonly holds: readonly PastHold[];
+
+  // The newest restore since the thread began, or null when there was none.
+  readonly restore: Restore | null;
 
   // When what the turn answers was due, the earliest first, or empty when nothing woke it.
   readonly dueAtMs: readonly number[];
@@ -38,6 +44,9 @@ export interface CollectedNews {
 
   // When the newest outage the model was told of ended, or null before any.
   readonly outageToMs: number | null;
+
+  // The newest copy the model was told of a restore from, or null before any.
+  readonly restoredCopyID: string | null;
 }
 
 // What happened outside the conversation since the model last heard, oldest first, in v1's words.
@@ -60,8 +69,10 @@ export function collectNews(facts: NewsFacts): CollectedNews {
   ];
 
   return {
-    items: items.toSorted((left, right) => left.atMs - right.atMs),
+    // A restore leads the rest, so a long list never leaves it out.
+    items: [...collectRestore(facts), ...items.toSorted((left, right) => left.atMs - right.atMs)],
     outageToMs: outage?.toMs ?? facts.told?.outageToMs ?? null,
+    restoredCopyID: facts.restore?.copyID ?? facts.told?.restoredCopyID ?? null,
   };
 }
 
@@ -103,4 +114,20 @@ function collectRetries(facts: NewsFacts): readonly NewsItem[] {
         : `One of your turns failed and was retried: "${failure.detail}".`,
     isLiveOnly: false,
   }));
+}
+
+function collectRestore(facts: NewsFacts): readonly NewsItem[] {
+  const restore = facts.restore;
+
+  if (restore === null || facts.told?.restoredCopyID === restore.copyID) {
+    return [];
+  }
+
+  return [
+    {
+      atMs: restore.atMs,
+      text: renderRestore(restore.takenAtMs, facts.timeZone),
+      isLiveOnly: false,
+    },
+  ];
 }

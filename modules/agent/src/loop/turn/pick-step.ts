@@ -10,6 +10,7 @@ import type { LoopSettings } from '../types.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findContextTokens } from './find-context-tokens.ts';
 import { findHeadsUp } from './find-heads-up.ts';
+import { findUnaskedChange } from './find-unasked-change.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
 import { pickOpening } from './pick-opening.ts';
 import type { OpeningFacts } from './pick-opening.ts';
@@ -62,6 +63,9 @@ export type Step =
   | { readonly kind: 'tool-use'; readonly turnID: string; readonly ref: ToolUseRef }
   | { readonly kind: 'open'; readonly turnID: string; readonly reason: OpeningReason }
   | { readonly kind: 'context'; readonly turnID: string }
+
+  // The tools of the request's answer have all ended, and changed something.
+  | { readonly kind: 'change-context'; readonly turnID: string; readonly requestID: string }
   | { readonly kind: 'compact'; readonly turnID: string; readonly contextTokens: number | null }
   | { readonly kind: 'renew'; readonly turnID: string; readonly reason: RenewalReason }
   | { readonly kind: 'heads-up'; readonly turnID: string; readonly tokensLeft: number }
@@ -477,6 +481,12 @@ function pickRequestStep(
 
   if (facts.hasContext && collectUnmatchedInputs(turn).length > 0) {
     return { kind: 'context', turnID };
+  }
+
+  const changedBy = facts.hasContext ? findUnaskedChange(turn) : null;
+
+  if (changedBy !== null) {
+    return { kind: 'change-context', turnID, requestID: changedBy };
   }
 
   const tokensLeft = requests === 0 && facts.isLasting ? findHeadsUp(records, settings) : null;

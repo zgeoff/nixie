@@ -42,6 +42,7 @@ async function setupTest() {
     resume: () => running.host.capability().act('kernel.resume', {}),
     letThrough: (subject: SubjectRef) =>
       running.host.capability().act('kernel.resume', { only: subject }),
+    writeRestored: () => running.host.writeRestored({ copyID: 'copy-1', takenAtMs: 500 }),
     forgetJob: () => running.host.write(pump, (tx) => tx.forget(job)),
     restart: async () => {
       running.host = await running.host.restart([buildTestPump(outside)]);
@@ -211,6 +212,28 @@ test('it gives the whole pause for work that was let through it', async () => {
       scope: 'all',
       sinceMs: ctx.startMs,
       untilMs: ctx.startMs + 2000,
+    },
+  ]);
+});
+
+test('it names the copy with the lifted hold of a restored store', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRestored();
+
+  ctx.clock.advance(9000);
+
+  await ctx.resume();
+
+  const holds = await ctx.readPastHolds([ctx.job], ctx.startMs);
+
+  expect(holds).toStrictEqual([
+    {
+      subject: ctx.everything,
+      scope: 'all',
+      sinceMs: ctx.startMs,
+      untilMs: ctx.startMs + 9000,
+      restored: { copyID: 'copy-1', takenAtMs: 500 },
     },
   ]);
 });

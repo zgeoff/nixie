@@ -42,7 +42,7 @@ async function setupTest(forStep: (step: ToolStep) => ToolSurface) {
   const refuse = () => Promise.reject(new Error(unused));
 
   const step: Step = {
-    thread: { id: 'thread-1', run: null },
+    thread: { id: 'thread-1', run: null, openedAtMs: 0 },
     capability,
     unread: refuse,
     readPast: refuse,

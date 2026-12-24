@@ -216,6 +216,7 @@ test.each([
       isPrivate: true,
       isUntraced: true,
       endsTurn: true,
+      hasChanged: false,
       questionShortID: 'k3f9',
     },
   ],
@@ -232,6 +233,7 @@ test.each([
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
+      hasChanged: false,
     },
   ],
   [
@@ -339,6 +341,7 @@ test.each([
       persona: 'p-1',
       zone: 'Asia/Tokyo',
       outageToMs: null,
+      restoredCopyID: null,
     },
   ],
   [

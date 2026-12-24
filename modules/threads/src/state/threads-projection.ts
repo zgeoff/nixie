@@ -17,7 +17,7 @@ const MESSAGE_KINDS: ReadonlySet<string> = new Set([
 // still knows that it came, but a message with nothing to say starts no step.
 export const THREADS_PROJECTION: Projection<ThreadsTables> = {
   name: 'threads',
-  version: 5,
+  version: 6,
   kinds: Object.values(THREAD_KINDS),
   reset: async (db) => {
     await db.deleteFrom('threads_awaited').execute();
@@ -88,9 +88,11 @@ async function writeThreadEvent(
           next_at_ms: null,
           is_user_turn: 0,
           is_turn_open: 0,
+          is_turn_full: 0,
           wakes_in_row: 0,
           wakes_in_row_from: null,
           woken_by: null,
+          opened_at_ms: event.atMs,
         })
         .execute();
     })
@@ -111,6 +113,7 @@ async function writeThreadEvent(
           next_at_ms: null,
           is_user_turn: 0,
           is_turn_open: 0,
+          is_turn_full: 0,
           woken_by: null,
         }))
         .where('thread_id', '=', id)
@@ -136,6 +139,7 @@ async function writeThreadEvent(
           next_at_ms: null,
           is_user_turn: 0,
           is_turn_open: 0,
+          is_turn_full: 0,
           woken_by: null,
         }))
         .where('thread_id', '=', id)
@@ -279,6 +283,7 @@ async function writeThreadEvent(
           next_at_ms: clear.nextAtMs,
           woken_by: null,
           is_turn_open: isTurnOpen ? 1 : 0,
+          is_turn_full: isTurnOpen && clear.isTurnFull === true ? 1 : 0,
           ...(isTurnOpen ? {} : { is_user_turn: 0 }),
           ...(clear.heardInterrupt ? { is_interrupted: 0 } : {}),
         })
@@ -363,6 +368,16 @@ async function writeDelivered(
   const unread = isHeld ? 'held' : 'unread';
 
   await writeMessageRow(db, event, { ...clear, state: isForUser ? 'shown' : unread });
+
+  // A turn that takes no more messages still tries again at once for the user, and says again that it
+  // is full.
+  if (clear.wakes && clear.from.kind === 'user') {
+    await db
+      .updateTable('threads_threads')
+      .set({ is_turn_full: 0 })
+      .where('thread_id', '=', clear.threadID)
+      .execute();
+  }
 
   // The step that acted runs again, after a crash too, and hears the result when it repeats the call.
   if (isHeld) {

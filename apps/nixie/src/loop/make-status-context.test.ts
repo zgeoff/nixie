@@ -20,6 +20,7 @@ function setupTest() {
           threadID: 'thread-1',
           text: 'Hi.',
           zone: 'Australia/Sydney',
+          changed: [],
           epoch: 'start',
           given: [],
           givenItems: [],

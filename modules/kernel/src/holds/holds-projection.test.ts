@@ -114,6 +114,8 @@ test('it builds the same past holds live and after a rebuild', async () => {
       subject_id: 'job-1',
       since_ms: 1000,
       until_ms: 2000,
+      copy_id: null,
+      taken_at_ms: null,
     },
     {
       event_id: second.eventID,
@@ -121,6 +123,8 @@ test('it builds the same past holds live and after a rebuild', async () => {
       subject_id: 'job-1',
       since_ms: 3000,
       until_ms: 5000,
+      copy_id: null,
+      taken_at_ms: null,
     },
   ];
 
@@ -143,6 +147,8 @@ test('it ends only the hold that was lifted when its subject has two', async () 
       subject_id: 'job-1',
       since_ms: 1500,
       until_ms: 2000,
+      copy_id: null,
+      taken_at_ms: null,
     },
   ];
 
@@ -168,6 +174,8 @@ test('it fills the past holds of an older store from its events when the store o
       subject_id: 'job-1',
       since_ms: 1000,
       until_ms: 2000,
+      copy_id: null,
+      taken_at_ms: null,
     },
   ]);
 });
@@ -190,4 +198,36 @@ test('it fills the copy that an older store was restored from when the store ope
   const rows = await older.readRestoredRows();
 
   expect(rows).toStrictEqual([{ copy_id: 'copy-1', taken_at_ms: 500 }]);
+});
+
+test('it keeps the copy that a store was restored from with the hold that the user lifted', async () => {
+  const ctx = await setupTest();
+
+  const everything = { type: 'kernel.everything', id: 'everything' };
+  const subject = { type: 'kernel.hold', id: 'copy-1' };
+  const hold = { subject: everything, reason: 'kernel.restored' };
+
+  await ctx.append(
+    { kind: 'kernel.restored', subject, clear: { copyID: 'copy-1', takenAtMs: 500 } },
+    1000,
+  );
+
+  await ctx.append({ kind: 'kernel.held', subject, clear: hold }, 1000);
+
+  const released = await ctx.append({ kind: 'kernel.released', subject, clear: hold }, 2000);
+  const rows = await ctx.readLiveAndRebuilt();
+
+  const expected = [
+    {
+      event_id: released.eventID,
+      subject_type: 'kernel.everything',
+      subject_id: 'everything',
+      since_ms: 1000,
+      until_ms: 2000,
+      copy_id: 'copy-1',
+      taken_at_ms: 500,
+    },
+  ];
+
+  expect(rows).toStrictEqual({ live: expected, rebuilt: expected });
 });

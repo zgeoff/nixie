@@ -5,9 +5,11 @@ import { z } from 'zod';
 const named = z.object({ name: z.string(), text: z.string() });
 const goneActions = z.object({ actions: z.array(z.string()) });
 
-// The brief stands for the user's words, so the task reads it as theirs.
+// The brief stands for the user's words, so the task reads it as theirs. The task works on one brief at a
+// time, so nothing behind it joins its request.
 const brief = threads.messages.type({
   hasWords: true,
+  endsBatch: true,
   pickShownAs: () => 'owner',
   value: z.object({ text: field.ownerText() }),
 });

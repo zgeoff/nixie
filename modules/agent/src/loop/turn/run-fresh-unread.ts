@@ -12,6 +12,7 @@ export async function runFreshUnread(run: StepRun): Promise<boolean> {
   const plan = pickUnread(unread, {
     nowMs: run.ctx.atMs,
     hasPendingWake: false,
+    leftBeforeSeq: 0,
   });
 
   if (plan.kind === 'take') {

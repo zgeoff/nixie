@@ -84,6 +84,15 @@ export type WorkContext = Omit<WorkerContext<LoopScope>, 'closing' | 'network'>;
 export interface UnreadMessage extends ThreadMessage {
   // The earliest time it may start a step, or null when it starts none.
   readonly wakesAtMs: number | null;
+
+  // Its place in the log.
+  readonly seq: number;
+
+  // The user wrote it themselves, so a thread that answers the user in a pause reads it at once.
+  readonly isFromUser: boolean;
+
+  // Nothing joins it in the request that reads it, as nothing joins a task's brief.
+  readonly endsBatch: boolean;
 }
 
 // What one tool use under a key came to.
@@ -116,7 +125,7 @@ export interface ThreadStep {
 
   // Runs a tool use under its ID, which acts once: a repeat returns what the first try became. An
   // interrupt ends the wait at once: null before the action began, and cut while it ran, since the
-  // action goes on alone.
+  // action hears the signal and stops on its own time.
   readonly runKeyed: (use: ToolUse, interrupted: AbortSignal) => Promise<KeyedUse | null>;
 
   // What a use under its ID became, or null when none began. It never acts.
@@ -135,8 +144,11 @@ export interface ThreadStep {
   // the time between its turns. A thread that works for a run hears only what held it.
   readonly isLasting: boolean;
 
-  // A pause of all of nixie holds none of the thread's work.
-  readonly runsWhileHeld: boolean;
+  readonly openedAtMs: number;
+
+  // What a pause of all of nixie leaves the thread to do: true for all its work, 'user' for what the
+  // user's own messages ask, and null for nothing.
+  readonly runsWhileHeld: true | 'user' | null;
 
   // By thread, kept for as long as the process runs.
   readonly knownTurns: Map<string, KnownTurn>;
@@ -237,6 +249,14 @@ export interface StepRun {
 }
 
 // continue: run the next step now. wait: end the work until a commit or the thread's next due time.
-// recheck: end the work and look again after the back-off, since neither may come. blockedBy: the rules
-// refuse the place of the step's model, so nothing was sent.
-export type Moved = 'continue' | 'wait' | 'recheck' | { readonly blockedBy: ModelWait };
+// recheck: end the work and look again after the back-off, since neither may come.
+export type Moved =
+  | 'continue'
+  | 'wait'
+  | 'recheck'
+
+  // Go on, and run another turn in this step: the one that opened took no message that was due.
+  | 'owe-turn'
+
+  // The rules refuse the place of the step's model, so nothing was sent.
+  | { readonly blockedBy: ModelWait };

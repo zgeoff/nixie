@@ -5,7 +5,7 @@ import type { HeldFacts } from './collect-held-spans.ts';
 test.each<{ name: string; facts: HeldFacts; expected: { fromMs: number; toMs: number }[] }>([
   {
     name: 'nothing when nothing was held',
-    facts: { holds: [], outage: null, runsWhileHeld: false },
+    facts: { holds: [], outage: null },
     expected: [],
   },
   {
@@ -20,31 +20,8 @@ test.each<{ name: string; facts: HeldFacts; expected: { fromMs: number; toMs: nu
         },
       ],
       outage: null,
-      runsWhileHeld: false,
     },
     expected: [{ fromMs: 10, toMs: 20 }],
-  },
-  {
-    name: 'only its own hold on a thread that runs through a pause',
-    facts: {
-      holds: [
-        {
-          subject: { type: 'garden.season', id: 'spring' },
-          scope: 'all',
-          sinceMs: 10,
-          untilMs: 20,
-        },
-        {
-          subject: { type: 'garden.season', id: 'spring' },
-          scope: 'cause',
-          sinceMs: 30,
-          untilMs: 40,
-        },
-      ],
-      outage: null,
-      runsWhileHeld: true,
-    },
-    expected: [{ fromMs: 30, toMs: 40 }],
   },
   {
     name: 'an outage that a pause touches as one span',
@@ -58,7 +35,6 @@ test.each<{ name: string; facts: HeldFacts; expected: { fromMs: number; toMs: nu
         },
       ],
       outage: { fromMs: 5, toMs: 20 },
-      runsWhileHeld: false,
     },
     expected: [{ fromMs: 5, toMs: 25 }],
   },
@@ -80,7 +56,6 @@ test.each<{ name: string; facts: HeldFacts; expected: { fromMs: number; toMs: nu
         },
       ],
       outage: null,
-      runsWhileHeld: false,
     },
     expected: [{ fromMs: 10, toMs: 30 }],
   },
@@ -102,7 +77,6 @@ test.each<{ name: string; facts: HeldFacts; expected: { fromMs: number; toMs: nu
         },
       ],
       outage: null,
-      runsWhileHeld: false,
     },
     expected: [
       { fromMs: 10, toMs: 20 },

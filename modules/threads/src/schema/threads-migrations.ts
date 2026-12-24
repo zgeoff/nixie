@@ -170,4 +170,21 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       ) STRICT`.execute(db);
     },
   },
+  {
+    // The projection's new version fills it at the next start.
+    name: 'add-full-turns',
+    up: async (db) => {
+      await sql`ALTER TABLE threads_threads ADD COLUMN is_turn_full INTEGER NOT NULL DEFAULT 0`.execute(
+        db,
+      );
+    },
+  },
+  {
+    name: 'add-opened-times',
+    up: async (db) => {
+      await sql`ALTER TABLE threads_threads ADD COLUMN opened_at_ms INTEGER NOT NULL DEFAULT 0`.execute(
+        db,
+      );
+    },
+  },
 ];

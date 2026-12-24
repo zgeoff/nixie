@@ -24,6 +24,7 @@ import type { AnyMessageType, RunnerOptions, Step, ThreadsScope } from '../types
 import type { ForgetWatch } from './create-forget-watch.ts';
 import { pickStepScope } from './pick-step-scope.ts';
 import type { StepScope } from './pick-step-scope.ts';
+import { readHasUserWake } from './read-has-user-wake.ts';
 import { readUserWork } from './read-user-work.ts';
 import { StepOverError } from './step-over-error.ts';
 import type { Hearing } from './write-heard-words.ts';
@@ -148,6 +149,9 @@ export async function runStep(
   let hasTaken = false;
   const watches: (() => void)[] = [];
 
+  // How much of the log the step had seen when it last looked at what is unread.
+  let readToSeq = 0;
+
   const enterStep: Step['within'] = (wired, work) =>
     deps.binding.runPort(wired, (ftx) =>
       work({
@@ -183,7 +187,7 @@ export async function runStep(
   const step: Step = {
     network: opened.network,
     within: enterStep,
-    thread: { id: threadID, run },
+    thread: { id: threadID, run, openedAtMs: thread.opened_at_ms },
     capability: {
       actor: capability.actor,
       cause: capability.cause,
@@ -200,10 +204,14 @@ export async function runStep(
       },
     },
     unread: () =>
-      ctx.read((tx) => readUnread(tx, { threadID, wakeLimit: deps.wakeLimit }, deps.types)),
+      ctx.read(async (tx) => {
+        readToSeq = await tx.readHeadSeq();
+
+        return readUnread(tx, { threadID, wakeLimit: deps.wakeLimit }, deps.types);
+      }),
     readPast: (afterMessageID, limit) =>
       ctx.read((tx) => readPast(tx, { threadID, afterMessageID, limit }, deps.types)),
-    act: async (key, operation, input) => {
+    act: async (key, operation, input, options = {}) => {
       // The finish may have committed after the step was no longer listed as running, so only the
       // thread as it is now can say the step is still its own.
       const now = await ctx.read((tx) => readThreadRow(tx, threadID));
@@ -235,14 +243,23 @@ export async function runStep(
         }
       }
 
-      const result = await capability.actByName(operation, input, { once });
+      const result = await capability.actByName(operation, input, { once, ...options });
 
       if (result.kind === 'revoked') {
         isRevoked = true;
       }
 
+      const isCalledOff = result.kind === 'stopped' && options.signal?.aborted === true;
+
+      // Whoever called it off may have ended the step already, and its place is settled all the same.
+      if (isCalledOff) {
+        await ctx.write((tx) => writeActionSettled(tx, counting, { result, hasBegun }));
+      }
+
       // Nothing to record: the host is going down, or the thread finished while this ran.
-      if (stopped.aborted || result.kind === 'stopped' || result.kind === 'revoked') {
+      const isStopped = result.kind === 'stopped' && !isCalledOff;
+
+      if (stopped.aborted || isStopped || result.kind === 'revoked') {
         throw new StepOverError(threadID);
       }
 
@@ -297,6 +314,7 @@ export async function runStep(
 
   let heardInterrupt = false;
   let hasFinishedTurn = false;
+  let isTurnFull = false;
 
   try {
     const next = await deps.options.runStep(step);
@@ -306,8 +324,18 @@ export async function runStep(
     const nextAtMs = next?.nextAtMs ?? null;
     const isTurnOpen = next?.isTurnOpen === true;
 
+    isTurnFull = isTurnOpen && next.isTurnFull === true;
+
     const endedAtMs = await commit(async (tx) => {
-      await writeStepEnded(tx, threadID, { nextAtMs, isTurnOpen, heardInterrupt });
+      // The user may have asked for a try since the step last looked, and then the next step starts now.
+      const isWaiting = isTurnFull && !(await readHasUserWake(tx, threadID, readToSeq));
+
+      await writeStepEnded(tx, threadID, {
+        nextAtMs,
+        isTurnOpen,
+        isTurnFull: isWaiting,
+        heardInterrupt,
+      });
 
       return tx.nowMs;
     });
@@ -343,8 +371,9 @@ export async function runStep(
   const left = unreadBefore.filter((id) => unreadAfter.includes(id));
 
   // What a step leaves beside a message it took wakes the next step at once, and so does what it leaves
-  // once it finished an earlier turn. Any other step that took none would step again for good.
-  const isStuck = left.length > 0 && !hasTaken && !hasFinishedTurn;
+  // once it finished an earlier turn. A full turn leaves them until it ends. Any other step that took
+  // none would step again for good.
+  const isStuck = left.length > 0 && !hasTaken && !hasFinishedTurn && !isTurnFull;
 
   if (isStuck) {
     throw new Error(
@@ -537,6 +566,9 @@ interface StepEnded {
   // The time belongs to a turn that isn't finished.
   readonly isTurnOpen: boolean;
 
+  // The open turn takes no more messages.
+  readonly isTurnFull: boolean;
+
   // false leaves an interrupt that committed as the step ended for the thread's next step.
   readonly heardInterrupt: boolean;
 }
@@ -556,6 +588,7 @@ async function writeStepEnded(
     thread.is_interrupted === 0 &&
     thread.next_at_ms === ended.nextAtMs &&
     thread.is_turn_open === (ended.isTurnOpen ? 1 : 0) &&
+    thread.is_turn_full === (ended.isTurnFull ? 1 : 0) &&
     (ended.isTurnOpen || thread.is_user_turn === 0)
   ) {
     return;
@@ -568,6 +601,7 @@ async function writeStepEnded(
       nextAtMs: ended.nextAtMs,
       heardInterrupt: ended.heardInterrupt,
       isTurnOpen: ended.isTurnOpen,
+      ...(ended.isTurnFull ? { isTurnFull: true } : {}),
     },
   });
 }

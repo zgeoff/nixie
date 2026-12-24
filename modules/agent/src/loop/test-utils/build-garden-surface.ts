@@ -61,6 +61,9 @@ export function buildGardenSurface(parts: GardenSurfaceParts): AgentSurface {
         text: wordValue(message, (operation) => reader.findOperation(operation)?.description),
         source: { type: 'threads.message', id: message.id },
         ...(message.from.kind === 'feature' ? { shownItems: hooks.shownItems ?? [] } : {}),
+        ...(message.from.kind === 'feature' && hooks.changed !== undefined
+          ? { changed: hooks.changed }
+          : {}),
       };
     },
   };

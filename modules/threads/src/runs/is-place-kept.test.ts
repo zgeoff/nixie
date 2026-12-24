@@ -30,3 +30,10 @@ test.each([
 test('it gives back the place of an action that an earlier no refused', () => {
   expect(isPlaceKept({ kind: 'rejected', earlierShortID: 'k3f9' })).toBe(false);
 });
+
+test.each([
+  { hasBegun: true, isKept: true },
+  { hasBegun: false, isKept: false },
+])('it answers $isKept for an action called off with hasBegun $hasBegun', (row) => {
+  expect(isPlaceKept({ kind: 'stopped', hasBegun: row.hasBegun })).toBe(row.isKept);
+});

@@ -609,7 +609,7 @@ test('it tells the model once how long a pause of nixie held its work', async ()
   ctx.script({ text: 'Hello.' }, { text: 'Good.' });
 
   await ctx.pause();
-  await ctx.say('Hi.');
+  await ctx.tell('The seeds shipped.');
 
   ctx.clock.advance(2 * 3_600_000);
 
@@ -772,6 +772,86 @@ test('it ends an interrupted turn at once while an action is stuck, and the mode
       'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
       expect.stringContaining('Well?'),
     ],
+  });
+});
+
+test('it stops the action that runs, and the tool that uses it, once the user interrupts', async () => {
+  const heard: AbortSignal[] = [];
+
+  const ctx = await setupTest({
+    tools: [
+      {
+        name: 'watch_gate',
+        description: 'Watches the gate until somebody opens it.',
+        inputSchema: {},
+        answer: (use) => {
+          heard.push(use.signal);
+
+          return new Promise(() => {});
+        },
+      },
+    ],
+  });
+
+  ctx.script(
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { toolUses: [{ name: 'watch_gate', input: {} }] },
+  );
+
+  const digging = Promise.withResolvers<void>();
+
+  ctx.hooks.digging = (signal) => {
+    heard.push(signal);
+
+    return digging.promise;
+  };
+
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+  await ctx.interrupt();
+  await ctx.settle();
+
+  digging.resolve();
+
+  await ctx.say('Watch the gate.');
+  await ctx.settle();
+
+  const before = heard.map((signal) => signal.aborted);
+
+  await ctx.interrupt();
+  await ctx.settle();
+
+  expect({ before, after: heard.map((signal) => signal.aborted) }).toStrictEqual({
+    before: [true, false],
+    after: [true, true],
+  });
+});
+
+test('it goes on with the turn once the run may do no more of an action', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'south' } }] },
+    { text: 'One bed is dug.' },
+  );
+
+  await ctx.plant('peas', { 'garden.dig': 1 });
+  await ctx.sayTo('peas', 'Dig both beds.');
+  await ctx.settle();
+
+  const records = await ctx.readRecords('peas');
+
+  expect({
+    dug: ctx.dug,
+    outcomes: records.flatMap((record) =>
+      record.kind === 'tool-use-ended' ? [record.outcome] : [],
+    ),
+    log: await ctx.readLog(),
+  }).toStrictEqual({
+    dug: ['north'],
+    outcomes: ['done', 'over-limit'],
+    log: ['said: One bed is dug.', 'turn finished'],
   });
 });
 

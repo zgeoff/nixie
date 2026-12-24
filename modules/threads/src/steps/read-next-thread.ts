@@ -42,6 +42,7 @@ export async function readNextThread(
       'is_interrupted',
       'next_at_ms',
       'is_user_turn',
+      'is_turn_full',
     ])
     .where('feature', '=', runner.feature)
     .where('state', '=', 'open')
@@ -72,8 +73,11 @@ export async function readNextThread(
   // would never end.
   const working = free.flatMap((thread) => (thread.run_id === null ? [] : [thread.thread_id]));
 
+  // A full turn waits for its own time, or for the user.
+  const hearing = free.filter((thread) => thread.is_turn_full === 0);
+
   const waking =
-    free.length === 0
+    hearing.length === 0
       ? []
       : await tx.db
           .selectFrom('threads_messages')
@@ -85,7 +89,7 @@ export async function readNextThread(
           .where(
             'thread_id',
             'in',
-            free.map((thread) => thread.thread_id),
+            hearing.map((thread) => thread.thread_id),
           )
           .where('state', '=', 'unread')
           .where((eb) =>

@@ -13,7 +13,11 @@ import type { Message } from '../types.ts';
 
 export interface Step<S extends Scope = AnyScope> {
   // run: the run the step works for, or null for a thread between runs or one that never has them.
-  readonly thread: { readonly id: string; readonly run: SubjectRef | null };
+  readonly thread: {
+    readonly id: string;
+    readonly run: SubjectRef | null;
+    readonly openedAtMs: number;
+  };
 
   // What the thread may do, for a runner that offers it to a model. Act through act, below, so a
   // crash repeats nothing. It leaves out each operation whose result nixie keeps no copy of, since a
@@ -37,6 +41,7 @@ export interface Step<S extends Scope = AnyScope> {
     key: string,
     operation: string,
     input: unknown,
+    options?: StepActOptions,
   ) => Promise<ActionResult | OverLimit>;
 
   // What an earlier action under the key became, or null when none began. It never acts.
@@ -70,6 +75,12 @@ export interface Step<S extends Scope = AnyScope> {
   readonly forgotten: (sinceSeq: number) => AbortSignal;
 }
 
+interface StepActOptions {
+  // Calls the action off, such as for an interrupt. One that has done nothing yet does nothing, and
+  // one whose work may have reached outside ends as failed. What it committed or sent stands.
+  readonly signal?: AbortSignal;
+}
+
 // The run may do no more of the operation. max is its limit.
 export interface OverLimit {
   readonly kind: 'over-limit';
@@ -82,6 +93,10 @@ export interface OverLimit {
 export interface StepEnd {
   readonly nextAtMs: number;
   readonly isTurnOpen?: boolean;
+
+  // The open turn takes no more messages, so what is unread starts no step before nextAtMs. It wakes the
+  // thread once the turn has ended. Only an open turn can be full.
+  readonly isTurnFull?: true;
 }
 
 export type StepTx<S extends Scope> = WriteTx<S> & {
