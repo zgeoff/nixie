@@ -8,7 +8,7 @@ nixie's own. The page is `/servers`.
 - servers: each server with its description, its address, how it is connected, its trouble, and its
   tools. Each tool says "only reads" or "changes things".
 - connect with a key: "Connect a server" opens a form that takes the name, the address and a key.
-  "Connect" takes a passkey, and the tools show within moments.
+  "Connect it" takes a passkey, and the tools show within moments.
 - change: the same form with all but the key filled in. An empty key keeps the one that nixie has.
 - disconnect: removes the server, its tools and its key after a confirmation.
 - use: the assistant finds a server's tool by search. A read runs at once, and a change waits for
@@ -23,26 +23,38 @@ nixie's own. The page is `/servers`.
 
 ## How to drive it
 
-`tool-server` gives the address and the key of a stand-in server that the harness runs. Add a
-passkey first, as the [sign-in map](feature-sign-in.md) says, because "Connect" takes one:
+Read the address and the key of the harness's own stand-in server from `tool-server`. Fill in the
+form with them by the refs of the snapshot, with the name `greenhouse`. "Connect it" takes a
+passkey, so press "Add a passkey" in the dialog that opens when nixie holds none.
 
 ```wringer
 bun verify action tool-server
 bun verify browser goto /servers
 bun verify browser snapshot --until-text 'Connect a server'
-bun verify action script-reply --text Watered. --server-tool '{"server":"greenhouse","tool":"water_bed"}'
-bun verify proposals --tool greenhouse.water_bed
-bun verify action tool-server --state changed
-bun verify action advance-clock --minutes 60
+bun verify browser click --role button --name 'Connect it'
 ```
 
-Fill in the form by the refs of the snapshot, with the name `greenhouse`, and press "Connect". Then
-queue the reply, send a message, and approve the call on its card. After `--state changed`, move the
-clock, and read the line in the conversation. After `--state off`, move it again, and read the
-trouble and the next try on the page.
+To use a tool, queue a reply that calls it, and send a message. `read_beds` and `draw_plan` only
+read, and `draw_plan` answers with a picture. `water_bed` waits for approval, so approve it on
+"Approvals", with another reply queued first for the turn that the approval starts:
+
+```wringer
+bun verify action script-reply --text Watered. --server-tool '{"server":"greenhouse","tool":"water_bed"}'
+bun verify proposals --tool greenhouse.water_bed
+```
+
+Change the server's tools, and read the line in the conversation. Then make the server refuse every
+request with `--state off`, move the clock again, reload `/servers`, and read the trouble and the
+next try:
+
+```wringer
+bun verify action tool-server --state changed
+bun verify action advance-clock --minutes 61
+```
 
 ## Gotchas
 
-- nixie lists the tools again at most once a minute, and only when work starts or an hour passed. So
-  a state of `tool-server` shows nowhere until the clock moves.
+- Move the clock after each `tool-server --state`, because nixie lists the tools again only when
+  work starts or an hour passed.
+- Reload the page to see the first 2 failures in a row. An open page hears of the third.
 - Only the scripted model can call a tool by `script-reply`.
