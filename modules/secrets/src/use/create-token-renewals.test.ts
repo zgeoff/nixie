@@ -7,6 +7,7 @@ import { createTokenRenewals } from './create-token-renewals.ts';
 
 function setupTest(answer: (signal: AbortSignal | null | undefined) => Promise<Response>) {
   const sent: string[] = [];
+  const failing: string[] = [];
   const clock = manualClock(0);
 
   const renewals = createTokenRenewals({
@@ -17,6 +18,7 @@ function setupTest(answer: (signal: AbortSignal | null | undefined) => Promise<R
 
   return {
     sent,
+    failing,
     clock,
     read: (tokenURL: string) =>
       renewals.read('account', {
@@ -41,7 +43,11 @@ function setupTest(answer: (signal: AbortSignal | null | undefined) => Promise<R
             close: () => {},
           }),
         readIsShared: () => Promise.resolve(false),
-        noteFailing: () => Promise.resolve(),
+        noteFailing: (reason) => {
+          failing.push(reason);
+
+          return Promise.resolve();
+        },
         slot: {
           read: () =>
             Promise.resolve({
@@ -92,14 +98,36 @@ test.each([
   await expect(reading).rejects.toThrow('the account must be signed in again');
 });
 
-test('it reads a busy provider as no word on the account, whatever code it answers', async () => {
+test('it counts a 429, a 200 with no access token and an unknown 4xx code as service errors, never as a refusal', async () => {
+  const answers = [
+    Response.json({ error: 'invalid_grant' }, { status: 429 }),
+    Response.json({}),
+    Response.json({ error: 'unknown' }, { status: 400 }),
+  ];
+
   const ctx = setupTest(() =>
-    Promise.resolve(Response.json({ error: 'invalid_grant' }, { status: 429 })),
+    Promise.resolve(answers.shift() ?? Response.json({ access_token: 'access-turnip-1' })),
   );
 
-  const reading = ctx.read('https://login.test/token');
+  const failed = {
+    message: 'the account service did not renew the sign-in',
+    why: 'renewal-failed',
+  };
 
-  await expect(reading).rejects.toThrow('the account service did not renew the sign-in');
+  await expect(ctx.read('https://login.test/token')).rejects.toMatchObject(failed);
+
+  ctx.clock.advance(60_000);
+
+  await expect(ctx.read('https://login.test/token')).rejects.toMatchObject(failed);
+
+  ctx.clock.advance(60_000);
+
+  await expect(ctx.read('https://login.test/token')).rejects.toMatchObject(failed);
+
+  expect({ asked: ctx.sent.length, failing: ctx.failing }).toStrictEqual({
+    asked: 3,
+    failing: ['refused'],
+  });
 });
 
 test('it gives up on a provider that holds the renewal for 30 seconds', async () => {
