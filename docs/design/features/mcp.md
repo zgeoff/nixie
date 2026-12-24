@@ -57,6 +57,9 @@ return kit.feature({
   next. nixie looks every hour too, so you hear of a change when nothing is at work.
 - **nixie's return address for a sign-in is a new one.** Add it to the client that you registered on
   each server before you sign in there again. The server's row on the page shows it.
+- **A tool takes only the arguments that its form names.** v1 also passes on others. You lose a tool
+  that works only with arguments it doesn't name. The assistant reads that the tool takes no such
+  argument.
 - **A new private range means a new sign-in too.** A sign-in is renewed only within the range that
   it began with.
 
@@ -220,8 +223,9 @@ Built, apart from the lines marked `NEW`, which are all mcp's own:
   words that the form gives to choose from. A rule from "allow from now on" covers only calls with
   the same ones, whatever the free text is.
 - A call with an argument that the form doesn't name is refused, because no rule could tell what it
-  holds. A form that says it takes other arguments has no `content`. Every argument is then hidden,
-  and a condition such as `has(args.force)` is false when the argument was given.
+  holds. That is so for a form that allows others outright too, and nixie shows the assistant such a
+  form as one that takes only the arguments it names. An argument that is an object may still hold
+  any names inside it, and it counts as free text.
 - A tool is left out when a reference stands in place of its arguments, because the rules read the
   names of the arguments and follow no reference.
 - `toOutputSchema` checks the data as `toInputSchema` checks the input, and marks the whole value
