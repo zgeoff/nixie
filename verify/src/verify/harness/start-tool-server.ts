@@ -14,7 +14,13 @@ export interface ToolServer {
 }
 
 const KEY = 'a-made-up-key';
-const bedForm = { type: 'object', properties: { bed: { type: 'string' } } };
+
+// It allows arguments that it doesn't name, which nixie refuses.
+const waterForm = {
+  type: 'object',
+  properties: { bed: { type: 'string' }, flood: { type: 'boolean' } },
+  additionalProperties: true,
+};
 
 const readBeds = {
   name: 'read_beds',
@@ -34,11 +40,11 @@ const TOOLS = {
   on: [
     readBeds,
     drawPlan,
-    { name: 'water_bed', description: 'Waters a bed.', inputSchema: bedForm },
+    { name: 'water_bed', description: 'Waters a bed.', inputSchema: waterForm },
   ],
   changed: [
     readBeds,
-    { name: 'water_bed', description: 'Waters a bed for an hour.', inputSchema: bedForm },
+    { name: 'water_bed', description: 'Waters a bed for an hour.', inputSchema: waterForm },
     { name: 'open_vents', description: 'Opens the vents.', inputSchema: { type: 'object' } },
   ],
 } as const;
