@@ -144,14 +144,19 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
   const listed =
     listedAddress === null ? null : pickProviderID({ ...profile, baseURL: listedAddress });
 
-  const wayBack = listed === null ? '' : `, or unset NIXIE_MODEL_BASE_URL to use ${listed}`;
+  const unwanted = [
+    'NIXIE_MODEL_BASE_URL',
+    ...HOME_ONLY.filter((name) => settings[name] !== undefined),
+  ].join(', ');
+
+  const wayBack = listed === null ? '' : `, or unset ${unwanted} to use ${listed}`;
 
   const isListedThere =
     listedAddress !== null && new URL(listedAddress).origin === new URL(profile.baseURL).origin;
 
   const owner = provider === 'home' ? pickAddressOwner(profile.baseURL) : provider;
 
-  // The key of one provider would go to another, whatever else the settings say of a model at home.
+  // The key of one provider would go to another.
   if (owner !== null && !isListedThere) {
     return {
       kind: 'invalid',

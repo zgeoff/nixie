@@ -440,35 +440,40 @@ test.each([
     model: 'gpt-5.5',
     baseURL: 'https://api.anthropic.com',
     owner: 'anthropic-key',
-    wayBack: ', or unset NIXIE_MODEL_BASE_URL to use openai-key',
+    wayBack:
+      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use openai-key',
   },
   {
     api: 'openai-responses',
     model: 'gpt-5.5',
     baseURL: 'HTTPS://API.Anthropic.COM:443/shed/../v1/',
     owner: 'anthropic-key',
-    wayBack: ', or unset NIXIE_MODEL_BASE_URL to use openai-key',
+    wayBack:
+      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use openai-key',
   },
   {
     api: 'openai-responses',
     model: 'gpt-5.5',
     baseURL: 'https://openrouter.ai/shed',
     owner: 'openrouter',
-    wayBack: ', or unset NIXIE_MODEL_BASE_URL to use openai-key',
+    wayBack:
+      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use openai-key',
   },
   {
     api: 'openai-responses',
     model: 'gpt-5.5',
     baseURL: 'https://chatgpt.com/backend-api/codex',
     owner: 'chatgpt-plan',
-    wayBack: ', or unset NIXIE_MODEL_BASE_URL to use openai-key',
+    wayBack:
+      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use openai-key',
   },
   {
     api: 'anthropic-messages',
     model: 'claude-haiku-5-5',
     baseURL: 'https://api.openai.com/v1',
     owner: 'openai-key',
-    wayBack: ', or unset NIXIE_MODEL_BASE_URL to use anthropic-key',
+    wayBack:
+      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use anthropic-key',
   },
   {
     api: 'anthropic-messages',
@@ -476,7 +481,8 @@ test.each([
     credential: 'claude_plan',
     baseURL: 'https://api.openai.com',
     owner: 'openai-key',
-    wayBack: ', or unset NIXIE_MODEL_BASE_URL to use claude-plan',
+    wayBack:
+      ', or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_MODEL_WITHIN, NIXIE_MODEL_SEES_PICTURES to use claude-plan',
   },
   {
     api: 'openai-responses',
@@ -495,6 +501,7 @@ test.each([
       NIXIE_MODEL: row.model,
       NIXIE_MODEL_CREDENTIAL: row.credential,
       NIXIE_MODEL_BASE_URL: row.baseURL,
+      NIXIE_MODEL_CONTEXT_WINDOW: '200000',
       NIXIE_MODEL_WITHIN: '192.168.1.20/32',
       NIXIE_MODEL_SEES_PICTURES: 'yes',
     }).settings,
