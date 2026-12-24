@@ -49,7 +49,11 @@ async function writeRun(db: CodeDb, event: EventEnvelope): Promise<void> {
 
   await db
     .insertInto('code_runs')
-    .values({ run_id: event.subject.id, event_id: event.eventID })
+    .values({
+      run_id: event.subject.id,
+      event_id: event.eventID,
+      is_imported: event.kind === CODE_KINDS.runImported ? 1 : 0,
+    })
     .onConflict((conflict) => conflict.doNothing())
     .execute();
 
