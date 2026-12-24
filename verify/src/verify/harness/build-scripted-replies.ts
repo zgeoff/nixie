@@ -1,10 +1,12 @@
-import type { z } from 'zod';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import type { WaitClock } from '../types.ts';
 import { addToolSearches } from './add-tool-searches.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
+import { collectToolResults } from './collect-tool-results.ts';
 import type { controlRoutes } from './control-routes.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
@@ -33,6 +35,11 @@ export function buildScriptedReplies(
   const ruleCondition =
     reply.ruleCondition === undefined ? [] : buildMandateReplies(reply.ruleCondition);
 
+  const ruleWrite =
+    reply.ruleWrite === undefined
+      ? []
+      : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
+
   const notebook = buildNotebookReplies(reply, forConversation);
 
   const skillRead = (reply.skillRead?.names ?? []).map((name) => ({
@@ -45,10 +52,13 @@ export function buildScriptedReplies(
     ...memory,
     ...reminder,
     ...ruleCondition,
+    ...ruleWrite,
     ...notebook,
     ...skillRead,
     ...codeRun,
-    ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
+    ...(reply.task === undefined
+      ? []
+      : [buildTaskStart(reply.task), ...buildTaskGrant(reply.task)]),
     { text: reply.text, ...forConversation },
     ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
   ]);
@@ -67,7 +77,7 @@ function buildReminderInput(reminder: ReminderScript, clock: Pick<WaitClock, 'no
 type TaskScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['task']>;
 
 function buildTaskStart(task: TaskScript): ScriptedReply {
-  const { reply: _reply, memory: _memory, persona, ...start } = task;
+  const { reply: _reply, memory: _memory, grant: _grant, persona, ...start } = task;
 
   return {
     toolUse: {
@@ -76,6 +86,29 @@ function buildTaskStart(task: TaskScript): ScriptedReply {
     },
     when: isConversationTurn,
   };
+}
+
+const createdSchema = z.looseObject({ taskID: z.string() });
+
+// The offer names the task by the result of the call that created it.
+function buildTaskGrant(task: TaskScript): ScriptedReply[] {
+  if (task.grant !== true) {
+    return [];
+  }
+
+  const input = (body: ScriptedBody) => {
+    const created = collectToolResults(body, 'tasks_create').findLast(
+      (result) => result.input['name'] === task.name,
+    );
+
+    const found = createdSchema.safeParse(created?.value).data;
+
+    invariant(found !== undefined, `the request holds no created task "${task.name}"`);
+
+    return { taskID: found.taskID };
+  };
+
+  return [{ toolUse: { name: 'rules_grant_task', input }, when: isConversationTurn }];
 }
 
 function buildTaskTurn(task: TaskScript): ScriptedReply[] {

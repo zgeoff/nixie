@@ -10,7 +10,6 @@ test('it puts a draft of an existing rule in its place, at the next version', ()
     collectDraftRules(
       [notes, mail],
       { rule: 'u-notes', body: { name: 'notes', ruling: 'allow' } },
-      [],
       Date.UTC(2031, 2, 3),
     ),
   ).toStrictEqual({
@@ -23,7 +22,6 @@ test('it puts a draft of an existing rule in its place, at the next version', ()
         atMs: Date.UTC(2031, 2, 3),
         changedSeq: 0,
         body: { name: 'notes', ruling: 'allow' },
-        issues: [],
       },
     ],
     draft: {
@@ -33,7 +31,6 @@ test('it puts a draft of an existing rule in its place, at the next version', ()
       atMs: Date.UTC(2031, 2, 3),
       changedSeq: 0,
       body: { name: 'notes', ruling: 'allow' },
-      issues: [],
     },
   });
 });
@@ -44,7 +41,6 @@ test('it adds a draft of a new rule beside the rules in force', () => {
   const drafted = collectDraftRules(
     [mail],
     { rule: null, body: { name: 'notes', ruling: 'allow' } },
-    ['an issue'],
     0,
   );
 
@@ -57,13 +53,12 @@ test('it adds a draft of a new rule beside the rules in force', () => {
       atMs: 0,
       changedSeq: 0,
       body: { name: 'notes', ruling: 'allow' },
-      issues: ['an issue'],
     },
   ]);
 });
 
 test('it returns null for a draft of a rule that is not in force', () => {
   expect(
-    collectDraftRules([], { rule: 'u9', body: { name: 'notes', ruling: 'allow' } }, [], 0),
+    collectDraftRules([], { rule: 'u9', body: { name: 'notes', ruling: 'allow' } }, 0),
   ).toBeNull();
 });

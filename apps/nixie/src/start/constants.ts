@@ -74,6 +74,7 @@ export const LONG_QUESTION_OPERATIONS = [
   'skills.restore',
   'rules.change',
   'rules.grant-task',
+  'rules.suggest',
   'instructions.change',
 ] as const satisfies readonly (keyof NixieOperations)[];
 

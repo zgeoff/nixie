@@ -1609,6 +1609,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'rules.history',
     'rules.list',
     'rules.suggest',
+    'rules.take-back-task',
     'rules.test',
     'scripts.result',
     'scripts.run',

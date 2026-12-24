@@ -97,6 +97,21 @@ test('it queues the mandate call with its condition and note before the reply', 
   ]);
 });
 
+test('it queues the call that proposes a lasting rule before the reply', () => {
+  const rule = { name: 'forget notes', ruling: 'allow' as const, effects: ['notebook.forget'] };
+
+  const replies = buildScriptedReplies(
+    { text: 'The rule waits for you.', ruleWrite: rule },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
+    { toolUse: { name: 'tool_search', input: { query: 'rules_change', limit: 1 } } },
+    { toolUse: { name: 'rules_change', input: { kind: 'write', body: rule } } },
+    { text: 'The rule waits for you.' },
+  ]);
+});
+
 test("it queues the task start and the reply for the conversation, and the task's reply for the task", () => {
   const replies = buildScriptedReplies(
     {
@@ -218,6 +233,44 @@ test('it retires the one note, and forgets the other at the version it read', ()
     { name: 'tool_search', input: { query: 'notebook_forget', limit: 1 } },
     { name: 'notebook_forget', input: { noteID: 'nte_b2', version: 3 } },
     'The forget waits for you.',
+  ]);
+});
+
+test('it offers the rules of the task it created, once the task has its ID', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'The offer waits for you.',
+      task: {
+        name: 'Tidy notes',
+        brief: 'Forget the old ones.',
+        reply: 'Tidied.',
+        ongoing: true,
+        actions: ['notebook_forget'],
+        grant: true,
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'tasks_create', input: { name: 'Tidy notes' }, result: '{"taskID":"tsk_a1"}' },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'tasks_create', limit: 1 } },
+    {
+      name: 'tasks_create',
+      input: {
+        name: 'Tidy notes',
+        brief: 'Forget the old ones.',
+        ongoing: true,
+        actions: ['notebook_forget'],
+      },
+    },
+    { name: 'tool_search', input: { query: 'rules_grant_task', limit: 1 } },
+    { name: 'rules_grant_task', input: { taskID: 'tsk_a1' } },
+    'The offer waits for you.',
+    'Tidied.',
   ]);
 });
 

@@ -5,20 +5,31 @@ import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { collectMandateViews } from './collect-mandate-views.ts';
+import { MandatesSection } from './mandates-section.tsx';
+import { RuleSummary } from './rule-summary.tsx';
 
-// The rules that decide which actions run, ask or are refused, each with its version.
+// The rules that decide which actions run, ask or are refused, with the mandates above them.
 export function RulesPage(): ReactNode {
   const nixie = useNixieClient();
   const [isAll, setAll] = useState(false);
   const state = isAll ? 'any' : 'active';
   const listed = useQuery(buildOperationQuery(nixie, 'rules.list', { state }));
-  const rules = listed.data ?? [];
+  const standing = useQuery(buildOperationQuery(nixie, 'rules.list-standing', {}));
+  const groups = collectMandateViews(standing.data?.mandates ?? [], listed.data ?? []);
 
   return (
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>Rules</h1>
+      {standing.isError ? (
+        <p role="alert">The mandates did not load. {describeCallError(standing.error)}</p>
+      ) : null}
+      {standing.isSuccess ? <MandatesSection groups={groups} /> : null}
+      <h2 className={pageStyles.subheading}>Standing rules</h2>
+      <Link className={pageStyles.link} to="/rules/new">
+        New rule
+      </Link>
       <label className={pageStyles.check}>
         <input
           checked={isAll}
@@ -44,31 +55,12 @@ export function RulesPage(): ReactNode {
           </button>
         </p>
       ) : null}
-      {listed.isSuccess && rules.length === 0 ? (
+      {listed.isSuccess && groups.rest.length === 0 ? (
         <p className={pageStyles.muted}>No rule is in force.</p>
       ) : null}
       <ul aria-label="Rules" className={pageStyles.list}>
-        {rules.map((rule) => (
-          <li className={pageStyles.row} key={rule.rule}>
-            <Link className={pageStyles.link} params={{ rule: rule.rule }} to="/rules/$rule">
-              {rule.body?.name ?? `Rule ${rule.rule}, which would not open`}
-            </Link>
-            <span className={pageStyles.muted}>
-              {[
-                rule.rule,
-                rule.state === 'retired' ? 'Retired' : null,
-                rule.body === null ? null : rule.body.ruling,
-                `version ${String(rule.version)}`,
-              ]
-                .filter((part) => part !== null)
-                .join(' · ')}
-              {' · changed '}
-              <ShownTime atMs={rule.atMs} />
-            </span>
-            {rule.issues.length === 0 ? null : (
-              <span className={pageStyles.muted}>{rule.issues.join(' ')}</span>
-            )}
-          </li>
+        {groups.rest.map((rule) => (
+          <RuleSummary key={rule.rule} rule={rule} />
         ))}
       </ul>
     </main>

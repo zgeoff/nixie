@@ -105,7 +105,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'backups.stage': ['you', 'conversation', 'host'],
     'backups.read': ['you', 'conversation'],
 
-    // Only the conversation proposes a mandate.
+    // Only the conversation proposes a mandate or a rule. What lets it do more always asks you.
+    'rules.change': ['you', 'conversation'],
     'rules.list-standing': ['you', 'conversation'],
     'rules.propose-mandate': ['you', 'conversation'],
     'rules.end-mandate': ['you'],
@@ -115,6 +116,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
 
     // The conversation offers the rules of a task it created. The offer always asks you.
     'rules.grant-task': ['you', 'conversation'],
+    'rules.take-back-task': ['you'],
 
     // The memory each turn starts with, which no model sees as a tool.
     'memory.context': ['you', 'context'],
@@ -125,7 +127,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'agent.read-results': threads,
     'rules.list': ['you'],
     'rules.history': ['you'],
-    'rules.change': ['you'],
     'rules.test': ['you'],
     'devices.issue-code': ['you'],
     'devices.list': ['you'],

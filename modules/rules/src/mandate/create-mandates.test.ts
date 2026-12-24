@@ -280,6 +280,23 @@ test('it keeps a mandate active for its other rules once you edit one, which lis
   });
 });
 
+test('it lists each rule with the mandate that holds it, and one you edited with none', async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.openMandate(['notebook.write', 'notebook.tag']);
+
+  await ctx.editRule('notebook.write');
+
+  const listed = await ctx.owner.act('rules.list', {});
+
+  invariant(listed.kind === 'done', 'you can list the rules');
+
+  expect(listed.value.map((rule) => [rule.body?.effects, rule.mandateID])).toIncludeSameMembers([
+    [['rules.list-standing'], null],
+    [['notebook.write'], null],
+    [['notebook.tag'], opened.mandate],
+  ]);
+});
+
 test('it leaves the rule you edited in force when you end its mandate, and leaves out the one you retired', async () => {
   const ctx = await setupTest();
   const opened = await ctx.openMandate(['notebook.write', 'notebook.tag', 'notebook.read']);

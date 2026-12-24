@@ -1,6 +1,7 @@
 import type { Operation, ReadTx, WiredReadPort, WriteTx } from '@heynixie/kernel';
 import { done, refuse } from '@heynixie/kernel';
 import type { z } from 'zod';
+import { renderQuoted } from '../mandate/render-quoted.ts';
 import type { TaskRuleChange, TaskRuleChanges } from '../propose/collect-task-rule-changes.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import type { WrittenRule } from '../types.ts';
@@ -92,7 +93,7 @@ export function buildGrantTask(
       const refused = plan.proposed.refused;
 
       return {
-        sentence: `Let the task "${plan.task.name}" run without asking`,
+        sentence: `Let the task ${renderQuoted(plan.task.name)} run without asking`,
         fields: [
           { label: 'Tools', value: plan.task.operations.join(', ') },
           ...changes.map((change, index) => ({
@@ -131,6 +132,7 @@ export function buildGrantTask(
           clear: {
             taskType: plan.task.task.type,
             taskID: plan.task.task.id,
+            actionID: tx.action.id,
             change: change.rule === null ? 'added' : 'excepted',
             version: written.version,
           },

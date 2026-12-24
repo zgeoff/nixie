@@ -12,7 +12,6 @@ export function buildMockStoredRule(
     atMs: 0,
     changedSeq: 0,
     body,
-    issues: [],
     ...overrides,
   };
 }

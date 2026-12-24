@@ -11,6 +11,9 @@ test('it names a credited rule by its name', () => {
       atMs: 1_800_000_000_000,
       body: { name: 'water the ferns', ruling: 'allow' as const },
       issues: [],
+      words: null,
+      lastDecidedAtMs: null,
+      mandateID: null,
     },
   ];
 
@@ -27,6 +30,9 @@ test('it names a rule that would not open by its short ID', () => {
       atMs: 1_800_000_000_000,
       body: null,
       issues: ['the stored rule is damaged'],
+      words: null,
+      lastDecidedAtMs: null,
+      mandateID: null,
     },
   ];
 
