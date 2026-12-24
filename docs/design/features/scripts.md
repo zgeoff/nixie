@@ -300,8 +300,10 @@ There is no page for code runs. The activity page shows the program and its outp
 file that a code run wrote forgets the whole code run, and the page says so first.
 
 Such a forget takes the files, what the program printed, and each message that sent one of the
-files. Two things stay, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md), and
-the confirmation names both:
+files. The confirmation says "The program stays, and so does the caption of each file it sent." The
+line is the same wherever you start the forget, and comes before the general one, which says that
+replies and memories can still repeat the text. Two things stay, because
+[a forget is narrow](../../decisions/0072-forget-is-narrow.md):
 
 - the caption of a sent file, in the input and the card of the action that sent it;
 - the program and the caption as the model wrote them, in its transcript, with any words of a file

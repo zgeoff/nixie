@@ -199,7 +199,9 @@ apply: async (tx, input) => {
   objects as a tool's input.
 - A forget of the action takes its record and its result. The agent keeps the call as the model
   wrote it in the transcript, and the forget leaves that, as
-  [decision 0072](../../decisions/0072-forget-is-narrow.md) says. The confirmation says so.
+  [decision 0072](../../decisions/0072-forget-is-narrow.md) says. The confirmation says "What nixie
+  wrote to make this call stays in its own record of the conversation." The line comes before the
+  general one, which says that replies and memories can still repeat the text.
 - The card shows the words of a message. For a tool call it shows the tool's name and the time,
   since the result can be very long.
 
