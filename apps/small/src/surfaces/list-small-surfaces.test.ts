@@ -56,9 +56,9 @@ test('it gives a model the regular tools alone, with nothing of execute', async 
   }).toStrictEqual({
     tools: ['reminders_list', 'reminders_set', 'tool_search'],
     listed: '[]',
-    unknown: 'You have no tool named execute.',
+    unknown: 'You have no tool named execute. Search for one with tool_search.',
     isScriptFound: false,
-    asked: expect.stringContaining('Waiting for approval'),
+    asked: expect.stringContaining('approval as `'),
     isSet: true,
   });
 });
@@ -108,7 +108,7 @@ test('it gives a model execute alone, which runs, reads and stops a script', asy
     tools: ['execute', 'execute_result', 'execute_stop'],
     refused: 'You have no tool named reminders_list. Call it from a script, with execute.',
     read: expect.stringContaining('"state":"waits"'),
-    asked: expect.stringContaining('Waiting for approval'),
+    asked: expect.stringContaining('approval as `'),
     isStopped: true,
   });
 });
@@ -155,7 +155,7 @@ test('it gives a model both, and the search of the regular tools finds none of e
     listed: '[]',
     ran: expect.stringContaining('"operation":"reminders.list","became":"done"'),
     isScriptFound: false,
-    unknown: 'You have no tool named garden_rake.',
+    unknown: 'You have no tool named garden_rake. Search for one with tool_search.',
   });
 });
 

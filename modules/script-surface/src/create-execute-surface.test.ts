@@ -1733,7 +1733,7 @@ test('it ends a script that a restore cut, sends nothing again, and tells its ca
       value: {
         state: 'stopped',
         isPrivate: false,
-        why: 'nixie was restored from a backup, and part of this may have happened. Look before you do it again',
+        why: 'nixie was restored from a backup, and part of this may have happened. Check before you do it again',
         actions: [],
         pictures: [],
       },

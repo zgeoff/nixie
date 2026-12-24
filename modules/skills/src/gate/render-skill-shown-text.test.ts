@@ -89,7 +89,7 @@ test('it asks for skills_read when the first covering skill alone is too long to
   );
 
   expect(shown).toStrictEqual({
-    text: 'notebook_write did not run. The instructions for garden are too long to show here. Read the whole skill with skills_read before retrying.',
+    text: 'notebook_write did not run. The instructions for garden are too long to show here. Read the whole skill with skills_read before you call it again.',
     shown: [],
   });
 });

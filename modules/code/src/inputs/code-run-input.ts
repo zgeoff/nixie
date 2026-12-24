@@ -3,13 +3,14 @@ import { z } from 'zod';
 import { CODE_RUN_LIMITS } from '../constants.ts';
 
 const PATH_PATTERN = /^[A-Za-z0-9._/-]+$/u;
+const BAD_PATH = 'must be at most 200 letters, digits, dots, underscores, hyphens and slashes';
 
 const codeRunFileInput = z.strictObject(
   {
     path: z
       .string()
-      .regex(PATH_PATTERN, { error: (issue) => describeBadPath(issue.input) })
-      .max(CODE_RUN_LIMITS.pathCharacters, { error: (issue) => describeBadPath(issue.input) })
+      .regex(PATH_PATTERN, { error: BAD_PATH })
+      .max(CODE_RUN_LIMITS.pathCharacters, { error: BAD_PATH })
       .describe(
         'Where the file lands, relative to the work folder and outside out/, such as data/orders.csv.',
       ),
@@ -20,7 +21,7 @@ const codeRunFileInput = z.strictObject(
   { error: 'give each file a path and the ID of a file, and nothing else' },
 );
 
-// The input of code.run, with its rules across files: no empty, "." or ".." segment, nothing under
+// The input of code.run, with its rules across files: no part that is empty or only dots, nothing under
 // out/, no path twice, and no path that is also a folder of another.
 export const codeRunInput = z.strictObject(
   {
@@ -51,7 +52,11 @@ export const codeRunInput = z.strictObject(
         const problem = findPathProblem(files.map((entry) => entry.path));
 
         if (problem !== null) {
-          ctx.addIssue({ code: 'custom', message: problem });
+          ctx.addIssue({
+            code: 'custom',
+            path: [problem.index, 'path'],
+            message: problem.message,
+          });
         }
       })
       .optional()
@@ -62,30 +67,33 @@ export const codeRunInput = z.strictObject(
   { error: (issue) => pickUnknownKeyIssue(issue) },
 );
 
-function describeBadPath(path: unknown): string {
-  return `write the path ${String(path).slice(0, 40)} in at most 200 letters, digits, ".", "_", "-" and "/"`;
+interface PathProblem {
+  readonly index: number;
+  readonly message: string;
 }
 
-function findPathProblem(paths: readonly string[]): string | null {
-  for (const path of paths) {
+function findPathProblem(paths: readonly string[]): PathProblem | null {
+  for (const [index, path] of paths.entries()) {
     const segments = path.split('/');
 
     if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
-      return `the path ${path} has an empty, "." or ".." segment`;
+      return { index, message: 'has a part that is empty or only dots' };
     }
 
     if (segments[0] === 'out') {
-      return `the path ${path} is under out/, which holds the files the program writes`;
+      return { index, message: 'is under out/, which holds the files the program writes' };
     }
   }
 
-  if (new Set(paths).size !== paths.length) {
-    return 'a path is listed twice';
+  const repeat = paths.findIndex((path, index) => paths.indexOf(path) !== index);
+
+  if (repeat !== -1) {
+    return { index: repeat, message: 'is the path of an earlier file' };
   }
 
-  const folder = paths.find((path) => paths.some((other) => other.startsWith(`${path}/`)));
+  const folder = paths.findIndex((path) => paths.some((other) => other.startsWith(`${path}/`)));
 
-  return folder === undefined ? null : `the path ${folder} is both a file and a folder`;
+  return folder === -1 ? null : { index: folder, message: 'is a folder of another file' };
 }
 
 function pickUnknownKeyIssue(issue: z.core.$ZodRawIssue): string | undefined {

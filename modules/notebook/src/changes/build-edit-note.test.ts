@@ -163,7 +163,7 @@ test('it refuses a stale edit to the assistant with no word of the note', async 
     actionID: expect.any(String),
     refusal: { kind: 'stale', noteID: written.noteID, version: 2 },
     sentence:
-      'The note changed to version 2 since it was read, so nothing was edited. Read it again before you edit it.',
+      'The note is now at version 2, so nothing changed. Read it again with notebook_read before you edit it.',
     isPrivate: true,
   });
 });

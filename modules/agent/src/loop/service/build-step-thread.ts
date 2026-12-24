@@ -1,10 +1,11 @@
 import type { ActionResult, Scope, ShortIDs } from '@heynixie/kernel';
 import type { Message, OverLimit, Step } from '@heynixie/threads';
 import { findMessageType } from '@heynixie/threads';
+import { isOneOf } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { actOnce } from '../../act-once.ts';
 import type { RequestVerdict, ThreadMessage, ToolStep, ToolSurface, ToolUse } from '../../types.ts';
-import { CUT_ACTION_TEXT } from '../constants.ts';
+import { CUT_ACTION_TEXT, CUT_ACTION_TEXTS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { KeyedUse, KnownTurn, LoopThread, ProcessStart } from '../turn/types.ts';
 import { waitForAbort } from '../turn/wait-for-abort.ts';
@@ -103,7 +104,7 @@ export function buildStepThread<S extends Scope>(
     };
 
     const hearResult = (result: ActionResult | OverLimit) => {
-      heard.isCut = result.kind === 'failed' && result.reason === CUT_ACTION_TEXT;
+      heard.isCut = result.kind === 'failed' && isOneOf(result.reason, CUT_ACTION_TEXTS);
       heard.questionShortID = result.kind === 'asked' ? result.shortID : null;
     };
 
@@ -249,7 +250,7 @@ export function buildStepThread<S extends Scope>(
 
         const shortID = await readActionID(result, parts.readShortID);
 
-        return { operation, result, shortID };
+        return { tool: toolName, result, shortID };
       },
       isInterrupted: () => step.interrupted.aborted,
       isForUser: step.isForUser,

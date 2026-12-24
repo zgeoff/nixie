@@ -135,7 +135,7 @@ test('it never repeats a prepare that a restart cut off, and answers with the se
       kind: 'failed',
       actionID: expect.any(String),
       reason:
-        'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+        "This call was interrupted, and nixie doesn't know whether it ran. Check before you do it again.",
     },
     digs: 1,
   });
@@ -167,7 +167,7 @@ test('it never repeats a prepare that a crash cut off, and answers with the sent
       kind: 'failed',
       actionID: expect.any(String),
       reason:
-        'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+        "This call was interrupted, and nixie doesn't know whether it ran. Check before you do it again.",
     },
     digs: 1,
   });

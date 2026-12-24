@@ -92,7 +92,7 @@ function renderPins(items: ContextItems, view: ContextView): string {
 }
 
 function formatLine(item: RecalledItem, view: ContextView): string {
-  const author = item.provenance === 'owner' ? '' : ', written by the assistant';
+  const author = item.provenance === 'owner' ? '' : ', written by you';
   const first = view.formatDay(item.createdAtMs);
   const current = view.formatDay(item.editedAtMs);
   const days = first === current ? first : `${first} · edited ${current}`;

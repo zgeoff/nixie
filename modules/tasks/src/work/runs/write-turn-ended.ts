@@ -17,7 +17,7 @@ import { writeRunEnded } from './write-run-ended.ts';
 import { writeRunHeld } from './write-run-held.ts';
 
 const CUT: TurnFailure = {
-  text: 'It made as many model requests as one turn may, without finishing. Start it again with a narrower brief.',
+  text: 'It made as many model requests as one turn may, without finishing. Create it again with a narrower brief.',
   lastError: null,
 };
 
@@ -135,7 +135,7 @@ async function writeFailure(
     key: `failed/${failed.run.run_id}`,
     value: {
       name: await readTaskName(tx, failed.task),
-      text: failure?.text ?? 'nixie kept no reason.',
+      text: failure?.text ?? "nixie doesn't know why.",
       lastError: lastError === null ? null : cutLastError(lastError),
     },
     copies: [{ type: TASK_SUBJECT_TYPE, id: failed.task.task_id }],

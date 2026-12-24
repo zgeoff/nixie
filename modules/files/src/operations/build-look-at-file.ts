@@ -46,7 +46,10 @@ export function buildLookAtFile(openRules: OpenRules): LookOperation {
     input: lookInput,
     output: lookOutput,
     refusal: fileRefusal,
-    describeRefusal: describeFileRefusal,
+    describeRefusal: (refusal) =>
+      refusal.kind === 'no-file'
+        ? 'No file you can open has that ID. It may have been forgotten.'
+        : describeFileRefusal(refusal),
     impact: () => READS_FILES,
     describe: (input) => ({
       sentence: input.region === undefined ? 'Look at a picture' : 'Look at part of a picture',

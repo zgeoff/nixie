@@ -46,8 +46,11 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
 
 - Write `description` for the model. It is the one place for when and how the model uses the
   operation, and the regular tool's description is this text, word for word.
-- Write `describe` for the user. It draws the account of one action that a question shows, and
-  `describeRefusal` is the sentence a client shows for a refusal. The model reads neither.
+- Write `describe` for the user. It draws the account of one action that a question shows, and the
+  model never reads it.
+- Write `describeRefusal` for both. It is the sentence that a client and the model read for a
+  refusal. When the model needs other words, such as the tool to call next, give the refusal a
+  `sentence` or `message` field, which the model reads in its place.
 - Declare `impact` truthfully, because the policy rules on it: whether the action changes data, can
   be undone, reaches an outside destination or widens access.
 - Give each input field a `describe()` in the zod schema. The regular tool's input schema carries it

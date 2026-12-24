@@ -116,7 +116,9 @@ export function createVault(options: VaultOptions) {
         : await readTapKey(tx, { keys, options, reader: 'apply' }, action.id, lockID);
 
     if (key === null) {
-      throw new SecretRefusedError('that secret is locked, so open it with your passkey first');
+      throw new SecretRefusedError(
+        'that secret is locked, and this action has no passkey tap to open it',
+      );
     }
 
     return { keyID: lockID, key };
@@ -215,7 +217,7 @@ export function createVault(options: VaultOptions) {
 
   const keyHolder: KeyHolder = {
     feature: 'vault',
-    howToOpen: 'Open it with your passkey.',
+    howToOpen: 'It opens with a passkey.',
     readKey: kit.readPort((tx, asked) => readEntryKey(tx, { keys, options }, asked)),
     takeKey: (actionID, lockID) => {
       const isHeld = keys.findKey(actionID, lockID) !== null;

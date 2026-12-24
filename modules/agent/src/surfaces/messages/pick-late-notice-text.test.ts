@@ -17,16 +17,9 @@ function setupTest() {
 test.each([
   [
     'sending',
-    'Your call to garden_prune that waited for Robin was approved. It is still being sent. You hear how it went when it ends.',
+    'Robin approved your call to garden_prune, and nixie is still sending it. A message tells you how it went.',
   ],
-  [
-    'invalid',
-    'Your call to garden_prune that waited for Robin was approved, but its input was refused when it ran.',
-  ],
-  [
-    'withdrawn',
-    'Your call to garden_prune that waited for Robin no longer waits: it was withdrawn before Robin decided, so it did not run.',
-  ],
+  ['withdrawn', 'Your call to garden_prune was withdrawn, so it did not run.'],
 ] as const)('it keeps one sentence of its own for a held call that is %s', (kind, expected) => {
   const ctx = setupTest();
 
@@ -34,6 +27,17 @@ test.each([
     kind: 'text',
     text: expected,
     type: 'outcome',
+  });
+});
+
+test('it words an approved call whose input no longer fits, and shows what is wrong with it', () => {
+  const ctx = setupTest();
+
+  expect(ctx.pickText(buildLateResult('invalid'))).toStrictEqual({
+    kind: 'text',
+    text: 'Robin approved your call to garden_prune, but its input no longer fits.',
+    type: 'outcome',
+    showsResult: true,
   });
 });
 
@@ -49,7 +53,7 @@ test('it says why a held call was withdrawn when a forget erased its record sinc
 
   expect(picked).toStrictEqual({
     kind: 'text',
-    text: 'Your call to garden_prune that waited for Robin no longer waits: what it acts on changed first, so it did not run. Look at it again, and call afresh if you still want to.',
+    text: 'What your proposal `qst_1` (garden_prune) acts on changed, so it did not run. Look at it again, and make a new call if you still want it.',
     type: 'outcome',
   });
 });
@@ -58,12 +62,12 @@ test.each([
   [
     'changed',
     { kind: 'changed', subject: { type: 'garden.bed', id: 'b-1' } },
-    'Your call to garden_prune that waited for Robin no longer waits: what it acts on changed first, so it did not run. Look at it again, and call afresh if you still want to.',
+    'What your call to garden_prune acts on changed, so it did not run. Look at it again, and make a new call if you still want it.',
   ],
   [
     'was forgotten',
     { kind: 'forget', subject: { type: 'garden.bed', id: 'b-1' } },
-    'Your call to garden_prune that waited for Robin no longer waits: something it was about was forgotten first, so it did not run.',
+    'Something your call to garden_prune was about was forgotten, so it did not run.',
   ],
 ] as const)(
   'it says why a held call was withdrawn when what it is about %s',
@@ -79,11 +83,11 @@ test.each([
 );
 
 test.each([
-  ['with no note', {}, 'Declined `q7`.'],
+  ['with no note', {}, 'Robin declined your proposal `q7` (garden_prune), so it did not run.'],
   [
     'with the note word for word',
     { note: 'Prune it in autumn instead.' },
-    'Declined `q7`. Prune it in autumn instead.',
+    'Robin declined your proposal `q7` (garden_prune), so it did not run. Prune it in autumn instead.',
   ],
 ] as const)('it says that the owner declined the question, %s', (_title, note, expected) => {
   const ctx = setupTest();
@@ -102,17 +106,17 @@ test('it says that the time a call was for passed before the owner answered', ()
 
   expect(ctx.pickText(expired, { question: { shortID: 'q7' } })).toStrictEqual({
     kind: 'text',
-    text: 'Your action q7 (garden_prune) lapsed. The time it was for passed before Robin answered, so it did not run.',
+    text: 'The time your proposal `q7` (garden_prune) was for passed before Robin answered, so it did not run.',
     type: 'approval',
   });
 });
 
-test('it says that a question the owner never answered lapsed, and names the call', () => {
+test('it says that a question the owner never answered in time did not run, and names the call', () => {
   const ctx = setupTest();
 
   expect(ctx.pickText(buildLateResult('expired'), { question: { shortID: 'q7' } })).toStrictEqual({
     kind: 'text',
-    text: 'Your action q7 (garden_prune) lapsed.',
+    text: 'Robin did not answer your proposal `q7` (garden_prune) in time, so it did not run.',
     type: 'approval',
   });
 });
@@ -121,17 +125,17 @@ test.each([
   [
     'put off',
     { shortID: 'q7', untilMs: 5000, isBack: false },
-    'Deferred `q7` until the time 5000. It is not answered yet.',
+    'Robin put off your proposal `q7` until the time 5000. It is not answered yet.',
   ],
   [
     'put off with a note',
     { shortID: 'q7', untilMs: 5000, isBack: false, note: 'After the frost.' },
-    'Deferred `q7` until the time 5000. It is not answered yet. After the frost.',
+    'Robin put off your proposal `q7` until the time 5000. It is not answered yet. After the frost.',
   ],
   [
     'back',
     { shortID: 'q7', untilMs: 5000, isBack: true },
-    'The deferred proposal `q7` is waiting for an answer again.',
+    'Your proposal `q7` is waiting for an answer again.',
   ],
 ] as const)('it words a question the owner %s', (_title, later, expected) => {
   const ctx = setupTest();
@@ -160,7 +164,6 @@ test.each([
     buildLateResult('sent'),
     {
       status: 'failed',
-      failure: { sentence: 'it did not run to completion' },
       detail: 'frost',
       showsResult: false,
     },
@@ -170,7 +173,7 @@ test.each([
     { ...buildLateResult('sent'), outcome: { kind: 'abandoned', by: 'owner' } },
     {
       status: 'failed',
-      failure: { sentence: 'Robin dropped it', reason: 'dropped' },
+      failure: 'Robin dropped it',
       showsResult: false,
     },
   ],
@@ -179,7 +182,7 @@ test.each([
     { ...buildLateResult('sent'), outcome: { kind: 'abandoned', by: 'ruling' } },
     {
       status: 'failed',
-      failure: { sentence: 'a rule denied it', reason: 'rule_denied' },
+      failure: 'a rule refused it',
       showsResult: false,
     },
   ],
@@ -188,8 +191,8 @@ test.each([
     { ...buildLateResult('sent'), outcome: { kind: 'abandoned', by: 'stop' } },
     {
       status: 'failed',
-      failure: { sentence: 'it did not run to completion' },
-      showsResult: true,
+      failure: 'the work it belonged to stopped',
+      showsResult: false,
     },
   ],
   [
@@ -200,7 +203,6 @@ test.each([
     },
     {
       status: 'unknown',
-      failure: { sentence: 'it did not run to completion' },
       detail: 'it got no answer',
       showsResult: false,
       mayHaveGone: true,
@@ -214,10 +216,7 @@ test.each([
     },
     {
       status: 'failed',
-      failure: {
-        sentence: 'the time to send it had passed, so it was not sent',
-        reason: 'too_late',
-      },
+      failure: 'the time to send it had passed, so it was not sent',
       showsResult: false,
     },
   ],
@@ -229,7 +228,7 @@ test.each([
     },
     {
       status: 'unknown',
-      failure: { sentence: 'Robin dropped it', reason: 'dropped' },
+      failure: 'Robin dropped it',
       showsResult: false,
       mayHaveGone: true,
     },
@@ -242,7 +241,7 @@ test.each([
     },
     {
       status: 'unknown',
-      failure: { sentence: 'a rule denied it', reason: 'rule_denied' },
+      failure: 'a rule refused it',
       showsResult: false,
       mayHaveGone: true,
     },
@@ -255,7 +254,7 @@ test.each([
     },
     {
       status: 'unknown',
-      failure: { sentence: 'it did not run to completion' },
+      failure: 'the work it belonged to stopped',
       showsResult: false,
       mayHaveGone: true,
     },
@@ -265,7 +264,7 @@ test.each([
     buildLateResult('refused'),
     {
       status: 'failed',
-      failure: { sentence: 'the call was refused', reason: 'refused' },
+      failure: 'the tool refused it',
       showsResult: true,
     },
   ],
@@ -274,7 +273,7 @@ test.each([
     buildLateResult('denied'),
     {
       status: 'failed',
-      failure: { sentence: 'a rule denied it', reason: 'rule_denied' },
+      failure: 'a rule refused it',
       showsResult: false,
     },
   ],
@@ -283,7 +282,6 @@ test.each([
     buildLateResult('failed'),
     {
       status: 'failed',
-      failure: { sentence: 'it did not run to completion' },
       detail: 'frost',
       showsResult: false,
     },

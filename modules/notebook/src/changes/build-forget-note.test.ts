@@ -11,6 +11,7 @@ test.each([
     {
       path: ['version'],
       message: 'set version to the version notebook_read returned',
+      isOwnMessage: true,
       code: 'too_small',
       origin: 'number',
       minimum: 1,
@@ -22,6 +23,7 @@ test.each([
     {
       path: ['version'],
       message: 'set version to the version notebook_read returned',
+      isOwnMessage: true,
       code: 'invalid_type',
       expected: 'int',
     },
@@ -31,6 +33,7 @@ test.each([
     {
       path: [],
       message: 'remove extra; send only noteID and version',
+      isOwnMessage: true,
       code: 'unrecognized_keys',
     },
   ],

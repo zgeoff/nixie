@@ -3164,7 +3164,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Links a note to another note or to an event. Use it to record what a note rests on, replaces or disputes, because an ID in the text makes no link. A link that already stands comes back as already-linked, with its first reason kept.
+    // Links a note to another note or to an event. Use it to record what a note rests on, replaces or disputes, because an ID in the text makes no link. A link that already stands stays as it is, with its first reason.
     // effects: notebook.link
     readonly 'notebook.link': {
       readonly input: {

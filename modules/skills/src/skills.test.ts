@@ -280,6 +280,7 @@ test("it refuses the assistant's retirement of the owner's skill", async () => {
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'refused', reason: 'You can only retire an active skill you wrote yourself.' },
+    sentence: 'You can only retire an active skill you wrote yourself.',
   });
 });
 
@@ -317,6 +318,7 @@ test("it refuses to restore the assistant's retired skill while the owner holds 
       kind: 'refused',
       reason: 'You can only restore a skill you retired, and only while its name is free.',
     },
+    sentence: 'You can only restore a skill you retired, and only while its name is free.',
   });
 });
 
@@ -365,6 +367,7 @@ test('it refuses a write against a version another write replaced, and names the
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'stale', name: 'compost', version: replaced.value.version },
+    sentence: `compost is now at version ${replaced.value.version}, so nothing was written. Read it again with skills_read.`,
   });
 });
 
@@ -410,6 +413,7 @@ test("it refuses the assistant's write as stale once the owner changed the owner
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'stale', name: 'garden', version: replaced.value.version },
+    sentence: `garden is now at version ${replaced.value.version}, so nothing was written. Read it again with skills_read.`,
   });
 });
 
@@ -445,6 +449,7 @@ test('it answers unchanged for a write of the files the skill holds', async () =
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'unchanged', name: 'compost', version },
+    sentence: 'The skill says that already, so nothing was written.',
   });
 });
 
@@ -465,6 +470,8 @@ test('it refuses a skill whose SKILL.md has no frontmatter, and says why', async
         'skills/compost/SKILL.md: the file does not open with YAML frontmatter between --- lines',
       ],
     },
+    sentence:
+      'skills/compost/SKILL.md: the file does not open with YAML frontmatter between --- lines',
   });
 });
 
@@ -1082,6 +1089,8 @@ test('it asks nobody about a write from a version the skill never had', async ()
       kind: 'refused',
       actionID: expect.any(String),
       refusal: { kind: 'stale', name: 'held-compost', version: null },
+      sentence:
+        'There is no skill with that name, so nothing was written. Leave out version to write a new one.',
     },
     judged: [],
   });

@@ -1,10 +1,12 @@
 import { field } from '@heynixie/kernel';
 import type { ActionResult, LateNotice, Listing } from '@heynixie/kernel';
 import { pick } from '@zgeoff/std';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { formatMessageTime } from '../../loop/time/format-message-time.ts';
 import { renderOutsideText } from '../../words/render/render-outside-text.ts';
-import { UNKNOWN_SEND_TEXT } from '../constants.ts';
+import { toSentenceStart } from '../../words/render/to-sentence-start.ts';
+import { GIVEN_UP_TEXT, UNKNOWN_SEND_TEXT } from '../constants.ts';
 import { renderUserEdits } from '../render/render-user-edits.ts';
 import { resolveToolOutcome } from '../results/resolve-tool-outcome.ts';
 import type { PlacedReader, SurfaceParts } from '../types.ts';
@@ -62,7 +64,7 @@ async function resolveSettledWords(
     return { text: null, messageType: 'outcome' };
   }
 
-  if (picked.kind === 'text') {
+  if (picked.kind === 'text' && picked.showsResult !== true) {
     return { text: picked.text, messageType: picked.type };
   }
 
@@ -79,10 +81,12 @@ async function resolveSettledWords(
   const carried = pick(outcome, ['shownItems', 'changed']);
   const pictured = outcome.pictures === undefined ? {} : { pictures: outcome.pictures };
 
-  if (picked.kind === 'result') {
+  if (picked.kind !== 'settled') {
+    const lead = picked.kind === 'text' ? picked.text : `Your call to ${listing.toolName} settled:`;
+
     return {
-      text: `Your call to ${listing.toolName} settled:\n${outcome.text}`,
-      messageType: 'outcome',
+      text: `${lead}\n${outcome.text}`,
+      messageType: picked.kind === 'text' ? picked.type : 'outcome',
       ...carried,
       ...pictured,
     };
@@ -96,11 +100,15 @@ async function resolveSettledWords(
   const result = isPrivate ? PRIVATE_TEXT : outcome.text;
 
   const lines = [
-    renderSettledLine(picked, { actionID, tool: listing.toolName }),
-    ...(approvedAtMs === undefined
-      ? []
-      : [`Approved by ${parts.options.ownerName}, ${formatTime(approvedAtMs)}.`]),
-    ...renderFailure(parts, picked, { actionID, tool: listing.toolName, isPrivate }),
+    ...renderSettled(parts, picked, {
+      actionID,
+      tool: listing.toolName,
+      isPrivate,
+      approval:
+        approvedAtMs === undefined
+          ? ''
+          : ` ${toSentenceStart(parts.options.ownerName)} approved it at ${formatTime(approvedAtMs)}.`,
+    }),
     ...(picked.showsResult ? [result] : []),
   ];
 
@@ -154,37 +162,20 @@ interface LateCall {
   // By its short ID, which is null for an end that names no action.
   readonly actionID: string | null;
   readonly tool: string;
+  readonly isPrivate: boolean;
+
+  // When the user approved the call, as a sentence with a space before it, or nothing.
+  readonly approval: string;
 }
 
-function renderSettledLine(settled: LateSettledText, call: LateCall): string {
-  const reason = settled.failure?.reason;
-
-  const facts = {
-    ...(call.actionID === null ? {} : { actionID: call.actionID }),
-    tool: call.tool,
-    status: settled.status,
-    ...(reason === undefined ? {} : { reason }),
-  };
-
-  return `An action settled: ${JSON.stringify(facts)}`;
-}
-
-// The line for a failed call, then what was said as it failed, fenced as words from outside.
-function renderFailure(
+// How the call ended, then what was said as it failed, fenced as words from outside.
+function renderSettled(
   parts: SurfaceParts,
   settled: LateSettledText,
-  call: LateCall & { readonly isPrivate: boolean },
+  call: LateCall,
 ): readonly string[] {
-  if (settled.failure === undefined) {
-    return [];
-  }
-
   const name = call.actionID === null ? '' : ` (\`${call.actionID}\`)`;
-
-  const line =
-    settled.mayHaveGone === true
-      ? `The call \`${call.tool}\`${name} will not be tried again: ${settled.failure.sentence}. ${UNKNOWN_SEND_TEXT}`
-      : `The call \`${call.tool}\`${name} failed: ${settled.failure.sentence}.`;
+  const line = renderEnd(`Your call to ${call.tool}${name}`, settled, call);
 
   if (settled.detail === undefined) {
     return [line];
@@ -194,4 +185,22 @@ function renderFailure(
     line,
     call.isPrivate ? PRIVATE_TEXT : renderOutsideText(settled.detail, parts.host.newFence()),
   ];
+}
+
+function renderEnd(subject: string, settled: LateSettledText, call: LateCall): string {
+  if (settled.failure !== undefined) {
+    return settled.mayHaveGone === true
+      ? `${subject} will not be tried again: ${settled.failure}.${call.approval} ${UNKNOWN_SEND_TEXT}`
+      : `${subject} failed: ${settled.failure}.${call.approval}`;
+  }
+
+  if (settled.mayHaveGone === true) {
+    return `${subject}: ${GIVEN_UP_TEXT}${call.approval} The last try ended with:`;
+  }
+
+  return match(settled.status)
+    .with('done', () => `${subject} is done.${call.approval}`)
+    .with('failed', () => `${subject} failed.${call.approval}`)
+    .with('unknown', () => `${subject} got no clear answer.${call.approval}`)
+    .exhaustive();
 }

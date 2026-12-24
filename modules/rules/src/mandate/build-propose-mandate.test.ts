@@ -335,7 +335,7 @@ test('it refuses an expiry in the past, and asks nobody', async () => {
       refusal: {
         code: 'expires_past',
         message:
-          'The mandate was refused: expires_past. now: 2031-03-03T11:00:00+11:00. Propose again with until after now, or leave until out for the next midnight.',
+          'That end has passed: it is 2031-03-03T11:00:00+11:00 now. Propose the mandate again with a later until, or leave until out for the next midnight.',
       },
     },
     open: [],
@@ -357,7 +357,7 @@ test('it refuses an expiry beyond the longest mandate and names the latest end',
     refusal: {
       code: 'expires_beyond_max',
       message:
-        'The mandate was refused: expires_beyond_max. maxHours: 24. latestExpiry: 2031-03-04T11:00:00+11:00. Propose again with until at or before latestExpiry.',
+        'A mandate lasts at most 24 hours. Propose it again with until at or before 2031-03-04T11:00:00+11:00.',
     },
   });
 });
@@ -378,7 +378,7 @@ test('it refuses a condition that fails its check, naming the rule', async () =>
     refusal: {
       code: 'invalid_condition',
       message: expect.stringMatching(
-        /^The mandate was refused: rules\.2\.condition: .+\. Fix each fault and propose again\. A condition stays inside the subset, and a note says what it means\.$/u,
+        /^nixie can't use this mandate: rules\.2\.condition: .+\. Fix each fault and propose it again\. /u,
       ),
     },
   });

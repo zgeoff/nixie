@@ -8,7 +8,7 @@ type HeldBy = NonNullable<Extract<ActionResult, { readonly kind: 'sending' }>['h
 export function pickHoldText(heldBy: HeldBy, ownerName: string): string | null {
   const texts = heldBy.map((hold) =>
     match(hold.reason)
-      .with('kernel.restored', () => `nixie came back from a copy and waits for ${ownerName}`)
+      .with('kernel.restored', () => `nixie was restored from a backup and waits for ${ownerName}`)
       .with('kernel.paused', () => 'nixie is paused')
       .otherwise(() => null),
   );

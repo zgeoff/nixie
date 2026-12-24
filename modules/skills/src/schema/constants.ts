@@ -59,7 +59,7 @@ export const writeInputSchema = z.strictObject({
   version: z
     .string()
     .describe(
-      'The version you read with skills_read. When the skill has changed since, nothing is written, and stale names the current version. Leave it out for a new skill.',
+      'The version you read with skills_read. When the skill has changed since, nothing is written, and the refusal names the current version. Leave it out for a new skill.',
     )
     .optional(),
   files: z
@@ -112,7 +112,7 @@ export const editInputSchema = z.strictObject({
   version: z
     .string()
     .describe(
-      'The version you read with skills_read. When the skill has changed since, nothing is written, and stale names the current version.',
+      'The version you read with skills_read. When the skill has changed since, nothing is written, and the refusal names the current version.',
     ),
   path: z
     .string()

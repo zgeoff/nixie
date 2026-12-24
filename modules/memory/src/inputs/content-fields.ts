@@ -71,8 +71,8 @@ export const itemIDField = field
   .describe("The item's ID, as memory_recall shows it, such as mem_7k2q.");
 
 export const versionField = z
-  .int({ error: 'set version to the version that recall showed' })
-  .min(1, { error: 'set version to the version that recall showed' })
+  .int({ error: 'set version to the version that memory_recall showed' })
+  .min(1, { error: 'set version to the version that memory_recall showed' })
   .describe(
     'The version memory_recall shows for the item, such as 2. The call is refused when the item has changed since.',
   );

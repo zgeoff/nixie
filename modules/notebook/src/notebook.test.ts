@@ -6,12 +6,17 @@ function setupTest() {
 }
 
 test.each([
-  ['notebook.edit', { body: 'Changed.' }, { isPrivate: true }],
-  ['notebook.retire', {}, {}],
-  ['notebook.forget', { version: 1 }, {}],
+  [
+    'notebook.edit',
+    { body: 'Changed.' },
+    { isPrivate: true },
+    'No note has that ID. Find it with notebook_find or notebook_list.',
+  ],
+  ['notebook.retire', {}, {}, 'There is no note with that ID.'],
+  ['notebook.forget', { version: 1 }, {}, 'There is no note with that ID.'],
 ] as const)(
   'it answers %s on a private note to the owner as not found, and changes nothing',
-  async (name, extra, recorded) => {
+  async (name, extra, recorded, sentence) => {
     const ctx = await setupTest();
 
     const written = await ctx.asAssistant('notebook.write', {
@@ -30,7 +35,7 @@ test.each([
         kind: 'refused',
         actionID: expect.any(String),
         refusal: { kind: 'not-found' },
-        sentence: 'There is no note with that ID.',
+        sentence,
         ...recorded,
       },
       after: before,
@@ -341,7 +346,7 @@ test('it lists each notebook tool with its tool name, description and input sche
         "toolName": "notebook_versions",
       },
       {
-        "description": "Links a note to another note or to an event. Use it to record what a note rests on, replaces or disputes, because an ID in the text makes no link. A link that already stands comes back as already-linked, with its first reason kept.",
+        "description": "Links a note to another note or to an event. Use it to record what a note rests on, replaces or disputes, because an ID in the text makes no link. A link that already stands stays as it is, with its first reason.",
         "input": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,

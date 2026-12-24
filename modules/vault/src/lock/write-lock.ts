@@ -30,7 +30,7 @@ export async function writeLock(
 
   if (view.copies.length === 0) {
     throw new SecretRefusedError(
-      'no passkey opens your locks now, so give one a copy with the recovery code first',
+      'no passkey opens the locks now, so give one a copy with the recovery code first',
     );
   }
 

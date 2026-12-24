@@ -46,11 +46,14 @@ export function buildEditNote(context: NotebookContext) {
         .with(
           { kind: 'stale' },
           (stale) =>
-            `The note changed to version ${stale.version} since it was read, so nothing was edited. Read it again before you edit it.`,
+            `The note is now at version ${stale.version}, so nothing changed. Read it again with notebook_read before you edit it.`,
         )
         .with({ kind: 'unchanged' }, () => 'The note says that already, so nothing was edited.')
         .with({ kind: 'retired' }, () => 'The note is retired, so it takes no edit.')
-        .with({ kind: 'not-found' }, () => 'There is no note with that ID.')
+        .with(
+          { kind: 'not-found' },
+          () => 'No note has that ID. Find it with notebook_find or notebook_list.',
+        )
         .exhaustive(),
     check: async (input, tx) => {
       const issues = collectEditIssues(input);

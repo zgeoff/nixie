@@ -61,7 +61,7 @@ test('#pickMandateEnd refuses an expiry in the past, with the time now in the zo
     refusal: {
       code: 'expires_past',
       message:
-        'The mandate was refused: expires_past. now: 2031-03-03T20:00:00+11:00. Propose again with until after now, or leave until out for the next midnight.',
+        'That end has passed: it is 2031-03-03T20:00:00+11:00 now. Propose the mandate again with a later until, or leave until out for the next midnight.',
     },
   });
 });
@@ -79,7 +79,7 @@ test('#pickMandateEnd refuses an expiry beyond the longest mandate and names the
     refusal: {
       code: 'expires_beyond_max',
       message:
-        'The mandate was refused: expires_beyond_max. maxHours: 24. latestExpiry: 2031-03-04T20:00:00+11:00. Propose again with until at or before latestExpiry.',
+        'A mandate lasts at most 24 hours. Propose it again with until at or before 2031-03-04T20:00:00+11:00.',
     },
   });
 });

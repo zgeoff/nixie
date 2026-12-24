@@ -266,9 +266,7 @@ test('it shows the first 4 pictures of a result, and says how many it left out',
   });
 
   expect(outcome).toMatchObject({
-    text: expect.stringMatching(
-      /\nYou see the first 4 pictures of this result\. nixie left out 2 more\.$/u,
-    ),
+    text: expect.stringMatching(/\nYou see the first 4 of the 6 pictures in this result\.$/u),
     pictures: [{ fileID: 'a' }, { fileID: 'b' }, { fileID: 'c' }, { fileID: 'd' }],
   });
 });

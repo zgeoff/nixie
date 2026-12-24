@@ -74,7 +74,12 @@ test('it refuses a file field that holds no short ID nixie knows, such as a full
 
   expect(translated).toStrictEqual({
     kind: 'invalid',
-    issues: [{ path: ['picture'], message: 'is no short ID nixie knows' }],
+    issues: [
+      {
+        path: ['picture'],
+        message: 'is no ID nixie knows. Copy it from the result or message that showed it',
+      },
+    ],
   });
 });
 
@@ -89,7 +94,12 @@ test('it refuses a full file ID in a union whose file branch comes before any te
 
   expect(translated).toStrictEqual({
     kind: 'invalid',
-    issues: [{ path: ['cover'], message: 'is no short ID nixie knows' }],
+    issues: [
+      {
+        path: ['cover'],
+        message: 'is no ID nixie knows. Copy it from the result or message that showed it',
+      },
+    ],
   });
 });
 

@@ -1,4 +1,4 @@
-import { UNKNOWN_RESULT_TEXT } from '../constants.ts';
+import { CUT_ACTION_TEXT } from '../constants.ts';
 import { buildToolUse } from './build-tool-use.ts';
 import type { Step } from './pick-step.ts';
 import { readSentTools } from './read-sent-tools.ts';
@@ -24,7 +24,7 @@ export async function runCutToolUse(run: StepRun, cut: CutToolUse): Promise<Move
   });
 
   if (read === null) {
-    return writeToolUseText(run, turnID, ref, { outcome: 'unknown', text: UNKNOWN_RESULT_TEXT });
+    return writeToolUseText(run, turnID, ref, { outcome: 'unknown', text: CUT_ACTION_TEXT });
   }
 
   const use = buildToolUse(run, ref, read);

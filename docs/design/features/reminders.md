@@ -118,7 +118,7 @@ The assistant reads this, with the note and the name each in a marked block:
 ```text
 Reminder: Put the bins out
 Name: Bins
-It was set for Tue 12 Jan, 19:00, London, and fired 1 h 39 min late.
+It was set for Tue 12 Jan, 19:00, London, and came 1 h 39 min late.
 You can handle this now, hand it to a task, set a one-off for later, or snooze or skip it.
 ```
 

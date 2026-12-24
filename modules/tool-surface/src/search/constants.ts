@@ -35,5 +35,5 @@ export const LOADING_SEARCH_DESCRIPTION =
   'a tool no search has loaded fails. A search that matches nothing loads nothing, so search ' +
   'again with other words.';
 
-export const INVALID_SEARCH_TEXT = 'Give a query, and a limit of 1 or more or no limit.';
+export const INVALID_SEARCH_TEXT = 'Give a query. Set limit to 1 or more, or leave it out.';
 export const NO_MATCH_TEXT = 'No tool matches. Search again with other words.';

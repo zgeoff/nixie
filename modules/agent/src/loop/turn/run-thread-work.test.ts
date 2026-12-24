@@ -964,7 +964,7 @@ test('it refuses a silent end in a turn that holds a message from the owner, and
       toolUseID: 'call-1',
       name: 'turn_end_silently',
       isError: true,
-      text: 'this turn has a message from Robin, so reply',
+      text: 'This turn holds a message from Robin, so reply to it.',
     },
   });
 });
@@ -2603,9 +2603,9 @@ test.each([
   await ctx.sayTo(row.threadID, 'Which syrup?');
   await ctx.settle();
 
-  expect(JSON.stringify(ctx.requests[1]?.messages).includes('Compaction in about')).toBe(
-    row.isWarned,
-  );
+  expect(
+    JSON.stringify(ctx.requests[1]?.messages).includes('nixie will replace this conversation'),
+  ).toBe(row.isWarned);
 });
 
 test("it ends a run's open turn once the thread works for its next run, and tells the feature nothing of the old one", async () => {

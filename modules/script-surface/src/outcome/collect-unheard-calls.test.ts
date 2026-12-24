@@ -8,15 +8,15 @@ test.each([
   ['rejected', null, 'rejected', {}],
   ['done', 'done', 'done', {}],
   ['sent', 'done', 'sent', {}],
-  ['failed', null, 'failed', { why: expect.stringContaining('Look before you do it again') }],
-  ['sent', 'failed', 'failed', { why: expect.stringContaining('Look before you do it again') }],
+  ['failed', null, 'failed', { why: expect.stringContaining('Check before you do it again') }],
+  ['sent', 'failed', 'failed', { why: expect.stringContaining('Check before you do it again') }],
   [
     'sent',
     'abandoned',
     'withdrawn',
-    { why: expect.stringContaining('Look before you do it again') },
+    { why: expect.stringContaining('Check before you do it again') },
   ],
-  ['sent', 'unknown', 'unknown', { why: expect.stringContaining('Look before you do it again') }],
+  ['sent', 'unknown', 'unknown', { why: expect.stringContaining('Check before you do it again') }],
 ] as const)(
   'it says what became of an action that is %s with a send that is %s',
   (state, sendState, kind, why) => {

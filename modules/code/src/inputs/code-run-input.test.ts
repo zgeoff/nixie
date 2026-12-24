@@ -25,38 +25,38 @@ test.each([
   {
     name: 'an empty segment',
     path: 'a//b',
-    issue: 'the path a//b has an empty, "." or ".." segment',
+    issue: 'has a part that is empty or only dots',
   },
-  { name: 'a leading slash', path: '/a', issue: 'the path /a has an empty, "." or ".." segment' },
+  { name: 'a leading slash', path: '/a', issue: 'has a part that is empty or only dots' },
   {
     name: 'a dot segment',
     path: 'a/./b',
-    issue: 'the path a/./b has an empty, "." or ".." segment',
+    issue: 'has a part that is empty or only dots',
   },
   {
     name: 'a dotdot segment',
     path: '../a',
-    issue: 'the path ../a has an empty, "." or ".." segment',
+    issue: 'has a part that is empty or only dots',
   },
   {
     name: 'a folder out/',
     path: 'out/a.csv',
-    issue: 'the path out/a.csv is under out/, which holds the files the program writes',
+    issue: 'is under out/, which holds the files the program writes',
   },
   {
     name: 'the name out',
     path: 'out',
-    issue: 'the path out is under out/, which holds the files the program writes',
+    issue: 'is under out/, which holds the files the program writes',
   },
   {
     name: 'a space',
     path: 'my file.csv',
-    issue: 'write the path my file.csv in at most 200 letters, digits, ".", "_", "-" and "/"',
+    issue: 'must be at most 200 letters, digits, dots, underscores, hyphens and slashes',
   },
   {
     name: 'more than 200 characters',
     path: 'a'.repeat(201),
-    issue: `write the path ${'a'.repeat(40)} in at most 200 letters, digits, ".", "_", "-" and "/"`,
+    issue: 'must be at most 200 letters, digits, dots, underscores, hyphens and slashes',
   },
 ])('it refuses a path with $name', (row) => {
   const issues = codeRunInput.safeParse({
@@ -78,8 +78,8 @@ test('it refuses the same path twice', () => {
     ],
   });
 
-  expect(issues.error?.issues.map((issue) => issue.message)).toStrictEqual([
-    'a path is listed twice',
+  expect(issues.error?.issues).toMatchObject([
+    { path: ['files', 1, 'path'], message: 'is the path of an earlier file' },
   ]);
 });
 
@@ -93,8 +93,8 @@ test('it refuses a path that is a folder of another', () => {
     ],
   });
 
-  expect(issues.error?.issues.map((issue) => issue.message)).toStrictEqual([
-    'the path a is both a file and a folder',
+  expect(issues.error?.issues).toMatchObject([
+    { path: ['files', 0, 'path'], message: 'is a folder of another file' },
   ]);
 });
 
