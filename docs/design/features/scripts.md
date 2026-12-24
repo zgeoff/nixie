@@ -261,8 +261,9 @@ The files service keeps each file as a copy of the code run. The tables `code_ru
 `code_outputs` hold IDs alone, apart from one new column.
 
 **Kept streams.** `code.ran` gains the clear field `streams`, the IDs from `files` that are kept
-streams. `code_outputs` gains the column `is_stream`, which `code.send-file` reads to refuse one. An
-event without the field reads as having no kept stream.
+streams. `code_outputs` gains the column `is_stream`, which `code.send-file` reads to refuse one.
+Every `code.ran` and `code.run-imported` event holds the field, and it is empty for no kept stream.
+The import marks v1's kept streams too, and leaves them off the Files page.
 
 **Sent files.** `code.send-file` appends `code.file-sent` in the same transaction as the message.
 Its subject is a new one, `code.send`. The new table `code_sends` holds the event's ID and the
@@ -340,7 +341,7 @@ Bring these v1 tests across, from `modules/connectors/src/code/`:
 
 Write new tests for a private note, for 4 tables beside a chart, for a forget of a note during and
 after a code run, for each of the two faults, for a sent file in a nixie with no code image, for the
-mark of a sent file before and after a forget, for a `code.ran` event without `streams`, and for
+mark of a sent file before and after a forget, for a kept stream that the import brings, and for
 `isCodeFile` on a file that a code run wrote, an imported one and one that you uploaded.
 
 Extend the `code` map of `bun verify` with these journeys:
