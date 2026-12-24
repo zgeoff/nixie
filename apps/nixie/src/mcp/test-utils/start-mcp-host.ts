@@ -38,7 +38,7 @@ export async function startMCPHost(origins: readonly string[]) {
 
   const start = async () => {
     const started = await startTestNixie({
-      config: { dataPath: store.dataPath, rootKeyPath: store.rootKeyPath, zone: 'UTC' },
+      config: { dataPath: store.dataPath, rootKeyPath: store.rootKeyPath, homeZone: 'UTC' },
       add: () => ({
         features: [createMCP({ usableBy: ['you', 'conversation'], clock: systemClock }).feature],
         rows: { 'mcp.connect': ['you'], 'mcp.disconnect': ['you'] },
