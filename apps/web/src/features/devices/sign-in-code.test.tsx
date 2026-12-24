@@ -45,6 +45,7 @@ test('it offers a new code when the last one was used, under a new ID', async ()
 
   await user.click(rendered.getByRole('button', { name: 'Get a new code' }));
   await rendered.findByText('KOIKO-6789');
+  await rendered.findByText(/A code you got before this one still works until its own time\./u);
 
   const inputs = new Set(stub.calls.map((call) => JSON.stringify(call.input)));
 

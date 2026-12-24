@@ -759,7 +759,7 @@ test.each([
 
     expect({ callsBefore, calls: onSignedOut.mock.calls }).toStrictEqual({
       callsBefore: 0,
-      calls: [[null]],
+      calls: [[expect.stringContaining('The browsers you signed in from here stay signed in')]],
     });
   },
 );

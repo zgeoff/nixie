@@ -16,33 +16,26 @@ export function BrowserList(): ReactNode {
 
   // stays once the row it came from is gone
   const [ended, setEnded] = useState<readonly (string | null)[] | null>(null);
-
-  if (listed.isPending) {
-    return <p className={pageStyles.muted}>Loading the browsers…</p>;
-  }
-
-  if (listed.isError) {
-    return (
-      <p role="alert">
-        The browsers did not load. {describeCallError(listed.error)}{' '}
-        <button
-          className={pageStyles.button}
-          onClick={() => {
-            void listed.refetch();
-          }}
-          type="button"
-        >
-          Load them again
-        </button>
-      </p>
-    );
-  }
-
-  const sessions = listed.data;
+  const sessions = listed.data ?? [];
   const names = buildSessionNames(sessions);
 
   return (
     <>
+      {listed.isPending ? <p className={pageStyles.muted}>Loading the browsers…</p> : null}
+      {listed.isError ? (
+        <p role="alert">
+          The browsers did not load. {describeCallError(listed.error)}{' '}
+          <button
+            className={pageStyles.button}
+            onClick={() => {
+              void listed.refetch();
+            }}
+            type="button"
+          >
+            Load them again
+          </button>
+        </p>
+      ) : null}
       <ul aria-label="Browsers" className={pageStyles.list}>
         {[
           ...sessions.filter((session) => session.isThisOne),

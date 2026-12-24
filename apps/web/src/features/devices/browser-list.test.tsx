@@ -233,6 +233,34 @@ test('it keeps the browser listed for another try when the sign-out fails', asyn
   await expect(rendered.findByText('Signed out “Desk”.')).resolves.toBeInTheDocument();
 });
 
+test('it still says what a sign-out ended when the list does not load after it', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'devices.list': [buildMockSession({ sessionID: 'desk', deviceName: 'Desk' })],
+    'devices.revoke': { ended: ['Desk'] },
+  });
+
+  const rendered = render(<BrowserList />, { nixie: stub.nixie });
+
+  const signOut = await rendered.findByRole('button', { name: 'Sign out Desk' });
+
+  await user.click(signOut);
+
+  stub.updateResult('devices.list', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is busy',
+  });
+
+  await user.click(rendered.getByRole('button', { name: 'Sign it out' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The browsers did not load.');
+  expect(rendered.getByRole('status')).toHaveTextContent('Signed out “Desk”.');
+});
+
 test('it reads the browsers again when they did not load', async () => {
   const user = userEvent.setup();
   const stub = buildStubNixie({});

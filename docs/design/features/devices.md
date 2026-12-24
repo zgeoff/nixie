@@ -212,9 +212,13 @@ other than the first shows its kind.
 - The page can't follow `issuedOn` through a browser that has signed out or lapsed. It names each
   younger browser whose maker is gone as one that may end too.
 - The header's "Sign out" asks nothing about other browsers, because they stay. Your own row says
-  so. The cover of a locked browser says it too. NEW, in the web client's cover.
+  so, and so do the form that you see once you signed out and the cover of a locked browser. NEW, in
+  the web client's shell and cover.
+- Someone who used your browser may have signed in one of their own from it, and it stays when you
+  sign yours out. The form tells you to look at Devices in a browser you trust.
 - "Sign in another browser" shows the code, the address to open and when the code ends. nixie never
-  shows a code twice: `reused` offers a new one. Leaving the page drops it.
+  shows a code twice: `reused` offers a new one. Leaving the page drops it. A new code doesn't end
+  the one before it, and the page says so.
 - The button makes a code for the first kind of session only. A code for a wall screen is on the
   wall screens page, so this page names no other feature.
 
@@ -238,9 +242,9 @@ when it was added and when it was last used. Removed ones are at the end, with t
 
 **Automatic lock.** The page takes a number of minutes, or off, for the browser you are using. It
 shows while you have a passkey, and while a time is set, because a browser still locks itself after
-you remove the last passkey. The form is on the `/lock` page today. Move it here, and drop "Lock"
-from the menu, so that one page holds all of this. It says that notifications hide their details
-even while the browser is open, and that a call keeps playing when the browser locks by itself.
+you remove the last passkey. It has no page of its own, so that one page holds all of this. It says
+that notifications hide their details even while the browser is open, and that a call keeps playing
+when the browser locks by itself.
 
 **Lock now** stays in the header, and shows only while you have a passkey. It also shows when the
 page can't tell, such as offline. The cover says "Lost your passkey? Sign out and enrol this browser
