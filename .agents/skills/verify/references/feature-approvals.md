@@ -13,7 +13,8 @@ card waits on the approvals page, and the newest also pops up above every other 
 - edit: the user changes the card's text before approving.
 - always-allow: the user saves a rule from the card, under "Remember a permission". That takes a
   passkey. The card then says "Rule added", with "Undo".
-- several: the user approves the ticked routine cards, or all of them, with one press.
+- several: the user approves the ticked routine cards, or all of them, with one press. That leaves
+  out a routine card that came while the page was open.
 - pop-up: the newest card shows on any page but `/approvals`, until the user answers or dismisses
   it.
 - one-card: `/approvals/<question ID>` shows one card, whatever became of it. Nothing links to it.
