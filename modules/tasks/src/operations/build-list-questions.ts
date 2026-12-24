@@ -37,8 +37,10 @@ const pendingQuestion = z.object({
   task: z.string().nullable().describe('the proposing task; null for yours'),
   state: z.enum(['pending', 'deferred']),
   lapsesAt: z.string().nullable(),
-  seen: z.string().describe('seen <time> once the owner had the card on screen, else not seen yet'),
-  sentence: z.string().describe('the one line the owner reads on the card'),
+  seen: z
+    .string()
+    .describe('seen <time> once {{ owner.name }} had the card on screen, else not seen yet'),
+  sentence: z.string().describe('the one line {{ owner.name }} reads on the card'),
 });
 
 const listQuestionsOutput = z.object({ proposals: z.array(pendingQuestion) });

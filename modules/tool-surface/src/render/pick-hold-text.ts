@@ -5,10 +5,10 @@ type HeldBy = NonNullable<Extract<ActionResult, { readonly kind: 'sending' }>['h
 
 // Why a send that waits has not gone, as a thread reads it, or null when nothing holds it. Resuming
 // nixie ends a hold on everything, so that one is the news when several apply.
-export function pickHoldText(heldBy: HeldBy): string | null {
+export function pickHoldText(heldBy: HeldBy, ownerName: string): string | null {
   const texts = heldBy.map((hold) =>
     match(hold.reason)
-      .with('kernel.restored', () => 'nixie came back from a copy and waits for the owner')
+      .with('kernel.restored', () => `nixie came back from a copy and waits for ${ownerName}`)
       .with('kernel.paused', () => 'nixie is paused')
       .otherwise(() => null),
   );

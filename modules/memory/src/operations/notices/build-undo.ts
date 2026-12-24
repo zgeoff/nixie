@@ -81,7 +81,7 @@ export function buildUndo(
 
       const result = await parts.items.undo(tx, input.notice, prepared.options);
 
-      const undone = pickWriteOutcome(result, lookup.item.shortID);
+      const undone = pickWriteOutcome(result, lookup.item.shortID, parts.ownerName);
 
       if (undone.kind === 'refused') {
         return refuse(undone.refusal);

@@ -252,7 +252,7 @@ test('it says that a send nixie gave up on may have gone through, a private one 
   const hidden = await ctx.readWords({ ...dropped, isPrivate: true }, true);
 
   const expected =
-    'An action settled: {"actionID":"act_p2m4","tool":"garden_post","status":"unknown","reason":"dropped"}\nApproved by Robin, Tue 1 Jun, 08:30, UTC.\nThe call `garden_post` (`act_p2m4`) will not be tried again: the owner dropped it. Whether this went through is unknown. Check before you call it again.';
+    'An action settled: {"actionID":"act_p2m4","tool":"garden_post","status":"unknown","reason":"dropped"}\nApproved by Robin, Tue 1 Jun, 08:30, UTC.\nThe call `garden_post` (`act_p2m4`) will not be tried again: Robin dropped it. Whether this went through is unknown. Check before you call it again.';
 
   expect([words.text, hidden.text]).toStrictEqual([expected, expected]);
 });
@@ -272,7 +272,7 @@ test('it says what the user changed on the card, for a call that then failed', a
 
   expect(words).toStrictEqual({
     text: expect.stringMatching(
-      /failed: a rule denied it\.\nThe owner changed this call before approving it\. The new values are:\n- Text: "Bring gloves"$/u,
+      /failed: a rule denied it\.\nRobin changed this call before approving it\. The new values are:\n- Text: "Bring gloves"$/u,
     ),
     messageType: 'outcome',
   });

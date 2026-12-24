@@ -24,6 +24,7 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
     includesThread: () => true,
     includesStatus: (threadID) => threadID === CONVERSATION_THREAD_ID,
     nowMs: needs.nowMs,
+    ownerName: needs.ownerName,
   });
 
   return async (wired, feature, threadID) => {

@@ -17,9 +17,9 @@ import { READ_IMPACT } from './build-activity-entry.ts';
 const DESCRIPTION = [
   'Reads what one past action was given and what it returned, by the ID that kernel.activity lists.',
   'result is null while the action has not ended. A result that expired or was forgotten reads as failed, and says which.',
-  'input holds the edit when the user edited the action, and says when it was forgotten, is private or is damaged.',
+  'input holds the edit when {{ owner.name }} edited the action, and says when it was forgotten, is private or is damaged.',
   'A private result reads only to the actor who asked for the action, and a private input to nobody.',
-  'With showPrivate, the user reads both, with the card that waits, private lines and all, and nixie notes when they did.',
+  'With showPrivate, {{ owner.name }} reads both, with the card that waits, private lines and all, and nixie notes when they did.',
 ].join(' ');
 
 const ONLY_WHOEVER_ASKED = 'only whoever asked for this may read it';

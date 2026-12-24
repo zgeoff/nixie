@@ -10,5 +10,8 @@ export interface MemoryParts {
   readonly search: MemorySearch;
   readonly phrases: MemorySearch;
   readonly isOwner: (actor: Actor) => boolean;
+
+  // The user's configured name.
+  readonly ownerName: string;
   readonly pinnedCoreTokens: number;
 }

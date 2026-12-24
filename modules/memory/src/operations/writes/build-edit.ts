@@ -75,7 +75,7 @@ export function buildEdit(
         options,
       );
 
-      const edited = pickWriteOutcome(result, item.shortID);
+      const edited = pickWriteOutcome(result, item.shortID, parts.ownerName);
 
       if (edited.kind === 'refused') {
         return refuse(edited.refusal);
@@ -103,7 +103,7 @@ async function readEditable(
 ): Promise<Editable> {
   const lookup = await readMemoryItem(tx, parts.items, input.item);
 
-  const stale = pickItemRefusal(input.item, lookup, input.version);
+  const stale = pickItemRefusal(input.item, lookup, input.version, parts.ownerName);
 
   if (stale !== null || lookup.kind !== 'found') {
     return refuse(stale ?? { code: 'NOT_FOUND', message: `no item ${input.item}` });

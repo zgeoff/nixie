@@ -85,8 +85,12 @@ interface ToolSurfaceOptions {
   gate?: InstructionGate; // left out: nothing has instructions to read first
   threadNames: (wired: WiredRead, threadID: string) => Promise<ThreadNames>;
   // null or left out: reason.text, as it is
-  wordRuling?: (reason: RulingReason, ruling: 'held' | 'denied') => string | null;
-  ownerName: string;
+  wordRuling?: (
+    reason: RulingReason,
+    ruling: 'held' | 'denied',
+    ownerAtStart: string, // the name you set, as it opens a sentence
+  ) => string | null;
+  ownerName: string; // what every tool, result, refusal and message calls you
   triggers?: ReadTriggers; // as built
   listShownItems?: ListShownItems; // which items a result showed the model
   log: Log; // each fault gives the operation and the error's class, and no words

@@ -27,6 +27,9 @@ export interface ReadScriptOutcome {
 export interface ExecuteParts extends AddToOptions {
   // Null where nixie runs no script.
   readonly readFunctions: ScriptProcess['readFunctions'] | null;
+
+  // The user's configured name.
+  readonly ownerName: string;
   readonly listHiddenOperations: () => readonly string[];
   readonly watch: ScriptWatch;
   readonly readOutcome: (wired: WiredRead, scriptID: string) => Promise<ReadScriptOutcome>;

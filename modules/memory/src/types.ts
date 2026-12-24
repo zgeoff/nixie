@@ -49,6 +49,9 @@ export type MemorySearch = SearchQueries;
 export interface MemoryOptions {
   // Whether an actor is the owner, whose changes need no notice.
   readonly isOwner: (actor: Actor) => boolean;
+
+  // The user's configured name.
+  readonly ownerName: string;
   readonly pinnedCoreTokens?: number;
 }
 

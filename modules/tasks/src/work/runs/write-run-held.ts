@@ -39,7 +39,7 @@ export async function writeRunHeld(
   await parts.messages.deliver(tx.wired, CONVERSATION_ID, 'limited', {
     key: `limited/${held.runID}/${tx.newID()}`,
     value: {
-      text: renderHeldNotice(name, run, held.failure?.text ?? null),
+      text: renderHeldNotice(name, run, held.failure?.text ?? null, parts.options.ownerName),
       lastError: lastError === null ? null : cutLastError(lastError),
     },
     copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
@@ -47,9 +47,14 @@ export async function writeRunHeld(
   });
 }
 
-function renderHeldNotice(name: string, run: TaskRunRow, failure: string | null): string {
+function renderHeldNotice(
+  name: string,
+  run: TaskRunRow,
+  failure: string | null,
+  ownerName: string,
+): string {
   if (run.limit_meter === 'no-price' || run.limit_meter === null) {
-    return renderPriceNotice(name);
+    return renderPriceNotice(name, ownerName);
   }
 
   return renderLimitNotice(name, {
@@ -57,5 +62,6 @@ function renderHeldNotice(name: string, run: TaskRunRow, failure: string | null)
     usedTurns: run.used_turns,
     limitTurns: run.limit_turns,
     failure,
+    ownerName,
   });
 }

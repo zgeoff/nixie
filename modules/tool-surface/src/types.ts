@@ -36,8 +36,12 @@ export interface ToolSurfaceOptions {
   readonly threadNames: (wired: WiredRead, threadID: string) => Promise<ThreadNames>;
 
   // Why an action waits or was refused, for whoever knows who ruled on it. null, or left out, gives
-  // the reason's own text.
-  readonly wordRuling?: (reason: RulingReason, ruling: 'held' | 'denied') => string | null;
+  // the reason's own text. ownerAtStart is the user's configured name as it opens a sentence.
+  readonly wordRuling?: (
+    reason: RulingReason,
+    ruling: 'held' | 'denied',
+    ownerAtStart: string,
+  ) => string | null;
 
   // The user's configured name.
   readonly ownerName: string;

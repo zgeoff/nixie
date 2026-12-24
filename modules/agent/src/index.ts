@@ -28,6 +28,7 @@ export { renderModelText } from './words/render/render-model-text.ts';
 export { renderOutsideFields } from './words/render/render-outside-fields.ts';
 export { renderOutsideLine } from './words/render/render-outside-line.ts';
 export { renderOutsideText } from './words/render/render-outside-text.ts';
+export { toSentenceStart } from './words/render/to-sentence-start.ts';
 export { fillListing } from './words/schema/fill-listing.ts';
 export { hasTriggerField } from './words/schema/has-trigger-field.ts';
 export { buildReplacedValue } from './words/translate/build-replaced-value.ts';

@@ -13,6 +13,9 @@ export interface OutcomeReader {
   readonly wired: WiredRead;
   readonly threadID: string;
   readonly fence: string;
+
+  // The user's configured name.
+  readonly ownerName: string;
 }
 
 // How a script stands, as the model reads it in the turn that ran it.
@@ -31,7 +34,7 @@ export async function readOutcomeText(
       `The script ${scriptShortID} still runs. A message comes when it ends, so go on without it.`,
     ])
     .with('waits', () => [
-      `The script ${scriptShortID} waits, such as for the owner to answer. A message comes when it ends, so go on without it, and don't run it again.`,
+      `The script ${scriptShortID} waits, such as for ${reader.ownerName} to answer. A message comes when it ends, so go on without it, and don't run it again.`,
     ])
     .otherwise(() => []);
 

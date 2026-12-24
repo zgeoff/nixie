@@ -3,7 +3,10 @@ import type { OverLimit } from '@heynixie/threads';
 
 // What the user changed on the card before they approved the call, or null when they changed nothing.
 // A private line is named alone.
-export function formatUserEdits(result: ActionResult | OverLimit): string | null {
+export function formatUserEdits(
+  result: ActionResult | OverLimit,
+  ownerName: string,
+): string | null {
   const edits = 'edits' in result ? (result.edits ?? []) : [];
 
   if (edits.length === 0) {
@@ -16,5 +19,5 @@ export function formatUserEdits(result: ActionResult | OverLimit): string | null
       : `${edit.label}: ${JSON.stringify(edit.value)}`,
   );
 
-  return `the owner changed it before approving it, to ${lines.join(', ')}`;
+  return `${ownerName} changed it before approving it, to ${lines.join(', ')}`;
 }

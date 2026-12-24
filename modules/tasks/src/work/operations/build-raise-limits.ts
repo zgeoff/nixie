@@ -1,3 +1,4 @@
+import { toSentenceStart } from '@heynixie/agent';
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
@@ -41,7 +42,7 @@ const raiseRefusal = z.discriminatedUnion('kind', [
 // it at a limit changes nothing, or it would send one more request first. The distribution gives this
 // to the user's own client and to no model, so a limit never becomes a question.
 export function buildRaiseLimits(
-  parts: Pick<TaskParts, 'messages'>,
+  parts: Pick<TaskParts, 'messages' | 'options'>,
 ): Operation<
   TasksScope,
   z.infer<typeof raiseLimitsInput>,
@@ -113,7 +114,7 @@ export function buildRaiseLimits(
       // The turn that reached the limit is over, so a message opens the next one.
       await parts.messages.deliver(tx.wired, run.thread_id, 'raised', {
         key: `raised/${kept.eventID}`,
-        value: {},
+        value: { ownerName: toSentenceStart(parts.options.ownerName) },
         copies: [],
         wake: true,
       });

@@ -79,7 +79,7 @@ export async function runToolUse(
   });
 
   // A step that runs again can read the result of a call that the user changed since.
-  const edits = renderUserEdits(result);
+  const edits = renderUserEdits(result, parts.options.ownerName);
 
   return edits === null ? outcome : { ...outcome, text: `${outcome.text}\n${edits}` };
 }

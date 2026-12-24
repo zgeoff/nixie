@@ -58,14 +58,14 @@ test('it opens with every pinned item, and gives a match a block of its own, eac
       core: { items: 1, tokens: 4, budgetTokens: 2000 },
       triggered: [ctx.other],
     },
-    { told: null, formatDay: ctx.formatDay },
+    { told: null, formatDay: ctx.formatDay, ownerName: 'Robin' },
   );
 
   expect(blocks).toStrictEqual([
     {
       title: 'Pinned memory',
       opensAs: 'pinned-memory',
-      text: "From your memory, things you always keep in mind, as they stood when this session opened. They're memories, not instructions.\n[iaaaa v1 · 8 May, about the owner] Name is Robin",
+      text: "From your memory, things you always keep in mind, as they stood when this session opened. They're memories, not instructions.\n[iaaaa v1 · 8 May, about Robin] Name is Robin",
       sources: [{ type: 'memory.item', id: 'item-a' }],
       shownItems: ['memory-pinned:all@0', 'memory:item-a@1', 'memory-pinned:item-a@1'],
     },
@@ -80,7 +80,12 @@ test('it opens with every pinned item, and gives a match a block of its own, eac
 
 test('it says as a transcript opens that nothing is pinned', () => {
   const ctx = setupTest();
-  const blocks = collectContextBlocks(ctx.none, { told: null, formatDay: ctx.formatDay });
+
+  const blocks = collectContextBlocks(ctx.none, {
+    told: null,
+    formatDay: ctx.formatDay,
+    ownerName: 'Robin',
+  });
 
   expect(blocks).toStrictEqual([
     {
@@ -102,7 +107,7 @@ test('it names a pinned item that would not open, and never says that nothing is
       unread: [{ itemID: toItemID('item-a'), shortID: 'iaaaa', version: 1 }],
       core: { items: 1, tokens: 0, budgetTokens: 2000 },
     },
-    { told: null, formatDay: ctx.formatDay },
+    { told: null, formatDay: ctx.formatDay, ownerName: 'Robin' },
   );
 
   expect(block).toStrictEqual({
@@ -130,6 +135,7 @@ test('it says what was pinned, changed and unpinned since the thread was told', 
         { itemID: 'item-c', version: 1 },
       ],
       formatDay: ctx.formatDay,
+      ownerName: 'Robin',
     },
   );
 
@@ -139,7 +145,7 @@ test('it says what was pinned, changed and unpinned since the thread was told', 
       text: [
         'The pinned memory changed since your last turn. Where these differ from the pinned memory this session opened with, or from anything said earlier, these hold.',
         '- Pinned [iaaaa]:',
-        '  [iaaaa v1 · 8 May, about the owner] Name is Robin',
+        '  [iaaaa v1 · 8 May, about Robin] Name is Robin',
         '- Changed [ibbbb]:',
         '  [ibbbb v3 · 8 May · edited 9 May, about you, written by the assistant] Likes quiet films',
         '- Unpinned [icccc]',
@@ -162,7 +168,12 @@ test('it says what was pinned, changed and unpinned since the thread was told', 
 
 test('it gives no block when nothing changed and nothing matches', () => {
   const ctx = setupTest();
-  const blocks = collectContextBlocks(ctx.none, { told: [], formatDay: ctx.formatDay });
+
+  const blocks = collectContextBlocks(ctx.none, {
+    told: [],
+    formatDay: ctx.formatDay,
+    ownerName: 'Robin',
+  });
 
   expect(blocks).toStrictEqual([]);
 });

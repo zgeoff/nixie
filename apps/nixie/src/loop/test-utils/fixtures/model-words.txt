@@ -56,32 +56,32 @@ This call was refused, so it did nothing. nixie could not show why. Its action i
 
 {"actionID":"action-1","isError":true,"isPrivate":false,"kind":"denied","sources":[]}
 
-The owner's rules refuse this call: the rule spring decides
+Your human's rules refuse this call: the rule spring decides
 
 ## a result that is denied, beside conditions that failed
 
 {"actionID":"action-1","isError":true,"isPrivate":false,"kind":"denied","sources":[]}
 
-The owner's rules refuse this call: the rule spring decides
+Your human's rules refuse this call: the rule spring decides
 The rule `spring` could not check its condition (no_such_key). The call omitted `season`. The condition of the rule `dusk` failed with the error not_bool.
 
 ## a result that is rejected
 
 {"actionID":"action-1","isError":true,"isPrivate":false,"kind":"rejected","sources":[]}
 
-This call was rejected by the owner, so it did not run.
+This call was rejected by your human, so it did not run.
 
 ## a result that is rejected, with a note
 
 {"actionID":"action-1","isError":true,"isPrivate":false,"kind":"rejected","sources":[]}
 
-This call was rejected by the owner, so it did not run. Not in the frost.
+This call was rejected by your human, so it did not run. Not in the frost.
 
 ## a result that is rejected earlier
 
 {"actionID":"action-1","isError":true,"isPrivate":false,"kind":"rejected","sources":[]}
 
-The owner declined this same action earlier in this run (`qst_7k2m`), so it asks nothing more. Do not propose it again.
+Your human declined this same action earlier in this run (`qst_7k2m`), so it asks nothing more. Do not propose it again.
 
 ## a result that is asked, for no reason given
 
@@ -124,7 +124,7 @@ This call was withdrawn before it ran, so it did not run.
 
 {"actionID":"action-1","isError":true,"isPrivate":false,"kind":"expired","sources":[]}
 
-The owner did not answer in time, so this call did not run.
+Your human did not answer in time, so this call did not run.
 
 ## a result that is sending
 
@@ -142,7 +142,7 @@ No answer yet, because nixie is paused. nixie goes on with it once that ends, an
 
 {"actionID":"action-1","isError":false,"isPrivate":false,"kind":"sending","sources":"untraced"}
 
-No answer yet, because nixie came back from a copy and waits for the owner. nixie goes on with it once that ends, and you get the answer in a message when it comes, so do not make this call again.
+No answer yet, because nixie came back from a copy and waits for your human. nixie goes on with it once that ends, and you get the answer in a message when it comes, so do not make this call again.
 
 ## a result that is sending, while something it uses is held
 
@@ -610,13 +610,13 @@ Declined `qst_w8d2`.
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig that waited for the owner was rejected by the owner, so it did not run.
+Your call to garden_dig that waited for your human was rejected by your human, so it did not run.
 
 ## a late result of a removed operation that is rejected
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden.dig that waited for the owner was rejected by the owner, so it did not run.
+Your call to garden.dig that waited for your human was rejected by your human, so it did not run.
 
 ## a late result, approved, that is rejected, with a note
 
@@ -628,13 +628,13 @@ Declined `qst_w8d2`. Not in the frost.
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig that waited for the owner was rejected by the owner, so it did not run. Not in the frost.
+Your call to garden_dig that waited for your human was rejected by your human, so it did not run. Not in the frost.
 
 ## a late result of a removed operation that is rejected, with a note
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden.dig that waited for the owner was rejected by the owner, so it did not run. Not in the frost.
+Your call to garden.dig that waited for your human was rejected by your human, so it did not run. Not in the frost.
 
 ## a late result, approved, that is rejected earlier
 
@@ -646,13 +646,13 @@ Declined `qst_w8d2`.
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig that waited for the owner was rejected by the owner, so it did not run.
+Your call to garden_dig that waited for your human was rejected by your human, so it did not run.
 
 ## a late result of a removed operation that is rejected earlier
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden.dig that waited for the owner was rejected by the owner, so it did not run.
+Your call to garden.dig that waited for your human was rejected by your human, so it did not run.
 
 ## a late result, approved, that is asked, for no reason given
 
@@ -748,19 +748,19 @@ null
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig that waited for the owner no longer waits: it was withdrawn before the owner decided, so it did not run.
+Your call to garden_dig that waited for your human no longer waits: it was withdrawn before your human decided, so it did not run.
 
 ## a late result that is withdrawn
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig that waited for the owner no longer waits: it was withdrawn before the owner decided, so it did not run.
+Your call to garden_dig that waited for your human no longer waits: it was withdrawn before your human decided, so it did not run.
 
 ## a late result of a removed operation that is withdrawn
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden.dig that waited for the owner no longer waits: it was withdrawn before the owner decided, so it did not run.
+Your call to garden.dig that waited for your human no longer waits: it was withdrawn before your human decided, so it did not run.
 
 ## a late result, approved, that is expired
 
@@ -784,73 +784,73 @@ Your action (garden.dig) lapsed.
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig that waited for the owner was approved. It is still being sent. You hear how it went when it ends.
+Your call to garden_dig that waited for your human was approved. It is still being sent. You hear how it went when it ends.
 
 ## a late result that is sending
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig that waited for the owner was approved. It is still being sent. You hear how it went when it ends.
+Your call to garden_dig that waited for your human was approved. It is still being sent. You hear how it went when it ends.
 
 ## a late result of a removed operation that is sending
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden.dig that waited for the owner was approved. It is still being sent. You hear how it went when it ends.
+Your call to garden.dig that waited for your human was approved. It is still being sent. You hear how it went when it ends.
 
 ## a late result, approved, that is sending, while nixie is paused
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig that waited for the owner was approved. It waits, because nixie is paused, and nixie goes on with it once that ends. You hear how it went when it ends.
+Your call to garden_dig that waited for your human was approved. It waits, because nixie is paused, and nixie goes on with it once that ends. You hear how it went when it ends.
 
 ## a late result that is sending, while nixie is paused
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig that waited for the owner was approved. It waits, because nixie is paused, and nixie goes on with it once that ends. You hear how it went when it ends.
+Your call to garden_dig that waited for your human was approved. It waits, because nixie is paused, and nixie goes on with it once that ends. You hear how it went when it ends.
 
 ## a late result of a removed operation that is sending, while nixie is paused
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden.dig that waited for the owner was approved. It waits, because nixie is paused, and nixie goes on with it once that ends. You hear how it went when it ends.
+Your call to garden.dig that waited for your human was approved. It waits, because nixie is paused, and nixie goes on with it once that ends. You hear how it went when it ends.
 
 ## a late result, approved, that is sending, after a restore
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig that waited for the owner was approved. It waits, because nixie came back from a copy and waits for the owner, and nixie goes on with it once that ends. You hear how it went when it ends.
+Your call to garden_dig that waited for your human was approved. It waits, because nixie came back from a copy and waits for your human, and nixie goes on with it once that ends. You hear how it went when it ends.
 
 ## a late result that is sending, after a restore
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig that waited for the owner was approved. It waits, because nixie came back from a copy and waits for the owner, and nixie goes on with it once that ends. You hear how it went when it ends.
+Your call to garden_dig that waited for your human was approved. It waits, because nixie came back from a copy and waits for your human, and nixie goes on with it once that ends. You hear how it went when it ends.
 
 ## a late result of a removed operation that is sending, after a restore
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden.dig that waited for the owner was approved. It waits, because nixie came back from a copy and waits for the owner, and nixie goes on with it once that ends. You hear how it went when it ends.
+Your call to garden.dig that waited for your human was approved. It waits, because nixie came back from a copy and waits for your human, and nixie goes on with it once that ends. You hear how it went when it ends.
 
 ## a late result, approved, that is sending, while something it uses is held
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig that waited for the owner was approved. It waits, because something it uses is on hold, and nixie goes on with it once that ends. You hear how it went when it ends.
+Your call to garden_dig that waited for your human was approved. It waits, because something it uses is on hold, and nixie goes on with it once that ends. You hear how it went when it ends.
 
 ## a late result that is sending, while something it uses is held
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig that waited for the owner was approved. It waits, because something it uses is on hold, and nixie goes on with it once that ends. You hear how it went when it ends.
+Your call to garden_dig that waited for your human was approved. It waits, because something it uses is on hold, and nixie goes on with it once that ends. You hear how it went when it ends.
 
 ## a late result of a removed operation that is sending, while something it uses is held
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden.dig that waited for the owner was approved. It waits, because something it uses is on hold, and nixie goes on with it once that ends. You hear how it went when it ends.
+Your call to garden.dig that waited for your human was approved. It waits, because something it uses is on hold, and nixie goes on with it once that ends. You hear how it went when it ends.
 
 ## a late result, approved, that is sent
 
@@ -1014,21 +1014,21 @@ Whether this went through is unknown. Check before you call it again.
 
 An action settled: {"actionID":"act_p2m4","tool":"garden_dig","status":"failed","reason":"dropped"}
 Approved by your human, Tue 1 Jun, 18:30, Sydney.
-The call `garden_dig` (`act_p2m4`) failed: the owner dropped it.
+The call `garden_dig` (`act_p2m4`) failed: your human dropped it.
 
 ## a late result that is dropped by the user
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 An action settled: {"actionID":"act_p2m4","tool":"garden_dig","status":"failed","reason":"dropped"}
-The call `garden_dig` (`act_p2m4`) failed: the owner dropped it.
+The call `garden_dig` (`act_p2m4`) failed: your human dropped it.
 
 ## a late result of a removed operation that is dropped by the user
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 An action settled: {"actionID":"act_p2m4","tool":"garden.dig","status":"failed","reason":"dropped"}
-The call `garden.dig` (`act_p2m4`) failed: the owner dropped it.
+The call `garden.dig` (`act_p2m4`) failed: your human dropped it.
 
 ## a late result, approved, that is dropped by the user, and it may have gone
 
@@ -1036,21 +1036,21 @@ The call `garden.dig` (`act_p2m4`) failed: the owner dropped it.
 
 An action settled: {"actionID":"act_p2m4","tool":"garden_dig","status":"unknown","reason":"dropped"}
 Approved by your human, Tue 1 Jun, 18:30, Sydney.
-The call `garden_dig` (`act_p2m4`) will not be tried again: the owner dropped it. Whether this went through is unknown. Check before you call it again.
+The call `garden_dig` (`act_p2m4`) will not be tried again: your human dropped it. Whether this went through is unknown. Check before you call it again.
 
 ## a late result that is dropped by the user, and it may have gone
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 An action settled: {"actionID":"act_p2m4","tool":"garden_dig","status":"unknown","reason":"dropped"}
-The call `garden_dig` (`act_p2m4`) will not be tried again: the owner dropped it. Whether this went through is unknown. Check before you call it again.
+The call `garden_dig` (`act_p2m4`) will not be tried again: your human dropped it. Whether this went through is unknown. Check before you call it again.
 
 ## a late result of a removed operation that is dropped by the user, and it may have gone
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 An action settled: {"actionID":"act_p2m4","tool":"garden.dig","status":"unknown","reason":"dropped"}
-The call `garden.dig` (`act_p2m4`) will not be tried again: the owner dropped it. Whether this went through is unknown. Check before you call it again.
+The call `garden.dig` (`act_p2m4`) will not be tried again: your human dropped it. Whether this went through is unknown. Check before you call it again.
 
 ## a late result, approved, that is dropped by a rule
 
@@ -1103,19 +1103,19 @@ There will be no further attempts.
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig that waited for the owner was approved, but its input was refused when it ran.
+Your call to garden_dig that waited for your human was approved, but its input was refused when it ran.
 
 ## a late result that is invalid
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig that waited for the owner was approved, but its input was refused when it ran.
+Your call to garden_dig that waited for your human was approved, but its input was refused when it ran.
 
 ## a late result of a removed operation that is invalid
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden.dig that waited for the owner was approved, but its input was refused when it ran.
+Your call to garden.dig that waited for your human was approved, but its input was refused when it ran.
 
 ## a late result, approved, that is unreachable
 

@@ -142,7 +142,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   const keeping = buildNixieNotebook({ assistantActorID: actors.assistant.id });
-  const remembering = memory({ isOwner });
+  const remembering = memory({ isOwner, ownerName });
 
   const telling = createTime({
     readZone,

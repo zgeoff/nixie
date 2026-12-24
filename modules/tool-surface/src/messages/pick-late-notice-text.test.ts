@@ -8,7 +8,7 @@ function setupTest() {
   return {
     pickText: (result: ActionResult, facts: Pick<LateSettled, 'question' | 'later'> = {}) =>
       pickLateNoticeText(
-        { toolName: 'garden_prune', result, ...facts },
+        { toolName: 'garden_prune', ownerName: 'Robin', result, ...facts },
         (atMs) => `the time ${String(atMs)}`,
       ),
   };
@@ -17,15 +17,15 @@ function setupTest() {
 test.each([
   [
     'sending',
-    'Your call to garden_prune that waited for the owner was approved. It is still being sent. You hear how it went when it ends.',
+    'Your call to garden_prune that waited for Robin was approved. It is still being sent. You hear how it went when it ends.',
   ],
   [
     'invalid',
-    'Your call to garden_prune that waited for the owner was approved, but its input was refused when it ran.',
+    'Your call to garden_prune that waited for Robin was approved, but its input was refused when it ran.',
   ],
   [
     'withdrawn',
-    'Your call to garden_prune that waited for the owner no longer waits: it was withdrawn before the owner decided, so it did not run.',
+    'Your call to garden_prune that waited for Robin no longer waits: it was withdrawn before Robin decided, so it did not run.',
   ],
 ] as const)('it keeps one sentence of its own for a held call that is %s', (kind, expected) => {
   const ctx = setupTest();
@@ -49,7 +49,7 @@ test('it says why a held call was withdrawn when a forget erased its record sinc
 
   expect(picked).toStrictEqual({
     kind: 'text',
-    text: 'Your call to garden_prune that waited for the owner no longer waits: what it acts on changed first, so it did not run. Look at it again, and call afresh if you still want to.',
+    text: 'Your call to garden_prune that waited for Robin no longer waits: what it acts on changed first, so it did not run. Look at it again, and call afresh if you still want to.',
     type: 'outcome',
   });
 });
@@ -58,12 +58,12 @@ test.each([
   [
     'changed',
     { kind: 'changed', subject: { type: 'garden.bed', id: 'b-1' } },
-    'Your call to garden_prune that waited for the owner no longer waits: what it acts on changed first, so it did not run. Look at it again, and call afresh if you still want to.',
+    'Your call to garden_prune that waited for Robin no longer waits: what it acts on changed first, so it did not run. Look at it again, and call afresh if you still want to.',
   ],
   [
     'was forgotten',
     { kind: 'forget', subject: { type: 'garden.bed', id: 'b-1' } },
-    'Your call to garden_prune that waited for the owner no longer waits: something it was about was forgotten first, so it did not run.',
+    'Your call to garden_prune that waited for Robin no longer waits: something it was about was forgotten first, so it did not run.',
   ],
 ] as const)(
   'it says why a held call was withdrawn when what it is about %s',
@@ -102,7 +102,7 @@ test('it says that the time a call was for passed before the owner answered', ()
 
   expect(ctx.pickText(expired, { question: { shortID: 'q7' } })).toStrictEqual({
     kind: 'text',
-    text: 'Your action q7 (garden_prune) lapsed. The time it was for passed before the owner answered, so it did not run.',
+    text: 'Your action q7 (garden_prune) lapsed. The time it was for passed before Robin answered, so it did not run.',
     type: 'approval',
   });
 });
@@ -166,11 +166,11 @@ test.each([
     },
   ],
   [
-    'a send the owner dropped',
+    'a send Robin dropped',
     { ...buildLateResult('sent'), outcome: { kind: 'abandoned', by: 'owner' } },
     {
       status: 'failed',
-      failure: { sentence: 'the owner dropped it', reason: 'dropped' },
+      failure: { sentence: 'Robin dropped it', reason: 'dropped' },
       showsResult: false,
     },
   ],
@@ -222,14 +222,14 @@ test.each([
     },
   ],
   [
-    'a send the owner dropped after it may have gone',
+    'a send Robin dropped after it may have gone',
     {
       ...buildLateResult('sent'),
       outcome: { kind: 'abandoned', by: 'owner', mayHaveGone: true },
     },
     {
       status: 'unknown',
-      failure: { sentence: 'the owner dropped it', reason: 'dropped' },
+      failure: { sentence: 'Robin dropped it', reason: 'dropped' },
       showsResult: false,
       mayHaveGone: true,
     },

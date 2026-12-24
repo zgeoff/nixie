@@ -6,6 +6,7 @@ export function pickItemRefusal(
   itemID: string,
   lookup: ItemLookup,
   version: number,
+  ownerName: string,
 ): MemoryRefusal | null {
   if (lookup.kind === 'missing') {
     return { code: 'NOT_FOUND', message: `no item ${itemID}; recall to find the item's ID` };
@@ -14,7 +15,7 @@ export function pickItemRefusal(
   if (lookup.kind === 'damaged') {
     return {
       code: 'DAMAGED',
-      message: `item ${itemID} can't be read (${lookup.detail}); the owner can forget it`,
+      message: `item ${itemID} can't be read (${lookup.detail}); ${ownerName} can forget it`,
     };
   }
 

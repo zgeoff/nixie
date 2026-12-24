@@ -1,3 +1,4 @@
+import { toSentenceStart } from '@heynixie/agent';
 import type { ToolOutcome, ToolStep, ToolSurface, ToolUse } from '@heynixie/agent';
 import { z } from 'zod';
 import { CODE_LIMIT_CHARACTERS, RUN_OPERATION, SCRIPT_SUBJECT_TYPE } from '../constants.ts';
@@ -175,7 +176,7 @@ async function resolveUseOutcome(
   if (read === 'interrupted') {
     return {
       kind: 'interrupted',
-      text: 'The owner interrupted this, so the script stops. What it did by then stays done.',
+      text: `${toSentenceStart(parts.ownerName)} interrupted this, so the script stops. What it did by then stays done.`,
       isError: true,
       sources: [script],
       isPrivate: false,
@@ -202,6 +203,7 @@ async function resolveUseOutcome(
       wired,
       threadID: step.thread.id,
       fence: parts.host.newFence(),
+      ownerName: parts.ownerName,
     });
   });
 

@@ -144,6 +144,7 @@ async function resolveShownOutcome(
       fence,
       isOutside,
       outside: isOutside ? [] : (shown?.outside ?? []),
+      ownerName: parts.options.ownerName,
       wordRuling: parts.options.wordRuling ?? (() => null),
     });
 

@@ -5,7 +5,7 @@ import { sandboxes } from '@heynixie/sandboxes';
 import type { ScriptProcess } from '@heynixie/script-replay';
 import { threads } from '@heynixie/threads';
 import type { Step } from '@heynixie/threads';
-import { INTERRUPTED, OUTCOME_SUBJECT_TYPE } from './constants.ts';
+import { OUTCOME_SUBJECT_TYPE } from './constants.ts';
 import { addExecute } from './execute/add-execute.ts';
 import type { AddToOptions } from './execute/types.ts';
 import { buildReadResult } from './operations/build-read-result.ts';
@@ -21,6 +21,7 @@ import { SCRIPTS_MIGRATIONS } from './schema/scripts-migrations.ts';
 import { readScript } from './state/read-script.ts';
 import type { StoredScript } from './state/read-script.ts';
 import { SCRIPTS_PROJECTION } from './state/scripts-projection.ts';
+import { buildInterrupted } from './steps/build-interrupted.ts';
 import { readOutsideEnd } from './steps/read-outside-end.ts';
 import { runScriptStep } from './steps/run-script-step.ts';
 import type { StepParts } from './steps/run-script-step.ts';
@@ -132,7 +133,10 @@ export function createScripts(options: CreateScriptsOptions) {
             // The turn already told its thread, and a message would start another.
             await context.write((tx) =>
               writeEnded(tx, scriptID, (script) =>
-                Promise.resolve({ end: INTERRUPTED, heardBy: script.row.starter_id }),
+                Promise.resolve({
+                  end: buildInterrupted(options.ownerName),
+                  heardBy: script.row.starter_id,
+                }),
               ),
             );
 
@@ -168,6 +172,7 @@ export function createScripts(options: CreateScriptsOptions) {
     addTo: (tools: AssistantTools, added: AddToOptions): AssistantTools =>
       addExecute(tools, {
         ...added,
+        ownerName: options.ownerName,
         listHiddenOperations: options.listHiddenOperations,
         watch,
         readFunctions: options.process?.readFunctions ?? null,
