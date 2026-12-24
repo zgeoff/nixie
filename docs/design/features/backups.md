@@ -152,6 +152,9 @@ From top to bottom, the page shows:
 
 - With backups off, the page says so, and that copies you made by hand may still hold what you
   forgot.
+- A restored nixie sets aside a failure from before its copy was taken, because it can't know what
+  storage received since. When storage still fails, the first backup after you resume shows it
+  again. While the restore waits, the page doesn't say when storage last received a backup.
 - While a restore waits for you, the page says that nothing is backed up until you resume, and so
   does the notice once a backup is late. The backup job isn't at fault then.
 - A backup turns late with no event, so the page and the notice read again each minute while the tab
