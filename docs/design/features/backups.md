@@ -222,8 +222,8 @@ From top to bottom, the page shows:
 6. Check that this is the time you want, then resume. The first backup after that replaces the keys.
    The backups that nixie took after the one you restored then never open again. Until then, you can
    fetch one of those and restore it. Move the restored store aside first, because nixie refuses a
-   backup that is newer than the store's keys. Anything you forgot after the newest backup in
-   storage then comes back.
+   later backup while that store is in place. Anything you forgot after the newest backup in storage
+   then comes back.
 
 The newest keys open every older copy, so something you forgot since then stays forgotten.
 
