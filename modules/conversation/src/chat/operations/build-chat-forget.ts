@@ -5,6 +5,7 @@ import { forgetInput, forgetOutput } from '../schema/forget-input.ts';
 import type { ForgetInput, Forgotten } from '../schema/forget-input.ts';
 import { forgetRefusal } from '../schema/forget-refusal.ts';
 import type { ChatKit, CreateConversationOptions } from '../types.ts';
+import { pickForgetTarget } from './pick-forget-target.ts';
 import { readGone } from './read-gone.ts';
 import { readMessageWords } from './read-message-words.ts';
 import { readOwnCall } from './read-own-call.ts';
@@ -40,7 +41,7 @@ export function buildChatForget(
         .with({ kind: 'not-found' }, () => 'There is nothing with that ID to forget.')
         .exhaustive(),
     check: async (input, tx) => {
-      const gone = await readGone(chat, options, tx, input);
+      const gone = await readGone(chat, options, tx, pickForgetTarget(input));
 
       return gone === null ? undefined : refuse(gone);
     },
@@ -54,48 +55,55 @@ export function buildChatForget(
 
     // The answer holds no words, so no later forget may erase the record that the message went.
     sources: () => [],
-    describe: async (input, tx) =>
-      input.actionID === undefined
-        ? {
-            sentence: 'Forget a message and the records it copied',
-            fields: [
-              {
-                label: 'Message',
-                value: await readShownText(chat, options, tx.wired, input.messageID ?? ''),
-              },
-            ],
-            approveLabel: 'Forget',
-          }
-        : {
-            sentence: 'Forget a tool call, with its input and its result',
-            fields: await readCallFields(options, tx.wired, input.actionID),
-            approveLabel: 'Forget',
-          },
+    describe: (input, tx) =>
+      match(pickForgetTarget(input))
+        .with({ kind: 'message' }, async (target) => ({
+          sentence: 'Forget a message and the records it copied',
+          fields: [
+            {
+              label: 'Message',
+              value: await readShownText(chat, options, tx.wired, target.messageID),
+            },
+          ],
+          approveLabel: 'Forget',
+        }))
+        .with({ kind: 'call' }, async (target) => ({
+          sentence: 'Forget a tool call, with its input and its result',
+          fields: await readCallFields(options, tx.wired, target.actionID),
+          approveLabel: 'Forget',
+        }))
+        .exhaustive(),
     apply: async (tx, input) => {
       await chat.open(tx.wired);
 
+      const target = pickForgetTarget(input);
+
       // A card can wait for days, so it looks again.
-      const gone = await readGone(chat, options, tx, input);
+      const gone = await readGone(chat, options, tx, target);
 
       if (gone !== null) {
         return refuse(gone);
       }
 
-      if (input.actionID === undefined) {
-        return writeMessageForgotten(chat, options, tx, input.messageID ?? '');
-      }
+      return match(target)
+        .with({ kind: 'message' }, (message) =>
+          writeMessageForgotten(chat, options, tx, message.messageID),
+        )
+        .with({ kind: 'call' }, async (call) => {
+          await tx.forget({ type: 'kernel.action', id: call.actionID });
 
-      await tx.forget({ type: 'kernel.action', id: input.actionID });
-
-      return done<Forgotten>({ kind: 'forgotten', sources: [] });
+          return done<Forgotten>({ kind: 'forgotten', sources: [] });
+        })
+        .exhaustive();
     },
   });
 }
 
 function pickSubject(input: ForgetInput) {
-  return input.actionID === undefined
-    ? { type: 'threads.message', id: input.messageID ?? '' }
-    : { type: 'kernel.action', id: input.actionID };
+  return match(pickForgetTarget(input))
+    .with({ kind: 'message' }, (target) => ({ type: 'threads.message', id: target.messageID }))
+    .with({ kind: 'call' }, (target) => ({ type: 'kernel.action', id: target.actionID }))
+    .exhaustive();
 }
 
 const GONE = 'gone, or already forgotten';

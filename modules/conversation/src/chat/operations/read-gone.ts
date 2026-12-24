@@ -1,9 +1,10 @@
 import type { ReadTx } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
-import type { ForgetInput } from '../schema/forget-input.ts';
 import type { ForgetRefusal } from '../schema/forget-refusal.ts';
 import type { ChatScope, CreateConversationOptions } from '../types.ts';
 import { isAskedByAssistant } from './is-asked-by-assistant.ts';
+import type { ForgetTarget } from './pick-forget-target.ts';
 import { readOwnCall } from './read-own-call.ts';
 import type { AskedTx, ChatThread } from './types.ts';
 
@@ -12,11 +13,12 @@ export function readGone(
   chat: ChatThread,
   options: Pick<CreateConversationOptions, 'readCalls'>,
   tx: AskedTx,
-  input: ForgetInput,
+  target: ForgetTarget,
 ): Promise<ForgetRefusal | null> {
-  return input.actionID === undefined
-    ? readMessageGone(chat, tx, input.messageID ?? '')
-    : readCallGone(options, tx, input.actionID);
+  return match(target)
+    .with({ kind: 'message' }, (message) => readMessageGone(chat, tx, message.messageID))
+    .with({ kind: 'call' }, (call) => readCallGone(options, tx, call.actionID))
+    .exhaustive();
 }
 
 async function readMessageGone(
