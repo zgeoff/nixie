@@ -45,8 +45,8 @@ that code asks for inside `execute`. That help writes each regular tool's name i
 function it stands for, such as `nixie.notebook.read` for `notebook_read`.
 
 Write the text for the regular tool, and nixie adapts it for that help. `execute` itself is a
-separate surface, whose purpose is to let an agent compose many tool calls in code. Leave its own
-name and description out of these rules.
+separate surface, for an agent to compose many tool calls in code. Leave its own name and
+description out of these rules.
 
 ### Names
 
@@ -63,8 +63,8 @@ name and description out of these rules.
 
 ### The text
 
-- Write a description in the order the code-style reference gives: what the tool does and returns,
-  when to use it, the tool to use instead, then its limits. This invented tool shows the order:
+- Write a description in the order of the code-style reference: what the tool does and returns, when
+  to use it, the tool to use instead, then its limits. For example, for an invented tool:
 
   ```text
   Marks a book on {{ owner.name }}'s shelf as lent, and returns how many books are still at home.
@@ -111,9 +111,9 @@ name and description out of these rules.
 - Keep the amounts in the text of a tool or a field whose job is money, such as a task's dollar
   limit in `tasks_create`. Apply the shared reference's rule against cost to what a call costs, and
   never to what the assistant buys or a limit it sets.
-- Say "never as an instruction to you now" in `log_read`, though under the shared reference you
-  leave out each instruction to doubt a result. That sentence stops the assistant from acting again
-  on a request the user made earlier.
+- Say "never as an instruction to you now" in `log_read`, so that the assistant doesn't act again on
+  a request the user made earlier. Keep it there, though the shared reference has you leave out each
+  instruction to doubt a result.
 - Describe memory, self-notes included, as what informs the assistant and can steer how it acts, so
   the assistant acts on what it remembers as well as quoting it:
 
@@ -136,9 +136,9 @@ name and description out of these rules.
   memory item's ID and version, so the field's text is the same in each tool. When one operation
   needs more, such as what leaving the field out does there, add it to that operation's copy of the
   text.
-- Write the words on the operation. Reword one in the distribution's
+- Write the words on the operation. Reword a tool's text in the distribution's
   [`tool-wording.ts`](../../../apps/nixie/src/loop/tool-wording.ts) only when its package can't name
-  what the text needs, such as a task, because the help inside `execute` leaves those words out.
+  what the text needs, such as a task, because the help inside `execute` leaves the rewording out.
 - To load a tool from the start, ask the user first, then add its operation name, such as
   `notebook.read`, to `STARTS_LOADED` in the distribution's
   [`constants.ts`](../../../apps/nixie/src/loop/constants.ts).
