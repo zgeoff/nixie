@@ -249,6 +249,8 @@ async function setupTest() {
       lines,
     }),
     readOpened: (actionID: ActionID) => you().act('kernel.result', { actionID, showPrivate: true }),
+    forget: (actionID: ActionID) =>
+      you().act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } }),
     readTold: () => running.host.notices.map((notice) => notice.result),
   };
 }
@@ -371,6 +373,7 @@ test('it keeps private words out of why a send failed, and marks what the assist
 
   expect(JSON.stringify({ answered, shared })).not.toMatch(/larkspur|foxglove/u);
   expect(ctx.readTold()).toMatchObject([{ kind: 'sent', isPrivate: true }]);
+  expect(JSON.stringify(ctx.readTold())).not.toInclude('foxglove');
   expect(JSON.stringify(opened)).toInclude('no room for foxglove');
 });
 
@@ -463,6 +466,21 @@ test('it keeps private words out of why the check failed as the card went up', a
   expect(JSON.stringify(shared)).not.toInclude('larkspur');
   expect(shared.found).toMatchObject({ value: { records: [] } });
   expect(JSON.stringify(opened)).toInclude('no room for larkspur');
+});
+
+test('it forgets why an answer failed with the action it answered', async () => {
+  const ctx = await setupTest();
+  const actionID = await ctx.order();
+
+  ctx.outside.failing = 'impact';
+
+  const answered = await ctx.answer('approve');
+
+  await ctx.forget(actionID);
+
+  const opened = await ctx.readOpened(answered.actionID);
+
+  expect(JSON.stringify(opened)).not.toInclude('larkspur');
 });
 
 test('it leaves why an action with no private line failed open to everyone', async () => {

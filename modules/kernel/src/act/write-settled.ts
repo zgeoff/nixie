@@ -8,6 +8,7 @@ import { ACTION_SETTLED } from './constants.ts';
 import { isPrivateEnd } from './is-private-end.ts';
 import type { ActionPrivacy } from './is-private-end.ts';
 import { parsePlainData } from './parse-plain-data.ts';
+import { pickMaskedEnd } from './pick-masked-end.ts';
 import { scrubResult } from './scrub-result.ts';
 import { scrubStrings } from './scrub-strings.ts';
 
@@ -63,7 +64,7 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
 
   const row = await ktx.db
     .selectFrom('kernel_actions')
-    .select(['routine', 'is_summary_private', 'has_private_line'])
+    .select(['routine', 'is_summary_private', 'has_private_line', 'input_event_id'])
     .where('action_id', '=', actionID)
     .executeTakeFirstOrThrow();
 
@@ -73,13 +74,16 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
   const isRoutine = row.routine === 1 && result.kind === 'done';
 
   // Known secrets go before the plain-data check, so the caller and the log get the same result.
-  const kept = pickStoredResult(
-    actionID,
-    markPrivateEnd(scrubResult(result, ktx.scrubText), {
-      isSummaryPrivate: row.is_summary_private === 1,
-      hasPrivateLine: row.has_private_line === 1,
-    }),
-  );
+  const ended = markPrivateEnd(scrubResult(result, ktx.scrubText), {
+    isSummaryPrivate: row.is_summary_private === 1,
+    hasPrivateLine: row.has_private_line === 1,
+  });
+
+  // An edited action can fail with words the user typed, which whoever asked for it never gave. So
+  // the result leaves them out for every reader.
+  const masked = row.input_event_id === null ? null : pickMaskedEnd(ended);
+  const kept = pickStoredResult(actionID, masked ?? ended);
+  const opened = settle.opened ?? (masked === null ? undefined : ended);
 
   await ktx.append({
     kind: ACTION_SETTLED,
@@ -100,12 +104,9 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
       ? { routine: true }
       : {
           ...pickPayload(kept, settle.stored, ktx.scrubText),
-          ...(settle.opened === undefined
+          ...(opened === undefined
             ? {}
-            : {
-                opened: pickStoredResult(actionID, scrubResult(settle.opened, ktx.scrubText))
-                  .stored,
-              }),
+            : { opened: pickStoredResult(actionID, scrubResult(opened, ktx.scrubText)).stored }),
         },
   });
 

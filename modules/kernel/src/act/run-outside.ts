@@ -1,5 +1,6 @@
 import { OutsideWaitError } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
+import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx, OutsideApply } from '../kernel-parts.ts';
 import type { ActionID, ActionResult, Presence } from '../types.ts';
 import { checkApplied } from './apply-action.ts';
@@ -39,6 +40,7 @@ export async function runOutside(deps: ActDeps, request: OutsideRequest): Promis
       reads: [],
       stored,
       ...(ran.opened === undefined ? {} : { opened: ran.opened }),
+      ...(ran.sources === undefined ? {} : { sources: ran.sources }),
       ...(ran.canRetry ? { freesKey: true } : {}),
     }),
   );
@@ -49,6 +51,9 @@ interface RanOutside {
 
   // The result with the private words it leaves out.
   readonly opened?: SettledResult;
+
+  // What the opened words can quote, beyond the sources the result names itself.
+  readonly sources?: readonly SubjectRef[];
   readonly canRetry: boolean;
 }
 
@@ -130,7 +135,8 @@ async function readOutsideResult(deps: ActDeps, request: OutsideRequest): Promis
     return error instanceof PrivateReasonError
       ? {
           result: { ...failed, isPrivate: true },
-          opened: { ...failed, reason: error.privateReason, isPrivate: true },
+          opened: { ...failed, reason: error.hidden.text, isPrivate: true },
+          sources: error.hidden.sources,
           canRetry: false,
         }
       : { result: failed, canRetry: false };
@@ -159,9 +165,9 @@ async function checkAgain(
   }
 
   if (judged.kind === 'failed') {
-    throw judged.privateReason === undefined
+    throw judged.hidden === undefined
       ? new Error(judged.reason)
-      : new PrivateReasonError(judged.privateReason);
+      : new PrivateReasonError(judged.hidden);
   }
 
   if (judged.ruling.kind !== 'allow') {

@@ -8,7 +8,7 @@ import { scrubJSON } from '../../act/scrub-json.ts';
 import type { ActionInput } from '../../act/types.ts';
 import type { JsonValue } from '../../core-tier/types.ts';
 import type { KernelOperationEntry, KernelOpsKit, KernelWriteTx } from '../../kernel-parts.ts';
-import type { ActionID, ActionResult, KernelOperations } from '../../types.ts';
+import type { ActionID, ActionResult, KernelOperations, UserEdit } from '../../types.ts';
 import { isPrivateResult } from '../decisions/is-private-result.ts';
 import { pickShownInput } from '../decisions/pick-shown-input.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
@@ -100,7 +100,10 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
 
       const stored = await kit.parts().actions.readStoredResult(ktx, request.actionID);
 
-      const openedResult = isOpening ? (stored?.opened ?? null) : null;
+      const sealed = isOpening ? (stored?.opened ?? null) : null;
+
+      const openedResult =
+        sealed === null || result === null ? sealed : { ...sealed, ...pickEdits(result) };
 
       // A result that is gone holds no words, so nothing opens then.
       const isMarkedPrivate = result !== null && 'isPrivate' in result && result.isPrivate;
@@ -197,6 +200,11 @@ async function readHasPrivateLine(
   return drawn.description.kind === 'failed'
     ? given.isWaiting || !given.keptWords
     : drawn.description.value.fields.some((line) => line.isPrivate === true);
+}
+
+// The sealed result keeps no edits, so the opened one takes them from the result.
+function pickEdits(result: ActionResult): { readonly edits?: readonly UserEdit[] } {
+  return 'edits' in result && result.edits !== undefined ? { edits: result.edits } : {};
 }
 
 // A field name can be a word the user chose, so the names in a value are scrubbed too.

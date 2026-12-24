@@ -10,6 +10,7 @@ import type { AnsweredAction, Impact, JudgedImpact } from '../types.ts';
 import { buildActionOrigin } from './build-action-origin.ts';
 import { describeError } from './describe-error.ts';
 import { PrivateReasonError } from './private-reason-error.ts';
+import type { HiddenReason } from './private-reason-error.ts';
 import type { ActDeps, ActionAsker, CardContacts } from './types.ts';
 
 export interface ImpactRequest {
@@ -37,7 +38,7 @@ export type ReadImpact =
       readonly reason: string;
 
       // The whole reason, when the reason leaves private words out.
-      readonly privateReason?: string;
+      readonly hidden?: HiddenReason;
 
       // what the impact read, which the reason can quote
       readonly reads: readonly SubjectRef[];
@@ -98,7 +99,7 @@ export async function readImpact(
       kind: 'failed',
       reason: describeFailure(describeError(error)),
       ...(error instanceof PrivateReasonError
-        ? { privateReason: describeFailure(error.privateReason) }
+        ? { hidden: { ...error.hidden, text: describeFailure(error.hidden.text) } }
         : {}),
       reads,
     };

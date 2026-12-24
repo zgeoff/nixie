@@ -2,6 +2,7 @@ import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID } from '../types.ts';
 import { isPrivateEnd } from './is-private-end.ts';
+import type { HiddenReason } from './private-reason-error.ts';
 import { readActionPrivacy } from './read-action-privacy.ts';
 import type { ActDeps } from './types.ts';
 import { writeSettledAs } from './write-settled.ts';
@@ -20,7 +21,7 @@ export interface FailedAction {
   readonly reason: string;
 
   // The whole reason, when the reason leaves private words out.
-  readonly privateReason?: string;
+  readonly hidden?: HiddenReason;
   readonly reads: readonly SubjectRef[];
 }
 
@@ -41,15 +42,18 @@ export async function writeFailed(
     isShared: failed.isShared,
   });
 
-  const isPrivate = failed.privateReason !== undefined || isPrivateEnd(result, privacy);
+  const isPrivate = failed.hidden !== undefined || isPrivateEnd(result, privacy);
 
   return writeSettledAs(ktx, {
     actionID,
     result: isPrivate ? { ...result, isPrivate: true } : result,
     reads: failed.reads,
     stored: { kind: 'whole' },
-    ...(failed.privateReason === undefined
+    ...(failed.hidden === undefined
       ? {}
-      : { opened: { ...result, reason: failed.privateReason, isPrivate: true } }),
+      : {
+          opened: { ...result, reason: failed.hidden.text, isPrivate: true },
+          sources: failed.hidden.sources,
+        }),
   });
 }

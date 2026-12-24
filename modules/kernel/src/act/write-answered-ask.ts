@@ -158,7 +158,9 @@ async function readPolicyFacts(
   if (read.kind === 'failed') {
     const isPrivate = await readIsFailurePrivate(deps, ktx, actionID);
 
-    throw isPrivate ? new PrivateReasonError(read.reason) : new Error(read.reason);
+    throw isPrivate
+      ? new PrivateReasonError({ text: read.reason, sources: [] })
+      : new Error(read.reason);
   }
 
   return buildPolicyFacts({

@@ -262,7 +262,7 @@ test('it keeps the words of a private line out of why its action failed', async 
     result: {
       kind: 'failed',
       actionID,
-      reason: 'prepare failed: no room for peas',
+      reason: 'The reason is private.',
       isPrivate: true,
       edits: [{ path: ['text'], label: 'Text', isPrivate: true }],
     },

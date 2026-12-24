@@ -112,7 +112,10 @@ async function readTargetImpact(
     const isPrivate = await actions.readIsFailurePrivate(ktx, actionID, [input]);
 
     if (isPrivate) {
-      throw new PrivateReasonError(describeError(error));
+      throw new PrivateReasonError({
+        text: describeError(error),
+        sources: [{ type: 'kernel.action', id: actionID }],
+      });
     }
 
     throw error;
