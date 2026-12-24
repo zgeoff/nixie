@@ -11,6 +11,7 @@ test('it builds an open notice of a remembered item, with the overrides applied'
     shortID: 'm1',
     change: 'edited',
     version: 2,
+    untilMs: null,
     text: 'The spare key is under the blue pot',
     sources: [],
     state: 'active',

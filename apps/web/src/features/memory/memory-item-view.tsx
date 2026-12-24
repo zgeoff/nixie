@@ -3,8 +3,6 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { formatActor } from '../../system/actors/format-actor.ts';
-import { useActors } from '../../system/actors/use-actors.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
@@ -13,6 +11,10 @@ import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatMemoryMeta } from './format-memory-meta.ts';
 import { MemoryChangeConfirmation } from './memory-change-confirmation.tsx';
+import { MemoryEditForm } from './memory-edit-form.tsx';
+import { MemoryHistory } from './memory-history.tsx';
+import { MemorySources } from './memory-sources.tsx';
+import { MemoryWriter } from './memory-writer.tsx';
 import type { MemoryChange, MemoryItem } from './types.ts';
 
 export interface MemoryItemViewProps {
@@ -38,7 +40,9 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
     enabled: !isForgotten,
   });
 
-  const item = read.data?.items.find((candidate) => candidate.itemID === props.itemID);
+  const item = (read.data?.kind === 'recalled' ? read.data.items : []).find(
+    (candidate) => candidate.itemID === props.itemID,
+  );
 
   return (
     <section aria-label="Opened item" className={`${opened} ${pageStyles.stack}`}>
@@ -93,7 +97,6 @@ const changeLabels = {
 
 function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
   const item = props.item;
-  const actors = useActors();
   const isCatchingUp = useCatchingUp('memory.recall');
 
   // the change the owner opened, with the version shown then, so a read that lands while the
@@ -118,7 +121,11 @@ function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
             <ShownTime atMs={item.untilMs} />
           </>
         )}
+        {' · '}
+        <MemoryWriter written={item} />
       </p>
+      {item.quote === undefined ? null : <q>{item.quote}</q>}
+      <MemorySources sources={item.sources} />
       {openedChange === null ? (
         <div className={pageStyles.actions}>
           {changes.map((next) => (
@@ -146,29 +153,8 @@ function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
           onForgotten={props.onForgotten}
         />
       )}
-      <details>
-        <summary className={css({ cursor: 'pointer', fontSize: 'sm' })}>History</summary>
-        <ol className={pageStyles.list}>
-          {(item.history ?? []).toReversed().map((version) => (
-            <li className={pageStyles.row} key={version.version}>
-              {version.isRemoved ? (
-                <span className={pageStyles.muted}>Version {version.version} was removed.</span>
-              ) : (
-                <>
-                  <span className={pageStyles.muted}>
-                    Version {version.version} by{' '}
-                    {formatActor(version.actorID, actors.youID, actors.labels)} ·{' '}
-                    <ShownTime atMs={version.atMs} />
-                  </span>
-                  <span className={css({ whiteSpace: 'pre-wrap' })}>
-                    {version.text ?? 'No words kept.'}
-                  </span>
-                </>
-              )}
-            </li>
-          ))}
-        </ol>
-      </details>
+      <MemoryEditForm item={item} />
+      <MemoryHistory item={item} />
     </>
   );
 }

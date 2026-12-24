@@ -1,9 +1,50 @@
 import type { OutputOf } from '@heynixie/contract';
 
-export type Recalled = OutputOf<'memory.recall'>;
+export type Recalled = Extract<OutputOf<'memory.recall'>, { readonly kind: 'recalled' }>;
 
 export type MemoryItem = Recalled['items'][number];
 
+export type MemoryVersion = Extract<
+  NonNullable<MemoryItem['history']>[number],
+  { readonly isRemoved: false }
+>;
+
+export type MemorySource = MemoryItem['sources'][number];
+
 export type MemoryChange = 'pin' | 'unpin' | 'retire' | 'restore' | 'forget';
 
+export type MemorySubject = MemoryItem['subject'];
+
 export type MemoryNotice = OutputOf<'memory.notices'>['notices'][number];
+
+export type MovedNotice = Extract<MemoryNotice, { readonly change: 'moved' }>;
+
+export type ItemNotice = Exclude<MemoryNotice, MovedNotice>;
+
+export type MemoryListState = 'active' | 'pinned' | 'retired' | 'forgotten' | 'new' | 'ending';
+
+export type ListedMemory = OutputOf<'memory.list'>['items'][number];
+
+// A list of the page: self holds the notes about the assistant, and unused what never comes up.
+export type MemoryView = 'self' | 'ending' | 'unused' | 'retired' | 'forgotten';
+
+// One line of a list, whichever read it came from.
+export interface MemoryRow {
+  readonly itemID: string;
+  readonly shortID: string;
+  readonly title: string;
+  readonly meta: string;
+
+  // What a change of the item needs, or null for one that is forgotten.
+  readonly held: { readonly version: number; readonly state: 'active' | 'retired' } | null;
+}
+
+export interface MemorySearch {
+  readonly query?: string;
+
+  // the item the owner opened, by ID
+  readonly item?: string;
+  readonly view?: MemoryView;
+  readonly topic?: string;
+  readonly subject?: MemorySubject;
+}
