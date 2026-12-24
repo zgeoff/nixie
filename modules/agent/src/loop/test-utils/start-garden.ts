@@ -377,6 +377,8 @@ export async function startGarden(options: GardenOptions = {}) {
       testHost.read(parts.feature, (tx) => parts.running.wordForUser(tx.wired, message, 'bed')),
     readThreadModel: (threadID: string) =>
       testHost.read(parts.feature, (tx) => parts.running.readThreadModel(tx.wired, threadID)),
+    readTurnState: (threadID: string) =>
+      testHost.read(parts.feature, (tx) => parts.work.readTurnState(tx.wired, threadID)),
     readTranscriptRef: (threadID: string | null) =>
       testHost.read(parts.feature, (tx) =>
         parts.running.readTranscript(tx.wired, {
