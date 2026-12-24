@@ -1563,6 +1563,103 @@ test.each([
   },
 );
 
+test('it sends the call and the result of a Responses answer to a Messages model, without its reasoning', async () => {
+  const ctx = setupTest([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Done.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.readRequestEvents(ctx.messagesProfile({ kind: 'api_key' }), {
+    cacheKey: 'thread-water',
+    system: 'You help with the garden.',
+    tools: [{ name: 'beds_water', description: 'Waters a bed.', inputSchema: { type: 'object' } }],
+    messages: [
+      { role: 'user', text: 'Water bed 3.' },
+      {
+        role: 'assistant',
+        content: [
+          { type: 'reasoning', text: 'Bed 3 needs water.', signature: '{"id":"rs_1"}' },
+          { type: 'tool-use', id: 'call_1|fc_1', name: 'beds_water', input: { bed: 3 } },
+        ],
+        source: { provider: 'openai', api: 'openai-responses', model: 'gpt-6.2-sol' },
+      },
+      {
+        role: 'result',
+        toolUseID: 'call_1|fc_1',
+        name: 'beds_water',
+        isError: false,
+        text: 'Bed 3 is watered.',
+      },
+    ],
+  });
+
+  const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? '{}');
+
+  expect(body).toMatchObject({
+    messages: [
+      { role: 'user' },
+      {
+        role: 'assistant',
+        content: [{ type: 'tool_use', id: 'call_1_fc_1', name: 'beds_water', input: { bed: 3 } }],
+      },
+      {
+        role: 'user',
+        content: [expect.objectContaining({ type: 'tool_result', tool_use_id: 'call_1_fc_1' })],
+      },
+      { role: 'system' },
+    ],
+  });
+});
+
+test('it sends the call and the result of a Messages answer to a Responses model, without its reasoning', async () => {
+  const ctx = setupTest([
+    buildResponsesStream({
+      items: [{ type: 'message', id: 'msg_2', text: 'Done.' }],
+      status: 'completed',
+    }),
+  ]);
+
+  await ctx.readRequestEvents(
+    { ...ctx.responsesProfile({ kind: 'api_key' }), model: 'gpt-6.2-sol' },
+    {
+      cacheKey: 'thread-water',
+      system: 'You help with the garden.',
+      tools: [
+        { name: 'beds_water', description: 'Waters a bed.', inputSchema: { type: 'object' } },
+      ],
+      messages: [
+        { role: 'user', text: 'Water bed 3.' },
+        {
+          role: 'assistant',
+          content: [
+            { type: 'reasoning', text: 'Bed 3 needs water.', signature: 'sig-water' },
+            { type: 'tool-use', id: 'toolu_9', name: 'beds_water', input: { bed: 3 } },
+          ],
+          source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-haiku-5-5' },
+        },
+        {
+          role: 'result',
+          toolUseID: 'toolu_9',
+          name: 'beds_water',
+          isError: false,
+          text: 'Bed 3 is watered.',
+        },
+      ],
+    },
+  );
+
+  const body = ctx.scripted.requests[0]?.body ?? '{}';
+
+  expect({ body: JSON.parse(body), hasReasoning: body.includes('needs water') }).toMatchObject({
+    body: {
+      input: expect.arrayContaining([
+        expect.objectContaining({ type: 'function_call', call_id: 'toolu_9', name: 'beds_water' }),
+        expect.objectContaining({ type: 'function_call_output', call_id: 'toolu_9' }),
+      ]),
+    },
+    hasReasoning: false,
+  });
+});
+
 test('it sends every tool of a Messages request as loaded, before the package placeholder', async () => {
   const ctx = setupTest([
     buildMessagesStream({ blocks: [{ type: 'text', text: 'Kale.' }], stopReason: 'end_turn' }),

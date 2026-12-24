@@ -1,5 +1,6 @@
 import type { SubjectRef } from '@heynixie/kernel';
 import type { LoopRecord } from '../state/types.ts';
+import { collectRebuiltTurn } from './collect-rebuilt-turn.ts';
 import { dropOmittedTurns } from './drop-omitted-turns.ts';
 
 export interface SeenResults {
@@ -7,16 +8,24 @@ export interface SeenResults {
   readonly seenItems: readonly string[];
 }
 
-// The sources and shown items the next request still carries, after the last summary or renewal, outside
-// a quiet wake's turn and not erased: of a tool use that ran or a gate stopped, and of each message.
+// The sources and shown items the next request still carries, after the last summary or renewal, with the
+// turn that a renewal moved to another model, outside a quiet wake's turn and not erased: of a tool use that ran or a gate stopped, and of each message.
 // An asked, denied or failed tool use delivered nothing.
 export function collectSeenResults(records: readonly LoopRecord[]): SeenResults {
   const kept = dropOmittedTurns(records);
 
-  const start =
-    kept.findLastIndex((record) => record.kind === 'compacted' || record.kind === 'renewed') + 1;
+  const index = kept.findLastIndex(
+    (record) => record.kind === 'compacted' || record.kind === 'renewed',
+  );
 
-  const window = kept.slice(start).filter((record) => !record.erased);
+  const opening = kept[index];
+
+  const moved =
+    opening?.kind === 'renewed' && opening.reason === 'model'
+      ? collectRebuiltTurn(kept.slice(0, index), opening.reason)
+      : [];
+
+  const window = [...moved, ...kept.slice(index + 1)].filter((record) => !record.erased);
 
   const held = window
     .filter(

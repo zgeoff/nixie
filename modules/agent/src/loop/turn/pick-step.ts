@@ -8,6 +8,7 @@ import type {
 } from '../state/types.ts';
 import type { LoopSettings } from '../types.ts';
 import { collectEndsInUse } from './collect-ends-in-use.ts';
+import { collectMovedTurn } from './collect-moved-turn.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findContextTokens } from './find-context-tokens.ts';
 import { findHeadsUp } from './find-heads-up.ts';
@@ -340,7 +341,8 @@ export function collectLostRecords(records: readonly LoopRecord[]): readonly Loo
   );
 }
 
-// What came since the newest summary or rebuild, with the rebuild itself once it lost its words.
+// What came since the newest summary or rebuild, with the rebuild itself once it lost its words, and with
+// the turn that it moved to another model.
 function collectWindow(records: readonly LoopRecord[]): readonly LoopRecord[] {
   const index = records.findLastIndex(
     (record) => record.kind === 'compacted' || record.kind === 'renewed',
@@ -349,7 +351,12 @@ function collectWindow(records: readonly LoopRecord[]): readonly LoopRecord[] {
   const opening = records[index];
   const windowStart = opening?.kind === 'renewed' && opening.erased ? index : index + 1;
 
-  return records.slice(windowStart);
+  const moved =
+    opening?.kind === 'renewed' && opening.reason === 'model'
+      ? collectMovedTurn(collectOpenTurn(records.slice(0, index)))
+      : [];
+
+  return [...moved, ...records.slice(windowStart)];
 }
 
 function failTurn(turnID: string, reason: FailureReason): Step {
@@ -467,7 +474,10 @@ function pickRequestStep(
   const opening = pickOpening(records, facts);
 
   if (opening !== null) {
-    return { ...opening, turnID };
+    // The words for a changed prompt say that calls are gone, and those for another model don't.
+    return opening.reason === 'model' && opening.kind === 'renew' && hasLostCalls(turn)
+      ? { kind: 'renew', turnID, reason: 'definitions' }
+      : { ...opening, turnID };
   }
 
   if (facts.hasContext && collectUnmatchedInputs(turn).length > 0) {
@@ -589,4 +599,13 @@ function pickWaitCut(turn: readonly LoopRecord[], facts: StepFacts): string | nu
   );
 
   return isUsed ? null : messageID;
+}
+
+// Whether an earlier rebuild of the turn took out calls, which no later transcript can give back.
+function hasLostCalls(turn: readonly LoopRecord[]): boolean {
+  const cutIndex = turn.findLastIndex(
+    (record) => record.kind === 'renewed' && record.reason !== 'model',
+  );
+
+  return turn.slice(0, Math.max(cutIndex, 0)).some((record) => record.kind === 'message');
 }

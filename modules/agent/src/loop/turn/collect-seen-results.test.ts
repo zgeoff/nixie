@@ -105,6 +105,57 @@ test('it drops the sources and shown items of results before the last renewal', 
   });
 });
 
+test('it keeps the sources and shown items of the open turn that a renewal moved to another model', () => {
+  const records: LoopRecord[] = [
+    {
+      seq: 1,
+      eventID: 'event-1',
+      atMs: 1,
+      erased: false,
+      kind: 'input',
+      zone: 'UTC',
+      turnID: 'turn-1',
+      wake: false,
+      messageID: 'm-1',
+      source: { type: 'chat.message', id: 'm-1' },
+      sentAtMs: 1,
+    },
+    {
+      seq: 2,
+      eventID: 'event-2',
+      atMs: 2,
+      erased: false,
+      kind: 'tool-use-ended',
+      turnID: 'turn-1',
+      toolUseID: 'call-1',
+      outcome: 'done',
+      sources: [{ type: 'skill', id: 'before-the-move' }],
+      shownItems: ['skills:before-the-move@1'],
+      loads: [],
+      isPrivate: false,
+      isUntraced: false,
+      endsTurn: false,
+      hasChanged: false,
+    },
+    {
+      seq: 3,
+      eventID: 'event-3',
+      atMs: 3,
+      erased: false,
+      kind: 'renewed',
+      zone: 'UTC',
+      reason: 'model',
+      afterMessageID: null,
+      sources: [],
+    },
+  ];
+
+  expect(collectSeenResults(records)).toStrictEqual({
+    seen: [{ type: 'skill', id: 'before-the-move' }],
+    seenItems: ['skills:before-the-move@1'],
+  });
+});
+
 test("it drops the sources and shown items of results in a quiet wake's turn, which the model never sees again", () => {
   const records: LoopRecord[] = [
     {
