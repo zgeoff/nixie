@@ -691,15 +691,24 @@ test.each([
     end: (signingOut: PromiseWithResolvers<{ ended: string[] }>) => {
       signingOut.resolve({ ended: ['Laptop'] });
     },
+    notice: 'The browsers you signed in from here stay signed in',
   },
   {
     title: 'loses its answer',
     end: (signingOut: PromiseWithResolvers<{ ended: string[] }>) => {
       signingOut.reject(new TypeError('Failed to fetch'));
     },
+    notice: 'Your session ended.',
+  },
+  {
+    title: 'hears that another browser ended the session first',
+    end: (signingOut: PromiseWithResolvers<{ ended: string[] }>) => {
+      signingOut.reject(new ORPCError('UNAUTHORIZED'));
+    },
+    notice: 'Your session ended.',
   },
 ])(
-  'it waits for your own sign-out after the live stream ends, and clears the page with no notice once it $title',
+  'it waits for your own sign-out after the live stream ends, and says what became of the session once it $title',
   async (row) => {
     const user = userEvent.setup();
     const streams = buildLiveStreams();
@@ -759,7 +768,7 @@ test.each([
 
     expect({ callsBefore, calls: onSignedOut.mock.calls }).toStrictEqual({
       callsBefore: 0,
-      calls: [[expect.stringContaining('The browsers you signed in from here stay signed in')]],
+      calls: [[expect.stringContaining(row.notice)]],
     });
   },
 );
