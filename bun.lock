@@ -159,6 +159,14 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "adapters/texts-twilio": {
+      "name": "@heynixie/texts-twilio",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "zod": "catalog:",
+      },
+    },
     "apps/backup-job": {
       "name": "@heynixie/backup-job",
       "version": "0.0.0",
@@ -1048,6 +1056,22 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "modules/texts": {
+      "name": "@heynixie/texts",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "modules/threads": {
       "name": "@heynixie/threads",
       "version": "0.0.0",
@@ -1491,6 +1515,10 @@
     "@heynixie/store-sqlite": ["@heynixie/store-sqlite@workspace:adapters/store-sqlite"],
 
     "@heynixie/tasks": ["@heynixie/tasks@workspace:modules/tasks"],
+
+    "@heynixie/texts": ["@heynixie/texts@workspace:modules/texts"],
+
+    "@heynixie/texts-twilio": ["@heynixie/texts-twilio@workspace:adapters/texts-twilio"],
 
     "@heynixie/threads": ["@heynixie/threads@workspace:modules/threads"],
 
