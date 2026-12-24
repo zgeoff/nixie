@@ -157,7 +157,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     ownerName,
     readRecord: threading.readRecord,
     readCalls: (wired, query) => running.readCalls(wired, query),
-    readThreadModel: (wired, threadID) => running.readThreadModel(wired, threadID),
+    readThreadModel: (wired, threadID, beforeSeq) =>
+      running.readThreadModel(wired, threadID, beforeSeq),
     readTaskName: (wired, threadID) => tasked.readTaskName(wired, threadID),
     wordForUser: (wired, message, threadID) => running.wordForUser(wired, message, threadID),
   });

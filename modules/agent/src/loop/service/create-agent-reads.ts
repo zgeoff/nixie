@@ -17,10 +17,12 @@ export interface AgentReads {
     action: Pick<ActionOrigin, 'cause'>,
   ) => Promise<TranscriptRef | null>;
 
-  // The model of the thread's newest transcript, or null before the first.
+  // The model of the thread's newest transcript, or of the newest one before a place in the log. null
+  // before the first.
   readonly readThreadModel: (
     wired: WiredRead,
     threadID: string,
+    beforeSeq: number | null,
   ) => Promise<{ readonly provider: string; readonly model: string } | null>;
 }
 
@@ -45,8 +47,8 @@ export function createAgentReads(
 
       return opened === null ? null : { id: opened.eventID, openedSeq: opened.seq };
     },
-    readThreadModel: async (wired, threadID) => {
-      const opened = await read(wired, (tx) => readNewestOpening(tx, threadID));
+    readThreadModel: async (wired, threadID, beforeSeq) => {
+      const opened = await read(wired, (tx) => readNewestOpening(tx, threadID, beforeSeq));
 
       return opened?.provider === undefined
         ? null

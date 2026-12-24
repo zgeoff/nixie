@@ -256,12 +256,17 @@ test('it names the newest transcript of the thread that asked, and changes with 
     isNew: second?.id !== first?.id && (second?.openedSeq ?? 0) > (first?.openedSeq ?? 0),
     unasked: await ctx.readTranscriptRef(null),
     model: await ctx.readThreadModel('bed'),
+    models: [
+      await ctx.readThreadModel('bed', first?.openedSeq),
+      await ctx.readThreadModel('bed', second?.openedSeq),
+    ],
   }).toStrictEqual({
     none: null,
     first: { id: expect.toBeString(), openedSeq: expect.toBeNumber() },
     isNew: true,
     unasked: null,
     model: { provider: 'greenhouse', model: 'greenhouse-1' },
+    models: [null, { provider: 'greenhouse', model: 'greenhouse-1' }],
   });
 });
 

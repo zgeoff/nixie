@@ -6,17 +6,19 @@ import type { LoopRecord } from './types.ts';
 
 type OpenedRecord = Extract<LoopRecord, { kind: 'opened' }>;
 
-// The thread's newest transcript, or null when it never opened one or was erased whole. An opening
+// The thread's newest transcript, or its newest before a place in the log, or null when it never opened one or was erased whole. An opening
 // that lost its words still counts while the thread goes on after it.
 export async function readNewestOpening(
   tx: ReadTx<LoopScope>,
   threadID: string,
+  beforeSeq: number | null = null,
 ): Promise<OpenedRecord | null> {
   const row = await tx.db
     .selectFrom('agent_records')
     .selectAll()
     .where('thread_id', '=', threadID)
     .where('kind', '=', LOOP_KINDS.opened)
+    .where('seq', '<', beforeSeq ?? Number.MAX_SAFE_INTEGER)
     .orderBy('seq', 'desc')
     .limit(1)
     .executeTakeFirst();
