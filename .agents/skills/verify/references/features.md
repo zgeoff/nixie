@@ -17,6 +17,7 @@
 
 - [approvals](feature-approvals.md): Approve a call that no rule allows, or see that nothing waits
 - [rules](feature-rules.md): Read and change a rule, and approve a mandate with a condition
+- [places](feature-places.md): Mark a place known, block one, and answer a proposal
 
 ## Work
 
