@@ -65,6 +65,11 @@ version is refused.
   changed meanwhile, it refuses as `stale`.
 - A crash leaves either the old version or the new one, because the change is one event.
 
+## When you forget the persona or an override
+
+Each rendered prompt names the persona and the override that it quotes. A forget of either erases
+every opening that holds its words, and the next request opens a new transcript without them.
+
 ## Prompt parts from features
 
 A feature's guidance lives in its tool descriptions, and the opening block lists the groups of

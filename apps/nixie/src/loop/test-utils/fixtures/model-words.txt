@@ -392,7 +392,7 @@ Done.
 
 ## a late result, approved, that is done
 
-{"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","namedFiles":[{"type":"files.file","id":"file-1"}],"shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
+{"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","named":[{"type":"files.file","id":"file-1"}],"shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 An action settled: {"actionID":"act_p2m4","tool":"garden_dig","status":"done"}
 Approved by your human, Tue 1 Jun, 18:30, Sydney.
@@ -406,7 +406,7 @@ a "bed".png
 
 ## a late result that is done
 
-{"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","namedFiles":[{"type":"files.file","id":"file-1"}],"shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
+{"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","named":[{"type":"files.file","id":"file-1"}],"shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 An action settled: {"actionID":"act_p2m4","tool":"garden_dig","status":"done"}
 {"bedID":"bed_4k2a","about":"bed_4k2a","dugAtMs":"2027-06-01T18:30:00+10:00 (Tuesday)","photo":{"file":"fle_7q3z","name":"(text from outside nixie, in the block fenced fence-2)","mediaType":"image/png","bytes":8},"damagedPhoto":"fle_2b6c","label":"(text from outside nixie, in the block fenced fence-1)"}

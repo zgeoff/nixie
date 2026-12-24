@@ -149,10 +149,31 @@ test('it sends the request when the hook that sees it throws', async () => {
   });
 });
 
-test("it asks for a summary in the feature's own words, inside the same element", async () => {
+test('it names what the prompt quotes as a source of each request of the transcript', async () => {
+  const ctx = await setupTest();
+  const gate = await ctx.openGate();
+
+  ctx.hooks.promptSources = [gate];
+
+  ctx.script({ text: 'Hello.' }, { text: 'Hello again.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.say('Hi again.');
+  await ctx.settle();
+
+  expect(
+    ctx.sent.map((copy) => copy.sources.filter((source) => source.id === gate.id)),
+  ).toStrictEqual([[gate], [gate]]);
+});
+
+test("it asks for a summary in the feature's own words, and names what they quote", async () => {
   const ctx = await setupTest({
     contextWindow: 1000,
-    renderCompaction: (threadID, words) => `Sum up ${threadID} in ${String(words)} words.`,
+    renderCompaction: (threadID, words) => ({
+      text: `Sum up ${threadID} in ${String(words)} words.`,
+      sources: [{ type: 'garden.season', id: 'seed-list' }],
+    }),
   });
 
   ctx.script(
@@ -169,10 +190,16 @@ test("it asks for a summary in the feature's own words, inside the same element"
   await ctx.say('Hi again.');
   await ctx.settle();
 
-  expect(ctx.requests[1]?.messages.at(-1)).toStrictEqual({
-    role: 'user',
-    text: expect.stringMatching(
-      /^<system-message type="compaction"[^>]*>\nSum up bed in \d+ words\.\n<\/system-message/u,
-    ),
+  expect({
+    asked: ctx.requests[1]?.messages.at(-1),
+    quoting: ctx.sent.map((copy) => copy.sources.some((source) => source.id === 'seed-list')),
+  }).toStrictEqual({
+    asked: {
+      role: 'user',
+      text: expect.stringMatching(
+        /^<system-message type="compaction"[^>]*>\nSum up bed in \d+ words\.\n<\/system-message/u,
+      ),
+    },
+    quoting: [false, true, false],
   });
 });

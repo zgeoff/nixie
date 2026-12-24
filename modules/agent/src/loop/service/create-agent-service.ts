@@ -336,7 +336,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
                 words: wordCount,
               });
 
-              return options.scrubText(body);
+              return { text: options.scrubText(body.text), sources: body.sources };
             }),
 
           // Read for each turn, since a step may run several, and the user may change either between them.
@@ -351,7 +351,8 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
             });
 
             return {
-              system: now.system,
+              system: now.system.text,
+              sources: now.system.sources,
               loaded: now.list.loaded,
               carried: now.list.carried,
               groups: now.list.groups,
