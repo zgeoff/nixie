@@ -24,7 +24,7 @@ export interface MemoryContextBlock {
 }
 
 export interface ContextView extends MemoryLineView {
-  // The items the thread's next request says are pinned, so it needs only what changed, or null when it
+  // The pins the thread's next request tells of, so it needs only what changed, or null when it
   // says nothing of them.
   readonly told: readonly ToldPin[] | null;
 
@@ -108,7 +108,7 @@ function renderPinChanges(
   told: readonly ToldPin[],
   view: ContextView,
 ): string | null {
-  const toldIDs = new Set(told.map((pin) => pin.itemID));
+  const toldIDs = new Set(told.filter((pin) => pin.version > 0).map((pin) => pin.itemID));
 
   const lines = [
     ...items.pinned.map((item) => {

@@ -2,10 +2,13 @@ import { z } from 'zod';
 import { MAX_GIVEN_ITEMS, MAX_ID_LENGTH, MAX_QUERY_LENGTH } from '../constants.ts';
 
 const itemID = z.string().min(1).max(MAX_ID_LENGTH);
-const version = z.int().min(1);
 
-// isUnread: the thread was told that the item's words would not open, and reads none of them.
-const toldPin = z.strictObject({ itemID, version, isUnread: z.literal(true).optional() });
+// Version 0 says that the thread was told that the item is pinned no more. isUnread: the thread was told that the item's words would not open, and reads none of them.
+const toldPin = z.strictObject({
+  itemID,
+  version: z.int().min(0),
+  isUnread: z.literal(true).optional(),
+});
 
 // A turn's text longer than a query keeps its end, which is the newest part of the turn. given
 // holds the shown items of every memory line the model's next request still carries. told has no limit, since
@@ -24,7 +27,9 @@ export const contextInput = z.strictObject({
   told: z
     .array(toldPin)
     .optional()
-    .describe('The pinned items the next request says are pinned, each at the version it shows.'),
+    .describe(
+      'The pinned items the next request tells of, each at the version it shows, or at 0 for one that is pinned no more.',
+    ),
   toldSeq: z
     .int()
     .min(0)

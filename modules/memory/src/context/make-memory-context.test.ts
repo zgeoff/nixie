@@ -464,3 +464,77 @@ test('it keeps an item to one line, so its words can not pass for another item',
     ),
   ]);
 });
+
+test('it says that an item the thread pinned itself has ended by its next turn', async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.readContext([]);
+
+  const pinned = await readDoneValue(
+    ctx.inThread('thread-1').act('memory.remember', {
+      ...ctx.labels,
+      text: 'Is in Lisbon this week',
+      subject: 'owner',
+      isPinned: true,
+      until: ctx.clock.now() + 60_000,
+    }),
+  );
+
+  ctx.clock.advance(60_000);
+
+  const changed = await ctx.readContext(opened);
+
+  expect(changed.map((block) => block.text)).toStrictEqual([
+    expect.stringContaining(`Ended [${pinned.shortID}]`),
+  ]);
+});
+
+test('it says that an item the thread pinned itself has ended once the lapse worker retired it', async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.readContext([]);
+
+  const pinned = await readDoneValue(
+    ctx.inThread('thread-1').act('memory.remember', {
+      ...ctx.labels,
+      text: 'Is in Lisbon this week',
+      subject: 'owner',
+      isPinned: true,
+      until: ctx.clock.now() + 60_000,
+    }),
+  );
+
+  ctx.clock.advance(60_000);
+
+  await ctx.runWorker('memory.lapse');
+
+  const changed = await ctx.readContext(opened);
+
+  expect(changed.map((block) => block.text)).toStrictEqual([
+    expect.stringContaining(`Ended [${pinned.shortID}]`),
+  ]);
+});
+
+test('it says nothing when the lapse worker retires a pinned item it already told had ended', async () => {
+  const ctx = await setupTest();
+
+  await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Is in Lisbon this week',
+      subject: 'owner',
+      isPinned: true,
+      until: ctx.clock.now() + 60_000,
+    }),
+  );
+
+  const opened = await ctx.readContext([]);
+
+  ctx.clock.advance(60_000);
+
+  const changed = await ctx.readContext(opened);
+
+  await ctx.runWorker('memory.lapse');
+
+  const after = await ctx.readContext([...opened, ...changed]);
+
+  expect({ changed: changed.length, after }).toStrictEqual({ changed: 1, after: [] });
+});

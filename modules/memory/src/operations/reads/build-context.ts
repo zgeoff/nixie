@@ -31,13 +31,15 @@ import {
 import type { MemoryParts } from '../types.ts';
 import { readHeld } from './read-held.ts';
 import { readHitItems } from './read-hit-items.ts';
+import { readOwnPinIDs } from './read-own-pin-ids.ts';
 import { lostPin, readLostPins, readPinnedItems, unreadPin } from './read-pinned-items.ts';
 import { readVisibleItems } from './read-visible-items.ts';
 
 export const contextOutput = z.object({
   pinned: z.array(recalledItemOutput),
 
-  // The told items that are pinned no more, apart from a forgotten one, which the news names.
+  // The told items that are pinned no more, apart from a forgotten one, which the news names. The
+  // items that the thread pinned and that ended before its next turn join them.
   unpinned: z.array(lostPin),
 
   // The pinned items whose words would not open.
@@ -90,7 +92,12 @@ export function buildContext(
         input.relatedTo === undefined ? null : await parts.search.encodeQuery(input.relatedTo),
     }),
     apply: async (tx, input, vectors) => {
-      const told = new Map((input.told ?? []).map((pin) => [pin.itemID, pin]));
+      const toldPins = input.told ?? [];
+
+      const told = new Map(toldPins.map((pin) => [pin.itemID, pin]));
+
+      const heldPins = toldPins.filter((pin) => pin.version > 0);
+      const gonePins = toldPins.filter((pin) => pin.version === 0);
 
       const pins = await readPinnedItems(tx, parts, tx.action);
 
@@ -98,15 +105,35 @@ export function buildContext(
         [...pins.pinned, ...pins.unread].map((item) => item.itemID),
       );
 
-      const lostPins = await readLostPins(
+      const ownPinIDs =
+        input.toldSeq === undefined
+          ? []
+          : await readOwnPinIDs(tx, { threadID: input.threadID, toldSeq: input.toldSeq });
+
+      const ownPins = await readLostPins(
         tx,
-        [...told.keys()].filter((itemID) => !pinnedIDs.has(itemID)),
+        ownPinIDs.filter((itemID) => !told.has(itemID)),
       );
 
-      // The pinned memory's own block tells of these.
+      const lostPins = [
+        ...(await readLostPins(
+          tx,
+          heldPins.map((pin) => pin.itemID).filter((itemID) => !pinnedIDs.has(itemID)),
+        )),
+
+        // The thread pinned these since it was last told, and they ended before it could be.
+        ...ownPins.filter((pin) => pin.isEnded),
+      ];
+
+      const gone = await readLostPins(
+        tx,
+        gonePins.map((pin) => pin.itemID),
+      );
+
+      // The pinned memory's own block tells of these, or told of them before.
       const toldPinIDs = new Set([
         ...pinnedIDs,
-        ...lostPins.filter((pin) => pin.isEnded).map((pin) => pin.itemID),
+        ...[...lostPins, ...gone].filter((pin) => pin.isEnded).map((pin) => pin.itemID),
       ]);
 
       const index = input.opens
