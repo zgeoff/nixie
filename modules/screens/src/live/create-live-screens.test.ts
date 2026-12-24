@@ -122,7 +122,10 @@ test('it keeps the last 20 errors of a page', () => {
 test('it tells a subscriber of a tab that opens, until it unsubscribes', () => {
   const ctx = setupTest();
   const heard: string[] = [];
-  const unsubscribe = ctx.live.subscribe(() => heard.push('changed'));
+
+  const unsubscribe = ctx.live.subscribe(() => {
+    heard.push('changed');
+  });
 
   ctx.openTab();
 

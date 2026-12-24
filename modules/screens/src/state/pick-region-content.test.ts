@@ -11,6 +11,7 @@ function setupTest() {
       instanceID: placed.instanceID,
       endsAtMs: thing[1],
       actionID: placed.actionID,
+      seq: 1,
     }));
 
     return { contents: formatContents(contents) };

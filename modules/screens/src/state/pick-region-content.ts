@@ -8,8 +8,9 @@ const content = z.object({
   // null for one that stays
   endsAtMs: z.int().nullable(),
 
-  // the action that placed it, which covers what its page fetches
+  // the action that placed it, and its place in the log
   actionID: z.string(),
+  seq: z.int(),
 });
 
 const contents = z.array(content);

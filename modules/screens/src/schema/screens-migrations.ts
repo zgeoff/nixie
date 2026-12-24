@@ -42,7 +42,8 @@ export const SCREENS_MIGRATIONS: readonly Migration[] = [
         widget_id TEXT PRIMARY KEY,
         revision INTEGER NOT NULL,
         event_id TEXT NOT NULL,
-        action_id TEXT NOT NULL) STRICT`.execute(db);
+        action_id TEXT NOT NULL,
+        seq INTEGER NOT NULL) STRICT`.execute(db);
 
       await sql`CREATE TABLE screens_widget_files (
         widget_id TEXT NOT NULL,

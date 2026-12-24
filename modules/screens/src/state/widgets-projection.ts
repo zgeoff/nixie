@@ -43,6 +43,7 @@ async function writeEvent(db: Transaction<ScreensTables>, event: EventEnvelope):
       revision: clear.revision,
       event_id: event.eventID,
       action_id: clear.actionID,
+      seq: event.seq,
     };
 
     await db

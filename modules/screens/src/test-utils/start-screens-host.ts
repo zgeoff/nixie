@@ -2,7 +2,11 @@ import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed } from '@heynixie/files/test-utils';
 import { allowAll } from '@heynixie/kernel';
 import type { Actor, SubjectRef } from '@heynixie/kernel';
-import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
+import {
+  buildSubjectsService,
+  createTestPassNetwork,
+  startTestHost,
+} from '@heynixie/kernel/test-utils';
 import type { PageMessage, Scene, ScreenMessage } from '@heynixie/screen-page';
 import { screenMessage } from '@heynixie/screen-page';
 import { threads } from '@heynixie/threads';
@@ -81,10 +85,14 @@ export interface TestTab {
 // A nixie with wall screens, files and one conversation, a wall screen that somebody signed in in the
 // hall, and a browser of the user's on the desk.
 export async function startScreensHost(options: ScreensHostOptions = {}) {
-  const user: Actor = { id: 'user', label: 'you' };
+  const user: Actor = { id: 'owner', label: 'you' };
   const assistant: Actor = { id: 'assistant', label: 'the assistant' };
   const screen: Actor = { id: 'screen', label: 'a wall screen' };
-  const outside = createOutsideStorage();
+  const stored = createOutsideStorage();
+
+  // What the rules answer for work that no call asked for, such as a fetch for a page.
+  const rules: { ruling: 'allow' | 'ask' } = { ruling: 'allow' };
+  const outside = createTestPassNetwork();
   const judged: { operation: string; contacts: unknown }[] = [];
   const last: { writer: string | null } = { writer: null };
 
@@ -96,7 +104,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
   // Fresh instances for each host, since each use binds to one running service.
   const createParts = () => {
     const filing = files.create({
-      storage: outside.storage,
+      storage: stored.storage,
       userID: user.id,
       threadType: 'threads.thread',
       scrubBytes: (bytes) => bytes,
@@ -150,8 +158,14 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
     policy: (_wired, action) => {
       judged.push({ operation: action.operation, contacts: action.impact.contacts });
 
-      return allowAll();
+      return rules.ruling === 'allow' || !action.operation.endsWith('page-data')
+        ? allowAll()
+        : Promise.resolve({
+            kind: 'ask',
+            reason: { text: 'you are asked about this site', credits: [] },
+          });
     },
+    network: outside.network,
     startMs: options.startMs ?? Date.UTC(2030, 0, 1),
   });
 
@@ -241,6 +255,10 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
 
     // each call that the rules saw, with the sites that it says it reaches
     judged,
+    rules,
+
+    // the sites that the pages fetch from
+    outside,
     openTab,
     advance: (durationMs: number) => {
       running.host.clock.advance(durationMs);

@@ -63,6 +63,9 @@ export interface ScreensOwnTables {
     revision: number;
     event_id: string;
     action_id: string;
+
+    // the log's place of its newest publish
+    seq: number;
   };
   screens_widget_files: {
     widget_id: string;

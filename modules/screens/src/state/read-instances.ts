@@ -6,6 +6,7 @@ export interface Instance extends InstanceRow {
   // the widget's published revision, and the action that published it
   readonly revision: number;
   readonly publishActionID: string;
+  readonly publishSeq: number;
 }
 
 // The instances that the filter names, each with what its widget shows now.
@@ -17,7 +18,7 @@ export async function readInstances(
 
   const published = await tx.db
     .selectFrom('screens_widgets')
-    .select(['widget_id', 'revision', 'action_id'])
+    .select(['widget_id', 'revision', 'action_id', 'seq'])
     .execute();
 
   return rows.flatMap((row) => {
@@ -25,6 +26,13 @@ export async function readInstances(
 
     return widget === undefined
       ? []
-      : [{ ...row, revision: widget.revision, publishActionID: widget.action_id }];
+      : [
+          {
+            ...row,
+            revision: widget.revision,
+            publishActionID: widget.action_id,
+            publishSeq: widget.seq,
+          },
+        ];
   });
 }

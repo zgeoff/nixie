@@ -1,3 +1,4 @@
+import { buildPageDataWorker } from './data/build-page-data-worker.ts';
 import { createPageData } from './data/create-page-data.ts';
 import { defineScreensKit } from './define-screens-kit.ts';
 import { buildAddInstance } from './instances/build-add-instance.ts';
@@ -93,7 +94,7 @@ export function createScreens(options: ScreensOptions) {
       },
       projections: [versions.projection, screensProjection, widgetsProjection, packagesProjection],
       inMemory: [buildChangeSignal(parts.live)],
-      workers: [buildDisconnectWorker(kit, parts)],
+      workers: [buildDisconnectWorker(kit, parts), buildPageDataWorker(kit, parts)],
     }),
 
     // Takes away the screen of a session that you signed out. One whose session lapsed stays on the

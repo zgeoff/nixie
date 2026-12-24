@@ -189,7 +189,7 @@ async function writeLayoutRestored(db: ScreensDb, event: EventEnvelope): Promise
         screen_id: event.subject.id,
         region_id: region.regionID,
         place,
-        contents: formatContents(toRestored(region, clear.actionID)),
+        contents: formatContents(toRestored(region, clear.actionID, event.seq)),
       })
       .execute();
   }
@@ -200,10 +200,11 @@ async function writeLayoutRestored(db: ScreensDb, event: EventEnvelope): Promise
 function toRestored(
   region: z.infer<typeof layoutRestoredClear>['regions'][number],
   actionID: string,
+  seq: number,
 ): readonly RegionContent[] {
   return region.shownID === null || region.instanceID === null
     ? []
-    : [{ shownID: region.shownID, instanceID: region.instanceID, endsAtMs: null, actionID }];
+    : [{ shownID: region.shownID, instanceID: region.instanceID, endsAtMs: null, actionID, seq }];
 }
 
 async function writePlaced(db: ScreensDb, event: EventEnvelope): Promise<void> {
@@ -219,7 +220,7 @@ async function writePlaced(db: ScreensDb, event: EventEnvelope): Promise<void> {
   await writeScreen(db, event, {});
 
   if (row !== undefined) {
-    const contents = toPlaced(clear, listRegionContents(row, event.atMs));
+    const contents = toPlaced(clear, event.seq, listRegionContents(row, event.atMs));
 
     await db
       .updateTable('screens_regions')
@@ -235,6 +236,7 @@ const MAX_COVERED = 15;
 
 function toPlaced(
   clear: z.infer<typeof placedClear>,
+  seq: number,
   before: readonly RegionContent[],
 ): readonly RegionContent[] {
   if (clear.shownID === null || clear.instanceID === null) {
@@ -246,6 +248,7 @@ function toPlaced(
     instanceID: clear.instanceID,
     endsAtMs: clear.endsAtMs,
     actionID: clear.actionID,
+    seq,
   };
 
   return [placed, ...(clear.atEnd === 'previous' ? before.slice(0, MAX_COVERED) : [])];
