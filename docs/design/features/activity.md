@@ -46,7 +46,7 @@ export function createWorkingLine(options: WorkingLineOptions) {
   };
 
   const runAsk = async (ctx, turn) => {
-    // The calls, the persona and the log's last forget, all in one transaction
+    // The calls and the persona, in one transaction
     const seen = await ctx.read((tx) => readWords(tx, turn)); // options.readPersona(tx.wired)
 
     const answered = await asks.ask({
@@ -54,7 +54,6 @@ export function createWorkingLine(options: WorkingLineOptions) {
       system: `${seen.persona}\n\n${INSTRUCTIONS}`,
       prompt: formatCalls(seen.calls),
       maxTokens: 256,
-      lastForgetSeq: seen.lastForgetSeq,
       signal, // ends after 10 seconds, with the turn, and when the last watcher leaves
     });
 
@@ -79,6 +78,8 @@ The line is off until you pick the small model on [the models page](./models.md)
   send that hasn't left. In v1 you cancel the action first.
 - **The working line uses the model that you pick for all small requests.** In v1 the line has a
   model of its own.
+- **The line knows only the name of a tool that still runs.** v1's line also reads what the call was
+  given, so it can say more about a long one.
 - **No spending stop silences the line,** because nixie has
   [no overall stop](../../decisions/0012-spending-stop.md).
 
@@ -196,8 +197,8 @@ The instructions to the model:
 - **The small model is slow or fails.** The ask ends after 10 seconds, and the spinner shows alone.
   The assistant's turn never waits for it.
 - **You forget a mail while the model reads about it.** The ask ends as `forgotten`, and the thread
-  stays quiet until its next turn. The ask gets the log's last forget with the words, so a forget
-  that lands between that read and the ask counts too.
+  stays quiet until its next turn. When the forget lands in the instant between the read of the
+  words and the start of the ask, the request still goes out with them. nixie then drops the line.
 - **A tool reads a page with instructions for the small model in it.** The line can repeat them. The
   line is plain text of 100 characters at most, with no link, and it goes when the turn ends.
 - **nixie restarts in a turn.** The line is gone, and the next step of the turn brings the thread
