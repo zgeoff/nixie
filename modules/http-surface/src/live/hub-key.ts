@@ -15,7 +15,7 @@ interface LiveSubscription {
   readonly leave: () => void;
 
   // Ends the feed, and wakes it so it ends now. The first reason stays.
-  readonly end: (end: FeedEnd) => void;
+  readonly end: (end: Exclude<FeedEnd, 'stopped'>) => void;
 
   // Null while the feed goes on.
   readonly readEnd: () => FeedEnd | null;
@@ -29,7 +29,7 @@ interface ShowRequest {
   readonly threadID: string | null;
 }
 
-// Where the hub hears of the lock of a session that showed nixie.
+// Where the hub hears of the lock or the end of a session that showed nixie.
 export type ShowPorts = Pick<HTTPTransportOptions, 'log' | 'signedIn'>;
 
 export interface LiveHub {

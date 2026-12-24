@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import { startLocksTransport } from '../test-utils/start-locks-transport.ts';
+import { startTapKeysTransport } from '../test-utils/start-tap-keys-transport.ts';
 
 function setupTest() {
-  return startLocksTransport({ hasLocks: true });
+  return startTapKeysTransport({ hasTapKeys: true });
 }
 
 test('it holds the key for the act with the passkey that tapped, and names the action before it ends', async () => {
@@ -13,17 +13,17 @@ test('it holds the key for the act with the passkey that tapped, and names the a
   const answer = await ctx.laptop.client.operations.act({
     operation: 'shed.open',
     input: {},
-    tap: { evidence, key: { lockID: 'lock-1', key: 'key-1' } },
+    tap: { evidence, key: { keyID: 'key-1', key: 'opened-1' } },
   });
 
-  expect({ answer, calls: ctx.locks.calls, acts: ctx.acts.length }).toStrictEqual({
+  expect({ answer, calls: ctx.tapKeys.calls, acts: ctx.acts.length }).toStrictEqual({
     answer: { kind: 'done', actionID: 'action-open', value: {} },
     calls: [
       { kind: 'read-needs', operation: 'shed.open', input: {} },
       { kind: 'read-needs', operation: 'shed.open', input: {} },
       {
         kind: 'run',
-        given: { lockID: 'lock-1', key: 'key-1', passkeyID: 'passkey-1' },
+        given: { keyID: 'key-1', key: 'opened-1', passkeyID: 'passkey-1' },
         keyFor: 'this-call',
       },
       { kind: 'noted', actionID: 'action-open' },
@@ -33,7 +33,7 @@ test('it holds the key for the act with the passkey that tapped, and names the a
   });
 });
 
-test('it looks the lock up by the input as the operation reads it, for the tap and for the act', async () => {
+test('it looks the key up by the input as the operation reads it, for the tap and for the act', async () => {
   const ctx = setupTest();
   const input = { shelf: ' seeds ' };
 
@@ -42,10 +42,10 @@ test('it looks the lock up by the input as the operation reads it, for the tap a
   await ctx.laptop.client.operations.act({
     operation: 'shed.open',
     input,
-    tap: { evidence, key: { lockID: 'lock-1', key: 'key-1' } },
+    tap: { evidence, key: { keyID: 'key-1', key: 'opened-1' } },
   });
 
-  expect(ctx.locks.calls.slice(0, 2)).toStrictEqual([
+  expect(ctx.tapKeys.calls.slice(0, 2)).toStrictEqual([
     { kind: 'read-needs', operation: 'shed.open', input: { shelf: 'seeds' } },
     { kind: 'read-needs', operation: 'shed.open', input: { shelf: 'seeds' } },
   ]);
@@ -59,26 +59,26 @@ test('it holds the key of an approval for the action that waits on the card', as
   await ctx.laptop.client.operations.act({
     operation: 'shed.approve',
     input: {},
-    tap: { evidence, key: { lockID: 'lock-1', key: 'key-1' } },
+    tap: { evidence, key: { keyID: 'key-1', key: 'opened-1' } },
   });
 
-  expect(ctx.locks.calls).toContainEqual({
+  expect(ctx.tapKeys.calls).toContainEqual({
     kind: 'run',
-    given: { lockID: 'lock-1', key: 'key-1', passkeyID: 'passkey-1' },
+    given: { keyID: 'key-1', key: 'opened-1', passkeyID: 'passkey-1' },
     keyFor: { actionID: 'action-waiting' },
   });
 });
 
-test('it answers why the tap failed for a malformed key beside it, and never asks the locks', async () => {
+test('it answers why the tap failed for a malformed key beside it, and hands the key to nobody', async () => {
   const ctx = setupTest();
 
   const answer = await ctx.laptop.client.operations.act({
     operation: 'shed.open',
     input: {},
-    tap: { evidence: 'challenge-never-asked', key: { lockID: '', key: 'not a key!' } },
+    tap: { evidence: 'challenge-never-asked', key: { keyID: '', key: 'not a key!' } },
   });
 
-  expect({ answer, calls: ctx.locks.calls, acts: ctx.acts }).toStrictEqual({
+  expect({ answer, calls: ctx.tapKeys.calls, acts: ctx.acts }).toStrictEqual({
     answer: { kind: 'tap-refused', why: 'unknown-challenge' },
     calls: [],
     acts: [],
@@ -86,10 +86,10 @@ test('it answers why the tap failed for a malformed key beside it, and never ask
 });
 
 test.each([
-  ['a key for another lock', 'shed.open', 'lock-2'],
-  ['a key where the act changes the lock and opens nothing', 'shed.rekey', 'lock-1'],
-  ['a key where the act has to do with no lock', 'shed.sweep', 'lock-1'],
-])('it refuses %s, holds no key and runs nothing', async (_what, operation, lockID) => {
+  ['another key than the act takes', 'shed.open', 'key-2'],
+  ['a key where the act takes the copies alone', 'shed.rekey', 'key-1'],
+  ['a key where the act takes none', 'shed.sweep', 'key-1'],
+])('it refuses %s, holds no key and runs nothing', async (_what, operation, keyID) => {
   const ctx = setupTest();
 
   const evidence = await ctx.tapFor(operation);
@@ -97,10 +97,10 @@ test.each([
   const answer = await ctx.laptop.client.operations.act({
     operation,
     input: {},
-    tap: { evidence, key: { lockID, key: 'key-1' } },
+    tap: { evidence, key: { keyID, key: 'opened-1' } },
   });
 
-  expect({ answer, calls: ctx.locks.calls, acts: ctx.acts }).toStrictEqual({
+  expect({ answer, calls: ctx.tapKeys.calls, acts: ctx.acts }).toStrictEqual({
     answer: { kind: 'tap-refused', why: 'wrong-key' },
     calls: [
       { kind: 'read-needs', operation, input: {} },
@@ -118,10 +118,10 @@ test('#reveal checks the binding of the tap before the form of the key, and refu
   const answer = await ctx.laptop.client.operations.act({
     operation: 'shed.open',
     input: {},
-    tap: { evidence, key: { lockID: 'lock-1', key: 'not a key' } },
+    tap: { evidence, key: { keyID: 'key-1', key: 'not a key' } },
   });
 
-  expect({ answer, calls: ctx.locks.calls, acts: ctx.acts }).toStrictEqual({
+  expect({ answer, calls: ctx.tapKeys.calls, acts: ctx.acts }).toStrictEqual({
     answer: { kind: 'tap-refused', why: 'other-purpose' },
 
     // from the ask for the tap alone
@@ -130,15 +130,15 @@ test('#reveal checks the binding of the tap before the form of the key, and refu
   });
 });
 
-test('it refuses a key in a nixie where nothing can be locked, and runs nothing', async () => {
-  const ctx = startLocksTransport({ hasLocks: false });
+test('it refuses a key in a nixie where no key goes with a tap, and runs nothing', async () => {
+  const ctx = startTapKeysTransport({ hasTapKeys: false });
 
   const evidence = await ctx.tapFor('shed.open');
 
   const answer = await ctx.laptop.client.operations.act({
     operation: 'shed.open',
     input: {},
-    tap: { evidence, key: { lockID: 'lock-1', key: 'key-1' } },
+    tap: { evidence, key: { keyID: 'key-1', key: 'opened-1' } },
   });
 
   expect({ answer, acts: ctx.acts }).toStrictEqual({
@@ -147,17 +147,17 @@ test('it refuses a key in a nixie where nothing can be locked, and runs nothing'
   });
 });
 
-test('it runs nothing and opens no window for a key that does not open its lock', async () => {
+test('it runs nothing and opens no window for a key that opens nothing', async () => {
   const ctx = setupTest();
 
   const evidence = await ctx.tapFor('shed.open');
 
-  ctx.locks.refuseKeys();
+  ctx.tapKeys.refuseKeys();
 
   const answer = await ctx.laptop.client.operations.act({
     operation: 'shed.open',
     input: {},
-    tap: { evidence, key: { lockID: 'lock-1', key: 'key-1' } },
+    tap: { evidence, key: { keyID: 'key-1', key: 'opened-1' } },
   });
 
   const window = await ctx.sessions.taps.readWindow(ctx.laptop.sessionID);
@@ -169,7 +169,7 @@ test('it runs nothing and opens no window for a key that does not open its lock'
   });
 });
 
-test('it asks the locks nothing for a tap that brings no key', async () => {
+test('it hands on nothing for a tap that brings no key', async () => {
   const ctx = setupTest();
 
   const evidence = await ctx.tapFor('shed.sweep');
@@ -180,7 +180,7 @@ test('it asks the locks nothing for a tap that brings no key', async () => {
     tap: { evidence },
   });
 
-  expect({ kind: answer.kind, calls: ctx.locks.calls }).toStrictEqual({
+  expect({ kind: answer.kind, calls: ctx.tapKeys.calls }).toStrictEqual({
     kind: 'done',
     calls: [{ kind: 'read-needs', operation: 'shed.sweep', input: {} }],
   });

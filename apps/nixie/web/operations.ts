@@ -5346,6 +5346,27 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Gives what nixie keeps of your locks, each part public or encrypted, and how many secrets are locked. lock is null while no locks are set up.
+    // effects: vault.read-lock
+    readonly 'vault.read-lock': {
+      readonly input: Readonly<Record<string, unknown>>;
+      readonly output: {
+        readonly lock: {
+          readonly salt: string;
+          readonly publicKey: string;
+          readonly publicKeyDigest: string;
+          readonly copies: readonly {
+            readonly passkeyID: string;
+            readonly copy: string;
+          }[];
+          readonly recoveryCopy: string;
+          readonly recoveryVersion: number;
+          readonly locked: number;
+        } | null;
+      };
+      readonly refusal: never;
+    };
+
     // Replaces the recovery code of your locks: keeps the copy that your browser encrypted for the new code, and forgets the one before.
     // effects: vault.replace-recovery-copy
     readonly 'vault.replace-recovery-copy': {

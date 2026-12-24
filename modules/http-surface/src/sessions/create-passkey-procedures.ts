@@ -1,8 +1,7 @@
-import type { ContractOutputs } from '@heynixie/contract';
 import { buildOnceKey } from '../operations/build-once-key.ts';
 import type { Turns } from '../operations/create-turns.ts';
 import { transportImplementer } from '../transport-implementer.ts';
-import type { HTTPTransportOptions } from '../types.ts';
+import type { HTTPTransportOptions, TapKeysPort } from '../types.ts';
 import { requireFirstKind } from './require-first-kind.ts';
 import { requireLockableSession } from './require-lockable-session.ts';
 import { requireSession } from './require-session.ts';
@@ -25,20 +24,17 @@ export function createPasskeyProcedures(ports: HTTPTransportOptions, turns: Turn
       const sessionID = session.sessionID;
 
       if (purpose.kind !== 'act') {
-        // The passkey that allows another gives it a copy of the lock's key, from the copy it has.
-        const lock = purpose.kind === 'add-passkey' ? await readLock(ports) : null;
+        // The passkey that allows another gives it a copy of the key that it holds.
+        const held = purpose.kind === 'add-passkey' ? await readCopies(ports) : null;
 
         const asked = await ports.signedIn.taps.ask({
           sessionID,
           purpose,
-          salt: lock?.salt ?? null,
+          ...(held === null ? {} : { salt: held.salt }),
         });
 
-        return asked.kind === 'asked'
-          ? {
-              ...asked,
-              lock: lock === null ? null : { salt: lock.salt, copies: lock.copies, opens: null },
-            }
+        return asked.kind === 'asked' && held !== null
+          ? { ...asked, tapKey: { salt: held.salt, copies: held.copies } }
           : asked;
       }
 
@@ -49,7 +45,7 @@ export function createPasskeyProcedures(ports: HTTPTransportOptions, turns: Turn
         return digest;
       }
 
-      const read = await ports.locks?.readNeeds({
+      const read = await ports.tapKeys?.readNeeds({
         operation: purpose.operation,
         input: digest.input,
       });
@@ -63,28 +59,19 @@ export function createPasskeyProcedures(ports: HTTPTransportOptions, turns: Turn
           operation: purpose.operation,
           inputDigest: digest.inputDigest,
         },
-        salt: needs?.salt ?? null,
+        ...(needs === null ? {} : { salt: needs.salt }),
       });
 
-      return asked.kind === 'asked'
+      return asked.kind === 'asked' && needs !== null
         ? {
             ...asked,
-            lock:
-              needs === null
-                ? null
-                : { salt: needs.salt, copies: needs.copies, opens: needs.opens },
+            tapKey: {
+              salt: needs.salt,
+              copies: needs.copies,
+              ...(needs.opens === undefined ? {} : { opens: needs.opens }),
+            },
           }
         : asked;
-    }),
-
-    readLock: transportImplementer.session.readLock.handler((options) => {
-      requireFirstKind(
-        ports.signedIn,
-        requireSession(options.context.signIn, options.errors),
-        options.errors,
-      );
-
-      return readLock(ports);
     }),
 
     beginPasskey: transportImplementer.session.beginPasskey.handler(async (options) => {
@@ -94,13 +81,13 @@ export function createPasskeyProcedures(ports: HTTPTransportOptions, turns: Turn
         options.errors,
       );
 
-      const lock = await readLock(ports);
+      const held = await readCopies(ports);
 
       return ports.signedIn.passkeys.begin({
         sessionID: session.sessionID,
         by: options.input.by,
         endsOthers: options.input.endsOthers,
-        salt: lock?.salt ?? null,
+        ...(held === null ? {} : { salt: held.salt }),
       });
     }),
 
@@ -120,17 +107,17 @@ export function createPasskeyProcedures(ports: HTTPTransportOptions, turns: Turn
           clientActionID: options.input.clientActionID,
           response: options.input.response,
           label: options.input.label,
-          lockCopy: options.input.lockCopy ?? null,
+          ...(options.input.keyCopy === undefined ? {} : { keyCopy: options.input.keyCopy }),
         }),
       );
     }),
   };
 }
 
-async function readLock(
+async function readCopies(
   ports: HTTPTransportOptions,
-): Promise<ContractOutputs['session']['readLock']> {
-  const lock = await ports.locks?.read();
+): Promise<Awaited<ReturnType<TapKeysPort['readCopies']>>> {
+  const held = await ports.tapKeys?.readCopies();
 
-  return lock ?? null;
+  return held ?? null;
 }

@@ -163,6 +163,9 @@ export async function startModelHost(plan: ModelHostPlan) {
     logLines,
     clock,
     url: web?.url ?? '',
+
+    // What the pages of the web client show, or null when it serves nothing.
+    live: web?.live ?? null,
     issueCode: async () => {
       const issued = await started.nixie.hostCommands.act('devices.issue-operator-code', {});
 

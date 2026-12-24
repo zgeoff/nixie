@@ -3,6 +3,7 @@ import type { ActionID, Clock, EventEnvelope, WiredRead } from '@heynixie/kernel
 import { SecretRefusedError, parseBase64url, secrets } from '@heynixie/secrets';
 import type { KeyHolder, PutResult, PutSecret, PutTx, ValueKey } from '@heynixie/secrets';
 import { buildAddLockCopy } from './lock/build-add-lock-copy.ts';
+import { buildReadLock } from './lock/build-read-lock.ts';
 import { buildReplaceRecoveryCopy } from './lock/build-replace-recovery-copy.ts';
 import { buildSetUpLock } from './lock/build-set-up-lock.ts';
 import { createTapKeys } from './lock/create-tap-keys.ts';
@@ -230,6 +231,7 @@ export function createVault(options: VaultOptions) {
   return {
     feature: kit.feature({
       operations: {
+        'vault.read-lock': buildReadLock(kit, entries, options),
         'vault.set-up-lock': buildSetUpLock(kit, entries, options),
         'vault.add-lock-copy': buildAddLockCopy(kit, options),
         'vault.replace-recovery-copy': buildReplaceRecoveryCopy(kit),
@@ -305,9 +307,13 @@ export function createVault(options: VaultOptions) {
       seal: entries.seal,
     },
 
-    // What the page needs to open the locks, or null while there is no key pair. The copies are
-    // encrypted.
-    readLock: kit.readPort((tx) => readLockView(tx, entries, options)),
+    // What a new passkey needs to get its copy of the lock's key, or null while there is no key pair.
+    // The copies are encrypted.
+    readLockCopies: kit.readPort(async (tx) => {
+      const view = await readLockView(tx, entries, options);
+
+      return view === null ? null : { salt: view.salt, copies: view.copies };
+    }),
 
     // What the page needs for one act that opens a locked secret or changes the lock, or null.
     readLockNeeds: kit.readPort((tx, asked: AskedAct) =>
@@ -328,7 +334,7 @@ export function createVault(options: VaultOptions) {
       }
 
       const doesOpen = await read((wired) =>
-        readDoesOpen(wired, given.passkeyID, { keyID: given.lockID, key }),
+        readDoesOpen(wired, given.passkeyID, { keyID: given.keyID, key }),
       );
 
       if (!doesOpen) {
@@ -338,7 +344,7 @@ export function createVault(options: VaultOptions) {
       }
 
       const waitingID = keyFor === 'this-call' ? null : keyFor.actionID;
-      const hold = keys.hold({ lockID: given.lockID, passkeyID: given.passkeyID, key }, waitingID);
+      const hold = keys.hold({ lockID: given.keyID, passkeyID: given.passkeyID, key }, waitingID);
       let isNewAndDone = false;
 
       try {
@@ -365,9 +371,9 @@ export function createVault(options: VaultOptions) {
     // For the devices service, in the write that adds or ends a passkey.
     passkeyHooks: {
       onAdded: kit.port(async (tx, added: PasskeyAddition) => {
-        const lockCopy = added.lockCopy;
+        const keyCopy = added.keyCopy;
 
-        if (lockCopy === null || added.allowedBy === null) {
+        if (keyCopy === undefined || added.allowedBy === null) {
           return;
         }
 
@@ -377,10 +383,10 @@ export function createVault(options: VaultOptions) {
           .where('passkey_id', '=', added.allowedBy)
           .executeTakeFirst();
 
-        const hasPair = await readHasPair(tx, lockCopy.publicKeyDigest);
+        const hasPair = await readHasPair(tx, keyCopy.publicKeyDigest);
 
         if (holder !== undefined && hasPair) {
-          await writeLockCopy(tx, { passkeyID: added.passkeyID, copy: lockCopy.copy });
+          await writeLockCopy(tx, { passkeyID: added.passkeyID, copy: keyCopy.copy });
         }
       }),
 

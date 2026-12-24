@@ -28,9 +28,12 @@ export interface LiveConnectionOptions {
   // runs as the page leaves the screen, before the stream has ended
   readonly onHidden: () => void;
 
-  // runs on each `opened` event, a reconnect included
-  readonly onOpened: () => void;
+  // runs on each `opened` event, a reconnect included, with the feed's ID
+  readonly onOpened: (feedID: string) => void;
   readonly onEvent: (event: LiveEvent) => void;
+
+  // runs once each stream has ended, before the next one starts
+  readonly onEnded: () => void;
 
   // runs after each attempt that the page did not end, with the failures in a row so far
   readonly onAttempt: (failures: number) => void;
@@ -79,6 +82,8 @@ export async function runLiveConnection(options: LiveConnectionOptions): Promise
     const attempt = watch.startAttempt();
 
     const connected = await readLiveStream(options, state, attempt);
+
+    options.onEnded();
 
     if (state.isRefused || attempt.aborted) {
       continue;
@@ -201,7 +206,7 @@ async function readLiveStream(
         // resume after the head the stream opened at, so a break before the first event loses none
         state.afterSeq ??= event.headSeq;
 
-        options.onOpened();
+        options.onOpened(event.feedID);
       }
 
       if (event.kind === 'event') {

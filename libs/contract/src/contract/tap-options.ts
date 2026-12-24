@@ -12,6 +12,6 @@ export const tapOptions = z.object({
   allowCredentials: z.array(credentialSchema),
   userVerification: z.literal('required'),
 
-  // For an act that opens something locked. The key that comes back stays in the browser.
+  // For an act that has to do with a key. The key that comes back stays in the browser.
   extensions: z.object({ prf: prfSchema }).exactOptional(),
 });

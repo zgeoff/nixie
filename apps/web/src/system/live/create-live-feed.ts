@@ -1,6 +1,8 @@
 import { pickRetryDelay } from '../session/pick-retry-delay.ts';
 import type { LiveEvent, OperationName, PageView, WireEvent } from '../types.ts';
 import type { StartTimer } from '../utils/start-platform-timer.ts';
+import type { ShowSenderOptions } from './create-show-sender.ts';
+import { createShowSender } from './create-show-sender.ts';
 import { isRoutineEvent } from './is-routine-event.ts';
 import type { FollowLive, SubscribeToWake } from './run-live-connection.ts';
 import { runLiveConnection } from './run-live-connection.ts';
@@ -34,6 +36,9 @@ export interface LiveFeed {
   // reads through the reader as the stream opens, on its events and in each fallback round, until the
   // returned function runs
   readonly addReader: (reader: LiveReader) => () => void;
+
+  // tells nixie that the page shows the thread, until the returned function runs
+  readonly showThread: (threadID: string) => () => void;
   readonly isAvailable: () => boolean;
   readonly subscribeToAvailability: (onChange: () => void) => () => void;
   readonly collectLateOperations: () => LateOperations;
@@ -42,6 +47,8 @@ export interface LiveFeed {
 
 export interface LiveFeedOptions {
   readonly follow: FollowLive;
+  readonly show: ShowSenderOptions['show'];
+  readonly lock: ShowSenderOptions['lock'];
   readonly startTimer: StartTimer;
 
   // the readers that every page has
@@ -59,6 +66,7 @@ interface FeedState {
   controller: AbortController | null;
   isAvailable: boolean;
   stopFallback: (() => void) | null;
+  stopSender: () => void;
 
   // whether the page left the screen and has not begun to read again since
   isBehind: boolean;
@@ -76,9 +84,12 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     controller: null,
     isAvailable: true,
     stopFallback: null,
+    stopSender: () => {},
     isBehind: !options.page.isShown(),
     reading: new AbortController(),
   };
+
+  const sender = createShowSender(options);
 
   const listeners = new Set<(event: LiveEvent) => void>();
   const readers = new Set(options.readers);
@@ -181,6 +192,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     const controller = new AbortController();
 
     state.controller = controller;
+    state.stopSender = sender.start();
 
     void runLiveConnection({
       follow: options.follow,
@@ -188,6 +200,8 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       startTimer: options.startTimer,
       page: options.page,
       onHidden: () => {
+        sender.updateFeed(null);
+
         stopReads();
 
         state.isBehind = true;
@@ -197,9 +211,14 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
         setAvailable(true);
         notifyLate();
       },
-      onOpened: () => {
+      onOpened: (feedID) => {
+        sender.updateFeed(feedID);
+
         setAvailable(true);
         startRound();
+      },
+      onEnded: () => {
+        sender.updateFeed(null);
       },
       onEvent: (event) => {
         if (event.kind === 'event' && !isRoutineEvent(event.event)) {
@@ -231,6 +250,9 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
   const close = (): void => {
     state.controller?.abort();
     state.controller = null;
+
+    state.stopSender();
+    sender.updateFeed(null);
     state.stopFallback?.();
     state.stopFallback = null;
     state.isAvailable = true;
@@ -280,6 +302,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
         }
       };
     },
+    showThread: sender.addThread,
     isAvailable: () => state.isAvailable,
     subscribeToAvailability: (onChange) => {
       availabilityListeners.add(onChange);

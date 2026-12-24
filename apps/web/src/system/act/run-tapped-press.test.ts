@@ -272,7 +272,7 @@ test('it offers what the module that opens locks picked, and sends the key it op
     openKey: (_asked, answered) => {
       seen.push(answered.credentialID);
 
-      return Promise.resolve({ kind: 'opened', key: { lockID: 'gate-1', key: 'a2V5' } });
+      return Promise.resolve({ kind: 'opened', key: { keyID: 'gate-1', key: 'a2V5' } });
     },
   };
 
@@ -296,7 +296,7 @@ test('it offers what the module that opens locks picked, and sends the key it op
       operation: 'reminders.cancel',
       input: { reminderID: 'reminder-1' },
       clientActionID: 'press-1',
-      tap: { evidence: { id: 'fern' }, key: { lockID: 'gate-1', key: 'a2V5' } },
+      tap: { evidence: { id: 'fern' }, key: { keyID: 'gate-1', key: 'a2V5' } },
     },
   });
 });

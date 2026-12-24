@@ -47,7 +47,7 @@ export async function writeLockSetUp(
       throw new LockStepError(describeLockClosed('no-key'));
     }
 
-    const holder = { salt: asked.lock.salt, publicKey: pair.publicKey };
+    const holder = { salt: asked.tapKey.salt, publicKey: pair.publicKey };
 
     const copy = await createLockCopy(pair.privateKey, {
       ...holder,

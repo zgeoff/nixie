@@ -11,8 +11,8 @@ interface PasskeyAsk {
   // The passkeys whose authenticators may make no other one.
   readonly excludedIDs: readonly string[];
 
-  // What the new passkey derives a key from, in base64url, or null while nothing needs one.
-  readonly salt: string | null;
+  // What the new passkey derives a key from, in base64url. Left out while nothing needs one.
+  readonly salt?: string;
 }
 
 // The options for one new passkey, on a challenge of its own. It takes one that finds itself and that
@@ -43,6 +43,6 @@ export async function issuePasskeyOptions(asked: PasskeyAsk): Promise<PasskeyOpt
       userVerification: 'required',
     },
     attestation: 'none',
-    extensions: { prf: asked.salt === null ? {} : { eval: { first: asked.salt } } },
+    extensions: { prf: asked.salt === undefined ? {} : { eval: { first: asked.salt } } },
   };
 }
