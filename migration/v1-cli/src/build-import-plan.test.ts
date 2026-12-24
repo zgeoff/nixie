@@ -136,6 +136,15 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
 
       return read.kind === 'read' ? new TextDecoder().decode(read.bytes) : read.kind;
     },
+    readMoment: async (shortID: string) => {
+      const subject = await nixie.host.shortIDs.resolve(shortID);
+
+      invariant(subject !== null, `no imported moment ${shortID}`);
+
+      return nixie.host
+        .capability(nixie.actors.owner, ['moments.read'])
+        .actByName('moments.read', { momentID: subject.id, include: 'all' });
+    },
     readConversation: () =>
       nixie.host
         .capability(nixie.actors.owner, ['conversation.read'], {
@@ -358,6 +367,41 @@ test("it carries a v1 quiet-time task schedule over as a task that keeps the new
       startsOn: 'conversation.quiet',
     }),
   ]);
+});
+
+test('it reads a v1 moment back whole, with the tool use that v1 only pointed at in its place', async () => {
+  const ctx = await setupTest();
+
+  const kept = ctx.fixture.moment;
+
+  const read = await ctx.readMoment(kept.shortID);
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: {
+      momentID: kept.momentID,
+      title: kept.title,
+      isTitleYours: false,
+      version: 3,
+      state: 'active',
+      threadID: 'conversation',
+      note: { text: kept.note },
+      reflections: [kept.reflection],
+      recordCount: 4,
+      entries: [
+        { who: 'user', text: 'SYNTH-alpha' },
+        { who: 'user', text: null },
+        {
+          name: kept.toolUse.tool,
+          outcome: 'done',
+          input: JSON.stringify(kept.toolUse.input),
+          result: JSON.stringify(kept.toolUse.result),
+        },
+        { who: 'assistant', text: 'Here is the meter log.' },
+      ],
+      next: null,
+    },
+  });
 });
 
 test("it keeps a v1 task's file with its converted task, and out of the conversation", async () => {

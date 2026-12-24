@@ -9,6 +9,7 @@ import type { ImportPlan, ImportTarget } from '@heynixie/v1-import';
 import { v1Loop } from '@heynixie/v1-loop';
 import { v1Memory } from '@heynixie/v1-memory';
 import { v1Models } from '@heynixie/v1-models';
+import { v1Moments } from '@heynixie/v1-moments';
 import { v1Notebook } from '@heynixie/v1-notebook';
 import { v1Reminders } from '@heynixie/v1-reminders';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, v1Rules } from '@heynixie/v1-rules';
@@ -87,6 +88,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         v1Conversation(),
         v1Loop(),
         v1Memory(),
+        v1Moments(),
         v1Notebook(),
         v1Reminders(),
         v1Models({ v1ConfigFile: settings.v1ConfigFile }),
