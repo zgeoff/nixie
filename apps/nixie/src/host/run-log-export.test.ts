@@ -198,6 +198,13 @@ test("it leaves a stored secret, a sign-in's client secret and a file's key out 
   const ctx = await setupTest();
   const nixie = await ctx.start();
 
+  // nixie makes a key of its own, for notifications, as it starts
+  await waitFor(async () => {
+    const read = await nixie.you.act('notifications.read', {});
+
+    expect(read).toMatchObject({ kind: 'done', value: { publicKey: expect.any(String) } });
+  });
+
   // Before nixie knows the value, so the message keeps it.
   await nixie.you.act('conversation.post', { text: 'The gate token is gate-token-5512-abcdef.' });
   await ctx.putSecret(nixie, 'gate-token-5512-abcdef', 'client-secret-quince');
@@ -223,7 +230,7 @@ test("it leaves a stored secret, a sign-in's client secret and a file's key out 
     hasMessage: bytes.includes('The gate token is [secret removed].'),
     hasFileName: bytes.includes('north-bed.png'),
   }).toStrictEqual({
-    result: { kind: 'written', events: ctx.readRows().length, gaps: 0, withheld: 2 },
+    result: { kind: 'written', events: ctx.readRows().length, gaps: 0, withheld: 3 },
     otherKeys: [],
     hasToken: false,
     hasClientSecret: false,
@@ -239,6 +246,7 @@ test("it leaves a stored secret, a sign-in's client secret and a file's key out 
       .filter((row) => row['payload_status'] === 'withheld')
       .map((row) => ({ kind: row['kind'], payload: row['payload'] })),
   ).toIncludeSameMembers([
+    { kind: 'secrets.secret-stored', payload: null },
     { kind: 'secrets.secret-stored', payload: null },
     { kind: 'secrets.sites-changed', payload: null },
   ]);
