@@ -336,7 +336,10 @@ test.each(['conversation', 'tasks/gardenrun1'])(
     const ctx = await setupTest();
     const ran = await ctx.runCode(threadID, 'echo sprouted');
 
-    expect(ran).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: 'sprouted\n' } });
+    expect(ran).toMatchObject({
+      kind: 'done',
+      value: { kind: 'ran', stdout: { text: 'sprouted\n' } },
+    });
   },
 );
 

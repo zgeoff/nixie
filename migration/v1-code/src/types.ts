@@ -1,5 +1,6 @@
 import type { CodeImportPlan } from '@heynixie/code/import';
 import type { TableAccount } from '@heynixie/v1-import/extension';
+import type { V1StreamName } from './find-stream-name.ts';
 
 // One v1 code_files row: a file a v1 tool run wrote, held as the attachment at `position` of the
 // tool result record at `sequence`.
@@ -40,7 +41,14 @@ export interface V1CodeSource {
 // forgotten when the owner forgot the result in v1; discarded when v1 dropped its key as routine
 // cleanup; lost when its key is gone with neither behind it.
 export type StagedFile =
-  | { readonly kind: 'present'; readonly content: Uint8Array; readonly path: string | null }
+  | {
+      readonly kind: 'present';
+      readonly content: Uint8Array;
+      readonly path: string | null;
+
+      // the stream it keeps whole, which v1 never listed among the files
+      readonly stream: V1StreamName | null;
+    }
   | { readonly kind: GoneKind };
 
 // Why the staged history holds a v1 record's content no more: the owner forgot it in v1, v1 dropped
@@ -64,7 +72,7 @@ interface CodeImportCounts {
   // the bytes copied out of history into the files service, each held twice from then on
   readonly bytesCopied: number;
 
-  // files whose tool result named no path, which keep their v1 ID as their name
+  // files that a program wrote whose tool result named no path, which keep their v1 ID as their name
   readonly filesWithoutPath: number;
   readonly filesForgotten: number;
   readonly filesDiscarded: number;
