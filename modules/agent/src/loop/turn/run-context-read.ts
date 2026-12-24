@@ -22,6 +22,7 @@ export async function runContextRead(run: StepRun, turnID: string): Promise<Move
         zone: run.runtime.timeZone,
         threadID,
         turnID,
+        repeated: context.repeated,
         blocks: blocks
           .filter((block) => block.isStatus !== true)
           .map((block) => toLaterBlock(block)),

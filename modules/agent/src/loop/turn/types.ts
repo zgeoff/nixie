@@ -114,10 +114,19 @@ export interface ReadBlock {
   readonly startSeq: number;
 }
 
+// What a record repeats, as the log follows it.
+export interface Reference {
+  readonly role: string;
+  readonly target: SubjectRef;
+}
+
 // What the context sources gave a turn, with the messages it was read for.
 export interface TurnContext {
   readonly inputs: readonly LoopRecord[];
   readonly blocks: readonly ReadBlock[];
+
+  // The late results whose change the sources heard, which any block may quote with no source for it.
+  readonly repeated: readonly Reference[];
 }
 
 // A turn under way when nixie begins to stop goes on until its signal aborts, so it hears no closing.

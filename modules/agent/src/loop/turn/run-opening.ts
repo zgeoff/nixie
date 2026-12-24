@@ -81,10 +81,13 @@ export async function runOpening(
           waiting: [...group.waiting],
         })),
       },
-      references: [...named, ...status.flatMap((block) => block.sources)].map((target) => ({
-        role: 'copies',
-        target,
-      })),
+      references: [
+        ...[...named, ...status.flatMap((block) => block.sources)].map((target) => ({
+          role: 'copies',
+          target,
+        })),
+        ...(status.length === 0 ? [] : context.repeated),
+      ],
     });
 
     await run.runtime.hearOpened(tx.wired, {
@@ -96,6 +99,7 @@ export async function runOpening(
       await writeContext(tx, {
         threadID,
         turnID,
+        repeated: context.repeated,
         blocks: given,
         zone: run.runtime.timeZone,
       });
