@@ -566,7 +566,7 @@ function countTurnFailures(sinceAnswer: readonly LoopRecord[]): number {
 // A provider can name any time, so nixie holds a turn for no longer than this on its word.
 const LONGEST_PROVIDER_WAIT_MS = 24 * 60 * 60_000;
 
-// How long the newest failure holds the next request, over by now or not.
+// The wait may be over by now, because a message may cut only one that still stands.
 function pickRetryWait(
   ends: readonly LoopRecord[],
   facts: StepFacts,

@@ -1819,6 +1819,45 @@ test('it goes on within a minute of a new key after a restart, while the turn wa
   });
 });
 
+test('it goes on within a minute of a new key after a restart, while a rate limit from before the refused key still stands', async () => {
+  const forgets = { refusal: () => {} };
+
+  const ctx = await setupTest({
+    onRequestPriced: () => {
+      forgets.refusal();
+    },
+  });
+
+  forgets.refusal = () => {
+    ctx.model.refused.clear();
+  };
+
+  ctx.script(
+    { fail: { error: 'rate_limit', detail: 'busy', retryAtMs: ctx.clock.now() + 600_000 } },
+    { fail: { error: 'auth', detail: 'the reply was a 401' } },
+    { text: 'High tide is at noon.' },
+  );
+
+  await ctx.say('When is high tide?');
+  await ctx.settle();
+  await ctx.say('Please check.');
+  await ctx.settle();
+
+  const refused = ctx.requests.length;
+
+  await ctx.restart();
+  await ctx.connect('greenhouse');
+
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  expect({ refused, log: await ctx.readLog() }).toStrictEqual({
+    refused: 2,
+    log: ['said: High tide is at noon.', 'turn finished'],
+  });
+});
+
 test('it stays off the refused provider once the user chose another, until that one is connected', async () => {
   const forgets = { refusal: () => {} };
 

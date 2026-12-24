@@ -6,7 +6,7 @@ import type { KnownTurn } from './types.ts';
 
 // Why the thread's open turn waits to try its model again, and when it does, or null when it doesn't.
 // What this process knows of the turn comes first, because the records don't say which provider the
-// turn goes to next.
+// turn goes to next. A wait it met after a restart is at 0, so the records tell that one.
 export function pickRetry(
   records: readonly LoopRecord[],
   nowMs: number,
@@ -14,10 +14,9 @@ export function pickRetry(
 ): ModelRetry | null {
   const open = collectOpenTurn(records);
   const turn = open?.records ?? [];
-  const retry = known !== null && known.turnID === open?.turnID ? known.retry : null;
 
-  if (retry !== null && retry.nextAtMs > nowMs) {
-    return retry;
+  if (known !== null && known.turnID === open?.turnID && known.retry?.nextAtMs !== 0) {
+    return known.retry !== null && known.retry.nextAtMs > nowMs ? known.retry : null;
   }
 
   const opening = turn.find((record) => record.kind === 'input');

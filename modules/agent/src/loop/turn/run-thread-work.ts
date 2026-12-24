@@ -273,9 +273,13 @@ export async function runThreadWork(
         return buildIdleEnd(read.nowMs);
       }
 
+      // A turn whose key was refused is looked at each minute too, because a restart forgets which
+      // turns a new key steps at once.
       return step.kind === 'wait'
         ? {
-            nextAtMs: pickLookAtMs(step, read.nowMs, runtime.settings),
+            nextAtMs: isRefused
+              ? Math.min(step.untilMs, read.nowMs + runtime.settings.maxRecheckMs)
+              : step.untilMs,
             isTurnOpen: true,
             isTurnFull,
           }
@@ -300,7 +304,6 @@ function findTurnChoice(turn: readonly LoopRecord[]): ModelChoice | null {
   return started?.kind === 'request-started' ? started.choice : null;
 }
 
-// Whether the turn's newest request ended with its key refused.
 function hasRefusedKey(turn: readonly LoopRecord[]): boolean {
   const last = turn.findLast(
     (record) => record.kind === 'request-started' || record.kind === 'request-ended',
@@ -547,16 +550,4 @@ async function runTurnRequest(run: StepRun, turnID: string, cutBy: string | null
       return 'continue';
     })
     .exhaustive();
-}
-
-// When to look again at a turn that waits to send. One whose key was refused is looked at each minute
-// too, because a restart forgets which turns a new key steps at once.
-function pickLookAtMs(
-  wait: Extract<Step, { readonly kind: 'wait' }>,
-  nowMs: number,
-  settings: Pick<LoopSettings, 'maxRecheckMs'>,
-): number {
-  return wait.reason === 'auth'
-    ? Math.min(wait.untilMs, nowMs + settings.maxRecheckMs)
-    : wait.untilMs;
 }
