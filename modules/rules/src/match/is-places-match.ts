@@ -42,8 +42,9 @@ function isCovered(listed: readonly Entry[], held: HeldPlaces): boolean {
     return !namesSites && destinations.length > 0 && destinations.every((place) => isFit(place));
   }
 
-  // Only frames are left, so the sites it contacts must say whose checkout it is.
-  if (destinations.length === 0 && held.destinations.length > 0) {
+  // Nothing is left but frames, if that, so a list of sites goes by what the action contacts. An action
+  // that reaches no place at all fits no list: a rule for that says none.
+  if (destinations.length === 0) {
     return namesSites && contacts.length > 0 && contacts.every((contact) => isFit(contact));
   }
 
