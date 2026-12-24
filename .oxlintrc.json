@@ -374,6 +374,7 @@
         "ignore": [
           "apps/nixie/src/image/run-image-check.ts",
           "apps/nixie/src/image/run-preview-check.ts",
+          "apps/nixie/src/image/run-recipe-check.ts",
           "apps/nixie/src/test-utils/recover/run-send-program.ts"
         ]
       }
@@ -400,7 +401,7 @@
       // Programs of their own: an app's entry, CI's image checks, the v1 recorder, and test code.
       "files": [
         "apps/{backup-job,nixie,small}/src/main.ts",
-        "apps/nixie/src/image/run-{image,preview}-check.ts",
+        "apps/nixie/src/image/run-{image,preview,recipe}-check.ts",
         "migration/v1-comparison/src/recording/run-v1-recording.ts",
         "**/*.test.ts",
         "**/test-utils/**"
@@ -422,7 +423,8 @@
               "apps/nixie/src/release/write-release-bundle.ts",
               "apps/nixie/src/operation-types/read-nixie-listings.ts",
               "apps/nixie/src/image/run-image-check.ts",
-              "apps/nixie/src/image/run-preview-check.ts"
+              "apps/nixie/src/image/run-preview-check.ts",
+              "apps/nixie/src/image/run-recipe-check.ts"
             ],
             // Each step named here deletes its own entries, so the list only shrinks.
             "ignore": [
@@ -451,7 +453,8 @@
               "apps/nixie/src/operation-types/",
               "apps/nixie/src/schema/print-revision-lines.ts",
               "apps/nixie/src/image/run-image-check.ts",
-              "apps/nixie/src/image/run-preview-check.ts"
+              "apps/nixie/src/image/run-preview-check.ts",
+              "apps/nixie/src/image/run-recipe-check.ts"
             ]
           }
         ]
