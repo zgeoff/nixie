@@ -40,10 +40,10 @@ reminders: set and change reminders for anything owed by a time.
 nixie.reminders.set({ text: string; dueAtMs: string }) — Sets a one-time reminder and returns its ID.
 ```
 
-With the list, a model calls most functions right the first time. Without it, the model spends one
-or more scripts on finding out what there is. nixie builds the list from what each operation already
-has, by the same code that checks a script's calls, so a feature author writes nothing for it, and a
-function can't be listed and then be missing. The list holds every function, however many there are.
+With the list, a model can act in its first script. Without it, the model spends one or more scripts
+on finding out what there is. nixie builds the list from what each operation already has, by the
+same code that checks a script's calls, so a feature author writes nothing for it, and a function
+can't be listed and then be missing. The list holds every function, however many there are.
 
 An input whose sketch passes 400 characters shows as `see help`. The limit is about twice the
 longest sketch of an ordinary operation, and it holds back the few that would take a page. A
