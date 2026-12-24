@@ -28,6 +28,23 @@
         "typescript": "catalog:",
       },
     },
+    "adapters/computer-guest": {
+      "name": "@heynixie/computer-guest",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/computer-wire": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "@heynixie/wire": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "playwright-core": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "adapters/encoder-onnx": {
       "name": "@heynixie/encoder-onnx",
       "version": "0.0.0",
@@ -1392,6 +1409,8 @@
     "@heynixie/backups": ["@heynixie/backups@workspace:modules/backups"],
 
     "@heynixie/code": ["@heynixie/code@workspace:modules/code"],
+
+    "@heynixie/computer-guest": ["@heynixie/computer-guest@workspace:adapters/computer-guest"],
 
     "@heynixie/computer-wire": ["@heynixie/computer-wire@workspace:libs/computer-wire"],
 

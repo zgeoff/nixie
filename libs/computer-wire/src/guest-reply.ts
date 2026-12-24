@@ -109,6 +109,9 @@ const STOP_REASONS = [
   'terminal',
   'address-bar',
 
+  // a card field of the page holds what nixie typed, so the page gives no picture and takes no act
+  'card-held',
+
   // past the size limit
   'too-large',
 

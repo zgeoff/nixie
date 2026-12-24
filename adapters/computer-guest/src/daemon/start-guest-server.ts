@@ -1,0 +1,359 @@
+import { rm } from 'node:fs/promises';
+import type { Server, Socket } from 'node:net';
+import { createServer } from 'node:net';
+import type { FromGuest, GuestAsk, GuestReply, Hello, ToGuest } from '@heynixie/computer-wire';
+import {
+  MAX_FRAME_BYTES,
+  encodeMessage,
+  encodeScreenBytes,
+  parseFrame,
+  toGuestMessage,
+} from '@heynixie/computer-wire';
+import { encodeFrame, makeFrameDecoder } from '@heynixie/wire';
+import type { Clock } from '@zgeoff/std';
+import { ignoreRejection } from '@zgeoff/std';
+import { match } from 'ts-pattern';
+import type { Questions } from './create-questions.ts';
+import { createQuestions } from './create-questions.ts';
+import type { ScreenWatch } from './create-screen-watch.ts';
+import { createScreenWatch } from './create-screen-watch.ts';
+import { createTurns } from './create-turns.ts';
+import type { CheckedRequest, Desk, DeskStart } from './types.ts';
+
+export interface GuestServerOptions {
+  // in a folder that only root opens
+  readonly socketPath: string;
+
+  // names this guest, so that nixie knows the tabs of an earlier one are closed
+  readonly guestID: string;
+
+  // how long the guest runs on with nobody connected
+  readonly idleMs: number;
+  readonly clock: Clock;
+  readonly log: (line: string) => void;
+
+  // true once for each disk
+  readonly takeIsNewDisk: () => Promise<boolean>;
+
+  // makes the desktop's hands, once the first hello says which nixie this guest works for
+  readonly openDesk: (start: DeskStart) => Desk;
+
+  // Called once, after the desk has stopped. The connections close only after it, so that a bridge
+  // knows when the next guest can start.
+  readonly onEnded: () => void;
+}
+
+export interface GuestServer {
+  // ends in order, and resolves once the browser has closed
+  readonly stop: () => Promise<void>;
+}
+
+interface Connection {
+  readonly socket: Socket;
+  readonly questions: Questions;
+  readonly watch: ScreenWatch;
+  readonly asks: Map<number, AbortController>;
+  isGreeted: boolean;
+}
+
+interface NumberedAsk {
+  readonly id: number;
+  readonly ask: GuestAsk;
+}
+
+interface OpenedDesk {
+  readonly nixie: string;
+  readonly desk: Desk;
+}
+
+// Serves the desktop to every bridge that connects. One ask runs at a time, whichever connection it
+// came from, and the screen of each watcher goes on meanwhile.
+export async function startGuestServer(options: GuestServerOptions): Promise<GuestServer> {
+  // in the order they said hello
+  const connections = new Set<Connection>();
+  const sockets = new Set<Socket>();
+
+  const turns = createTurns();
+  const state: { opened: OpenedDesk | null } = { opened: null };
+  const ending: { done: Promise<void> | null } = { done: null };
+  const idle = { cancel: (): void => {} };
+
+  const stop = (): Promise<void> => {
+    ending.done ??= runEnd();
+
+    return ending.done;
+  };
+
+  const runEnd = async (): Promise<void> => {
+    idle.cancel();
+    server.close();
+
+    await rm(options.socketPath, { force: true });
+
+    for (const connection of connections) {
+      closeAsks(connection);
+
+      connection.watch.close();
+    }
+
+    await state.opened?.desk.stop();
+
+    options.onEnded();
+
+    for (const socket of sockets) {
+      socket.destroy();
+    }
+  };
+
+  const startIdleWait = (): void => {
+    idle.cancel();
+
+    if (sockets.size > 0 || ending.done !== null) {
+      return;
+    }
+
+    idle.cancel = options.clock.schedule(() => {
+      options.log('nobody is connected any more');
+
+      ignoreRejection(stop(), 'the exit follows whatever failed');
+    }, options.idleMs);
+  };
+
+  // The connection that spoke last is the likeliest to answer. With nobody to ask, nothing may go.
+  const checkRequest = async (request: CheckedRequest): Promise<string | null> => {
+    const asked = [...connections].at(-1);
+
+    const answer = await asked?.questions.ask({ kind: 'check-request', ...request });
+
+    return answer === null || answer === undefined
+      ? 'nixie is not connected to check the request'
+      : answer.refusal;
+  };
+
+  const greet = async (connection: Connection, hello: Hello): Promise<void> => {
+    if (state.opened !== null && state.opened.nixie !== hello.nixie) {
+      options.log('another nixie connected');
+
+      await stop();
+
+      return;
+    }
+
+    state.opened ??= {
+      nixie: hello.nixie,
+      desk: options.openDesk({
+        hello,
+        checkRequest,
+        sendNews: (news) => {
+          for (const each of connections) {
+            sendMessage(each.socket, { kind: 'fill-news', ...news });
+          }
+        },
+      }),
+    };
+
+    connection.isGreeted = true;
+
+    const isNewDisk = await options.takeIsNewDisk();
+
+    sendMessage(connection.socket, { kind: 'ready', guest: options.guestID, isNewDisk });
+
+    // nixie answers no question before it hears that the guest is ready
+    if (sockets.has(connection.socket)) {
+      connections.add(connection);
+    }
+  };
+
+  const runAsk = async (connection: Connection, asked: NumberedAsk): Promise<void> => {
+    const id = asked.id;
+
+    const controller = new AbortController();
+
+    connection.asks.set(id, controller);
+
+    const reply = await turns.runInTurn(() => answerAsk(connection, asked, controller.signal));
+
+    connection.asks.delete(id);
+
+    if (reply !== null && !controller.signal.aborted) {
+      sendMessage(connection.socket, { kind: 'reply', id, reply });
+    }
+
+    if (asked.ask.kind === 'end') {
+      await stop();
+    }
+  };
+
+  // Null for an ask that nobody waits for by the time its turn comes.
+  const answerAsk = async (
+    connection: Connection,
+    asked: NumberedAsk,
+    signal: AbortSignal,
+  ): Promise<GuestReply | null> => {
+    const desk = state.opened?.desk;
+
+    if (signal.aborted || desk === undefined || ending.done !== null) {
+      return null;
+    }
+
+    try {
+      const reply = await desk.answer(asked.ask, {
+        signal,
+        openFill: async (found) => {
+          const answer = await connection.questions.ask({
+            kind: 'open-fill',
+            ask: asked.id,
+            ...found,
+          });
+
+          return answer?.values ?? null;
+        },
+      });
+
+      if (asked.ask.kind === 'hand-back') {
+        for (const each of connections) {
+          each.watch.flush();
+        }
+      }
+
+      return reply;
+    } catch (error) {
+      // The message of a browser error can hold what a page says, so the log gets the name alone.
+      options.log(`${asked.ask.kind} failed: ${error instanceof Error ? error.name : 'unknown'}`);
+
+      return { kind: 'stopped', reason: 'failed', mayHaveActed: true, page: null, front: null };
+    }
+  };
+
+  const takeMessage = (connection: Connection, message: ToGuest): void => {
+    if (message.kind === 'hello') {
+      if (!connection.isGreeted) {
+        ignoreRejection(greet(connection, message), 'a bridge tries again when its socket closes');
+      }
+
+      return;
+    }
+
+    if (!connection.isGreeted) {
+      connection.socket.destroy();
+
+      return;
+    }
+
+    match(message)
+      .with({ kind: 'ask' }, (asked) => {
+        ignoreRejection(runAsk(connection, asked), 'a failed ask has its own reply');
+      })
+      .with({ kind: 'give-up' }, (given) => {
+        connection.asks.get(given.id)?.abort();
+      })
+      .with({ kind: 'answer' }, (told) => {
+        connection.questions.settle(told.id, told.answer);
+      })
+      .with({ kind: 'watch' }, () => {
+        ignoreRejection(connection.watch.open(), 'a watch that fails to open says that it ended');
+      })
+      .with({ kind: 'unwatch' }, () => {
+        connection.watch.close();
+      })
+      .exhaustive();
+  };
+
+  const accept = (socket: Socket): void => {
+    const connection: Connection = {
+      socket,
+      asks: new Map(),
+      isGreeted: false,
+      questions: createQuestions((message) => {
+        sendMessage(socket, message);
+      }),
+      watch: createScreenWatch({
+        openScreen: (events) =>
+          state.opened === null
+            ? Promise.reject(new Error('no desk is open'))
+            : state.opened.desk.openScreen(events),
+        onBytes: (bytes) => {
+          sendFrame(socket, encodeScreenBytes(bytes));
+        },
+        onEnd: () => {
+          sendMessage(socket, { kind: 'watch-ended' });
+        },
+      }),
+    };
+
+    const decode = makeFrameDecoder(MAX_FRAME_BYTES);
+
+    sockets.add(socket);
+    idle.cancel();
+
+    socket.on('data', (chunk: Buffer) => {
+      try {
+        for (const frame of decode(chunk)) {
+          const parsed = parseFrame(frame, toGuestMessage);
+
+          if (parsed.kind === 'screen') {
+            connection.watch.write(parsed.bytes);
+          } else {
+            takeMessage(connection, parsed.message);
+          }
+        }
+      } catch {
+        options.log('a connection sent a frame that cannot be read');
+        socket.destroy();
+      }
+    });
+
+    socket.on('error', () => {
+      socket.destroy();
+    });
+
+    socket.on('close', () => {
+      connections.delete(connection);
+      sockets.delete(socket);
+
+      closeAsks(connection);
+
+      connection.watch.close();
+
+      startIdleWait();
+    });
+  };
+
+  const server = createServer(accept);
+
+  await listen(server, options.socketPath);
+
+  startIdleWait();
+
+  return { stop };
+}
+
+function closeAsks(connection: Connection): void {
+  connection.questions.close();
+
+  for (const controller of connection.asks.values()) {
+    controller.abort();
+  }
+}
+
+function sendMessage(socket: Socket, message: FromGuest): void {
+  sendFrame(socket, encodeMessage(message));
+}
+
+function sendFrame(socket: Socket, content: Uint8Array): void {
+  if (socket.writable) {
+    socket.write(encodeFrame(content));
+  }
+}
+
+function listen(server: Server, path: string): Promise<void> {
+  const listening = Promise.withResolvers<void>();
+
+  server.once('error', listening.reject);
+
+  server.listen(path, () => {
+    listening.resolve();
+  });
+
+  return listening.promise;
+}

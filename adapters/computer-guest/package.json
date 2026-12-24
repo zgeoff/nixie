@@ -1,0 +1,24 @@
+{
+  "name": "@heynixie/computer-guest",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the program that runs the assistant's desktop in its sandbox: the browser, the screen, the terminal and the files",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./write-guest": "./src/build/write-computer-guest.ts"
+  },
+  "dependencies": {
+    "@heynixie/computer-wire": "workspace:*",
+    "@heynixie/sandbox": "workspace:*",
+    "@heynixie/wire": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "playwright-core": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}
