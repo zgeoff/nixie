@@ -96,7 +96,7 @@ async function setupTest() {
 
     invariant(listed.kind === 'done', 'you can list the rules');
 
-    const rule = listed.value.find((one) => one.body?.effects?.includes(effect));
+    const rule = listed.value.find((one) => one.body?.effects?.includes(effect) === true);
 
     invariant(rule?.body, `no rule is for ${effect}`);
 
@@ -140,9 +140,13 @@ async function setupTest() {
 
       const listed = await running.assistant.act('rules.list-standing', {});
 
-      invariant(listed.kind === 'done' && listed.value.mandates[0]?.mandate, 'it is listed');
+      invariant(listed.kind === 'done', 'the list was read');
 
-      return { mandate: listed.value.mandates[0].mandate, actionID: asked.actionID };
+      const mandate = listed.value.mandates[0]?.mandate ?? null;
+
+      invariant(mandate !== null, 'it is listed');
+
+      return { mandate, actionID: asked.actionID };
     },
     propose: (expires?: string) =>
       running.assistant.act('rules.propose-mandate', {

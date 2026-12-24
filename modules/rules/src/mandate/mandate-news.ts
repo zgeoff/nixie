@@ -17,13 +17,12 @@ export const mandateNews = threads.messages.type({
   }),
   formatWords: (shown) => {
     const title = shown.title === null ? '' : `: ${shown.title}`;
+    const mandate = String(shown.mandate);
+    const endsAt = String(shown.expiresAtMs);
 
     return match(shown.event)
-      .with(
-        'started',
-        () => `Mandate ${shown.mandate} started${title}, until ${shown.expiresAtMs}.`,
-      )
-      .with('ended', 'expired', (event) => `Mandate ${shown.mandate} ended (${event})${title}.`)
+      .with('started', () => `Mandate ${mandate} started${title}, until ${endsAt}.`)
+      .with('ended', 'expired', (event) => `Mandate ${mandate} ended (${event})${title}.`)
       .exhaustive();
   },
 });

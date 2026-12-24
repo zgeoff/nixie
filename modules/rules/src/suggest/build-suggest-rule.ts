@@ -40,13 +40,12 @@ export function buildSuggestRule(
 
       const body = input.body;
 
-      if (body.condition === undefined) {
-        return;
-      }
+      const checked =
+        body.condition === undefined
+          ? null
+          : checkCondition({ cel: body.condition, note: body.note });
 
-      const checked = checkCondition({ cel: body.condition, note: body.note });
-
-      return checked.ok
+      return checked === null || checked.ok
         ? undefined
         : invalid(['body', 'condition'], `${checked.fault}: ${checked.detail}`);
     },
