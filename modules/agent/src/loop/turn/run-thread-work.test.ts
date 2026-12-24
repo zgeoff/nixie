@@ -2280,6 +2280,7 @@ test('it takes a forgotten result from the model that a turn moved to, and says 
     renewals,
     moved: ctx.requests[3]?.messages.at(-1),
     rebuilt: ctx.requests[4]?.messages,
+    hasCode: JSON.stringify(ctx.requests[4]?.messages).includes('4417'),
   }).toStrictEqual({
     renewals: ['model', 'forget'],
     moved: {
@@ -2293,6 +2294,7 @@ test('it takes a forgotten result from the model that a turn moved to, and says 
       { role: 'user', text: expect.stringContaining('Noted.') },
       { role: 'user', text: expect.stringContaining('Is the gate open?') },
     ],
+    hasCode: false,
   });
 });
 
