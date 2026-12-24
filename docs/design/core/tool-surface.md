@@ -313,8 +313,8 @@ already began with input that reads differently, it answers what became of the f
 - That text keeps today's three forms: the action ran, it was refused and did nothing, or part of it
   may have happened. It gives the action's short ID when there is one. A fault in the wording itself
   gives it at once.
-- `pictures` holds the first 4 files of fields marked `isShown`, and the text says how many were
-  left out. For a picture that the thread may not open, the agent shows only its marker.
+- `pictures` holds the first 4 files of fields marked `isShown`, and the text says how many of them
+  it shows. For a picture that the thread may not open, the agent shows only its marker.
 - `changed` is set, on a late result too, when the kernel's result
   [says what the action changed](../../architecture/actions.md#what-a-result-says-it-changed). The
   kernel writes its text.
@@ -334,20 +334,22 @@ already began with input that reads differently, it answers what became of the f
 
 ### Each kind of answer
 
-| Answer                                                                                             | What the model reads                                                                                                     |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `denied`                                                                                           | `wordRuling` with the whole reason, a line for each condition that failed included. A deny that a tap would lift says so |
-| `done`, `refused`, `asked`, `withdrawn`, `expired`, `invalid`, `revoked`, `unreachable`, `stopped` | the words it has today                                                                                                   |
-| `sending`                                                                                          | No answer yet, and that it comes in a message                                                                            |
-| `sending` with `heldBy`                                                                            | The send waits for a pause, which pause, and that it goes when the pause ends                                            |
-| `rejected`                                                                                         | That you rejected it, then your note word for word when you gave one                                                     |
-| `sent` that ended `done`                                                                           | What the far side answered, marked as text from outside, or `Done.` when it gave no answer                               |
-| `sent` that ended any other way, apart from the next two rows                                      | the words it has today                                                                                                   |
-| `sent`, `failed` or `abandoned` with `mayHaveGone`                                                 | No answer came and it may have happened, so look before you repeat it. This also holds for `failed` after a refusal      |
-| `failed` with `tooLate`, and no `mayHaveGone`                                                      | It was not sent, because its time had passed, and nothing went out                                                       |
-| `failed`, any other                                                                                | the words it has today                                                                                                   |
-| `over-limit`                                                                                       | How many such actions this task run may take, and that this one did not happen                                           |
-| `diverged`                                                                                         | never reached, because each caller acts through `actOnce`                                                                |
+| Answer                                                                       | What the model reads                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `denied`                                                                     | `wordRuling` with the whole reason, a line for each condition that failed included. A deny that a tap would lift says so                                                                                                |
+| `done`, `asked`, `withdrawn`, `expired`, `revoked`, `unreachable`, `stopped` | the words it has today                                                                                                                                                                                                  |
+| `refused`                                                                    | An error with the refusal's own `sentence` or `message`, or else the `describeRefusal` sentence, then each ID and time in it on a line of its own. The value itself when it has no sentence, or holds text from outside |
+| `invalid`                                                                    | That the call did not run, then a line for each field that doesn't fit and what it takes. A message of the schema's own comes before the general one                                                                    |
+| `sending`                                                                    | No answer yet, and that it comes in a message                                                                                                                                                                           |
+| `sending` with `heldBy`                                                      | The send waits for a pause, which pause, and that it goes when the pause ends                                                                                                                                           |
+| `rejected`                                                                   | That you rejected it, then your note word for word when you gave one                                                                                                                                                    |
+| `sent` that ended `done`                                                     | What the far side answered, marked as text from outside, or `Done.` when it gave no answer                                                                                                                              |
+| `sent` that ended any other way, apart from the next two rows                | the words it has today                                                                                                                                                                                                  |
+| `sent`, `failed` or `abandoned` with `mayHaveGone`                           | No answer came and it may have happened, so check before you do it again. This also holds for `failed` after a refusal                                                                                                  |
+| `failed` with `tooLate`, and no `mayHaveGone`                                | It was not sent, because its time had passed, and nothing went out                                                                                                                                                      |
+| `failed`, any other                                                          | the words it has today                                                                                                                                                                                                  |
+| `over-limit`                                                                 | How many such actions this task run may take, and that this one did not happen                                                                                                                                          |
+| `diverged`                                                                   | never reached, because each caller acts through `actOnce`                                                                                                                                                               |
 
 ### Messages
 
