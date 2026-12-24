@@ -265,7 +265,8 @@ code run. Without that, the words would stay in a file that no page lists.
 A forget leaves one kept stream behind, because it follows a copy one step only. A program reads a
 file that an earlier code run wrote, or one that came with a message, and you then forget that code
 run or that message. The file goes, and so does what the later program printed, but its kept stream
-stays. To remove the stream, forget the later code run.
+stays. To remove the stream, forget the later code run. The Files page can start that forget only
+for a code run that wrote a file it lists.
 
 The tables `code_runs` and `code_outputs` hold IDs alone, apart from one new column.
 
@@ -275,7 +276,9 @@ Every `code.ran` and `code.run-imported` event holds the field, which is empty w
 no kept stream. The import marks v1's kept streams too, and leaves them off the Files page. It makes
 each one a copy of the files and notes that v1's record of the call names. It brings no page or
 stored image of v1, so there is nothing to forget there. That record gives a skill by its name
-alone, so a forget of a skill leaves an imported stream.
+alone, so a forget of a skill leaves an imported stream. An imported code run with no kept stream
+has no link to what it read, so a forget of an input leaves what it printed in v1's own record of
+the call.
 
 **Sent files.** `code.send-file` appends `code.file-sent` in the same transaction as the message.
 Its subject is a new one, `code.send`. The new table `code_sends` holds the event's ID and the
@@ -303,8 +306,8 @@ Such a forget takes the files, what the program printed, and each message that s
 files. The confirmation says "The program stays, and so does the caption of each file it sent." The
 line is the same wherever you start the forget, and comes before the general one, which says that
 replies and memories can still repeat the text. The confirmation also says that a later code run
-which read one of the files keeps a full copy of any output past 32 KiB until you forget that code
-run. Two things stay, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md):
+which read one of the files keeps a full copy of any output past 32 KiB. Two things stay, because
+[a forget is narrow](../../decisions/0072-forget-is-narrow.md):
 
 - the caption of a sent file, in the input and the card of the action that sent it;
 - the program and the caption as the model wrote them, in its transcript, with any words of a file
