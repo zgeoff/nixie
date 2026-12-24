@@ -113,6 +113,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       widensAccess: 'ask',
       widenByRule: [{ actorID: 'system/host', operations: ['devices.issue-operator-code'] }],
       alwaysAsk: [],
+      neverAsk: [],
       neverStanding: [],
       tapLevels,
       isPresent: (presence, level) => presence.evidence === 'fresh' || presence.evidence === level,
@@ -2605,4 +2606,26 @@ test('it flags an effect that no installed feature has in the action it tests', 
       ],
     },
   });
+});
+
+test('it tests a read that never asks as allowed under a draft that asks', async () => {
+  const desk = await startDeskHost({ consent: { neverAsk: ['desk.read-drawer'] } });
+
+  const tested = await desk.you.act('rules.test', {
+    draft: { body: { name: 'ask reads', ruling: 'ask', impact: { changesData: false } } },
+    action: {
+      operation: 'desk.read-drawer',
+      actorID: 'assistant',
+      input: {},
+      impact: { changesData: false, undoable: true, widensAccess: false, destinations: [] },
+    },
+  });
+
+  const allowed = {
+    kind: 'allow',
+    text: 'nixie never asks before desk.read-drawer, and no rule refuses it',
+    credits: [],
+  };
+
+  expect(tested).toMatchObject({ kind: 'done', value: { current: allowed, draft: allowed } });
 });

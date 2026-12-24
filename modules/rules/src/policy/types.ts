@@ -39,6 +39,11 @@ export interface ConsentOptions {
   // An action of anyone but you with one of these effects asks, whatever an allow rule says.
   readonly alwaysAsk: readonly Effect[];
 
+  // The operations of the reads that nixie makes by itself, such as the memory a turn opens with. No
+  // rule that asks holds one, and only a deny stops it. An operation here is one the assistant can't
+  // choose, and it counts by its own name, never by an effect.
+  readonly neverAsk: readonly string[];
+
   // No card offers a standing rule for these effects, and no suggestion covers them.
   readonly neverStanding: readonly Effect[];
 
