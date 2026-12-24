@@ -372,6 +372,10 @@
         "zod": "catalog:",
       },
     },
+    "libs/text-edit": {
+      "name": "@heynixie/text-edit",
+      "version": "0.0.0",
+    },
     "libs/wire": {
       "name": "@heynixie/wire",
       "version": "0.0.0",
@@ -1453,6 +1457,8 @@
     "@heynixie/store-sqlite": ["@heynixie/store-sqlite@workspace:adapters/store-sqlite"],
 
     "@heynixie/tasks": ["@heynixie/tasks@workspace:modules/tasks"],
+
+    "@heynixie/text-edit": ["@heynixie/text-edit@workspace:libs/text-edit"],
 
     "@heynixie/threads": ["@heynixie/threads@workspace:modules/threads"],
 
