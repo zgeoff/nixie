@@ -23,7 +23,7 @@ export interface SpanState extends MarkedText {
 
 // What the browser said it is about to do, just before the text changed.
 export interface PendingInput {
-  // restored for an undo or a redo, which brings back typed and pasted text alike
+  // restored for an undo, a redo or a yank, which brings back typed and pasted text alike
   readonly source: SpanSource | 'restored';
   readonly selection: {
     readonly start: number;

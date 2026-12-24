@@ -9,7 +9,7 @@ test.each([
   ['insertReplacementText', 'typed'],
   ['historyUndo', 'restored'],
   ['historyRedo', 'restored'],
-  ['insertFromYank', 'typed'],
+  ['insertFromYank', 'restored'],
   ['deleteContentBackward', 'typed'],
   ['', 'typed'],
   ['insertFromPaste', 'pasted'],
