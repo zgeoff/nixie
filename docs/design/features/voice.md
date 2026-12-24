@@ -231,7 +231,7 @@ which could quote the recording or carry an instruction.
 One table, `recordings_listener`, has one row that says whether a key is kept. The settings package
 keeps the model and the prices, in the two tables that it gives each feature. The question and the
 answer live in the action's own record. The file is among the result's sources, so forgetting the
-file erases both.
+file erases the answer. The question stays, because it is the assistant's own words.
 
 ### In your browser
 
@@ -303,4 +303,4 @@ In `bun verify`, with a listener that answers from a script:
 2. Paste a key, send the recording, and let the assistant ask about one part. Its answer uses what
    the listener said, and the listener got the file and the part.
 3. Ask past the end of the file, and nothing reaches the listener.
-4. Forget the recording. Its question and answer are gone from the activity.
+4. Forget the recording. Its answer is gone from the activity, and the question stays.
