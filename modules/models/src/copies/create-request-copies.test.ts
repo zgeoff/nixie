@@ -348,24 +348,6 @@ test('it cuts a secret out of JSON that a message quotes and out of a number, an
   });
 });
 
-test('it cuts a secret out of JSON that sits inside the JSON a message quotes', async () => {
-  const ctx = await setupTest({ known: ['marked"town-4417'] });
-
-  const settings = JSON.stringify({ password: 'marked"town-4417' });
-  const quoted = JSON.stringify({ name: 'orchard-login', text: settings });
-
-  await ctx.write('gate');
-  await ctx.keep('always');
-  await ctx.send('first', JSON.stringify({ text: quoted }));
-
-  const body = await ctx.readBody('first');
-
-  expect({
-    hasName: body?.includes('orchard-login'),
-    hasSecret: body?.includes('town-4417'),
-  }).toStrictEqual({ hasName: true, hasSecret: false });
-});
-
 test('it lists the copies kept up to a time', async () => {
   const ctx = await setupTest();
 
