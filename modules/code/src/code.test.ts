@@ -1454,6 +1454,33 @@ test('it loses what a second run printed once the user forgets the run whose fil
   });
 });
 
+test('it removes the kept stream of a later code run once you forget that run, after the file it read is gone', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.writeRun('out/greens.txt', 'kale-marker-3391');
+
+  const later = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'cat greens.txt\nfill 40000',
+    files: [{ path: 'greens.txt', fileID: first.file }],
+  });
+
+  invariant(later.kind === 'done', `the run ended ${later.kind}`);
+
+  const stream = ctx.readKeptStream(later.value);
+
+  await ctx.user.actByName('code.forget', { run: first.run });
+
+  const outlasts = await ctx.user.actByName('files.open', { file: stream });
+
+  const forgotten = await ctx.user.actByName('code.forget', {
+    run: z.object({ run: z.string() }).parse(later.value).run,
+  });
+
+  const removed = await ctx.user.actByName('files.open', { file: stream });
+
+  expect([outlasts.kind, forgotten.kind, removed.kind]).toStrictEqual(['done', 'done', 'refused']);
+});
+
 test('it erases what asked for a forgotten run, and keeps what asked to send one of its files', async () => {
   const ctx = await setupTest();
 

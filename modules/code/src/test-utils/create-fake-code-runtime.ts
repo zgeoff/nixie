@@ -6,6 +6,7 @@ import type { FakeRuntime, RuntimeMoment } from '@heynixie/sandboxes/test-utils'
 export interface FakeRun {
   readonly stdout?: string;
   readonly stderr?: string;
+  readonly exitCode?: number;
 
   // Each file written under out/, by its path below the work folder, such as "out/a.csv". One that
   // starts with "base64:" copies out as the bytes it encodes, because a fake sandbox holds text.
@@ -118,7 +119,7 @@ function runFakeCommand(
     files.set(`${WORK}${path}`, text);
   }
 
-  return buildExit(ran.stdout ?? '', ran.stderr ?? '');
+  return { ...buildExit(ran.stdout ?? '', ran.stderr ?? ''), code: ran.exitCode ?? 0 };
 }
 
 function buildExit(stdout: string, stderr: string): ExecResult {

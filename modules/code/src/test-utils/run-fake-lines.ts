@@ -5,10 +5,11 @@ const PNG_OF_ONE_PIXEL =
 
 // Runs a program of lines: "echo TEXT" prints TEXT and a newline, "write PATH TEXT" writes a file,
 // "draw PATH" writes a PNG, "cat PATH" prints an input file, and "fill N" prints N copies of the
-// letter a.
+// letter a. "exit N" ends the program with that code.
 export function runFakeLines(program: string, files: ReadonlyMap<string, string>): FakeRun {
   const printed: string[] = [];
   const writes: Record<string, string> = {};
+  let exitCode = 0;
 
   for (const line of program.split('\n')) {
     const [verb = '', first = '', ...rest] = line.split(' ');
@@ -29,10 +30,15 @@ export function runFakeLines(program: string, files: ReadonlyMap<string, string>
       printed.push(files.get(first) ?? '');
     }
 
+    if (verb === 'exit') {
+      exitCode = Number(first);
+      break;
+    }
+
     if (verb === 'fill') {
       printed.push('a'.repeat(Number(first)));
     }
   }
 
-  return { stdout: printed.join(''), writes };
+  return { stdout: printed.join(''), writes, exitCode };
 }

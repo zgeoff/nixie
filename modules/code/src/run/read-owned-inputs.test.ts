@@ -22,7 +22,9 @@ interface SetupOptions {
 async function setupTest(options: SetupOptions = {}) {
   const fake = createFakeCodeRuntime(runFakeLines);
   const desk = createDesk();
-  const user = { id: 'user', label: 'you' };
+
+  // The kernel opens private words to the user of the test host alone, who has this ID.
+  const user = { id: 'owner', label: 'you' };
   const assistant = { id: 'assistant', label: 'the assistant' };
 
   const clock: Clock = {
@@ -76,7 +78,12 @@ async function setupTest(options: SetupOptions = {}) {
       cause: [{ type: 'threads.thread', id: threadID }],
     });
 
-  const you = testHost.host.capability(user, ['kernel.forget', 'kernel.questions', 'files.open']);
+  const you = testHost.host.capability(user, [
+    'kernel.forget',
+    'kernel.questions',
+    'kernel.result',
+    'files.open',
+  ]);
 
   return {
     fake,
@@ -101,6 +108,8 @@ async function setupTest(options: SetupOptions = {}) {
       return listed.value.map((question) => question.description);
     },
     readActionPayloads: (actionID: ActionID) => testHost.readActionPayloads(actionID),
+    readResult: (actionID: ActionID, view: { readonly showPrivate?: true } = {}) =>
+      you.act('kernel.result', { actionID, ...view }),
     openFile: (file: string) => you.actByName('files.open', { file }),
   };
 }
@@ -390,6 +399,82 @@ test('it loses a stream kept whole once the user forgets the note it repeats, an
     program: payloads.started?.kind,
     result: payloads.settled?.kind,
   }).toStrictEqual({ stream: 'refused', file: 'done', program: 'present', result: 'erased' });
+});
+
+test('it shows you what a code run printed before it exited with 1, when it read no note', async () => {
+  const ctx = await setupTest();
+
+  const ran = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'echo no rain gauge\nexit 1',
+  });
+
+  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
+
+  const read = await ctx.readResult(ran.actionID);
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: {
+      input: { kind: 'present' },
+      result: {
+        kind: 'done',
+        value: { exitCode: 1, stdout: { text: 'no rain gauge\n' }, isPrivate: false },
+      },
+    },
+  });
+
+  expect(read).not.toHaveProperty('value.result.isPrivate');
+});
+
+test('it opens to you, when you ask, what it closes of a refused code run', async () => {
+  const ctx = await setupTest();
+
+  const refused = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'echo 1',
+    skills: ['pruning'],
+  });
+
+  invariant('actionID' in refused, 'the refusal is recorded');
+
+  const closed = await ctx.readResult(refused.actionID);
+  const opened = await ctx.readResult(refused.actionID, { showPrivate: true });
+
+  expect({ closed, opened }).toMatchObject({
+    closed: { value: { input: { kind: 'private' } } },
+    opened: {
+      value: {
+        input: { kind: 'present', value: { program: 'echo 1' } },
+        result: {
+          kind: 'refused',
+          refusal: { message: 'No skill pruning is on your skill list.' },
+        },
+      },
+    },
+  });
+});
+
+test('it opens to you, when you ask, what a code run printed of a private note', async () => {
+  const ctx = await setupTest();
+  const noteID = await ctx.write('desk.note', 'a kite for the fair', { isPrivate: true });
+
+  const ran = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'cat gift.md',
+    files: [{ path: 'gift.md', noteID }],
+  });
+
+  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
+
+  const closed = await ctx.readResult(ran.actionID);
+  const opened = await ctx.readResult(ran.actionID, { showPrivate: true });
+
+  expect(JSON.stringify(closed)).not.toInclude('a kite for the fair');
+
+  expect(opened).toMatchObject({
+    value: { result: { kind: 'done', value: { stdout: { text: 'a kite for the fair' } } } },
+  });
 });
 
 test('it leaves a refused code run open to you where nothing lends notes', async () => {
