@@ -243,7 +243,8 @@ when the allowance is used up, and also when it waits after a lost charge, so th
 field for the reason. With no such day, it reads "Web search has stopped, and a new day won't start
 it again. The Spending page says why and what to do." It reads no figure, so it doesn't hold back
 while there is room. The words belong to the paid feature's refusal. A date in another year has its
-year too, such as "1 January 2027", here and on the page.
+year too, such as "1 January 2027", here and on the page. The year is the one in your time zone, so
+a paid feature reads your day for it.
 
 You see the same sentence above the conversation, as in v1, until a later call ends some other way.
 Every paid feature refuses with `kind: 'no-room'`, and the conversation's part of the client looks
