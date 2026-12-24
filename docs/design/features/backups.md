@@ -158,15 +158,23 @@ From top to bottom, the page shows:
   received a backup.
 - While a restore waits for you, the page says that nothing is backed up until you resume, and so
   does the notice once a backup is late. The backup job isn't at fault then.
+- The warning before a resume says "Do you want a backup from after the one you restored? Restore it
+  before you resume. Soon after you resume, nixie replaces the keys, and those backups can never be
+  opened again." The notice shows it whole on every page while a restore waits, this one included,
+  so the page doesn't repeat it.
 - A backup turns late with no event, so the page and the notice read again each minute while the tab
   is visible.
 
 ### The notice, the notification and the line before a forget
 
 - `BackupNotice` shows while `notice` isn't `null`. It says what is wrong and since when, and links
-  to the page. The web shell draws each module's `Notice` (NEW) with its own lines above the page. A
-  module's `Provider` sits outside the shell instead. A line there would push the box where you
-  write below the edge of the window, and its link would load the whole app again.
+  to the page.
+- It shows while `waitsForResume` is `true` too, with the warning before a resume. The banner with
+  the **Resume** button is on every page, so the warning stands straight under the banner, above
+  every other notice, and you read it before you press.
+- The web shell draws each module's `Notice` (NEW) with its own lines above the page. A module's
+  `Provider` sits outside the shell instead. A line there would push the box where you write below
+  the edge of the window, and its link would load the whole app again.
 - `backups.waiting` gives one item for the same trouble, however many copies fail, so your phone
   buzzes once. It opens the Backups page.
 - You hear once a copy has waited one interval. Health turns `degraded` two intervals after the last
@@ -207,12 +215,15 @@ From top to bottom, the page shows:
    replaces the store.
 3. Stop nixie, and restore from the folder that you fetched.
 4. Start nixie. It is paused, and the assistant is told that it was restored and from when.
-5. Sign in with a new code, check the listed tasks, and resume.
+5. Sign in with a new code, and check the listed tasks.
+6. Check that this is the time you want, then resume. The first backup after that replaces the keys.
+   The backups that nixie took after the one you restored then never open again. Until then, you can
+   fetch one of those and restore it.
 
 The newest keys open every older copy, so something you forgot since then stays forgotten.
 
 The list says for each task whether a step was open and how many actions wait for an outcome. The
-[tasks](tasks.md) web module draws it above every page through its own `Provider`, from
+[tasks](tasks.md) web module draws it above every page through its own `Notice`, from
 `threads.read-restored`, which is built. It goes when you resume, and the read still answers.
 
 ### What arrives in the middle
@@ -229,7 +240,8 @@ The list says for each task whether a step was open and how many actions wait fo
 The schedule, both operations, the health check, the job's `run` and `fetch`, and the restore are
 built, with their tests. These steps are left:
 
-1. Add `notice` to `backups.read`.
+1. Add `notice` and `waitsForResume` to `backups.read`, and draw each module's `Notice` in the web
+   shell.
 2. Add the web module: the page, the notice and the line before a forget.
 3. Add `loop` and `snapshots` to the job. The [deployment](deployment.md) builds its image.
 4. Add the list of tasks to check after a restore, in the web module of [tasks](tasks.md).
