@@ -1,19 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { SubjectRef } from '../modules/types.ts';
+import type { ActionResult, SubjectRef } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { readForgetPlan } from './read-forget-plan.ts';
 import type { ForgetPlan } from './types.ts';
 
-// What a forget would do, asked as the confirmation opens, and again each time it opens again.
-export function useForgetPlan(subject: SubjectRef): UseQueryResult<ForgetPlan> {
+// What a forget would do, asked as the confirmation opens, again each time it opens again, and again
+// when you open or hide private words meanwhile.
+export function useForgetPlan(
+  subject: SubjectRef,
+  openedResult: ActionResult = null,
+): UseQueryResult<ForgetPlan> {
   const nixie = useNixieClient();
   const modules = useWebModules();
 
   return useQuery({
-    queryKey: ['forget-plan', subject.type, subject.id],
-    queryFn: () => readForgetPlan(nixie, modules, subject),
+    queryKey: ['forget-plan', subject.type, subject.id, openedResult !== null],
+    queryFn: () => readForgetPlan(nixie, modules, subject, openedResult),
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 0,
 

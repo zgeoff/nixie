@@ -6,7 +6,7 @@ import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
 import { describePressError } from '../errors/describe-press-error.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
-import type { ForgetCall, SubjectRef } from '../modules/types.ts';
+import type { ActionResult, ForgetCall, SubjectRef } from '../modules/types.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import type { OperationName } from '../types.ts';
 import {
@@ -32,6 +32,9 @@ export interface ForgetConfirmationProps {
   // the module whose program made the subject. When it can't answer, the files may stay.
   readonly ranBy?: string | null;
 
+  // what came back from the action you forget, when you opened its private words
+  readonly openedResult?: ActionResult;
+
   // the read that showed the subject, which keeps the forget off while it may be old
   readonly shownBy: OperationName;
   readonly onClosed: () => void;
@@ -41,7 +44,7 @@ export interface ForgetConfirmationProps {
 // Says what a forget takes and leaves, then forgets on a second press. The button waits for the
 // answers, so you read them first, and a module that can't answer never keeps it off.
 export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
-  const plan = useForgetPlan(props.subject).data;
+  const plan = useForgetPlan(props.subject, props.openedResult ?? null).data;
   const call = plan?.call ?? null;
   const press = usePress(call?.operation ?? 'kernel.forget', props.subject.id);
   const isCatchingUp = useCatchingUp(props.shownBy);

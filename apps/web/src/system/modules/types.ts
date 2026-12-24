@@ -101,6 +101,9 @@ interface ModuleProviderProps {
   readonly onSignedOut: () => void;
 }
 
+// What came back from one action, or null while nothing did.
+export type ActionResult = OutputOf<'kernel.result'>['result'];
+
 // A read the page shares: every namer that reads the same operation and input gets one cached
 // answer, which the module's watch reads again.
 export type ReadAct = <Name extends OperationName>(
@@ -134,10 +137,12 @@ export interface WebModule {
   readonly forgets?: (subject: SubjectRef) => ForgetCall;
 
   // What this module's feature keeps that quotes, links to or holds the subject, of any type. null
-  // for nothing.
+  // for nothing. openedResult is what came back from the action when you opened its private words on
+  // the page, and null otherwise. nixie notes each opening, so never open the words to read them here.
   readonly describeForget?: (
     subject: SubjectRef,
     read: ReadAct,
+    openedResult: ActionResult,
   ) => Promise<ForgetDescription | null>;
 
   // What this module can say of where a file came from. null for nothing.

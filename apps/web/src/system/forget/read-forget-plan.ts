@@ -1,7 +1,7 @@
 import { toSettledResult } from '@zgeoff/std';
 import { runRead } from '../act/run-read.ts';
 import { runWithinLimit } from '../act/run-within-limit.ts';
-import type { ReadAct, SubjectRef, WebModule } from '../modules/types.ts';
+import type { ActionResult, ReadAct, SubjectRef, WebModule } from '../modules/types.ts';
 import type { NixieClient } from '../types.ts';
 import { pickForgetCall } from './pick-forget-call.ts';
 import type { ForgetPlan } from './types.ts';
@@ -14,6 +14,7 @@ export async function readForgetPlan(
   nixie: NixieClient,
   modules: readonly WebModule[],
   subject: SubjectRef,
+  openedResult: ActionResult = null,
 ): Promise<ForgetPlan> {
   const read: ReadAct = (name, input) => runRead(nixie, name, input);
 
@@ -22,7 +23,7 @@ export async function readForgetPlan(
       const describing = runWithinLimit(
         nixie,
         { operation: module.name, limitMs },
-        () => module.describeForget?.(subject, read) ?? Promise.resolve(null),
+        () => module.describeForget?.(subject, read, openedResult) ?? Promise.resolve(null),
       );
 
       return { module, answer: await toSettledResult(describing) };
