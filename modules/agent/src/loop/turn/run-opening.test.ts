@@ -359,6 +359,41 @@ test('it renders the prompt of now once the prompt of the turn is forgotten, and
   ]);
 });
 
+test('it keeps no prompt in the middle of a turn whose opening says nothing of what it quotes', async () => {
+  const ctx = await setupTest();
+
+  const refused = ctx.scriptHeld({ fail: { error: 'overflow', detail: 'prompt is too long' } });
+
+  ctx.script({ text: 'Water them.' });
+
+  await ctx.say('What now?');
+
+  await refused.entered;
+
+  // An opening as a version before sources wrote it.
+  await ctx.appendRecord({
+    kind: 'agent.opened',
+    clear: {
+      reason: 'first',
+      digest: 'd-1',
+      model: 'greenhouse-1',
+      provider: 'greenhouse',
+      carried: [],
+      zone: 'UTC',
+    },
+    payload: { system: 'The gate code is 4417.', tools: [], status: [], groups: [] },
+  });
+
+  refused.release();
+
+  await ctx.settle();
+
+  expect(ctx.requests.map((request) => request.system)).toStrictEqual([
+    'You tend a garden.',
+    'You tend a garden.',
+  ]);
+});
+
 test('it keeps no prompt whose source is forgotten before the transcript opens', async () => {
   const reading = { hook: () => Promise.resolve() };
 

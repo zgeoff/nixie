@@ -387,6 +387,17 @@ test('it names no persona that the template leaves out, and no override whose on
   });
 });
 
+test('it names no persona that the user removed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.change({ kind: 'persona', text: 'Be brief.', base: null });
+  await ctx.change({ kind: 'persona', text: '', base: 1 });
+
+  expect(
+    ctx.instructing.renderSession({ owner: { name: 'Robin' }, features: [] }).sources,
+  ).toStrictEqual([]);
+});
+
 test('it names no persona whose text an override replaces', async () => {
   const ctx = await setupTest();
 

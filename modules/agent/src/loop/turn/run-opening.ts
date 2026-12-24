@@ -132,7 +132,7 @@ async function readOpeningDefinitions(run: StepRun, canLoadTools: boolean): Prom
 
   // An older opening may hold a prompt that has changed since. One that doesn't say what its prompt
   // quotes is never kept, since a forget may have missed it.
-  if (last?.kind !== 'opened' || last.erased || last.sources === undefined) {
+  if (last?.kind !== 'opened' || last.sources === undefined) {
     return now;
   }
 
