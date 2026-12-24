@@ -1,3 +1,4 @@
+import { checkNetworkPass } from '@heynixie/kernel';
 import type { Network } from '@heynixie/network';
 
 // The given network, but a request to an origin that has a stand-in goes to that one's address with
@@ -8,7 +9,7 @@ export function buildStandInNetwork(
 ): Network {
   return {
     ...given,
-    fetch: (pass, url, init) => {
+    fetch: async (pass, url, init) => {
       const asked = new URL(url);
 
       const standIn = standIns[asked.origin];
@@ -17,13 +18,24 @@ export function buildStandInNetwork(
         return given.fetch(pass, url, init);
       }
 
+      // The kernel leaves this to the network: a place that the work never named goes nowhere.
+      const checked = checkNetworkPass(pass, url);
+
+      const signals = [checked.signal, init?.signal].filter(
+        (signal) => signal instanceof AbortSignal,
+      );
+
       // A path that starts with two slashes would name a host of its own, so only the origin changes.
       const address = new URL(standIn);
 
       address.pathname = asked.pathname;
       address.search = asked.search;
 
-      return fetch(address, init);
+      const response = await fetch(address, { ...init, signal: AbortSignal.any(signals) });
+
+      checked.noteHeard();
+
+      return response;
     },
   };
 }

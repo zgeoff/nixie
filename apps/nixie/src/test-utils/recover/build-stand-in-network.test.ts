@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { PlaceRefusedError } from '@heynixie/kernel';
 import { createNetworkPass } from '@heynixie/kernel/test-utils';
 import type { Network } from '@heynixie/network';
 import { buildStandInNetwork } from './build-stand-in-network.ts';
@@ -20,11 +21,23 @@ function setupTest() {
   };
 
   const network = buildStandInNetwork(given, { 'https://login.orchard.test': server.url.href });
-  const pass = createNetworkPass([], new AbortController().signal).pass;
+
+  const work = new AbortController();
+
+  const opened = createNetworkPass(
+    [{ origin: 'https://login.orchard.test', within: null }],
+    work.signal,
+  );
 
   return {
+    endWork: () => {
+      work.abort();
+    },
+    hasLeft: opened.hasLeft,
+    readUnnamed: (url: string) =>
+      network.fetch(createNetworkPass([], new AbortController().signal).pass, url),
     read: async (url: string) => {
-      const answer = await network.fetch(pass, url, { method: 'POST', body: 'plum' });
+      const answer = await network.fetch(opened.pass, url, { method: 'POST', body: 'plum' });
 
       return answer.text();
     },
@@ -53,4 +66,30 @@ test('it reaches the stand-in alone, whatever the path says', async () => {
   const text = await ctx.read('https://login.orchard.test//meadow.test/token');
 
   expect(text).toMatch(/^POST \/+meadow\.test\/token plum$/u);
+});
+
+test('it counts a request to a stand-in as one that left', async () => {
+  const ctx = setupTest();
+
+  await ctx.read('https://login.orchard.test/oauth/token');
+
+  expect(ctx.hasLeft()).toBeTrue();
+});
+
+test('it refuses the stand-in to work that never named its origin', async () => {
+  const ctx = setupTest();
+
+  await expect(ctx.readUnnamed('https://login.orchard.test/oauth/token')).rejects.toThrow(
+    PlaceRefusedError,
+  );
+});
+
+test('it refuses the stand-in to work that has ended', async () => {
+  const ctx = setupTest();
+
+  ctx.endWork();
+
+  await expect(ctx.read('https://login.orchard.test/oauth/token')).rejects.toThrow(
+    PlaceRefusedError,
+  );
 });
