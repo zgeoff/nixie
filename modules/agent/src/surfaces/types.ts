@@ -47,7 +47,7 @@ export interface ThreadNames {
 
 // The items a result shows the model, such as a skill a read returned, from the result's value with
 // full IDs.
-export type ListShownItems = (operation: string, value: unknown) => readonly string[];
+type ListShownItems = (operation: string, value: unknown) => readonly string[];
 
 // How a model reads the tool of one operation. What is left out reads as the operation says it.
 export interface ToolWording {
