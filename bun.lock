@@ -322,8 +322,6 @@
       "dependencies": {
         "@pulumi/kubernetes": "catalog:",
         "@pulumi/pulumi": "catalog:",
-      },
-      "devDependencies": {
         "tiny-invariant": "catalog:",
       },
     },

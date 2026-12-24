@@ -9,9 +9,7 @@
   },
   "dependencies": {
     "@pulumi/kubernetes": "catalog:",
-    "@pulumi/pulumi": "catalog:"
-  },
-  "devDependencies": {
+    "@pulumi/pulumi": "catalog:",
     "tiny-invariant": "catalog:"
   }
 }

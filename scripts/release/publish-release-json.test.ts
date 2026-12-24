@@ -151,17 +151,19 @@ test('it packs the files that take secrets so that nobody else on the host can r
     listed.stdout
       .split('\n')
       .filter((line) => /backup\.env$|secrets\/$/u.test(line))
-      .map((line) => line.split(' ')[0])
-      .toSorted(),
-  ).toStrictEqual(['-rw-------', 'drwx------']);
+      .map((line) => line.split(' ', 1).join('')),
+  ).toIncludeSameMembers(['-rw-------', 'drwx------']);
 });
 
-test('it publishes nothing from a checkout with no history', async () => {
+test.each([
+  ['no history', '--depth=1', 'check out with fetch-depth: 0'],
+  ['no tags', '--no-tags', 'holds no tag v1.2.3'],
+])('it publishes nothing from a checkout with %s', async (_name, flag, detail) => {
   const ctx = await setupTest();
 
   const clonePath = join(ctx.folder, 'clone');
 
-  await run(['git', 'clone', '--quiet', '--depth', '1', `file://${ctx.repoPath}`, clonePath]);
+  await run(['git', 'clone', '--quiet', flag, `file://${ctx.repoPath}`, clonePath]);
 
   const result = await ctx.runScript('publish-release-json.ts', {}, clonePath);
 
@@ -170,7 +172,7 @@ test('it publishes nothing from a checkout with no history', async () => {
     uploads: [],
   });
 
-  expect(result.stderr).toContain('check out with fetch-depth: 0');
+  expect(result.stderr).toContain(detail);
 });
 
 test('it stops before release.json when an upload fails, and a rerun uploads only the rest', async () => {

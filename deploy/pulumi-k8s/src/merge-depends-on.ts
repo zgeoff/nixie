@@ -1,4 +1,5 @@
 import type { CustomResourceOptions, Input, Resource } from '@pulumi/pulumi';
+import invariant from 'tiny-invariant';
 
 type DependsOn = NonNullable<CustomResourceOptions['dependsOn']>;
 
@@ -16,11 +17,9 @@ function toEntries(dependsOn: DependsOn): Input<Resource>[] {
   }
 
   // an Output or a Promise of a list is one entry here, and Pulumi flattens it
-  if (isEntry(dependsOn)) {
-    return [dependsOn];
-  }
+  invariant(isEntry(dependsOn), 'dependsOn is a list or an entry');
 
-  throw new Error('dependsOn is neither a list nor an entry');
+  return [dependsOn];
 }
 
 function isEntry(dependsOn: DependsOn): dependsOn is Input<Resource> {

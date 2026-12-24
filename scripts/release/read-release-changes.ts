@@ -23,6 +23,14 @@ export async function readReleaseChanges(tag: string): Promise<ReleaseChanges> {
     );
   }
 
+  const tagged = await $`git rev-parse --verify --quiet ${`refs/tags/${tag}`}`.nothrow().quiet();
+
+  if (tagged.exitCode !== 0) {
+    throw new Error(
+      `this checkout holds no tag ${tag}, so it can't find the release before it; fetch the tags`,
+    );
+  }
+
   const described = await $`git describe --tags --abbrev=0 --match ${'v*'} ${`${tag}^`}`
     .nothrow()
     .quiet();
