@@ -203,7 +203,9 @@ type Refused =
   approve. The assistant reads in its result which ones you marked. The kernel adds what you changed
   on the card to that result, so places keeps no list of what you took out.
 - The host commands are `places list`, `places mark-known` and `places unmark`, as in v1. Each
-  prints JSON. Unmarking refuses an ID that no known place has.
+  prints JSON. Unmarking refuses an ID that no known place has. They run `places.list`,
+  `places.mark` and `places.remove` through the host's one call, `act`. `HOST_ACTIONS` lists those
+  three, and the host socket refuses every other operation of places.
 - Your own places have no `placeID`, because nothing stores them.
 - `isYou` tells a change of yours from the assistant's. The assistant blocks only what is on the
   list, and gets `already` for a place that is blocked. You and the host commands may add a place.
@@ -211,7 +213,8 @@ type Refused =
   because the browser it drives could be showing this page. Without `readIsActing`, nothing is
   refused.
 - "Mark known" on a card works then too, as in v1. The card's choice sends `onCard: true`, which the
-  page never sends. The entry then says that a card added it.
+  page never sends. The entry then says that a card added it. `act` passes on whatever a host
+  command sends, so places ignores `onCard` from the host.
 
 ### The lists that rules read
 
@@ -307,8 +310,9 @@ The module also names a place for other pages, such as the place "Sam" on the ac
 - Left out, and counted in the report: an entry you removed, an entry with neither a mark nor a
   block, a chat handle, text that nixie can't read, and your own places, because the feature that
   has them names them.
-- A blocked place that can't come in stops the import and says which one it is, so no block is lost
-  without a word.
+- A blocked place that can't come in, such as a chat handle, stops the import. The report says which
+  one it is by its short ID, or by the rule and its place in the rule's list, and never prints it.
+  One of your own places that a rule blocks comes in as blocked.
 - The key needs nixie's own root key, so `StagedStore` gives an importer `fingerprint`, which makes
   the digest that a live nixie makes.
 
