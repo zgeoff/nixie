@@ -248,6 +248,16 @@ off, "Always allow", taps and "Approve all routine" are built. These are left:
 
 Each card in the last three parts is one line that opens. It folds again once you have answered it.
 
+**Nothing moves under your finger** while the page is open:
+
+- An answered card stays unfolded while a card below it is open.
+- A card that comes meanwhile, or comes back after you put it off, stands after all the others in a
+  part of its own, "New since you opened this page". It takes its own part the next time you open
+  the page.
+- No card pops up on this page, so a count of the new ones floats over its foot. Press it to go to
+  them.
+- **Approve all routine** leaves the new ones out, because you may not have seen them.
+
 **A card** gets back these touches of v1:
 
 - "Always asks" is marked on it.
