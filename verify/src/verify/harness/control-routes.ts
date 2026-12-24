@@ -60,6 +60,7 @@ const maxReminderMinutes = 52_560_000;
 const actionProposalSchema = z.strictObject({ proposalID: z.string(), tool: z.string() });
 const deviceSchema = z.strictObject({ name: z.string() });
 const modelSchema = z.enum(['real', 'scripted']);
+const sentTextSchema = z.strictObject({ to: z.string(), body: z.string() });
 
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
@@ -180,6 +181,24 @@ export const controlRoutes = {
     path: '/control/update-sandbox-host',
     input: z.strictObject({ state: z.enum(['on', 'off']) }),
     output: z.strictObject({ state: z.enum(['on', 'off']) }),
+  },
+  deliverText: {
+    path: '/control/deliver-text',
+    input: z.strictObject({ from: z.string().min(1), body: z.string().min(1) }),
+    output: z.strictObject({ from: z.string(), body: z.string() }),
+  },
+  textProvider: {
+    path: '/control/text-provider',
+    input: z.strictObject({}),
+
+    // what to connect the stand-in's number with, and each text that nixie sent there, oldest first
+    output: z.strictObject({
+      number: z.string(),
+      accountID: z.string(),
+      keyID: z.string(),
+      keySecret: z.string(),
+      sent: z.array(sentTextSchema),
+    }),
   },
   modelReceived: {
     path: '/control/model-received',

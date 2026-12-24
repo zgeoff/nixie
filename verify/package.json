@@ -12,6 +12,7 @@
     "@heynixie/model-provider": "workspace:*",
     "@heynixie/sandbox-docker": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
+    "@heynixie/texts-twilio": "workspace:*",
     "@wringer/browser": "catalog:",
     "@wringer/core": "catalog:",
     "@wringer/db": "catalog:",

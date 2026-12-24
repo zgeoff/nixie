@@ -13,6 +13,11 @@ export const verifyFeatures = [
   { name: 'notebook', summary: 'Browse, retire and forget notes', area: 'Conversation' },
   { name: 'reminders', summary: 'Set a reminder, and see it come due', area: 'Conversation' },
   {
+    name: 'texts',
+    summary: 'Connect a phone number, send a text, and wake on one',
+    area: 'Conversation',
+  },
+  {
     name: 'approvals',
     summary: 'Approve a call that no rule allows, or see that nothing waits',
     area: 'Approvals',

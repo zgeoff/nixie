@@ -1,3 +1,4 @@
+import { startStandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import { ignoreRejection } from '@zgeoff/std';
 import { createAppClient } from './app-client.ts';
 import { buildControlHandlers } from './build-control-handlers.ts';
@@ -90,6 +91,16 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(model.stop);
 
+  const time = { readSkippedMs: () => 0 };
+
+  // Where the real model answers, a person may connect a number of their own.
+  const texts =
+    options.realModelURL === null
+      ? startStandInTwilio({ nowMs: () => Date.now() + time.readSkippedMs() })
+      : null;
+
+  stack.defer(() => texts?.stop());
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
@@ -97,12 +108,16 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       NIXIE_MODEL_BASE_URL: model.url,
       NIXIE_LOCAL_ORIGINS: new URL(model.url).origin,
     },
+    standIns: texts === null ? {} : { 'https://api.twilio.com': texts.origin },
     port: options.nixiePort,
     model: firstModel,
     onLine: writeLine,
   });
 
   stack.defer(nixie.stop);
+
+  time.readSkippedMs = nixie.readSkippedMs;
+
   model.reset(nixie.readModel());
 
   const web = await nixie.start();
@@ -136,6 +151,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
         await nixie.reset(pending.model);
 
         model.reset(pending.model);
+        texts?.messages.splice(0);
 
         await nixie.start();
 
@@ -188,6 +204,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     buildControlHandlers({
       nixie,
       model,
+      texts,
       log,
       commit: options.commit,
       isNixieRunning: () => running.isRunning,

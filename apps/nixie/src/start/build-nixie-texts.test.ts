@@ -142,6 +142,20 @@ test.each([
   });
 });
 
+test("it judges each request by the provider's own address, which you can block", async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('places.mark', { place: '+447700900123' });
+  await ctx.you.act('places.block', { place: 'api.twilio.com' });
+
+  const result = await ctx.send('+447700900123');
+
+  expect({ sending: result.kind, sent: ctx.listSent() }).toStrictEqual({
+    sending: 'denied',
+    sent: [],
+  });
+});
+
 test('it sends nothing to a number that you blocked after your yes, while the text still waited', async () => {
   const ctx = await setupTest();
   const asked = await ctx.send('+447700900123');
