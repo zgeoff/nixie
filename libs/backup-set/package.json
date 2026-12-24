@@ -5,9 +5,13 @@
   "description": "the backup sets that nixie and the backup job share: their file names, what each file holds, and which keys fit which data",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
   }
 }

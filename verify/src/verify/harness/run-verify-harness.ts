@@ -6,6 +6,7 @@ import { createAppClient } from './app-client.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
 import { hasText } from './has-text.ts';
+import { pickTaskMove } from './pick-task-move.ts';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input.ts';
 import { serveControl } from './serve-control.ts';
 import { spawnNixie } from './spawn-nixie.ts';
@@ -104,6 +105,19 @@ export async function runVerifyHarness(): Promise<void> {
       nixie.advanceClock(minutes * 60_000);
 
       return minutes;
+    },
+    advanceToTask: async (name) => {
+      const tasks = await app.readTasks();
+
+      const move = pickTaskMove(tasks, name, Date.now() + nixie.readSkippedMs());
+
+      if (move === null) {
+        return null;
+      }
+
+      nixie.advanceClock(move.skipMs);
+
+      return new Date(move.dueAtMs).toISOString();
     },
     countModelRequests: (text) => countModelRequests(model, text),
     readTasks: async () => {

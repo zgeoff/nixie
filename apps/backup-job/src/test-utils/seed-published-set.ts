@@ -9,7 +9,7 @@ export interface PublishedSetFacts {
   readonly folder: string;
 }
 
-// Leaves in two new repositories what an earlier job published, with fewer calls than a job makes.
+// Leaves in two empty repositories what an earlier job published, with fewer calls than a job makes.
 export async function seedPublishedSet(
   repositories: Repositories,
   facts: PublishedSetFacts,
@@ -25,11 +25,8 @@ export async function seedPublishedSet(
 
   await Promise.all([
     repositories.data
-      .create()
-      .then(() => repositories.data.writePaths([join(set, SET_FILES.data)], mark))
+      .writePaths([join(set, SET_FILES.data)], mark)
       .then((snapshotID) => repositories.data.finishSnapshot(snapshotID)),
-    repositories.keys
-      .create()
-      .then(() => repositories.keys.writeFile(join(set, SET_FILES.keys), SET_FILES.keys, mark)),
+    repositories.keys.writeFile(join(set, SET_FILES.keys), SET_FILES.keys, mark),
   ]);
 }

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseReceipt } from '@heynixie/backup-set';
+import { writeQuickRepository } from '@heynixie/backup-set/test-utils';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
@@ -73,6 +74,12 @@ async function setupTest() {
   return {
     folder,
     runJob,
+
+    // Without them, the job makes its own, which each restic command takes half a second to open.
+    writeQuickRepositories: () => {
+      writeQuickRepository(join(folder, 'data-repository'), 'data-word');
+      writeQuickRepository(join(folder, 'key-repository'), 'key-word');
+    },
 
     // Restic with a storage that deletes no pack of the keys from the first removal on.
     writeRefusingRestic: () => {
@@ -152,6 +159,8 @@ test.skipIf(isResticMissing)(
   async () => {
     const ctx = await setupTest();
 
+    ctx.writeQuickRepositories();
+
     await seedPublishedSet(ctx.repositories, {
       publish: 1,
       logSeq: 100,
@@ -185,6 +194,8 @@ test.skipIf(isResticMissing)(
   async () => {
     const ctx = await setupTest();
 
+    ctx.writeQuickRepositories();
+
     const data = ctx.repositories.data;
     const keys = ctx.repositories.keys;
     const first = writeStagedSet(join(ctx.folder, 'earlier'), { set: 1, logSeq: 100 });
@@ -197,10 +208,9 @@ test.skipIf(isResticMissing)(
     };
 
     await Promise.all([
-      data.create().then(() => data.writePaths([join(first, 'nixie.db')], mark)),
+      data.writePaths([join(first, 'nixie.db')], mark),
       keys
-        .create()
-        .then(() => keys.writeFile(join(first, 'keys.db'), 'keys.db', mark))
+        .writeFile(join(first, 'keys.db'), 'keys.db', mark)
         .then((snapshotID) => ctx.removeKeySnapshotAlone(snapshotID)),
     ]);
 
@@ -231,6 +241,8 @@ test.skipIf(isResticMissing)(
   'it fails the set while storage refuses to delete the bytes of the older keys',
   async () => {
     const ctx = await setupTest();
+
+    ctx.writeQuickRepositories();
 
     await seedPublishedSet(ctx.repositories, {
       publish: 1,
@@ -267,13 +279,13 @@ test.skipIf(isResticMissing)(
   async () => {
     const ctx = await setupTest();
 
+    ctx.writeQuickRepositories();
+
     const keys = ctx.repositories.keys;
     const earlier = join(ctx.folder, 'earlier');
     const older = join(writeStagedSet(earlier, { set: 1, logSeq: 100 }), 'keys.db');
     const newer = join(writeStagedSet(earlier, { set: 2, logSeq: 200 }), 'keys.db');
     const mark = { logSeq: 100, copyID: 'copy-1', lines: [{ lineID: 'first', fromSeq: 0 }] };
-
-    await keys.create();
 
     const olderID = await keys.writeFile(older, 'keys.db', { ...mark, publish: 1 });
     const newerID = await keys.writeFile(newer, 'keys.db', { ...mark, publish: 2 });
@@ -301,6 +313,8 @@ test.skipIf(isResticMissing)(
   'it fetches a pair back with the files, and leaves out a file that was half written',
   async () => {
     const ctx = await setupTest();
+
+    ctx.writeQuickRepositories();
 
     const to = join(ctx.folder, 'fetched');
 
@@ -335,9 +349,14 @@ test.skipIf(isResticMissing)(
   async () => {
     const ctx = await setupTest();
 
-    ctx.stage(1, 100);
+    // Real ones, because no other test here has restic make a repository.
+    await Promise.all([ctx.repositories.data.create(), ctx.repositories.keys.create()]);
 
-    await ctx.runJob(['run']);
+    await seedPublishedSet(ctx.repositories, {
+      publish: 1,
+      logSeq: 100,
+      folder: join(ctx.folder, 'earlier'),
+    });
 
     ctx.stage(2, 200);
 
