@@ -334,6 +334,7 @@ const pureModules = new Set([
   'os',
   'path',
   'path/posix',
+  'path/win32',
   'perf_hooks',
   'querystring',
   'stream',
@@ -359,6 +360,12 @@ const pureBunNames = new Set([
 
 const openingGlobals = new Set(['EventSource', 'WebSocket', 'Worker', 'fetch']);
 const openingProcessNames = new Set(['binding', 'dlopen', 'getBuiltinModule', 'loadEnvFile']);
+
+// What each global hands out that opens something, for one that is taken apart.
+const openingParts = [
+  ['process', openingProcessNames],
+  ['globalThis', openingGlobals],
+];
 
 // An app wires packages and opens nothing itself: each file, socket and process belongs to an
 // adapter, or to the entry point that passes it in. Test code is exempt.
@@ -411,7 +418,10 @@ function buildOpenInEntry() {
 
       // A global that opens something, passed on or kept under another name.
       const checkValue = (node) => {
-        if (node?.type === 'Identifier' && openingGlobals.has(node.name)) {
+        if (
+          node?.type === 'Identifier' &&
+          (openingGlobals.has(node.name) || node.name === 'require')
+        ) {
           report(node, node.name);
         }
       };
@@ -461,8 +471,20 @@ function buildOpenInEntry() {
 
         // Bun taken apart, or kept under another name, hides which part of it is used.
         VariableDeclarator: (node) => {
-          if (node.init !== null && isGlobal(node.init, 'Bun')) {
+          if (node.init === null) {
+            return;
+          }
+
+          if (isGlobal(node.init, 'Bun')) {
             report(node, 'Bun');
+          }
+
+          for (const [owner, names] of openingParts) {
+            if (isGlobal(node.init, owner)) {
+              for (const name of pickTakenNames(node.id).filter((taken) => names.has(taken))) {
+                report(node, name);
+              }
+            }
           }
 
           checkValue(node.init);
@@ -477,7 +499,11 @@ function buildOpenInEntry() {
             checkCalled(node, node.arguments[0]);
           }
 
-          for (const value of [node.callee, ...node.arguments]) {
+          if (node.callee.type === 'Identifier' && openingGlobals.has(node.callee.name)) {
+            report(node, node.callee.name);
+          }
+
+          for (const value of node.arguments) {
             checkValue(value);
           }
         },
@@ -523,7 +549,17 @@ function isPureOfBun(node) {
     node.specifiers.length > 0 &&
     node.specifiers.every(
       (specifier) =>
-        specifier.type === 'ImportSpecifier' && pureBunNames.has(pickName(specifier.imported)),
+        specifier.importKind === 'type' ||
+        (specifier.type === 'ImportSpecifier' && pureBunNames.has(pickName(specifier.imported))),
     )
   );
+}
+
+// The names that a pattern takes out of an object, or none for a plain name.
+function pickTakenNames(pattern) {
+  return pattern.type === 'ObjectPattern'
+    ? pattern.properties.flatMap((property) =>
+        property.type === 'Property' && !property.computed ? [pickName(property.key)] : [],
+      )
+    : [];
 }

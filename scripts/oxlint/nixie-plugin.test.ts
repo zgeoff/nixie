@@ -189,6 +189,12 @@ test.each([
   },
   { what: 'process.loadEnvFile', source: "process.loadEnvFile('bed.env');\n" },
   { what: 'fetch', source: 'const request = fetch;\n\nexport const shed = { request };\n' },
+  { what: 'require', source: "const load = require;\n\nload('node:fs');\n" },
+  {
+    what: 'loadEnvFile',
+    source: "const { loadEnvFile } = process;\n\nloadEnvFile('bed.env');\n",
+  },
+  { what: 'fetch', source: 'const { fetch: request } = globalThis;\n\nrequest();\n' },
   { what: 'fetch', source: 'export const shed = buildShed({ fetch });\n' },
   { what: 'WebSocket', source: 'export const shed = buildShed(WebSocket);\n' },
   { what: 'bun', source: "import { spawn } from 'bun';\n\nspawn(['ls']);\n" },
@@ -234,7 +240,8 @@ test.each([
   {
     place: 'an import from Bun that opens nothing',
     file: 'apps/nixie/src/alpha/alpha.ts',
-    source: "import { deepEquals } from 'bun';\n\nexport const isSame = deepEquals([], []);\n",
+    source:
+      "import { deepEquals, type BunFile } from 'bun';\n\nexport const isSame = deepEquals([], []);\n",
   },
   {
     place: 'a request on the network that nixie passes in',
