@@ -1,11 +1,12 @@
 # Actions
 
-Everything nixie does is an action: one run of an operation, judged by the rules and recorded. An
-action runs once under the key its caller gave it, so a page that sends a press twice, or a worker
-that a crash cut off, gets the first result back in place of a second effect. The kernel keeps what
-the caller was allowed to do beside the action, because an action can wait for days on a card and
-then run in another process. Whatever arrives while an action is under way, such as a forget or a
-stop, ends it in one known state.
+An action is one request to do an operation, judged by the rules and recorded. The user's page, the
+assistant and a worker all ask in the same way, so one set of rules covers them. A caller can give
+its request a key, and the same request under a key that the kernel still holds then acts only once.
+The kernel also keeps what the caller was allowed to do, because an action can wait for days on the
+user's answer and go on in another process.
+
+A new request for an ordinary operation takes this path:
 
 ```mermaid
 flowchart LR
@@ -13,144 +14,140 @@ flowchart LR
   check --> rules
   rules -->|allow| prepare
   rules -->|ask| card[a card, then the user's answer]
+  rules -->|deny| denied
   card --> prepare
-  prepare --> apply
-  apply --> result
-  rules -->|deny| denied["denied, and the key is spent"]
-  rules -->|"deny that a tap can lift"| again["denied, and the key is free"]
+  prepare --> again[the rules again]
+  again -->|allow| apply
+  again -->|ask| card
+  again -->|deny| denied
+  apply --> done[a result, or a send that waits]
 ```
 
-A key is the name that a caller gives one request. A tap is the user's passkey, pressed for one
-purpose. `prepare` works outside the database, and `apply` is the write that ends the action.
+An input that the operation doesn't take ends the request with no record. The operation's `check`
+then refuses one that can't work, before the rules see it. `prepare` does the operation's work
+outside the database, and `apply` writes to it. A card shows the user the action and waits. A send
+is what an action asks of an outside service. A forget erases what the user names, and a stop ends
+some work, such as a task.
 
 [Features and operations](features.md) owns what an operation declares, and
 [cards and answers](cards-and-answers.md) owns an action while its card waits. The design of
 [sends](../design/core/sends.md) owns everything after an action leaves nixie, and the design of
 [the rules](../design/core/rules.md) owns each ruling.
 
+## The commit
+
+`apply` writes in the same transaction that records the result and queues the send. When `apply`
+refuses, throws or returns something its output doesn't allow, the kernel rolls back its writes,
+drops its send and records how the action ended. A worker therefore never sends for an action whose
+writes were lost.
+
 ## Keys
 
-A key finds the action it named, and every other request under it gets that action's result. A
-second request that arrives while the first runs waits for it. An action's record keeps a keyed
-digest of its input, so a repeat under the same key with another input is refused.
+The kernel finds a key by the operation and the text that the caller gave. A repeat gets the
+action's outcome as it stands now, so it can hear more than the first request did, such as the
+user's answer. The repeat fails when the result was forgotten or is secret. The action's record
+holds a keyed digest of the input, and the kernel refuses a repeat whose digest differs.
 
-A deny spends the key, with one exception. When a tap would let the same request through, the rules
-say so, and the kernel records the deny and keeps no key for it. The page then sends the same
-request again with the tap, and the kernel judges it anew. A second key for the second press would
-make every lookup search for both. The event that settles the deny says in clear that the key is
-free, so a table rebuilt from the log finds the same keys. An answer to a card frees its own key in
-the same way.
+A deny keeps the key, so a repeat returns the same deny. A caller can also give proof that the user
+is present, such as a press of a passkey. The rules can mark a deny as one that better proof may
+change, and the kernel then frees the key for a request that brings it. The event that ends the
+action says that the key is free, and that part of the event is never sealed, so the kernel finds
+the same keys when it rebuilds its tables from the log. An answer to a card frees its own key when
+the rules deny it in the same way and nothing ran.
 
-Once a `prepare` has run, a deny in the commit keeps the key spent, whatever a tap could lift.
-`prepare` may have done costly work, and a free key would run it twice.
+Once `prepare` has begun, no deny frees the key, because a free key would let the same request do
+the work of `prepare` twice. The usual list of activity leaves out a deny that freed its key.
 
-Each refused press leaves a record, which activity leaves out as it leaves out a routine read. The
-kernel keeps the evidence of a tap with the action and never reads it, for the reason in
-[0066](../decisions/0066-presence-is-opaque-evidence.md).
+The rules judge the proof, and the kernel passes it on without reading what it means, for the reason
+in [0066](../decisions/0066-presence-is-opaque-evidence.md).
 
 ## Secret fields
 
-An operation can mark a field of its input or its result as secret, and the record then keeps a
-fixed mark in its place. The digest leaves the field out too, because code inside nixie that holds
-the root key could find a short secret, such as a card's code, by trying every value.
+An operation can mark a field of its input or its result as secret. The record holds a fixed mark in
+its place, and the digest leaves the field out. Code inside nixie that holds the root key could
+otherwise find a short secret, such as a card's code, by trying every value.
 
-The kernel therefore can't tell that a secret changed. A repeat under the same key with another
-secret gets the answer of the first try, and the new secret is kept nowhere, so a caller gives a
-changed secret a new key.
+The kernel therefore can't tell that only a secret changed, and treats a valid request like that as
+a repeat while it holds the key. A caller that means a new action gives it a new key. The kernel
+also has no value to go on with later. It fails an action with a secret input when the rules want to
+ask the user, and nixie refuses to start with an operation that has both a secret field and a send.
 
-## Who is asking
+## What the caller holds
 
 An operation can ask whether its caller holds another operation, and on which things, with `holds`.
-A code run uses it to give a script the notes that whoever asked for the run may read. `holds` never
-asks the rules, so an operation uses it to leave something out and never to allow something.
+The answer says what the caller was given and never what the rules would decide, so `holds` can
+narrow what an operation does and can't stand in for a ruling.
 
-The kernel answers from the operations and limits that the caller had when it asked. It keeps them
-with an action that waits on a card or made a send, so `apply` and each attempt of the send get the
-same reply after a restart. Narrowing a thread later changes nothing for an action that already
-waits, and the rules still judge that action when it runs. An operation that a release removed is
-held by nobody.
+The kernel keeps the caller's operations and limits with an action that waits on a card or made a
+send, so a restart doesn't change them, and neither does a later change to the thread that asked. An
+operation that a release removed is held by nobody.
 
 ## Reads that record their own use
 
-A read may append only the kinds of event it names in `recordsUse`. Any other event fails it and
-leaves nothing in the log, because the rules let reads through on the word that they change nothing.
+An operation whose impact says that it changes nothing may append only the kinds of event that it
+names in `recordsUse`. The rules let reads through on that word, so any other event fails the action
+and takes back what it wrote.
 
-A read can also write through another feature's port, such as a paid search that charges the user's
-budget. The port names its own kinds, and the operation names only its own, so neither feature names
-the other's events. The action stays a read to the rules and routine in activity.
+Such a read can also call another feature's port, such as one that charges a paid search to the
+user's budget. The port names the kinds that it may append on a read's behalf, so neither feature
+has to know the other's events.
 
-## Hidden tools
+## Hidden operations
 
-A feature can hide an operation until it is of use, such as a search of a mailbox before the user
-connects one. Hiding leaves the operation out of the list a model reads and refuses nothing, so the
-operation still checks its own needs. A caller that runs what a model named looks the operation up
-by name, hidden or not, because it may have been hidden since the model read its list.
+A feature can hide an operation, such as a search of a mailbox before the user connects one. Hiding
+only shortens the list that a model reads. The operation still answers a request by name, so its own
+`check` has to refuse one that can't work. Whatever carries out a model's request finds the
+operation by name, hidden or not, because a feature may hide it after the model read its list.
 
-A result stays readable after its operation is gone, whether a release removed it or a feature took
-it away. Only the actor that asked can look the action up then, because nothing says any longer who
-may use the operation. A secret result is never given back.
-
-An "always allow" that nixie offers pins each argument of the action. An operation can loosen a pin
-to the first words of a text or to any value. The kernel takes "any value" only beside a second
-limit, a destination or an argument pinned by its first words. Without one, the user's one yes would
-cover every later use of the operation.
+A caller can look up its action by key after the operation has gone. Only the actor that asked may
+do so then, because nothing says any longer who may use the operation.
 
 ## Marked values
 
-A schema can mark a field, such as a file, an ID or a time, and one walk finds each marked value of
-an input for files, the agent and the model's tools. The walk never leaves out a marked value, but
-it can be unsure of one. When a choice has several branches, only the parser knows which it took,
-and the walk never runs a pattern from a schema, because a connected server could send one that
-never finishes. Whoever acts on an unsure mark looks at the value too: a text that names no file is
-only a text.
+A schema can mark a field as holding a file, an ID or a time. Files, the agent and the model's tools
+share one walk that finds the marked values of an input. It reports each value that a mark may
+cover, and says whether the mark is sure. It is unsure when the branches of a choice that the parser
+may take disagree. It also never tries a pattern, because a connected server's pattern may never
+finish. Whoever acts on an unsure mark looks at the value too. A file in a value that a JSON Schema
+can't show, such as a set, is found only by parsing.
 
-An input type gives the same value each time it parses an input. The kernel parses a waiting
-action's input again when the user answers, and files parses it again to find each file, so a type
-that reads a clock or a counter would run something other than what the user approved.
+An input type has to give the same value each time it parses an input. The kernel parses a waiting
+action's input again when the user answers, and files parses it again to find each file. A type that
+reads a clock would therefore give an action other than the one the user approved.
 
 ## What a result says it changed
 
-A result that changed data quotes the words that changed, so an assistant can recall what bears on
-them. The kernel reads those words from the action's input each time it gives the result, and the
-action's record holds no copy, so a forget of the input takes them everywhere. A late notice that a
-thread took is the one copy, and a forget of the action erases it.
+A finished action that changed data can give its caller `changed`, the words of the input that the
+operation counts as content. An assistant uses them to recall what bears on the change. The kernel
+reads them from the input each time and keeps no copy in the action's own record. A thread that
+receives a late result keeps a copy, and so does the record of a model's tool use. Each copy names
+the action it came from, so a forget of the action takes every copy.
 
-The words are left out when any line of the card is private, when the card can no longer be read and
-when the operation is gone. An answer's own result leaves them out too, because a line can turn
-private after the action ran.
+The kernel leaves `changed` out when the result, the summary or any line of the card is private, and
+when it can no longer put the words together. The results of `kernel.answer` and `kernel.result`
+never have it, because a line can turn private after the action ended.
 
 ## What arrives in the middle
 
-| Arrives                | Before the rules allow it                                         | While `prepare` runs                                                        |
-| ---------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| a forget of the action | It ends as failed and keeps nothing.                              | It is cut off once and ends as failed.                                      |
-| a stop of the work     | It ends as revoked.                                               | It ends as revoked, and `apply` never starts.                               |
-| a pause                | An action inside nixie runs, and a send waits.                    | It goes on, and its send waits.                                             |
-| a stop of nixie        | It isn't claimed.                                                 | It has the time that the stop gives, then ends as after a crash.            |
-| a crash                | An action that didn't commit never happened, and its key is free. | It ends as failed, says that part of it may have run, and never runs again. |
-| a rule that changed    | It is judged by the new rule.                                     | It is judged again in the commit.                                           |
+| Arrives             | Before `prepare`                                                                                      | While `prepare` works                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| a forget            | The action ends as failed when the forget erases its cause.                                           | It ends as failed when the forget erases it or its cause, and `apply` never starts.     |
+| a stop of the work  | A request whose cause has stopped returns `revoked`, and no action begins.                            | It ends as revoked, and `apply` never starts.                                           |
+| a pause             | A pause can hold an approved action. Any other goes on, and its send waits unless declared otherwise. | It goes on, and its send waits unless declared otherwise.                               |
+| a crash             | An action that was never recorded never happened.                                                     | A recorded one ends as failed, says that part may have happened, and isn't tried again. |
+| a rule that changed | The new rule judges it.                                                                               | The new rule judges it before `apply`.                                                  |
 
-A stop of the work cuts off the `prepare` of an action that no card held. The `prepare` of an
-approved action runs to its end first.
+After a stop, the kernel tells the `prepare` of an action that no card held to give up, and doesn't
+wait for it. It lets the `prepare` of an approved action finish first. A stop never undoes a send
+that has begun, and [sends](../design/core/sends.md) says what becomes of each. The design of
+[starting](../design/core/starting.md) says what happens to actions when nixie itself stops.
 
-An open action waits on a card, prepares, or has a send still to end. A stop of the work cancels a
-send that is queued or waits for an answer, because it hasn't begun. A send that has begun ends by
-itself, because nobody can take back what left nixie.
+Activity can list the open actions of some work, so a page can say what a stop would end. That list
+shows an action in `prepare` only when the kernel recorded its start, which the kernel does for an
+action with a key or an approval.
 
-## Before the start and at the stop
+## Ports before the start
 
 A distribution builds its health checks and its secrets before the host that they read exists. The
-kernel hands out its ports first and fills them when the host starts, so a call in between throws in
-place of reading an empty store.
-
-A stop of nixie has two signals. The first says that nixie is closing, and a worker then starts no
-new piece of work. What is under way may still commit. The second comes when the time the stop gives
-runs out, and aborts the rest, which the next start treats as cut by a crash.
-
-## Public names
-
-Every name the kernel exports is one that feature authors build on, so `bun run boundaries` refuses
-a name that no product code uses, and an `export *`, which would add names that nobody chose. Two
-names stay with no user: `allowAll`, the policy of a distribution that wants no consent, and
-`AttemptContext`, for a feature that writes its attempt as a function of its own. A use in a test
-counts for the names of `./test-utils` alone.
+kernel gives out its ports first and connects them when the host starts. A call in between throws,
+because an empty answer would read as a nixie with nothing wrong.

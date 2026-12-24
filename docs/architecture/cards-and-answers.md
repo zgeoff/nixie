@@ -21,8 +21,9 @@ and `apply` are the two steps that an operation declares, the first outside the 
 second in the write that ends the action.
 
 [Features and operations](./features.md) says what a feature declares for its card.
-[Actions](actions.md) own the path around a card. The designs of [sends](../design/core/sends.md)
-and [rules](../design/core/rules.md) own the questions that a send raises, and what asks.
+[Actions](actions.md) owns the path around a card. The design of [sends](../design/core/sends.md)
+owns the questions that a send raises, and the design of [rules](../design/core/rules.md) owns what
+makes nixie ask the user.
 
 ## The card the user saw
 
