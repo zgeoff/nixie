@@ -59,6 +59,19 @@ export function createComputer(options: ComputerOptions) {
     locale: options.locale ?? null,
   };
 
+  const sandbox =
+    options.image === null
+      ? null
+      : sandboxes.persistent({
+          name: 'desktop',
+          image: options.image,
+          limits: options.limits,
+          network: 'public',
+          tunnels: 'browser',
+          idleMs: 3 * 60_000,
+          carryOver: (from, to) => copyDesktop(guest, from, to),
+        });
+
   const kit = defineFeature<ComputerTables>()({
     name: 'computer',
     subjects: {
@@ -68,15 +81,7 @@ export function createComputer(options: ComputerOptions) {
     },
     migrations: COMPUTER_MIGRATIONS,
     uses: {
-      desktop: sandboxes.persistent({
-        name: 'desktop',
-        image: options.image,
-        limits: options.limits,
-        network: 'public',
-        tunnels: 'browser',
-        idleMs: 3 * 60_000,
-        carryOver: (from, to) => copyDesktop(guest, from, to),
-      }),
+      ...(sandbox === null ? {} : { desktop: sandbox }),
       files: files.use(),
       messages: threads.messages.use(COMPUTER_MESSAGE_TYPES),
     },
@@ -85,7 +90,7 @@ export function createComputer(options: ComputerOptions) {
   const live = createLiveDesk();
 
   const desktop: DesktopPlan = {
-    sandboxes: kit.uses.desktop,
+    sandboxes: kit.uses.desktop ?? null,
     ...guest,
     run: { id: null },
     acts: { open: 0, lastEndedAtMs: 0 },

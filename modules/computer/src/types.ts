@@ -6,8 +6,9 @@ import type { ChallengeSolver } from './challenge/types.ts';
 export type PageChecks = SecretsService['unsealing']['pageChecks'];
 
 export interface ComputerOptions {
-  // The computer image's name in the sandbox runtime.
-  readonly image: string;
+  // The computer image's name in the sandbox runtime. Null for a nixie with no computer, whose
+  // records stay.
+  readonly image: string | null;
   readonly limits: SandboxLimits;
 
   // Says when the last input of a take-over was, and when a view was opened.

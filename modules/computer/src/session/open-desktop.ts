@@ -9,7 +9,8 @@ import { readDesktopFacts } from './read-desktop-facts.ts';
 import type { DesktopFacts, DesktopRun, GuestConnection } from './types.ts';
 
 export interface DesktopPlan {
-  readonly sandboxes: Pick<PersistentSandboxes, 'open'>;
+  // Null for a nixie with no computer.
+  readonly sandboxes: Pick<PersistentSandboxes, 'open'> | null;
   readonly pageChecks: PageChecks;
   readonly timeZone: () => string;
   readonly locale: string | null;
@@ -98,7 +99,7 @@ async function readFactsOrClose(
 }
 
 async function openOwn(plan: DesktopPlan, context: OpeningContext): Promise<OpenSandbox> {
-  const sandbox = await plan.sandboxes.open(DESKTOP_KEY, {
+  const sandbox = await requireSandboxes(plan).open(DESKTOP_KEY, {
     attempt: context,
     whenMoving: 'refuse',
   });
@@ -109,6 +110,14 @@ async function openOwn(plan: DesktopPlan, context: OpeningContext): Promise<Open
   }
 
   return sandbox;
+}
+
+function requireSandboxes(plan: DesktopPlan): Pick<PersistentSandboxes, 'open'> {
+  if (plan.sandboxes === null) {
+    throw new SendRefusedError('this nixie has no computer');
+  }
+
+  return plan.sandboxes;
 }
 
 async function openLast(plan: DesktopPlan, context: OpeningContext): Promise<OpenSandbox> {
@@ -146,12 +155,12 @@ export async function openWithLast(
   return 'none';
 }
 
-export function openWithAction(
+export async function openWithAction(
   plan: DesktopPlan,
   action: ActionID,
   signal?: AbortSignal,
 ): Promise<OpenSandbox | null> {
-  return plan.sandboxes.open(DESKTOP_KEY, {
+  return await requireSandboxes(plan).open(DESKTOP_KEY, {
     action,
     whenMoving: 'refuse',
     ...(signal === undefined ? {} : { signal }),
