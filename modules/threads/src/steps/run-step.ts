@@ -14,6 +14,7 @@ import type {
 import { MESSAGE_SUBJECT_TYPE, THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { readPast } from '../messages/read-past.ts';
 import { readUnread } from '../messages/read-unread.ts';
+import { readIsRestoredSince } from '../restores/read-is-restored-since.ts';
 import { collectLimitedRuns, collectRunLimits } from '../runs/collect-run-limits.ts';
 import { pickAllowed } from '../runs/pick-allowed.ts';
 import { writeActionCounted, writeActionSettled } from '../runs/write-action-counted.ts';
@@ -274,6 +275,15 @@ export async function runStep(
       return result;
     },
     findAction: (key, operation) => capability.findAction(operation, `${threadID}/${key}`),
+    mayHaveActed: async (key, operation, askedSeq) => {
+      if (!capability.mayReachOutside(operation)) {
+        return false;
+      }
+
+      const isRestored = await ctx.read((tx) => readIsRestoredSince(tx, askedSeq));
+
+      return isRestored && (await capability.findAction(operation, `${threadID}/${key}`)) === null;
+    },
     commit: async (work) => {
       const actionIDs = [...waiting];
 

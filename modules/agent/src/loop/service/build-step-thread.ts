@@ -131,12 +131,21 @@ export function buildStepThread<S extends Scope>(
   };
 
   // Runs a use, and stops waiting for it once the user interrupts. An action already over still
-  // gives its result, and one that never began never begins.
-  const runUncut = (use: ToolUse, interrupted: AbortSignal) => {
-    const action: { state: 'waiting' | 'running' | 'over' } = { state: 'waiting' };
+  // gives its result, and one that never began never begins. One that may have gone out before a
+  // restore never begins either, and reads as one that a crash cut.
+  const runUncut = async (use: ToolUse, askedSeq: number, interrupted: AbortSignal) => {
+    const action: { state: 'waiting' | 'running' | 'over' | 'lost' } = { state: 'waiting' };
     const signal = AbortSignal.any([use.signal, interrupted]);
 
     const using = useThrough({ ...use, signal }, async (operation, input) => {
+      const mayHaveActed = await step.mayHaveActed(use.toolUseID, operation, askedSeq);
+
+      if (mayHaveActed) {
+        action.state = 'lost';
+
+        return null;
+      }
+
       if (interrupted.aborted) {
         return null;
       }
@@ -162,12 +171,14 @@ export function buildStepThread<S extends Scope>(
       return match(action.state)
         .returnType<Promise<KeyedUse | null> | KeyedUse | null>()
         .with('waiting', () => null)
-        .with('running', () => CUT_USE)
+        .with('running', 'lost', () => CUT_USE)
         .with('over', () => using)
         .exhaustive();
     };
 
-    return Promise.race([using, waitForCut()]);
+    const used = await Promise.race([using, waitForCut()]);
+
+    return action.state === 'lost' ? CUT_USE : used;
   };
 
   const thread: LoopThread = {

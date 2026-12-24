@@ -739,6 +739,89 @@ test('it answers the user while a restored store is held, and sends nothing else
   });
 });
 
+test('it orders nothing again for an answer whose actions a restored copy lacks, and still makes a change inside nixie', async () => {
+  const ctx = await setupTest({ runsWhileHeld: 'user', hasOrdering: true, hasPlanting: true });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'garden_plant', input: { bed: 'north' } },
+        { name: 'garden_order', input: { bed: 'north' } },
+      ],
+    },
+    { text: 'I will look.' },
+  );
+
+  ctx.hooks.asking = async () => {
+    delete ctx.hooks.asking;
+
+    await ctx.writeRestored();
+    await ctx.crash();
+  };
+
+  await ctx.say('Plant the north bed, and order seeds for it.');
+  await ctx.settle();
+  await ctx.waitForStart();
+  await ctx.resume();
+  await ctx.settle();
+
+  const results = ctx.requests[1]?.messages.filter((message) => message.role === 'result');
+
+  expect({ ordered: ctx.ordered, results: results?.map((result) => result.text) }).toStrictEqual({
+    ordered: [],
+    results: [
+      'The north bed is planted.',
+      'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+    ],
+  });
+});
+
+test('it orders once for an answer whose action an ordinary crash cut before it began', async () => {
+  const ctx = await setupTest({ hasOrdering: true });
+
+  ctx.script(
+    { toolUses: [{ name: 'garden_order', input: { bed: 'north' } }] },
+    { text: 'The seeds are ordered.' },
+  );
+
+  ctx.hooks.asking = () => {
+    delete ctx.hooks.asking;
+
+    return ctx.crash();
+  };
+
+  await ctx.say('Order seeds for the north bed.');
+  await ctx.settle();
+  await ctx.waitForStart();
+
+  expect(ctx.ordered).toStrictEqual(['north']);
+});
+
+test('it orders what the model asks for after a restore', async () => {
+  const ctx = await setupTest({ runsWhileHeld: 'user', hasOrdering: true });
+
+  ctx.script(
+    { toolUses: [{ name: 'garden_order', input: { bed: 'north' } }] },
+    { toolUses: [{ name: 'garden_order', input: { bed: 'north' } }] },
+    { text: 'The seeds are ordered.' },
+  );
+
+  ctx.hooks.asking = async () => {
+    delete ctx.hooks.asking;
+
+    await ctx.writeRestored();
+    await ctx.crash();
+  };
+
+  await ctx.say('Order seeds for the north bed.');
+  await ctx.settle();
+  await ctx.waitForStart();
+  await ctx.resume();
+  await ctx.settle();
+
+  expect(ctx.ordered).toStrictEqual(['north']);
+});
+
 test('it ends an interrupted turn at once, and the thread answers its next message', async () => {
   const ctx = await setupTest();
 

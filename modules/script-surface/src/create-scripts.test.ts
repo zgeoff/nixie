@@ -323,6 +323,7 @@ async function setupTest() {
     answer,
     act: (operation: string, input: unknown) =>
       running.host.capability().actByName(operation, input),
+    mayReachOutside: (operation: string) => running.host.capability().mayReachOutside(operation),
     advance: (durationMs: number) => {
       running.host.clock.advance(durationMs);
     },
@@ -1406,4 +1407,10 @@ test('it says what an area can do, with the form of each function', async () => 
   expect(outcome.text).toContain(
     '// Opens a door of the shed.\nnixie.shed.openDoor({ door: string }): Promise<string>',
   );
+});
+
+test('it counts the start of a script as work that may reach outside, so no restore starts one again', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.mayReachOutside('scripts.run')).toBeTrue();
 });

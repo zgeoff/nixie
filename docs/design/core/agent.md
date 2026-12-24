@@ -356,6 +356,11 @@ sent with.
   was made, and that nothing after the copy is known. It says so even when you resumed before that
   turn. It comes from the hold, writes no message and wakes nobody. A thread that opened after the
   restore says nothing.
+- A tool use that the model asked for before a restore, with no action recorded for it, ends as
+  unknown when its operation may reach outside. nixie doesn't run it, because it may have gone out
+  after the copy was taken, and the model reads that nobody knows whether it ran. A use that changes
+  only the store runs once in the restored store. After a restart with no restore, both run under
+  their key.
 - `healthCheck` isn't ready once the conversation's turn gives up, or at the first refused model
   credential. Its reason gives the count and the kind of failure. It is read from the log, so a
   restart keeps it, and the model's next answer clears it. Its weight is `advice`. The distribution
@@ -468,5 +473,7 @@ loaded once is still callable after two compactions; a forget during a request k
 - [ ] A provider that says nothing ends within the limit, and the thread goes on.
 - [ ] A search loads a tool, and the next answer can use it. A use in the same answer is refused.
 - [ ] After a restore, the assistant says so once, and no thread woke for it.
+- [ ] After a restore, a tool use that the copy holds with no action sends nothing, and one that
+      changes only the store runs once.
 - [ ] Each API's cache check is written down, with `canLoadTools` set to match.
 - [ ] Each v1 test named under Behaviours passes on v2.

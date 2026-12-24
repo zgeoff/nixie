@@ -150,6 +150,10 @@ never have it, because a line can turn private after the action ended.
 | a crash             | An action that was never recorded never happened.                                                     | A recorded one ends as failed, says that part may have happened, and isn't tried again. |
 | a rule that changed | The new rule judges it.                                                                               | The new rule judges it before `apply`.                                                  |
 
+A restored store may lack an action that ran after the copy was taken, so a repeat under its key
+isn't safe. A caller that can't tell whether such an action ran asks `mayReachOutside`, and never
+repeats an operation that sends, prepares or sets `startsWork`.
+
 After a stop, the kernel tells the `prepare` of an action that no card held to give up, and doesn't
 wait for it. It lets the `prepare` of an approved action finish first. A stop never undoes a send
 that has begun, and [sends](../design/core/sends.md) says what becomes of each. The design of
