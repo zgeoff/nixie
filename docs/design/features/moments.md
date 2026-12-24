@@ -188,8 +188,9 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
 - Changes name the moment in `uses` and call `tx.withdrawQuestions`, as the notebook's do. Each card
   shows the title and the words that change. A link and its removal withdraw them too.
 - `note`, `reflect` and `edit` name the moment as their source. A forget of the moment then erases
-  the words from the records of those actions. What a model typed into the call stays in its
-  transcript, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md).
+  the words from the records of those actions. What a model typed into the call stays stored in its
+  transcript, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md). nixie sends it
+  to no model again, because the forget erases the end of that tool use.
 
 ### What a read returns
 
@@ -289,9 +290,10 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
   memory.
 - "Move the edges" reads the thread with `threads.read`, forward and back from the time of `first`.
   `from` reads forward, and `to` with `newestFirst` reads back. `include` names all three kinds of
-  speaker, because a moment holds what tasks and features said too. When you ask for more, the page
-  reads the next messages on that side, however far off in time they are. You mark the first message
-  and the last.
+  speaker, because a moment holds what tasks and features sent too. The read never gives a message
+  whose sentence its type composes, such as a task's report or a reminder, so the page doesn't offer
+  one as an edge. A stretch around it still holds it. When you ask for more, the page reads the next
+  messages on that side, however far off in time they are. You mark the first message and the last.
 - **Export** reads every moment page by page, the retired ones too, and saves one JSON file from the
   browser. It holds the note, the reflections, the links and the whole stretch, with the rule
   decision beside each tool use from `kernel.activity`. Locking the browser stops it, and a
