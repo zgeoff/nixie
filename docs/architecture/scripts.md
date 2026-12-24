@@ -24,9 +24,9 @@ state, what the program returned or why it stopped, and one line for each operat
 
 [Threads and triggers](../design/core/threads-and-triggers.md) own the thread that a script runs on.
 [Sandboxes](./sandboxes.md) own the sandbox that replays it, and [actions](actions.md) own each
-call. The
-[choice of scripts beside regular tools](../decisions/0070-a-distribution-chooses-the-model-tools.md)
-belongs to a distribution.
+call. A script and the regular tools are two surfaces, and neither knows of the other. The
+[choice of surfaces](../decisions/0070-a-distribution-chooses-the-model-tools.md) belongs to a
+distribution.
 
 ## The same path each time
 
@@ -60,8 +60,12 @@ the starter's limits, and it ends with the starter's work, so a task gets no way
 writing a program. The operations of scripts themselves, and those that only fill the model's
 context, are never functions, so no script starts another. Neither is the one that reads back what a
 thread's tools returned, because a script's thread keeps no such record. Only the user and the
-starter may read or stop a script. When a script is stopped while its starter goes on, what the
-script set stays, such as a wait or the schedule of a task.
+starter may read or stop a script. Whoever may start one may read and stop it too, with no grant of
+their own, because a script that its starter can't stop would be of no use.
+
+A call that asks for "this conversation" or for the caller's own proposals means the starter's,
+never the script's own thread, which nobody writes to. When a script is stopped while its starter
+goes on, what the script set stays, such as a wait or the schedule of a task.
 
 nixie reads the program's syntax before it stores a script. It refuses a function that isn't there
 and any use of `nixie` that hides which function is called, so the operations a script names are

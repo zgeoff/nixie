@@ -1,30 +1,33 @@
-# 0070: A distribution chooses the tools the model sees
+# 0070: A distribution chooses the surfaces its model uses
 
 - Date: 2026-12-17
+- Updated: 2026-12-24
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
-Each distribution chooses what the model sees: regular tools, a typed client behind one execution
-tool, or both. The distribution generates each from the operations the assistant's capability
-reaches. The standard distribution offers both from the same operations, with little wiring for
-each.
+A surface is one way for a model to use nixie's operations: the regular tools, or `execute`, which
+runs a script. Each surface stands by itself, and none knows of another. A distribution lists the
+ones it wants, and a surface that it leaves out leaves nothing behind.
 
-The acceptance test of the architecture is one distribution that offers both, where each passes the
-assistant journeys. Offering both takes little code from the distribution author or the feature
-author.
+The standard distribution lists both, because it shows everything that nixie can do. The small
+distribution lists `execute` alone. The regular tools alone stay as a test. Each of the three passes
+the assistant journeys in both apps, and a third surface needs no change to either.
 
 ## Why
 
-- The typed client needs a lot of mechanical design, such as replay of a script, so it tests the
+- Scripts need a lot of mechanical design, such as the replay of a program, so they test the
   contracts hard. Regular tools alone can hide a flaw in a contract.
 - Each distribution can weigh the two for its own models.
+- When one surface wraps another, a distribution that wants one still builds both, and a third
+  surface has to know of each.
 
 ## Rejected alternatives
 
-| Option                                           | Why not                                            |
-| ------------------------------------------------ | -------------------------------------------------- |
-| one execution tool as the only way in            | It commits every distribution to an untested path. |
-| regular tools as the only way in                 | They alone can hide a flaw in a contract.          |
-| a second distribution with only the typed client | It doesn't test both over the same operations.     |
+| Option                                               | Why not                                                                                         |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `execute` as the only way in, for every distribution | It commits every distribution to an untested path.                                              |
+| regular tools as the only way in                     | They alone can hide a flaw in a contract.                                                       |
+| `execute` added on top of the regular tools          | It hides tools that were built anyway, and shows the operations of scripts as three more tools. |
+| both surfaces in every distribution                  | No app then proves that a surface stands by itself.                                             |

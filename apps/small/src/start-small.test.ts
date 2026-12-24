@@ -12,6 +12,7 @@ import { buildSmall } from './build-small.ts';
 import { ROLES } from './constants.ts';
 import { installSmall } from './install-small.ts';
 import { startOnStore, startSmall } from './start-small.ts';
+import { listSmallSurfaces } from './surfaces/list-small-surfaces.ts';
 
 async function setupTest() {
   const folder = createTempDir('small-start').path;
@@ -102,7 +103,7 @@ async function setupTest() {
     const shed = kit.feature({ operations: {} });
 
     const small = await startOnStore(parts, ROLES, (actors, options) => {
-      const built = buildSmall(actors, options);
+      const built = buildSmall(actors, options, listSmallSurfaces);
 
       return { plan: { ...built.plan, features: [...built.plan.features, shed] as const } };
     });

@@ -71,12 +71,20 @@ type ModelWait =
 
 interface AgentOptions<Profile> {
   // …existing fields
+  model: AgentModel<Profile>; // models.buildAgentModel() gives it whole
+  vault: Pick<SecretsService, 'scrubText' | 'scanText'>; // the secrets service itself
+  silentAfterMs?: number; // 15 minutes when left out. Any event of the stream starts it again
+}
+
+interface AgentModel<Profile> {
   readModel: (
     wired: WiredRead,
     asked: { feature: string; threadID: string; inTurn?: ModelChoice },
   ) => Promise<ChosenModel<Profile> | ModelWait>;
-  modelWakesOn?: readonly string[]; // subject types. A write on one makes each turn that waits look again
-  silentAfterMs?: number; // 15 minutes when left out. Any event of the stream starts it again
+  wakesOn?: readonly string[]; // subject types. A write on one makes each turn that waits look again
+  onRequestPriced?: (wired: WiredTx, end: PricedRequest) => Promise<void>;
+  onRequestSent?: (sent: SentCopy, transactions: HookTransactions) => Promise<void>; // before its bytes leave
+  asks?: { readModel; atOnce?: number }; // left out, a feature's ask answers that it has no model
 }
 
 // ModelChoice is the whole choice a turn began with, such as its effort. Its fields are in
@@ -172,23 +180,15 @@ scripts. The agent package exports these types, `createModelWords` and `actOnce`
 ```ts
 const words = createModelWords({ readZone: threading.readZone, files }); // files: null shows IDs alone
 
-interface AgentSurface {
-  forStep: (step: ToolStep) => ToolSurface;
-  wordMessage: (
-    wired: WiredRead,
-    message: Message,
-    reader: MessageReader,
-  ) => Promise<ThreadMessage>;
+// Each way for a model to use nixie's operations, in order. tool-surface.md holds the contract of a
+// surface, and of the step it gets.
+interface AgentOptions<Profile> {
+  // …existing fields
+  surfaces: readonly AgentSurface[];
 }
 
-interface SurfaceHost {
-  findOperation: (operation: string) => Listing | null;
-  shortIDs: ShortIDs;
-  clock: Pick<Clock, 'now'>;
-  words: ModelWords;
-  newFence: () => string;
-  read: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
-}
+// A feature that brings a surface ties the two, so nixie refuses to start with one and not the other.
+defineFeature()({ name: 'scripts', uses: { surface: agent.surfaces.use(surface) } /* … */ });
 
 interface ModelWords {
   readZone: (wired: WiredRead) => Promise<string>; // for the loop, once a step
@@ -221,7 +221,6 @@ interface WordsReader {
 interface AgentOptions<Profile> {
   // …existing fields. zone goes, because words read it
   words: ModelWords;
-  newFence: () => string; // for SurfaceHost
 }
 
 interface AgentService {
@@ -402,7 +401,7 @@ sent with.
 
 | Contract                                                                   | Owner                      | Who else must keep to it                 |
 | -------------------------------------------------------------------------- | -------------------------- | ---------------------------------------- |
-| `ToolOutcome`, `ModelRequest`, `ModelWords`, `AgentSurface`, `SurfaceHost` | agent                      | tool package, scripts, provider adapters |
+| `ToolOutcome`, `ModelRequest`, `ModelWords`, `AgentSurface`, `SurfaceStep` | agent                      | tool package, scripts, provider adapters |
 | `readTools`, `ToolGroup`, the search                                       | tool package               | agent                                    |
 | `ChosenModel`, its `reaches`, `send`, and the wait's text                  | model providers            | agent                                    |
 | `cutBy`, `retryAtMs`, `ModelWait`                                          | agent                      | model providers                          |

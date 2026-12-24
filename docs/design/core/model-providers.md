@@ -178,7 +178,7 @@ await models.listTaskModels(wired); // → [{ name: 'careful', about, asksFirst:
 ```
 
 ```ts
-// The agent module declares it and ModelChoice. The distribution builds the agent's readModel from it.
+// The agent module declares it and ModelChoice. buildAgentModel() gives the agent this and its other model settings in one value.
 interface ChosenModel<Profile> {
   // …existing fields: model, contextWindow, profile. isCurrent goes
   kind: 'ready';
@@ -312,7 +312,7 @@ turn, so the model knows what it already did.
   conversation and in a notice.
 - The wait ends when the provider is connected or the choice changes. The agent looks at once when
   either happens, and every minute besides. The distribution lists the subject types of both in the
-  agent's `modelWakesOn`, with `secrets.secret` and `rules.rule`.
+  agent's `wakesOn`, with `secrets.secret` and `rules.rule`.
 - `readWaiting.wakesOn` is `['models.provider', 'models.settings', 'secrets.secret']`. The last one
   tells of a sign-in that ended.
 - `readWaiting` has one item for each provider that you use and that ended, refused its key, or is
