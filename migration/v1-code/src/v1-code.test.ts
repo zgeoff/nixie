@@ -346,15 +346,7 @@ async function setupTest(contents: V1Contents) {
     const inThread = (actorID: string, threadID: string) =>
       host.capability(
         { id: actorID, label: actorID },
-        [
-          'code.run',
-          'code.send-file',
-          'code.read-sent',
-          'code.read-imported',
-          'code.forget',
-          'files.open',
-          'files.list',
-        ],
+        ['code.run', 'code.send-file', 'code.read-sent', 'code.forget', 'files.open', 'files.list'],
         { cause: [{ type: 'threads.thread', id: threadID }] },
       );
 
@@ -470,6 +462,7 @@ test("it reports the runs, files, sends and bytes it copied, with each v1 task's
         bytesCopied: 13,
         filesWithoutPath: 0,
         streamsWithoutInputs: 0,
+        runsWithoutInputs: 2,
         filesForgotten: 0,
         filesDiscarded: 0,
         filesLost: 0,
@@ -519,7 +512,7 @@ test("it reads back an imported file's bytes under the ID v1 gave it, in the con
   });
 });
 
-test('it lists the files v1 listed in the order of the result, marks the sent one, refuses to send a kept stream, and says that a code run came over', async () => {
+test('it lists the files v1 listed in the order of the result, marks the sent one, and refuses to send a kept stream', async () => {
   const ctx = await setupTest({
     tasks: [],
     results: [
@@ -555,7 +548,6 @@ test('it lists the files v1 listed in the order of the result, marks the sent on
     listed: await nixie.owner.actByName('files.list', { limit: 10 }),
     sent: await nixie.owner.actByName('code.read-sent', { fileIDs: [beds, rows, stream] }),
     refused: await nixie.owner.actByName('code.send-file', { fileID: stream }),
-    imported: await nixie.owner.act('code.read-imported', {}),
     areCodeFiles: [await nixie.readIsCodeFile(beds), await nixie.readIsCodeFile(stream)],
   };
 
@@ -563,7 +555,6 @@ test('it lists the files v1 listed in the order of the result, marks the sent on
     listed: { value: { files: [{ file: beds }, { file: rows }] } },
     sent: { value: { sent: [rows] } },
     refused: { kind: 'refused' },
-    imported: { value: { hasImported: true } },
     areCodeFiles: [true, true],
   });
 });
@@ -702,8 +693,36 @@ test.each([
   expect({
     files: report.counts['files'],
     streamsWithoutInputs: report.counts['streamsWithoutInputs'],
+    runsWithoutInputs: report.counts['runsWithoutInputs'],
     mismatches,
-  }).toStrictEqual({ files: 1, streamsWithoutInputs: 1, mismatches: [] });
+  }).toStrictEqual({ files: 1, streamsWithoutInputs: 1, runsWithoutInputs: 1, mismatches: [] });
+});
+
+test('it counts each code run that read a file and kept no stream, and none that read nothing', async () => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 12,
+        thread: 'conversation',
+        call: { sequence: 11, files: [] },
+        files: [{ fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'bed', mediaType: 'text/csv' }],
+      },
+      {
+        sequence: 14,
+        thread: 'conversation',
+        call: { sequence: 13, files: [{ path: 'beds.csv', file: 'k3x9m2p7qa' }] },
+        files: [
+          { fileID: 'm8q2w4z1xb', path: 'out/rows.csv', text: 'bean', mediaType: 'text/csv' },
+        ],
+      },
+    ],
+    sends: [],
+  });
+
+  const report = await ctx.runImport();
+
+  expect(report.counts['runsWithoutInputs']).toBe(1);
 });
 
 test("it keeps a task's imported file to that task's thread", async () => {
@@ -930,6 +949,7 @@ test('it leaves out a file and its sends when v1 had forgotten the tool result',
         bytesCopied: 0,
         filesWithoutPath: 0,
         streamsWithoutInputs: 0,
+        runsWithoutInputs: 0,
         filesForgotten: 1,
         filesDiscarded: 0,
         filesLost: 0,
@@ -1097,6 +1117,7 @@ test('it leaves out a file whose key v1 lost, and lists it apart from a forgotte
       bytesCopied: 0,
       filesWithoutPath: 0,
       streamsWithoutInputs: 0,
+      runsWithoutInputs: 0,
       filesForgotten: 0,
       filesDiscarded: 0,
       filesLost: 1,
@@ -1602,6 +1623,7 @@ test('it imports no mark for a send whose own record v1 had forgotten, and keeps
       bytesCopied: 5,
       filesWithoutPath: 0,
       streamsWithoutInputs: 0,
+      runsWithoutInputs: 1,
       filesForgotten: 0,
       filesDiscarded: 0,
       filesLost: 0,

@@ -42,9 +42,6 @@ code.sendFile({ fileID: 'fle_9c2e', caption: 'The harvest so far' });
 
 // NEW. The Files page asks which files were sent to you, and marks them.
 await act('code.read-sent', { fileIDs: ['fle_9c2e', 'fle_3k9a'] }); // => { sent: ['fle_9c2e'] }
-
-// NEW. The confirmation of a forget asks whether any code run came from v1.
-await act('code.read-imported', {}); // => { hasImported: true }
 ```
 
 ## What changes from v1, and why
@@ -103,7 +100,6 @@ createImages({ isCodeFile: codeRuns.isCodeFile, … });
 'code.run': ['you', ...coders], // the conversation and tasks, when there is a code image
 'code.send-file': ['you', 'conversation', 'tasks'], // NEW: with or without a code image
 'code.read-sent': ['you'], // NEW
-'code.read-imported': ['you'], // NEW
 'code.forget': ['you'],
 ```
 
@@ -182,16 +178,15 @@ interface CodeSkill {
 
 ## Operations
 
-| Operation            | Tool         | Changes | Refuses when                                                                                                           |
-| -------------------- | ------------ | ------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `code.run`           | `code_run`   | built   | an input can't be read, the inputs pass 64 MiB, two code runs are under way, or the sandbox can't open or passes 120 s |
-| `code.send-file`     | `files_send` | built   | the file is damaged, gone, a kept stream or not the asker's to open, or the conversation has ended                     |
-| `code.read-sent`     | none         | built   | never. A file that was not sent is left out of the answer                                                              |
-| `code.read-imported` | none         | built   | never                                                                                                                  |
-| `code.forget`        | none         | built   | no code run has the ID, or nothing of it is left                                                                       |
+| Operation        | Tool         | Changes | Refuses when                                                                                                           |
+| ---------------- | ------------ | ------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `code.run`       | `code_run`   | built   | an input can't be read, the inputs pass 64 MiB, two code runs are under way, or the sandbox can't open or passes 120 s |
+| `code.send-file` | `files_send` | built   | the file is damaged, gone, a kept stream or not the asker's to open, or the conversation has ended                     |
+| `code.read-sent` | none         | built   | never. A file that was not sent is left out of the answer                                                              |
+| `code.forget`    | none         | built   | no code run has the ID, or nothing of it is left                                                                       |
 
-`code.run` and `code.send-file` change data, can be undone and contact nobody. `code.read-sent` and
-`code.read-imported` are reads. `code.forget` can't be undone.
+`code.run` and `code.send-file` change data, can be undone and contact nobody. `code.read-sent` is a
+read. `code.forget` can't be undone.
 
 ### The result of a code run
 
@@ -286,7 +281,7 @@ forget of the code run removes it, and the Files page can start that only when t
 file that the page lists. Its row on the activity page can't, because the result that names the code
 run is gone.
 
-The tables `code_runs` and `code_outputs` hold IDs alone, apart from two new columns.
+The tables `code_runs` and `code_outputs` hold IDs alone, apart from one new column.
 
 **Kept streams.** `code.ran` gains the clear field `streams`, the IDs from `files` that are kept
 streams. `code_outputs` gains the column `is_stream`, which `code.send-file` reads to refuse one.
@@ -306,11 +301,8 @@ the mark. The import writes the same event for each file that v1 sent, so an old
 mark. That event copies the code run and names no record of v1, so a forget of the code run keeps
 v1's own record of the send.
 
-**Imported code runs.** `code_runs` gains the column `is_imported`, which `code.read-imported`
-reads. It stays after a forget, as the row does.
-
-These need two migrations at the end of the feature's list, one for sent files and one for the two
-columns, and share a new version of the projection.
+These need two migrations at the end of the feature's list, one for sent files and one for the new
+column, and share a new version of the projection.
 
 **The order of saving.** The Files page puts the last saved file first, so `code.run` saves its
 files from last to first, and the import does the same with v1's. The result keeps them in the order
@@ -338,14 +330,14 @@ general one, which says that replies and memories can still repeat the text:
 | It wrote no file that the Files page lists        | "nixie forgets the whole code run: its output, with the full copy of a long output." The second line then says "read that copy" in place of "read one of them".                                                                            |
 | Its result is private, and you have not opened it | "The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. To take those too, choose Keep, press Show private, and then forget it."        |
 | You forget a message with files                   | "If a code run read one of them, what that run printed goes too. The files it wrote stay, and so does the full copy of a long output. They may still hold the words. To take the full copy too, forget the file first, on the Files page." |
-| You brought code runs over from v1                | "A code run from version 1 that read one of them may keep what it printed."                                                                                                                                                                |
 
 Once you open a private result, the page shows which code run it was, so the forget takes the whole
 code run. The page never opens the result by itself, because nixie notes each time you do.
 
-For a single file, the second line opens with "If a code run read it," and the last one says "that
-read it". The page asks `code.read-imported` whether to show the last line, and shows it when that
-read fails. Two things stay, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md):
+For a single file, the second line opens with "If a code run read it,". A code run from v1 that read
+the file can keep what it printed, and the import's report gives the number of such code runs once,
+as `runsWithoutInputs`. Two things stay, because
+[a forget is narrow](../../decisions/0072-forget-is-narrow.md):
 
 - the caption of a sent file, in the input and the card of the action that sent it;
 - the program and the caption as the model wrote them, in its transcript, with any words of a file
