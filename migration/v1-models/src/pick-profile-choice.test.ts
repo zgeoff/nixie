@@ -46,7 +46,7 @@ test.each([
   [
     "a provider's address with another provider's API",
     { api: 'openai-responses' },
-    /address of anthropic-key, which doesn't answer its API there: choose a model in the app/u,
+    /^it runs at the address of anthropic-key, which doesn't answer its API there: choose a model in the app$/u,
   ],
   ['a pin at another provider', { provider_pin: 'orchard-eu' }, /only behind OpenRouter/u],
   ['a ChatGPT plan', { api: 'openai-responses', plan_login: true }, /ChatGPT plan/u],

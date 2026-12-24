@@ -8,7 +8,8 @@ test.each([
   ['HTTPS://API.OpenAI.com:443/v1/', 'openai-key'],
   ['https://openrouter.ai/api/v1', 'openrouter'],
   ['https://chatgpt.com/backend-api/codex', 'chatgpt-plan'],
-])('it names the provider that answers at %s', (baseURL, owner) => {
+  ['https://auth.openai.com', 'chatgpt-plan'],
+])('it names the provider that a key sent to %s would reach', (baseURL, owner) => {
   expect(pickAddressOwner(baseURL)).toBe(owner);
 });
 
