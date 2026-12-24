@@ -20,6 +20,28 @@ test('it gives one form for an endpoint that is written in another way', () => {
   });
 });
 
+test('it gives one form for keys that are written in padded base64', () => {
+  const browser = createTestBrowser('https://push.example.test');
+  const keys = browser.registration.keys;
+
+  const parsed = parseRegistration({
+    endpoint: browser.registration.endpoint,
+    keys: {
+      p256dh: Buffer.from(keys.p256dh, 'base64url').toString('base64'),
+      auth: Buffer.from(keys.auth, 'base64url').toString('base64'),
+    },
+  });
+
+  expect(parsed).toStrictEqual({
+    kind: 'parsed',
+    registration: {
+      endpoint: browser.registration.endpoint,
+      origin: 'https://push.example.test',
+      ...keys,
+    },
+  });
+});
+
 test.each([
   'http://push.example.test/send/7',
   ' javascript:alert(1)',
@@ -29,9 +51,10 @@ test.each([
 ])('it refuses the endpoint %s', (endpoint) => {
   const browser = createTestBrowser('https://push.example.test');
 
-  expect(parseRegistration({ endpoint, keys: browser.registration.keys })).toMatchObject({
+  expect(parseRegistration({ endpoint, keys: browser.registration.keys })).toStrictEqual({
     kind: 'invalid',
     path: ['endpoint'],
+    message: 'the endpoint is an https address with no user name in it',
   });
 });
 
@@ -50,5 +73,9 @@ test.each([
       endpoint: browser.registration.endpoint,
       keys: { ...browser.registration.keys, ...row.keys },
     }),
-  ).toMatchObject({ kind: 'invalid', path: ['keys'] });
+  ).toStrictEqual({
+    kind: 'invalid',
+    path: ['keys'],
+    message: 'the keys are a P-256 public key and a secret of 16 bytes, in base64url',
+  });
 });

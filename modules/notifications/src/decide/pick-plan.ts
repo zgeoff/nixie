@@ -1,4 +1,6 @@
 import type { CoveredItem, NoticeLevel, WaitingItem } from '../types.ts';
+import { buildItemKey } from './build-item-key.ts';
+import { markItems } from './mark-items.ts';
 import { pickHoldUntilMs } from './pick-hold-until-ms.ts';
 import type { HoldFacts } from './pick-hold-until-ms.ts';
 
@@ -15,6 +17,10 @@ export interface BrowserCount {
 export interface PlanFacts extends HoldFacts {
   readonly items: readonly WaitingItem[];
   readonly covered: readonly CoveredItem[];
+
+  // The covered items that an alert brought and that no browser has got yet, because the push service
+  // was busy.
+  readonly unheard: readonly CoveredItem[];
   readonly browsers: readonly BrowserCount[];
 
   // When a round first found something due, or null when none has since the last notice.
@@ -39,13 +45,16 @@ export type Plan =
 
 // What to tell your browsers now, from what waits and what they were last told.
 export function pickPlan(facts: PlanFacts): Plan {
-  const marked = markItems(facts.items, facts.covered);
-  const due = pickDue(facts, marked);
+  const asTold = pickDue(facts, markItems(facts.items, facts.covered));
 
-  if (due.browsers.length === 0) {
+  if (asTold.browsers.length === 0) {
     return { kind: 'nothing-due' };
   }
 
+  // This notice takes the place of a push that still waits for the push service, so it brings what
+  // that one would have.
+  const marked = markItems(facts.items, pickOthers(facts.covered, facts.unheard));
+  const due = pickDue(facts, marked);
   const firstDueAtMs = facts.firstDueAtMs ?? facts.nowMs;
 
   const looked = due.browsers.map((browser) => ({
@@ -86,20 +95,6 @@ export function pickPlan(facts: PlanFacts): Plan {
   };
 }
 
-// The items as a notice covers them, each new unless the last one covered it since the same time.
-export function markItems(
-  items: readonly WaitingItem[],
-  covered: readonly CoveredItem[],
-): readonly CoveredItem[] {
-  const known = new Set(covered.map((item) => buildItemKey(item)));
-
-  return items.map((item) => {
-    const named = { type: item.subject.type, id: item.subject.id, sinceMs: item.sinceMs };
-
-    return { ...named, isNew: !known.has(buildItemKey(named)) };
-  });
-}
-
 interface Due {
   readonly level: NoticeLevel;
   readonly isUrgent: boolean;
@@ -132,6 +127,11 @@ function isShowingCount(browser: BrowserCount): boolean {
   return browser.shownCount !== null && browser.shownCount > 0;
 }
 
-function buildItemKey(item: Omit<CoveredItem, 'isNew'>): string {
-  return JSON.stringify([item.type, item.id, item.sinceMs]);
+function pickOthers(
+  covered: readonly CoveredItem[],
+  left: readonly CoveredItem[],
+): readonly CoveredItem[] {
+  const keys = new Set(left.map((item) => buildItemKey(item)));
+
+  return covered.filter((item) => !keys.has(buildItemKey(item)));
 }

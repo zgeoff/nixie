@@ -34,6 +34,9 @@ interface World {
   isRinging: boolean;
   readonly rung: { readonly cause: SubjectRef; readonly reached: number }[];
 
+  // Runs each time the feature asks when a page was last on screen.
+  onShownRead: () => void;
+
   // What the push service waits for before its answer arrives.
   beforeAnswer: () => Promise<void>;
 }
@@ -63,6 +66,7 @@ export async function startNotificationsHost(options: NotificationsHostOptions =
     isCallLive: false,
     isRinging: true,
     rung: [],
+    onShownRead: () => {},
     beforeAnswer: () => Promise.resolve(),
   };
 
@@ -97,7 +101,11 @@ export async function startNotificationsHost(options: NotificationsHostOptions =
       pickSessionID: (cause) => cause.find((one) => one.type === 'garden.session')?.id ?? null,
       isSessionLive: (_wired, sessionID) => Promise.resolve(!world.endedSessions.has(sessionID)),
       hasLock: (_wired, sessionID) => Promise.resolve(world.lockedSessions.has(sessionID)),
-      readLastShownAtMs: () => world.shownAtMs,
+      readLastShownAtMs: () => {
+        world.onShownRead();
+
+        return world.shownAtMs;
+      },
       calls,
     }),
   });
@@ -185,6 +193,11 @@ export async function startNotificationsHost(options: NotificationsHostOptions =
     answers: passNetwork.answers,
     crash: () => startNext('crash'),
     restart: () => startNext('restart'),
+
+    // Ends the host as a stop with no time to spare does, until the test calls restart.
+    stop: async () => {
+      await running.host.host.stop({ graceMs: 0 });
+    },
     actAs,
     createBrowser: () => createTestBrowser(PUSH_ORIGIN),
     turnOn: (sessionID: string, browser: TestBrowser) =>

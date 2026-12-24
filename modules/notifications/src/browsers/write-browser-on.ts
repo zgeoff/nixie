@@ -1,6 +1,6 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { BROWSER_SUBJECT_TYPE, NOTICE_SUBJECT_TYPE } from '../constants.ts';
-import { markItems } from '../decide/pick-plan.ts';
+import { markItems } from '../decide/mark-items.ts';
 import { readSources } from '../decide/read-sources.ts';
 import { readRegistration } from '../state/read-registration.ts';
 import { toStoredCovers } from '../state/to-stored-covers.ts';

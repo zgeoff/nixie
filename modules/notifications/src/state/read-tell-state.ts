@@ -1,7 +1,9 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { pickCovered } from '../decide/pick-covered.ts';
+import type { ToldNotice } from '../decide/pick-covered.ts';
 import type { BrowserCount } from '../decide/pick-plan.ts';
 import { pickToldCount } from '../decide/pick-told-count.ts';
+import { pickUnheard } from '../decide/pick-unheard.ts';
 import type { CoveredItem, NotificationsScope } from '../types.ts';
 import { parseCovers } from './parse-notification-event.ts';
 
@@ -10,6 +12,9 @@ export interface TellState {
 
   // What the last notice told you of.
   readonly covered: readonly CoveredItem[];
+
+  // Those of them that no browser has got yet.
+  readonly unheard: readonly CoveredItem[];
 }
 
 export async function readTellState(tx: ReadTx<NotificationsScope>): Promise<TellState> {
@@ -41,10 +46,12 @@ export async function readTellState(tx: ReadTx<NotificationsScope>): Promise<Tel
     });
   }
 
-  return { browsers, covered: await readCovered(tx) };
+  const last = await readLastNotice(tx);
+
+  return { browsers, covered: pickCovered(last), unheard: pickUnheard(last) };
 }
 
-async function readCovered(tx: ReadTx<NotificationsScope>): Promise<readonly CoveredItem[]> {
+async function readLastNotice(tx: ReadTx<NotificationsScope>): Promise<ToldNotice | null> {
   const notice = await tx.db
     .selectFrom('notifications_notices')
     .select(['notice_id', 'level', 'covers'])
@@ -54,7 +61,7 @@ async function readCovered(tx: ReadTx<NotificationsScope>): Promise<readonly Cov
     .executeTakeFirst();
 
   if (notice === undefined) {
-    return pickCovered(null);
+    return null;
   }
 
   const pushes = await tx.db
@@ -63,9 +70,9 @@ async function readCovered(tx: ReadTx<NotificationsScope>): Promise<readonly Cov
     .where('notice_id', '=', notice.notice_id)
     .execute();
 
-  return pickCovered({
+  return {
     level: notice.level,
     covers: parseCovers(notice.covers),
     pushes: pushes.map((push) => push.state),
-  });
+  };
 }

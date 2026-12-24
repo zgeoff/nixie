@@ -32,6 +32,6 @@ paths = ['''modules/secrets/src/scan/public-rules\.generated\.ts''']
 description = "the example secret of RFC 8291"
 targetRules = ["generic-api-key"]
 condition = "AND"
-paths = ['''modules/notifications/src/push/cipher/encrypt-push\.test\.ts''']
+paths = ['''modules/notifications/src/push/cipher/encrypt-(push|record)\.test\.ts''']
 regexTarget = "match"
 regexes = ['''BTBZMqHH6r4Tts7J_aSIgg''']

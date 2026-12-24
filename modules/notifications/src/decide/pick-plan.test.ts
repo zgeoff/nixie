@@ -95,6 +95,14 @@ test.each([
     title: 'a silent push that failed had said this count',
     facts: { covered: [COVERED_BED], browsers: [{ ...DESK, toldCount: 1 }] },
   },
+  {
+    title: 'an alert is still on its way and nothing else changed',
+    facts: {
+      covered: [COVERED_BED],
+      unheard: [{ ...COVERED_BED, isNew: true }],
+      browsers: [{ ...DESK, toldCount: 1 }],
+    },
+  },
   { title: 'no browser is on', facts: { browsers: [] } },
 ])('it has nothing to tell when $title', (row) => {
   expect(pickPlan(buildPlanFacts(row.facts))).toStrictEqual({ kind: 'nothing-due' });
@@ -158,6 +166,28 @@ test('it leaves a new silent item uncovered when a page on screen holds one brow
       browserIDs: ['desk'],
     },
     heldUntilMs: 219_000,
+  });
+});
+
+test('it alerts again for what no browser has got yet, once something else changes', () => {
+  const plan = pickPlan(
+    buildPlanFacts({
+      covered: [COVERED_BED, COVERED_PATH],
+      unheard: [{ ...COVERED_BED, isNew: true }],
+      browsers: [DESK],
+    }),
+  );
+
+  expect(plan).toStrictEqual({
+    kind: 'notify',
+    notice: {
+      level: 'alert',
+      isUrgent: false,
+      count: 1,
+      covers: [{ ...COVERED_BED, isNew: true }],
+      browserIDs: ['desk'],
+    },
+    heldUntilMs: null,
   });
 });
 

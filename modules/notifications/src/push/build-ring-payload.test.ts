@@ -8,3 +8,12 @@ test('it links the ring and says nothing of the call', () => {
     isLoud: true,
   });
 });
+
+test.each([
+  '//elsewhere.example/call?ring=cq4t7w',
+  String.raw`/\elsewhere.example/call?ring=cq4t7w`,
+  'https://elsewhere.example/call?ring=cq4t7w',
+  'data:text/plain,call',
+])('it refuses the link %s, which leaves nixie', (link) => {
+  expect(() => buildRingPayload(link, 'https://nixie.example.org')).toThrow();
+});

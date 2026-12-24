@@ -1,7 +1,7 @@
 import { match } from 'ts-pattern';
 import type { CoveredItem, NoticeLevel, PushState } from '../types.ts';
 
-interface ToldNotice {
+export interface ToldNotice {
   readonly level: NoticeLevel;
   readonly covers: readonly CoveredItem[];
   readonly pushes: readonly PushState[];

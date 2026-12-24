@@ -11,6 +11,7 @@ export function buildPlanFacts(change: Partial<PlanFacts>): PlanFacts {
     quietEndMs: null,
     items: [BED],
     covered: [],
+    unheard: [],
     browsers: [PHONE, DESK],
     firstDueAtMs: 70_000,
     batchMs: 30_000,

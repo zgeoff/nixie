@@ -7,6 +7,7 @@ import { buildPush } from './operations/build-push.ts';
 import { buildRead } from './operations/build-read.ts';
 import { buildTurnOff } from './operations/build-turn-off.ts';
 import { buildTurnOn } from './operations/build-turn-on.ts';
+import { buildRingPayload } from './push/build-ring-payload.ts';
 import { NOTIFICATIONS_MIGRATIONS } from './schema/notifications-migrations.ts';
 import { notificationsSettings } from './settings/notifications-settings.ts';
 import { readQuietEndMs } from './settings/read-quiet-end-ms.ts';
@@ -95,6 +96,11 @@ export function createNotifications(options: NotificationsOptions) {
 
     // Rings every browser that is on, for the commit that starts the call.
     ring: kit.port(async (tx, ring: Ring): Promise<void> => {
+      // A link that leaves nixie fails the commit that starts the call, long before a tap.
+      if (options.origin !== null) {
+        buildRingPayload(ring.link, options.origin);
+      }
+
       const browsers = await tx.db
         .selectFrom('notifications_browsers')
         .select('browser_id')

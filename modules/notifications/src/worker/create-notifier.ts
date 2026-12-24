@@ -123,11 +123,26 @@ function buildPushKey(push: PushRow): string {
   return `${push.notice_id} ${push.browser_id}`;
 }
 
-// Whether a send or a card has still to end. The send records its own end.
+// Whether the push has still to go or to end. A send records its own end, and one that nixie's stop
+// cut short goes at the next start.
 function isUnderWay(result: ActionResult): boolean {
   return match(result.kind)
-    .with('sending', 'asked', () => true)
-    .otherwise(() => false);
+    .with('sending', 'asked', 'stopped', 'unreachable', () => true)
+    .with(
+      'done',
+      'sent',
+      'refused',
+      'denied',
+      'rejected',
+      'withdrawn',
+      'expired',
+      'invalid',
+      'revoked',
+      'failed',
+      'diverged',
+      () => false,
+    )
+    .exhaustive();
 }
 
 interface PlanRead {

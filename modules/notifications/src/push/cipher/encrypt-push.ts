@@ -1,13 +1,15 @@
-import { createCipheriv, createECDH, hkdfSync, randomBytes } from 'node:crypto';
+import { createECDH, randomBytes } from 'node:crypto';
 import type { Registration } from '../../types.ts';
+import { encryptRecord } from './encrypt-record.ts';
 
-const RECORD_BYTES = 4096;
+// The mark that ends the last record's text. Zeros after it are padding, which the browser drops.
+const LAST_RECORD = 2;
 
-// The mark that ends the last record's text.
-const LAST_RECORD = Uint8Array.of(2);
+// Every push is this long, or a multiple of it, so its length tells the push service nothing of what
+// waits.
+const PADDED_BYTES = 1024;
 
-// Encrypts a push for one browser alone, as RFC 8291 says, in the one record of an aes128gcm body.
-// The key pair and the salt are new for each push.
+// Encrypts a push for one browser alone. The key pair and the salt are new for each push.
 export function encryptPush(
   text: string,
   keys: Pick<Registration, 'auth' | 'p256dh'>,
@@ -16,50 +18,10 @@ export function encryptPush(
 
   sender.generateKeys();
 
-  return encryptRecord(text, keys, { sender, salt: randomBytes(16) });
-}
+  const written = Buffer.concat([Buffer.from(text), Uint8Array.of(LAST_RECORD)]);
+  const content = Buffer.alloc(Math.ceil(written.length / PADDED_BYTES) * PADDED_BYTES);
 
-interface Made {
-  readonly sender: ReturnType<typeof createECDH>;
-  readonly salt: Uint8Array;
-}
+  written.copy(content);
 
-export function encryptRecord(
-  text: string,
-  keys: Pick<Registration, 'auth' | 'p256dh'>,
-  made: Made,
-): Uint8Array<ArrayBuffer> {
-  const browserKey = Buffer.from(keys.p256dh, 'base64url');
-  const senderKey = made.sender.getPublicKey();
-
-  const secret = deriveKey(
-    made.sender.computeSecret(browserKey),
-    Buffer.from(keys.auth, 'base64url'),
-    Buffer.concat([Buffer.from('WebPush: info\0'), browserKey, senderKey]),
-    32,
-  );
-
-  const contentKey = deriveKey(secret, made.salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16);
-  const nonce = deriveKey(secret, made.salt, Buffer.from('Content-Encoding: nonce\0'), 12);
-  const cipher = createCipheriv('aes-128-gcm', contentKey, nonce);
-  const head = Buffer.alloc(5);
-
-  head.writeUInt32BE(RECORD_BYTES);
-  head.writeUInt8(senderKey.length, 4);
-
-  return new Uint8Array(
-    Buffer.concat([
-      made.salt,
-      head,
-      senderKey,
-      cipher.update(text, 'utf8'),
-      cipher.update(LAST_RECORD),
-      cipher.final(),
-      cipher.getAuthTag(),
-    ]),
-  );
-}
-
-function deriveKey(from: Uint8Array, salt: Uint8Array, info: Uint8Array, bytes: number): Buffer {
-  return Buffer.from(hkdfSync('sha256', from, salt, info, bytes));
+  return encryptRecord(content, keys, { sender, salt: randomBytes(16) });
 }
