@@ -88,7 +88,7 @@ await context.act('rules.suggest', { suggestionID, body, approvals }, { once: su
         value: words, // the body, in words
         edit: { kind: 'schema', path: ['body'], schema: ruleBodyJSONSchema },
       },
-      { label: 'With any', value: 'pages' }, // the arguments that differ, when some do
+      { label: 'With any', value: 'pages' }, // the arguments it leaves open
       { label: 'Covers', value: '3 approvals: 2, 9 and 11 December' }, // of the body as suggested
     ],
   }),
@@ -101,7 +101,8 @@ await context.act('rules.suggest', { suggestionID, body, approvals }, { once: su
 
 ```ts
 await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
-// → { retired: ['rul_3k9a', 'rul_8b1c'], kept: ['rul_5d0e'] } // kept: you changed it since
+// → { retired: ['rul_3k9a', 'rul_8b1c'], kept: ['rul_5d0e'] } // kept: you changed it since,
+//   or nixie can't read it
 //   or { code: 'missing' }, or { code: 'ended' }
 ```
 
