@@ -5,8 +5,8 @@ import { buildCodeRunInput } from './code-run-input.ts';
 
 function setupTest() {
   const ports: Required<CodeInputPorts> = {
-    readNote: { subjectType: 'desk.note', read: () => Promise.resolve(null) },
-    readPage: { subjectType: 'desk.page', read: () => Promise.resolve(null) },
+    notes: { subjectType: 'desk.note', read: () => Promise.resolve(null) },
+    pages: { subjectType: 'desk.page', read: () => Promise.resolve(null) },
     readSkill: () => Promise.resolve(null),
   };
 

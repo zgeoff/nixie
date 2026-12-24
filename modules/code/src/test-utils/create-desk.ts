@@ -51,7 +51,7 @@ export function createDesk() {
     },
   );
 
-  const readNote = kit.readPort(
+  const notes = kit.readPort(
     async (tx, action: ActionOrigin, id: string): Promise<CodeText | 'not-allowed' | null> => {
       const subject = { type: 'desk.note', id };
 
@@ -72,7 +72,7 @@ export function createDesk() {
     },
   );
 
-  const readPage = kit.readPort(
+  const pages = kit.readPort(
     async (tx, action: ActionOrigin, id: string): Promise<CodeText | null> => {
       const page = kept.get(id);
 
@@ -139,8 +139,8 @@ export function createDesk() {
     write,
     skills,
     ports: {
-      readNote: { subjectType: 'desk.note', read: readNote },
-      readPage: { subjectType: 'desk.page', read: readPage },
+      notes: { subjectType: 'desk.note', read: notes },
+      pages: { subjectType: 'desk.page', read: pages },
       readSkill,
     } as const,
   };

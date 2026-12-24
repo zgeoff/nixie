@@ -101,8 +101,8 @@ type SourceName = 'fileID' | 'noteID' | 'pageID';
 function collectSourceNames(ports: CodeInputPorts): readonly SourceName[] {
   return [
     'fileID',
-    ...(ports.readNote === undefined ? [] : ['noteID' as const]),
-    ...(ports.readPage === undefined ? [] : ['pageID' as const]),
+    ...(ports.notes === undefined ? [] : ['noteID' as const]),
+    ...(ports.pages === undefined ? [] : ['pageID' as const]),
   ];
 }
 
@@ -122,30 +122,30 @@ const fileInput = field
   .describe('A file in this conversation, such as one an earlier program wrote.');
 
 function buildFileEntry(ports: CodeInputPorts): z.ZodType<CodeRunFileInput> {
-  const readNote = ports.readNote;
-  const readPage = ports.readPage;
+  const notes = ports.notes;
+  const pages = ports.pages;
   const names = collectSourceNames(ports).join(', ');
   const error = `give each file a path and one of ${names}, and nothing else`;
   const shape = { path: pathInput, fileID: fileInput.optional() };
 
-  if (readNote !== undefined && readPage !== undefined) {
+  if (notes !== undefined && pages !== undefined) {
     return z
       .strictObject(
-        { ...shape, noteID: buildNoteInput(readNote), pageID: buildPageInput(readPage) },
+        { ...shape, noteID: buildNoteInput(notes), pageID: buildPageInput(pages) },
         { error },
       )
       .refine((entry) => countSources(entry) === 1, { error });
   }
 
-  if (readNote !== undefined) {
+  if (notes !== undefined) {
     return z
-      .strictObject({ ...shape, noteID: buildNoteInput(readNote) }, { error })
+      .strictObject({ ...shape, noteID: buildNoteInput(notes) }, { error })
       .refine((entry) => countSources(entry) === 1, { error });
   }
 
-  if (readPage !== undefined) {
+  if (pages !== undefined) {
     return z
-      .strictObject({ ...shape, pageID: buildPageInput(readPage) }, { error })
+      .strictObject({ ...shape, pageID: buildPageInput(pages) }, { error })
       .refine((entry) => countSources(entry) === 1, { error });
   }
 

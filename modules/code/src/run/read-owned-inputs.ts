@@ -81,9 +81,9 @@ async function readText(
   entry: CodeRunFileInput,
 ): Promise<CodeText | { readonly message: string } | null> {
   if (entry.noteID !== undefined) {
-    invariant(ports.readNote !== undefined, 'the input names a note only with a port for it');
+    invariant(ports.notes !== undefined, 'the input names a note only with a port for it');
 
-    const note = await ports.readNote.read(wired, action, entry.noteID);
+    const note = await ports.notes.read(wired, action, entry.noteID);
 
     if (note === 'not-allowed') {
       return {
@@ -99,9 +99,9 @@ async function readText(
   }
 
   if (entry.pageID !== undefined) {
-    invariant(ports.readPage !== undefined, 'the input names a page only with a port for it');
+    invariant(ports.pages !== undefined, 'the input names a page only with a port for it');
 
-    const page = await ports.readPage.read(wired, action, entry.pageID);
+    const page = await ports.pages.read(wired, action, entry.pageID);
 
     if (page === 'not-allowed') {
       return {
