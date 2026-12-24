@@ -20,7 +20,7 @@ export async function readSecretValue<
 >(tx: SecretReader<Owner, Type, Tables>, storedAs: StoredAs, ref: string): Promise<SecretRead> {
   const read = await readSecretVersion(tx, storedAs, ref);
 
-  if (read.kind === 'locked' || read.kind === 'key-pair') {
+  if (read.kind === 'sealed' || read.kind === 'key-pair') {
     return read;
   }
 
@@ -39,7 +39,7 @@ export type SecretVersionRead =
       readonly isEnded: boolean;
     }
   | { readonly kind: 'missing' }
-  | { readonly kind: 'locked' }
+  | { readonly kind: 'sealed' }
   | { readonly kind: 'key-pair' };
 
 // The current version, a withdrawn one included, which only a last use may send. An erased or
@@ -60,8 +60,8 @@ export async function readSecretVersion<
     return { kind: 'missing' };
   }
 
-  if (row.lock_id !== null) {
-    return { kind: 'locked' };
+  if (row.key_id !== null) {
+    return { kind: 'sealed' };
   }
 
   const opened = await tx.readPayload(row.event_id);
@@ -90,7 +90,7 @@ interface DbHolder {
 
 type CurrentRow = Pick<
   SecretRow,
-  'event_id' | 'version' | 'is_unsure' | 'is_ended' | 'subject_id' | 'lock_id'
+  'event_id' | 'version' | 'is_unsure' | 'is_ended' | 'subject_id' | 'key_id'
 > &
   Pick<SecretAuditRow, 'change'>;
 
@@ -102,7 +102,7 @@ export async function readCurrentRow(
 ): Promise<CurrentRow | undefined> {
   const row = await toTableReader<SecretRow>(tx.db)
     .selectFrom(names.current)
-    .select(['event_id', 'version', 'is_unsure', 'is_ended', 'subject_id', 'lock_id'])
+    .select(['event_id', 'version', 'is_unsure', 'is_ended', 'subject_id', 'key_id'])
     .where('ref', '=', ref)
     .executeTakeFirst();
 

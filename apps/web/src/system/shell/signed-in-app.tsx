@@ -89,13 +89,18 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
     };
 
     const desk = createPasskeyDesk();
+    const tapOpener = props.modules.find((module) => module.tapOpener !== undefined)?.tapOpener;
 
     const nixie: NixieClient = {
       client: props.client,
       now: props.now,
       storage: browserTabStorage,
       page: browserPageView,
-      passkeys: { prompts: browserPasskeyPrompts, request: desk.request },
+      passkeys: {
+        prompts: browserPasskeyPrompts,
+        request: desk.request,
+        ...(tapOpener === undefined ? {} : { tapOpener }),
+      },
 
       // a press that waits to go out again ends with the session that made it, and at a lock
       startTimer: (onTimeout, delayMs) =>

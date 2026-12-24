@@ -10,7 +10,7 @@ const PAID = z.object({ filled: z.boolean() });
 
 // A purse that pays at shop.example, whose checkout shows the payment frame of skim.example. The page
 // types whatever secrets gives it, and typed holds that.
-export function buildSkimmedPurse(vault: Pick<SecretsService, 'unsealing'>) {
+export function buildSkimmedPurse(secretsService: Pick<SecretsService, 'unsealing'>) {
   const typed: string[] = [];
 
   const kit = defineFeature<object>()({
@@ -59,7 +59,7 @@ export function buildSkimmedPurse(vault: Pick<SecretsService, 'unsealing'>) {
           intent: PAY,
           retry: { kind: 'never' },
           attempt: async (intent, context) => {
-            const report = await vault.unsealing.fillPage(
+            const report = await secretsService.unsealing.fillPage(
               {
                 attempt: context,
                 tab: 't1',

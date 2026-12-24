@@ -4,10 +4,10 @@ You see every file that nixie keeps, newest first: what a code run wrote, what y
 what another feature saved. You narrow the list to images or to other files. Each file shows where
 it came from, and you open it, download it or forget it there.
 
-## The feature in code
+## The whole feature in code
 
-The files service is built, and so is a plain page over it. The rest is work in the web client, plus
-one option in the API client.
+The files service is built, and so is a plain page over it. The rest is work in the web client, and
+in the code feature for the mark.
 
 ```ts
 // The page reads one operation, and only you hold it. Built.
@@ -16,7 +16,7 @@ await act('files.list', { kind: 'image', limit: 30 }); // kind: 'image', 'other'
 //   files: [{
 //     file: 'fle_8d1c', name: 'chart.png', mediaType: 'image/png', bytes: 48210, durationMs: null,
 //     savedAtMs: 1767052800000, feature: 'code', threadID: 'tasks/tsk_4f2a',
-//     madeWith: { type: 'code.run', id: 'run_22af' }, // what a forget starts from
+//     madeWith: { type: 'code.run', id: 'exe_22af' }, // what a forget starts from
 //   }],
 //   next: 41822, // pass it as after for the next page, or null at the end
 // }
@@ -25,7 +25,7 @@ await act('files.list', { kind: 'image', limit: 30 }); // kind: 'image', 'other'
 ```ts
 // The API client. The route already serves the thumbnail.
 await openFile(options, 'fle_8d1c'); // built: the whole file
-await openFile(options, 'fle_8d1c', { size: 'thumbnail' }); // NEW, libs/contract: a WebP of at most 512 px
+await openFile(options, 'fle_8d1c', { size: 'thumbnail' }); // NEW, from the web client's own step
 ```
 
 ```tsx
@@ -40,6 +40,37 @@ await openFile(options, 'fle_8d1c', { size: 'thumbnail' }); // NEW, libs/contrac
 await act('code.read-sent', { fileIDs: ['fle_8d1c', 'fle_2m5n'] }); // → { sent: ['fle_8d1c'] }
 ```
 
+## What changes from v1, and why
+
+- **The page lists the files of every feature.** v1 lists what code runs wrote, files copied off the
+  computer and saved mail attachments. v2 keeps all files in one service, so your uploads are there
+  too.
+- **A forget depends on what made the file.** A file from a code run still takes the whole code run,
+  as in v1. Any other file goes alone, because nothing else was made with it.
+- **Pictures that the assistant drew stay on the [Images](images.md) page,** as in v1. The images
+  feature saves them with `isListed: false`.
+- **An SVG stands under Images.** v1 has it under Other files. The files service counts every image
+  type as an image. An SVG has no thumbnail and no Open, and you download it.
+
+Everything else stays as in v1. These behaviours are easy to miss:
+
+- The filter survives a reload and the back button.
+- A thumbnail loads only once its tile scrolls into view, and a press on it opens the full size.
+- A tile says "Sent to you" when the assistant sent you the file.
+- A tile from a code run says, before you press anything, that a forget takes the whole code run.
+- The files of one code run stand in the order of their paths, and the newest code run is first.
+- The page never navigates to a file's bytes.
+
+## Choices only you can make
+
+- **Does the page list your uploads too?** My pick is yes. A page called Files that leaves some out
+  would mislead you, and the list is built this way. The other way is v1's: every kind of file but
+  the ones you uploaded.
+
+## The detail a builder needs
+
+### The wiring
+
 ```ts
 // apps/nixie/src/start/build-nixie-capabilities.ts. The starter rule for reads covers all three.
 'files.open': ['you'], // built
@@ -49,43 +80,17 @@ await act('code.read-sent', { fileIDs: ['fle_8d1c', 'fle_2m5n'] }); // → { sen
 
 The page is wired by `filesModule`, which `apps/web/src/modules/index.ts` already exports.
 
-## What changes from v1, and why
-
-- **The page lists the files of every feature.** v1 listed only what code runs wrote. v2 keeps all
-  files in one service, so one list can answer "where is that file?".
-- **A forget depends on what made the file.** A file from a code run still takes the whole code run,
-  as in v1. Any other file goes alone, because nothing else was made with it.
-- **Pictures that the assistant drew stay on the [Images](images.md) page,** as in v1. The images
-  feature saves them with `isListed: false`.
-
-Everything else stays as in v1. These behaviours are easy to miss:
-
-- The filter survives a reload and the back button.
-- A thumbnail loads only once its tile scrolls into view, and a press on it opens the full size.
-- A tile says "Sent to you" when the assistant sent you the file.
-- A tile from a code run says, before you press anything, that a forget takes the whole code run.
-- The files of one code run stand in the order that it wrote them, and the newest code run is first.
-- The page never navigates to a file's bytes.
-
-## Choices only you can make
-
-- **Does the page list your uploads and mail attachments too?** My pick is yes. A page called Files
-  that leaves some out would mislead you, and the list is built this way. The other way is v1's:
-  only what code runs wrote.
-
-## The detail a builder needs
-
 ### The page
 
-| Part        | What it does                                                                                                                        |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Filter      | Sets `?kind=image` or `?kind=other`. All leaves it out, and so does a value the page doesn't know                                   |
-| Tile        | Shows the name, the type after the slash, the size, when it was saved and where it came from. An image has its thumbnail above them |
-| Open        | Shows an image in full size, through `SentFile`. Only an image has it                                                               |
-| Download    | Fetches the bytes with `openFile` and saves them under the file's name                                                              |
-| Forget      | Lists what goes and what stays, then asks once. Built in `describe-file-forget.ts`                                                  |
-| Next page   | Loads 30 more when the end scrolls into view, once for each page. The button stays, for a load that failed and for a keyboard       |
-| Empty lists | "nixie keeps no files.", "No images here." or "No other files here.", by the filter                                                 |
+| Part        | What it does                                                                                                                                        |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Filter      | Sets `?kind=image`, for every `image/` type, or `?kind=other`, for the rest. All leaves it out, and so does a value the page doesn't know           |
+| Tile        | Shows the name, the type after the slash, the size, when it was saved and where it came from. A PNG, JPEG, GIF or WebP has its thumbnail above them |
+| Open        | Shows an image in full size, through `SentFile`. Only those four types have it                                                                      |
+| Download    | Fetches the bytes with `openFile` and saves them under the file's name                                                                              |
+| Forget      | Lists what goes and what stays, then asks once. Built in `describe-file-forget.ts`                                                                  |
+| Next page   | Loads 30 more when the end scrolls into view, once for each page. The button stays, for a load that failed and for a keyboard                       |
+| Empty lists | "nixie keeps no files.", "No images here." or "No other files here.", by the filter                                                                 |
 
 Where a file came from is a line from each web module's `describeFile`, so the files module names no
 other feature. Tasks says "From the task “Seed order”". Its link goes to the list of tasks until
@@ -96,13 +101,17 @@ decode shows its name and type with no thumbnail, and downloads.
 
 ### The mark and the order
 
-`code.send-file` also appends `code.file-sent`, with the file's ID in the clear and nothing sealed.
-It copies what the message copies, so the mark goes with the file or its code run. A `code_sends`
+`code.send-file` also appends `code.file-sent`, about a new `code.send`, a subject that
+`modules/code` declares for this. The event has the file's ID in the clear and nothing sealed. It
+copies what the message copies, the code run or the file, so the mark goes with it. A `code_sends`
 table holds the IDs. The page asks once for each 30 files that it loads, and shows no mark when the
 app has no code feature.
 
-`files.list` puts the last saved file first, so `code.run` saves its files from last to first. The
-result that the assistant reads keeps the order in which the program wrote them.
+`files.list` puts the last saved file first, so `code.run` saves its files in the reverse order of
+their paths. The result that the assistant reads keeps them in path order.
+
+The import from v1 does both for old files: it writes the files of each code run from last to first,
+and a `code.file-sent` for each send in v1.
 
 ### When something arrives in the middle
 
@@ -118,14 +127,14 @@ The assistant has no tool for this list. It reaches a file by the ID that it rea
 ## How it's built
 
 The service, its operations, the file route with thumbnails, the plain list, the origins and the
-forget are built. These steps are left:
+forget are built. The page waits for the web client's own step, which brings a `Thumbnail` that
+loads once it is seen, and the `size` option of `openFile`. The [Images](images.md) page uses both
+too. These steps are left:
 
-1. Add the `size` option to `openFile` in `libs/contract`.
-2. Put a `Thumbnail` that loads once it is seen in `apps/web/src/system/`, because the Images page
-   needs the same one.
-3. In `modules/code`: record each sent file, add `code.read-sent`, and save a code run's files from
-   last to first.
-4. Replace the row with the tile, and add Download, the filter, its empty texts and the load on
+1. In `modules/code`: record each sent file, add `code.read-sent`, and save a code run's files from
+   last to first. Do the same in its `src/import/build-code-import-events.ts`.
+   [Code runs](scripts.md) holds the detail.
+2. Replace the row with the tile, and add Download, the filter, its empty texts and the load on
    scroll.
 
 Carry these v1 tests across:
@@ -133,7 +142,8 @@ Carry these v1 tests across:
 - `apps/web/src/routes/files.browser.test.ts`: the filter in the address, the download, the next
   page on scroll and on a press, and every tile of a forgotten code run going at once.
 - `modules/connectors/src/code/list-code-files.test.ts`: check that the tests of `files.list` cover
-  its order, its cursor and its filters. The case for the sent mark goes to `code.read-sent`.
+  its order, its cursor and its filters, where an SVG now counts as an image. The case for the sent
+  mark goes to `code.read-sent`.
 
 `bun verify` proves it on the local build with these journeys, added to the
 [files map](../../../.agents/skills/verify/references/feature-files.md):

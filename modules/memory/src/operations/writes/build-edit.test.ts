@@ -20,13 +20,13 @@ test('it writes a new version that keeps the fields the edit leaves out, and mar
   ctx.clock.advance(1000);
 
   const edited = await ctx.assistant.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     text: 'Lives on Oak Avenue',
   });
 
   const recalled = await ctx.owner.act('memory.recall', {
-    items: [written.itemID],
+    itemIDs: [written.itemID],
     includeHistory: true,
   });
 
@@ -60,13 +60,13 @@ test('it refuses an edit from a version that is no longer current', async () => 
   );
 
   await ctx.owner.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     text: 'Lives on Oak Avenue',
   });
 
   const stale = await ctx.owner.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     text: 'Lives on Pine Road',
   });
@@ -82,7 +82,7 @@ test('it refuses an edit that changes nothing', async () => {
   );
 
   const edited = await ctx.owner.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     text: 'Lives on Elm Street',
   });
@@ -106,7 +106,7 @@ test('it searches the new text of an edited item and not the old', async () => {
   );
 
   await ctx.owner.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     text: 'Lives on Oak Avenue',
   });
@@ -128,20 +128,20 @@ test('it closes the second of two held edits made from the same version once the
   );
 
   const toOak = await ctx.assistant.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     text: 'Lives on Oak Avenue',
   });
 
   await ctx.assistant.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     text: 'Lives on Pine Road',
   });
 
   await ctx.approve(readAskedID(toOak));
 
-  const recalled = await ctx.owner.act('memory.recall', { items: [written.itemID] });
+  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
   const open = await ctx.owner.act('kernel.questions', { state: 'open' });
 
   expect({
@@ -158,7 +158,7 @@ test('it asks nobody about an edit from a version that is no longer current', as
   );
 
   const refused = await ctx.assistant.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 4,
     text: 'Lives on Oak Avenue',
   });
@@ -183,10 +183,10 @@ test('it closes the card of a held edit once a source it cites is forgotten', as
   );
 
   const held = await ctx.assistant.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     text: 'Lives on Oak Avenue',
-    from: [letter],
+    sourceIDs: [letter],
   });
 
   await ctx.forgetLetter(letter);
@@ -204,7 +204,7 @@ test('it names the edited item as the source of the result', async () => {
   );
 
   const edited = await ctx.owner.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     text: 'Lives on Oak Avenue',
   });
@@ -223,13 +223,13 @@ test('it refuses an edit that cites a record the log never held, and keeps the i
   );
 
   const edited = await ctx.owner.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     text: 'Waters the ferns on Fridays',
-    from: [{ type: 'letters.letter', id: crypto.randomUUID() }],
+    sourceIDs: [{ type: 'letters.letter', id: crypto.randomUUID() }],
   });
 
-  const named = await ctx.owner.act('memory.recall', { items: [written.itemID] });
+  const named = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
 
   expect(edited).toMatchObject({ kind: 'refused', refusal: { code: 'UNKNOWN_SOURCE' } });
 
@@ -246,19 +246,21 @@ test('it keeps citing a source forgotten since, when an edit leaves from out', a
     ctx.owner.act('memory.remember', {
       text: 'Waters the ferns on Thursdays',
       subject: 'owner',
-      from: [letter],
+      sourceIDs: [letter],
     }),
   );
 
   await ctx.forgetLetter(letter);
 
   const edited = await ctx.owner.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     text: 'Waters the ferns on Fridays',
   });
 
-  const recalled = await readDoneValue(ctx.owner.act('memory.recall', { items: [written.itemID] }));
+  const recalled = await readDoneValue(
+    ctx.owner.act('memory.recall', { itemIDs: [written.itemID] }),
+  );
 
   expect(edited).toMatchObject({ kind: 'done' });
 
@@ -275,18 +277,20 @@ test('it keeps every source of the version it edits when an edit cites an empty 
     ctx.owner.act('memory.remember', {
       text: 'Waters the ferns on Thursdays',
       subject: 'owner',
-      from: [letter],
+      sourceIDs: [letter],
     }),
   );
 
   await ctx.owner.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     text: 'Waters the ferns on Fridays',
-    from: [],
+    sourceIDs: [],
   });
 
-  const recalled = await readDoneValue(ctx.owner.act('memory.recall', { items: [written.itemID] }));
+  const recalled = await readDoneValue(
+    ctx.owner.act('memory.recall', { itemIDs: [written.itemID] }),
+  );
 
   expect(recalled.items.map((item) => [item.version, item.sources])).toStrictEqual([
     [2, [{ source: letter, isForgotten: false }]],
@@ -302,17 +306,19 @@ test('it keeps every source of the version it edits when an edit changes only th
     ctx.owner.act('memory.remember', {
       text: 'Waters the ferns on Thursdays',
       subject: 'owner',
-      from: [first, second],
+      sourceIDs: [first, second],
     }),
   );
 
   await ctx.owner.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     text: 'Waters the ferns on Fridays',
   });
 
-  const recalled = await readDoneValue(ctx.owner.act('memory.recall', { items: [written.itemID] }));
+  const recalled = await readDoneValue(
+    ctx.owner.act('memory.recall', { itemIDs: [written.itemID] }),
+  );
 
   expect(recalled.items.map((item) => [item.version, item.sources])).toStrictEqual([
     [
@@ -336,18 +342,20 @@ test('it adds the sources an edit cites after the kept ones, each once, in the o
     ctx.owner.act('memory.remember', {
       text: 'Waters the ferns on Thursdays',
       subject: 'owner',
-      from: [kept, alsoKept],
+      sourceIDs: [kept, alsoKept],
     }),
   );
 
   await ctx.owner.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     text: 'Waters the ferns on Fridays',
-    from: [added, kept, alsoAdded, added],
+    sourceIDs: [added, kept, alsoAdded, added],
   });
 
-  const recalled = await readDoneValue(ctx.owner.act('memory.recall', { items: [written.itemID] }));
+  const recalled = await readDoneValue(
+    ctx.owner.act('memory.recall', { itemIDs: [written.itemID] }),
+  );
 
   expect(recalled.items.map((item) => item.sources)).toStrictEqual([
     [
@@ -367,14 +375,14 @@ test('it refuses an edit that cites only sources the item already keeps', async 
     ctx.owner.act('memory.remember', {
       text: 'Waters the ferns on Thursdays',
       subject: 'owner',
-      from: [letter],
+      sourceIDs: [letter],
     }),
   );
 
   const edited = await ctx.owner.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
-    from: [letter],
+    sourceIDs: [letter],
   });
 
   expect(edited).toStrictEqual({
@@ -396,17 +404,19 @@ test('it adds 5 sources to an item that already cites 20, with no refusal', asyn
     ctx.owner.act('memory.remember', {
       text: 'Waters the ferns on Thursdays',
       subject: 'owner',
-      from: letters.slice(0, 20),
+      sourceIDs: letters.slice(0, 20),
     }),
   );
 
   const edited = await ctx.owner.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
-    from: letters.slice(20),
+    sourceIDs: letters.slice(20),
   });
 
-  const recalled = await readDoneValue(ctx.owner.act('memory.recall', { items: [written.itemID] }));
+  const recalled = await readDoneValue(
+    ctx.owner.act('memory.recall', { itemIDs: [written.itemID] }),
+  );
 
   expect(readDone(edited).version).toBe(2);
 
@@ -415,7 +425,7 @@ test('it adds 5 sources to an item that already cites 20, with no refusal', asyn
   ]);
 });
 
-test('it refuses an edit whose from names a forgotten record, and keeps the version', async () => {
+test('it refuses an edit whose sourceIDs name a forgotten record, and keeps the version', async () => {
   const ctx = await setupTest();
   const letter = await ctx.writeLetter();
 
@@ -426,19 +436,21 @@ test('it refuses an edit whose from names a forgotten record, and keeps the vers
   await ctx.forgetLetter(letter);
 
   const edited = await ctx.owner.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
-    from: [letter],
+    sourceIDs: [letter],
   });
 
-  const recalled = await readDoneValue(ctx.owner.act('memory.recall', { items: [written.itemID] }));
+  const recalled = await readDoneValue(
+    ctx.owner.act('memory.recall', { itemIDs: [written.itemID] }),
+  );
 
   expect(edited).toMatchObject({
     kind: 'refused',
     refusal: {
       code: 'UNKNOWN_SOURCE',
       message:
-        'from names a record that is unknown or forgotten. Set from only to IDs the conversation or a tool result shows.',
+        'sourceIDs names a record that is unknown or forgotten. Set sourceIDs only to IDs the conversation or a tool result shows.',
     },
   });
 

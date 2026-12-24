@@ -14,7 +14,7 @@ import {
 const noteID = buildNoteIDField(
   'set noteID to the ID that notebook_write, notebook_list or notebook_find returned',
 ).meta({
-  description: 'The note ID that notebook_write, notebook_list or notebook_find returned.',
+  description: "The note's ID, as notebook_write, notebook_list or notebook_find gives it.",
 });
 
 const TAG_ISSUE = `make each tag a word of 1 to ${MAX_TAG_LENGTH} characters`;
@@ -43,10 +43,10 @@ const page = {
     .min(1, { error: LIMIT_ISSUE })
     .max(MAX_PAGE_SIZE, { error: LIMIT_ISSUE })
     .optional()
-    .meta({ description: 'The most notes to return. Leave it out for every note.' }),
+    .meta({ description: 'The most notes to return, up to 200. Leave it out for every note.' }),
   after: pageCursor.optional().meta({
     description:
-      'The editedAtMs and noteID of the last note of the page before, for the next page.',
+      'The editedAt and noteID of the last note on the page before. Leave it out for the first page.',
   }),
 };
 
@@ -59,7 +59,7 @@ export const writeNoteInput = z.strictObject(
   {
     title: title.meta({ description: 'A few words that name the note, up to 200 characters.' }),
     body: bodyText.meta({
-      description: `The text of the note, in markdown, up to ${MAX_BODY_LENGTH.toLocaleString('en')} characters.`,
+      description: `The text, in markdown, up to ${MAX_BODY_LENGTH.toLocaleString('en')} characters. Split a longer text into notes linked part-of.`,
     }),
     tags: tagList
       .optional()
@@ -82,14 +82,15 @@ export const editNoteInput = z.strictObject(
     noteID,
     version: buildVersionField(
       'set version to the version you read, from notebook_read or notebook_versions',
+      'The version you read with notebook_read, such as 3. When the note has changed since, the edit comes back stale with the current version, and changes nothing. Always pass it: without it, the edit applies to whatever version stands when you call.',
     ).optional(),
-    title: title.optional().meta({ description: 'A new title. Leave it out to keep the title.' }),
-    body: bodyText
-      .optional()
-      .meta({ description: 'A whole new body, in markdown. Leave it out to keep the body.' }),
+    title: title.optional().meta({ description: 'A new title.' }),
+    body: bodyText.optional().meta({
+      description: `A whole new body, in markdown, up to ${MAX_BODY_LENGTH.toLocaleString('en')} characters. To add to the note, send the old text with yours.`,
+    }),
     tags: tagList
       .optional()
-      .meta({ description: 'Tags that replace all the tags, or [] to clear them.' }),
+      .meta({ description: 'Tags that replace all the old ones, or [] to clear them.' }),
     isPrivate: privacy
       .optional()
       .meta({ description: 'true keeps the note to you; false lets {{ owner.name }} read it.' }),
@@ -103,7 +104,13 @@ export const editNoteInput = z.strictObject(
 );
 
 export const forgetNoteInput = z.strictObject(
-  { noteID, version: buildVersionField('set version to the version notebook_read returned') },
+  {
+    noteID,
+    version: buildVersionField(
+      'set version to the version notebook_read returned',
+      'The version you read with notebook_read, such as 3. When the note has changed since, the call comes back stale and erases nothing.',
+    ),
+  },
   {
     error: buildObjectIssue(
       'send an object with noteID and the version you read',
@@ -125,7 +132,8 @@ export const listNotesInput = z.strictObject(
 export const findNotesInput = z.strictObject(
   {
     text: z.string({ error: 'set text to 1 to 200 characters to look for' }).optional().meta({
-      description: 'The words to look for, such as "flat deposit", up to 200 characters.',
+      description:
+        'The exact text to look for, in any case, up to 200 characters, such as "flat deposit". Give text, tag or both.',
     }),
     tag: z
       .string({ error: 'set tag to one tag to look for' })
@@ -167,15 +175,15 @@ export const linkNotesInput = z.strictObject(
     to: linkTarget.meta({
       description: 'What the note links to, such as { "kind": "note", "noteID": "nte_3k9a" }.',
     }),
-    type: z
-      .enum(LINK_TYPES, { error: `set type to one of ${LINK_TYPES.join(', ')}` })
-      .meta({ description: 'How the note relates to what it links to.' }),
+    type: z.enum(LINK_TYPES, { error: `set type to one of ${LINK_TYPES.join(', ')}` }).meta({
+      description:
+        'How the note relates to the other: supersedes replaces it; disputes argues with it, and both stand; part-of belongs to it, as part of a longer note; cites rests on it; related is anything else, so give a reason.',
+    }),
     reason: z
       .string({ error: `set reason to 1 to ${MAX_REASON_LENGTH} characters, or leave it out` })
       .optional()
       .meta({
-        description:
-          'Why the note relates, one line of up to 500 characters, such as "same landlord". Leave it out for no reason.',
+        description: 'Why the note relates, up to 500 characters, such as "same landlord".',
       }),
   },
   {
@@ -216,9 +224,6 @@ function buildObjectIssue(shape: string, fields: string) {
 }
 
 // The edit and forget refusals word a bad version differently, so each builds its own field.
-function buildVersionField(issue: string) {
-  return z
-    .int({ error: issue })
-    .min(1, { error: issue })
-    .meta({ description: 'The version you read with notebook_read, such as 3.' });
+function buildVersionField(issue: string, description: string) {
+  return z.int({ error: issue }).min(1, { error: issue }).meta({ description });
 }

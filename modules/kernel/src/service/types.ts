@@ -97,6 +97,9 @@ export interface ServiceContext {
   readonly write: <T>(work: (tx: WriteTx<AnyScope>) => Promise<T>) => Promise<T>;
   readonly clock: Clock;
 
+  // A new random ID, as a transaction's newID gives, for work outside any.
+  readonly newID: () => string;
+
   // Writes a line for the person who runs nixie, as a worker's log does.
   readonly log: Log;
 

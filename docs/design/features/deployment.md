@@ -7,37 +7,8 @@ After a release, one read-only command tells you whether the nixie you run is we
 
 ## The whole feature in code
 
-```yaml
-# deploy/compose/compose.yaml, shortened. NEW: v2 has no recipe yet
-services:
-  setup: # runs at every up, then exits
-    image: ghcr.io/zgeoff/nixie:<version>@<digest>
-    user: '0:0'
-    # makes /data/files and /data/backup, and copies ./secrets into a volume for nixie's user alone
-  nixie:
-    image: ghcr.io/zgeoff/nixie:<version>@<digest>
-    env_file: nixie.env # your settings, such as NIXIE_OWNER_ZONE and NIXIE_IMPD_URL
-    environment:
-      NIXIE_PORT: '8080'
-      NIXIE_LISTEN: 0.0.0.0 # inside the container; refused without an origin
-      NIXIE_ORIGIN: ${NIXIE_ORIGIN:-http://localhost:8080} # the address your browser opens
-      NIXIE_FILES_DIR: /data/files
-      NIXIE_BACKUP_DIR: /data/backup
-    ports: ['${NIXIE_BIND:-127.0.0.1}:${NIXIE_PORT:-8080}:8080'] # your own HTTPS proxy goes in front
-    volumes: [data:/data, secrets:/run/secrets:ro] # holds nixie-root-key, which the image looks for
-    healthcheck: { test: [CMD, nixie, health, --live] }
-    restart: unless-stopped # nixie exits when its store's thread ends
-    stop_grace_period: 45s
-  backup:
-    image: ghcr.io/zgeoff/nixie-backup:<version>@<digest>
-    command: [loop] # NEW, from the backups feature: looks every minute for a backup to ship
-    env_file: backup.env # the storage's addresses and passwords, which nixie never gets
-    volumes:
-      - { type: volume, source: data, target: /backup, volume: { subpath: backup } }
-      - { type: volume, source: data, target: /files, read_only: true, volume: { subpath: files } }
-```
-
 ```sh
+# with deploy/compose/compose.yaml, which is NEW
 docker compose run --rm nixie install      # once: makes the store
 docker compose up --detach --wait
 docker compose exec nixie nixie enrol-code # prints the code that signs your browser in
@@ -53,7 +24,7 @@ const nixie = createNixie('nixie', {
   storageClassName, // a local filesystem, because nixie refuses a network one
   settings: { NIXIE_OWNER_ZONE: 'Europe/Lisbon', NIXIE_IMPD_URL: impd.url },
   secretFiles: { NIXIE_IMPD_TOKEN_PATH: impd.token }, // mounted, and the setting gets the path
-  backup: { environment }, // every five minutes, with the image of the component's own release
+  backup: { environment }, // every five minutes
 });
 nixie.service; // your ingress points here, at port 8080
 ```
@@ -70,10 +41,8 @@ and the assistant can do none of it.
 
 - **nixie serves the web client itself.** Compose publishes nixie's port, on the host's loopback
   unless you set `NIXIE_BIND`, and there is one server to start.
-- **Settings are `NIXIE_*` variables, and there is no `config.yaml`.** nixie refuses to start on a
-  `NIXIE_` name it doesn't know, so a typo can't switch something off unseen.
-- **Secrets are mounted files.** The files are the root key, the sandbox host's token and a first
-  model key. You paste every other key in the app, and nixie seals it.
+- **Secrets are mounted files.** The files are the root key, the sandbox host's token, a first model
+  key and the tokens that may only read. You paste every other key in the app, and nixie seals it.
 - **Installing is a step of its own.** When a volume goes missing, `nixie start` refuses, and never
   comes up as an empty nixie that looks well.
 - **The image names its own sandbox images.** v1 carried a list in the image and checked the
@@ -82,9 +51,12 @@ and the assistant can do none of it.
 - **The model gateway and the Git sync of definitions go.** nixie holds each provider's key, and
   keeps rules, skills and prompts itself.
 - **An older release refuses a store that a newer one upgraded.** The copy from before the upgrade
-  is the way back, so no release has to read the next one's data.
+  is the way back, so no release has to read the next one's data. The cost is that you lose what was
+  written since the upgrade, where v1 could often go back and keep it.
 - **The plain Kubernetes files and the upgrade guide go.** The component covers Kubernetes, and the
   release notes say what an upgrade does.
+- **`nixie reset` goes.** "Start fresh" in the [conversation](conversation.md) covers a clean start.
+  To erase everything, delete the data folder and install again.
 
 Everything else stays as in v1. A builder could overlook these seven:
 
@@ -108,15 +80,34 @@ Everything else stays as in v1. A builder could overlook these seven:
 
 ## Choices only you can make
 
-- **Which host commands come back?** v1 has a command on the host for nearly everything, such as
-  pausing nixie, stopping a task and editing a memory. v2 has the ones that run the machine. My pick
-  is to bring back the ones you need when no browser can sign in: `pause`, `resume`, `recovery`,
-  `sessions` and the `task-` commands. Pages do the rest.
-- **Should nixie go on decrypting a SOPS file itself?** v1 reads one encrypted file, which can sit
-  in your deployment's repository. My pick is no, because three files are left, and Pulumi and SOPS
-  each write them without nixie's help. The cost is a decrypt step of your own with Compose.
+- **Do the settings of a deployment live in one file, or in about 30 variables?** v1 has one file,
+  `config.yaml`, with a schema that an editor can check. v2 as built reads variables. My pick is one
+  small file with a schema, for only what describes the machine, because it keeps the settings
+  together with your comments, and you can check it before you deploy.
+  - The file needs a loader in nixie and a mount in both recipes. `config.yaml` then takes the place
+    of `nixie.env`, and the Pulumi component writes its `settings` into one.
+  - Variables need nothing more, so this page shows them. They cost you one long flat list.
+  - Either way, you connect a mailbox or a tool server only in the app.
+- **Which host commands come back?** v1 has a command on the host for nearly everything. My pick is
+  `pause`, `resume`, `recovery` and the `task-` commands, because you may need them when no browser
+  can sign in. They join the ones for sessions, passkeys, places and spending, which the pages of
+  those features keep. The commands for rules, cards and mandates stay out, and the app does that
+  work.
+- **Should nixie decrypt a SOPS file itself?** v1 does. My pick is no, because four files are left,
+  and Pulumi and SOPS each write them without nixie's help. The cost is a decrypt step of your own
+  with Compose.
 
 ## The detail
+
+### Where a setting lives
+
+One rule holds for every feature:
+
+| What it is                                  | Where it lives                                  | Example                            |
+| ------------------------------------------- | ----------------------------------------------- | ---------------------------------- |
+| something you would change while nixie runs | on a page in the app                            | a task's budget                    |
+| something that describes the machine        | in the deployment's settings                    | the address of the sandbox host    |
+| a number that tunes how a feature works     | in the app's code, as an option with v1's value | the shortest gap between reminders |
 
 ### Images and settings
 
@@ -131,6 +122,9 @@ Everything else stays as in v1. A builder could overlook these seven:
   `nixie-code`.
 - Today nixie refuses `NIXIE_CODE_IMAGE` when the sandbox host's settings are unset. That refusal
   goes, because the image always sets it. With no `NIXIE_IMPD_URL`, nixie runs with no model.
+- nixie refuses to start on a `NIXIE_` name that it doesn't know, and names it.
+- The backup image sets `NIXIE_BACKUP_DIR=/backup` and `NIXIE_FILES_DIR=/files`, where both recipes
+  mount the two folders. The job refuses a `NIXIE_` name that it doesn't know, too.
 - A setting you give wins over the default, so the sandbox images can come from your own registry.
 - Each feature that needs another sandbox image, such as the computer, adds its default the same
   way.
@@ -139,17 +133,52 @@ Everything else stays as in v1. A builder could overlook these seven:
 
 ### Compose
 
-- The folder holds `compose.yaml`, `nixie.env`, `backup.env` and `secrets/`. You edit the last
-  three, so an upgrade replaces `compose.yaml` whole.
+```yaml
+# deploy/compose/compose.yaml, shortened. NEW: v2 has no recipe yet
+services:
+  setup: # runs at every up, then exits
+    image: ghcr.io/zgeoff/nixie:<version>@<digest>
+    user: '0:0'
+    # makes /data/files and /data/backup, and copies ./secrets into a volume for nixie's user alone
+  nixie:
+    image: ghcr.io/zgeoff/nixie:<version>@<digest>
+    depends_on: { setup: { condition: service_completed_successfully } }
+    env_file: nixie.env # your settings, such as NIXIE_ORIGIN, the address your browser opens
+    environment:
+      NIXIE_PORT: '8080'
+      NIXIE_LISTEN: 0.0.0.0 # inside the container; refused without an origin
+      NIXIE_FILES_DIR: /data/files
+      NIXIE_BACKUP_DIR: /data/backup
+    ports: ['${NIXIE_BIND:-127.0.0.1}:${NIXIE_PORT:-8080}:8080'] # your own HTTPS proxy goes in front
+    volumes: [data:/data, secrets:/run/secrets:ro] # holds nixie-root-key, which the image looks for
+    healthcheck: { test: [CMD, nixie, health] } # passes once every part it depends on is well
+    restart: unless-stopped # nixie exits when its store's thread ends
+    stop_grace_period: 45s
+  backup:
+    image: ghcr.io/zgeoff/nixie-backup:<version>@<digest> # sets NIXIE_BACKUP_DIR and NIXIE_FILES_DIR
+    depends_on: { setup: { condition: service_completed_successfully } }
+    command: [loop] # NEW, from the backups feature: looks every minute for a backup to ship
+    env_file: backup.env # the storage's addresses and passwords, which nixie never gets
+    volumes:
+      - { type: volume, source: data, target: /backup, volume: { subpath: backup } }
+      - { type: volume, source: data, target: /files, read_only: true, volume: { subpath: files } }
+```
+
+- The folder holds `compose.yaml`, `.env`, `nixie.env`, `backup.env` and `secrets/`. You never edit
+  `compose.yaml`, so an upgrade replaces it whole.
+- `nixie.env` holds nixie's own settings, and comes with `NIXIE_ORIGIN=http://localhost:8080`.
+  `.env` holds the two that only Compose reads: `NIXIE_BIND` and `NIXIE_PORT`, the address and port
+  on the host. When you change the port, change the origin with it.
 - `setup` is the only service that runs as root. It has no network and keeps two capabilities,
   `CHOWN` and `DAC_READ_SEARCH`, because the files in `secrets/` belong to your own user on the
   host.
 - The backup job mounts two folders inside the data volume, and Docker refuses to mount one that is
   missing. So `setup` makes both, side by side, because nixie refuses one inside the other.
 - `nixie install` refuses when a store is already there, and changes nothing.
-- For any address but `localhost`, put a proxy that ends HTTPS in front, and set `NIXIE_ORIGIN`. The
-  proxy has to pass a request that upgrades to a socket. It also has to speak HTTP/2, because a
-  browser opens only six connections to an HTTP/1.1 address, and each nixie window holds one.
+- For any address but `localhost`, put a proxy that ends HTTPS in front, and set `NIXIE_ORIGIN` in
+  `nixie.env`. The proxy has to pass a request that upgrades to a socket. It also has to speak
+  HTTP/2, because a browser opens only six connections to an HTTP/1.1 address, and each nixie window
+  holds one.
 - nixie reads its address from `NIXIE_ORIGIN` alone, and trusts no forwarded header.
 
 ### The Pulumi component
@@ -164,7 +193,7 @@ Everything else stays as in v1. A builder could overlook these seven:
   token.
 - The startup and liveness probes ask `/health/live`, and the readiness probe `/health/ready`. A
   long upgrade is live and not ready, so nothing restarts nixie in the middle of one.
-- The pod gets 45 seconds to stop. nixie waits 30 for the steps under way to commit. A rollout may
+- The pod gets 60 seconds to stop. nixie waits 30 for the steps under way to commit. A rollout may
   take 30 minutes, because the first start waits for the sandbox host to pull its images.
 - Each secret and the settings get a generated name, so a change restarts the pod.
 - `backup` also takes `image`, `pullSecret`, `schedule`, `timeZone` and `script`, as in v1. A
@@ -175,7 +204,8 @@ Everything else stays as in v1. A builder could overlook these seven:
 
 ### A release
 
-1. release-please keeps one release pull request open. Merging it starts the release.
+1. release-please keeps one release pull request open. The release job merges it by itself once its
+   checks pass, and that starts the release.
 2. The images job builds all three images from that commit, by digest, puts the sandbox images'
    digests into nixie's, and attests each one.
 3. The recipe job starts the Compose recipe on those digests. It installs, signs a browser in with a
@@ -187,9 +217,9 @@ Everything else stays as in v1. A builder could overlook these seven:
    notes. They list each image with its digest, each new migration, and each setting that came or
    went. It uploads `release.json` last, which gives a script the same facts.
 
-A step that fails can start again, because each one finds what it already did. Before you merge a
-release, run the [tests on a real sandbox host](../../runbooks/imp-isolation-tests.md), because CI
-has none.
+A step that fails can start again, because each one finds what it already did. No release waits for
+you. CI has no real sandbox host, so a change to the sandboxes has its
+[tests on one](../../runbooks/imp-isolation-tests.md) before that change merges.
 
 ### The prod target
 
@@ -203,8 +233,8 @@ has none.
 | `prod mail`         | the mailbox's read, once the mail feature lands                       | nixie answers. It prints no mail                  |
 | `prod tasks`        | `tasks.list`                                                          | nixie answers. It prints a count and no text      |
 
-- `/health/ready` answers one word, so the check takes each part from its last `health.part_unready`
-  or `health.part_ready` line since nixie started.
+- The check takes each part from its last `health.part_unready` or `health.part_ready` line since
+  nixie started.
 - The kubeconfig can only read, and the token comes from the file at `NIXIE_READER_TOKENS`, whose
   sessions can only read. `bun verify` refuses every other command with exit 3 and `read-only`, and
   sends nothing.
@@ -218,8 +248,12 @@ has none.
   exits. The recipe starts it again, with the same answer and the same copy. Stop nixie, and run
   `nixie restore --from <copy> --yes` with the new image. Then start the old one. It starts as it
   was, with nobody signed out.
-- **The host restarts.** nixie starts by itself. When it was off for more than 10 minutes, it tells
-  the assistant.
+- **A release starts well, and turns out bad.** The copy from before the upgrade is still there, and
+  loses its own keys at the first good start. Stop nixie, restore that copy beside the store that is
+  in place, which lends its keys, then start the old release. You lose everything since the upgrade.
+  nixie starts paused, and you sign in again.
+- **The host restarts.** nixie starts by itself. When it was off for more than 10 minutes and
+  something came due meanwhile, it tells the assistant.
 - **You upgrade while nixie is paused.** It stays paused.
 
 ## How it's built
@@ -229,7 +263,8 @@ built. These steps are left:
 
 1. Set the two sandbox images as defaults in nixie's image, print them with `sandbox-manifest`, and
    drop the refusal of a code image on its own.
-2. Add the backup image, from v1's `apps/backup-job/Dockerfile`.
+2. Add the backup image, from v1's `apps/backup-job/Dockerfile`, with v2's two folder settings in
+   place of `NIXIE_BACKUP_STAGING_DIR`.
 3. Add `deploy/compose` and the recipe job, with v1's checks in `scripts/compose/`.
 4. Add `deploy/pulumi-k8s`, tested on Pulumi's mocks as in v1.
 5. Add the release jobs, with v1's `scripts/release/` and its `attest-image` action, and the setup
@@ -239,8 +274,8 @@ built. These steps are left:
 Port these v1 tests:
 
 - `deploy/pulumi-k8s/src/create-nixie.test.ts`
-- `check-backup-credentials`, `check-backup-published`, `check-pinned-digests` and
-  `check-sign-in-code` in `scripts/compose/`
+- the checks of the backup credentials, the published backup, the pinned digests and the sign-in, in
+  `scripts/compose/`
 - `tag-images`, `write-release-notes`, `publish-release-assets` and `publish-release-json` in
   `scripts/release/`
 - `build-prod-endpoints`, `collect-error-events`, `pick-health-refusal` and `pick-version-refusal`

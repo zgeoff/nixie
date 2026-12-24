@@ -365,7 +365,7 @@ test('it copies a file of an earlier run into a later run of the same thread', a
   const result = await ctx.conversation.act('code.run', {
     language: 'bash',
     program: 'cat data/roots.csv',
-    files: [{ path: 'data/roots.csv', file }],
+    files: [{ path: 'data/roots.csv', fileID: file }],
   });
 
   expect(result).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: 'turnip,7' } });
@@ -378,7 +378,7 @@ test('it reads any file its thread may open, such as one another feature saved t
   const result = await ctx.conversation.act('code.run', {
     language: 'bash',
     program: 'cat beans.png',
-    files: [{ path: 'beans.png', file: picture }],
+    files: [{ path: 'beans.png', fileID: picture }],
   });
 
   expect(result).toMatchObject({
@@ -394,7 +394,7 @@ test("it refuses a task's file to the conversation and to another task", async (
   const input = {
     language: 'bash' as const,
     program: 'cat a.txt',
-    files: [{ path: 'a.txt', file }],
+    files: [{ path: 'a.txt', fileID: file }],
   };
 
   const results = [
@@ -406,7 +406,7 @@ test("it refuses a task's file to the conversation and to another task", async (
     kind: 'invalid',
     issues: [
       {
-        path: ['files', 0, 'file'],
+        path: ['files', 0, 'fileID'],
         message:
           'no file you can open has this ID; check the ID, or ask for the file to be uploaded again',
       },
@@ -426,10 +426,10 @@ test("it refuses the conversation's file to a task", async () => {
   const result = await ctx.task('weekly-harvest').act('code.run', {
     language: 'bash',
     program: 'cat onion.txt',
-    files: [{ path: 'onion.txt', file }],
+    files: [{ path: 'onion.txt', fileID: file }],
   });
 
-  expect(result).toMatchObject({ kind: 'invalid', issues: [{ path: ['files', 0, 'file'] }] });
+  expect(result).toMatchObject({ kind: 'invalid', issues: [{ path: ['files', 0, 'fileID'] }] });
 });
 
 test('it keeps a file to the task when the cause names the conversation, then the task', async () => {
@@ -447,7 +447,7 @@ test('it keeps a file to the task when the cause names the conversation, then th
   const input = {
     language: 'bash' as const,
     program: 'cat garlic.txt',
-    files: [{ path: 'garlic.txt', file: file ?? '' }],
+    files: [{ path: 'garlic.txt', fileID: file ?? '' }],
   };
 
   const results = [
@@ -478,13 +478,13 @@ test('it keeps the file of a run whose cause names no thread out of every thread
   const inConversation = await ctx.conversation.act('code.run', {
     language: 'bash',
     program: 'cat chive.txt',
-    files: [{ path: 'chive.txt', file }],
+    files: [{ path: 'chive.txt', fileID: file }],
   });
 
   const opened = await ctx.user.actByName('files.open', { file });
 
   expect({ inConversation, opened }).toMatchObject({
-    inConversation: { kind: 'invalid', issues: [{ path: ['files', 0, 'file'] }] },
+    inConversation: { kind: 'invalid', issues: [{ path: ['files', 0, 'fileID'] }] },
     opened: { kind: 'done', value: { name: 'chive.txt', bytes: 5 } },
   });
 });
@@ -496,14 +496,14 @@ test("it opens a task's file to the conversation only once the task sends it", a
   const input = {
     language: 'bash' as const,
     program: 'cat beet.txt',
-    files: [{ path: 'beet.txt', file: written.file }],
+    files: [{ path: 'beet.txt', fileID: written.file }],
   };
 
   const before = await ctx.conversation.act('code.run', input);
 
   const sent = await ctx
     .task('weekly-harvest')
-    .act('code.send-file', { file: written.file, caption: 'The beet count' });
+    .act('code.send-file', { fileID: written.file, caption: 'The beet count' });
 
   const after = await ctx.conversation.act('code.run', input);
   const shown = await ctx.readShown();
@@ -527,7 +527,7 @@ test('it takes back a sent file once the user forgets the code run that wrote it
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/beet.txt', 'beet');
 
-  await ctx.conversation.act('code.send-file', { file: written.file });
+  await ctx.conversation.act('code.send-file', { fileID: written.file });
   await ctx.forget({ type: 'code.run', id: written.run });
 
   const shown = await ctx.readShown();
@@ -539,7 +539,7 @@ test('it sends a file that no code run wrote as the source of its own message', 
   const ctx = await setupTest();
   const picture = await ctx.paint();
 
-  await ctx.conversation.act('code.send-file', { file: picture });
+  await ctx.conversation.act('code.send-file', { fileID: picture });
 
   const before = await ctx.readShown();
 
@@ -557,7 +557,7 @@ test('it keeps the message in which it sent a photo, without the photo, once the
   const ctx = await setupTest();
   const photo = await ctx.sendPhotoToTask('fence');
 
-  await ctx.conversation.act('code.send-file', { file: photo });
+  await ctx.conversation.act('code.send-file', { fileID: photo });
   await ctx.forget({ type: 'threads.message', id: 'message-1' });
 
   const shown = await ctx.readShown();
@@ -575,9 +575,9 @@ test('it looks at one corner of a photo that you sent to a task, and sends it to
 
   const region = { left: 0, top: 0, width: 0.5, height: 0.25 };
 
-  const looked = await ctx.looker.actByName('files.look', { file: photo, region });
+  const looked = await ctx.looker.actByName('files.look', { fileID: photo, region });
   const corner = await ctx.readPicture(photo, region);
-  const sent = await ctx.conversation.act('code.send-file', { file: photo });
+  const sent = await ctx.conversation.act('code.send-file', { fileID: photo });
   const shown = await ctx.readShown();
 
   expect({ looked, corner, sent: sent.kind, shown }).toMatchObject({
@@ -591,7 +591,7 @@ test('it looks at one corner of a photo that you sent to a task, and sends it to
 test('it refuses to send a photo that you sent to another task', async () => {
   const ctx = await setupTest();
   const photo = await ctx.sendPhotoToTask('fence');
-  const sent = await ctx.task('seeds').act('code.send-file', { file: photo });
+  const sent = await ctx.task('seeds').act('code.send-file', { fileID: photo });
 
   expect(sent.kind).toBe('invalid');
 });
@@ -599,7 +599,7 @@ test('it refuses to send a photo that you sent to another task', async () => {
 test('it sends a shared picture from any thread', async () => {
   const ctx = await setupTest();
   const picture = await ctx.writeSharedPicture();
-  const sent = await ctx.task('seeds').act('code.send-file', { file: picture });
+  const sent = await ctx.task('seeds').act('code.send-file', { fileID: picture });
 
   expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent', file: picture } });
 });
@@ -620,7 +620,7 @@ test('it leaves the kept streams of a run out of the list of files', async () =>
 test('it refuses to send a file the thread may not open', async () => {
   const ctx = await setupTest();
   const file = await ctx.writeFile('out/kale.txt', 'kale');
-  const result = await ctx.task('weekly-harvest').act('code.send-file', { file });
+  const result = await ctx.task('weekly-harvest').act('code.send-file', { fileID: file });
   const shown = await ctx.readShown();
 
   expect({ result, shown }).toStrictEqual({
@@ -628,7 +628,7 @@ test('it refuses to send a file the thread may not open', async () => {
       kind: 'invalid',
       issues: [
         {
-          path: ['file'],
+          path: ['fileID'],
           message:
             'no file you can open has this ID; check the ID, or ask for the file to be uploaded again',
         },
@@ -644,7 +644,7 @@ test('it refuses to send a file whose stored bytes are damaged, and delivers not
 
   ctx.damageFile(file);
 
-  const result = await ctx.conversation.act('code.send-file', { file });
+  const result = await ctx.conversation.act('code.send-file', { fileID: file });
   const shown = await ctx.readShown();
 
   expect({ result, shown }).toStrictEqual({
@@ -666,7 +666,7 @@ test('it refuses to send a file whose stored bytes are gone, and delivers nothin
 
   ctx.outside.held.delete(file);
 
-  const result = await ctx.conversation.act('code.send-file', { file });
+  const result = await ctx.conversation.act('code.send-file', { fileID: file });
   const shown = await ctx.readShown();
 
   expect({ result, shown }).toStrictEqual({
@@ -688,7 +688,7 @@ test('it refuses to send a file once the conversation has ended, and says why', 
 
   await ctx.endConversation();
 
-  const result = await ctx.conversation.act('code.send-file', { file });
+  const result = await ctx.conversation.act('code.send-file', { fileID: file });
   const shown = await ctx.readShown();
 
   expect({ result, shown }).toStrictEqual({
@@ -713,7 +713,7 @@ test('it keeps nothing from a run whose input file was forgotten between its pre
   const running = ctx.conversation.act('code.run', {
     language: 'bash',
     program: 'cat greens.txt\nwrite out/copy.txt copy',
-    files: [{ path: 'greens.txt', file }],
+    files: [{ path: 'greens.txt', fileID: file }],
   });
 
   await waitFor(() => {
@@ -1038,7 +1038,7 @@ test('it tells the model a damaged input file is damaged, and creates no sandbox
   const result = await ctx.conversation.act('code.run', {
     language: 'bash',
     program: 'cat radish.txt',
-    files: [{ path: 'radish.txt', file }],
+    files: [{ path: 'radish.txt', fileID: file }],
   });
 
   expect({ result, created: ctx.fake.made.length }).toStrictEqual({
@@ -1086,7 +1086,9 @@ test('it forgets a run with its files and the messages that sent them, and count
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/leek.txt', 'leek', 'tasks/weekly-harvest');
 
-  await ctx.task('weekly-harvest').act('code.send-file', { file: written.file, caption: 'Leeks' });
+  await ctx
+    .task('weekly-harvest')
+    .act('code.send-file', { fileID: written.file, caption: 'Leeks' });
 
   const forgotten = await ctx.user.actByName('code.forget', { run: written.run });
   const opened = await ctx.user.actByName('files.open', { file: written.file });
@@ -1178,7 +1180,7 @@ test('it keeps nothing from a run whose input file the user forgot during the ru
   const running = ctx.conversation.act('code.run', {
     language: 'bash',
     program: 'cat greens.txt\nwrite out/copy.txt copy',
-    files: [{ path: 'greens.txt', file: written.file }],
+    files: [{ path: 'greens.txt', fileID: written.file }],
   });
 
   await waitFor(() => {
@@ -1210,7 +1212,7 @@ test('it marks each file a run reads, writes or sends as a file, and its output 
   ).toMatchObject([
     [
       'code.run',
-      { properties: { files: { items: { properties: { file: { field: 'file' } } } } } },
+      { properties: { files: { items: { properties: { fileID: { field: 'file' } } } } } },
       {
         properties: {
           stdout: { field: 'outside-text' },
@@ -1220,7 +1222,7 @@ test('it marks each file a run reads, writes or sends as a file, and its output 
     ],
     [
       'code.send-file',
-      { properties: { file: { field: 'file' } } },
+      { properties: { fileID: { field: 'file' } } },
       { properties: { file: { field: 'file' } } },
     ],
   ]);
@@ -1233,7 +1235,7 @@ test('it loses what a run printed once the user forgets a file it read, and keep
   const ran = await ctx.conversation.act('code.run', {
     language: 'bash',
     program: 'cat greens.txt\nwrite out/copy.txt copy',
-    files: [{ path: 'greens.txt', file: input }],
+    files: [{ path: 'greens.txt', fileID: input }],
   });
 
   invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
@@ -1269,7 +1271,7 @@ test('it loses what a second run printed once the user forgets the run whose fil
   const second = await ctx.conversation.act('code.run', {
     language: 'bash',
     program: 'cat greens.txt\nwrite out/copy.txt copy',
-    files: [{ path: 'greens.txt', file: first.file }],
+    files: [{ path: 'greens.txt', fileID: first.file }],
   });
 
   invariant(second.kind === 'done', `the run ended ${second.kind}`);
@@ -1302,7 +1304,7 @@ test('it erases what asked for a forgotten run, and keeps what asked to send one
 
   const [file = ''] = ctx.readRanFiles(ran.value);
 
-  const sent = await ctx.conversation.act('code.send-file', { file, caption: 'Leeks' });
+  const sent = await ctx.conversation.act('code.send-file', { fileID: file, caption: 'Leeks' });
 
   invariant('actionID' in sent, 'the send is recorded');
 
@@ -1326,14 +1328,14 @@ test('it keeps the record of a send of a file that a run made, once the user for
   const ran = await ctx.conversation.act('code.run', {
     language: 'bash',
     program: 'write out/copy.txt copy',
-    files: [{ path: 'greens.txt', file: input }],
+    files: [{ path: 'greens.txt', fileID: input }],
   });
 
   invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
 
   const [copy = ''] = ctx.readRanFiles(ran.value);
 
-  const sent = await ctx.conversation.act('code.send-file', { file: copy });
+  const sent = await ctx.conversation.act('code.send-file', { fileID: copy });
 
   invariant('actionID' in sent, 'the send is recorded');
 

@@ -46,14 +46,6 @@ export const CONTEXT_OPERATIONS = ['memory.context'] as const;
 // What a task may wait for.
 export const NIXIE_TRIGGERS = ['time.at', 'time.repeats', 'conversation.quiet'] as const;
 
-// What a turn that waits for a model looks again after: a provider, a choice, a key or a rule changes.
-export const MODEL_WAKES = [
-  'models.provider',
-  'models.settings',
-  'secrets.secret',
-  'rules.rule',
-] as const satisfies readonly `${NixieFeatureName | 'secrets'}.${string}`[];
-
 // How many messages in a row threads may wake each other with before one waits for you.
 export const WAKE_LIMIT = 20;
 
@@ -79,6 +71,7 @@ export const LONG_QUESTION_OPERATIONS = [
   'skills.write',
   'skills.edit',
   'skills.retire',
+  'skills.restore',
   'rules.change',
   'rules.grant-task',
   'instructions.change',
@@ -94,9 +87,9 @@ export const TAP_LEVELS = {
   'devices.issue-code': 'none',
   'devices.revoke-passkey': 'fresh',
   'devices.set-auto-lock': 'fresh',
-  'secrets.set-up-lock': 'fresh',
-  'secrets.add-lock-copy': 'fresh',
-  'secrets.replace-recovery-copy': 'fresh',
+  'vault.set-up-lock': 'fresh',
+  'vault.add-lock-copy': 'fresh',
+  'vault.replace-recovery-copy': 'fresh',
   'secrets.reveal': 'fresh',
 } as const satisfies Partial<Record<keyof NixieOperations, Tap>>;
 

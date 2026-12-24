@@ -8,8 +8,8 @@ interface TypedOnPage {
   readonly value: string;
   readonly cardPart: CardPart | undefined;
 
-  // only your passkey opened it
-  readonly isLocked: boolean;
+  // it is kept sealed, so nixie knows it only while it is here
+  readonly isSealed: boolean;
 
   // the only sites a request may carry the value to
   readonly origins: readonly string[];
@@ -48,7 +48,7 @@ interface HeldValue extends HeldOnPage {
 export function createTypedValues(scrub: SecretScrub): TypedValues {
   const held = new Set<HeldValue>();
   const cards = new Map<symbol, string>();
-  const locked = new Map<symbol, string>();
+  const sealed = new Map<symbol, string>();
 
   const findTabRefusal = (tab: string | null): string | null =>
     [...cards.values()].some((holding) => tab === null || holding === tab)
@@ -75,10 +75,10 @@ export function createTypedValues(scrub: SecretScrub): TypedValues {
         cards.set(id, card.tab);
       }
 
-      const opened = typed.find((entry) => entry.isLocked);
+      const opened = typed.find((entry) => entry.isSealed);
 
       if (opened !== undefined) {
-        locked.set(id, opened.tab);
+        sealed.set(id, opened.tab);
       }
 
       const endCard = (): void => {
@@ -90,7 +90,7 @@ export function createTypedValues(scrub: SecretScrub): TypedValues {
         release: () => {
           endCard();
 
-          locked.delete(id);
+          sealed.delete(id);
 
           for (const entry of added) {
             entry.release();
@@ -106,8 +106,8 @@ export function createTypedValues(scrub: SecretScrub): TypedValues {
       findTabRefusal,
       findPictureRefusal: (tab) =>
         findTabRefusal(tab) ??
-        ([...locked.values()].some((holding) => tab === null || holding === tab)
-          ? 'the tab holds a locked secret that nixie typed, so pictures wait until the tab leaves the page'
+        ([...sealed.values()].some((holding) => tab === null || holding === tab)
+          ? 'the tab holds a sealed secret that nixie typed, so pictures wait until the tab leaves the page'
           : null),
     },
   };

@@ -44,7 +44,7 @@ test('it says how the session started, when, on which nixie and on which model, 
 
   expect(lines).toStrictEqual([
     'Start: a new session. Earlier history is in the event log.',
-    'Session started: Sat 8 May, 17:00, Sydney. Each message carries its own time.',
+    'Session started: Sat 8 May 2027, 17:00, Sydney. Each message carries its own time.',
     'nixie version: 2.1.0',
     'Model: orchard-large',
   ]);

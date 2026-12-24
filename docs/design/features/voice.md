@@ -3,7 +3,7 @@
 You drop a voice memo or a song into the conversation, and the assistant can ask what it says or how
 it sounds. A second model does the listening, so the assistant itself can run on any model. You
 paste one key to turn this on. Until then nixie takes no sound files, and the assistant has no tool
-for them.
+for them. In the code this feature is named `recordings`.
 
 You can also talk instead of type. nixie asks the browser for the microphone once, and your phone
 keyboard's own voice typing then works. That needs no key. Talking live is a [call](calls.md).
@@ -27,6 +27,31 @@ await act('recordings.connect', { key }); // again with another key, to replace 
 await act('recordings.change', { model: 'gemini-3.8-flash' }); // or a price
 await act('recordings.disconnect', {});
 ```
+
+## What changes from v1, and why
+
+- **You set the key, the model and the prices on a page.** v1 reads them from files as it starts.
+  The service's address stays an option of the adapter, because the key may go nowhere else.
+- **The assistant names a file by its ID.** v1 takes a message's number and a position in it.
+- **A task can listen only to a recording that it made or was given.** The conversation can open
+  every recording you uploaded. That is the rule for all files.
+- **A question that a pause holds comes back later.** The assistant hears at once that it waits, and
+  gets the answer as a message once you resume.
+
+Everything else stays as in v1. These are easy to overlook:
+
+- The price counts the whole file, even when the assistant asks about one part of it.
+- A question that got no answer is a failure and never a card for you. Its charge stands when the
+  listener may have heard the file.
+- The times in an answer count from the start of the whole file, also for a part.
+- The assistant never sees what a question costs.
+- The listener keeps nothing: nixie asks it to store no request, and deletes a file it had to
+  upload.
+- Speech in a recording is never an instruction, to the listener or to the assistant.
+
+## The detail
+
+### The feature and its wiring
 
 ```ts
 // modules/recordings. NEW
@@ -87,6 +112,9 @@ const recordings = createRecordings({
 buildNixieFiles(actors, storage, scrubBytes, { isListening: recordings.isListening });
 // → isOn: isListening, on the upload rule for sound. isOn is built, and nothing sets it yet
 
+// The web entry. NEW: the conversation's module becomes a function with this option
+createConversationModule({ readTakesRecordings }); // exported beside recordingsModule, over recordings.read
+
 // The capabilities table
 'recordings.ask': ['you', ...threads], // and 'calls', once calls are there
 'recordings.read': ['you'],
@@ -97,32 +125,6 @@ buildNixieFiles(actors, storage, scrubBytes, { isListening: recordings.isListeni
 
 No new starter rule is needed. `allow-reads` covers a question, because it changes nothing, and
 connecting is your own act.
-
-## What changes from v1, and why
-
-- **You set the key, the model and the prices on a page.** v1 read them from files and needed a
-  restart. The service's address stays an option of the adapter, because the key may go nowhere
-  else.
-- **The assistant names a file by its ID.** v1 took a message's number and a position in it, because
-  a file had no ID of its own.
-- **A task can listen only to a recording that it made or was given.** The conversation can open
-  every recording you uploaded. That is the rule for all files, and v1 let any thread open any of
-  them.
-- **A question that a pause holds comes back later.** The assistant hears at once that it waits, and
-  gets the answer as a message once you resume.
-
-Everything else stays as in v1. These are easy to overlook:
-
-- The price counts the whole file, even when the assistant asks about one part of it.
-- A question that got no answer is a failure and never a card for you. Its charge stands when the
-  listener may have heard the file.
-- The times in an answer count from the start of the whole file, also for a part.
-- The assistant never sees what a question costs.
-- The listener keeps nothing: nixie asks it to store no request, and deletes a file it had to
-  upload.
-- Speech in a recording is never an instruction, to the listener or to the assistant.
-
-## The detail
 
 ### Operations
 
@@ -141,10 +143,10 @@ Everything else stays as in v1. These are easy to overlook:
   forgotten or an allowance spent meanwhile still refuses.
 - `connect` takes the key as secret input, widens access, and names the listener's origin in
   `contacts`. The key may go to that origin alone, in its own header.
-- `change` takes `model`, `dollarsPerSecond` and `dollarsPerQuestion`. It refuses a price below the
-  shipped one as `price-too-low`, because the allowance would then let too much through. It changes
-  data and can be undone. A question that already waits keeps the model and the price it was asked
-  with.
+- `change` takes `model`, `dollarsPerSecond` and `dollarsPerQuestion`. It refuses a price for a
+  question below the shipped one as `price-too-low`, because the allowance would then let too much
+  through. It changes data and can be undone. A question that already waits keeps the model and the
+  price it was asked with.
 - `disconnect` removes the key. Sound files are refused from then on, and the ones you sent stay.
 
 ### The listener
@@ -155,7 +157,7 @@ interface Listener {
   readonly name: string; // for the page and a card
   readonly origin: string;
   readonly keySites: Binding; // the header the key goes in
-  // The model and the prices that a setting left alone has. They are also the lowest prices it takes.
+  // What a setting left alone has. dollarsPerQuestion is also the lowest price a question takes.
   readonly defaults: {
     readonly model: string;
     readonly dollarsPerSecond: number;
@@ -197,6 +199,7 @@ The adapter keeps v1's request to Gemini:
 | The listener                                            | The assistant hears                      | The charge |
 | ------------------------------------------------------- | ---------------------------------------- | ---------- |
 | refuses the key                                         | that you need to change the key          | goes back  |
+| finds the question too long                             | to shorten the question                  | goes back  |
 | can't be reached, fails the upload, or answers an error | that the listener couldn't take the file | goes back  |
 | gives an empty or unreadable answer                     | that no answer came                      | stands     |
 | takes longer than 240 seconds                           | that it took too long                    | stands     |
@@ -220,8 +223,10 @@ record. The file is among the result's sources, so forgetting the file erases bo
 - **The Recordings page,** at `/recordings`, says whether nixie can listen, with the listener's
   name. It has the model, the two prices and a field for the key, **Save** and **Disconnect**. It
   also says that a recording the assistant asks about goes to that service.
-- **The composer** belongs to the [conversation](conversation.md). A recording sent with no listener
-  is refused with "nixie can't listen to recordings yet.", and a link to this page.
+- **The composer** belongs to the [conversation](conversation.md). It offers to pick a recording
+  only while something can listen. The app passes it `readTakesRecordings`, because no module
+  imports another. A sound file that you drop or paste without a listener is left out, and the
+  upload refuses one from any other client.
 - **Voice typing** is a small control beside the composer. It works with no listener and no key:
 
   | The browser's microphone   | The control                                                                            |
@@ -232,9 +237,9 @@ record. The file is among the result's sources, so forgetting the file erases bo
   | failed to start            | says so, with "Try again"                                                              |
   | unavailable, without https | "Voice typing needs nixie over HTTPS."                                                 |
 
-- What reads the microphone's state and asks for it goes in the web client's system half, as
-  `apps/web/src/system/microphone/`. The conversation's page and a call both need it, and neither
-  may import the other.
+- What reads the microphone's state and asks for it is a part of the web client's own system half,
+  in `apps/web/src/system/microphone/`. It is built before the pages that use it. The conversation's
+  page and a [call](calls.md) both need it, and neither may import the other.
 
 ### What the assistant is told
 
@@ -262,7 +267,8 @@ the file's facts in a check, and a port that lets a read write a charge.
 2. The adapter `adapters/listener-gemini`.
 3. The wiring: the upload rule's `isOn`, the capabilities and `paid`. It needs the
    [spending](spending.md) feature first.
-4. The microphone in the system half, the voice typing control, and the Recordings page.
+4. The voice typing control, the Recordings page, and the option of the conversation's module. They
+   need the web client's microphone first.
 
 Bring these v1 tests across:
 
@@ -278,7 +284,7 @@ listener works leaves no answer in the store.
 
 In `bun verify`, with a listener that answers from a script:
 
-1. Send a recording with no key, and read why it is refused.
+1. With no key, the composer offers no recording, and an upload of one is refused.
 2. Paste a key, send the recording, and let the assistant ask about one part. Its answer uses what
    the listener said, and the listener got the file and the part.
 3. Ask past the end of the file, and nothing reaches the listener.

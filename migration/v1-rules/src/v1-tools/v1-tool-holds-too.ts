@@ -12,6 +12,10 @@ export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
     'notebook.find',
     { operations: ['notebook.list'], reason: "v1's notebook.find listed notes without a query" },
   ],
+  [
+    'skills.retire',
+    { operations: ['skills.restore'], reason: "v1's skill.retire restored a retired skill too" },
+  ],
 ]);
 
 // by the v1 effect an effects-only hold lists

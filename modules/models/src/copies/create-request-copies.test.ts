@@ -12,7 +12,7 @@ async function setupTest(options: { bytes?: number; known?: readonly string[] } 
   const outside = createOutsideStorage();
 
   const createParts = () => {
-    const vault = secrets.create({
+    const secretsService = secrets.create({
       alsoKnown: new Set(options.known),
     });
 
@@ -22,7 +22,7 @@ async function setupTest(options: { bytes?: number; known?: readonly string[] } 
         storage: outside.storage,
         days: 7,
         bytes: options.bytes ?? 1_000_000,
-        scrubText: vault.scrubText,
+        scrubText: secretsService.scrubText,
       }),
     });
 
@@ -46,14 +46,14 @@ async function setupTest(options: { bytes?: number; known?: readonly string[] } 
       ],
     });
 
-    return { vault, models, garden };
+    return { secretsService, models, garden };
   };
 
   let parts = createParts();
 
   let testHost = await startTestHost({
     features: [parts.models.feature, parts.garden],
-    services: [parts.vault],
+    services: [parts.secretsService],
     startMs: 1_000_000,
     workers: 'running',
   });
@@ -132,14 +132,17 @@ async function setupTest(options: { bytes?: number; known?: readonly string[] } 
     restart: async () => {
       parts = createParts();
 
-      testHost = await testHost.restart([parts.models.feature, parts.garden], [parts.vault]);
+      testHost = await testHost.restart(
+        [parts.models.feature, parts.garden],
+        [parts.secretsService],
+      );
 
       await waitForQuiet();
     },
     crash: async () => {
       parts = createParts();
 
-      testHost = await testHost.crash([parts.models.feature, parts.garden], [parts.vault]);
+      testHost = await testHost.crash([parts.models.feature, parts.garden], [parts.secretsService]);
 
       await waitForQuiet();
     },

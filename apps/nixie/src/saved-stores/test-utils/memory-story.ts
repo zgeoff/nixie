@@ -13,7 +13,7 @@ export const MEMORY_STORY: StoryPart = {
     const pump = await writeItem(nixie, {
       text: 'Wrap the pump before the first frost',
       subject: 'shared',
-      from: [{ type: 'memory.item', id: well }],
+      sourceIDs: [{ type: 'memory.item', id: well }],
       until: later + 9000 * HOUR_MS,
       gist: 'the pump in winter',
       topic: 'home/garden',
@@ -22,25 +22,25 @@ export const MEMORY_STORY: StoryPart = {
     });
 
     await nixie.act('memory.edit', {
-      item: well,
+      itemID: well,
       version: 1,
       text: 'The well freezes by December',
     });
 
     await nixie.act('memory.edit', {
-      item: well,
+      itemID: well,
       version: 2,
-      from: [{ type: 'memory.item', id: pump }],
+      sourceIDs: [{ type: 'memory.item', id: pump }],
       until: later + 9000 * HOUR_MS,
       triggers: ['well'],
     });
 
     const shed = await writeItem(nixie, { text: 'I like the smell of the shed', subject: 'self' });
 
-    await nixie.act('memory.retire', { item: shed, version: 1 });
-    await nixie.act('memory.restore', { item: shed, version: 1 });
-    await nixie.act('memory.pin', { item: shed, version: 1, isPinned: true });
-    await nixie.act('memory.pin', { item: shed, version: 1, isPinned: false });
+    await nixie.act('memory.retire', { itemID: shed, version: 1 });
+    await nixie.act('memory.restore', { itemID: shed, version: 1 });
+    await nixie.act('memory.pin', { itemID: shed, version: 1, isPinned: true });
+    await nixie.act('memory.pin', { itemID: shed, version: 1, isPinned: false });
 
     await writeItem(nixie, { text: 'The kettle whistles', subject: 'shared', isPinned: true });
 
@@ -49,7 +49,7 @@ export const MEMORY_STORY: StoryPart = {
       subject: 'owner',
     });
 
-    await nixie.act('memory.forget', { item: forgotten, version: 1 });
+    await nixie.act('memory.forget', { itemID: forgotten, version: 1 });
 
     await writeItem(nixie, { text: 'The gate sticks this week', subject: 'owner', until: later });
 

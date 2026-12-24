@@ -201,18 +201,7 @@ test.each([
     { kind: 'tap-refused', why: 'wrong-key' },
     'The key of your passkey did not open it, so nothing changed. Press again.',
   ],
-  [
-    { kind: 'lock-closed', why: 'no-copy' },
-    'This passkey opens no locked secret yet. Open Locked secrets to give it a copy of the key.',
-  ],
-  [
-    { kind: 'lock-closed', why: 'no-key' },
-    'This passkey can’t open locked secrets in this browser. Use another passkey.',
-  ],
-  [
-    { kind: 'lock-closed', why: 'bad-copy' },
-    'What nixie holds for this passkey did not open. Use another passkey or the recovery code.',
-  ],
+  [{ kind: 'lock-closed', sentence: 'The gate is rusted shut.' }, 'The gate is rusted shut.'],
   [
     { kind: 'needs-tap', level: 'recent', hasPasskey: true },
     'This takes your passkey, so nothing changed. Press again to use it.',

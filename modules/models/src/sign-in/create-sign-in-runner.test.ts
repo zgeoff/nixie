@@ -49,16 +49,16 @@ async function setupTest(policy: Policy = allowAll) {
   const providers = [buildCodeProvider('orchard')];
 
   const createParts = () => {
-    const vault = secrets.create({ alsoKnown: new Set() });
+    const secretsService = secrets.create({ alsoKnown: new Set() });
 
-    return { vault, models: createModels({ providers }) };
+    return { secretsService, models: createModels({ providers }) };
   };
 
   let built = createParts();
 
   let testHost = await startTestHost({
     features: [built.models.feature],
-    services: [built.vault],
+    services: [built.secretsService],
     policy,
     network: {
       ...outside.network,
@@ -74,7 +74,7 @@ async function setupTest(policy: Policy = allowAll) {
     },
     startMs: 1_000_000,
     workers: 'running',
-    scrubText: (text) => built.vault.scrubText(text),
+    scrubText: (text) => built.secretsService.scrubText(text),
     log: (kind, fields) => {
       lines.push(JSON.stringify([kind, fields]));
     },
@@ -115,7 +115,7 @@ async function setupTest(policy: Policy = allowAll) {
     restart: async () => {
       built = createParts();
 
-      testHost = await testHost.restart([built.models.feature], [built.vault]);
+      testHost = await testHost.restart([built.models.feature], [built.secretsService]);
 
       await waitForQuiet();
     },
@@ -137,7 +137,7 @@ async function setupTest(policy: Policy = allowAll) {
 
       const sealing = withSecrets(
         { ...outside.network, localOrigins: new Set() },
-        built.vault.unsealing,
+        built.secretsService.unsealing,
       );
 
       const opened = createNetworkPass(
@@ -171,8 +171,8 @@ async function setupTest(policy: Policy = allowAll) {
         clear: z.record(z.string(), z.json()).parse(JSON.parse(row.clear)),
       }));
     },
-    canHoldSecret: (event: Parameters<typeof built.vault.canHoldSecret>[0]) =>
-      built.vault.canHoldSecret(event),
+    canHoldSecret: (event: Parameters<typeof built.secretsService.canHoldSecret>[0]) =>
+      built.secretsService.canHoldSecret(event),
     readActionID: () =>
       testHost.read(built.models.feature, async (tx) => {
         const row = await tx.db

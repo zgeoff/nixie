@@ -9,7 +9,7 @@ import { startSecretProbeHost } from './start-secret-probe-host.ts';
 // A TLS site on loopback for shed.test that renews a grant at /token and answers a read with what
 // the test sets, and the standard distribution's host started on an installed store with a network
 // that trusts the site.
-async function setupTest() {
+async function setupTest(rootKey?: Uint8Array) {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-secret-probe-'));
 
   onTestFinished(() => {
@@ -47,7 +47,7 @@ async function setupTest() {
     certificate.cert,
   );
 
-  const store = await writeInstalledStore(folder);
+  const store = await writeInstalledStore(folder, undefined, rootKey);
 
   const mountedSecrets = new Set<string>();
 
@@ -152,5 +152,19 @@ test('it scrubs the root key, and a sandbox host token that was read while nixie
     value: {
       result: { value: { text: '[secret removed] and [secret removed] and [secret removed]' } },
     },
+  });
+});
+
+test('it scrubs a root key whose 32 bytes are text, as that text, from the result an action keeps', async () => {
+  const ctx = await setupTest(new TextEncoder().encode('thistle-Barrow-7731-fennel-Gate9'));
+  const sent = await ctx.put('shed-token-larkspur');
+
+  ctx.reply.text = 'the key is thistle-Barrow-7731-fennel-Gate9';
+
+  const kept = await ctx.read(sent);
+
+  expect(kept).toMatchObject({
+    kind: 'done',
+    value: { result: { value: { text: 'the key is [secret removed]' } } },
   });
 });

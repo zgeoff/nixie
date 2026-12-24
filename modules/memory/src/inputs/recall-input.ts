@@ -8,7 +8,7 @@ import {
   MEMORY_SUBJECTS,
 } from '../constants.ts';
 
-// With neither query nor items, recall lists the newest items.
+// With neither query nor itemIDs, recall lists the newest items.
 export const recallInput = z
   .strictObject({
     query: z
@@ -18,42 +18,46 @@ export const recallInput = z
       })
       .optional()
       .describe(
-        'What to look for, such as "when the library closes". Leave it out to list the newest items.',
+        'What to look for, such as "when the library closes". It matches by words and by meaning, among items in use. Leave it out to list the newest items.',
       ),
-    items: z
+    itemIDs: z
       .array(field.id('memory.item'))
       .min(1)
       .max(MAX_NAMED_ITEMS, {
-        error: `set items to a list of at most ${MAX_NAMED_ITEMS} item IDs or short IDs`,
+        error: `set itemIDs to a list of at most ${MAX_NAMED_ITEMS} IDs`,
       })
       .optional()
       .describe(
-        'Item IDs or short IDs to read, in the order you want them. Send either query or items.',
+        "The items to read, in the order you want them, retired ones too. missing lists any that can't be read. Pass query or itemIDs, not both.",
       ),
     subjects: z
       .array(z.enum(MEMORY_SUBJECTS))
       .min(1)
       .optional()
-      .describe('Keep only items of these subjects. Leave it out for every subject.'),
+      .describe(
+        'Only items of these subjects: owner, shared or self. Leave it out for every subject. It has no effect with itemIDs.',
+      ),
     includeRetired: z
       .boolean()
       .optional()
-      .describe('List retired items too. Leave it out to list only items in use.'),
+      .describe('true lists retired items too. It works only when you list with no query.'),
     includeHistory: z
       .boolean()
       .optional()
       .describe(
-        'Add every earlier version of each item. Leave it out for the current version only.',
+        'true adds every earlier version of each item. Leave it out for the current version only.',
       ),
     limit: z
       .int()
       .min(1)
       .max(MAX_RECALL_LIMIT, { error: `set limit to a whole number from 1 to ${MAX_RECALL_LIMIT}` })
       .optional()
-      .describe(`The most items to return. Leave it out for ${DEFAULT_RECALL_LIMIT}.`),
+      .describe(
+        `The most items to return, up to ${MAX_RECALL_LIMIT}. Leave it out for ${DEFAULT_RECALL_LIMIT}.`,
+      ),
   })
-  .refine((input) => input.query === undefined || input.items === undefined, {
-    error: 'send either query or items, not both',
+  .refine((input) => input.query === undefined || input.itemIDs === undefined, {
+    error: 'send either query or itemIDs, not both',
   });
 
 export type RecallInput = z.infer<typeof recallInput>;

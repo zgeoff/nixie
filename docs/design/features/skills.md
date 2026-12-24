@@ -27,68 +27,13 @@ await act('skills.edit', {
   changes: [{ find: 'net 30', replace: 'net 14' }], // NEW, beside body and append
 });
 await act('skills.retire', { name: 'seed-order' });
-await act('skills.restore', { name: 'seed-order' }); // NEW. Today it is skills.retire with a flag
+await act('skills.restore', { name: 'seed-order' });
 
-// Your page also uses these. All are NEW.
+// Yours alone. All are NEW.
 await act('skills.open', { skillID: 'skl_4f2a', version: 3 }); // any skill, at any version
 await act('skills.switch', { name: 'seed-order', isOn: false }); // for the conversation
-await act('skills.notices', { limit: 50 }); // what others changed, for the lines in the timeline
+await act('skills.notices', { limit: 50 }); // what your rules let through, for the timeline
 await act('skills.undo', { changeID });
-```
-
-```ts
-// modules/skills
-export function skills(options: SkillsOptions) {
-  const versions = createSkillVersions(); // @heynixie/versions, with undo: true (NEW)
-  const held = createHeldSkills(options.assistantActorID); // every skill, in memory
-
-  const kit = defineFeature<SkillsTables>()({
-    name: 'skills',
-    subjects: { skill: { shortIDPrefix: 'skl' } },
-    migrations: [...versions.migrations],
-  });
-  // …operations
-
-  return {
-    feature,
-    catalog, // the agent: the list of skills that opens a transcript
-    gate, // the agent: shows a skill before the first use of a tool that the skill covers
-    listShownItems, // the agent: which skills a result has shown
-    pickNamed, // NEW. tasks: checks the names that a task is given
-    readFolder, // NEW. code: every file of one skill, for a code run
-  };
-}
-```
-
-```ts
-// The distribution
-const skilling = skills({
-  assistantActorID,
-  renderOutsideText,
-  readListed: async (wired, threadID) => // NEW, in place of conversationThreadID
-    threadID === CONVERSATION_THREAD_ID ? 'on' : tasked.readTaskSkills(wired, threadID),
-  included: [screens.widgetSkill], // NEW. Skills that a feature brings, as { name, files }
-});
-
-agent.create({ gate: skilling.gate, listShownItems: skilling.listShownItems, … });
-createTasks({ pickSkills: skilling.pickNamed, … }); // tasked.readTaskSkills is NEW, tasks'
-code({ readSkill: skilling.readFolder, … });
-
-// Who may call what
-'skills.read': ['conversation', 'tasks'],
-'skills.write': ['you', 'conversation', 'tasks'],
-'skills.edit': ['conversation', 'tasks'],
-'skills.retire': ['you', 'conversation', 'tasks'],
-'skills.restore': ['conversation', 'tasks'], // NEW
-'skills.list': ['you'],
-'skills.open': ['you'], // NEW, and the three below
-'skills.switch': ['you'],
-'skills.notices': ['you'],
-'skills.undo': ['you'],
-
-// The starter rule. It gains skills.restore.
-{ name: 'allow-skills', ruling: 'allow', impact: { destinations: 'none' },
-  effects: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'] }
 ```
 
 ## What changes from v1, and why
@@ -100,9 +45,11 @@ code({ readSkill: skilling.readFolder, … });
   conversation gets.
 - **The card for an edit says what the edit does to the text.** Today one box holds the new text,
   and you can't tell whether it replaces the instructions or goes at the end.
-- **Undo takes back one change, and a second button does what v1's undo did.** That one puts your
-  skill back, or removes a skill that only the assistant wrote. Undo alone keeps the good versions
-  before a bad edit.
+- **An addition: Undo takes back one change.** A second button does what v1's undo did. That one
+  puts your skill back, or removes a skill that only the assistant wrote. Undo alone keeps the good
+  versions before a bad edit.
+- **The line in the conversation shows the words of that one change.** v1 shows all that differs
+  from your version each time, so a small edit is hard to find. The page still compares with yours.
 - **`skills.restore` is a tool of its own.** A retirement and its reverse need different words on a
   card, and a flag that turns a tool around is easy to get wrong.
 - **Related memories after a change come from [memory](memory.md),** so skills knows nothing of it.
@@ -130,18 +77,84 @@ Everything else stays as in v1. These behaviours are easy to miss:
 
 ## Choices only you can make
 
-1. **Should a new skill be on for the conversation by itself?** My pick is yes, for yours, the
-   assistant's and the ones that a feature brings. A skill costs one line in the list until the
-   assistant reads it. The other way is to turn on each skill that comes with a feature, as in v1.
-   Until you do, the assistant uses that feature's tools without their instructions.
-2. **Should a task that names no skills get the same ones as the conversation?** My pick is yes. The
-   other way is v1's, where the assistant has to remember to pass each one. A task still gets fewer
-   when it is made with a list.
-3. **When you change a skill that the assistant wrote, should it stay one skill?** My pick is yes,
-   with one history. In v1 you would add your own under the same name, and the assistant's would
-   still stand in front of it.
+1. **Is a new skill on for the conversation by itself?** My pick is yes, for yours, the assistant's
+   and the ones that a feature brings. A skill costs one line until the assistant reads it. In v1
+   you turn on each skill that comes with a feature.
+2. **Does a task that names no skills get the same ones as the conversation?** My pick is yes, so
+   the assistant doesn't have to remember each one. In v1 such a task gets none.
+3. **When you edit a skill that the assistant wrote, does it stay one skill?** My pick is yes, with
+   one history. In v1 you add your own under the same name, and the assistant's stands in front.
 
 ## The detail a builder needs
+
+### The module and its wiring
+
+```ts
+// modules/skills
+export function skills(options: SkillsOptions) {
+  const versions = createSkillVersions(); // @heynixie/versions, with undo: true (NEW)
+  const held = createHeldSkills(options.isOwner); // every skill, in memory
+
+  const kit = defineFeature<SkillsTables>()({
+    name: 'skills',
+    subjects: { skill: { shortIDPrefix: 'skl' }, switch: { shortIDPrefix: 'sks' } }, // NEW: switch
+    migrations: [...versions.migrations],
+  });
+  // …operations
+
+  return {
+    feature,
+    catalog, // the agent: the list of skills that opens a transcript
+    gate, // the agent: shows a skill before the first use of a tool that the skill covers
+    listShownItems, // the agent: which skills a result has shown
+    pickNamed, // NEW. tasks: checks the names that a task is given
+    readFolder, // NEW. code: every file of one skill, for a code run
+  };
+}
+```
+
+```ts
+// The distribution
+const readListed = async (wired: WiredRead, threadID: string) => // NEW
+  threadID === CONVERSATION_THREAD_ID ? 'all' : tasked.readTaskSkills(wired, threadID); // tasks'
+
+const skilling = skills({
+  isOwner, // NEW, in place of assistantActorID. What anyone else writes is the assistant's
+  renderOutsideText,
+  readListed, // NEW, in place of conversationThreadID
+  included: [screens.widgetSkill], // NEW. Skills that a feature brings, as { name, files }
+});
+
+agent.create({
+  // NEW. The agent asks a gate with plain values, so the app reads the list first. readPorts is
+  // the host's, which the app has once the host is open.
+  gate: async (query, signal) => {
+    const listed = await readPorts((wired) => readListed(wired, query.threadID));
+
+    return skilling.gate({ ...query, listed }, signal);
+  },
+  listShownItems: skilling.listShownItems,
+  …
+});
+createTasks({ pickSkills: skilling.pickNamed, … }); // NEW
+code({ readSkill: skilling.readFolder, … }); // NEW
+
+// Who may call what
+'skills.read': ['you', 'conversation', 'tasks'],
+'skills.write': ['you', 'conversation', 'tasks'],
+'skills.edit': ['you', 'conversation', 'tasks'],
+'skills.retire': ['you', 'conversation', 'tasks'],
+'skills.restore': ['you', 'conversation', 'tasks'],
+'skills.list': ['you'],
+'skills.open': ['you'], // NEW, and the three below
+'skills.switch': ['you'],
+'skills.notices': ['you'],
+'skills.undo': ['you'],
+
+// The starter rule
+{ name: 'allow-skills', ruling: 'allow', impact: { destinations: 'none' },
+  effects: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'] }
+```
 
 ### Which skill a name means
 
@@ -161,19 +174,21 @@ There are three layers: yours, the assistant's, and the ones that features bring
 
 ```ts
 // NEW in SkillsOptions
-readonly readListed: WiredReadPort<[threadID: string], 'on' | readonly string[] | null>;
+readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean; // an event names its actor by ID alone
+readonly readListed: WiredReadPort<[threadID: string], 'all' | readonly string[] | null>;
 readonly included: readonly { name: string; files: Readonly<Record<string, string>> }[];
 ```
 
-`'on'` is every skill in force that you haven't switched off. A list is those names alone. `null`,
-for a thread of any other feature, is none. The catalog, the gate, `readFolder` and every operation
-with a name ask this one port. An operation finds its thread with
-`findAskingThread(tx.action.cause)`.
+`'all'` is every skill in force that you haven't switched off. A list is those names alone. `null`,
+for a thread of any other feature, is none. The catalog, `readFolder` and every operation with a
+name ask this one port, and the gate takes its answer as `listed`. An operation finds its thread
+with `findAskingThread(tx.action.cause)`. When you ask yourself, there is no thread, and you have
+every skill in force.
 
 - A name off the list is refused as `not-listed`, before a card shows. A task may still write a
   skill under a name that no skill has.
 - The list of a task holds names, so it follows a skill that the assistant changes while the task
-  works.
+  works. A task with no list follows the switches too, so a skill you turn on later reaches it.
 - `pickNamed` takes the asking action and the names. It says that all of them are found, or gives
   the unknown ones beside those that the caller could have named. The assistant can give a task only
   a skill that is on.
@@ -182,8 +197,8 @@ with a name ask this one port. An operation finds its thread with
   the thread's list it gives `null`.
 - A name on a task's list that is gone by the time it works shows in the catalog as missing, and the
   task is told to say so in its report.
-- A switch belongs to the name. When the assistant's version stands in for a skill you switched off,
-  it is off too.
+- A switch covers every skill of the name. When the assistant's version starts to stand in for a
+  skill you switched off, it is off too, and yours is still off if it comes back.
 
 ### Operations
 
@@ -191,7 +206,8 @@ with a name ask this one port. An operation finds its thread with
 // skills.edit: TextEdit is the shared one that the notebook page shows
 { name; version; path?: string } & TextEdit // no path: the instructions, without the header
 // refuses: not-listed, stale { version }, unchanged, refused { problems }, and
-{ kind: 'no-match' | 'many-matches'; change: number }
+{ kind: 'no-match'; change: number }
+{ kind: 'many-matches'; change: number; count: number } // how many times it matched
 
 // skills.retire and skills.restore
 { name } // → { kind: 'retired' | 'restored', name }
@@ -210,16 +226,19 @@ with a name ask this one port. An operation finds its thread with
 // → what skills.list shows of it, and
 {
   contents: { path: string; text: string | null }[]; // null once that version is forgotten
-  before: { path: string; text: string | null }[]; // the version before, for the marked changes
+  before: { path: string; text: string | null }[]; // what was in force for the name until then
+  yours: { path: string; text: string | null }[] | null; // the skill of yours behind it, if any
   history: { changeID; kind; version: number; atMs: number; actorID: string }[]; // newest first
 }
 
 // skills.switch
 { name: string; isOn: boolean } // → { isOn }. Refuses not-found
 
-// skills.notices → each change that you didn't make yourself, newest first
-{ changeID; skillID; name; atMs; kind: 'written' | 'edited' | 'retired' | 'restored';
-  number: number; isNew: boolean; undo: 'available' | 'undone' | 'changed-since' }[]
+// skills.notices → each write and edit by the assistant that no card asked about, newest first
+{ changeID; actionID; skillID; name; atMs; version: string; number: number;
+  isNew: boolean; // no skill had the name
+  hasYours: boolean; // one of yours is behind it
+  undo: 'available' | 'undone' | 'changed-since' }[]
 
 // skills.undo
 { changeID: string } // → { state: 'in-force' | 'retired' }
@@ -237,13 +256,15 @@ with a name ask this one port. An operation finds its thread with
 - **`skills.undo`** of a new skill retires it, of an edit puts back the version before, and of a
   retirement brings the skill back. It takes only the latest change. The page's "Bring back" is the
   undo of the retirement.
+- A write to a retired name of the assistant's makes two changes, a restore and an edit. It gives
+  one notice, and its undo retires the skill again, so the old words don't come back into force.
 - **Impact.** Every change stays inside nixie and closes an older card for the same skill. For your
   rules, a write and an edit are `undoable: false`: `skills.undo` brings the text back, and not what
   the assistant did by it meanwhile. A retirement and a restore are `undoable: true`.
 - **Effects.** `skills.edit`, `skills.retire` and `skills.restore` each declare their own name and
   `skills.write`. A rule that asks or denies matches any effect of a call, so one on writing covers
   them all. A rule that allows has to name both.
-- A card for any of them waits 14 days, and `skills.restore` joins that list.
+- A card for any of them waits 14 days.
 
 ### The card for an edit
 
@@ -276,15 +297,24 @@ assistant's.
 
 ### What is stored
 
-| Event                                                                  | Clear                       | Sealed                         |
-| ---------------------------------------------------------------------- | --------------------------- | ------------------------------ |
-| `skills.skill-written`, `-edited`                                      | the version, `isUserWorded` | the name and every file's text |
-| `skills.skill-retired`, `-restored`                                    | the version                 |                                |
-| `skills.switched` (NEW), which references each skill that has the name | `isOn`                      | the name                       |
+| Event                                                     | Clear                                                                       | Sealed                         |
+| --------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------ |
+| `skills.skill-written`, `-edited`                         | the version, `isUserWorded`, `actionID`, `isAsked`, `isRevival`, `follows`  | the name and every file's text |
+| `skills.skill-retired`, `-restored`                       | the version                                                                 |                                |
+| `skills.switched` (NEW), on a new subject `skills.switch` | `isOn`, the IDs of the skills with the name, or the name of an included one |                                |
 
 - `isUserWorded` is true when the actor is you, or `tx.action.edits` isn't empty.
+- `follows` holds the ID and the version number of the skill that was in force, when that was
+  another record. `skills.open` takes `before` from it, so the assistant's first change to a skill
+  of yours shows only the changed words. `isRevival` marks an edit that also brought the skill back.
+- `isAsked` is true when `tx.action.approvedBy` isn't null. `skills.notices` leaves those out,
+  because you saw the words on the card.
+- A switch holds no words, so a forget has nothing to erase in it. The commit that first writes a
+  skill under an off name adds a `skills.switched` for the new record. The name of an included skill
+  comes from the code.
 - The four tables are those that `@heynixie/versions` makes: `skills_skill_items`, `_versions`,
-  `_changes` and `_flags`. The switches are held in memory, as the skills are.
+  `_changes` and `_flags`. The switches and these clear fields are held in memory, as the skills
+  are.
 - A shown item names a skill by its ID and version number. An included one has neither, so its shown
   item is its name with a hyphen for the colon, and the start of its content hash:
   `skills:screens-widgets-9c1f02ab@1`.
@@ -296,9 +326,9 @@ assistant's.
 - **`/skills/$skillID`** shows the files of any skill at any version. The skill in force has an
   editor for each file, and saves them with one `skills.write`. When the skill changed meanwhile, it
   keeps your text and offers the new version beside it.
-- Its history marks the changed words in each file. Its buttons retire the skill in force, bring
-  back a retired one, and forget. To edit a skill of yours that the assistant's stands in for,
-  retire the assistant's first.
+- Its history marks the changed words in each file, against the version before or against yours. Its
+  buttons retire the skill in force, bring back a retired one, and forget. To edit a skill of yours
+  that the assistant's stands in for, retire the assistant's first.
 - An included skill opens without an editor.
 - **"Add a skill"** takes a folder or pasted files. It shows every problem that the checks find, and
   asks before it replaces a skill of the same name.
@@ -308,6 +338,8 @@ assistant's.
   version 9c1f02ab41d0, under your rule allow-skills". It opens to the changed words in each file,
   with Undo and "Put yours back", or "Remove the skill" when you have none of that name. That second
   button is `skills.retire`. Once a later version is in force, the line says so and offers neither.
+  The rule comes from the record of the action, which `kernel.activity` returns with the rule it
+  credits. As in v1, a change that you approved on a card gets no line.
 
 ### When something happens in the middle
 
@@ -317,26 +349,30 @@ assistant's.
   still names it until the next transcript opens. A read of it is refused as `not-listed`, and the
   gate no longer shows it.
 - **You forget a skill.** Each result that showed its text is erased, and so are the refusals that
-  named it. A switch for that name goes too.
+  named it. When the one behind it comes back, it is on or off as you left it.
 - **The same write comes twice.** The second is refused as `unchanged`, or as `stale` when it named
   no version.
 
 ## How it's built
 
-Built: read, write, edit with `body` or `append`, retire, the checks, the list, the gate for the
-conversation, and versions. The steps left:
+Built: read, write, edit with `body` or `append`, retire, restore, the checks, the list, the gate
+for the conversation, and versions. The steps left:
 
-1. Split `skills.restore` off, keep `files` a list, and add the rest of `TextEdit` with the card.
+1. Keep `files` a list, and take `isOwner`. Add the rest of `TextEdit` with the card, once
+   `libs/text-edit` is built.
 2. Record `isUserWorded` and add the two refusals that rest on whose words they are and who retired.
-3. Take `readListed` in place of the conversation's thread, in the catalog, the operations and the
-   gate. The gate has no way to read today, so this waits for the agent to give it one. Then add
-   `pickNamed`, `readFolder` and the missing names.
+3. Take `readListed` in place of the conversation's thread, in the catalog and the operations, and
+   `listed` in the gate, and add `pickNamed`, `readFolder` and the missing names. The list of a task
+   joins once tasks has `readTaskSkills`.
 4. Add `included` with the first feature that brings a skill.
 5. Turn on undo, let you change the skill in force, and add `skills.open`, `skills.switch`,
    `skills.notices` and `skills.undo`.
 6. Build the page and the line in the conversation.
 7. Declare the effects, and let the import from v1 turn a rule on `skill.retire` into one for a
    retirement and a restore, and add `skills.write` to a rule that allows any of the other three.
+8. Let the import bring every skill of yours. It leaves out one that v1's list for the conversation
+   doesn't name, and it has to switch that skill off instead, so a task that names it keeps it. It
+   also has to turn `devices:widgets` in a task's list into `screens:widgets`.
 
 These v1 tests on `main` hold behaviour to carry over:
 
@@ -359,3 +395,4 @@ Add a `feature-skills` map to `bun verify` with these journeys:
 - A task made with one skill reads it, is refused another, and is shown the one that covers a tool
   before that tool first acts.
 - You add a skill from a folder, switch it off, and the next transcript no longer lists it.
+- The assistant edits a skill of yours that is off. You forget its version, and yours is still off.

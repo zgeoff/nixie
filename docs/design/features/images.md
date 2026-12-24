@@ -6,8 +6,7 @@ picture. The Images page shows the pictures that the assistant pinned, or all of
 
 ## The whole feature in code
 
-`modules/images` doesn't exist yet, so every name below that starts with `images` is new. A comment
-marks what is new in another package.
+`modules/images` doesn't exist yet, so every name on this page that starts with `images` is new.
 
 ```ts
 // What the assistant calls.
@@ -17,12 +16,64 @@ await act('images.draw', { prompt: 'A heron in a pond at dawn, watercolour' });
 
 await act('images.draw', { prompt: 'Make the sky stormy', fromImageID: 'img_4d2s' });
 await act('images.import', { fileID: 'fle_8k2m' }); // your photo, or a code run's picture
-await act('code.send-file', { file: 'fle_3k9a' }); // built: shows it to you in the chat
+await act('code.send-file', { fileID: 'fle_3k9a' }); // built: shows it to you in the chat
+
+// What you do on the Images page.
+await you.act('images.connect', { provider: 'openai', key }); // again with another key, to replace it
+await you.act('images.list', { isPinned: true, isForgotten: false });
+await you.act('images.forget', { imageID: 'img_4d2s' });
+await you.act('images.disconnect', { provider: 'openai' });
 ```
+
+[The package and its wiring](#the-package-and-its-wiring) shows the rest.
+
+## What changes from v1, and why
+
+- **You connect the providers, and set the profiles, their prices and the default, on the Images
+  page.** v1 reads them from the deployment's files. nixie keeps
+  [settings and secrets in the app](../../decisions/0076-settings-and-secrets-are-two-stores.md), so
+  you can change one with no restart.
+- **You turn drawing off by disconnecting every provider.** v1 also hides the library when images
+  are off. In v2 you can still look at your pictures and forget them.
+- **The assistant reads the profiles and their models with `images.profiles`.** v1 lists them with
+  the models for tasks, in one tool.
+- **An import names one file ID.** v1 takes a code run's file, or a message and the photo's number
+  in it. Every photo is a file with an ID in v2, and so is a picture from a mail or from the
+  computer. [Drawing](#drawing) says which pictures count as your photo.
+- **An import goes a moment after what it came from,** when you forget the message or the code run
+  that brought the file. In v1 both go at once.
+- **A forget leaves the words of the request that drew the picture,** by the
+  [decision on forgetting](../../decisions/0072-forget-is-narrow.md). It still takes the picture,
+  its prompt in the library, its name and each result that showed them.
+- **You can forget a picture that a waiting action uses.** v1 refuses until you cancel the action.
+  In v2 the forget withdraws the question itself, as it does for every other item, and a draw that
+  hasn't left fails with no charge.
+
+Everything else stays as in v1. These behaviours are easy to miss:
+
+- The assistant sees a new picture at once, and you see it once the assistant sends it.
+- An edit takes the size nearest its source's and pads the source to fit.
+- nixie never draws again after a draw that may have cost money.
+- A rate limit, or a failure that cost nothing, is tried again within seconds, inside the same call.
+- The library stores every picture as a PNG, so a chain of edits loses no quality.
+- A forgotten picture keeps its place in the chain of edits, with no prompt and no name. The
+  assistant's list still shows it, marked as forgotten, and your page leaves it out.
+- The assistant forgets only what it drew, and you can forget any picture.
+
+## A choice only you can make
+
+- **May a task open a photo or a recording that you sent in the conversation?** My pick is no. The
+  conversation gives the task the file, or imports the photo and gives the task the picture's ID,
+  which every thread can use. The cost is that a task can't fetch an old photo by itself. One answer
+  holds here and for [moments](moments.md).
+
+## The detail a builder needs
+
+### The package and its wiring
 
 ```ts
 // modules/images
-export function images(options: ImagesOptions) {
+export function createImages(options: ImagesOptions) {
   const kit = defineFeature<ImagesTables>()({
     name: 'images',
     subjects: { image: { shortIDPrefix: 'img' } },
@@ -30,7 +81,7 @@ export function images(options: ImagesOptions) {
     uses: { files: files.use(), keys: secrets.use({ type: 'provider-key' }) },
   });
 
-  return kit.feature({
+  const feature = kit.feature({
     about: 'draw a picture, or change one that nixie keeps.',
     operations: {
       'images.draw': buildDraw(kit, options), // the only one that leaves nixie
@@ -41,25 +92,41 @@ export function images(options: ImagesOptions) {
       'images.pin': buildPin(kit),
       'images.unpin': buildUnpin(kit),
       'images.forget': buildForget(kit, options),
-      'images.providers': buildProviders(kit, options), // which providers have a key
-      'images.set-key': buildSetKey(kit, options),
+      'images.profiles': buildProfiles(kit, options), // for the assistant: each profile and its model
+      'images.read-settings': buildReadSettings(kit, options),
+      'images.change-settings': buildChangeSettings(kit, options),
+      'images.connect': buildConnect(kit, options),
+      'images.disconnect': buildDisconnect(kit, options),
     },
-    projections: [buildImagesProjection(kit)],
+    projections: [buildImagesProjection(kit), imagesSettings.projection],
+    workers: [buildSourcesWorker(kit)], // forgets an import whose source is gone
   });
+
+  // For another feature that keeps a picture in the library, such as a wall screen's preview.
+  const library = { stage: makeStage(kit), save: kit.port(writeKept), isPhoto: makeIsPhoto(kit) };
+
+  return { feature, library };
 }
 
 interface ImagesOptions {
-  readonly profiles: Readonly<Record<string, ImageProfile>>;
-  readonly defaultProfile: string;
-  readonly assistantActorID: string;
+  readonly providers: readonly ImageProvider[];
+  readonly defaults: ImagesSettings; // what holds until you change it
+  readonly isOwner: (actor: Actor) => boolean; // whether you act, as memory takes it
 
-  // Whether a file is a picture that the assistant made, so an edit of its import never asks.
-  readonly isMadeByCode: (madeWith: SubjectRef | null) => boolean;
+  // Whether a code run wrote the file, so it is no photo of yours. The code feature fills it. Left
+  // out, every imported picture counts as a photo.
+  readonly isCodeFile?: WiredReadPort<[fileID: string], boolean>;
   readonly paid: PaidPort; // the port that spending fills
 }
 
+// Kept with settingsFor, and changed on the page.
+interface ImagesSettings {
+  readonly defaultProfile: string; // the name of one of the profiles
+  readonly profiles: Readonly<Record<string, ImageProfile>>;
+}
+
 interface ImageProfile {
-  readonly provider: ImageProvider;
+  readonly provider: string; // a provider's ID
   readonly model: string;
   readonly dollars: Readonly<Record<ImageSize, number>>;
 }
@@ -86,16 +153,21 @@ type DrawReply =
 
 ```ts
 // apps/nixie/src/start/build-nixie-features.ts
-const drawing = images({
-  profiles: {
-    openai: { provider: openAIImages, model: 'gpt-image-1', dollars: OPENAI_PRICES },
-    google: { provider: geminiImages, model: 'gemini-2.5-flash-image', dollars: GEMINI_PRICES },
+const images = createImages({
+  providers: [createOpenAIImages(), createGeminiImages()],
+  defaults: {
+    defaultProfile: 'openai',
+    profiles: {
+      openai: { provider: 'openai', model: 'gpt-image-1', dollars: OPENAI_PRICES },
+      google: { provider: 'gemini', model: 'gemini-2.5-flash-image', dollars: GEMINI_PRICES },
+    },
   },
-  defaultProfile: 'openai',
-  assistantActorID: actors.assistant.id,
-  isMadeByCode: (madeWith) => madeWith?.type === RUN_SUBJECT_TYPE, // from @heynixie/code
-  paid: spending.paid,
+  isOwner,
+  isCodeFile: codeRuns.isCodeFile, // NEW in modules/code
+  paid: spending.paidFor('images.draw'),
 });
+
+// The screens feature gets images.library, so a saved preview goes into the library.
 
 // apps/nixie/src/start/build-nixie-capabilities.ts. threads: the conversation and tasks
 'images.draw': threads,
@@ -106,8 +178,11 @@ const drawing = images({
 'images.list': ['you', ...threads],
 'images.read': ['you', ...threads],
 'images.forget': ['you', ...threads],
-'images.providers': ['you'],
-'images.set-key': ['you'],
+'images.profiles': threads,
+'images.read-settings': ['you'],
+'images.change-settings': ['you'],
+'images.connect': ['you'],
+'images.disconnect': ['you'],
 
 // apps/nixie/src/rules/build-nixie-starter-rules.ts
 {
@@ -121,40 +196,6 @@ const drawing = images({
 The starter rules for reads and for undoable changes already cover the other operations of the
 assistant.
 
-## What changes from v1, and why
-
-- **You add a provider's key on the Images page.** v1 read it from the deployment's files. nixie
-  keeps [secrets in the app](../../decisions/0076-settings-and-secrets-are-two-stores.md), so you
-  can change one with no restart.
-- **An import names one file ID.** v1 took a code run's file, or a message and the photo's number in
-  it. Every photo is a file with an ID in v2.
-- **A forget leaves the words of the request that drew the picture,** by the
-  [decision on forgetting](../../decisions/0072-forget-is-narrow.md). It still takes the picture,
-  its prompt in the library, its name and each result that showed them.
-- **You can forget a picture that a waiting action uses.** v1 refused until you cancelled the
-  action. In v2 the forget withdraws the question itself, as it does for every other item, and a
-  draw that hasn't left fails with no charge.
-
-Everything else stays as in v1. These behaviours are easy to miss:
-
-- The assistant sees a new picture at once, and you see it once the assistant sends it.
-- An edit takes the size nearest its source's and pads the source to fit.
-- nixie never draws again after a draw that may have cost money.
-- A rate limit, or a failure that cost nothing, is tried again within seconds, inside the same call.
-- The library stores every picture as a PNG, so a chain of edits loses no quality.
-- A forgotten picture keeps its place in the chain of edits, with no prompt and no name. The
-  assistant's list still shows it, marked as forgotten, and your page leaves it out.
-- The assistant forgets only what it drew, and you can forget any picture.
-
-## A choice only you can make
-
-- **May a task import a photo that you sent in the conversation?** v1 let any thread take any photo.
-  In v2 each thread opens only the files that it made or was given. My pick is to keep that: the
-  conversation gives the task the file, or imports the photo and gives the task the picture's ID,
-  which every thread can use. The cost is that a task can't fetch an old photo by itself.
-
-## The detail a builder needs
-
 ### Drawing
 
 ```ts
@@ -164,7 +205,7 @@ const draw = kit.operation({
   output: drawOutput, // fileID is field.file({ types: ['image/png'], isShown: true })
   refusal: drawRefusal,
   effects: ['images.draw', 'images.send-photo'],
-  isOffered: (tx) => readHasAnyKey(tx),
+  isOffered: (tx) => readHasConnection(tx),
   check: checkDraw, // each refusal below, then paid.readRoom
   impact: async (input, tx) => {
     const plan = await readDrawPlan(tx, input);
@@ -188,13 +229,12 @@ const draw = kit.operation({
     whenUnknown: 'fail',
     timeLimitMs: 120_000,
     waitMs: 130_000,
-    lane: () => ({ name: 'draws', atOnce: 2 }),
     attempt: async (intent, context) => {
-      const pictures = await readSources(kit.uses.files, intent, context); // readOwn, then padPicture
+      const pictures = await readSources(kit.uses.files, intent, context); // readOwn, then pad
 
       // Up to 3 tries. One that still fails with no charge throws SendRefusedError.
       const reply = await drawWithRetries(
-        pickProvider(options, intent),
+        pickProvider(options.providers, intent),
         toDrawRequest(intent, pictures),
         {
           network: context.network,
@@ -206,7 +246,7 @@ const draw = kit.operation({
       return reply.kind === 'image' ? stageDrawn(kit.uses.files, reply, context) : reply;
     },
     record: async (tx, intent, outcome) => {
-      await options.paid.settle(tx.wired, intent.chargeKey, toBilled(intent, outcome));
+      await options.paid.settle(tx.wired, intent.chargeKey, mayBeBilled(outcome));
 
       return writeDrawn(tx, intent, outcome); // images.drawn and the file, or the provider's refusal
     },
@@ -219,33 +259,35 @@ const draw = kit.operation({
 | `prompt`            | 1 to 4,000 characters                                                                      |
 | `size`              | `1024x1024`, `1536x1024` or `1024x1536`. Left out, the first. Refused beside `fromImageID` |
 | `fromImageID`       | The picture to edit                                                                        |
-| `profile`           | One of the profiles that the app sets. The tool's schema names them. Left out, the default |
+| `profile`           | A profile from `images.profiles`. Left out, the default                                    |
 | `referenceImageIDs` | Up to 4 pictures that the provider sees beside the prompt                                  |
 
-- **Refused before any charge:** a picture that is unknown or forgotten, by its ID; a profile that
-  is unknown, or whose provider has no key; an edit or a reference that the provider doesn't take;
-  an allowance with no room. The second and third also list the profiles, with their models.
+- **Refused before any charge,** by `kind`: `no-image` and `forgotten`, each with the picture's ID;
+  `no-profile`, `not-connected` and `takes-no-picture`, each with the profiles and their models; and
+  `no-room`, which passes on the period and the day from the paid port.
+- **Refused by the provider or its reply:** `provider-refused`, with the provider's words, and
+  `failed`, for a failure that was billed and for a picture that can't be kept. Both list the
+  profiles, and the assistant decides whether to try another.
 - **Tried again:** a rate limit, or a failure that cost nothing, up to 3 tries in all. nixie waits
   the time that the provider names, or else 1 second and then 2, and starts no wait that would end
   more than 15 seconds after the call began. nixie never tries again after a charge or a refusal.
 - **The card** shows the provider, the prompt, the size and each picture that would go. "Always
   allow" on it lets later draws from any photo go to that provider, at up to the same price.
-- **A picture counts as your photo** when it was imported from any file that a code run didn't make,
-  and when it was drawn from one or with one as a reference. `has_photo` stores this with each
-  picture, so a long chain of edits needs no walk.
+- **A picture counts as your photo** when it was imported from a file that no code run wrote, when
+  another feature kept it and said that it shows one, and when it was drawn from such a picture or
+  with one as a reference. An import of a file that the library itself holds keeps the mark of that
+  picture. `has_photo` stores this with each picture, so a long chain of edits needs no walk.
 - **An edit's size** is its source's own when the provider draws that size. Otherwise it is the size
   with the nearest ratio, and the source is centred on transparent pixels.
 - **What the provider returns** is stored as a PNG in its own size. One that doesn't decode, or that
   passes 8 MiB, fails, and its charge stands.
-- **When a provider refuses the prompt,** the result gives its words and lists the profiles. The
-  assistant decides whether to try another.
 - **No result shows a price.**
 
 ### The charge
 
-`settle` gets the price for a picture and for a refusal that the provider billed. It gets `nothing`
-for a refusal that wasn't billed and for a draw that never went. It gets `unknown` when the outcome
-says `mayHaveGone`, which keeps the charge. The port and its allowances belong to
+`settle` gets `true`, which keeps the charge, for a picture, for a refusal or a failure that the
+provider billed, and for an outcome that says `mayHaveGone`. It gets `false`, which gives the money
+back, for everything else, such as a draw that never went. The port and its allowances belong to
 [spending](spending.md).
 
 ### The other operations
@@ -257,12 +299,32 @@ says `mayHaveGone`, which keeps the charge. The port and its allowances belong t
 | `images.read`                | `imageID`, `region?`                                            | The same facts for one picture, and the picture shown, whole or the part that `region` names, enlarged. A forgotten one has `isForgotten: true`, its source picture's ID and nothing else | read                       |
 | `images.name`                | `imageID`, `name` up to 200 characters, or null                 | Refuses an unknown or forgotten picture                                                                                                                                                   | changes data, undoable     |
 | `images.pin`, `images.unpin` | `imageID`                                                       | The same                                                                                                                                                                                  | changes data, undoable     |
-| `images.forget`              | `imageID`                                                       | The same. When the assistant asks, it also refuses an import                                                                                                                              | changes data, not undoable |
-| `images.providers`           | none                                                            | Each provider's ID, name and `hasKey`                                                                                                                                                     | read                       |
-| `images.set-key`             | `provider`, `key` as a secret input                             | Replaces an older key. A wrong key shows at the first draw                                                                                                                                | widens access              |
+| `images.forget`              | `imageID`                                                       | The same. When `isOwner` is false, it also refuses an import                                                                                                                              | changes data, not undoable |
+| `images.profiles`            | none                                                            | Each profile's name, its model, whether its provider is connected, and which is the default. No price                                                                                     | read                       |
+| `images.read-settings`       | none                                                            | The settings with their prices, and each provider's ID, name and `isConnected`                                                                                                            | read                       |
+| `images.change-settings`     | `defaultProfile?`, `profiles?`, which replaces them all         | Refuses a provider that the app doesn't have, a default that names no profile, and a price that isn't above 0. A draw that waits keeps the model and the price it was asked with          | changes data, undoable     |
+| `images.connect`             | `provider`, `key` as a secret input                             | Replaces an older key. A wrong key shows at the first draw                                                                                                                                | widens access              |
+| `images.disconnect`          | `provider`                                                      | A draw that waits for that provider fails with no charge                                                                                                                                  | changes data, not undoable |
 
 `images.import` makes a PNG of at most 2,048 pixels and 8 MiB in `prepare`, and shrinks it further
 until it fits. It then saves its own copy.
+
+`images.library` does the same work for another feature. The feature calls `stage` with the
+picture's bytes in its own `prepare`, then `save(tx.wired, staged, { hasPhoto, copies })` in
+`apply`, and gets the image ID and the file ID. A wall screen's saved preview comes in this way, and
+can be named, pinned and edited at once.
+
+`library.isPhoto(tx, fileID)` says whether a picture must be treated as a photo of yours. For a file
+that the library holds, it gives that picture's mark. For any other image it gives `true`, unless
+`isCodeFile` says that a code run wrote it. It gives `false` for a file that is no image, and for
+one that the thread asking can't open. An import takes its mark from the same function. It takes the
+transaction of the caller's own check or `apply`, which says who asks. A feature that copies a file
+asks as it copies, and keeps the answer with the copy, so the answer still stands once the original
+is forgotten.
+
+`isCodeFile` is a read port that `modules/code` returns beside its feature, over its built table
+`code_outputs`. The table has a row for each file that a code run wrote, the imported ones included.
+`isPhoto` calls the port with `tx.wired`, so it reads in the caller's own transaction.
 
 ### What is stored
 
@@ -272,39 +334,46 @@ until it fits. It then saves its own copy.
 | `images.imported`                  | file, size, whether it counts as a photo                                     | none       |
 | `images.named`                     | none                                                                         | the name   |
 | `images.pinned`, `images.unpinned` | none                                                                         | none       |
-| `images.key-set`                   | provider, the secret's ref                                                   | none       |
+| `images.connected`                 | provider, the secret's ref                                                   | none       |
+| `images.disconnected`              | provider                                                                     | none       |
 
 `images_images` holds the clear facts, the pin, and the IDs of the events that hold the prompt and
-the name. `images_keys` holds each provider's ref. Neither table holds your words.
+the name. `images_sources` holds the file that each import came from, and the files behind a picture
+that another feature kept. `images_keys` holds each provider's ref. None of them holds your words.
+The profiles, their prices and the default are kept with `settingsFor`.
 
-nixie saves each picture's file with `{ copies: [image], isShared: true, isListed: false }`. Every
-thread can then show it, and the [Files page](files.md) leaves it out.
+nixie saves each picture's file with `isShared: true` and `isListed: false`, and names the picture
+in `copies`. Every thread can then show it, and the [Files page](files.md) leaves it out.
 
 ### Forgetting what an import came from
 
-As in v1, an import goes when you forget the photo, the message that brought it or the code run that
-wrote it. A forget follows a copy one step, so the import names both the file and what made the
-file. The files service doesn't tell a feature what made a file yet:
+An import goes when you forget the photo, the message that brought it or the code run that wrote it.
+The library finds this out with what is built:
 
 ```ts
-interface FileInfo {
-  // …existing fields
-  readonly madeWith: SubjectRef | null; // NEW, modules/files: the fact that files.list already shows
-}
+// Each event of the import, and its file, copies both. Forgetting the file takes them at once.
+const copies = [image, { type: 'files.file', id: input.fileID }];
 
-// Each event of the import, and its file, copies all of them.
-const copies = [image, { type: 'files.file', id: input.fileID }, ...(madeWith ? [madeWith] : [])];
+// Forgetting the message or the code run takes the file, and this takes the import after it.
+kit.worker({
+  name: 'follow-sources',
+  everyMs: HOUR_MS,
+  runsWhileHeld: true,
+  wakesOn: { forgets: true },
+  work: forgetOrphans, // each row of images_sources whose file reads as erased: tx.forget(image)
+});
 ```
 
-Without that field, an import goes only with the file itself, the forget of a message or a code run
-has to say that the import stays, and an edit of a code run's picture asks you. A drawing made from
-a forgotten picture always stays.
+The worker reads `tx.readIsErased` for each file in `images_sources`. It works through what is left
+after a restart, and a picture that has already gone is skipped. A drawing made from a forgotten
+picture always stays.
 
 ### The page
 
 - `/images` shows a grid of the pinned pictures, 30 at a time, with more on scroll. "Show all" sets
   `?all=true`.
 - A tile shows the thumbnail, the name, and "Pinned", "Edit", "Imported file" or "Imported photo".
+  "Imported photo" means an import that counts as your photo.
 - `?image=<id>` opens the picture in full size with its name, its prompt, when it was made, and
   "Edited from" as a link, or "Imported from a file" or "Imported from a photo". The link follows
   the chain through a forgotten picture, which shows "Forgotten".
@@ -313,12 +382,16 @@ a forgotten picture always stays.
 - With nothing pinned: "No image is pinned. The assistant pins an image when you ask it to. Tick
   Show all to see every image." With no pictures: "No images yet. Images appear here when the
   assistant draws or imports one."
-- A closed part lists the providers, each with a field for its key. It is open while no provider has
-  one.
+- A closed part holds the settings: each provider with a field for its key, **Save** and
+  **Disconnect**, and each profile with its provider, its model, a price for each size and whether
+  it is the default. It is open while no provider is connected.
+- A picture that the assistant draws, names or pins shows by itself. The web module, `imagesModule`,
+  has the entry Images in the navigation, needs `images.list` and `images.read`, and watches
+  `images.` and `events.erased`.
 
 ### What the assistant is told
 
-nixie adds nothing to a turn for images. With no key at all, the assistant isn't offered
+nixie adds nothing to a turn for images. With no provider connected, the assistant isn't offered
 `images_draw`, and the library's other tools still work.
 
 ### When something arrives in the middle
@@ -333,28 +406,29 @@ nixie adds nothing to a turn for images. With no key at all, the assistant isn't
   the draw is already out, its picture stays, as any edit does.
 - **You pause nixie.** The assistant hears that the draw waits. The picture comes once you resume.
 - **The same request arrives twice.** It is one action, one charge and one picture.
-- **You replace a key while a draw waits.** The draw uses the new one, because `images.set-key`
-  keeps the ref.
+- **You replace a key or disconnect while a draw waits.** The draw uses the new key, because
+  `images.connect` keeps the ref. After a disconnect, it fails and its charge goes back.
+- **You forget the source of an import as nixie stops.** The import goes once nixie is back.
 
 ## How it's built
 
-Nothing of the feature is built. The files service, sends, secrets and the thumbnail route are.
+Nothing of the feature is built. The files service, sends, secrets and the thumbnail route are. It
+waits for the web client's own step, which brings `Thumbnail`, for `paid` from
+[spending](spending.md), and for `isCodeFile` from [code runs](scripts.md).
 
-1. In `modules/files`: return `madeWith` from `readInfo`, and export
-   `padPicture(bytes, { width, height })` beside `fitPicture`. Both are new. The PNG code that
-   padding needs is private to that package today.
-2. The library, with v1's `convert-to-png.ts`: import, list, read, name, pin, unpin and forget, with
-   its tables.
-3. The two adapters, `adapters/image-openai` and `adapters/image-gemini`, then draw, the keys and
-   the starter rule. This step needs `paid` from [spending](spending.md).
-4. The page, with the `Thumbnail` that the [Files page](files.md) also uses.
+1. The library, with v1's `convert-to-png.ts` and its few lines for padding: `pad-png.ts`,
+   `encode-png.ts` and `read-png-pixels.ts`. Import, list, read, name, pin, unpin and forget, with
+   the tables and the `follow-sources` worker.
+2. The two adapters, `adapters/image-openai` and `adapters/image-gemini`, then draw, the settings,
+   connecting and the starter rule.
+3. The page.
 
 Carry these v1 tests across:
 
 - `modules/connectors/src/image/`: `build-image-draw-tool.test.ts`,
   `build-image-import-tool.test.ts`, `build-image-list-tool.test.ts`,
   `build-image-name-tool.test.ts`, `build-image-pin-tool.test.ts`, `build-image-read-tool.test.ts`,
-  `convert-to-png.test.ts`, `image-size.test.ts` and `pad-png.test.ts`.
+  `convert-to-png.test.ts`, `encode-png.test.ts`, `image-size.test.ts` and `pad-png.test.ts`.
 - `adapters/image-openai/src/build-openai-images.test.ts` and
   `adapters/image-gemini/src/build-gemini-images.test.ts`.
 - `apps/server/src/forget/build-image-forget-tool.heavy.test.ts`,
@@ -362,9 +436,14 @@ Carry these v1 tests across:
   `apps/server/e2e/runtime-images-off.test.ts`.
 - `apps/web/src/routes/images.test.tsx`.
 
-Write one more test for each part of the rule on photos: a draw from a photo asks, a draw that has
-one as a reference asks, and so does a draw from the picture that either made. A draw from a code
-run's picture doesn't ask.
+In `runtime-images-off.test.ts`, disconnecting the last provider stands for a start with no images
+section: `images_draw` goes, and the library stays. In the draw tool's tests, `images.profiles`
+takes the place of `model.list`.
+
+The tests cover the rule on photos. A draw that sends a picture which counts as your photo asks,
+whether the picture is the source or a reference. A draw from words alone doesn't ask, and neither
+does an edit of a picture that was drawn from words alone or that a code run wrote. The test of
+`follow-sources` forgets a message and a code run, and sees each import go and the edits stay.
 
 `bun verify` proves it on the local build, with a stub provider and v1's `script-reply --draw`
 brought over:
@@ -375,4 +454,5 @@ brought over:
    the photo on it, approve it, and see the edit arrive.
 3. Import a code run's picture and edit it, with no card. Then forget the code run, and see the
    import go and the edit stay.
-4. Start with no key. See that the page asks for one, add it, and draw.
+4. Start with no provider connected. See that the page asks for a key, connect one, and draw. Change
+   the default profile and draw again, then disconnect and see the pictures stay.

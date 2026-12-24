@@ -1,9 +1,9 @@
-import type { ShortIDs, WiredRead } from '@heynixie/kernel';
+import type { Log, ShortIDs, WiredRead } from '@heynixie/kernel';
+import type { WordsHost } from '../../surfaces/types.ts';
 import type { ThreadFiles } from '../../types.ts';
 import { bindShortIDs } from '../../words/bind-short-ids.ts';
 import { createModelWords } from '../../words/create-model-words.ts';
 import type { ModelWords } from '../../words/types.ts';
-import type { SurfaceHost } from '../service/types.ts';
 
 export interface SurfaceHostParts {
   // A started host, or anything that reads as one does.
@@ -22,14 +22,17 @@ export interface SurfaceHostParts {
   readonly files?: Pick<ThreadFiles, 'readInfo'>;
 
   // Left out, no operation is installed.
-  readonly findOperation?: SurfaceHost['findOperation'];
+  readonly findOperation?: WordsHost['findOperation'];
+
+  // Left out, nobody reads the log.
+  readonly log?: Log;
 
   // Left out, the clock stands at the start of 1970.
   readonly nowMs?: number;
 }
 
-// What the agent gives a tool surface as it starts, for a test of a surface with no agent.
-export function createSurfaceHost(parts: SurfaceHostParts): SurfaceHost {
+// What nixie gives the surfaces as it starts, for a test that opens them with no agent.
+export function createSurfaceHost(parts: SurfaceHostParts): WordsHost {
   const words =
     parts.words ??
     createModelWords({
@@ -44,6 +47,7 @@ export function createSurfaceHost(parts: SurfaceHostParts): SurfaceHost {
     shortIDs: parts.host.shortIDs,
     read: parts.host.readPorts,
     findOperation: parts.findOperation ?? (() => null),
+    log: parts.log ?? (() => {}),
     newFence: () => 'c0ffee123456',
     clock: { now: () => parts.nowMs ?? 0 },
   };

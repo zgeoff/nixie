@@ -37,7 +37,7 @@ export function buildRunCode(
 > {
   return {
     description:
-      "Runs a short program, such as a calculation, a file conversion or a chart, and returns its exit code, its output and the files it wrote, each with a file ID. Use it when an answer needs exact numbers or a made file, and give the file to {{ owner.name }} with file_send. Each call runs in a new sandbox, so only files carry over, by file ID. The program has no network, no credentials and no way to call nixie's tools, so it gets outside data only through files. The sandbox holds Python 3.13 with numpy, pandas, scipy, duckdb, matplotlib with Pillow, openpyxl, pdfplumber and python-docx, Bun, and bash, sqlite, jq, ripgrep, git and the common file and text tools. Nothing can be installed, and it has no ffmpeg, polars or ImageMagick. pandas reads a CSV of up to about 90 MB in the 512 MiB of memory, so read a larger one with duckdb. The program runs 60 s at most. The inputs total 64 MiB at most, and out/ holds 50 files and 20 MiB at most, or the call returns no files. The result shows the first 32 KiB of each stream, with the rest as a file. A limit the program reaches comes back in limit, with the output so far.",
+      'Runs a short program, such as a calculation, a file conversion or a chart, and returns its exit code, its output and the files it wrote, each with a file ID. Use it when an answer needs exact numbers or a made file, and give the file to {{ owner.name }} with files_send. Each call starts in an empty sandbox with no network, no credentials and no way to call your other tools, so pass what it needs in files. It holds Python 3.13 with numpy, pandas, scipy, duckdb, matplotlib with Pillow, openpyxl, pdfplumber and python-docx, Bun, and bash, sqlite, jq, ripgrep, git and the common file and text tools. Nothing can be installed, and it has no ffmpeg, polars or ImageMagick. The program has 512 MiB of memory, so read a CSV over about 90 MB with duckdb and not pandas. It runs 60 s at most, and limit names a limit it reached, with the output so far. The result shows the first 32 KiB of each stream, with the rest as a file.',
     toolName: 'code_run',
     input: codeRunInput,
     output: codeRunOutput,
@@ -59,7 +59,7 @@ export function buildRunCode(
           ...(files.length === 0 ? [{ label: 'Input files', value: 'none' }] : []),
           ...files.map((entry) => ({
             label: `Input file ${entry.path}`,
-            file: { type: FILE_SUBJECT_TYPE, id: entry.file },
+            file: { type: FILE_SUBJECT_TYPE, id: entry.fileID },
           })),
         ],
         approveLabel: 'Run program',
@@ -78,7 +78,7 @@ export function buildRunCode(
         subject: run,
 
         // The output can repeat an input file. The files it wrote copy the run alone, so they stay.
-        references: [...new Set((input.files ?? []).map((entry) => entry.file))].map((id) => ({
+        references: [...new Set((input.files ?? []).map((entry) => entry.fileID))].map((id) => ({
           role: 'quotes',
           target: { type: FILE_SUBJECT_TYPE, id },
         })),

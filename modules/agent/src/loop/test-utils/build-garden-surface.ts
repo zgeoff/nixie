@@ -2,8 +2,8 @@ import type { ActionResult } from '@heynixie/kernel';
 import type { Message, OverLimit } from '@heynixie/threads';
 import { lateResult, text } from '@heynixie/threads';
 import { z } from 'zod';
+import type { OpenedSurfaces } from '../../surfaces/types.ts';
 import type { ToolOutcome, ToolStep, ToolUse } from '../../types.ts';
-import type { AgentSurface } from '../service/types.ts';
 import type { ScriptedSurface } from './build-scripted-surface.ts';
 import type { GardenHooks } from './types.ts';
 
@@ -17,7 +17,7 @@ interface GardenSurfaceParts {
 }
 
 // The garden's tools and the words of its messages, with a hook at each point where a test may act.
-export function buildGardenSurface(parts: GardenSurfaceParts): AgentSurface {
+export function buildGardenSurface(parts: GardenSurfaceParts): OpenedSurfaces {
   const hooks = parts.hooks;
 
   return {
@@ -29,6 +29,7 @@ export function buildGardenSurface(parts: GardenSurfaceParts): AgentSurface {
         parts.scriptedNames.includes(use.name) ? scriptedTools.use(use) : useGarden(use);
 
       return {
+        has: () => true,
         readTools: async (asked) => {
           const offered = await step.capability.listOffered(asked.wired);
           const scripted = await scriptedTools.readTools(asked);

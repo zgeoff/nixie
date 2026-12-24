@@ -10,7 +10,21 @@ Mail that comes in is silent. It wakes the conversation or a task only when one 
 for it, such as for a sender or for the reply to a mail it sent. Your own accounts belong to
 [Google](google.md), and mail never touches them.
 
-## The whole feature
+## The whole feature in code
+
+```ts
+await assistant.act('mail.send', {
+  to: ['sam@example.org'],
+  subject: 'Saturday',
+  text: 'Is 10 fine?',
+});
+// → { mailID: 'mai_4k2p', threadID: 'mth_8s1d', replyTriggerID, replyWakesUntilMs }
+
+// triggers_set. Threads has it built as threads.wait
+await assistant.act('threads.wait', {
+  when: { on: 'mail.arrived', match: { from: ['@seeds.example'], subject: 'order' } },
+});
+```
 
 ```ts
 // modules/mail. Everything here is new, unless a comment says who has built it.
@@ -57,82 +71,40 @@ export function createMail(options: MailOptions) {
 }
 ```
 
-What a call looks like:
-
-```ts
-await assistant.act('mail.send', {
-  to: ['sam@example.org'],
-  subject: 'Saturday',
-  text: 'Is 10 fine?',
-});
-// → { mailID: 'mai_4k2p', threadID: 'mth_8s1d', replyWaitID: 'wai_7c3n', replyWakesUntilMs: 1804000000000 }
-
-// triggers_set, which threads has built as threads.wait
-await assistant.act('threads.wait', {
-  when: { on: 'mail.arrived', match: { from: ['@seeds.example'], subject: 'order' } },
-});
-```
-
-The app wires it:
-
-```ts
-const mail = createMail({
-  host: fastmailHost, // adapters/mailhost-fastmail, or a host in memory for tests
-  tagLinks: web.tagLinks, // NEW, in the web feature: each link becomes a link ID
-  isYours: places.isOwn, // for a wait on @owner. A ListKeeper, wired here and not imported
-  // The deployment's settings may set each of these three, as in v1. These are the defaults.
-  pollEveryMs: 30_000,
-  replyWindowMs: 15 * MINUTE_MS,
-  replyWakeMs: 7 * DAY_MS,
-  sendWithinMs: DAY_MS,
-});
-
-createRules({ /* … */ placeLists: { /* …the lists of places */ '@assistant': mail.isOwnAddress } });
-
-// in buildNixieCapabilities
-'mail.list': ['you', ...threads],
-'mail.read': threads,
-'mail.save-attachment': threads,
-'mail.send': threads,
-'mail.reply': threads,
-'mail.arrived': threads, // the trigger, which joins NIXIE_TRIGGERS too
-'mail.connect': ['you'],
-'mail.disconnect': ['you'],
-'mail.read-mailbox': ['you'],
-
-// in buildNixieStarterRules
-{
-  name: 'allow-mail-to-known',
-  ruling: 'allow',
-  effects: ['mail.send'],
-  impact: { destinations: [{ kind: 'address', in: ['@known', '@owner', '@assistant'] }] },
-  note: 'A mail goes at once when you know everyone it goes to. Any other asks, a reply included.',
-}
-```
-
 ## What changes from v1, and why
 
-- **You connect the mailbox in the app.** v1 reads the address and the token from the deployment's
-  settings. In v2 only the secrets service holds a token, and the page that connects a model
-  provider already works this way.
-- **You can edit the subject and the text of a mail on its card before you approve it.** The
-  assistant reads what you changed. In v1 only a Gmail card can be edited.
+- **You connect the mailbox in the app, and only there.** v1 reads the address and the token from
+  the deployment's settings. In v2 only the secrets service holds a token, and the page that
+  connects a model provider already works this way.
+- **The poll interval, the longest wait between wakes and the 7 days for a reply are options in the
+  app's code**, with v1's values. In v1 you can set them in the deployment's settings.
 - **An approved mail that can't go within 24 hours is dropped**, and whoever asked for it hears so.
-  In v1 it could leave days late.
+  v1 has no such limit.
 - **Each mail that wakes the assistant is a message of its own.** v1 puts several in one message.
   Here, forgetting one mail takes only that one with it. One wake still covers a burst.
-- **The 7 days for a reply count from when nixie knows what became of your mail.** In v1 they count
-  from the first attempt. A question to you about an uncertain mail can then use them up, and the
-  reply wakes nobody.
-- **Your rules judge each host that the mail service names later**, before nixie contacts it. v1
-  lets the token follow any host with the right ending.
-- **A wait for a mail thread that you forgot is refused**, with the reason. Otherwise the assistant
-  would wait for something that never comes.
+- **The 7 days for a reply count from when nixie knows what became of your mail.** v1 counts them
+  from the first attempt.
+- **A task with a list of tools names `mail.arrived` there before it can wait for mail.**
+  [Tasks](tasks.md) takes a trigger's name in that list, as it takes a tool's. The answer to a mail
+  that the task sent wakes it whatever its list.
 - **Mail waits use the same three tools as every other wait**: `triggers_set`, `triggers_list` and
   `triggers_stop`. v1 has wake tools of mail's own. Setting a wait still returns the matching mail
   of the last 10 minutes.
-- **A page lists the mailbox's mail, so you can forget one.** v1 has no mail page, and you forget a
-  mail from its record in the log.
+- **The message that wakes the assistant shows the mail, and not which wait matched.** v1 names each
+  wake rule that matched, with what it matches and when it ends. Here the assistant finds the wait
+  with `triggers_list`, and can stop it from there.
+- **A task needs a rule before it can mail a stranger unasked.** In v1 a task's definition can list
+  addresses, and the send rule allows them by the name `@task`. In v2 a rule for that task names
+  them, as [tasks](tasks.md) says.
+
+Three things are additions, which v1 lacks:
+
+- **You can edit the subject and the text of a mail on its card before you approve it.** The
+  assistant reads what you changed. In v1 only a Gmail card can be edited.
+- **A page lists the mailbox's mail, so you can forget one.** In v1 you forget a mail from its
+  record in the log. The page shows sent mail too, because you can only forget a mail that you can
+  see. The assistant's own list holds received mail alone, as in v1.
+- **A wait for a mail thread that you forgot is refused**, with the reason.
 
 Everything else stays as in v1. A builder could overlook these:
 
@@ -153,13 +125,9 @@ Everything else stays as in v1. A builder could overlook these:
 
 ## Choices only you can make
 
-1. **May the assistant's mailbox be connected only in the app, with no setting in the deployment?**
-   My pick is yes, so there is one place to look and the token stays out of files.
-2. **Should the Mailbox page list the mail, or show only the connection?** My pick is to list it,
-   with the sender, the subject and Forget, and no way to open a mail there. Without the list, you
-   have no way to forget a mail.
-3. **Does a task's list of tools limit the mail it can be woken by?** My pick is no. The list limits
-   what the task does. You or the conversation decide what it hears, as in v1.
+**Should the Mailbox page list the mail?** My pick is yes, with the person, the subject, the time
+and Forget, and no way to open a mail there. Without the list, you have no way to forget a mail. v1
+has no mail page.
 
 ## The detail a builder needs
 
@@ -167,13 +135,13 @@ Everything else stays as in v1. A builder could overlook these:
 
 ```ts
 'mail.list': {
-  box?: 'received' | 'sent'; // received when left out
+  box?: 'received' | 'sent'; // received when left out. Only you may ask for sent, on the page
   from?: string; // 'sam@example.org' or '@example.org'
   text?: string; // in the subject, the text or the HTML, in any capitals
   isUnread?: true;
   limit?: number; // 1 to 50, 20 when left out
   before?: string; // the next of the page before
-} → { mails: { mailID; threadID; from; to; subject; atMs; isUnread }[]; next: string | null }
+} → { mails: { mailID; threadID; from; to?; subject; atMs; isUnread }[]; next: string | null }
 
 'mail.read': { mailID; part?: number }
   → { from; to; toTotal; cc; ccTotal; subject; threadID; text; part; parts;
@@ -187,11 +155,11 @@ Everything else stays as in v1. A builder could overlook these:
   text: string; // up to 100,000 characters
   files?: FileID[]; // up to 10, and 25 MiB together
   replyWake?: string; // '1m' to '3650d', or 'off'. 7 days when left out
-} → { mailID; threadID; replyWaitID: WaitID | null; replyWakesUntilMs: number | null }
+} → { mailID; threadID; replyTriggerID: string | null; replyWakesUntilMs: number | null }
 
 'mail.reply': { mailID; text; files?; replyWake? } → as mail.send
 
-'mail.connect': { address; token } → { mailboxID }
+'mail.connect': { address; token } → { mailboxID } // secret: { input: ['token'] }, so no log keeps it
 'mail.disconnect': {} → null
 'mail.read-mailbox': {} → { mailboxID; address; connectedAtMs; tokenFingerprint } | null
 ```
@@ -214,6 +182,9 @@ Everything else stays as in v1. A builder could overlook these:
   characters. A part holds 20,000 bytes. When nixie could read only the start of a mail, the text
   ends with a line that says so. It turns HTML into text in `prepare`, and tags the links, picks the
   part and marks the mail read in `apply`. A failed read leaves the mail unread.
+- `tagLinks` takes the text and `links`, the targets that the HTML reader's marks point at. A plain
+  text passes `links: []`, and its plain URLs become link IDs too. When `tagLinks` gives null,
+  because the caller has no transcript, the read fails.
 
 ### Sending
 
@@ -238,7 +209,7 @@ apply: async (tx, input) => {
     windowMs: Math.min(options.replyWindowMs, replyWakeMs), // a window can't outlast its wait
   });
 
-  // one Date for every attempt, and the wait's ID, which the result gives back
+  // one Date for every attempt, and the wait's ID, which the result gives back as replyTriggerID
   return tx.send(toIntent(mail, input, { nowMs: tx.nowMs, replyWakeMs, wait }));
 },
 send: {
@@ -310,13 +281,16 @@ await triggers.fire(tx.wired, 'arrived', {
   alone. nixie keeps attachments up to the first 25 MiB of a mail.
 - A mail joins the thread of the newest stored mail that its reply headers name.
 - An idle round writes nothing.
+- The trigger says in words what a wait asks for, such as
+  `mail from @seeds.example, subject "order"`, for the lists of waits and a task's card. The
+  function for it is NEW on a trigger in threads.
 - After a failure, the health page shows the poll among the work that keeps failing.
 
-**A wait for a task.** A wait that the conversation or you set for a task hears by the task kind's
-row for `mail.arrived`, whatever tools the task was given. A task that lacks `mail.read` learns the
-sender and the subject, and can report them. This needs a change in the threads service. Today a
-wait that is set while the task runs keeps that task run's shorter list, and one that is set while
-the task is idle doesn't.
+**A wait for a task.** Threads narrows a wait by the tools that the task run was given, and
+`mail.arrived` stands among those as a tool does. Today `tasks.create` takes a trigger's name only
+for the trigger that starts the task, and a build step of [tasks](tasks.md) lets it take any. A task
+that has `mail.arrived` and lacks `mail.read` learns the sender and the subject, and can report
+them. The wait for a reply hears by the task kind's row alone, so it needs no entry.
 
 ### The port to a mail service
 
@@ -357,16 +331,19 @@ one had queued is refused, because an attempt sends only from the mailbox its ma
 
 ### What is stored
 
-| Event                                    | Subject        | In clear                                      | Sealed                                           |
-| ---------------------------------------- | -------------- | --------------------------------------------- | ------------------------------------------------ |
-| `mail.connected`                         | `mail.mailbox` | the secret's ref, the action                  | the address                                      |
-| `mail.disconnected`                      | `mail.mailbox` | nothing                                       | nothing                                          |
-| `mail.origin-found`, `mail.cursor-moved` | `mail.mailbox` | the origin, or the cursor                     | nothing                                          |
-| `mail.received`                          | `mail.mail`    | thread, service's ID, Message-ID digest, time | addresses, subject, text, HTML, attachment names |
-| `mail.queued`                            | `mail.mail`    | thread, Message-ID digest, time               | addresses, subject, text, files                  |
-| `mail.sent`, `mail.failed`               | `mail.mail`    | service's ID, or whether it may have gone     | nothing                                          |
-| `mail.opened`                            | `mail.mail`    | nothing                                       | nothing                                          |
+| Event                                    | Subject        | In clear                                      | Sealed                                                                           |
+| ---------------------------------------- | -------------- | --------------------------------------------- | -------------------------------------------------------------------------------- |
+| `mail.connected`                         | `mail.mailbox` | the secret's ref, the action                  | the address                                                                      |
+| `mail.disconnected`                      | `mail.mailbox` | nothing                                       | nothing                                                                          |
+| `mail.origin-found`, `mail.cursor-moved` | `mail.mailbox` | the origin, or the cursor                     | nothing                                                                          |
+| `mail.received`                          | `mail.mail`    | thread, service's ID, Message-ID digest, time | addresses, subject, text, HTML, attachment names, Message-ID, the IDs it answers |
+| `mail.queued`                            | `mail.mail`    | thread, Message-ID digest, time               | addresses, subject, text, files, the IDs it answers                              |
+| `mail.sent`, `mail.failed`               | `mail.mail`    | service's ID, or whether it may have gone     | nothing                                                                          |
+| `mail.opened`                            | `mail.mail`    | nothing                                       | nothing                                                                          |
 
+- A reply sends the original's Message-ID and the IDs it answers in its `In-Reply-To` and
+  `References` headers, so it joins the thread in the other person's mailbox too. A digest can't
+  give an ID back, so both are kept sealed.
 - Digests are `tx.fingerprint`. `mail_mails` and `mail_mailboxes` hold only the clear fields.
 - Attachments are files that copy the mail, saved with `isListed: false`. `mail.save-attachment`
   gives the calling thread a file of its own, which copies the mail too.
@@ -405,6 +382,38 @@ The module also names a mail for other pages, such as the mail "Saturday" on the
 The assistant hears of a mail only through a wait, or when it lists the mailbox. After an uncertain
 or late send, it gets the result as for every other send.
 
+### How the app wires it
+
+```ts
+const mail = createMail({
+  host: fastmailHost, // adapters/mailhost-fastmail, or a host in memory for tests
+  // NEW, in the web feature: each link in a text becomes a link ID
+  // WiredPort<[action: ActionOrigin, read: { text: string; links: readonly string[] }], string | null>
+  tagLinks: web.tagLinks,
+  isYours: places.isOwn, // for a wait on @owner. A ListKeeper, wired here and not imported
+  pollEveryMs: 30_000, // this and the next two are v1's values
+  replyWindowMs: 15 * MINUTE_MS,
+  replyWakeMs: 7 * DAY_MS,
+  sendWithinMs: DAY_MS,
+});
+
+createRules({ /* … */ placeLists: { /* …the lists of places */ '@assistant': mail.isOwnAddress } });
+
+// in buildNixieCapabilities
+'mail.list': ['you', ...threads],
+'mail.read': threads,
+'mail.save-attachment': threads,
+'mail.send': threads,
+'mail.reply': threads,
+'mail.arrived': threads, // the trigger, which joins NIXIE_TRIGGERS too
+'mail.connect': ['you'],
+'mail.disconnect': ['you'],
+'mail.read-mailbox': ['you'],
+```
+
+A mail to people you know goes at once by the starter rule `allow-sends-to-known`, which
+[places](places.md) shows. Mail adds its effect, `mail.send`, and the list `@assistant` to it.
+
 ## How it's built
 
 Threads has waits, firing and the wait for whoever asked. Secrets, files, disposable sandboxes and
@@ -413,10 +422,10 @@ sends are built too. The steps left, after [places](places.md):
 1. The port, a host in memory, `mail.connect`, the poll and the two tables.
 2. `mail.list`, `mail.read` with plain text, `mail.save-attachment`, and the trigger with
    `checkWait`.
-3. `mail.send` and `mail.reply`, with the starter rule and the reply wait.
+3. `mail.send` and `mail.reply`, with their part of the shared starter rule and the reply wait.
 4. HTML and links, once the web feature has its guest image and `tagLinks`.
 5. The Fastmail adapter, ported from v1 onto `network.fetch` and the sealed token.
-6. The page, and in threads the change for a wait that is set while a task runs.
+6. The page, and the trigger's words once threads takes them.
 
 v1's own parser of raw mail comes along as it is, because it reads hostile bytes and its tests are
 thorough.
@@ -432,10 +441,11 @@ Port these v1 tests to prove it:
   nixie with no mailbox.
 
 Add tests for a reply that arrives before the send's record, a wait for a forgotten thread, a wait
-for a task with a short list of tools set both while it runs and while it is idle, an approved mail
-that is 24 hours old, and a new regional host in a send and in a poll. Add tests for stopping a
+of a task whose tools lack `mail.arrived`, the answer to a mail that such a task sent, an approved
+mail that is 24 hours old, and a new regional host in a send and in a poll. Add tests for stopping a
 reply's wait by the ID in the result, a reply time shorter than the window, a reply to a mail with
-no usable sender address, a mail that was cut short, and each timing that the deployment sets.
+no usable sender address, the thread headers of a reply, a mail that was cut short, and each timing
+that the app sets.
 
 In `bun verify`, bring back the journeys of v1's mail map: a mail that nothing waits for, a mail
 that wakes the conversation, links by ID, a long mail in parts, the read state, and the round trip

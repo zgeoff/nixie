@@ -1,6 +1,4 @@
 import type { ContractOutputs, InputOf, OperationName } from '@heynixie/contract';
-import { openTapKey } from '../locked-secrets/open-tap-key.ts';
-import { pickTapOptions } from '../locked-secrets/pick-tap-options.ts';
 import type { NixieClient } from '../types.ts';
 import { runPress } from './run-press.ts';
 import type { PressOptions } from './run-press.ts';
@@ -90,30 +88,24 @@ async function readTap(
   const askTap = (): Promise<AskedTap> =>
     nixie.client.session.askTap({ purpose: { kind: 'act', ...act } });
 
+  const opener = nixie.passkeys.tapOpener;
+
   let asked = await askTap();
 
   let askedAtMs = nixie.now();
 
   while (asked.kind === 'asked') {
-    const lock = asked.lock;
+    const offered = opener?.pickOptions(asked) ?? { kind: 'offered', options: asked.options };
 
-    // only a passkey with a copy of the lock's key can open something locked
-    const tapOptions =
-      lock === null || lock.opens === null
-        ? asked.options
-        : pickTapOptions(
-            asked,
-            lock.copies.map((copy) => copy.passkeyID),
-          );
-
-    if (tapOptions === null) {
-      return { kind: 'lock-closed', why: 'no-copy' };
+    if (offered.kind === 'lock-closed') {
+      return offered;
     }
 
-    const prompted = await nixie.passkeys.prompts.tap(tapOptions);
+    const prompted = await nixie.passkeys.prompts.tap(offered.options);
 
     if (prompted.kind === 'answered') {
-      const opened = await openTapKey(asked, prompted);
+      const opened =
+        opener === undefined ? ({ kind: 'none' } as const) : await opener.openKey(asked, prompted);
 
       if (opened.kind === 'lock-closed') {
         return opened;

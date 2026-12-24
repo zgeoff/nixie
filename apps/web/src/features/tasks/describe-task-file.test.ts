@@ -21,6 +21,7 @@ test.each([
           tools: [],
           startsOn: null,
           nextAtMs: null,
+          triggerID: null,
           report: null,
           problem: null,
           createdAtMs: 0,

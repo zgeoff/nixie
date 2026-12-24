@@ -1,0 +1,24 @@
+{
+  "name": "@heynixie/vault",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the passkey locks: the copies and the recovery code that open them, and the keys that seal the vault's secrets",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

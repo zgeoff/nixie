@@ -1,7 +1,7 @@
 import type { ApplyTx, ReadTx, SubjectRef } from '@heynixie/kernel';
+import { findAskingThread } from '@heynixie/threads';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TaskItemRow, TasksScope } from '../../types.ts';
-import { THREAD_SUBJECT_TYPE } from '../constants.ts';
 import type { MessageSent } from '../operations/message-sent.ts';
 import { readTaskName } from '../state/read-task-name.ts';
 import type { TaskParts } from '../types.ts';
@@ -39,13 +39,13 @@ export async function writeTaskMessage(
     return receiver;
   }
 
-  const threadID = tx.action.cause.findLast((one) => one.type === THREAD_SUBJECT_TYPE)?.id;
+  const threadID = findAskingThread(tx.action.cause);
 
   const delivery = {
     key: tx.action.id,
     copies: [toTaskRef(message.from?.task_id), toTaskRef(receiver.task?.task_id)].flat(),
     wake: message.wake,
-    from: threadID === undefined ? { action: tx.action } : { thread: threadID },
+    from: threadID === null ? { action: tx.action } : { thread: threadID },
   };
 
   const delivered =

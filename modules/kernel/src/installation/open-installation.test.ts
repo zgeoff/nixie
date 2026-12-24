@@ -591,10 +591,31 @@ test.each([
       kind: 'refused',
       reason: 'installation',
       detail:
-        'the plan leaves the root key in what it scrubs: give rootKeyTexts to the vault, and pass its scrubText and scrubPayload in the plan',
+        'the plan leaves the root key in what it scrubs: give rootKeyTexts to the secrets service, and pass its scrubText and scrubPayload in the plan',
     });
   },
 );
+
+test('#startHost refuses a plan that leaves in an event a root key that JSON escapes', async () => {
+  const ctx = await setupTest();
+
+  await ctx.create();
+
+  const installation = await openInstallation(ctx.store, {
+    ...ctx.platform,
+    roles: ctx.roles,
+    rootKeyTexts: [String.raw`0fb1"thistle\fennel`],
+  });
+
+  invariant(installation.kind === 'opened', 'the installation opens');
+
+  const started = await startHost(
+    installation,
+    buildTestPlan({ features: [ctx.orchard], scrubText: () => '' }),
+  );
+
+  expect(started).toMatchObject({ kind: 'refused', reason: 'installation' });
+});
 
 test('#startHost closes the store when it refuses a plan that leaves the root key in, or when a scrub throws', async () => {
   const ctx = await setupTest();
@@ -634,12 +655,12 @@ test('#startHost closes the store when it refuses a plan that leaves the root ke
     buildTestPlan({
       features: [ctx.orchard],
       scrubText: () => {
-        throw new Error('the vault is broken');
+        throw new Error('the secrets service is broken');
       },
     }),
   );
 
-  await expect(starting).rejects.toThrow('the vault is broken');
+  await expect(starting).rejects.toThrow('the secrets service is broken');
 
   expect(closed).toStrictEqual(['refused', 'thrown']);
 });

@@ -24,10 +24,7 @@ const passkeyView = z.object({
 });
 
 // Every passkey ever added, oldest first. One that was removed stays, with when it ended.
-export function buildListPasskeys(
-  kit: DeviceKit,
-  readPasskeyNeeds: DevicesOptions['readPasskeyNeeds'],
-) {
+export function buildListPasskeys(kit: DeviceKit, hooks: DevicesOptions['passkeyHooks']) {
   return kit.operation({
     description:
       'Lists the passkeys, oldest first, with what allowed each one, when it was last used, and when it was removed.',
@@ -49,7 +46,7 @@ export function buildListPasskeys(
 
       for (const row of rows) {
         const neededFor =
-          row.ended_at_ms === null ? await readPasskeyNeeds?.(tx.wired, row.passkey_id) : undefined;
+          row.ended_at_ms === null ? await hooks?.readNeeds(tx.wired, row.passkey_id) : undefined;
 
         needs.push(neededFor ?? []);
       }

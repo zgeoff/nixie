@@ -3,30 +3,19 @@
 nixie tells your phone and your browsers that something waits for you, so a card never sits unseen.
 The notification says how many things wait and never what they are, because a lock screen shows it
 to anyone. It stays quiet while you look at nixie, while you are on a call and through your quiet
-hours. Once nothing waits, it says so without a sound. The assistant has no part in any of this.
+hours. Once nothing waits, it says so without a sound. The assistant can't send one.
 
-## The feature in code
+## The whole feature in code
 
 ```ts
 // NEW: modules/notifications. It knows no other feature. The app passes it what can wait for you.
 const notifications = createNotifications({
   sources: [
-    { label: 'Approvals', page: '/approvals', wakesOn: ['kernel.question'], read: readWaitingCards },
-    { label: 'Models', page: '/models', ...modelChoice.readWaiting }, // built. NEW: a cap, from models
-    { label: 'Backups', page: '/backups', ...backups.waiting }, // built. NEW: its page, from backups
-    // later ports add the computer's open ask to take over, and unfinished vault entries
+    { label: 'Approvals', page: '/approvals', ...rules.waiting }, // NEW, from rules
+    { label: 'Models', page: '/models', ...models.readWaiting }, // built
   ],
-  origin, // what each notification links to, and what signs in to the push service
-  readZone, // for quiet hours
-  pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
-  isSessionLive: signedIn.isSessionLive,
-  hasLock: signedIn.hasLock, // locked now, or locks by itself
-  readLastShownAtMs: parts.readLastShownAtMs, // NEW on NixieParts, from the web server's live feeds
-  // calls: { isLive, isRinging, onRung }, which the calls port adds
+  // …what it needs to know of your browsers, under "The wiring" below
 });
-
-// createDevices({ onSessionEnd: [notifications.handleSessionEnd] })
-// features: [ …, notifications.feature ]
 
 await you.act('notifications.read', {});
 // → { publicKey: 'BPx…', isOn: false,
@@ -35,60 +24,31 @@ await you.act('notifications.read', {});
 await you.act('notifications.turn-on', { endpoint, keys: { p256dh, auth } }); // this browser
 await you.act('notifications.turn-off', {}); // this browser
 await you.act('notifications.change-settings', { quietHours: { from: '22:00', until: '07:00' } });
-// also batchSeconds, 30, and presenceSeconds, 120. What is left out stays as it is
-
-// The capabilities table. No model gets any of them.
-'notifications.read': ['you'],
-'notifications.turn-on': ['you'],
-'notifications.turn-off': ['you'],
-'notifications.change-settings': ['you'],
-'notifications.push': [], // only the feature's own worker, as with rules.suggest
-
-// buildNixieBaseRules, which a nixie moved from v1 gets too. Without it, each push would ask you.
-{
-  name: 'allow-notifications',
-  ruling: 'allow',
-  effects: ['notifications.push'],
-  note: 'Telling your own browsers that something waits never asks.',
-}
 ```
 
-A source is any value of this shape. The feature that exports one imports nothing from here:
-
-```ts
-interface WaitingSource {
-  readonly label: string; // for the notifications page
-  readonly page: string; // where you deal with it
-  readonly wakesOn: readonly string[]; // the subject types whose events can change the answer
-  readonly read: WiredReadPort<
-    [],
-    // nextAtMs: when the answer changes with no event
-    { readonly items: readonly WaitingItem[]; readonly nextAtMs: number | null }
-  >;
-}
-
-interface WaitingItem {
-  readonly subject: SubjectRef;
-  readonly sinceMs: number; // the same subject with a later time counts as new
-  readonly level: 'silent' | 'alert' | 'urgent'; // urgent passes quiet hours
-}
-```
+The feature's own worker sends each push with `notifications.push`. No model gets any of these.
 
 ## What changes from v1, and why
 
 - **nixie makes its own push keys.** In v1 you made a key pair and put it in two files.
-- **A restart loses no alert.** v1 kept what it was about to send in memory. Here each round
-  compares what waits with what the last notification covered, and both are in the store.
+- **An alert that waits outlasts a restart.** Each round compares what waits with what the last
+  notification covered, and both are in the store.
 - **Quiet hours and both waits are on the notifications page,** because v2 has no settings file.
 - **A cap at your model provider alerts you,** through quiet hours too. In v1 nixie's own spending
-  stop did this. That stop is gone, and at the provider's cap the assistant goes just as silent.
+  stop did this. v2 has no such stop, and the assistant falls silent at the provider's cap.
 - **The page is called Notifications,** at `/notifications`. In v1 it was Notices, at `/notices`.
-- **An alert that quiet hours held goes only if its card still waits.** v1 buzzed in the morning for
-  older cards, though you had answered the new one.
-- **A browser hears "Nothing waits for you now." only if it got a count first.** v1 sent it to every
-  browser as soon as one had got a count.
-- **A notification opens the page of what waits.** v1 always opened the approvals. When things wait
-  on more than one page, it opens the notifications page, which links each.
+- **A card that you put off returns at the time you chose, in quiet hours too.** In v1 it returned
+  when they ended. Your phone stays quiet until then either way. [Rules](rules.md) has the rest.
+- **An alert that quiet hours held goes only if its card still waits,** so your phone never tells
+  you of a card you have answered.
+- **A browser hears "Nothing waits for you now." only if it got a count first.** In v1 each browser
+  that is on hears it.
+- **An addition: a tap opens the page of what waits.** In v1 it opens the approvals, and a backup or
+  a model provider that needs you doesn't show there. When things wait on more than one page, the
+  tap opens the notifications page, which lists what waits and links each page.
+- **Each push is a row in activity,** silent ones too, because v2 sends nothing outside nixie except
+  through an action. The assistant can read those rows there. A row names the push service, and
+  never what waits.
 - **The third try waits at least 2 minutes,** because it uses the waits that every send shares.
 
 Everything else stays as in v1. These are easy to overlook:
@@ -96,7 +56,8 @@ Everything else stays as in v1. These are easy to overlook:
 - Turning notifications on needs a tap, because the browser asks for its permission only then.
 - Changes within 30 seconds make one notification, and you can change that wait.
 - A new alert waits until 2 minutes after a page was last on screen, and you can change that wait
-  too. A silent change to a count that a browser already shows goes out at once.
+  too. A silent change to a count that a browser already shows goes out after the 30 seconds, even
+  while you look at nixie.
 - A card you put off isn't counted until it comes back, and then it alerts again.
 - A send whose outcome is unknown alerts through quiet hours. It still waits for a call to end, and
   for you to look away.
@@ -112,11 +73,48 @@ Everything else stays as in v1. These are easy to overlook:
 
 ## Choices only you can make
 
-- **Should the page also turn notifications off?** v1 can't: you sign out, or block nixie in the
-  browser's settings. The pick is yes, with one button, because anything you can turn on should turn
-  off in the same place.
+- **May the page turn notifications off?** The pick is yes, with one button, where you turned them
+  on. In v1 you sign out, or block nixie in the browser's settings.
 
 ## The detail
+
+### The wiring
+
+```ts
+const notifications = createNotifications({
+  sources: [
+    { label: 'Approvals', page: '/approvals', ...rules.waiting }, // NEW, from rules
+    { label: 'Models', page: '/models', ...models.readWaiting },
+    { label: 'Backups', page: '/backups', ...backups.waiting }, // built. Joins with the backups page
+    // The ports of the computer and the vault add theirs.
+  ],
+  origin, // what each notification links to, and what signs in to the push service
+  readZone, // for quiet hours
+  pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
+  isSessionLive: signedIn.isSessionLive,
+  hasLock: signedIn.hasLock, // locked now, or locks by itself
+  readLastShownAtMs: parts.readLastShownAtMs, // NEW on NixieParts, from the web server's live feeds
+  // calls: { isLive, isRinging, onRung }, which the calls port adds
+});
+
+// createDevices({ onSessionEnd: [notifications.handleSessionEnd] })
+// features: [ …, notifications.feature ]
+
+// The capabilities table
+'notifications.read': ['you'],
+'notifications.turn-on': ['you'],
+'notifications.turn-off': ['you'],
+'notifications.change-settings': ['you'],
+'notifications.push': [], // only the feature's own worker, as with rules.suggest
+
+// buildNixieBaseRules, which a nixie moved from v1 gets too. Without it, each push would ask you.
+{
+  name: 'allow-notifications',
+  ruling: 'allow',
+  effects: ['notifications.push'],
+  note: 'Telling your own browsers that something waits never asks.',
+}
+```
 
 ### Operations
 
@@ -200,7 +198,9 @@ feature's own events. Each round does this, in order:
 1. Make the push keys if there are none, with
    `kit.uses.pushKeys.put(tx, { make: 'key-pair', label: 'web push' })`.
 2. Act each push that has no outcome yet, with `once` set to the notice and the browser. This is
-   what sends a ring at once, and what goes on after a crash.
+   what sends a ring at once, and what goes on after a crash. When the action ends with no send,
+   because the browser is off by now or a rule denies it, the worker records the push as `refused`.
+   That can be what completes a ring.
 3. Stop here when no browser is on.
 4. Read every source. An item is new when the last notice didn't cover its subject and `sinceMs`.
 5. Work out what is due:
@@ -220,8 +220,8 @@ feature's own events. Each round does this, in order:
    | it is within quiet hours, and no new item is urgent | an alert                                                | when they end, or as soon as something changes      |
 
 7. Go on only once `batchSeconds` have passed since the first round that found something due, held
-   or not, so others can join. Then append the notice, with the items it covers and its browsers,
-   and go back to step 2.
+   or not, so others can join. The worker keeps that time in memory, so a restart counts again. Then
+   append the notice, with the items it covers and its browsers, and go back to step 2.
 8. Return the earliest of the times above and every source's `nextAtMs`.
 
 - A held round appends nothing, so the next one starts from what waits then.
@@ -233,21 +233,53 @@ feature's own events. Each round does this, in order:
 
 ### The sources
 
-`readWaitingCards` is a small function in the app, over `ports.readWaitingQuestions`. The app writes
-it because the kernel doesn't know which cards are routine.
+A source is any value of this shape. The feature that exports one imports nothing from here:
 
-- It leaves out a question about `notifications.push`, so asking about a push never causes another.
-- It leaves out a card you put off, and gives `laterUntilMs` as `nextAtMs`. Once back, the card's
-  `sinceMs` is that time.
-- `why: 'unknown-send'` is `urgent`. A ruling whose `detail.answerTakes` is `'none'`, which the
-  approvals page shows as routine, is `silent`. Any other card is an `alert`.
+```ts
+interface WaitingSource {
+  readonly label: string; // for the notifications page
+  readonly page: string; // where you deal with it
+  // The subject types whose events can change the answer. An event kind stops nixie from starting.
+  readonly wakesOn: readonly string[];
+  readonly read: WiredReadPort<
+    [],
+    // nextAtMs: when the answer changes with no event
+    { readonly items: readonly WaitingItem[]; readonly nextAtMs: number | null }
+  >;
+}
 
-The models port adds an `urgent` item for a provider in use, from a request that it refused for no
-credit or a used-up plan until one succeeds.
+interface WaitingItem {
+  readonly subject: SubjectRef;
+  readonly sinceMs: number; // the same subject with a later time counts as new
+  readonly level: 'silent' | 'alert' | 'urgent'; // urgent passes quiet hours
+}
+```
 
-The ports of the computer and the vault add two more. As in v1, an open ask to take over the
-computer is an `alert`, and an unfinished vault entry is `silent`. Until the backups page exists,
-the backups source names `/notifications` as its page.
+The app adds the label and the page, and each feature exports the rest.
+
+**Cards** come from rules, because rules knows which cards are routine:
+
+```ts
+// NEW, from rules
+createRules({
+  // …existing options
+  waiting: { readQuestions: ports.readWaitingQuestions, leavesOut: ['notifications.push'] },
+});
+rules.waiting; // { wakesOn: ['kernel.question'], read }
+```
+
+- `leavesOut` names the operations whose cards never count, so asking about a push never causes
+  another.
+- A card you put off isn't an item, and its `laterUntilMs` is the `nextAtMs`. Once back, that time
+  is its `sinceMs`, and it is an `alert`, a routine one too.
+- A send whose outcome is unknown is `urgent`, a routine card is `silent`, and any other card is an
+  `alert`.
+
+**A provider at its cap** is an `urgent` item, from a request that it refused for no credit or a
+used-up plan until one succeeds. [Models](models.md) adds it.
+
+**The computer and the vault** add one source each. As in v1, an open ask to take over the computer
+is an `alert`, and an unfinished vault entry is `silent`.
 
 ### What is stored
 
@@ -289,6 +321,9 @@ The page is **Notifications**, at `/notifications`. It shows one of these:
   seconds, and what waits: each source's label and count, linked to its page.
 - On each visit, the page sends nixie the registration that the browser holds. It says "on" only
   once nixie has taken it, so a write that failed never leaves you without notifications.
+- A registration works only with the key it was made with. When its `applicationServerKey` differs
+  from `publicKey`, as in a browser that used v1 at the same address, the page ends it and shows
+  **Turn on**.
 - **Turn off** ends the browser's own registration first, then nixie's.
 
 The service worker is v1's file, in `apps/web/public`. It shows each push under one tag, so a new
@@ -313,7 +348,7 @@ rings.
 ```ts
 notifications.countRingable; // WiredReadPort<[], number>. How many browsers are on
 notifications.ring; // WiredPort<[{ link, endsAtMs, cause }], void>. In the commit that starts the call
-notifications.readQuietEndMs; // WiredReadPort<[atMs?: number], number | null>. Now, when left out
+notifications.readQuietEndMs; // WiredReadPort<[], number | null>. null outside quiet hours
 
 calls: {
   isLive: calls.isCallLive, // holds every count back
@@ -343,20 +378,14 @@ These are built: `readWaiting` of models, `waiting` of backups, `ports.readWaiti
 key pair and `sign` in secrets, `onSessionEnd`, `hasLock`, everything the send uses, and the
 server's half of `live.show`.
 
-1. **The page says that it is on screen.** The [web client design](../core/web-client.md) has each
-   page on screen call `live.show` on each change of thread and every 60 seconds. The client never
-   does, so `readLastShownAtMs` is always null and your phone would buzz while you read. The
-   client's `live` needs `show` beside `follow`, and the feed needs to call it. The activity page
-   needs the same. A wall screen's page never calls it, because a screen on a wall doesn't mean that
-   you look. Prove it in a real browser: with the conversation open, `readLastShownAtMs()` gives a
-   time.
+1. **Wait for [activity](activity.md)**, whose first step has each page tell nixie that it is on
+   screen. Until then `readLastShownAtMs` is always null, and your phone would buzz while you read.
+   A wall screen's page never tells it, because a screen on a wall doesn't mean that you look.
 2. **The feature**, with its worker, its operations and `postWebPush`.
-3. **The wiring**: the sources, the rule, the capabilities, `onSessionEnd` and `readLastShownAtMs`.
+3. **The wiring**, with `rules.waiting`.
 4. **The page and the service worker**, and the path in the local server.
-5. **The ring's ports**, with the calls port.
-6. **The return of a card you put off.** In v1, a card put off into quiet hours comes back when they
-   end, in the app too. `readQuietEndMs` gives that time, but nothing asks for it yet when a card is
-   put off. Until something does, the card returns at the time you chose, and only the alert waits.
+5. **What joins later:** a provider's cap with the models page, the backups source with the backups
+   page, the computer and the vault with their ports, and the ring with the calls port.
 
 Bring these v1 tests across:
 
@@ -375,6 +404,11 @@ Add these:
 - A card answered in quiet hours sends nothing at their end.
 - A card raised while a page is on screen alerts 2 minutes after the page goes away.
 - A browser that never got a count hears nothing when the count reaches zero.
+- A routine card that you put off alerts when it is back.
+- A card put off to a time in quiet hours is back at that time, and your phone hears of it when they
+  end.
+- A browser that holds a registration made with another key shows **Turn on**, in a real browser.
+- A browser turned off between the notice and its push ends that push, and a ring still completes.
 - A provider that reaches its cap in quiet hours alerts at once, and once only.
 - A backup that nixie finds late after a long stop still alerts, though its time is older than the
   last notice.

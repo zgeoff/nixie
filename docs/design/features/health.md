@@ -7,6 +7,44 @@ log gets one line when a part breaks and one when it recovers. You hear nothing 
 ## The whole feature in code
 
 ```ts
+await act('health.read', {});
+// → { status: 'degraded', parts: [
+//     { part: 'disk', isReady: false, reason: 'the volume that holds nixie.db is 93% full' },
+//     { part: 'backups', isReady: true, note: 'backups are off' }, …] }
+```
+
+```text
+GET /health/live    200 ready       nixie answers, even in the middle of a long upgrade
+GET /health/ready   200 ready       every part that counts is well
+                    200 degraded    something nixie depends on is down, and the page still opens
+                    503 unready     the store can't be used, or nixie is still starting
+nixie health        the whole report on the host, with exit 0 only when it is ready
+```
+
+## What changes from v1, and why
+
+- **The page shows every part with its reason,** such as a disk that is nearly full.
+- **`/health/live` passes whenever nixie answers.** It doesn't ask the database. Instead, nixie
+  exits when the thread of its store ends, and the deployment starts it again.
+- **The checks of the model gateway and the definitions sync go**, because v2 has neither.
+
+Everything else stays as in v1. A builder could overlook these six:
+
+- A part that hasn't been checked yet counts as not ready, and so does an answer older than three of
+  its intervals. A check that died can't leave a green light on.
+- Failing turns and failing background work are advice. They show on the page and never change the
+  word.
+- The page shows the last good backup and each plan's sign-in, as v1's does.
+- The checks go on during a pause.
+- The assistant can't read this report. It can say what is paused and which work keeps failing, from
+  `kernel.status`.
+- Health sends no notification. A late backup sends its own, and so does a sign-in that ended.
+
+## The detail
+
+### How it's wired
+
+```ts
 // The app. Built. Each check comes from the package that knows the answer
 const health = createHealth({
   clock,
@@ -25,11 +63,6 @@ const health = createHealth({
 
 ```ts
 'health.read': ['you'], // who may call it, in the app's table
-
-await act('health.read', {});
-// → { status: 'degraded', parts: [
-//     { part: 'disk', isReady: false, reason: 'the volume that holds nixie.db is 93% full' },
-//     { part: 'backups', isReady: true, note: 'backups are off' }, …] }
 ```
 
 ```ts
@@ -41,43 +74,6 @@ export const healthModule: WebModule = {
   routes,
 };
 ```
-
-```text
-GET /health/live    200 ready       nixie answers, even in the middle of a long upgrade
-GET /health/ready   200 ready       every part that counts is well
-                    200 degraded    something nixie depends on is down, and the page still opens
-                    503 unready     the store can't be used, or nixie is still starting
-nixie health        the whole report on the host, with exit 0 only when it is ready
-```
-
-## What changes from v1, and why
-
-- **The page shows every part with its reason.** v1's page showed only the model gateway, the plan
-  sign-ins and the last good backup, so a full disk showed nowhere in the app.
-- **The two addresses answer one word.** A deployment needs no more, and the reasons are for you.
-- **`/health/live` passes whenever nixie answers.** v1 asked the database, so a slow one could get
-  nixie restarted. In v2, nixie exits when the thread of its store ends, and the deployment starts
-  it again.
-- **The checks of the model gateway and the definitions sync go**, because v2 has neither.
-
-Everything else stays as in v1. A builder could overlook these five:
-
-- A part that hasn't been checked yet counts as not ready, and so does an answer older than three of
-  its intervals. A check that died can't leave a green light on.
-- Failing turns and failing background work are advice. They show on the page and never change the
-  word.
-- The page shows the last good backup and each plan's sign-in, as v1's does.
-- The checks go on during a pause.
-- Health sends no notification. A late backup sends its own, and so does a sign-in that ended.
-
-## A choice only you can make
-
-**Should the assistant be able to read this report?** Today it can say what is paused and which work
-keeps failing, from `kernel.status`. It can't say that the disk is full. My pick is to leave that
-out, because v1 had no such tool, and the page and the log already tell you. Adding it later takes a
-tool name and one word in the table.
-
-## The detail
 
 ### The operation
 
@@ -99,8 +95,8 @@ tables, and a restart checks every part again.
   as "What keeps failing" does.
 - Under the parts, the page says when the last good backup was, from `backups.read`. It also says
   how each plan's sign-in stands, from `models.read`. Each line links to its own page,
-  [Backups](backups.md) or [Models](models.md), and goes when a distribution leaves that feature
-  out.
+  [Backups](backups.md) or [Models](models.md). The page hides a line when your session doesn't have
+  the operation, as in an app without that feature.
 - When nixie doesn't answer, the page says that, and never shows the last report as if it were now.
 
 ### What arrives in the middle
@@ -122,7 +118,7 @@ Port `apps/web/src/admin/format-health.test.ts` from v1, for the parts that stil
 These `bun verify` journeys prove it:
 
 - You open Health, and every part is ready. `bun verify` turns the sandbox host off. Within two
-  minutes the page names the host and its reason, and `/health/ready` answers `degraded` and nothing
-  more. It turns the host on, and the page is well again.
+  minutes the page names the host and its reason, and `/health/ready` answers `degraded`. It turns
+  the host on, and the page is well again.
 - You pause nixie and turn the host off. The page still notices.
 - You follow the link to "What keeps failing" and come back.

@@ -1,6 +1,6 @@
 import { done, field, invalid, refuse } from '@heynixie/kernel';
 import type { FeatureKit, ReadTx } from '@heynixie/kernel';
-import { THREAD_SUBJECT_TYPE } from '@heynixie/threads';
+import { findAskingThread } from '@heynixie/threads';
 import { z } from 'zod';
 import { readResultPage } from '../reads/read-result-page.ts';
 import { readWholeResult } from '../reads/read-whole-result.ts';
@@ -33,10 +33,8 @@ const REFUSALS = {
 } as const;
 
 const DESCRIPTION = [
-  'Lists what your own tools returned earlier on this thread, newest first, each with its actionID, the tool and the time.',
+  'Lists what your own tools returned earlier on this thread, newest first, each with its actionID, the tool, the time and the first 2,000 characters.',
   'Use it when you need a result that a summary left out, such as a total you read last week.',
-  'To find what was said, use log_read. To see what nixie did outside this thread, use kernel_activity.',
-  'It shows the first 2,000 characters of each result.',
   'A forgotten or private result has a null text, and no search finds it.',
 ].join(' ');
 
@@ -55,21 +53,19 @@ export function buildReadResults(kit: FeatureKit<LoopScope>, scrubText: (text: s
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: "Read the results of this thread's own tools", fields: [] }),
     apply: async (tx, request) => {
-      const threadID = tx.action.cause.findLast(
-        (subject) => subject.type === THREAD_SUBJECT_TYPE,
-      )?.id;
+      const threadID = findAskingThread(tx.action.cause);
 
-      if (threadID === undefined) {
+      if (threadID === null) {
         return refuse({ kind: 'no-thread' as const });
       }
 
       const reading: ReadTx<LoopScope> = tx;
       const after = pickAfter(request.after);
 
-      if (request.action !== undefined) {
+      if (request.actionID !== undefined) {
         const read = await readWholeResult(reading, {
           threadID,
-          actionID: request.action,
+          actionID: request.actionID,
           start: after ?? 0,
           scrubText,
         });
@@ -92,10 +88,10 @@ export function buildReadResults(kit: FeatureKit<LoopScope>, scrubText: (text: s
 
 // A cursor from the other kind of read would start the page at a place that means nothing here.
 function findInputIssue(request: ReadResultsInput) {
-  const isWhole = request.action !== undefined;
+  const isWhole = request.actionID !== undefined;
 
   if (isWhole && (request.query !== undefined || request.limit !== undefined)) {
-    return invalid(['action'], 'pass action alone, or with after to read its next page');
+    return invalid(['actionID'], 'pass actionID alone, or with after to read its next page');
   }
 
   return request.after === undefined || request.after.startsWith('m') === isWhole

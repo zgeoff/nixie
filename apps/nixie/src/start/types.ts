@@ -37,7 +37,7 @@ export type UntypedFeature = Feature<AnyScope, Record<never, never>>;
 export interface MountedFiles {
   readonly readText: (path: string) => Promise<string>;
 
-  // Each secret that was read from one, for the vault to scrub. It grows with each read.
+  // Each secret that was read from one, for the secrets service to scrub. It grows with each read.
   readonly secrets: Set<string>;
 }
 
@@ -46,7 +46,7 @@ export interface HeldStore {
   readonly store: Store;
   readonly keyRing: KeyRing;
 
-  // The root key in each form that a text writes it, for the vault to scrub.
+  // The root key in each form that a text writes it, for the secrets service to scrub.
   readonly rootKeyTexts: readonly string[];
 }
 
@@ -83,7 +83,7 @@ export interface NixieHostDeps {
   readonly clock: Clock;
   readonly ids: IDSource;
 
-  // Where each line goes. The plan's own log cuts every secret the vault knows first.
+  // Where each line goes. The plan's own log cuts every secret the secrets service knows first.
   readonly log: Log;
 
   // The health of what the start opened, such as the store and its disk. Left out, health tells of
@@ -127,7 +127,7 @@ export interface NixieHostDeps {
   // What the network a start opens may reach. Left out, it reaches every public address and no other.
   readonly networkSettings?: NetworkSettings;
 
-  // Each secret the start read from a mounted file, for the vault to scrub. Left out, the vault knows
+  // Each secret the start read from a mounted file, for the secrets service to scrub. Left out, the secrets service knows
   // only the secrets it keeps.
   readonly mountedSecrets?: Set<string>;
 

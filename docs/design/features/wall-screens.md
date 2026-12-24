@@ -44,109 +44,29 @@ await act('screens.preview', { screenID: 'scn_4k' }); // → a picture, and the 
 await act('screens.show', { screenID: 'scn_4k', fileID: 'fle_9t', minutes: 10 }); // covers it all
 ```
 
-The feature:
-
-```ts
-// modules/screens. NEW
-const kit = defineFeature<ScreensTables>()({
-  name: 'screens',
-  subjects: {
-    screen: { shortIDPrefix: 'scn', neverForgotten: true }, // you remove it
-    layout: { shortIDPrefix: 'lay' }, // a saved one
-    widget: { shortIDPrefix: 'wdg' },
-    instance: { shortIDPrefix: 'wdi' },
-    package: { shortIDPrefix: 'pkg' },
-  },
-  migrations: SCREENS_MIGRATIONS,
-  uses: {
-    files: files.use(),
-    messages: threads.messages.use({ tapped, changed }),
-    triggers: threads.triggers.offer({ offers: SCREENS_OFFERS }), // tapped, changed
-    draw: sandboxes.disposable({ name: 'draw', image: options.image, limits, slots: 1 }), // no network
-  },
-});
-
-// NEW, from the projects design. It keeps a widget's files, drafts and published revision.
-const widgets = createProjects<'screens', 'widget'>({ files: kit.uses.files, limits });
-
-kit.feature({
-  operations, // the tables below
-  projections,
-  workers: [pageData], // fetches what the pages on a screen declared
-});
-```
-
-The app wires it:
-
-```ts
-const screens = createScreens({
-  threadID: CONVERSATION_THREAD_ID, // hears each tap
-  image: settings.renderImage, // NEW setting. null: no previews and no packages
-  pickSessionID, // the session in an action's cause
-  screenActorID: actors.screen.id, // tells a wall screen from your own browser
-  isSessionLive: signedIn.isSessionLive,
-  readDeviceName: signedIn.readDeviceName,
-  readLastWriter, // NEW port over the conversation: the browser that sent your last message
-  readCallSession, // NEW, from calls. Left out until calls lands
-  scanText: vault.scanText, // refuses an address that holds a secret
-});
-
-createDevices({
-  sessionKinds: [
-    { name: 'app', actor: actors.owner, hasFeed: true },
-    { name: 'screen', actor: actors.screen, staysWhileOpen: true }, // NEW kind and role, no feed
-  ],
-  onSessionEnd: [screens.handleSessionEnd],
-  // …
-});
-
-const { view, page } = screens.serve({ read: host.readPorts, write: host.writePorts });
-
-createHTTPTransport({ connections: [view], framePages: [page], origin /* null today */ });
-createSkills({ included: [screens.widgetSkill] }); // NEW option, from the skills design
-```
-
-Who may call what:
-
-```ts
-// The capabilities table. The new column, 'screen', is the actor of a wall screen's session.
-'screens.view': ['you', 'screen'],
-'screens.tap': ['you', 'screen'],
-'screens.switch': ['you', 'screen'],
-'devices.sign-out': ['you', 'screen'],
-'screens.remove': ['you'],
-'screens.forget-widget': ['you'],
-'screens.tapped': threads, // the two triggers
-'screens.changed': threads,
-// every other operation of screens: ['you', ...threads]
-
-// The starter rules
-{ name: 'allow-screens', ruling: 'allow', effects: [...SCREEN_CHANGES],
-  impact: { destinations: 'none' }, note: 'Changing what your screens show never asks.' },
-{ name: 'allow-screen-taps', ruling: 'allow', actors: [actors.screen.id],
-  effects: ['screens.view', 'screens.tap', 'screens.switch', 'devices.sign-out'],
-  note: 'A wall screen never waits for a question that nobody is there to answer.' },
-```
-
-So the assistant asks you in two cases: when it adds a package, and when it publishes, places or
-restores a widget that fetches from a site no rule allows.
+So the assistant asks you in two cases: when it deletes a saved layout, and when it publishes,
+places or restores a widget that fetches from a site no rule allows. Both ask in v1 too.
 
 ## What changes from v1, and why
 
 - **One feature called screens.** v1 has `device.*` and `widget.*` tools, and calls every session a
   device. In v2 devices are your signed-in sessions, so what they show has a name of its own.
 - **The assistant hears about a screen through the shared triggers.** v1 has a tool that lists the
-  screens to watch. In v2 the conversation or a task waits for `screens.changed` or
-  `screens.tapped`, as it waits for a time.
-- **Adding a package takes two steps.** `find-package` reads the registry, and `add-package` shows
-  you the publisher, the size and the hash that it found. A v2 card shows only what nixie already
-  holds.
+  screens to watch. In v2 the conversation or a task waits for `screens.changed`, as it waits for a
+  time.
+- **An addition: a task can wait for a tap,** with `screens.tapped`. v1 tells only the conversation.
+- **A card for a package shows less.** You see one only when you take the starter rule away. It has
+  the name, the version and the registry. The publisher, the size and the hash come with the result,
+  because a v2 card shows only what nixie already holds.
+- **One layer cleans a page's HTML.** In v1 a browser with trusted types also holds the page to the
+  same rule itself. In v2 the script around the page does it alone, in every browser. A setter that
+  the script doesn't wrap has nothing behind it but the frame's policy.
 - **Each open tab has its own connection, and the server joins those of one session.** v1's tabs
   elect a leader that relays to the others.
 - **The screen reports over its connection.** Its size, its open pages, their errors and their reads
   of fetched data are not actions, so they stay out of the activity log.
 - **A preview's picture is a file.** The assistant can send it without saving it first. `save` still
-  puts it among your files.
+  puts it in your images, where it can be named, pinned and edited.
 - **`screens.list` holds more.** It has the saved layouts and the instance in each region, which
   take two more tools in v1.
 
@@ -158,6 +78,8 @@ Everything else stays as in v1. A builder could overlook these behaviours:
   it.
 - A show for an offline screen waits, and its minutes start when the screen is back. `set-layout`,
   `place` and `restore-layout` refuse while the screen is offline or off.
+- Every signed-in page keeps a screen connection open, whatever it shows, so your browser is online
+  while any tab of nixie is.
 - A screen counts as online for 60 seconds after its last connection closes.
 - Only the screen switches itself on or off. A wall screen starts off, and your own browser starts
   on.
@@ -175,37 +97,132 @@ Everything else stays as in v1. A builder could overlook these behaviours:
 
 ## Choices only you can make
 
-**Can a layout saved on one screen be restored on another?** In v1 it can't. In v2 restoring a
-backup ends every session. Each screen then signs in again as a new screen, and its saved layouts
-stay behind on the old one.
-
-- **Yes (my pick).** `restore-layout` takes any screen and any saved layout. A saved layout has an
-  ID of its own, so this needs nothing extra.
-- **No.** After a backup is restored, the assistant sets each layout again from what `screens.list`
-  still says about the old screen.
-
-The rest of this page follows my pick.
+**May a layout saved on one screen go on another?** My pick is yes, and the page is written that
+way. Restoring a backup ends every session, so each screen signs in again as a new one, and its
+saved layouts would stay behind on the old one. In v1 a layout goes back only on the screen it was
+saved on, so this is an addition. With no, the assistant sets each layout again after a restore.
 
 ## The detail a builder needs
+
+### The feature, its wiring and who may call it
+
+The feature:
+
+```ts
+// modules/screens. NEW
+const kit = defineFeature<ScreensTables>()({
+  name: 'screens',
+  subjects: {
+    screen: { shortIDPrefix: 'scn', neverForgotten: true }, // you remove it
+    layout: { shortIDPrefix: 'lay' }, // a saved one
+    widget: { shortIDPrefix: 'wdg' },
+    instance: { shortIDPrefix: 'wdi' },
+    package: { shortIDPrefix: 'pkg' },
+  },
+  migrations: SCREENS_MIGRATIONS,
+  uses: {
+    files: files.use(),
+    messages: threads.messages.use({ tapped, changed }),
+    triggers: threads.triggers.offer({ offers: SCREENS_OFFERS }), // tapped, changed. Each says in
+    // words what it waits for, with the optional function that threads gains (NEW)
+    ...(draw === null ? {} : { draw }), // a disposable sandbox with one slot, from options.image
+  },
+});
+
+// A widget's name, manifest and files are one versioned item, from the projects design. A revision is
+// that item's version, and the published one is a column beside it.
+const WIDGETS = versioned<ScreensTables>()({
+  owner: 'screens',
+  type: 'widget',
+  body: widgetBody,
+  undo: false,
+});
+
+kit.feature({
+  operations, // the tables below
+  projections,
+  workers: [pageData], // fetches what the pages on a screen declared
+});
+```
+
+The app wires it:
+
+```ts
+const screens = createScreens({
+  threadID: CONVERSATION_THREAD_ID, // hears each tap
+  image: settings.NIXIE_RENDER_IMAGE ?? null, // NEW, a deployment setting. null: no previews and no packages
+  previewPage, // NEW, the bundle that the web build makes of the live screen's own components
+  pickSessionID, // the session in an action's cause
+  screenActorID: actors.screen.id, // tells a wall screen from your own browser
+  isSessionOpen: signedIn.isSessionOpen, // asked for each request of a page
+  isSessionLive: signedIn.isSessionLive, // for screens.remove alone
+  readDeviceName: signedIn.readDeviceName,
+  readLastWriter, // NEW port over the conversation: the browser that sent your last message
+  library: images.library, // NEW, from images. Left out, a preview can't be saved
+  limits: { projectBytes: 256 * MIB, totalBytes: 4 * GIB }, // for the files of widgets
+  readCallSession, // NEW, from calls. Left out until calls lands
+  scanText: secretsService.scanText, // with { shapes: true, isAddress: true }, refuses a secret
+});
+
+createDevices({
+  sessionKinds: [
+    { name: 'app', actor: actors.owner, hasFeed: true },
+    { name: 'screen', actor: actors.screen, staysWhileOpen: true }, // NEW kind and role, no feed
+  ],
+  onSessionEnd: [screens.handleSessionEnd],
+  // …
+});
+
+const { view, page } = screens.serve({ read: host.readPorts, write: host.writePorts });
+
+createHTTPTransport({ connections: [view], framePages: [page], origin /* null today */ });
+skills({ included: [screens.widgetSkill] }); // NEW option, from the skills design
+```
+
+Who may call what:
+
+```ts
+// The capabilities table. The new column, 'screen', is the actor of a wall screen's session.
+'screens.view': ['you', 'screen'],
+'screens.tap': ['you', 'screen'],
+'screens.switch': ['you', 'screen'],
+'devices.sign-out': ['you', 'screen'],
+'screens.remove': ['you'],
+'screens.forget-widget': ['you'],
+'screens.tapped': ['tasks'], // a trigger. The conversation hears every tap already
+'screens.changed': threads, // a trigger
+// every other operation of screens: ['you', ...threads]
+
+// The starter rules. SCREEN_CHANGES is show, set-idle, set-layout, place, save-layout,
+// restore-layout, preview, preview-widget, write-widget, edit-widget, publish-widget, add-instance,
+// set-inputs, send-to-page, retire and restore. remove-layout is left out, so it asks.
+{ name: 'allow-screens', ruling: 'allow', effects: [...SCREEN_CHANGES],
+  impact: { destinations: 'none' }, note: 'Changing what your screens show never asks.' },
+{ name: 'allow-screen-taps', ruling: 'allow', actors: [actors.screen.id],
+  effects: ['screens.view', 'screens.tap', 'screens.switch', 'devices.sign-out'],
+  note: 'A wall screen never waits for a question that nobody is there to answer.' },
+{ name: 'allow-package-installs', ruling: 'allow', effects: ['screens.add-package'],
+  note: 'nixie installs an exact version and checks its hash against the registry.' },
+```
 
 ### Screens and layouts
 
 Each change here has the impact `changesData: true, undoable: false, widensAccess: false` and no
 destinations, unless the last column says otherwise. Each one that takes a `screenID` can refuse
-`no-screen`, and all but `set-idle` refuse `screen-off`.
+`no-screen`, and all but `set-idle`, `save-layout` and `remove` refuse `screen-off`.
 
-| Operation                | Input                                                                                      | Output                                             | Also refuses, and notes                                                                                        |
-| ------------------------ | ------------------------------------------------------------------------------------------ | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `screens.list`           | none                                                                                       | each screen, as below                              | A read                                                                                                         |
-| `screens.show`           | `screenID`, `markdown` (20,000 characters) or `fileID` with `fit`, `minutes?` (1–1440)     | `isWaiting`, true when offline                     | `no-picture`. `fit` is `whole` or `fill`                                                                       |
-| `screens.set-idle`       | `screenID`, `blocks`: up to 8 of markdown or `fileID`, 20,000 characters in all            | `null`                                             | `no-picture`. Works offline and off. No blocks is a black screen                                               |
-| `screens.set-layout`     | `screenID`, `columns` and `rows` (12 each, `1fr`–`12fr`), `regions` (36). Or `clear: true` | the regions it emptied                             | `offline`, `bad-grid`. A region whose name stays keeps its content                                             |
-| `screens.place`          | `screenID`, `region`, `instanceID` or `null`, `minutes?`, `then?`: `blank` or `previous`   | `null`                                             | `offline`, `no-region`, `no-instance`, `retired`, `has-secret`. Its `contacts` name each site the page fetches |
-| `screens.save-layout`    | `screenID`, `name` (64)                                                                    | `layoutID`                                         | `no-layout`. The same name on the same screen replaces                                                         |
-| `screens.restore-layout` | `screenID`, `layoutID`                                                                     | `emptied`, the regions that came back blank        | `offline`, `missing`. Its `contacts` name each site the pages fetch                                            |
-| `screens.remove-layout`  | `layoutID`                                                                                 | `null`                                             | `missing`                                                                                                      |
-| `screens.preview`        | `screenID`, `save?`                                                                        | `picture`, or `null` with a reason. `errors`, size | Offline, it has the errors and no picture. `errors` holds the last 20 of each region                           |
-| `screens.remove`         | `screenID`                                                                                 | `null`                                             | `signed-in`, for a session that still lives. You alone may call it                                             |
+| Operation                | Input                                                                                      | Output                                                                        | Also refuses, and notes                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `screens.list`           | none                                                                                       | each screen, as below                                                         | A read                                                                                                                                  |
+| `screens.show`           | `screenID`, `markdown` (20,000 characters) or `fileID` with `fit`, `minutes?` (1–1440)     | `isWaiting`, true when offline                                                | `no-picture`. `fit` is `whole` or `fill`                                                                                                |
+| `screens.set-idle`       | `screenID`, `blocks`: up to 8 of markdown or `fileID`, 20,000 characters in all            | `null`                                                                        | `no-picture`. Works offline and off. No blocks is a black screen                                                                        |
+| `screens.set-layout`     | `screenID`, `columns` and `rows` (12 each, `1fr`–`12fr`), `regions` (36). Or `clear: true` | the regions it emptied                                                        | `offline`, `bad-grid`. A region whose name stays keeps its content                                                                      |
+| `screens.place`          | `screenID`, `region`, `instanceID` or `null`, `minutes?`, `then?`: `blank` or `previous`   | `null`                                                                        | `offline`, `no-region`, `no-instance`, `retired`, `has-secret`. Its `contacts` name each site the page fetches                          |
+| `screens.save-layout`    | `screenID`, `name` (64)                                                                    | `layoutID`                                                                    | `no-layout`. The same name on the same screen replaces                                                                                  |
+| `screens.restore-layout` | `screenID`, `layoutID`                                                                     | `emptied`, the regions that came back blank                                   | `offline`, `missing`. Its `contacts` name each site the pages fetch                                                                     |
+| `screens.remove-layout`  | `layoutID`                                                                                 | `null`                                                                        | `missing`                                                                                                                               |
+| `screens.preview`        | `screenID`, `save?`                                                                        | `picture`, or `null` with a reason. `errors`, size, and `imageID` with `save` | `images-off` for `save` in a nixie without images. Offline, it has the errors and no picture. `errors` holds the last 20 of each region |
+| `screens.remove`         | `screenID`                                                                                 | `null`                                                                        | `signed-in`, for a session that still lives. You alone may call it                                                                      |
 
 ```ts
 interface ListedScreen {
@@ -250,6 +267,18 @@ interface Region {
 - `show` and `set-idle` read the picture as the thread that asked. They save a copy with
   `isListed: false` and the original in `copies`. The screen draws that copy, and forgetting the
   original blanks it.
+- When nixie copies a picture to a screen or into a widget, it asks `library.isPhoto(tx, fileID)`
+  and keeps the answer with the copy: in the event of a show or an idle scene, and in a widget's
+  `added` entry and its row in `screens_widget_files`. A later preview may come from a thread that
+  can't open the original, or after the original is gone. Without a library there is nothing to ask
+  or keep.
+- A preview draws with the same components as the live screen and with the data that nixie has
+  already fetched, and it makes no request. A part of the live page's own state, such as an open
+  menu, isn't in it.
+- With `save`, the preview stages its picture in `prepare` with `library.stage`, and keeps it in
+  `apply` with `library.save(tx.wired, staged, { hasPhoto, copies })`. `hasPhoto` is true when any
+  copy on the screen is marked as a photo. `copies` holds those originals and the widgets on the
+  screen.
 - A saved layout holds the ID of each region's instance and no copy of the widget. A restore uses
   the inputs and the code of today.
 
@@ -258,43 +287,48 @@ interface Region {
 Writing, editing, publishing, retiring and restoring say `undoable: true`, because every revision
 stays. `set-inputs` and `send-to-page` say `undoable: false`.
 
-| Operation                | Input                                                                                             | Output                                                                 | Refuses, and notes                                                                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `screens.write-widget`   | `name`, `manifest`, `put`. To replace, `widgetID` and `revision`. `from` copies an older revision | `widgetID`, `revision`                                                 | `stale`, `name-taken`, `bad-widget` with each problem                                                                            |
-| `screens.edit-widget`    | `widgetID`, `revision`, `changes`: put, remove, move, find and replace, manifest                  | `revision`                                                             | The same, and `no-match` unless the text is there exactly once                                                                   |
-| `screens.publish-widget` | `widgetID`, `revision`                                                                            | the instances and screens it changed                                   | `inputs-do-not-fit` with the instances, `bad-widget`, `has-secret`. Its `contacts` name each site it fetches                     |
-| `screens.add-instance`   | `widgetID`, `name`, `inputs` (16 KiB)                                                             | `instanceID`                                                           | `not-published`, `name-taken`, `inputs-do-not-fit`                                                                               |
-| `screens.set-inputs`     | `instanceID`, `merge` (top-level fields) or `replace`                                             | `mounted` and `listening`, counts of open views                        | `inputs-do-not-fit`, `retired`                                                                                                   |
-| `screens.send-to-page`   | `instanceID`, `data` (16 KiB)                                                                     | `sent`, a count of open views                                          | `no-instance`. Never kept for a page that isn't open                                                                             |
-| `screens.list-widgets`   | `includeRetired?`                                                                                 | each widget and its instances                                          | A read                                                                                                                           |
-| `screens.read-widget`    | `widgetID` with `revision?`, and `path` or `history`. Or an `instanceID`                          | files and manifest, one file, the revisions, or live views with errors | `missing`. A read                                                                                                                |
-| `screens.preview-widget` | `widgetID`, `revision?`, `inputs`, `width` and `height` (up to 3840), `theme?`                    | as `screens.preview`                                                   | `missing`, `inputs-do-not-fit`                                                                                                   |
-| `screens.retire`         | a `widgetID` or an `instanceID`                                                                   | `null`                                                                 | `in-use` with where. A saved layout and a covered `previous` count as use                                                        |
-| `screens.restore`        | a `widgetID` or an `instanceID`                                                                   | `null`                                                                 | `missing`, `name-taken`                                                                                                          |
-| `screens.forget-widget`  | `widgetID`, and the `name` and `instanceIDs` that you saw                                         | `null`                                                                 | `in-use` unless the widget and each instance are retired and shown nowhere. `stale` when the list changed. You alone may call it |
-| `screens.find-package`   | `name`, an exact `version`                                                                        | `packageID`, publisher, description, size                              | `not-exact`, `missing`, `too-big` past 5 MiB unpacked, `registry-unavailable`. A send that reads                                 |
-| `screens.add-package`    | `packageID`                                                                                       | up to 200 file paths, and the count                                    | `already-added`, `hash-changed`, `bad-package`, `registry-unavailable`. A send, with `undoable: false`                           |
+| Operation                | Input                                                                                                                                             | Output                                                                 | Refuses, and notes                                                                                                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `screens.write-widget`   | `name`, `manifest`, `put`. To replace, `widgetID` and `revision`. `from` copies an older revision                                                 | `widgetID`, `revision`                                                 | `stale`, `name-taken`, `bad-widget` with each problem                                                                                                                           |
+| `screens.edit-widget`    | `widgetID`, `revision`, `changes`: put, remove, move, find and replace, name, manifest                                                            | `revision`                                                             | The same, and `no-match` unless the text is there exactly once                                                                                                                  |
+| `screens.publish-widget` | `widgetID`, `revision`                                                                                                                            | the instances and screens it changed                                   | `inputs-do-not-fit` with the instances, `bad-widget`, `has-secret`. Its `contacts` name each site it fetches                                                                    |
+| `screens.add-instance`   | `widgetID`, `name`, `inputs` (16 KiB)                                                                                                             | `instanceID`                                                           | `not-published`, `name-taken`, `inputs-do-not-fit`                                                                                                                              |
+| `screens.set-inputs`     | `instanceID`, `name?`, and `merge` (top-level fields) or `replace`                                                                                | `mounted` and `listening`, counts of open views                        | `inputs-do-not-fit`, `retired`                                                                                                                                                  |
+| `screens.send-to-page`   | `instanceID`, `data` (16 KiB)                                                                                                                     | `sent`, a count of open views                                          | `no-instance`. Never kept for a page that isn't open                                                                                                                            |
+| `screens.list-widgets`   | `includeRetired?`                                                                                                                                 | each widget and its instances                                          | A read                                                                                                                                                                          |
+| `screens.read-widget`    | `widgetID` with `revision?`, and `path` or `history`. Or an `instanceID`                                                                          | files and manifest, one file, the revisions, or live views with errors | `missing`. A read                                                                                                                                                               |
+| `screens.preview-widget` | `widgetID` with `revision?` and `inputs?`, or an `instanceID` with its own. `width?` and `height?` (up to 3840, or 1280 by 720), `theme?` (light) | as `screens.preview`                                                   | `missing`, `inputs-do-not-fit`                                                                                                                                                  |
+| `screens.retire`         | a `widgetID` or an `instanceID`                                                                                                                   | `null`                                                                 | `in-use` with where. A saved layout and a covered `previous` count as use                                                                                                       |
+| `screens.restore`        | a `widgetID`, or an `instanceID` with `inputs?`                                                                                                   | `null`                                                                 | `missing`, `name-taken`, `inputs-do-not-fit`                                                                                                                                    |
+| `screens.forget-widget`  | `widgetID`, and the `name` and `instanceIDs` that you saw                                                                                         | `null`                                                                 | `in-use` unless the widget and each instance are retired and shown nowhere. `stale` when the list changed. You alone may call it                                                |
+| `screens.add-package`    | `name`, an exact `version`                                                                                                                        | publisher, size, hash, up to 200 file paths, and the count             | `not-exact`, `missing`, `too-big` past 5 MiB unpacked, `already-added`, `bad-package`, `registry-unavailable`. A send, with `undoable: false`. Its `contacts` name the registry |
 
 ```ts
 interface Manifest {
-  description: string;
+  description?: string;
   entry?: string; // index.html
   inputs?: JSONSchema; // up to 12 deep, with type, description, properties, required,
   events?: Record<string, JSONSchema>; // additionalProperties, items and enum alone
   packages?: string[]; // up to 20, such as chart.js@4.4.6
   images?: string[]; // up to 20 file IDs, for nixie.image
-  sources?: { url: string; refreshMinutes: number }[]; // up to 8, https alone, 5–1440 minutes
+  sources?: { url: string; refreshMinutes?: number }[]; // up to 8, https alone, 5–1440. Left out: once
 }
 ```
 
 - A widget has up to 128 files and 8 MiB, a manifest of 32 KiB and HTML of 200,000 characters.
 - `put` takes `{ path, text }` or `{ path, fileID }`. nixie copies that file, and each one in
   `images`, into the widget, with the original in `copies`.
-- `bad-widget` covers HTML with a link, iframe, frame, object or embed tag, a file or a package that
-  the page names and the widget lacks, and any limit above. nixie wraps each page in a script that
-  strips those tags at run time too, because a browser can open a connection for one that the
-  frame's policy doesn't stop.
-- nixie drops an event that a manifest with `events` doesn't declare, or whose data doesn't fit.
+- A write or an edit refuses `bad-widget` for a limit, a path or a manifest of the wrong shape
+  alone, so the assistant can save an unfinished page. Publishing also refuses HTML with a link,
+  iframe, frame, object or embed tag, and a file, a picture or a package that the page names and
+  nixie lacks. `preview-widget` lists those in `errors` beside the picture.
+- nixie wraps each page in a script that strips those tags at run time too, because a browser can
+  open a connection for one that the frame's policy doesn't stop. The script always wraps the
+  setters, such as `innerHTML`.
+- A text change in an edit is `{ replace: { path, find, replace } }`, and goes through
+  `libs/text-edit` (NEW, shared with the notebook). `find` has to be in the file exactly once.
+- A manifest without `events` allows any event. One with `events` allows those it declares, when
+  their data fits.
 - The assistant reads the included skill `screens:widgets` before its first `write-widget` or
   `edit-widget`. It shows the page's API, which is v1's:
 
@@ -313,25 +347,25 @@ img.src = nixie.image(fileID); // a declared picture
 
 - **Publish, place and restore** say what goes on which screen, and list each site that the pages
   fetch and how often.
-- **Add a package** shows the name, the exact version, the publisher, the size and the hash, and
-  says that its code runs only inside a widget's frame. nixie keeps the download only when it
-  matches that hash.
+- **Add a package**, in a nixie without the starter rule, shows the name, the exact version and the
+  registry, and says that its code runs only inside a widget's frame.
 
 ### The screen's side
 
 ```ts
 const view: LiveConnection = {
-  operation: 'screens.view', // a read. A session's first open makes its screen
+  operation: 'screens.view', // a read. The first one of a session makes its screen
   open: (value, socket) => followScreen(parseView(value), socket),
 };
-// to the screen:   { kind: 'scene' }, with a ticket for each page, 'inputs', 'message', 'data'
+// to the screen:   { kind: 'scene' }, with a ticket for each page and picture, 'inputs', 'message', 'data'
 // from the screen: { kind: 'size' | 'views' | 'error' | 'read-data' }
 
 // /rpc/pages/screens/<ticket>/index.html, with the widget's other files beside it
 // /rpc/pages/screens/<ticket>/packages/chart.js@4.4.6/dist/chart.js
 const page: FramePage = { name: 'screens', answer: (path, asked) => answerPage(path, asked) };
-// its policy: scripts, styles, images and fonts from asked.origin, and no connects.
-// Images and fonts also take data:, which the web server's FramePolicy can't say yet
+// Its policy, with no connects. 'data:' is NEW, an option of the web server for these two:
+// { scripts: [origin], styles: [origin], images: [origin, 'data:'], fonts: [origin, 'data:'] }
+// /rpc/pages/screens/<ticket> alone is a picture of a show or an idle scene
 
 await act('screens.tap', {
   shownID,
@@ -346,14 +380,16 @@ await act('screens.switch', { isOn: true });
 
 - The frame has no session and can't call nixie. It tells the web page around it, which taps with
   the session's own right.
-- A ticket is random, opens the content of one region, and lasts while that content is shown. When a
-  browser locks, its connection closes and its tickets stop.
+- A ticket is random, opens one region's page or one picture of a show or an idle scene, and lasts
+  while that is shown. Each request asks `isSessionOpen`, so a locked browser gets nothing.
 - A fetched body has up to 2 MiB, and a connection takes messages up to 1 MiB, so nixie sends a
-  larger body in parts.
+  larger body in parts, and each part waits until `readWaitingBytes()` has room for it.
 - Each open view reports itself every 40 seconds, and nixie forgets one it hasn't heard from in 120.
   It keeps up to 16 views and 20 errors for a page, in memory.
-- The screen reports its size, its theme and its time zone when it connects and after each resize.
-  nixie holds them in memory, and a preview draws with them.
+- A tab reports its size, its theme and its time zone when it connects and after each change. nixie
+  holds them in memory, and a preview draws with them. A tab that draws the screen reports that
+  area, and any other its window. The latest from a tab that draws it counts, or else the latest of
+  any.
 
 ### Taps
 
@@ -370,12 +406,14 @@ await kit.uses.triggers.fire(tx.wired, 'tapped', toFiring(event));
 
 - A tap in your own browser runs as you, because the session is yours. Its message leaves `from`
   out, and reads as the page's text.
-- A region sends up to 1 tap a second and 30 a minute. nixie refuses more as `too-many` and stores
-  none of them.
+- The web page around the frame lets up to 1 tap a second and 30 a minute through from a region, and
+  drops an event that the manifest doesn't allow, before it calls `screens.tap`. The server checks
+  the same again. A refusal there leaves an action in the log, so it is only the backstop.
 - `screens.tapped` matches a screen, an instance and an event's name, each optional.
   `screens.changed` matches a screen, and going online or offline. A firing counts while the task's
   last run still works.
-- After a restart, `screens.changed` stays quiet for a screen that is back within 60 seconds.
+- After a restart, the first connection of a screen writes `connected`, which wakes the page
+  fetches. `screens.changed` stays quiet for a screen that is back within 60 seconds.
 
 ### What the pages fetch
 
@@ -383,7 +421,8 @@ await kit.uses.triggers.fire(tx.wired, 'tapped', toFiring(event));
 kit.worker({
   name: 'page-data',
   everyMs: 60_000,
-  wakesOn: { kinds: [PLACED, RESTORED, PUBLISHED, SWITCHED, CONNECTED] },
+  runsWhileHeld: 'paused', // a tide table stays right while you pause nixie
+  wakesOn: { kinds: [PLACED, LAYOUT_RESTORED, PUBLISHED, SWITCHED, CONNECTED] },
   reaches: (tx) => readDueSources(tx), // [{ origin, coveredBy }], for screens that are online and on
   work: fetchDueSources,
 });
@@ -394,23 +433,24 @@ kit.worker({
   rules judge each fetch again, and an ask counts as a no.
 - A source that is refused or fails tells its own page and the preview's errors, and the others go
   on. A refused source stops until its widget is placed or published again. A failed one tries again
-  after 30 seconds, and a 429 or 503 pauses its site.
+  after its own `refreshMinutes`, and one that is read once doesn't. A 429 or 503 pauses its site.
 - A redirect goes on only to the same host over https, once its address is scanned for secrets.
 - Fetched bodies stay in memory, so after a restart a page waits for its first fetch.
 
 ### What nixie keeps
 
-| Events of `screens`                                    | Clear                                                | Sealed                                                  |
-| ------------------------------------------------------ | ---------------------------------------------------- | ------------------------------------------------------- |
-| `connected`, `disconnected`, `switched`, `removed`     | the session, on or off                               | nothing                                                 |
-| `shown`, `idle-set`                                    | the file, the start and the end                      | the markdown                                            |
-| `layout-set`, `layout-saved`, `layout-removed`         | the instance in each region                          | the grid, and the names of the regions and the layout   |
-| `placed`, `tapped`                                     | the instance, the revision, the end, whether it woke | the region, the event's name and its data               |
-| `instance-changed`, `published`, `retired`, `restored` | the widget and the revision                          | the name, the inputs, and the addresses that it fetches |
-| `package-found`, `package-added`                       | the hash, the size and the files                     | the name, the version and the publisher                 |
+| Events of `screens`                                               | Clear                                                         | Sealed                                                  |
+| ----------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------- |
+| `connected`, `disconnected`, `switched`, `removed`                | the session, on or off                                        | nothing                                                 |
+| `shown`, `idle-set`                                               | the file, whether it counts as a photo, the start and the end | the markdown                                            |
+| `layout-set`, `layout-saved`, `layout-restored`, `layout-removed` | the instance in each region                                   | the grid, and the names of the regions and the layout   |
+| `placed`, `tapped`                                                | the instance, the revision, the end, whether it woke          | the region, the event's name and its data               |
+| `instance-changed`, `published`, `retired`, `restored`            | the widget and the revision                                   | the name, the inputs, and the addresses that it fetches |
+| `package-added`                                                   | the hash, the size and the files                              | the name, the version and the publisher                 |
 
 - The tables are `screens_screens`, `screens_regions`, `screens_layouts`, `screens_instances`,
-  `screens_packages` and those of `createProjects`. They hold IDs, times and states, and no words.
+  `screens_packages`, `screens_widget_files` and the four of a versioned item. They hold IDs, times
+  and states, and no words.
 - An instance copies its widget, and a tap copies its instance. Forgetting a widget erases its
   revisions, its instances and their taps.
 - `handleSessionEnd` removes the screen and its layouts for `signed-out` alone. After `lapsed` or
@@ -434,28 +474,32 @@ kit.worker({
 
 ### When something fails or arrives in the middle
 
-- **nixie is paused.** Screens keep what they show, nixie stores taps, and no page fetches.
+- **nixie is paused.** Screens keep what they show, pages go on fetching, and nixie stores taps.
 - **nixie crashes during a publish.** The old revision stays everywhere, because one commit changes
   every screen.
 - **The renderer is missing or fails.** The preview answers with no picture, the reason and the
   errors.
 - **You forget a widget while a preview draws it.** The preview refuses as `missing` when it saves.
-- **The registry's file changes after you approve.** `add-package` answers `hash-changed` and keeps
-  nothing.
+- **A package's file doesn't match the hash that the registry lists.** `add-package` answers
+  `bad-package` and keeps nothing.
 - **The same tap arrives twice.** It is one action, under the key that the page made for it.
 
 ## How it's built
 
-Sessions, live connections, frame pages, triggers, disposable sandboxes and files are built. These
+Sessions, live connections, frame pages, triggers, disposable sandboxes and files are built. The web
+client's shared helper for a live connection, which calls use too, comes before this feature. These
 steps are left:
 
 1. Add the `screen` kind, role, column and rules, `view`, `switch`, `show` and `set-idle`, `/screen`
    and the Screen page. This is the web client's first connection of a feature, so give the web
    server nixie's real address in the same change.
-2. Add the projects helper, then widgets, layouts, the frame and its wrapper, taps and both
-   triggers.
+2. Add the files of a widget, as the [projects design](projects.md) says, then widgets, layouts, the
+   frame and its wrapper, taps and both triggers. `data:` in the web server's frame policy and
+   `libs/text-edit` come with it, unless they are built.
 3. Add the `page-data` worker.
-4. Add the render image, both previews and packages. Unpack a package in a `draw` sandbox.
+4. Add the render image, the preview bundle in the web build, both previews and packages. A
+   preview's `save` needs the images feature, so it waits when images isn't built yet. Unpack a
+   package in a `draw` sandbox.
 5. Add the Screens page and the included skill.
 
 Port what these v1 tests prove:

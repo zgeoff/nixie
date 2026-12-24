@@ -20,11 +20,11 @@ export interface SecretRow {
   // When the provider last gave a token for this version, or when it was put, whichever is later
   readonly renewed_at_ms: number;
 
-  // the lock whose key seals the value, or null for a value that nixie can open
-  readonly lock_id: string | null;
+  // the key that seals the value, or null for a value that nixie can open
+  readonly key_id: string | null;
 }
 
-export type SecretChange = 'created' | 'replaced' | 'withdrawn' | 'locked' | 'unlocked';
+export type SecretChange = 'created' | 'replaced' | 'withdrawn' | 'sealed' | 'opened';
 
 export interface SecretAuditRow {
   readonly event_id: string;
@@ -44,15 +44,15 @@ export interface SecretPayload {
   readonly shortID: string | null;
 }
 
-// A value under its lock's key, and what the seal binds it to.
-export interface LockedValue {
-  readonly sealed: string;
+// A value under a key that nixie keeps nowhere in the open, and what the seal binds it to.
+export interface SealedValue {
+  readonly text: string;
   readonly boundTo: string;
 }
 
 // The same for a value that nixie can't open. null once it was removed.
-export interface LockedPayload {
-  readonly locked: LockedValue | null;
+export interface SealedPayload {
+  readonly sealed: SealedValue | null;
   readonly label: string | null;
   readonly shortID: string | null;
 }
@@ -65,7 +65,7 @@ export interface OpenedSecret {
   readonly signingKey: string | null;
   readonly label: string | null;
   readonly shortID: string | null;
-  readonly locked: LockedValue | null;
+  readonly sealed: SealedValue | null;
 }
 
 export type SecretsTables<Owner extends string, Type extends string> = Readonly<
@@ -152,13 +152,13 @@ interface SecretHead {
   readonly isEnded: boolean;
 
   // The scrub leaves the value alone, so a reply that repeats it shows it. False when the payload
-  // is damaged, because no value of it can be sent. null for a locked value, whose length nixie can't
+  // is damaged, because no value of it can be sent. null for a sealed value, whose length nixie can't
   // tell.
   readonly isTooShortToScrub: boolean | null;
-  readonly lockID: string | null;
+  readonly keyID: string | null;
   readonly isKeyPair: boolean;
 
-  // A few digits that differ for two values. null for one that can't be read, and for a locked one,
+  // A few digits that differ for two values. null for one that can't be read, and for a sealed one,
   // because nixie could try every short value against them.
   readonly fingerprint: string | null;
 }
@@ -180,10 +180,14 @@ interface SecretMeta {
   readonly prefix?: string;
 }
 
-interface LockedSecret {
+// A sealed secret, and the key that seals it.
+interface KeyedRef {
   readonly ref: SecretRef;
-  readonly lockID: string;
-  readonly locked: LockedValue | null;
+  readonly keyID: string;
+}
+
+interface SealedRecord extends KeyedRef {
+  readonly sealed: SealedValue | null;
 }
 
 export interface RenewedAt {
@@ -203,9 +207,6 @@ export interface StoredSecrets<
 > {
   readonly subjectType: `${Owner}.${Type}`;
   readonly migrations: readonly Migration[];
-
-  // Lets a value be locked. It came after the others, so it goes at the end of the owner's list.
-  readonly locksMigration: Migration;
   readonly projection: Projection<Tables>;
   readonly create: (
     tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
@@ -213,12 +214,12 @@ export interface StoredSecrets<
     meta: SecretMeta,
   ) => Promise<SecretHead>;
 
-  // Keeps a new value under a lock from the start. seal gets the new ref, which it binds the value to.
-  readonly createLocked: (
+  // Keeps a new value sealed from the start. seal gets the new ref, which it binds the value to.
+  readonly createSealed: (
     tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
-    lockID: string,
+    keyID: string,
     meta: SecretMeta,
-    seal: (ref: SecretRef) => LockedValue,
+    seal: (ref: SecretRef) => SealedValue,
   ) => Promise<SecretRef>;
 
   // Keeps the private half of a key pair, which nothing but readSigningKey reads.
@@ -241,26 +242,26 @@ export interface StoredSecrets<
   ) => Promise<SecretReplace>;
 
   // Puts a value that nixie can't open in place of the one it holds, and forgets that one.
-  readonly lock: (
+  readonly seal: (
     tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
     ref: SecretRef,
-    lockID: string,
-    locked: LockedValue,
+    keyID: string,
+    sealed: SealedValue,
   ) => Promise<SecretReplace>;
 
-  // Puts the opened value of a locked secret in place of the sealed one.
-  readonly unlock: (
+  // Puts the opened value of a sealed secret in place of the sealed one.
+  readonly open: (
     tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
     ref: SecretRef,
     value: string,
   ) => Promise<SecretReplace>;
 
-  // Those of these refs that are locked, or all under one lock, oldest first. One whose sealed value
-  // can't be read has null for it.
-  readonly listLocked: (
+  // Those of these refs that are sealed, or all under one key, oldest first. One whose
+  // sealed value can't be read has null for it.
+  readonly listSealed: (
     tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
-    only: { readonly lockID: string } | { readonly refs: readonly string[] },
-  ) => Promise<readonly LockedSecret[]>;
+    only: { readonly keyID: string } | { readonly refs: readonly string[] },
+  ) => Promise<readonly SealedRecord[]>;
   readonly list: (
     tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
   ) => Promise<readonly SecretHead[]>;
@@ -284,8 +285,13 @@ export interface StoredSecrets<
     only?: SecretRef,
   ) => Promise<void>;
 
-  // The lock that a kept secret is under, or null.
-  readonly readLockID: (
+  // The key of every sealed secret, without opening any value, oldest first.
+  readonly listKeyIDs: (
+    tx: Pick<SecretsReadTx<SecretsScope<Owner, Type, Tables>>, 'db'>,
+  ) => Promise<readonly KeyedRef[]>;
+
+  // The key that seals a kept secret, or null.
+  readonly readKeyID: (
     tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
     ref: string,
   ) => Promise<string | null>;

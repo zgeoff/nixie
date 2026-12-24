@@ -22,7 +22,7 @@ import type { EndParts } from '../outcome/write-script-end.ts';
 import { writeTold } from '../outcome/write-told.ts';
 import { readScript } from '../state/read-script.ts';
 import type { StoredScript } from '../state/read-script.ts';
-import type { CreateScriptsOptions, ScriptEnd, ScriptsScope } from '../types.ts';
+import type { CreateExecuteSurfaceOptions, ScriptEnd, ScriptsScope } from '../types.ts';
 import { buildInterrupted } from './build-interrupted.ts';
 import { createStepEngine } from './create-step-engine.ts';
 import type { EngineParts, StepEngine } from './create-step-engine.ts';
@@ -36,7 +36,7 @@ export interface StepParts extends EndParts {
   readonly engine: EngineParts | null;
   readonly words: ModelWords;
   readonly ownerName: string;
-  readonly readZone: CreateScriptsOptions['readZone'];
+  readonly readZone: CreateExecuteSurfaceOptions['readZone'];
   readonly clock: Pick<Clock, 'now' | 'sleep'>;
   readonly listHiddenOperations: () => readonly string[];
   readonly triggers: ReadTriggers | null;

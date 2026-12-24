@@ -49,7 +49,7 @@ async function setupTest() {
   onTestFinished(() => plain.stop(true));
   onTestFinished(() => encrypted.stop(true));
 
-  const vault = secrets.create({
+  const secretsService = secrets.create({
     alsoKnown: new Set(['marrowfat-kept-7']),
   });
 
@@ -71,7 +71,7 @@ async function setupTest() {
       sandboxes.create({
         runtime: docker.runtime,
         guestProxies: openTestGuestProxies(),
-        scan: makeGuestScan(vault.scanText),
+        scan: makeGuestScan(secretsService.scanText),
         onFailure: () => {},
       }),
     ],

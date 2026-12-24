@@ -109,7 +109,7 @@ test("it runs the model's code in a code sandbox and shows you the file it sends
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
-    buildSearchTurn(['code_run', 'file_send']),
+    buildSearchTurn(['code_run', 'files_send']),
     () => ({
       blocks: [
         {
@@ -129,9 +129,9 @@ test("it runs the model's code in a code sandbox and shows you the file it sends
         {
           type: 'tool_use',
           id: 'toolu_send',
-          name: 'file_send',
+          name: 'files_send',
           input: {
-            file: /"file":"(?<id>\w+)"/u.exec(ctx.readTexts(body).join(''))?.groups?.['id'],
+            fileID: /"file":"(?<id>\w+)"/u.exec(ctx.readTexts(body).join(''))?.groups?.['id'],
             caption: 'The sowing plan',
           },
         },

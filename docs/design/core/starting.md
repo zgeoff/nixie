@@ -22,7 +22,6 @@ flowchart LR
 
 | What v1 does                                                                           | v2      | v1 test to carry across, or the reason for a change                                          |
 | -------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------- |
-| Warns about an unknown key in the configuration, names its path, and starts            | changed | The start refuses, and names the setting                                                     |
 | Names a bad setting without printing its value                                         | kept    | A new test, because v1 has none                                                              |
 | Fills in the default of each setting that the deployment leaves out                    | kept    | `it reads every section, with the default of each setting the file leaves out`               |
 | Refuses a data folder on a network file system                                         | kept    | Built in the store's adapter                                                                 |
@@ -59,7 +58,7 @@ const opening = await openInstallation(store, {
 });
 const installation = openedOrExit(opening);
 const outage = await readOutage(parts.dataPath, parts.clock.now());
-// The vault's alsoKnown is parts.mountedSecrets, a set that grows. Add to it, and never copy it
+// The secrets service's alsoKnown is parts.mountedSecrets, a set that grows. Add to it, and never copy it
 for (const text of rootKeyTexts) parts.mountedSecrets.add(text);
 const nixie = buildNixie(installation.actors, { ...parts, outage });
 const { host } = openedOrExit(await startHost(installation, nixie.plan));
@@ -94,7 +93,7 @@ const read = readSettings({
 ```
 
 ```text
-refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?
+refused unknown-setting: nixie reads no setting named NIXIE_LISEN. Did you mean NIXIE_LISTEN?
 refused unknown-setting: nixie reads no setting named NIXIE_SERVICE_HOST. Kubernetes adds it: set enableServiceLinks: false on the pod
 refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port
 ```
@@ -188,9 +187,8 @@ On SIGTERM, in this order:
 
 ## Designer's calls and assumptions
 
-- **The start refuses an unknown name instead of warning.** A warning in a log goes unread until
-  something is wrong. The cost is that an older release refuses a newer setting after you go back,
-  and it says which one to unset.
+- **The start refuses an unknown name.** When you go back to an older release, it refuses a setting
+  that only the newer one knows, and says which one to unset.
 - **The server opens its port before the store,** so a long upgrade reads as live and not ready. A
   start that is refused later closes the port again.
 - **Assumes the kernel closes each service that started when a later one fails,** as its start does

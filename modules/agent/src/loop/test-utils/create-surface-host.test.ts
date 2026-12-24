@@ -15,7 +15,7 @@ test('it words a time in the zone it is given, over a read of the host', async (
   );
 
   expect(shown).toStrictEqual({
-    value: { plantedAtMs: '1970-01-01T10:00:00+10:00 (Thursday)' },
+    value: { plantedAt: '1970-01-01T10:00:00+10:00 (Thursday)' },
     files: [],
     outside: [],
     modelTexts: [],
@@ -32,5 +32,5 @@ test('it words a time with no weekday for a reader that asks for exact times', a
     host.words.resolveOutput(schema, { plantedAtMs: 0 }, { threadID: null, times: 'exact', wired }),
   );
 
-  expect(shown.value).toStrictEqual({ plantedAtMs: '1970-01-01T10:00:00+10:00' });
+  expect(shown.value).toStrictEqual({ plantedAt: '1970-01-01T10:00:00+10:00' });
 });

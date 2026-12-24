@@ -1,5 +1,6 @@
 import { done } from '@heynixie/kernel';
 import type { Operation, Question, ReadTx } from '@heynixie/kernel';
+import { THREAD_SUBJECT_TYPE, findAskingThread } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { READS_TASKS, TASK_SUBJECT_TYPE } from '../constants.ts';
@@ -10,9 +11,8 @@ import { parseCreatedPayload } from '../work/state/parse-created-payload.ts';
 const FAMILIES = ['action', 'skill', 'rule_change', 'mcp', 'prompt'] as const;
 
 const DESCRIPTION = [
-  "Lists the proposals that still wait for {{ owner.name }}'s review, yours and those of every task you started, each with its ID, family, the task that made it, when it lapses and whether {{ owner.name }} has seen it, and the line its card shows.",
-  'A memory write that a rule holds for approval shows here as an action.',
-  'Use it before you propose, so you never propose what already waits, and to find one to take back with proposal_withdraw.',
+  "Lists the proposals that wait for {{ owner.name }}'s review, yours and those of the tasks you started, each with its ID, kind, the task that made it, when it lapses, whether {{ owner.name }} has seen it and the line its card shows.",
+  'Use it before you propose something, so you never propose what already waits, and to find one to take back with proposals_withdraw.',
   'Only {{ owner.name }} approves or declines a proposal.',
 ].join(' ');
 
@@ -27,7 +27,7 @@ const listQuestionsInput = z.strictObject({
     .enum(FAMILIES)
     .exactOptional()
     .describe(
-      'Only proposals of one kind: action for a call that waits, skill, rule_change for a mandate, mcp for an outside server or tool, or prompt. Leave it out for every kind.',
+      'Only proposals of one kind: action for a call that waits, such as a memory write; skill; rule_change for a mandate; mcp for an outside server or tool; or prompt. Leave it out for every kind.',
     ),
 });
 
@@ -56,9 +56,6 @@ export interface ListQuestionsOptions {
   // The family of each operation's question that isn't a plain action.
   readonly family: Readonly<Record<string, QuestionFamily>>;
 
-  // The type of the subject that stands for a thread in a cause.
-  readonly threadType: string;
-
   // The tasks a thread started, the oldest first, each with the event that holds its name.
   readonly readStarted: (
     tx: ReadTx<TasksScope>,
@@ -73,7 +70,7 @@ export function buildListQuestions(
 ): Operation<TasksScope, ListQuestionsInput, z.infer<typeof listQuestionsOutput>> {
   return {
     description: DESCRIPTION,
-    toolName: 'proposal_list_pending',
+    toolName: 'proposals_list',
     input: listQuestionsInput,
     output: listQuestionsOutput,
     impact: () => READS_TASKS,
@@ -82,10 +79,12 @@ export function buildListQuestions(
       fields: [],
     }),
     apply: async (tx, input) => {
-      const threadID =
-        tx.action.cause.find((subject) => subject.type === options.threadType)?.id ?? null;
-
-      const listed = await readListedQuestions(tx, options, input, threadID);
+      const listed = await readListedQuestions(
+        tx,
+        options,
+        input,
+        findAskingThread(tx.action.cause),
+      );
 
       const proposals = listed
         .map((entry) => buildPendingQuestion(entry, options.family, tx.nowMs))
@@ -119,7 +118,7 @@ async function readListedQuestions(
   const isTasksListed = input.by !== 'me';
 
   const own = isOwnListed
-    ? await tx.readOpenQuestions({ type: options.threadType, id: threadID })
+    ? await tx.readOpenQuestions({ type: THREAD_SUBJECT_TYPE, id: threadID })
     : [];
 
   const ofTasks = isTasksListed ? await readTaskQuestions(tx, options, threadID) : [];

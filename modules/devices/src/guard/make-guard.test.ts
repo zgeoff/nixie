@@ -16,9 +16,6 @@ async function setupTest() {
   const helper = { id: 'helper', label: 'Helper' };
 
   const signedIn = createDevices({
-    onPasskeyAdded: [],
-    onPasskeyEnd: [],
-    readPasskeyNeeds: null,
     sessionKinds: [{ name: 'app', actor: owner }],
     origin: 'https://nixie.example',
     transport: 'http',

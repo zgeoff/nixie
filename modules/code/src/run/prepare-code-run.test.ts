@@ -659,9 +659,9 @@ test('it refuses inputs whose facts come to more than 64 MiB before it reads any
   ctx.sizes.set('fle_spelt', 33 * 1024 * 1024);
 
   const result = await ctx.run([
-    { path: 'oats.csv', file: 'fle_oats' },
-    { path: 'rye.csv', file: 'fle_rye' },
-    { path: 'spelt.csv', file: 'fle_spelt' },
+    { path: 'oats.csv', fileID: 'fle_oats' },
+    { path: 'rye.csv', fileID: 'fle_rye' },
+    { path: 'spelt.csv', fileID: 'fle_spelt' },
   ]);
 
   expect(result).toStrictEqual({
@@ -679,8 +679,8 @@ test('it refuses an input the caller may not open before it reads the bytes of a
   ctx.sizes.set('fle_oats', 40);
 
   const result = await ctx.run([
-    { path: 'oats.csv', file: 'fle_oats' },
-    { path: 'rye.csv', file: 'fle_rye' },
+    { path: 'oats.csv', fileID: 'fle_oats' },
+    { path: 'rye.csv', fileID: 'fle_rye' },
   ]);
 
   expect(result).toStrictEqual({

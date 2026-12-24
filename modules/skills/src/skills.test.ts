@@ -60,6 +60,7 @@ async function setupTest() {
       'skills.write',
       'skills.edit',
       'skills.retire',
+      'skills.restore',
     ]),
 
     // The assistant at work in one conversation.
@@ -307,7 +308,7 @@ test("it refuses to restore the assistant's retired skill while the owner holds 
     ],
   });
 
-  const restored = await ctx.assistant.act('skills.retire', { name: 'compost', retired: false });
+  const restored = await ctx.assistant.act('skills.restore', { name: 'compost' });
 
   expect(restored).toStrictEqual({
     kind: 'refused',
@@ -537,7 +538,12 @@ test('it keeps a covered call waiting after a file read, and runs it once skills
   const fileItems = ctx.skilling.listShownItems('skills.read', fileValue);
 
   const afterFile = await ctx.skilling.gate(
-    { threadID: 'conversation', name: 'notebook_write', seenItems: fileItems },
+    {
+      threadID: 'conversation',
+      name: 'notebook_write',
+      toolName: 'notebook_write',
+      seenItems: fileItems,
+    },
     signal,
   );
 
@@ -547,7 +553,12 @@ test('it keeps a covered call waiting after a file read, and runs it once skills
   const shownItems = ctx.skilling.listShownItems('skills.read', readValue);
 
   const afterInstructions = await ctx.skilling.gate(
-    { threadID: 'conversation', name: 'notebook_write', seenItems: [...fileItems, ...shownItems] },
+    {
+      threadID: 'conversation',
+      name: 'notebook_write',
+      toolName: 'notebook_write',
+      seenItems: [...fileItems, ...shownItems],
+    },
     signal,
   );
 
@@ -580,14 +591,14 @@ test("it lets a covered call run once the model holds the gate's own showing of 
   const signal = new AbortController().signal;
 
   const first = await ctx.skilling.gate(
-    { threadID: 'conversation', name: 'notebook_write', seenItems: [] },
+    { threadID: 'conversation', name: 'notebook_write', toolName: 'notebook_write', seenItems: [] },
     signal,
   );
 
   const seenItems = first.kind === 'stop' ? first.shownItems : [];
 
   const second = await ctx.skilling.gate(
-    { threadID: 'conversation', name: 'notebook_write', seenItems },
+    { threadID: 'conversation', name: 'notebook_write', toolName: 'notebook_write', seenItems },
     signal,
   );
 

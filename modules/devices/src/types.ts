@@ -205,15 +205,21 @@ export interface DevicesOptions {
   // Each runs in the write of a lock you press, and never for an idle lock.
   readonly onLockByHand?: readonly WiredPort<[sessionID: string], void>[];
 
-  // The next three are required, because something locked with a passkey would be lost unseen without
-  // them. Each of the first two runs in the write that adds or ends the passkey. A new passkey is told
-  // of after the end of each one it replaces.
-  readonly onPasskeyAdded: readonly WiredPort<[added: PasskeyAddition], void>[];
-  readonly onPasskeyEnd: readonly WiredPort<[passkeyID: string], void>[];
+  // For whatever only a passkey opens. Left out by a distribution where nothing needs one, which then
+  // gets no PasskeyReads either.
+  readonly passkeyHooks?: PasskeyHooks;
+}
+
+// All three come together, because something that only a passkey opens would be lost unseen without
+// one of them. Each of the first two runs in the write that adds or ends the passkey. A new passkey is
+// told of after the end of each one it replaces.
+export interface PasskeyHooks {
+  readonly onAdded: WiredPort<[added: PasskeyAddition], void>;
+  readonly onEnd: WiredPort<[passkeyID: string], void>;
 
   // What still needs the passkey, in words for the page, such as 2 locked secrets. Anything in it
-  // refuses the passkey's removal. null when nothing needs one.
-  readonly readPasskeyNeeds: WiredReadPort<[passkeyID: string], readonly string[]> | null;
+  // refuses the passkey's removal.
+  readonly readNeeds: WiredReadPort<[passkeyID: string], readonly string[]>;
 }
 
 // The new passkey's copy of a key that opens what is locked. The browser made it, and devices only
@@ -533,15 +539,23 @@ export interface DevicesService extends Service<
   // These run in the caller's transaction.
   readonly isSessionLive: WiredReadPort<[sessionID: string], boolean>;
 
-  // Whether nixie holds the passkey and it has not ended.
-  readonly isPasskeyLive: WiredReadPort<[passkeyID: string], boolean>;
-
   // Whether the session is signed in and not locked now, for whatever only an open browser may get.
   readonly isSessionOpen: WiredReadPort<[sessionID: string], boolean>;
 
   // Whether the browser is locked now or locks itself, for what shows outside its page.
   readonly hasLock: WiredReadPort<[sessionID: string], boolean>;
   readonly readDeviceName: WiredReadPort<[sessionID: string], string | null>;
+}
+
+// What devices tells of a passkey, in the caller's transaction. createDevices gives these only to a
+// distribution that passes passkeyHooks, so whatever needs them for its locks hears of each passkey too.
+export interface PasskeyReads {
+  // Whether nixie holds the passkey and it has not ended.
+  readonly isPasskeyLive: WiredReadPort<[passkeyID: string], boolean>;
+
+  // Whether the passkey ended for good. No for one that nixie holds no record of, because a record
+  // that it can't read now may come back.
+  readonly hasPasskeyEnded: WiredReadPort<[passkeyID: string], boolean>;
 }
 
 // What lets a session add a passkey: the code that signed it in, a code that was typed, or a tap of a

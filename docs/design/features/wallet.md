@@ -27,6 +27,46 @@ await you.act('wallet.mark-not-charged', { purchaseID });
 await you.act('wallet.forget', { purchaseID });
 ```
 
+## What changes from v1, and why
+
+- **A payment names a saved view of the checkout.** The rules, the card you approve and the fill all
+  use the total the assistant read. The browser reads the total again just before it types and just
+  before it presses pay, as in v1.
+- **Exchange rates are fetched once a day.** The rules judge a payment from what nixie has stored,
+  so they can't wait for a rates site. v1 fetched one for each payment.
+
+Everything else stays as in v1. A builder could overlook these:
+
+- Forgetting a purchase erases what you bought and keeps the amounts, so the month's total stays
+  right.
+- From the first key that nixie types, a payment that stops for any reason is unconfirmed. nixie
+  never tries it again.
+- A payment that matches an unconfirmed one asks you, whatever your rules say. It matches when the
+  shop, the amount and the currency are the same, and any two dollars count as the same.
+- A page that writes only `$` doesn't say which dollar. A payment that calls it anything but US
+  dollars asks you, and so does one on a page with no total that nixie can read. The price is then
+  the amount that the assistant declared.
+- The rules, the card and the page count in US dollars. A price in another currency is converted
+  with the margin added.
+- A payment is `paid` only when the page ends on the site the card was typed on, with no card field
+  and no bank check left.
+
+### What shouldn't come along
+
+- **Budgets and the times you lifted one,** with the tool that set them and their field on old
+  purchases. You set limits at your bank.
+- **The refusal texts for card fields that no longer exist.**
+
+## Choices only you can make
+
+- **When you deny or block a site, does that also stop its payment frame inside another shop?** My
+  pick is yes, because your card goes to that site. The cost is that denying a payment company stops
+  the checkout of every shop that uses it. An allow for the shop still covers the frame.
+
+## The detail
+
+### What it declares and takes
+
 ```ts
 const kit = defineFeature<WalletTables>()({
   name: 'wallet',
@@ -45,9 +85,9 @@ export interface WalletOptions {
   // The browser. The wallet names no other feature.
   readonly checkout: {
     readonly readView: WiredReadPort<[viewID: string], BrowserView | null>;
-    readonly fill: (request: FillRequest) => Promise<FillReport>;
-    readonly readLanding: (tab: BrowserTab, signal: AbortSignal) => Promise<Landing>;
-    readonly savePage: (tab: BrowserTab, signal: AbortSignal) => Promise<Uint8Array>;
+    readonly fill: (request: FillRequest, view: BrowserView) => Promise<FillReport>;
+    readonly readLanding: (view: BrowserView, signal: AbortSignal) => Promise<Landing>;
+    readonly savePage: (view: BrowserView, signal: AbortSignal) => Promise<Uint8Array>;
   };
 
   // The cards, which the vault keeps.
@@ -57,30 +97,31 @@ export interface WalletOptions {
     readonly seal: (card: Card) => CardSecrets; // the number, the expiry and the code, still closed
   };
 
-  readonly rates: RateSource; // readRate(from, to, { network, signal })
-  readonly currency: string; // what your rules and the page count in, such as 'USD'
+  readonly rates: RateSource; // readRates({ network, signal }): every currency in dollars, and the date
   readonly conversionMargin?: number; // 0.03, for the fee of your bank
 }
 ```
+
+### How the app joins it
 
 ```ts
 // The distribution.
 const wallet = createWallet({
   checkout: {
     readView: computer.readView,
-    fill: (request) => secretsService.unsealing.fillPage(request, computer.fillPage),
+    fill: (request, view) =>
+      secretsService.unsealing.fillPage(request, (fill) => computer.fillPage(fill, view)),
     readLanding: computer.readLanding,
     savePage: computer.savePage,
   },
   cards: { readCard: vault.readCard, listCards: vault.listCards, seal: vault.sealCard },
-  rates: createFrankfurterRates(), // adapters/rates-frankfurter, moved from v1
-  currency: settings.currency,
+  rates: createFrankfurterRates(), // adapters/rates-frankfurter, from v1, asking for every currency at once
 });
 
 createVault({ opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wired, input) } /* … */ });
 
-// Consent. A payment with no known price asks by itself, in the core.
-alwaysAsk: ['wallet.repeat-unconfirmed', 'wallet.open-locked'],
+// Consent. A payment with no exchange rate asks by itself, in the core.
+alwaysAsk: ['wallet.repeat-unconfirmed', 'wallet.unclear-total', 'wallet.open-locked'],
 tapLevels: { 'wallet.open-locked': 'fresh' },
 
 // Starter rules.
@@ -98,45 +139,6 @@ tapLevels: { 'wallet.open-locked': 'fresh' },
 | `wallet.read`, `wallet.cancel`             | you, the conversation and tasks |
 | `wallet.forget`, `wallet.mark-not-charged` | you alone                       |
 
-## What changes from v1, and why
-
-- **A payment names a saved view of the checkout.** The rules, the card you approve and the fill all
-  use the total the assistant read. The browser reads the total again just before it types and just
-  before it presses pay, as in v1.
-- **Exchange rates are fetched once a day.** The rules judge a payment from what nixie has stored,
-  so they can't wait for a rates site. v1 fetched one for each payment.
-
-Everything else stays as in v1. A builder could overlook these:
-
-- Forgetting a purchase erases what you bought and keeps the amounts, so the month's total stays
-  right.
-- The approval card names the site of each payment frame, and nixie types the card in no other.
-- From the first key that nixie types, a payment that stops for any reason is unconfirmed. nixie
-  never tries it again.
-- A payment that matches an unconfirmed one asks you, whatever your rules say. It matches when the
-  shop, the amount and the currency are the same, and any two dollars count as the same.
-- A page that writes only `$` doesn't say which dollar. A payment that calls it anything but US
-  dollars asks you.
-- The rules compare the price in your currency with the margin added. A payment in your own currency
-  gets no margin.
-- A payment is `paid` only when the page ends on the site the card was typed on, with no card field
-  and no bank check left.
-
-### What shouldn't come along
-
-- **Budgets and the times you lifted one,** with the tool that set them and their field on old
-  purchases. You set limits at your bank.
-- **The refusal texts for card fields that no longer exist.**
-
-## Choices only you can make
-
-- **Does a rule that denies a site also stop a payment frame from that site?** Today it doesn't. My
-  pick is that a deny or an ask on a site, and a place you blocked, catches its payment frames too,
-  because the card goes to that site. An allow for the shop still covers the frame, so nothing new
-  asks. The cost is that denying a payment company stops the checkout of every shop that uses it.
-
-## The detail
-
 ### `wallet.pay`
 
 ```ts
@@ -146,7 +148,12 @@ const pay = kit.operation({
   content: ['item'],
   output: payOutput,
   refusal: payRefusal,
-  effects: ['wallet.pay', 'wallet.repeat-unconfirmed', 'wallet.open-locked'],
+  effects: [
+    'wallet.pay',
+    'wallet.repeat-unconfirmed',
+    'wallet.unclear-total',
+    'wallet.open-locked',
+  ],
   check: refuseBadPayment,
   impact: async (input, tx) => {
     const facts = await readPayment(tx, input); // the view, the card, the stored rate
@@ -161,10 +168,11 @@ const pay = kit.operation({
       ],
       contacts: [], // the page sends the payment. nixie sends nothing of its own
       uses: [facts.card.entry, facts.card.group, facts.view.desktop],
-      price: facts.price, // null asks: no rate, no total on the page, or an unclear dollar
+      price: facts.price, // in dollars, from the declared amount. null, with no rate, asks
       effects: [
         'wallet.pay',
         ...(facts.repeatsUnconfirmed ? ['wallet.repeat-unconfirmed'] : []),
+        ...(facts.isTotalUnclear ? ['wallet.unclear-total'] : []),
         ...(facts.card.isLocked ? ['wallet.open-locked'] : []),
       ],
     };
@@ -182,16 +190,19 @@ const pay = kit.operation({
 
       await context.write((tx) => writeMayHavePaid(tx, ready)); // from here nothing tries again
 
-      const report = await checkout.fill({
-        attempt: context, // names the shop, the frames and the tap
-        tab: ready.tab,
-        fields: ready.cardFields,
-        expect: [{ control: ready.totalControl, text: ready.total }], // left out with no total
-        submit: intent.submit,
-      });
+      const report = await checkout.fill(
+        {
+          attempt: context, // names the shop, the frames and the tap
+          tab: ready.view.tab,
+          fields: ready.cardFields,
+          expect: [{ control: ready.totalControl, text: ready.total }], // left out with no total
+          submit: intent.submit,
+        },
+        ready.view,
+      );
 
       const landing = report.hasFilled
-        ? await checkout.readLanding(ready.tab, context.signal)
+        ? await checkout.readLanding(ready.view, context.signal)
         : null;
 
       return toPaymentResult(report, landing);
@@ -210,9 +221,13 @@ const pay = kit.operation({
 });
 ```
 
+[Page fills](../core/page-fills.md) says how secrets checks the card fields, their frames and the
+expected total. The vault keeps each card and locks it, as [its locks](vault-locks.md) say, and the
+wallet locks nothing.
+
 **The card you approve** shows the shop, each payment frame's site, the total on the page, the price
-in your currency, the item, your card's label, whether it repeats, and the picture of the checkout.
-For a repeat it names the unconfirmed purchase and when it was made.
+in dollars, the item, your card's label, whether it repeats, and the picture of the checkout. For a
+repeat it names the unconfirmed purchase and when it was made.
 
 **Refusals before anything is typed:**
 
@@ -246,12 +261,12 @@ For a repeat it names the unconfirmed purchase and when it was made.
 
 ### The other operations
 
-| Operation          | Input                                    | What it does                                                                                                                     |
-| ------------------ | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `read`             | `limit?` 1 to 50, 20 left out; `before?` | Each card with its label, group, whether it is locked and what it spent this month, then the purchases, and the ones that repeat |
-| `cancel`           | `purchaseID`                             | Marks a repeating purchase as cancelled. It cancels nothing at the shop. Refused with `unknown-purchase` or `not-repeating`      |
-| `mark-not-charged` | `purchaseID`                             | Takes an unconfirmed purchase out of the totals, and an equal payment then asks no more. Refused for a paid one                  |
-| `forget`           | `purchaseID`                             | Erases the item, the page and the results that showed it. The amounts, the shop and the date stay                                |
+| Operation          | Input                                              | What it does                                                                                                                     |
+| ------------------ | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `read`             | `limit?` 1 to 50, 20 left out; `before?`; `month?` | Each card with its label, group, whether it is locked and what it spent this month, then the purchases, and the ones that repeat |
+| `cancel`           | `purchaseID`                                       | Marks a repeating purchase as cancelled. It cancels nothing at the shop. Refused with `unknown-purchase` or `not-repeating`      |
+| `mark-not-charged` | `purchaseID`                                       | Takes an unconfirmed purchase out of the totals, and an equal payment then asks no more. Refused for a paid one                  |
+| `forget`           | `purchaseID`                                       | Erases the item, the page and the results that showed it. The amounts, the shop and the date stay                                |
 
 An unconfirmed purchase counts in the month's total until you mark it, because the money may have
 gone.
@@ -265,6 +280,18 @@ gone.
   you buy.
 - When the site is silent, the last rate stays in use for a week. After that a payment in another
   currency has no price, so it asks. A purchase keeps the rate and its date.
+
+### What other features get
+
+```ts
+// The secrets that a payment may open: the three of the card that its input names, or of your only
+// card. Empty when it names none. The app puts it in the vault's `opens`.
+wallet.readRefsToOpen; // WiredReadPort<[input: unknown], readonly string[]>
+
+// How many dollars one unit of a currency is worth, by the newest rate the wallet has. Spending shows
+// your costs in a second currency with it.
+wallet.readRate; // WiredReadPort<[currency: string], { rate: string; date: string } | null>
+```
 
 ### Events and tables
 
@@ -283,10 +310,12 @@ holds a card's number, expiry or code.
 
 ### The Wallet page
 
-- **Spent this month** shows each card and each shop with its total. Purchases with no known price
-  are counted beside it, and the cards you forgot share one line.
+- **Spent in a month** shows each card with its total, and each shop with its total and how many
+  purchases it had. It opens on this month, and you can pick an earlier one. Purchases with no known
+  price are counted beside it, and the cards you forgot share one line.
 - **Purchases** lists the item, shop, date, charge and total on the page, what allowed it, whether
-  it repeats, and a link to the conversation or task that paid.
+  it repeats, and a link to the conversation or task that paid. One that you marked says "You marked
+  it as never charged".
 - **Never charged** is a button on an unconfirmed purchase, and **Forget** is on every one.
 - You add and lock cards on the [Vault](vault.md) page, and this page links there.
 - The page watches `wallet.` events.
@@ -311,16 +340,17 @@ rules are built. The feature isn't. The [computer](computer.md) and the [vault](
 first.
 
 1. The cards that the vault hands over, and `wallet.read`.
-2. The rates, with the adapter from v1.
+2. The rates, with the adapter from v1 and `readRate`.
 3. `wallet.pay`, its note and its probe.
 4. Cancel, never charged and forget, then the page.
-5. The payment frames in the rules, once you have chosen.
+5. The payment frames, which the [rules](rules.md) catch once you have said yes.
 
 These v1 tests come across under their titles:
 
-- `modules/wallet/src/pay/`: `prepare-pay-call.test.ts`, `run-pay-attempt.test.ts`,
-  `pick-pay-status.test.ts`, `pick-pay-ambiguity.test.ts`, `pick-unconfirmed-reason.test.ts`,
-  `build-charge.test.ts`, `is-repeat-refused.test.ts` and `build-purchase-settler.test.ts`
+- `modules/wallet/src/pay/`: `prepare-pay-call.heavy.test.ts`, `run-pay-attempt.heavy.test.ts`,
+  `pick-pay-refusal.test.ts`, `pick-pay-status.test.ts`, `pick-pay-ambiguity.test.ts`,
+  `pick-unconfirmed-reason.test.ts`, `build-charge.test.ts`, `is-repeat-refused.test.ts` and
+  `build-purchase-settler.test.ts`
 - `modules/wallet/src/read/read-wallet-cards.heavy.test.ts` and the tests in
   `modules/wallet/src/tool/`
 - `apps/web/src/wallet/wallet-page.test.tsx`

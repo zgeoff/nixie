@@ -187,7 +187,7 @@ when it can't be undone. Show it as code, in plain words, with the answer you wo
   [scripts](../architecture/scripts.md), where the model writes a program that uses nixie. Both
   reach the same operations under the same rules, and no feature writes a line for either.
 - **A second, small nixie.** [`apps/small`](core/distribution.md) has no rules feature, a policy of
-  about 20 lines, and one feature that goes outside with a key. It copies nothing from the first.
+  about 30 lines, and one feature that goes outside with a key. It copies nothing from the first.
   Tests take it through its first hour, from installing to restoring a backup.
 - **One real tool server.** Neither of those adds a feature while nixie runs. Connecting an
   [MCP](features/mcp.md) server, using a tool and disconnecting it does, and goes outside with a
@@ -223,7 +223,7 @@ with nothing left to say is not a condition.
 |                          | [Outside access](core/outside-access.md)                             | a network for one piece of work and its named places      |
 |                          | [Background network](core/background-network.md)                     | the same for polls, calls and renewals                    |
 | Secrets and models       | [Secrets](core/secrets.md)                                           | keeping keys and passwords that no feature reads          |
-|                          | [Locked secrets](core/locked-secrets.md)                             | what opens only with your passkey, and filling a page     |
+|                          | [Page fills](core/page-fills.md)                                     | typing a password or a card into a page                   |
 |                          | [Browser sign-ins](core/browser-sign-ins.md)                         | connecting an outside account                             |
 |                          | [Model providers](core/model-providers.md)                           | several at once, and a model for each kind of work        |
 |                          | [Signing in with a code](core/model-code-sign-in.md)                 | connecting a model plan                                   |
@@ -279,6 +279,7 @@ with nothing left to say is not a condition.
 | Screens and money        | [Computer](features/computer.md)                         | a desktop you can watch and take over                |
 |                          | [Wall screens](features/wall-screens.md)                 | a tablet the assistant lays out                      |
 |                          | [Vault](features/vault.md)                               | passwords and cards that only nixie types            |
+|                          | [The vault's locks](features/vault-locks.md)             | what opens only with your passkey                    |
 |                          | [Wallet](features/wallet.md)                             | paying, and what was bought                          |
 | Running nixie            | [Deployment](features/deployment.md)                     | Compose or Pulumi, from the same image               |
 |                          | [Backups](features/backups.md)                           | the schedule, and what you hear                      |

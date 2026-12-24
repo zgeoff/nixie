@@ -205,7 +205,7 @@ test('it writes the rules when you say yes, each with the end and never the titl
   await ctx.propose({
     title: 'Notes today',
     rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-    expires: '2031-03-03T06:00:00+00:00',
+    until: Date.parse('2031-03-03T06:00:00+00:00'),
   });
 
   await ctx.answer('approve');
@@ -243,7 +243,7 @@ test('it lapses the card at the end of the mandate, and writes no rule', async (
   await ctx.propose({
     title: 'Notes today',
     rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-    expires: '2031-03-03T06:00:00+00:00',
+    until: Date.parse('2031-03-03T06:00:00+00:00'),
   });
 
   ctx.clock.advance(6 * 60 * 60 * 1000);
@@ -300,7 +300,7 @@ test('it closes the card as expired on a yes after the end, before any sweep, an
   await ctx.propose({
     title: 'Notes for an hour',
     rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-    expires: '2031-03-03T01:00:00+00:00',
+    until: Date.parse('2031-03-03T01:00:00+00:00'),
   });
 
   ctx.clock.advance(2 * 60 * 60 * 1000);
@@ -323,7 +323,7 @@ test('it refuses an expiry in the past, and asks nobody', async () => {
   const proposed = await ctx.propose({
     title: 'Too late',
     rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-    expires: '2000-01-01T00:00:00Z',
+    until: Date.parse('2000-01-01T00:00:00Z'),
   });
 
   const open = await ctx.readQuestions();
@@ -335,7 +335,7 @@ test('it refuses an expiry in the past, and asks nobody', async () => {
       refusal: {
         code: 'expires_past',
         message:
-          'The mandate was refused: expires_past. now: 2031-03-03T11:00:00+11:00. Propose again with expires after now, or leave expires out for the next midnight.',
+          'The mandate was refused: expires_past. now: 2031-03-03T11:00:00+11:00. Propose again with until after now, or leave until out for the next midnight.',
       },
     },
     open: [],
@@ -348,7 +348,7 @@ test('it refuses an expiry beyond the longest mandate and names the latest end',
   const proposed = await ctx.propose({
     title: 'Too long',
     rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-    expires: '2100-01-01T00:00:00Z',
+    until: Date.parse('2100-01-01T00:00:00Z'),
   });
 
   expect(proposed).toStrictEqual({
@@ -357,7 +357,7 @@ test('it refuses an expiry beyond the longest mandate and names the latest end',
     refusal: {
       code: 'expires_beyond_max',
       message:
-        'The mandate was refused: expires_beyond_max. maxHours: 24. latestExpiry: 2031-03-04T11:00:00+11:00. Propose again with expires at or before latestExpiry.',
+        'The mandate was refused: expires_beyond_max. maxHours: 24. latestExpiry: 2031-03-04T11:00:00+11:00. Propose again with until at or before latestExpiry.',
     },
   });
 });
@@ -409,7 +409,7 @@ test('it lets an action the mandate covers run while the mandate lasts', async (
   await ctx.propose({
     title: 'Notes today',
     rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-    expires: '2031-03-03T06:00:00+00:00',
+    until: Date.parse('2031-03-03T06:00:00+00:00'),
   });
 
   await ctx.answer('approve');
@@ -425,7 +425,7 @@ test('it asks again for an action the mandate covered once the mandate ends', as
   await ctx.propose({
     title: 'Notes today',
     rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-    expires: '2031-03-03T06:00:00+00:00',
+    until: Date.parse('2031-03-03T06:00:00+00:00'),
   });
 
   await ctx.answer('approve');
@@ -437,7 +437,7 @@ test('it asks again for an action the mandate covered once the mandate ends', as
   expect(written.kind).toBe('asked');
 });
 
-test('it states the longest mandate the option allows in its description', () => {
+test('it states the longest mandate the option allows where the end is given', () => {
   const rules = createRules({
     maxMandateHours: 6,
     readZone: () => Promise.resolve('Australia/Sydney'),
@@ -456,7 +456,14 @@ test('it states the longest mandate the option allows in its description', () =>
     },
   });
 
-  expect(rules.feature.operations['rules.propose-mandate'].description).toInclude(
-    'A mandate lasts at most 6 hours, and ends at the next midnight when expires is left out.',
-  );
+  const schema = z.toJSONSchema(rules.feature.operations['rules.propose-mandate'].input);
+
+  expect(schema).toMatchObject({
+    properties: {
+      until: {
+        field: 'time',
+        description: expect.stringContaining('at most 6 hours from now'),
+      },
+    },
+  });
 });

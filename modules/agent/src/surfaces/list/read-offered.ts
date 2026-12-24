@@ -1,0 +1,24 @@
+import type { WiredRead } from '@heynixie/kernel';
+import type { ToolStep } from '../../types.ts';
+import { fillListing } from '../../words/schema/fill-listing.ts';
+import { hasTriggerField } from '../../words/schema/has-trigger-field.ts';
+import type { OfferedOperation, SurfaceParts } from '../types.ts';
+
+// The operations to offer a thread now, by tool name. The order depends only on the names, so two
+// reads of one list are equal.
+export async function readOffered(
+  parts: SurfaceParts,
+  step: ToolStep,
+  wired: WiredRead,
+): Promise<readonly OfferedOperation[]> {
+  const triggers = await parts.options.triggers?.(wired, step.thread.id);
+  const offered = await step.capability.listOffered(wired);
+
+  return offered
+    .flatMap((listing) => parts.tools.word(listing, step.capability) ?? [])
+    .map((listing) => ({
+      listing: fillListing(listing, triggers ?? []),
+      takesTrigger: hasTriggerField(listing.input),
+    }))
+    .toSorted((first, second) => (first.listing.toolName < second.listing.toolName ? -1 : 1));
+}

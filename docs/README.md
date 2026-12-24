@@ -84,7 +84,7 @@ record has a "Not built yet" line that says what is missing. Delete the line whe
 - [0067: The kernel owns sends, with a probe from the feature](decisions/0067-the-kernel-owns-sends.md)
 - [0068: An action runs once under its caller's key](decisions/0068-an-action-runs-once-under-its-callers-key.md)
 - [0069: Operations are the only API](decisions/0069-operations-are-the-only-api.md)
-- [0070: A distribution chooses the tools the model sees](decisions/0070-a-distribution-chooses-the-model-tools.md)
+- [0070: A distribution chooses the tool sets its model uses](decisions/0070-a-distribution-chooses-the-model-tools.md)
 - [0071: A narrow agent layer in the core tier](decisions/0071-a-narrow-agent-layer.md)
 - [0072: Forget is narrow; retire is the everyday act](decisions/0072-forget-is-narrow.md)
 - [0073: Search is shared, and each feature owns its derived attachments](decisions/0073-search-sits-beside-events.md)
@@ -94,3 +94,4 @@ record has a "Not built yet" line that says what is missing. Delete the line whe
 - [0077: No bridge packages or shared contract libs between features](decisions/0077-no-bridge-packages.md)
 - [0078: An operation has one check, before the rules](decisions/0078-one-check-before-the-rules.md)
 - [0079: A restored store starts held](decisions/0079-a-restored-store-starts-held.md)
+- [0080: The vault owns the passkey locks, and secrets knows only that a value is sealed](decisions/0080-the-vault-owns-the-passkey-locks.md)

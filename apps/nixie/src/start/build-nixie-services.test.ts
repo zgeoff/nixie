@@ -150,7 +150,7 @@ function setupTest() {
 
       const set = await started.nixie.you.actByName('threads.wait', {
         when: { on: 'gate.rang', match: {} },
-        thread: CONVERSATION_THREAD_ID,
+        threadID: CONVERSATION_THREAD_ID,
       });
 
       return set.kind === 'done' ? z.object({ recent: z.unknown() }).parse(set.value).recent : set;

@@ -47,19 +47,19 @@ export function buildForget(
     describe: () => ({ sentence: 'Forget a memory item, for good', fields: [] }),
     sources: () => [],
     apply: async (tx, input) => {
-      const lookup = await readMemoryItem(tx, parts.items, input.item);
+      const lookup = await readMemoryItem(tx, parts.items, input.itemID);
 
-      const refusal = pickItemRefusal(input.item, lookup, input.version, parts.ownerName);
+      const refusal = pickItemRefusal(input.itemID, lookup, input.version, parts.ownerName);
 
       if (refusal !== null && refusal.code !== 'DAMAGED') {
         return refuse(refusal);
       }
 
-      const erased = await tx.forget({ type: MEMORY_ITEM_TYPE, id: input.item });
+      const erased = await tx.forget({ type: MEMORY_ITEM_TYPE, id: input.itemID });
 
       return done({
         kind: 'forgotten',
-        itemID: input.item,
+        itemID: input.itemID,
         ...(erased.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
       } as const);
     },

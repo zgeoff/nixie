@@ -33,11 +33,50 @@ await you.act('vault.add', {
   sites: ['https://tide.example'],
   username,
   password,
+  isAssistantOwned: false, // true for an account that the assistant made
 });
 await you.act('vault.add', { kind: 'card', label, number, expiry: '04/29', code });
 await you.act('vault.lock', { entryID }); // no tap
 await you.act('vault.forget', { entryID }); // a tap, which a recent one covers
 ```
+
+## What changes from v1, and why
+
+- **An act names a saved view of the page, not a live tab.** The rules judge an action from what
+  nixie has stored, so the card, the rules and the fill all speak of the page the assistant read. A
+  page that changed since is refused, as in v1.
+- **The vault owns the locks, and secrets keeps only sealed values.** Secrets then works in a nixie
+  with no passkeys. While an app leaves the vault out, nixie gives no warning when you remove the
+  last passkey that opens a lock. v1 refused that. The recovery code still opens the lock.
+- **Changing a password makes the new one before anything is typed,** because secrets makes the
+  value and the vault never holds it. An entry still keeps one password: the old one goes once the
+  site's page has moved on. When the page stays, the new one goes.
+- **A forget erases the entry's words at once.** The computer then clears the site's cookies, and
+  tries again until it has. In v1 the whole forget stayed open until then.
+- **A rule names the sites that a task may sign up on,** as one of the task's own rules. v1 read
+  them from a list in the task's definition, named `@task`.
+
+Everything else stays as in v1. A builder could overlook these:
+
+- A sign-up saves its entry before it types. When nothing reached the page, the entry goes. When
+  something may have, it stays as pending until a sign-in works.
+- On a site that asks for the username first, `vault.sign-in` types it and answers `next-step`. The
+  assistant calls it again on the next page for the password.
+- An entry says whose account it is, so a rule about your passwords leaves the assistant's alone. A
+  sign-up makes one of the assistant's. You say it yourself on an entry that you add.
+- A password shorter than 8 characters is saved, and stays readable in results. The entry carries a
+  warning that says so. A locked one says that its length is unknown.
+- Moving an entry into a group whose rules allow more takes a tap.
+- With the wallet off, your cards stay listed and take no changes until it is back on.
+
+### What shouldn't come along
+
+- **The locks of single passkeys, and their move to the shared lock.** They exist only in old
+  stores.
+
+## The detail
+
+### What it declares and takes
 
 ```ts
 const kit = defineFeature<VaultTables>()({
@@ -47,46 +86,50 @@ const kit = defineFeature<VaultTables>()({
     group: { shortIDPrefix: 'grp' },
     lock: { shortIDPrefix: 'lck', neverForgotten: true }, // the key pair, its copies and the key of each lock
   },
-  migrations: VAULT_MIGRATIONS,
+  migrations: VAULT_MIGRATIONS, // the locks' first, which is built
   uses: {
-    passwords: secrets.use({ type: 'password', isRevealable: true }),
-    cards: secrets.use({ type: 'card', isRevealable: true }), // number, expiry and code are three secrets
+    // Passwords and cards. A card's number, expiry and code are three secrets.
+    entries: secrets.sealable.use({ type: 'entry', isRevealable: true }), // built
     files: files.use(), // the pages of failed fills
     timers: timers.use({ onDue: noteLongPending }),
   },
 });
 
-export interface VaultOptions {
+// LockOptions is built: what the locks read from devices and the kernel. Its `opens`
+// says which secrets another feature's operation opens.
+export interface VaultOptions extends LockOptions {
+  readonly clock: Pick<Clock, 'now'>;
+
   // The browser. The computer feature has each of these, and the vault never imports it.
   readonly browser: {
     readonly readView: WiredReadPort<[viewID: string], BrowserView | null>;
-    readonly fill: (request: FillRequest) => Promise<FillReport>; // secrets checks it, the browser types
-    readonly readLanding: (tab: BrowserTab, signal: AbortSignal) => Promise<Landing>;
-    readonly savePage: (tab: BrowserTab, signal: AbortSignal) => Promise<Uint8Array>;
+    readonly fill: (request: FillRequest, view: BrowserView) => Promise<FillReport>; // secrets checks it, the browser types
+    readonly readLanding: (view: BrowserView, signal: AbortSignal) => Promise<Landing>;
+    readonly savePage: (view: BrowserView, signal: AbortSignal) => Promise<Uint8Array>;
     readonly clearSite: WiredPort<[origins: readonly string[]], void>;
   };
 
   // Whether a move from one group to another lets nixie do more without asking.
   readonly isWider: WiredReadPort<[from: SubjectRef, to: SubjectRef], boolean>;
 
-  // Which secrets another feature's operation opens, for the key that a tap brings.
-  readonly opens: Readonly<Record<string, WiredReadPort<[input: unknown], readonly string[]>>>;
-
   readonly takesCards: boolean; // false while the wallet is off. Stored cards are then listed and nothing else
   readonly defaultGroup?: string; // the group a new vault starts with, named 'default' when left out
-  readonly passkeys: PasskeyPorts; // isPasskeyLive, readAskedAction and readActionWork, as secrets takes them today
   readonly pendingNoticeAfterMs?: number; // 7 days
   readonly failedPagesKept?: number; // 50
 }
 ```
 
-The distribution joins it to its neighbours and holds every choice about consent:
+### How the app joins it
+
+The distribution joins it to its neighbours and holds every choice about consent.
 
 ```ts
 const vault = createVault({
+  // …the clock and the four ports of the locks, which are wired
   browser: {
     readView: computer.readView,
-    fill: (request) => secretsService.unsealing.fillPage(request, computer.fillPage),
+    fill: (request, view) =>
+      secretsService.unsealing.fillPage(request, (fill) => computer.fillPage(fill, view)),
     readLanding: computer.readLanding,
     savePage: computer.savePage,
     clearSite: computer.clearSite,
@@ -94,22 +137,12 @@ const vault = createVault({
   isWider: rules.isWider,
   opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wired, input) },
   takesCards: true,
-  passkeys,
 });
-
-// NEW, the locks' move out of secrets. Secrets knows that a value is sealed, and whom to ask.
-const secretsService = secrets.create({ readSealKey: (asked) => vault.readTapKey(asked) /* … */ });
-
-createDevices({
-  readPasskeyNeeds: vault.readPasskeyNeeds, // what stops the last passkey from going
-  onPasskeyAdded: [vault.handlePasskeyAdded],
-  onPasskeyEnd: [vault.handlePasskeyEnd],
-  // …
-});
-
-// The web server's option, which secrets fills today.
-const locks = { readNeeds: vault.readLockNeeds, run: vault.runWithTapKey, read: vault.readLock };
 ```
+
+The key holder that secrets asks, `passkeyHooks`, which devices takes as one option, and the web
+server's `locks` option are wired already. [The vault's locks](vault-locks.md) shows them. The
+[rules](rules.md) list everything that always asks, in every feature.
 
 ```ts
 // Consent.
@@ -140,42 +173,6 @@ tapLevels: {
 | `vault.add-group`, `vault.remove-group`, `vault.set-default-group`                                         | you alone                       |
 | `secrets.reveal`, which stays with secrets because it shows unlocked values too                            | you alone                       |
 
-## What changes from v1, and why
-
-- **An act names a saved view of the page, not a live tab.** The rules judge an action from what
-  nixie has stored, so the card, the rules and the fill all speak of the page the assistant read. A
-  page that changed since is refused, as in v1.
-- **The vault owns the locks, and secrets keeps only sealed values.** Secrets then works in a nixie
-  with no passkeys.
-- **Changing a password makes the new one before anything is typed.** nixie stores it sealed beside
-  the old one for the length of the fill, because secrets makes the value and the vault never holds
-  it. The entry has one password before the fill and one after.
-- **A forget erases the entry's words at once.** The computer then clears the site's cookies, and
-  tries again until it has. In v1 the whole forget stayed open until then.
-- **A rule names the sites that a task may sign up on,** as one of the task's own rules. v1 read
-  them from a list in the task's definition, named `@task`.
-
-Everything else stays as in v1. A builder could overlook these:
-
-- A sign-up saves its entry before it types. When nothing reached the page, the entry goes. When
-  something may have, it stays as pending until a sign-in works.
-- On a site that asks for the username first, `vault.sign-in` types it and answers `next-step`. The
-  assistant calls it again on the next page for the password.
-- An entry records who added it, so a rule about your passwords leaves the assistant's alone.
-- A password shorter than 8 characters is saved, and stays readable in results. The entry carries a
-  warning that says so. A locked one says that its length is unknown.
-- Moving an entry into a group whose rules allow more takes a tap.
-- With the wallet off, your cards stay listed and take no changes until it is back on.
-- With the vault off, a passkey can't be removed while a locked entry is stored, because it may be
-  the one that opens it.
-
-### What shouldn't come along
-
-- **The locks of single passkeys, and their move to the shared lock.** They exist only in old
-  stores.
-
-## The detail
-
 ### What the browser tells the vault
 
 `readView` gives what the computer stored when the assistant last read the page. The
@@ -197,14 +194,14 @@ Every fill is a send, with one `host` destination, `contacts: []`, `undoable: fa
 `uses: [entry, group, desktop]`. So a rule can name one entry or a group, and a take-over of the
 computer makes the fill wait.
 
-| Operation         | Input                                                                 | Effects                                                                  | It is refused when                                                                                          |
-| ----------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `list`            | `groupID?`                                                            | reads                                                                    | the group doesn't exist                                                                                     |
-| `inspect`         | `viewID`, `kind: 'password' or 'card'`, `savePage?`                   | reads                                                                    | the view is gone                                                                                            |
-| `sign-in`         | `viewID`, `entryID`, `submit`                                         | `vault.sign-in`                                                          | `unknown-entry`, `wrong-kind`, `wrong-site`, `no-field`, `posts-elsewhere`, `page-changed`, `entry-changed` |
-| `sign-up`         | `viewID`, `submit`, `label`, `username`, `passwordRules?`, `groupID?` | `vault.sign-up`                                                          | `unknown-group`, `bad-rules`, `no-field`, `posts-elsewhere`, `page-changed`                                 |
-| `change-password` | `viewID`, `entryID`, `submit`, `passwordRules?`                       | `vault.change-password`, and `vault.change-yours` for an entry you added | as `sign-in`, and `bad-rules`                                                                               |
-| `add-site`        | `viewID`, `entryID`                                                   | `vault.add-site`, with `widensAccess: true`                              | `unknown-entry`, `wrong-kind`, `site-known`                                                                 |
+| Operation         | Input                                                                 | Effects                                                                   | It is refused when                                                                                          |
+| ----------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `list`            | `groupID?`                                                            | reads                                                                     | the group doesn't exist                                                                                     |
+| `inspect`         | `viewID`, `kind: 'password' or 'card'`, `savePage?`                   | reads                                                                     | the view is gone                                                                                            |
+| `sign-in`         | `viewID`, `entryID`, `submit`                                         | `vault.sign-in`                                                           | `unknown-entry`, `wrong-kind`, `wrong-site`, `no-field`, `posts-elsewhere`, `page-changed`, `entry-changed` |
+| `sign-up`         | `viewID`, `submit`, `label`, `username`, `passwordRules?`, `groupID?` | `vault.sign-up`                                                           | `unknown-group`, `bad-rules`, `no-field`, `posts-elsewhere`, `page-changed`                                 |
+| `change-password` | `viewID`, `entryID`, `submit`, `passwordRules?`                       | `vault.change-password`, and `vault.change-yours` for an account of yours | as `sign-in`, and `bad-rules`                                                                               |
+| `add-site`        | `viewID`, `entryID`                                                   | `vault.add-site`, with `widensAccess: true`                               | `unknown-entry`, `wrong-kind`, `site-known`                                                                 |
 
 - Each of the three fills adds `vault.open-locked` when the entry is locked.
 - `list` gives each password entry: its ID, label, group, sites, username, whether it is locked or
@@ -222,6 +219,9 @@ computer makes the fill wait.
 
 ### One fill, from the approval to the entry
 
+[Page fills](../core/page-fills.md) says what secrets and the browser check before and after they
+type.
+
 ```ts
 send: {
   intent: signInIntent, // the entry, its version, the view, the controls. Never a value
@@ -233,15 +233,18 @@ send: {
   attempt: async (intent, context) => {
     const ready = await readReadyFill(intent, context); // the entry and the view, as approved
 
-    const report = await browser.fill({
-      attempt: context, // names the action, and so the tap of a locked entry
-      tab: ready.tab,
-      values: [{ control: ready.usernameControl, value: ready.username }],
-      fields: [{ control: ready.passwordControl, secret: kit.uses.passwords.seal(ready.ref) }],
-      submit: intent.submit,
-    });
+    const report = await browser.fill(
+      {
+        attempt: context, // names the action, and so the tap of a locked entry
+        tab: ready.view.tab,
+        values: [{ control: ready.usernameControl, value: ready.username }],
+        fields: [{ control: ready.passwordControl, secret: vault.entries.seal(ready.ref) }],
+        submit: intent.submit,
+      },
+      ready.view,
+    );
 
-    const landing = report.hasFilled ? await browser.readLanding(ready.tab, context.signal) : null;
+    const landing = report.hasFilled ? await browser.readLanding(ready.view, context.signal) : null;
 
     return toSignInResult(report, landing);
   },
@@ -265,8 +268,9 @@ send: {
 - A page can move on and still have refused the password, or stay and have taken it. The next
   sign-in then fails, and the assistant resets the password by mail. The result says so when the
   account's mail reaches the assistant, and otherwise says to ask you.
-- `apply` makes the new password with `passwords.put`. For a locked entry it is sealed under the
-  same key, which the tap brought. `record` removes whichever of the two the entry doesn't keep. A
+- `apply` makes the new password with `vault.entries.put(tx, { make, label, sites }, entry.ref)`.
+  The last argument puts it under the lock of a locked entry, with the key that the tap brought, and
+  leaves that key for the fill. `record` removes whichever of the two the entry doesn't keep. A
   result of any kind leaves one.
 - When you edited or forgot the entry while the fill was out, `record` leaves your edit and removes
   the made password. The assistant hears that the entry may no longer hold the right one.
@@ -283,7 +287,7 @@ send: {
 | `forget`                                                | `entryID`                                                                                                 | Adds `end-locked` for a locked entry                                                                                                                   |
 | `lock`                                                  | `entryID`                                                                                                 | No tap. Refused with `no-lock` until `set-up-lock` has run, so the page runs that first                                                                |
 | `unlock`                                                | `entryID`                                                                                                 | Uses the key of its own tap, in `apply`                                                                                                                |
-| `set-up-lock`, `add-lock-copy`, `replace-recovery-copy` | as in [locked secrets](../core/locked-secrets.md)                                                         | Your browser makes the keys. nixie gets the public half and encrypted copies                                                                           |
+| `set-up-lock`, `add-lock-copy`, `replace-recovery-copy` | as in [the vault's locks](vault-locks.md)                                                                 | Your browser makes the keys. nixie gets the public half and encrypted copies                                                                           |
 | `add-group`, `remove-group`, `set-default-group`        | a name of 1 to 32 lowercase letters, digits and hyphens, or a `groupID`                                   | A group that holds entries, or is the default, isn't removed                                                                                           |
 
 A label is up to 200 characters, and a username up to 320. A label, a username, the sites and a
@@ -291,31 +295,19 @@ card's values never change after the add, as in v1. You forget the entry and add
 
 ### Locks
 
-The [locked secrets](../core/locked-secrets.md) design holds the keys, the copies, the recovery code
-and what a tap opens. All of that belongs to the vault, and secrets keeps this much:
+[The vault's locks](vault-locks.md) are built: the key pair, the recovery code, what a tap opens and
+the three operations that set them up. This page adds what you press.
 
-```ts
-// NEW, the secrets module's, owned by the move of the locks.
-await kit.uses.passwords.closeWith(tx, [ref], key); // seals the value under key, and forgets what nixie could open
-await kit.uses.passwords.reopenWith(tx, [ref], key);
-await kit.uses.passwords.put(tx, { /* … */ closeWith: key }); // a changed password of a locked entry
-
-interface SecretsOptions {
-  // Asked before a fill or a reveal opens a sealed value. null opens nothing, and asks for a tap.
-  readonly readSealKey?: (asked: { ref: string; actionID: ActionID }) => Uint8Array | null;
-}
-
-// How many sealed values are stored. An app with the vault off gives devices this for its passkeys.
-secretsService.countSealed; // WiredReadPort<[], number>
-```
-
-- A lock covers one entry. For a card that is its three values, so one tap opens all three.
-- The key that a tap opens lasts 2 minutes, in memory, for one action and one fill. It goes on a
-  pause, a stop, a denial and a restart, and a resume doesn't bring it back.
-- `opens` names the secrets of each operation outside the vault that opens a locked one. The vault
-  knows its own.
-- A backup from before a lock still holds the value that nixie could open. The page says so until
-  the next backup is made.
+- `vault.lock` calls `vault.entries.lock(tx, refs)`, and `vault.unlock` calls
+  `vault.entries.unlock(tx, ref)`. A card's three values go under one lock, so one tap opens all
+  three.
+- Give `opens` a line for `vault.unlock`, `vault.sign-in` and `vault.change-password`, and one for
+  an `edit` that replaces a locked password. An operation with no line opens nothing. The vault adds
+  these itself, as it does for `secrets.reveal`. The app adds only the wallet's.
+- The line for a password change names two secrets, the entry's own and the new one. `apply` keeps
+  the ref of the new one on the entry's row, where the line reads it when the fill asks.
+- `vault.canHoldSecret` keeps every event of the vault out of the scrub and out of an export. The
+  events of entries and groups hold no part of a lock, so narrow it to the events of the locks.
 
 ### A forget
 
@@ -337,17 +329,16 @@ apply: async (tx, { entryID }) => {
 
 ### Events and tables
 
-| Event                                                           | Clear                                              | Sealed                        |
-| --------------------------------------------------------------- | -------------------------------------------------- | ----------------------------- |
-| `vault.entry-added`, on the entry                               | the kind, the group, who added it, whether pending | the label, username and sites |
-| `vault.entry-changed`, on the entry                             | the group, whether pending                         | the sites                     |
-| `vault.entry-overdue`, on the entry                             | nothing                                            | nothing                       |
-| `vault.group-added`, `vault.group-removed`, `vault.default-set` | the group                                          | the name                      |
-| `vault.lock-set-up` and the other lock events                   | as secrets has them today, under the vault's name  | the keys and copies           |
+| Event                                                           | Clear                                             | Sealed                        |
+| --------------------------------------------------------------- | ------------------------------------------------- | ----------------------------- |
+| `vault.entry-added`, on the entry                               | the kind, the group, whose it is, whether pending | the label, username and sites |
+| `vault.entry-changed`, on the entry                             | the group, whether pending                        | the sites                     |
+| `vault.entry-overdue`, on the entry                             | nothing                                           | nothing                       |
+| `vault.group-added`, `vault.group-removed`, `vault.default-set` | the group                                         | the name                      |
 
-The tables are `vault_entries`, `vault_entry_sites`, `vault_groups`, `vault_failed_fills`,
-`vault_lock` and `vault_lock_copies`. An entry's row holds its secret refs, its version and the ID
-of its lock. No table and no event holds a value.
+The locks have [events of their own](vault-locks.md#what-is-stored). The new tables are
+`vault_entries`, `vault_entry_sites`, `vault_groups` and `vault_failed_fills`. An entry's row holds
+its secret refs and its version. No table and no event holds a value.
 
 ### What you see
 
@@ -356,14 +347,17 @@ of its lock. No table and no event holds a value.
   Forget asks you to confirm. A forgotten entry stays in the list as "Forgotten entry", with its ID
   and no words.
 - **Reveal** shows the value until you hide it or leave the page. The page keeps no copy.
-- **Add an entry** and **Add a card** are two forms. The card form asks for a label, the number, the
-  expiry and the code, and says to set a spending limit at your bank.
-- **The first lock** taps once, makes the key pair in your browser, and shows one recovery code for
-  the whole vault, once. The page shows it only after it has read the stored copy back.
-- **Passkeys that open nothing** are listed under Locks, each with "Let this passkey open locked
-  entries".
-- **An unfinished sign-up** is told once, after 7 days, with the items that wait for you. The vault
-  exports `waiting` for the notifications feature, which wakes on `vault.entry-overdue`.
+- **Add an entry** and **Add a card** are two forms. The first has a box for "The assistant made
+  this account". The card form asks for a label, the number, the expiry and the code, and says to
+  set a spending limit at your bank.
+- **Groups** lists each group with how many entries it holds and which is the default. You add one
+  there, make one the default, and remove one that is empty.
+- **The locks** have a page already, with the recovery code and the passkeys that open nothing. It
+  becomes a section of this page. Your first press of Lock sets the locks up with one tap, and then
+  locks the entry.
+- **An unfinished sign-up** is told once, after 7 days, with the items that wait for you, and makes
+  no sound. The vault exports `waiting` for the [notifications](notifications.md) feature, with
+  `wakesOn: ['vault.entry']`.
 - The page watches `vault.` events, and lists `vault.add`, `vault.edit` and `secrets.reveal` among
   the operations whose values it erases from memory.
 
@@ -387,6 +381,7 @@ interface Card {
   readonly label: string;
   readonly version: number;
   readonly isLocked: boolean;
+  readonly refs: readonly string[]; // names its three secrets, and opens none
 }
 
 vault.readCard; // WiredReadPort<[entryID], Card | null>
@@ -396,15 +391,13 @@ vault.sealCard; // (card) => its three secrets, still closed. A fill opens them 
 
 ## How it's built
 
-Secrets, page fills, locks and the tap keys are built. The feature isn't. The
-[computer](computer.md) comes first, up to its ports for other features.
+Secrets, page fills and the locks are built. Entries, groups and everything the assistant does
+aren't. The [computer](computer.md) comes first, up to its ports for other features.
 
-1. Move the locks from secrets to the vault, with the events, the tables, the web server's option
-   and the hooks of devices. Stop and bring the shape back if secrets needs more than the five
-   additions above.
-2. Entries, groups and the page, with add, edit, forget and reveal.
-3. Sign-in, inspect and the page of a failed fill.
-4. Sign-up, password change and add-site, with the pending timer.
+1. Entries, groups and the page, with add, edit, lock, unlock, forget and reveal. `canHoldSecret`
+   narrows to the events of the locks here.
+2. Sign-in, inspect and the page of a failed fill.
+3. Sign-up, password change and add-site, with the pending timer.
 
 These v1 tests come across under their titles:
 
@@ -419,8 +412,7 @@ These v1 tests come across under their titles:
 - `apps/server/e2e/runtime-vault-sign-in.test.ts`, `runtime-vault-sign-up.test.ts` and
   `runtime-vault-locked-sign-in.test.ts`
 
-Two are new. A change of a password that the page refuses leaves the old one and no other. A
-distribution with no vault starts, and removes its last passkey.
+One is new. A change of a password that the page refuses leaves the old one and no other.
 
 `bun verify` proves it with `sign-in-to-account` and `sign-up-for-account`, then by locking an entry
 on the page, signing in with it from a conversation, and answering its card with a passkey.

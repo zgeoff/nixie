@@ -96,7 +96,7 @@ export interface HeardCall {
   readonly picture?: ShownPicture;
 }
 
-export interface CreateScriptsOptions {
+export interface CreateExecuteSurfaceOptions {
   // Where scripts replay. null refuses every script.
   readonly process: ScriptProcess | null;
 

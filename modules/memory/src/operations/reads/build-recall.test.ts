@@ -15,7 +15,7 @@ test('it recalls an item by the words of a query, with its sources, labels and s
     ctx.owner.act('memory.remember', {
       text: 'The Elm Street library closes at six on Sundays',
       subject: 'owner',
-      from: [letter],
+      sourceIDs: [letter],
       gist: 'library hours',
       topic: 'town/library',
       triggers: ['library'],
@@ -69,7 +69,7 @@ test('it reads named items in the order named, and lists a name it cannot find a
   const unknown = toItemID(crypto.randomUUID());
 
   const recalled = await ctx.owner.act('memory.recall', {
-    items: [second.itemID, unknown, first.itemID],
+    itemIDs: [second.itemID, unknown, first.itemID],
   });
 
   expect({
@@ -106,12 +106,12 @@ test("it gives an edited item its current version's provenance", async () => {
   );
 
   await ctx.assistant.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     text: 'Likes heavy rain',
   });
 
-  const recalled = await ctx.owner.act('memory.recall', { items: [written.itemID] });
+  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
 
   expect(readDone(recalled).items).toMatchObject([
     { version: 2, text: 'Likes heavy rain', provenance: 'untrusted' },
@@ -132,7 +132,7 @@ test('it reads 3 named items in as many reads as 1', async () => {
   const recallCounted = async (items: readonly (typeof rain.itemID)[]) => {
     const statements = ctx.store.recordStatements();
 
-    const recalled = await ctx.owner.act('memory.recall', { items: [...items] });
+    const recalled = await ctx.owner.act('memory.recall', { itemIDs: [...items] });
 
     const reads = statements.filter((statement) => statement.sql.startsWith('select'));
 
@@ -202,7 +202,7 @@ test('it names each recalled item as a source of the result', async () => {
     ctx.owner.act('memory.remember', { text: 'Likes snow', subject: 'owner' }),
   );
 
-  const recalled = await ctx.owner.act('memory.recall', { items: [second.itemID, first.itemID] });
+  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [second.itemID, first.itemID] });
 
   expect(recalled).toMatchObject({
     kind: 'done',

@@ -6,9 +6,12 @@ anyone else asks you first. Every text that arrives is kept, and wakes nobody un
 for it. A received text is outside content, so the assistant never takes it as your words. Texts
 means SMS here, and calls belong to [calls](calls.md).
 
-## The feature at a glance
+## The whole feature in code
 
 ```ts
+// The app
+const texts = createTexts({ provider: createTwilioTexts({ origin }), … });
+
 // The assistant, in the conversation
 await act('texts.send', { to: '+15550100001', body: 'Running 10 minutes late' }); // → { textID }
 await act('texts.list', { from: '+15550100001' });
@@ -18,7 +21,7 @@ await act('texts.forget', { textID });
 await act('threads.wait', {
   when: { on: 'texts.arrived', match: { body: 'garden' } },
   windowMinutes: 1,
-}); // → { waitID, isNew: true, recent: [the matching texts of the last 10 minutes] }
+}); // → { triggerID, isNew: true, recent: [the matching texts of the last 10 minutes] }
 
 // You, on the page
 await you.act('texts.connect', {
@@ -29,6 +32,45 @@ await you.act('texts.connect', {
 });
 await you.act('texts.disconnect', {});
 ```
+
+## What changes from v1, and why
+
+- **An approved text that hasn't gone 24 hours after your yes is dropped**, and whoever asked hears
+  so. A late text misleads. v1 had no such limit. The time counts from the request when no card was
+  needed.
+- **Each text arrives as a message of its own**, at once, and the window holds back only the wake.
+  Forgetting one then removes only that one. v1 joined the later ones into one text.
+- **The three wake tools are the ones that every trigger shares.**
+- **The message that wakes the assistant shows the text, and not which wait matched.** v1 names each
+  one, with what it matches and when it ends. The assistant finds the wait with `triggers_list`.
+- **A task given only some tools names `texts.arrived` among them to hear texts.** [Tasks](tasks.md)
+  takes a trigger's name there, as it takes a tool's.
+- **A task needs a rule before it can text a stranger unasked.** In v1 a task's definition can list
+  numbers for that. In v2 a rule for that task names them, as [tasks](tasks.md) says.
+- **The app's code sets the poll time and the provider's address.** v1 had both in the deployment's
+  settings.
+- **You connect the number on a page.** v1 read it from the deployment's files, and in v2 only the
+  secrets service holds a key.
+- **An addition: the same page lists the texts that came in, so you can forget one.** v1 has no page
+  for texts. The mail page [asks you about its own list](mail.md#choices-only-you-can-make), and
+  this one follows your answer.
+
+Everything else stays as in v1. These are easy to miss:
+
+- The first poll reads no old texts. Each later one looks back a day, because a provider can list a
+  text late.
+- After an outage, a text that is over an hour old is kept and wakes nobody.
+- The assistant may forget a text without asking. The provider keeps its own copy, and the next poll
+  doesn't bring the text back.
+
+## Choices only you can make
+
+- **Are the assistant's tools called `texts_…` or `phone_…`?** v1 says `phone_send`. I'd say
+  `texts_send`, because `phone` reads like calls, which are another feature.
+
+## The detail a builder needs
+
+### The feature and its wiring
 
 ```ts
 // modules/texts. Everything on this page is NEW unless a comment names its owner.
@@ -64,7 +106,7 @@ interface TextsOptions {
 
 // The port. Its one adapter is adapters/texts-twilio, and tests bring one that lives in memory.
 interface TextProvider {
-  origin: string; // 'https://api.twilio.com', unless the deployment names another
+  origin: string; // as the app gave it
   placeKey: (keyID: string) => Placement; // HTTP Basic, with the key's ID as the user
   sendText: (out: Outside, text: OutgoingText) => Promise<{ providerID: string }>;
   findSentTexts: (out: Outside, text: OutgoingText, sinceMs: number) => Promise<SentText[]>;
@@ -95,49 +137,25 @@ type Outside = Pick<AttemptContext, 'network' | 'signal'> & {
   impact: { destinations: 'none' },
   note: 'Forgetting a text that came in, such as a used code, never asks.',
 },
-// A send goes unasked only to a number you know. That one rule also covers mail and Google, and
-// arrives with the lists of the places feature. Any other number asks.
+// A text to a number you know goes at once by allow-sends-to-known, on the places page. Texts adds
+// its effect texts.send to it
 
 // apps/nixie, build-nixie-features.ts
 const texts = createTexts({
-  provider: createTwilioTexts({ origin: settings.texts.origin }), // NEW in NixieSettings
-  pollEveryMs: settings.texts.pollEveryMs,
+  provider: createTwilioTexts({ origin: 'https://api.twilio.com' }),
+  pollEveryMs: 20_000,
   sendWithinMs: 24 * HOUR_MS,
 });
-createPlaces({ own: [texts.readOwnPlaces, …] }); // the assistant's number counts as yours
+createPlaces({ own: [texts.readOwnPlaces, …] }); // so @owner covers the assistant's number
 createHealth({ checks: [texts.check, …] });
 ```
 
-## What changes from v1, and why
-
-- **An approved text that hasn't gone 24 hours after your yes is dropped**, and whoever asked hears
-  so. A late text misleads. v1 sent it however long a pause held it. The time counts from the
-  request when no card was needed.
-- **Each text arrives as a message of its own**, at once, and the window holds back only the wake.
-  Forgetting one then removes only that one. v1 joined the later ones into one text.
-- **The three wake tools are the ones that every trigger shares.**
-- **You connect the number on a page.** v1 read it from the deployment's files, and in v2 only the
-  secrets service holds a key.
-
-Everything else stays as in v1. These are easy to miss:
-
-- The first poll reads no old texts. Each later one looks back a day, because a provider can list a
-  text late.
-- After an outage, a text that is over an hour old is kept and wakes nobody.
-- The assistant may forget a text without asking. The provider keeps its own copy, and the next poll
-  doesn't bring the text back.
-
-## Choices only you can make
-
-- **Are the assistant's tools called `texts_…` or `phone_…`?** v1 says `phone_send`. I'd say
-  `texts_send`, because `phone` reads like calls, which are another feature.
-
-## The detail a builder needs
+### Operations
 
 | Operation          | Input                                                                                                              | Refused when                                                                             |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
 | `texts.send`       | `to`: one number such as `+15550100001` (`^\+[1-9]\d{6,14}$`). `body`: 1 to 640 characters as a reader counts them | no number is connected, a bad number, or too long, all before a card                     |
-| `texts.list`       | `from`: a whole number or sender name, in any case. `limit`: 1 to 50 (20). `before`: a `textID`                    | the text that `before` names is unknown                                                  |
+| `texts.list`       | `from`: a whole number or sender name, in any case. `limit`: 1 to 50 (20). `before`: the last `next`               | the text that `before` names is unknown                                                  |
 | `texts.read`       | `textID`                                                                                                           | the text is unknown or forgotten                                                         |
 | `texts.forget`     | `textID`                                                                                                           | the text is unknown or forgotten                                                         |
 | `texts.connect`    | the number, the account's ID, and an API key's ID and secret                                                       | a malformed one, or another number is connected. The same number again takes the new key |
@@ -186,6 +204,7 @@ const arrivedTrigger = {
     body: z.string().min(1).optional(), // part of the words, in any case
   }),
   whileRunning: 'count',
+  formatMatch, // threads' new option: "a text with 'garden' in it", for the lists and the cards
   message: textArrived, // { textID, from, body }, both texts as outside text
 };
 
@@ -206,8 +225,7 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
   so.
 - `checkWait` refuses a wait while no number is connected. A wait names a sender and words, never a
   text, so forgetting a text ends none.
-- A task that was given only some tools hears a text when its list names `texts.arrived`. It needs
-  no other tool to read the text that woke it, because the message holds the words.
+- A task needs no tool to read the text that woke it, because the message holds the words.
 - **The poll** is a worker with `everyMs: options.pollEveryMs` and
   `backOffMs: { first: 60_000, longest: 3_600_000 }`, or as long as the provider asks. It uses
   `runsWhileHeld: 'paused'`, so it goes on in a pause and waits in a restored store. Its `reaches`
@@ -244,7 +262,8 @@ button to forget it.
 
 ## How it's built
 
-Nothing is built yet, and the core has everything the feature needs. Build it in this order:
+Nothing is built yet, and the core has what the feature needs, apart from a trigger's `formatMatch`.
+The rule for numbers you know waits for [places](places.md). Build it in this order:
 
 1. `modules/texts` with the in-memory provider: sending, the poll, the trigger and the reads.
 2. `adapters/texts-twilio`, from v1's `adapters/phone-twilio`.

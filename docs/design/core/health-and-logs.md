@@ -24,14 +24,14 @@ flowchart LR
 | --------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/health/live` fails when the database can't be read                                                | changed | It passes whenever nixie answers. When the store's thread ends, nixie exits and the deployment starts it again                                    |
 | `/health/ready` gives 503 when a required part fails, and 200 and `degraded` when a dependency does | kept    | `it answers readiness with 503 while a readiness part is unready`                                                                                 |
-| Failing advice never changes the status                                                             | kept    | `it answers readiness with 200 while an advisory part fails, with that part in the body`                                                          |
+| Failing advice never changes the status                                                             | kept    | The v1 test that gives 200 while an advisory part fails                                                                                           |
 | Cuts each check off after 2 seconds, and shows only an error's class                                | kept    | `it reports a check that never settles as unready once the timeout passes`, `it reports a check that throws as unready with the error name alone` |
 | Checks slow parts in the background, and counts one that hasn't run as failing                      | kept    | `it answers with the last report while a later check runs`, `it reports a part unready before its first check ends`                               |
 | Warns at 90% disk, and when no set was received for two intervals                                   | kept    | `it reports unready at 90% full`                                                                                                                  |
 | Counts those two intervals from the start, when the last backup is older                            | kept    | `it reports backups ready within twice the interval of a restart, after an upload older than that`                                                |
 | Watches the sandbox host and its images, the conversation's sandbox, and failed turns               | kept    | [Sandboxes](../../architecture/sandboxes.md#what-the-user-and-the-log-are-told) and the [agent](agent.md) give the checks                         |
 | Logs a part when it breaks, again when its reason changes, and once when it recovers                | kept    | `it logs an unready part again when its reason changes`                                                                                           |
-| Reports health at an address                                                                        | changed | The public addresses say one word. You and the host command read the rest                                                                         |
+| Reports health at an address                                                                        | kept    | You and the host command read each part                                                                                                           |
 | `nixie health` exits 0 only when ready, and `--live` asks about the process alone                   | kept    | `it prints the liveness report and exits 0 from health --live when the server is live`                                                            |
 | Writes one JSON line for each event, and drops a field that holds an object or a list               | kept    | `it writes no field that holds an object or a list, such as a message's text or a tool's result`                                                  |
 | Has a lowest level that it writes, and leaves the level out of an info line                         | kept    | `it writes no event below the threshold`                                                                                                          |
@@ -102,7 +102,7 @@ type LogFields = Readonly<Record<string, string | number | boolean | null>>;
 
 // libs/logger
 const log = createLog({ write: writeStdout, clock, level: 'info' });
-scrubLog(log, vault.scrubText); // scrubs known secrets from every field
+scrubLog(log, secretsService.scrubText); // scrubs known secrets from every field
 toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no message
 ```
 
@@ -132,8 +132,8 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 
 - No field holds words from you, a model, a tool, a page or another machine. IDs, counts, times,
   statuses, names of operations and error classes are fine.
-- An adapter is made before the vault, so nothing scrubs its lines. It logs IDs, counts, statuses
-  and error classes alone. `scrubLog` covers everything made after.
+- An adapter is made before the secrets service, so nothing scrubs its lines. It logs IDs, counts,
+  statuses and error classes alone. `scrubLog` covers everything made after.
 - The story that writes the saved stores puts a word of its own at both ends of each such text, so a
   text cut short is found too. The check fails when that word is in a log line.
 - A start that refuses logs its reason with a sentence about it, because no other output tells you

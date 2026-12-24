@@ -1,0 +1,424 @@
+import { defineFeature } from '@heynixie/kernel';
+import type { ActionID, Clock, EventEnvelope, WiredRead } from '@heynixie/kernel';
+import { SecretRefusedError, parseBase64url, secrets } from '@heynixie/secrets';
+import type { KeyHolder, PutResult, PutSecret, PutTx, ValueKey } from '@heynixie/secrets';
+import { buildAddLockCopy } from './lock/build-add-lock-copy.ts';
+import { buildReplaceRecoveryCopy } from './lock/build-replace-recovery-copy.ts';
+import { buildSetUpLock } from './lock/build-set-up-lock.ts';
+import { createTapKeys } from './lock/create-tap-keys.ts';
+import { LOCKS_MIGRATION, LOCKS_PROJECTION } from './lock/locks-projection.ts';
+import type { LocksTables } from './lock/locks-projection.ts';
+import { readEntryKey } from './lock/read-entry-key.ts';
+import { readHasPair } from './lock/read-has-pair.ts';
+import { readIsHeldBack } from './lock/read-is-held-back.ts';
+import { readLockNeeds } from './lock/read-lock-needs.ts';
+import { readLockView } from './lock/read-lock-view.ts';
+import { readTapKey } from './lock/read-tap-key.ts';
+import type {
+  AskedAct,
+  Entries,
+  GivenTapKey,
+  KeyFor,
+  LockOptions,
+  LocksReadTx,
+  PasskeyAddition,
+} from './lock/types.ts';
+import { writeEndedCopies } from './lock/write-ended-copies.ts';
+import { writeIdleLockEnd } from './lock/write-idle-lock-end.ts';
+import { writeIdlePairEnd } from './lock/write-idle-pair-end.ts';
+import { writeLockCopy } from './lock/write-lock-copy.ts';
+import { writeLockPartEnd } from './lock/write-lock-part-end.ts';
+import { writeLock } from './lock/write-lock.ts';
+
+const DROP_EVERY_MS = 30_000;
+const END_IDLE_PAIR_EVERY_MS = 60 * 60_000;
+const KEY_BYTES = 32;
+
+export interface VaultOptions extends LockOptions {
+  // The clock that the host runs on, for the lifetime of a tap's key.
+  readonly clock: Pick<Clock, 'now'>;
+}
+
+export type TapKeyRun =
+  | { readonly kind: 'ran' }
+
+  // The key opens nothing of that lock, or its passkey has ended. The work did not run.
+  | { readonly kind: 'refused' };
+
+// Does the call's work, given what to tell of the action that it starts. Its answer says whether the
+// call newly did what you asked.
+type TapWork = (noteAction: (actionID: ActionID) => void) => Promise<boolean>;
+
+// The host's own read, which runs a port outside any action.
+type ReadPorts = <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
+
+// The PutTx of an action, as a port of the vault's own passes it on.
+type Action = PutTx['action'];
+
+export type Vault = ReturnType<typeof createVault>;
+
+// The secrets that only your passkey opens: the key pair of the locks, the copies of its private half,
+// the keys that taps bring, and the entries under them.
+export function createVault(options: VaultOptions) {
+  const kit = defineFeature<LocksTables>()({
+    name: 'vault',
+
+    // Only the vault decides when a part of a lock may go, or what is locked would open no more.
+    subjects: { lock: { shortIDPrefix: 'lck', neverForgotten: true } },
+    migrations: [LOCKS_MIGRATION],
+    uses: { entries: secrets.sealable.use({ type: 'entry', isRevealable: true }) },
+  });
+
+  const entries: Entries = kit.uses.entries;
+  const keys = createTapKeys(() => options.clock.now());
+
+  // Whether the key opens what the lock holds, for a passkey that has a copy.
+  const readDoesOpen = kit.readPort(async (tx, passkeyID: string, key: ValueKey) => {
+    const copy = await tx.db
+      .selectFrom('vault_lock_copies')
+      .select('passkey_id')
+      .where('passkey_id', '=', passkeyID)
+      .executeTakeFirst();
+
+    if (copy === undefined) {
+      return false;
+    }
+
+    return entries.readDoesOpen(tx, key);
+  });
+
+  // Whether nothing of the action may use its key any more.
+  const readIsOver = kit.readPort((tx, actionID: ActionID, heldAtMs: number) =>
+    readIsHeldBack(tx, options, actionID, { heldAtMs, isYoursNow: false }),
+  );
+
+  // Whether the action still goes on after the call that brought its key. A failed read counts as no,
+  // so its key goes.
+  const readIsWaiting = async (read: ReadPorts, actionID: ActionID): Promise<boolean> => {
+    try {
+      const isOver = await read((wired) => readIsOver(wired, actionID, options.clock.now()));
+
+      return !isOver;
+    } catch {
+      return false;
+    }
+  };
+
+  // The key that this action's tap brought for the lock. Throws when it brought none.
+  const readActionKey = async (
+    tx: LocksReadTx,
+    action: Action,
+    lockID: string,
+  ): Promise<ValueKey> => {
+    const key =
+      action === undefined
+        ? null
+        : await readTapKey(tx, { keys, options, reader: 'apply' }, action.id, lockID);
+
+    if (key === null) {
+      throw new SecretRefusedError('that secret is locked, so open it with your passkey first');
+    }
+
+    return { keyID: lockID, key };
+  };
+
+  const readLockID = async (tx: LocksReadTx, ref: string): Promise<string | null> => {
+    const all = await entries.listSealed(tx);
+
+    return all.sealed.find((secret) => secret.ref === ref)?.keyID ?? null;
+  };
+
+  // An entry that nobody holds has no lock to share, and the caller would take the new one for locked.
+  const refuseLockWith = async (tx: LocksReadTx, secret: PutSecret, lockWith: string) => {
+    if (secret.ref !== undefined) {
+      throw new SecretRefusedError('a secret that you change keeps its own lock, so give no other');
+    }
+
+    if (secret.make === 'key-pair') {
+      throw new SecretRefusedError('a key pair can’t be locked, because nixie signs with it');
+    }
+
+    const all = await entries.list(tx);
+
+    if (!all.kept.some((kept) => kept.ref === lockWith)) {
+      throw new SecretRefusedError('the vault keeps no secret whose lock that one could take');
+    }
+  };
+
+  const putEntry = kit.port(
+    async (tx, action: Action, secret: PutSecret, lockWith: string | undefined) => {
+      if (lockWith !== undefined) {
+        await refuseLockWith(tx, secret, lockWith);
+      }
+
+      const own = { wired: tx.wired, ...(action === undefined ? {} : { action }) };
+
+      const changed =
+        secret.value === undefined && secret.make === undefined ? undefined : secret.ref;
+
+      const under = changed ?? lockWith;
+      const lockID = under === undefined ? null : await readLockID(tx, under);
+
+      if (lockID === null) {
+        return entries.put(own, secret);
+      }
+
+      const key = await readActionKey(tx, action, lockID);
+      const kept = await entries.put(own, secret, key);
+
+      if (changed !== undefined) {
+        tx.afterCommit(() => {
+          keys.dropLock(lockID);
+        });
+      }
+
+      return kept;
+    },
+  );
+
+  const lockEntries = kit.port(async (tx, action: Action, refs: readonly string[]) => ({
+    lockID: await writeLock(tx, { entries, options }, action, refs),
+  }));
+
+  const unlockEntry = kit.port(async (tx, action: Action, ref: string) => {
+    const lockID = await readLockID(tx, ref);
+
+    if (lockID === null) {
+      throw new SecretRefusedError('that secret is not locked');
+    }
+
+    const key = await readActionKey(tx, action, lockID);
+
+    await entries.unseal(tx, key);
+
+    await writeIdleLockEnd(tx, entries, lockID);
+
+    tx.afterCommit(() => {
+      keys.dropLock(lockID);
+    });
+  });
+
+  const removeEntry = kit.port(async (tx, ref: string) => {
+    const lockID = await readLockID(tx, ref);
+    const isRemoved = await entries.remove(tx, ref);
+
+    if (isRemoved && lockID !== null) {
+      await writeIdleLockEnd(tx, entries, lockID);
+
+      tx.afterCommit(() => {
+        keys.dropLock(lockID);
+      });
+    }
+
+    return isRemoved;
+  });
+
+  const keyHolder: KeyHolder = {
+    feature: 'vault',
+    howToOpen: 'Open it with your passkey.',
+    readKey: kit.readPort((tx, asked) => readEntryKey(tx, { keys, options }, asked)),
+    takeKey: (actionID, lockID) => {
+      const isHeld = keys.findKey(actionID, lockID) !== null;
+
+      keys.drop(actionID);
+
+      return isHeld;
+    },
+    dropKeys: keys.clear,
+  };
+
+  return {
+    feature: kit.feature({
+      operations: {
+        'vault.set-up-lock': buildSetUpLock(kit, entries, options),
+        'vault.add-lock-copy': buildAddLockCopy(kit, options),
+        'vault.replace-recovery-copy': buildReplaceRecoveryCopy(kit),
+      },
+      projections: [kit.projection(LOCKS_PROJECTION)],
+      workers: [
+        // Drops a key at once on a pause or a stop, and when nobody asks for it in time.
+        kit.worker({
+          name: 'drop-tap-keys',
+          everyMs: DROP_EVERY_MS,
+          runsWhileHeld: true,
+          work: async (context) => {
+            const held = keys.list();
+
+            if (held.length === 0) {
+              return;
+            }
+
+            const over = await context.read((tx) =>
+              Promise.all(
+                held.map(async (entry) => ({
+                  actionID: entry.actionID,
+                  isOver: await readIsOver(tx.wired, entry.actionID, entry.heldAtMs),
+                })),
+              ),
+            );
+
+            for (const entry of over) {
+              if (entry.isOver) {
+                keys.drop(entry.actionID);
+              }
+            }
+          },
+        }),
+
+        // Ends the copy of each passkey that ended while the vault was left out, then a pair without a
+        // use, because you can't set up locks while one is there. It waits while nixie is held, so it takes nothing from a store that was restored
+        // until you say that it goes on.
+        kit.worker({
+          name: 'end-idle-pair',
+          everyMs: END_IDLE_PAIR_EVERY_MS,
+          wakesOn: { forgets: true },
+          work: (context) =>
+            context.write(async (tx) => {
+              await writeEndedCopies(tx, options);
+              await writeIdlePairEnd(tx, entries);
+            }),
+        }),
+      ],
+    }),
+
+    // For the secrets service alone.
+    keyHolder,
+
+    // The vault's own secrets, each in its caller's transaction. A put with lockWith takes the lock of
+    // the entry it names, while that one is locked. A key pair takes none.
+    entries: {
+      put: <Secret extends PutSecret>(
+        tx: PutTx,
+        secret: Secret,
+        lockWith?: Secret extends { readonly make: 'key-pair' } ? undefined : string,
+      ): Promise<PutResult> => putEntry(tx.wired, tx.action, secret, lockWith),
+
+      // Locks these under one new key, so nixie can't open them without your passkey. From this commit
+      // nixie holds none of their values.
+      lock: (tx: PutTx, refs: readonly string[]) => lockEntries(tx.wired, tx.action, refs),
+
+      // Opens every secret under the lock of the one that ref names. It throws unless this action's
+      // tap brought the key of that lock.
+      unlock: (tx: PutTx, ref: string) => unlockEntry(tx.wired, tx.action, ref),
+      remove: (tx: Pick<PutTx, 'wired'>, ref: string) => removeEntry(tx.wired, ref),
+      list: entries.list,
+      seal: entries.seal,
+    },
+
+    // What the page needs to open the locks, or null while there is no key pair. The copies are
+    // encrypted.
+    readLock: kit.readPort((tx) => readLockView(tx, entries, options)),
+
+    // What the page needs for one act that opens a locked secret or changes the lock, or null.
+    readLockNeeds: kit.readPort((tx, asked: AskedAct) =>
+      readLockNeeds(tx, entries, options, asked),
+    ),
+
+    // Holds the key that a tap brought, for the action that the work starts or answers.
+    runWithTapKey: async (
+      read: ReadPorts,
+      given: GivenTapKey,
+      keyFor: KeyFor,
+      work: TapWork,
+    ): Promise<TapKeyRun> => {
+      const key = parseBase64url(given.key);
+
+      if (key?.length !== KEY_BYTES) {
+        return { kind: 'refused' };
+      }
+
+      const doesOpen = await read((wired) =>
+        readDoesOpen(wired, given.passkeyID, { keyID: given.lockID, key }),
+      );
+
+      if (!doesOpen) {
+        key.fill(0);
+
+        return { kind: 'refused' };
+      }
+
+      const waitingID = keyFor === 'this-call' ? null : keyFor.actionID;
+      const hold = keys.hold({ lockID: given.lockID, passkeyID: given.passkeyID, key }, waitingID);
+      let isNewAndDone = false;
+
+      try {
+        const noteAction = keyFor === 'this-call' ? hold.note : () => {};
+
+        isNewAndDone = await work(noteAction);
+      } finally {
+        // From here on the key is for an action that waits, so a pause takes it.
+        hold.endCall();
+
+        const actionID = hold.getActionID();
+
+        const isWaiting =
+          isNewAndDone && actionID !== null ? await readIsWaiting(read, actionID) : false;
+
+        if (!isWaiting) {
+          hold.drop();
+        }
+      }
+
+      return { kind: 'ran' };
+    },
+
+    // For the devices service, in the write that adds or ends a passkey.
+    passkeyHooks: {
+      onAdded: kit.port(async (tx, added: PasskeyAddition) => {
+        const lockCopy = added.lockCopy;
+
+        if (lockCopy === null || added.allowedBy === null) {
+          return;
+        }
+
+        const holder = await tx.db
+          .selectFrom('vault_lock_copies')
+          .select('passkey_id')
+          .where('passkey_id', '=', added.allowedBy)
+          .executeTakeFirst();
+
+        const hasPair = await readHasPair(tx, lockCopy.publicKeyDigest);
+
+        if (holder !== undefined && hasPair) {
+          await writeLockCopy(tx, { passkeyID: added.passkeyID, copy: lockCopy.copy });
+        }
+      }),
+
+      onEnd: kit.port(async (tx, passkeyID: string) => {
+        const copy = await tx.db
+          .selectFrom('vault_lock_copies')
+          .select('event_id')
+          .where('passkey_id', '=', passkeyID)
+          .executeTakeFirst();
+
+        if (copy === undefined) {
+          return;
+        }
+
+        await writeLockPartEnd(tx, 'vault_lock_copies', copy.event_id);
+        await writeIdlePairEnd(tx, entries);
+
+        tx.afterCommit(() => {
+          keys.dropPasskey(passkeyID);
+        });
+      }),
+
+      // What would stay locked if this passkey ended, in words. Empty when another one opens it too.
+      readNeeds: kit.readPort(async (tx, passkeyID: string): Promise<readonly string[]> => {
+        const view = await readLockView(tx, entries, options);
+
+        if (view === null || view.locked === 0) {
+          return [];
+        }
+
+        return view.copies.length !== 1 || view.copies[0]?.passkeyID !== passkeyID
+          ? []
+          : [view.locked === 1 ? '1 locked secret' : `${view.locked} locked secrets`];
+      }),
+    },
+
+    // Whether an event's payload holds what opens a lock, for whoever copies the log. Each kind of the
+    // vault's own holds a part of one, sealed or not.
+    canHoldSecret: (event: Pick<EventEnvelope, 'kind'>): boolean => event.kind.startsWith('vault.'),
+  };
+}

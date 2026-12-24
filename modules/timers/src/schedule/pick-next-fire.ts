@@ -144,13 +144,13 @@ const EPOCH_DATE: LocalDate = { year: 1970, month: 1, day: 1 };
 function pickNextStep(schedule: NormalizedSchedule, afterMs: number, zone: string): number {
   const repeat = schedule.repeat;
   const interval = repeat.interval ?? 1;
+  const anchorMs = buildAnchor(repeat, zone);
 
   if (repeat.frequency === 'hourly' && interval === 1) {
-    return pickNextHour(afterMs, zone);
+    return pickNextHour(Math.max(afterMs, anchorMs - 1), zone);
   }
 
   const stepMs = (repeat.frequency === 'hourly' ? HOUR_MS : MINUTE_MS) * interval;
-  const anchorMs = buildAnchor(repeat, zone);
   const count = Math.max(0, Math.floor((afterMs - anchorMs) / stepMs) + 1);
 
   return anchorMs + count * stepMs;

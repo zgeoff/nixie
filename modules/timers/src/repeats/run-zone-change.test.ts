@@ -231,3 +231,17 @@ test('it brings a schedule with a zone of its own at the time there, wherever th
     armed: ['garden/beans own 2027-06-02T07:00'],
   });
 });
+
+test('it goes on with an hourly schedule in a zone where the day it was set is still to come', async () => {
+  const ctx = await setupTest('2027-06-01T00:30Z');
+
+  await ctx.repeat('beans', { repeat: { frequency: 'hourly' } });
+
+  ctx.user.zone = 'America/Los_Angeles';
+
+  await ctx.runAt('2027-06-01T00:40Z');
+
+  const armed = await ctx.readArmed();
+
+  expect(armed).toStrictEqual(['garden/beans America/Los_Angeles 2027-06-01T01:00']);
+});

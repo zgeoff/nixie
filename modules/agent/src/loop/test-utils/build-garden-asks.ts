@@ -1,4 +1,4 @@
-import type { AgentOptions, ChosenModel } from '../service/types.ts';
+import type { AgentModel, ChosenModel } from '../service/types.ts';
 import type { GardenModel } from './types.ts';
 
 interface GardenAsks {
@@ -8,7 +8,7 @@ interface GardenAsks {
 }
 
 // The garden answers questions on the model it has for small requests, and on none for another role.
-export function buildGardenAsks(parts: GardenAsks): NonNullable<AgentOptions<unknown>['asks']> {
+export function buildGardenAsks(parts: GardenAsks): NonNullable<AgentModel<unknown>['asks']> {
   const model = parts.model;
 
   return {

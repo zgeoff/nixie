@@ -7,12 +7,12 @@ export function renderWaitBreak(reason: WaitBreak): string {
     .with(
       'match',
       () =>
-        'what it waits for no longer fits its trigger. It goes on by itself once that fits again. To start it sooner, set it again.',
+        'what it waits for no longer fits. It goes on by itself once that fits again. To start it sooner, set it again.',
     )
     .with(
       'source-gone',
       () =>
-        'nothing offers its trigger any more. It goes on by itself once something does. To start it sooner, set it again.',
+        'nothing offers what it waits for any more. It goes on by itself once something does. To start it sooner, set it again.',
     )
     .with(
       'refused',
@@ -21,7 +21,7 @@ export function renderWaitBreak(reason: WaitBreak): string {
     )
     .with(
       'missed',
-      () => 'its last time came while it might not wait for that trigger. Set it again, or end it.',
+      () => 'its last time came while the task might not hear it. Set it again, or end it.',
     )
     .exhaustive();
 }

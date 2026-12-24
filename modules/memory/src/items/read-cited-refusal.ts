@@ -24,6 +24,6 @@ export async function readCitedRefusal(
     ? null
     : {
         code: 'UNKNOWN_SOURCE',
-        message: `from names ${named} unknown or forgotten. Set from only to IDs the conversation or a tool result shows.`,
+        message: `sourceIDs names ${named} unknown or forgotten. Set sourceIDs only to IDs the conversation or a tool result shows.`,
       };
 }

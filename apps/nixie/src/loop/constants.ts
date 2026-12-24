@@ -14,7 +14,6 @@ export const STARTS_LOADED = [
   'notebook.write',
   'reminders.list',
   'reminders.set',
-  'scripts.run',
   'skills.read',
   'tasks.list',
   'tasks.message',

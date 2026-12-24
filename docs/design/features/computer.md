@@ -16,7 +16,7 @@ await assistant.act('computer.browser-fill', {
   viewID,
   control: 'E4',
   value: 'lamp',
-  submit: 'E5',
+  submit: true, // presses Enter in the control
 });
 await assistant.act('computer.browser-click', { viewID, control: 'E7' });
 // → a new view. refused: { kind: 'page-changed' | 'tab-closed' | 'card-held' | … }
@@ -31,6 +31,48 @@ await you.act('computer.watch', {}); // opened as a live connection
 await you.act('computer.take-over', { connectionID });
 await you.act('computer.hand-back', {});
 ```
+
+## What changes from v1, and why
+
+- **An act names a saved view.** Reading a page saves its address, its controls and its picture, and
+  the card and the rules use that copy. v1 read the live page while it prepared the card, and a rule
+  can't wait for a browser.
+- **A live view opens by running `computer.watch`.** Your rules and your activity then cover it, so
+  it needs no one-time ticket as in v1.
+- **An act asked for while the computer moves to a new image can show its card first.** It then
+  waits for the move, or is refused. v1 refused before the card.
+- **A failed move runs again after the computer next sleeps, or when nixie starts.** v1 tried again
+  at the next call and made the assistant wait for the copy.
+- **A rule names the sites that a task may act on,** as one of the task's own rules. v1 read them
+  from a list in the task's definition, named `@task`.
+
+Everything else stays as in v1. A builder could overlook these:
+
+- One desktop serves the conversation and every task, and one act runs on it at a time.
+- A click on a plain link is a read on any site, so it never asks. Any other control asks on a site
+  you haven't marked as known.
+- While you hold the computer, the assistant can look and can't move anything. It can read a page,
+  take a picture and read a file. A click, a fill, typing, a command, a sign-in and a payment wait
+  for you. Everything else is refused at once with `taken-over`.
+- A block on a site also stops the assistant reading it when you opened the page yourself.
+- The assistant's screen tools refuse the terminal window and name `computer.run`. The window is
+  there for you.
+- An address that you typed yourself is opened without the check for the public shapes of keys.
+- A solved challenge is never mentioned to the assistant.
+- The first result on a new, empty disk says that the disk is new. A disk that moved to a new image
+  doesn't.
+- Every result of a screen tool names the window in front, with its tab and address, and says
+  whether you are watching.
+- A scroll says when it reached the end, a command how many seconds it took and which output was
+  cut, and a take-back how long you held the computer.
+
+### What shouldn't come along
+
+- **The one-time ticket of the live view,** with its store and its limits.
+
+## The detail
+
+### What it declares and takes
 
 ```ts
 const kit = defineFeature<ComputerTables>()({
@@ -61,10 +103,10 @@ export interface ComputerOptions {
   readonly limits: SandboxLimits;
 
   // What a typed text or an address must not hold, and what the browser may let out of a page.
-  readonly scanText: (text: string, options?: ScanOptions) => string | null;
+  readonly scanText: SecretsService['scanText']; // (text, { shapes }) => { rule } | null
   readonly pageChecks: PageChecks;
 
-  readonly wasTyped: WiredReadPort<[asked: { cause: Cause }, text: string], boolean>; // you typed the address
+  readonly wasTyped: WiredReadPort<[asked: Pick<ActionOrigin, 'cause'>, text: string], boolean>; // you typed the address
   readonly solver: ChallengeSolver | null; // null hands every challenge over to you
   readonly locale?: string; // the language that sites see
   readonly timeZone: () => string;
@@ -72,6 +114,8 @@ export interface ComputerOptions {
   readonly handOverLapsesAfterMs?: number; // 1 hour
 }
 ```
+
+### How the app joins it
 
 ```ts
 // The distribution. Leave this out, and nixie has no computer, no vault fills and no wallet.
@@ -91,69 +135,25 @@ connections: [computer.watch], // the web server's live connections
 neverStanding: ['computer.browser-click', 'computer.browser-fill'],
 
 // Starter rules. Reads are covered by allow-reads.
-{ name: 'allow-acting-on-known-sites', ruling: 'allow', effects: ['computer.fetch', 'computer.send'], impact: { destinations: [{ kind: 'host', in: ['@known', '@owner', '@assistant'] }] } },
+{ name: 'allow-acting-on-known-sites', ruling: 'allow', effects: ['computer.fetch', 'computer.send', 'computer.screen-act'], impact: { destinations: [{ kind: 'host', in: ['@known', '@owner', '@assistant'] }] } },
 { name: 'allow-commands', ruling: 'allow', effects: ['computer.run', 'computer.write-file', 'computer.export-file'] },
 { name: 'allow-computer-care', ruling: 'allow', effects: ['computer.browser-close', 'computer.hand-over', 'computer.cancel-hand-over', 'computer.take-back'] },
 // Only with a solver, and with its own site.
 { name: 'allow-solving', ruling: 'allow', effects: ['computer.fetch', 'computer.send'], impact: { destinations: [{ kind: 'host', in: [solver.host] }] } },
 ```
 
-| Operation, each `computer.…`                                                                       | Who may call it  | Counts as                                                                    |
-| -------------------------------------------------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------- |
-| `browser-open`, `browser-navigate`, `browser-reload`, `browser-download`                           | threads          | `computer.fetch`, a read                                                     |
-| `browser-read`, `browser-screenshot`, `browser-scroll`, `screenshot`, `screen-scroll`, `read-file` | threads          | a read                                                                       |
-| `browser-click`, `browser-fill`                                                                    | threads          | `computer.fetch` for a plain link, and `computer.send` too for anything else |
-| `screen-click`, `screen-type`                                                                      | threads          | `computer.screen-act`                                                        |
-| `run`, `write-file`, `export-file`, `browser-close`                                                | threads          | its own name                                                                 |
-| `hand-over`, `cancel-hand-over`, `take-back`                                                       | the conversation | its own name                                                                 |
-| `watch`, `take-over`, `hand-back`                                                                  | you alone        | its own name                                                                 |
+| Operation, each `computer.…`                                                                       | Who may call it  | Counts as                                                                                 |
+| -------------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------- |
+| `browser-open`, `browser-navigate`, `browser-reload`, `browser-download`                           | threads          | `computer.fetch`, a read                                                                  |
+| `browser-read`, `browser-screenshot`, `browser-scroll`, `screenshot`, `screen-scroll`, `read-file` | threads          | a read                                                                                    |
+| `browser-click`, `browser-fill`                                                                    | threads          | a click on a plain link is `computer.fetch`, a read. Anything else is `computer.send` too |
+| `screen-click`, `screen-type`                                                                      | threads          | `computer.screen-act` in the browser, and `computer.window-act` in any other window       |
+| `run`, `write-file`, `export-file`, `browser-close`                                                | threads          | its own name                                                                              |
+| `hand-over`, `cancel-hand-over`, `take-back`                                                       | the conversation | its own name                                                                              |
+| `watch`, `take-over`, `hand-back`                                                                  | you alone        | its own name                                                                              |
 
-"Threads" means the conversation and the tasks.
-
-## What changes from v1, and why
-
-- **An act names a saved view.** Reading a page saves its address, its controls and its picture, and
-  the card and the rules use that copy. v1 read the live page while it prepared the card, and a rule
-  can't wait for a browser.
-- **A live view opens by running `computer.watch`.** Your rules and your activity then cover it. v1
-  used a one-time ticket, which adds nothing to the session's own check.
-- **An act asked for while the computer moves to a new image can show its card first.** It then
-  waits for the move, or is refused. v1 refused before the card.
-- **A failed move runs again after the computer next sleeps, or when nixie starts.** v1 tried again
-  at the next call and made the assistant wait for the copy.
-- **A rule names the sites that a task may act on,** as one of the task's own rules. v1 read them
-  from a list in the task's definition, named `@task`.
-
-Everything else stays as in v1. A builder could overlook these:
-
-- One desktop serves the conversation and every task, and one act runs on it at a time.
-- While you hold the computer the assistant can still read it. Its acts wait for you, and so do a
-  sign-in and a payment.
-- A block on a site also stops the assistant reading it when you opened the page yourself.
-- The assistant's screen tools refuse the terminal window and name `computer.run`. The window is
-  there for you.
-- An address that you typed yourself is opened without the check for the public shapes of keys.
-- A solved challenge is never mentioned to the assistant.
-- The first result on a new, empty disk says that the disk is new. A disk that moved to a new image
-  doesn't.
-- Every result of a screen tool names the window in front, with its tab and address, and says
-  whether you are watching.
-- A scroll says when it reached the end, a command how many seconds it took and which output was
-  cut, and a take-back how long you held the computer.
-
-### What shouldn't come along
-
-- **The one-time ticket of the live view,** with its store and its limits.
-
-## Choices only you can make
-
-- **Does following a plain link count as reading?** Opening an address never asks, and clicking a
-  link to the same address asks on a site you haven't marked as known, as in v1. My pick is that it
-  counts as reading, because both load the same page. The cost is that a link which changes
-  something when it is opened, such as an unsubscribe link, goes through without asking. An opened
-  address already does that.
-
-## The detail
+"Threads" means the conversation and the tasks. No starter rule covers `computer.window-act`, so an
+act on another window asks, as in v1.
 
 ### How an act reaches the desktop
 
@@ -171,12 +171,13 @@ const click = kit.operation({
   output: viewOutput,
   refusal: actRefusal,
   effects: ['computer.fetch', 'computer.send'],
+  recordsUse: ['computer.viewed', 'computer.opened'], // what a read here may append
   check: refuseStaleView,
   impact: async (input, tx) => {
     const target = await readTarget(tx, input); // from the saved view
 
     return {
-      changesData: true,
+      changesData: !target.isLink, // a plain link is a read
       undoable: false,
       widensAccess: false,
       destinations: target.hosts.map((id) => ({ kind: 'host', id })), // the page's, and a link's
@@ -195,7 +196,8 @@ const click = kit.operation({
     timeLimitMs: 60_000,
     waitMs: 60_000, // so the call answers with the new view
     attempt: async (intent, context) => {
-      await using desktop = await openDesktop(context); // below
+      const opening = await context.read(readLastOpening);
+      await using desktop = await openDesktop(opening, context.signal); // below
 
       const page = await runClick(desktop, intent, context.signal);
       const ruling = await context.checkDestination(page.address); // the page may have moved
@@ -206,21 +208,20 @@ const click = kit.operation({
   },
 });
 
-async function openDesktop(context): Promise<OpenSandbox> {
-  // The newest finished action of this feature that said contacts: 'any' and that nobody forgot.
-  const action = await context.read(readLastOpening);
-
-  if (action === null) throw new SendRefusedError('no page is open. Open one first');
+// opening: the newest finished action of this feature that said contacts: 'any' and that nobody
+// forgot, with the sites still to clear. An act reads it with context.read(readLastOpening).
+async function openDesktop(opening: DesktopOpening | null, signal): Promise<OpenSandbox> {
+  if (opening === null) throw new SendRefusedError('no page is open. Open one first');
 
   const desktop = await kit.uses.desktop.open('main', {
-    action,
-    signal: context.signal, // ends with this attempt, never with that action
+    action: opening.actionID,
+    signal, // ends with this attempt, never with that action
     whenMoving: 'refuse',
   });
 
   if (desktop === null) throw new SendRefusedError('the computer is moving to a new version');
 
-  await clearNotedSites(desktop, context.signal); // after a forget in the vault
+  await clearSites(desktop, opening.sitesToClear, signal); // after a forget in the vault
 
   return desktop;
 }
@@ -239,23 +240,31 @@ async function openDesktop(context): Promise<OpenSandbox> {
 - Forgetting the conversation that opened a page takes its opening away. When none is left, the
   assistant opens the page again.
 - While a restored copy of nixie is held, no opening counts and the desktop stays asleep.
+- `browser-download` also lists `computer.files-changed` in its `recordsUse`.
+- Every operation that waits or is refused while you hold the computer has `uses: [DESKTOP]`. The
+  refused ones look at the take-over in `check`: `browser-open`, `browser-navigate`,
+  `browser-reload`, `browser-close`, `browser-download`, `browser-scroll`, `screen-scroll`,
+  `write-file` and `export-file`.
 
 ### The browser
 
-| Operation            | Input                                    | What to know                                                                                                |
-| -------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `browser-open`       | `url`                                    | Opens a new tab, 5 at most. Refuses an address that holds a secret                                          |
-| `browser-navigate`   | `tabID`, `url`                           | The same, in an open tab                                                                                    |
-| `browser-reload`     | `tabID`                                  | Never asks                                                                                                  |
-| `browser-read`       | `tabID`, `as: 'text' or 'controls'`      | Saves a view                                                                                                |
-| `browser-screenshot` | `tabID`, `control?`                      | Saves a view. Refused while a filled card or a locked password is on the page, with that reason             |
-| `browser-scroll`     | `tabID`, `to: 'up', 'down' or a control` | Saves a view                                                                                                |
-| `browser-close`      | `tabID`                                  |                                                                                                             |
-| `browser-download`   | `viewID`, `control`                      | Saves the file in the desktop's folder, 25 MiB at most. The result gives its path                           |
-| `browser-click`      | `viewID`, `control`                      | A link is plain when its address is in the page and no script handles it                                    |
-| `browser-fill`       | `viewID`, `control`, `value`, `submit?`  | One field. Refuses a value that holds a secret, and names `vault.sign-in` when the control takes a password |
+| Operation            | Input                                                    | What to know                                                                                                                                                            |
+| -------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `browser-open`       | `url`                                                    | Opens a new tab, 5 at most. Refuses an address that holds a secret                                                                                                      |
+| `browser-navigate`   | `tabID`, `url`                                           | The same, in an open tab                                                                                                                                                |
+| `browser-reload`     | `tabID`                                                  | Never asks                                                                                                                                                              |
+| `browser-read`       | `tabID`, `as: 'text' or 'controls'`, or `viewID`, `part` | Saves a view, or gives another part of one that is saved                                                                                                                |
+| `browser-screenshot` | `tabID`, `control?`                                      | Saves a view. Refused while a filled card or a locked password is on the page, with that reason                                                                         |
+| `browser-scroll`     | `tabID`, `to: 'up', 'down' or a control`                 | Saves a view                                                                                                                                                            |
+| `browser-close`      | `tabID`                                                  |                                                                                                                                                                         |
+| `browser-download`   | `viewID`, `control`                                      | Saves the file in the desktop's folder, 25 MiB at most. The result gives its path                                                                                       |
+| `browser-click`      | `viewID`, `control`                                      | A link is plain when its address is in the page and no script handles it                                                                                                |
+| `browser-fill`       | `viewID`, `control`, `value`, `submit?: true`            | One field. An empty value clears it, and `submit` presses Enter in it. Refuses a value that holds a secret, and names `vault.sign-in` when the control takes a password |
 
-- Each of them answers with the page that follows. A long page says that it was cut.
+- Each of them answers with the page that follows. The view keeps the whole text, and a long one
+  comes in parts: the result has `part` and `parts`, and `browser-read` gives the next.
+- When a site's bot protection answers in place of the page, `blocked` says why, and that trying
+  again won't help.
 - An act is refused with `page-changed` when the tab left the page of its view, or when the control
   is gone or reads differently. The refusal comes with a new view.
 - `tab-closed` says why the tab went: it was closed, the computer slept, or the browser restarted.
@@ -275,8 +284,9 @@ it.
 
 They are refused with `screen-changed` when another window or page is in front, and with `use-run`
 in the terminal. A click or a key press into the address bar gets `use-browser-open`, so an address
-is always judged as one. When a page of a denied site is in front, a screenshot is refused and says
-so.
+is always judged as one. The rule that a card offers for a click or typing holds for both on that
+site, so `viewID`, the point and the text have `pins: 'any'`. When a page of a denied site is in
+front, a screenshot is refused and says so.
 
 ### Commands and files
 
@@ -300,6 +310,12 @@ goes back. The attempt asks `context.checkDestination` for the solver's site, wh
 adapter behind this port. It reads its key from a secret that the deployment mounts:
 
 ```ts
+interface Challenge {
+  readonly family: string; // the kind of widget
+  readonly siteKey: string;
+  readonly origin: string; // of the page, never its whole address
+}
+
 interface ChallengeSolver {
   readonly host: string;
   readonly solve: (challenge: Challenge, context: AttemptContext) => Promise<string | null>;
@@ -374,7 +390,8 @@ The distribution hands these to the vault and the wallet. Neither of them import
 
 ```ts
 interface BrowserView {
-  readonly tab: BrowserTab; // the tab, and the page it showed
+  readonly tab: string; // names the tab and the page it showed, as the guest does: 't2.7'
+  readonly opening: DesktopOpening | null; // as it stands when the view is read
   readonly origin: string; // 'https://shop.example'
   readonly host: string;
   readonly desktop: SubjectRef; // for uses and the lane
@@ -402,13 +419,14 @@ interface Landing {
 }
 
 computer.readView; // WiredReadPort<[viewID], BrowserView | null>
-// Each of the next three opens the desktop as a click does, with its caller's signal.
-computer.fillPage; // FillPage, which secrets calls
-computer.readLanding; // (tab, signal) => Promise<Landing>. Waits out a bank's check, 5 minutes at most
-computer.savePage; // (tab, signal) => Promise<Uint8Array>, scrubbed, for a fill that failed
+// The caller reads the view in its attempt, and hands it on. Each of the next three opens the desktop
+// with view.opening, and touches only view.tab.
+computer.fillPage; // (fill: OpenedFill, view) => Promise<FillReport>
+computer.readLanding; // (view, signal) => Promise<Landing>. Waits out a bank's check, 5 minutes at most
+computer.savePage; // (view, signal) => Promise<Uint8Array>, scrubbed, for a fill that failed
 computer.clearSite; // WiredPort<[origins], void>. Notes the sites, which the next opening of any kind clears
 computer.readIsActing; // for the places page, which takes no change while the assistant acts
-computer.waiting; // the open ask to take over, for notifications
+computer.waiting; // the open ask to take over, for notifications: an alert, with wakesOn: ['computer.desktop']
 ```
 
 `readLanding` gives no text, so a page that repeats a locked password hands the caller nothing. The
@@ -458,8 +476,13 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
     redirect, each retry after a sign-in and the first request of a new tab.
   - It blocks a request it can't read whole, a WebSocket, a service worker, and a form that posts to
     another origin.
-- **Typed secrets.** The driver asks `pageChecks` before it lets a request out of a page that holds
-  one, and before a click, a download or a picture.
+- **Typed secrets.** [Page fills](../core/page-fills.md) says how a value is typed. The driver asks
+  `pageChecks` before it lets a request out of a page that holds one, and before a click, a download
+  or a picture.
+- **A quiet page.** After the last field is typed, the guest waits until no request of the page is
+  under way and its text reads the same twice, for 3 seconds at most. Then it checks the page again
+  and presses. A checkout works out its total again once the card is typed, and a change at the
+  press cancels it for good.
 - **Sleep.** The sandbox host can put the desktop to sleep with the guest still running, and then
   closes the guest's connection. The guest ends on a hangup and at the end of its input. It handles
   the hangup itself before the display starts, because Playwright catches it while Chromium is open.
@@ -489,7 +512,8 @@ the ports.
    scan of each encrypted request.
 2. Open, read, picture, click and fill, with saved views and `openDesktop`.
 3. Commands and files, then the screen.
-4. Watching, taking over and handing back, with the page and the banner.
+4. Watching, taking over and handing back, with the page and the banner. The page uses the web
+   client's shared helper for a live connection, which is built first.
 5. The solver, behind its port.
 6. The ports for the vault and the wallet.
 

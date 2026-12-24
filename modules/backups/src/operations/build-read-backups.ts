@@ -40,7 +40,7 @@ export function buildReadBackups(
 ): Operation<BackupsScope, z.infer<typeof readInput>, z.infer<typeof readOutput>> {
   return {
     description:
-      "Returns how the backups are: when storage last took one, the one that waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one that you asked for with backups_stage went. forget says whether the newest thing that was forgotten is out of every backup: complete once no backup can open it, pending until the next backup, failed when that backup failed, and unknown when nixie can't read its backup folder.",
+      "Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read.",
     toolName: 'backups_read',
     input: readInput,
     output: readOutput,

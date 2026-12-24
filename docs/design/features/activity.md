@@ -27,7 +27,7 @@ The working line is a small feature that a distribution can leave out. All of it
 ```ts
 export function createWorkingLine(options: WorkingLineOptions) {
   const kit = defineFeature()({
-    name: 'working-line',
+    name: 'workingline',
     uses: { asks: agent.asks.use() },
   });
 
@@ -66,38 +66,21 @@ export function createWorkingLine(options: WorkingLineOptions) {
 }
 ```
 
-```ts
-// The distribution
-const workingLine = createWorkingLine({
-  readCalls: agent.readCalls,
-  readWaitingQuestions: ports.readWaitingQuestions, // the kernel's, for the open cards
-  readPersona: instructing.readPersona, // NEW, the instructions feature's
-  watchers: live.watchers,
-  writeLine: live.previewsFor('working-line'),
-});
-
-// The agent already tells the page each step of a turn. The working line hears the same steps.
-onUpdate: (update) => {
-  writePreview(update);
-  workingLine.noteUpdate(update);
-},
-```
-
-No rule or grant names the working line, because nobody calls it. The line is off until you pick the
-small model on [the models page](./models.md).
+The line is off until you pick the small model on [the models page](./models.md).
 
 ## What changes from v1, and why
 
-- **Private words are hidden, and you can open them.** v1 left a private note's words out of the
-  record, so you couldn't look at your own. nixie notes each time you open them.
-- **You can forget any action from its row, a task's too.** v1 offered it only on a result in the
-  conversation.
+- **Private words are hidden, and you can open them.** v1 leaves the words of a private note out of
+  the record. nixie notes each time you open them.
 - **You can forget an action that hasn't happened yet.** The forget withdraws its card and drops a
-  send that hasn't left. v1 made you cancel the action first.
-- **The working line uses the model that you pick for all small requests.** v1 gave the line a model
-  of its own, which was one more thing to set.
+  send that hasn't left. In v1 you cancel the action first.
+- **The working line uses the model that you pick for all small requests.** In v1 the line has a
+  model of its own.
 - **No spending stop silences the line,** because nixie has
   [no overall stop](../../decisions/0012-spending-stop.md).
+
+There are two additions. You can forget any action from its row, a task's too, where v1 offers it on
+a result in the conversation. An answered card links to the row of its action.
 
 Everything else stays as in v1. These behaviours are easy to miss:
 
@@ -111,6 +94,27 @@ Everything else stays as in v1. These behaviours are easy to miss:
 
 ## The detail a builder needs
 
+### Wiring
+
+```ts
+// The distribution
+const workingLine = createWorkingLine({
+  readCalls: agent.readCalls,
+  readWaitingQuestions: ports.readWaitingQuestions, // the kernel's, for the open cards
+  readPersona: instructing.readPersona, // NEW, the instructions feature's
+  watchers: live.watchers,
+  writeLine: live.previewsFor('workingline'),
+});
+
+// The agent already tells the page each step of a turn. The working line hears the same steps.
+onUpdate: (update) => {
+  writePreview(update);
+  workingLine.noteUpdate(update);
+},
+```
+
+No rule or grant names the working line, because nobody calls it.
+
 ### A row
 
 - The forget sits below the result, in the part of the page that shows an action's contents. The
@@ -118,7 +122,8 @@ Everything else stays as in v1. These behaviours are easy to miss:
   shows the input alone, and offers no forget.
 - The confirmation is the web client's own, and asks each module what goes along.
 - A link to `/activity?action=<actionID>` opens the page with that one row, already open, above a
-  link to the whole list. When the action is unknown, the page says so.
+  link to the whole list. When the action is unknown, the page says so. An answered card links
+  there, where today it opens the whole list.
 
 ### What nixie knows is on screen
 

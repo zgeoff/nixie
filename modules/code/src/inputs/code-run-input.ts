@@ -13,11 +13,9 @@ const codeRunFileInput = z.strictObject(
       .describe(
         'Where the file lands, relative to the work folder and outside out/, such as data/orders.csv.',
       ),
-    file: field
+    fileID: field
       .file()
-      .describe(
-        'A file in this conversation, such as one an earlier code run wrote, by its file ID, such as fle_3k9a.',
-      ),
+      .describe('A file in this conversation, such as one an earlier program wrote.'),
   },
   { error: 'give each file a path and the ID of a file, and nothing else' },
 );
@@ -40,12 +38,14 @@ export const codeRunInput = z.strictObject(
         error: 'set program to the code, up to 100,000 characters',
       })
       .describe(
-        'The program, up to 100,000 characters, which runs as one file in the work folder and writes the files it returns under out/.',
+        'The program, up to 100,000 characters. It runs as one file in the work folder. It writes the files it returns under out/, at most 50 files and 20 MiB, or the call returns no files.',
       ),
     files: z
-      .array(codeRunFileInput, { error: 'set files to a list of up to 50 { path, file } entries' })
+      .array(codeRunFileInput, {
+        error: 'set files to a list of up to 50 { path, fileID } entries',
+      })
       .max(CODE_RUN_LIMITS.inputFiles, {
-        error: 'set files to a list of up to 50 { path, file } entries',
+        error: 'set files to a list of up to 50 { path, fileID } entries',
       })
       .superRefine((files, ctx) => {
         const problem = findPathProblem(files.map((entry) => entry.path));
@@ -56,7 +56,7 @@ export const codeRunInput = z.strictObject(
       })
       .optional()
       .describe(
-        'Up to 50 input files, each at its path in the work folder, such as [{"path": "orders.csv", "file": "fle_3k9a"}]. Leave it out for none.',
+        'Up to 50 input files, 64 MiB in all, each at its path in the work folder, such as [{"path": "orders.csv", "fileID": "fle_3k9a"}]. Leave it out for none.',
       ),
   },
   { error: (issue) => pickUnknownKeyIssue(issue) },

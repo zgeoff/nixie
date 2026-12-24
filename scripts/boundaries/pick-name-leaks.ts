@@ -117,18 +117,17 @@ const exceptions = [
   },
   {
     where: 'modules/tool-surface/src',
-    names: ['agent', 'files'],
-    reason:
-      "the tool surface words the agent's tools and each message of a thread, with a line for each file it carries",
+    names: ['agent'],
+    reason: 'the tool surface is one way for a model of the agent to use operations',
   },
   {
-    where: 'modules/tool-surface/src/render',
+    where: 'modules/agent/src/surfaces/render',
     names: ['time'],
     reason: 'a time is one field mark, which the form of a tool words for a model',
   },
   {
     where: 'modules/secrets/src/scan/public-rules.generated.ts',
-    names: ['agent', 'code', 'memory', 'notebook', 'search', 'time'],
+    names: ['agent', 'code', 'memory', 'notebook', 'search', 'time', 'vault'],
     reason: "they are keywords and values in another project's patterns of public keys",
   },
   {

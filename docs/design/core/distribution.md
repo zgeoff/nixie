@@ -53,30 +53,40 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
   const signedIn = createDevices({
     sessionKinds: listSessionKinds(actors),
     origin: parts.origin,
-    readPasskeyNeeds: (wired, passkeyID): Promise<readonly string[]> =>
-      vault.readPasskeyNeeds(wired, passkeyID), // made below
-    onPasskeyAdded: [(wired, added): Promise<void> => vault.handlePasskeyAdded(wired, added)],
-    onPasskeyEnd: [(wired, passkeyID): Promise<void> => vault.handlePasskeyEnd(wired, passkeyID)],
+    // The vault is made below.
+    passkeyHooks: {
+      onAdded: (wired, added): Promise<void> => vault.passkeyHooks.onAdded(wired, added),
+      onEnd: (wired, passkeyID): Promise<void> => vault.passkeyHooks.onEnd(wired, passkeyID),
+      readNeeds: (wired, passkeyID): Promise<readonly string[]> =>
+        vault.passkeyHooks.readNeeds(wired, passkeyID),
+    },
     ...DEVICES,
   });
-  const vault = secrets.create({
-    alsoKnown: parts.mountedSecrets, // the host's own, such as the root key. Nothing stores them
+  const vault = createVault({
+    clock: parts.clock,
+    isPasskeyLive: signedIn.isPasskeyLive,
+    hasPasskeyEnded: signedIn.hasPasskeyEnded,
     readAskedAction: ports.readAskedAction,
+    readActionWork: ports.readActionWork,
     opens: {}, // 'wallet.pay': (wired, input): Promise<readonly string[]> => wallet.readRefsToOpen(…)
+  });
+  const secretsService = secrets.create({
+    alsoKnown: parts.mountedSecrets, // the host's own, such as the root key. Nothing stores them
+    keyHolder: vault.keyHolder,
     browsers: {
       isSessionOpen: signedIn.isSessionOpen,
       sessionType: SESSION_SUBJECT_TYPE,
       returnURL: buildSignInReturnURL(parts.origin),
     },
   });
-  const log = scrubLog(parts.log, vault.scrubText);
+  const log = scrubLog(parts.log, secretsService.scrubText);
   const boxes = sandboxes.create({
     runtime: parts.sandboxRuntime,
     guestProxies: parts.guestProxies,
     scan: ({ url, headers, body, isPage }) =>
-      vault.scanText(url, { shapes: !isPage, isAddress: true }) ??
-      vault.scanText(headers, { shapes: !isPage }) ??
-      vault.scanText(body, { shapes: !isPage }),
+      secretsService.scanText(url, { shapes: !isPage, isAddress: true }) ??
+      secretsService.scanText(headers, { shapes: !isPage }) ??
+      secretsService.scanText(body, { shapes: !isPage }),
   });
   const threading = threads.create({
     operationsFor: (kind): readonly string[] => capabilities.forKind(kind),
@@ -97,14 +107,14 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     },
   });
   const tasks = createTasks({
-    listTools: (): readonly TaskTool[] => pickTaskTools(capabilities, features),
+    listTools: (): readonly TaskTool[] => pickTaskTools(capabilities, features, surfaces),
     rules: { readProposal: rules.readTaskProposal, takeBack: rules.takeBackTask },
   });
-  const running = agent.create({ buildSurface /* …, below */ });
+  const running = agent.create({ surfaces /* …, below */ });
 
   const services = [
     signedIn,
-    vault,
+    secretsService,
     boxes,
     timers.create({ readZone }),
     threading,
@@ -114,7 +124,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     clock: parts.clock,
     checks: listChecks(parts, { boxes, running, models, ports }),
   });
-  const features = [rules.feature, tasks.feature, health.feature /* … */] as const;
+  const features = [rules.feature, tasks.feature, health.feature, vault.feature /* … */] as const;
 
   // One row for every operation installed. A missing or unknown row is a type error.
   const capabilities = defineCapabilities<OperationsOf<typeof features, typeof services>>(features)(
@@ -134,10 +144,12 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     policy: signedIn.guard(rules.policy),
     onAnswered: rules.recordAnswer,
     outbox: threading.outbox,
-    network: withSecrets(parts.network, vault.unsealing),
+    network: withSecrets(parts.network, secretsService.unsealing),
     log,
-    scrubText: vault.scrubText,
-    scrubPayload: vault.scrubPayload,
+    scrubText: secretsService.scrubText,
+    // An event of the vault holds a part of a lock, which opens nothing once a piece is cut.
+    scrubPayload: (event): JsonObject =>
+      vault.canHoldSecret(event) ? event.payload : secretsService.scrubPayload(event),
     ...LIMITS,
   };
   type Operations = OperationsOf<typeof features, typeof services>;
@@ -192,27 +204,45 @@ export const LIMITS = {
 asks you, as [decision 0019](../../decisions/0019-never-retry-a-possibly-sent-action-blindly.md)
 says.
 
-### Regular tools and the script tool together
+### The tool sets a model uses
 
 ```ts
-// Both read the same operations of the thread's capability, so no feature writes a line for either.
-const buildSurface = (host: SurfaceHost) =>
-  scripts.addTo(createToolSurface(host, toolOptions), { host, gate: skills.gate });
+// Both tool sets use the same operations of the thread's capability, so no feature writes a line for either.
+const execute = createExecuteSurface({ process, words, ownerName, readZone, clock, … });
+
+agent.create({
+  surfaces: [createToolSurface({ startsLoaded: STARTS_LOADED }), execute.surface],
+  // …
+});
 ```
 
-`scripts.feature` joins the features. The table gets rows for `scripts.run`, `scripts.result` and
-`scripts.stop` alone, because a script reaches what the thread that started it reaches. Without
-`scripts.addTo`, the model has regular tools. The `tool-surface` design and
-[scripts](../../architecture/scripts.md) own the two calls. This design owns that one distribution
-uses both.
+A tool set is one way for a model to use nixie's operations: the regular tools, or `execute` for
+scripts. Each stands by itself, and none knows of another. To remove one, take it out of `surfaces`.
+For `execute`, add `execute.feature` to the features and `execute.surface` to `surfaces`, or take
+out both. nixie refuses to start with only one of the two, and says which is missing.
+
+`execute` starts a script, `execute_result` reads one and `execute_stop` stops one. Only the execute
+tool set shows them, always loaded, so the search of the regular tools never finds them. Each of the
+three has its own row in the capabilities table: `scripts.run`, `scripts.result` and `scripts.stop`.
+To give a thread all three, name it in each row. nixie refuses to start when the table lacks one of
+the rows, and says which. When a row leaves the thread out, nixie starts, and the thread goes
+without that tool. A task that is given `execute` gets the two others with it, because
+`execute.surface` lists all three. Rules, cards and the log use the names in the table. A script
+reaches what the thread that started it reaches. The `tool-surface` design and
+[scripts](../../architecture/scripts.md) own the tool sets.
+
+The standard distribution lists both, because it shows everything that nixie can do. The small one
+lists `execute` alone. A test starts each app with the regular tools alone, with `execute` alone,
+with both, and with a third tool set beside them.
 
 ### The small distribution
 
 ```text
 apps/small/
-  src/build-small.ts      the one function, with both kinds of tool and no rules feature
+  src/build-small.ts      the one function, with no rules feature
+  src/surfaces/           its tool sets: execute alone
   src/parcels/            a feature of its own: it reads a carrier's page and books a redirect with a key
-  src/decide.ts           its policy, in about 20 lines
+  src/decide.ts           its policy, in about 30 lines
   src/main.ts             install, start, enrol-code
   src/test-utils/start-first-hour.test.ts  the story below
 ```
@@ -223,8 +253,8 @@ const runsFreely = new Set([actors.owner.id, actors.host.id, actors['sign-in'].i
 
 const decide: Policy = (_wired, input) =>
   Promise.resolve(
-    runsFreely.has(input.actor.id) || !input.impact.changesData
-      ? { kind: 'allow', reason: { text: 'Reads and your own actions run.', credits: [] } }
+    runsFreely.has(input.actor.id) || !input.impact.changesData || input.operation === 'scripts.run'
+      ? { kind: 'allow', reason /* one for a script, one for the rest */ }
       : {
           kind: 'ask',
           reason: { text: 'A change asks.', credits: [] },
@@ -232,6 +262,11 @@ const decide: Policy = (_wired, input) =>
         },
   );
 ```
+
+You get no card when a script starts, because a script only composes calls. You still get one for
+each change that the script makes. In the standard distribution a script starts with no card too,
+under the starter rule `allow-undoable-changes`, and your own ask or deny rule on `scripts.run`
+wins. There, each change that a script makes meets the same rules as any other change.
 
 The host and the sign-in actor reach only their own rows of the table, such as making a sign-in
 code. Without them in the set, nobody could sign in.
@@ -248,9 +283,8 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 - Ask for a reminder, and it arrives. Ask to redirect a parcel, and approve the card. The carrier's
   stand-in gets the key, and the model never does. Forget the message that asked. Back up, restore,
   and resume.
-- Ask for the redirect through `execute`, and approve one card for the script and one for the
-  redirect that it makes. Stop nixie before the carrier answers, start it again, and one redirect
-  went out.
+- Each change goes through `execute`. Approve one card, for the change that the script makes. Stop
+  nixie before the carrier answers, start it again, and one redirect went out.
 
 ## Constraints
 
@@ -303,9 +337,10 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 | A feature's port left out                                                                      | a type error                                                                     |
 | A 14-day wait set for an operation that nothing has                                            | a type error. With its feature in, the start refuses too, and names it           |
 | `beforeUpgrade`, `endUpgrade` or `rootKeyTexts` left out                                       | a type error                                                                     |
-| A root key that the vault never got, or a plan that scrubs with something else                 | the start refuses, and says what to pass                                         |
+| A root key that the secrets service never got, or a plan that scrubs with something else       | the start refuses, and says what to pass                                         |
 | A port called while the parts are made                                                         | an error in the first test that builds the distribution                          |
 | Two features with one name, a tool name used twice for one caller, a wake on a type nobody has | the start refuses, and names both                                                |
+| A tool set without its feature, or a feature without its tool set                              | the start refuses, and names what is missing                                     |
 | An older store whose feature was left out                                                      | nothing. Its events stay, its waits go on when it is back, and a forget finishes |
 | A brought feature with a mistake                                                               | that one is left out, and health shows why                                       |
 
@@ -319,7 +354,7 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 | `signedIn.guard`, `isPresent` and the kinds of session                      | [devices and taps](devices-and-taps.md)                  | the plan's policy, and a column of the table for each kind |
 | `withSecrets`, `openNetwork` and the denied ranges                          | [outside access](outside-access.md)                      | the plan's network                                         |
 | `GuestProxies`                                                              | [sandbox network](../../architecture/sandbox-network.md) | the `scan` line of `sandboxes.create`                      |
-| `AgentSurface` and `wordMessage`                                            | the [agent](agent.md)                                    | the distribution, and threads for recent messages          |
+| `AgentSurface`, `agent.surfaces.use` and `wordMessage`                      | the [agent](agent.md)                                    | the distribution, each tool set, and threads               |
 | `createLiveFeeds`, `createHTTPTransport`                                    | [web server](web-server.md)                              | the last lines of the function                             |
 | Saved stores and the story                                                  | [stored shapes](stored-shapes.md)                        | the standard distribution's tests                          |
 
@@ -327,8 +362,8 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 
 - **The distribution is the switch for a feature.** You turn a feature on by wiring it in.
   [0057](../../decisions/0057-every-optional-feature-has-a-switch.md)
-- **One distribution offers regular tools and the script tool, from the same operations.** Neither
-  the distribution nor a feature writes much for it.
+- **The standard distribution offers the regular tools and `execute`, from the same operations, and
+  the small one offers `execute` alone.** Neither distribution writes much for it.
   [0070](../../decisions/0070-a-distribution-chooses-the-model-tools.md)
 - **A distribution is configuration and wiring.** It may be long, as long as it is thin.
 - **A second distribution proves the architecture.**

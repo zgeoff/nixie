@@ -14,7 +14,7 @@ async function setupTest() {
   onTestFinished(() => carrier.dispose());
   onTestFinished(() => nextCarrier.dispose());
 
-  const vault = secrets.create({ alsoKnown: new Set() });
+  const secretsService = secrets.create({ alsoKnown: new Set() });
 
   const network = openNetwork({
     hostAddresses: [],
@@ -25,9 +25,9 @@ async function setupTest() {
 
   const started = await startTestHost({
     features: [buildParcels()],
-    services: [vault],
-    network: withSecrets(network, vault.unsealing),
-    scrubText: vault.scrubText,
+    services: [secretsService],
+    network: withSecrets(network, secretsService.unsealing),
+    scrubText: secretsService.scrubText,
     workers: 'running',
   });
 

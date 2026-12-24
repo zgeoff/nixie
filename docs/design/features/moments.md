@@ -25,6 +25,48 @@ await task.act('moments.reflect', { momentID: 'mom_7q3n', version: 1, text: 'The
 await you.act('moments.note', { momentID: 'mom_7q3n', version: 2, text: 'Still true in winter.' });
 ```
 
+## What changes from v1, and why
+
+- **nixie copies the tool uses into the moment, and reads the messages where they are.** Tool
+  results expire after a year and messages never do, so only the first need a copy. v1 pointed at
+  both and had to spare the results from expiry.
+- **A message in plain words reads the same to you and to the assistant.** Any other message in a
+  moment, such as a task's report, reaches the assistant in the words of your page. nixie's notice
+  that a task hit a limit then says "you", where the assistant would read your name. The whole
+  message is marked as text from outside, and a part inside it that a model or a website wrote has
+  no mark of its own.
+- **You pick instead of typing.** v1's page takes raw record numbers to move an edge and a memory's
+  ID to link it. Here you pick the first and last message from the conversation, and the memory from
+  a search.
+- **The page builds the preview of a forget itself.** It shows the same things as v1's. The forget
+  names the version you saw, and is refused when the words or the edges changed since. The line
+  about backups comes before the forget, and nothing afterwards says which backups still hold the
+  moment.
+- **A link, a retirement and a restoration don't count as a change.** An edit made from what you
+  read before one still goes through. In v1 a retirement makes an edit stale, and any of the three
+  makes a forget stale. The words that you saw are the ones that go, so nothing is lost unseen.
+- **Moments have an export of their own.** v1 writes them into the file of "Export memory". Here
+  `/moments` has its own Export button, because memory knows nothing of moments.
+- **A picture from another thread may not open.** A thread opens only the files that it made or was
+  given, so a task that reads your moment may get the picture's marker alone. The
+  [images](images.md) page asks you about the same limit, and one answer settles both.
+- **An addition: a tool use on your page opens to its kept words.** v1 shows only the tool's name.
+- **The assistant looks up the rule decision beside a tool use with `actions_list`**, by the
+  action's ID. v1 prints the decision inside the moment. In v2 a feature can't read what the rules
+  decided.
+
+Everything else stays. Five parts are easy to miss: a retired moment still opens by its ID and still
+takes edits, a task may read a moment from any thread, only the model that wrote a reflection may
+rewrite it, a page keeps your draft when another device changes the same field, and the assistant
+hears when you forget a moment.
+
+## What shouldn't come along
+
+- **Keeping a moment yourself.** v1's API has a call for it that no page makes, so you have never
+  been able to. You can ask the assistant to keep one.
+
+## The parts and the wiring
+
 ```ts
 // modules/moments. NEW, as is every name in it. What it imports exists.
 const MOMENTS = versioned<MomentTables>()({
@@ -37,7 +79,7 @@ const MOMENTS = versioned<MomentTables>()({
 export function createMoments(options: MomentOptions) {
   const kit = defineFeature<MomentTables>()({
     name: 'moments',
-    subjects: { moment: { shortIDPrefix: 'mom' }, 'tool-use': {} },
+    subjects: { moment: { shortIDPrefix: 'mom' }, 'tool-use': { shortIDPrefix: 'mtu' } },
     migrations: [...MOMENTS.migrations, ...MOMENT_MIGRATIONS],
     uses: {
       search: search.use(MOMENT_TEXTS), // title, note and reflections, by words and by meaning
@@ -70,11 +112,14 @@ const moments = createMoments({
   readThreadModel: running.readThreadModel, // => { provider, model }
   readTaskName: tasked.readTaskName,
 
-  // The same message, worded for your page and for a model. toRecent is NEW, in the distribution: it
-  // gives a stored message the shape that wordMessage takes.
-  wordForUser: running.wordForUser,
-  wordForModel: (wired, message, threadID) => running.wordMessage(wired, toRecent(message), threadID),
+  wordForUser: running.wordForUser, // a stored message in words
 });
+
+// The line in the session prompt that tells the assistant to keep moments, in SESSION_PARTS.places.
+placementMoment: {
+  text: "\n- Keep a stretch of the conversation as a moment when you'll want its exact words later.",
+  features: ['moments'],
+},
 
 // The capabilities table says who may use each. threads is the conversation and the tasks.
 'moments.keep': threads,
@@ -96,34 +141,6 @@ It adds no starter rule. The rules that allow reads, and changes inside nixie th
 already cover all but two. `moments.remove-reflection` and `moments.forget` can't be undone, and you
 press them yourself.
 
-## What changes from v1, and why
-
-- **nixie copies the tool uses into the moment, and reads the messages where they are.** Tool
-  results expire after a year and messages never do, so only the first need a copy. v1 pointed at
-  both and had to spare the results from expiry.
-- **Each reader gets its own wording.** A message reads "you" on your page. The assistant reads your
-  name in the same place.
-- **You pick instead of typing.** v1's page takes raw record numbers to move an edge and a memory's
-  ID to link it. Here you pick the first and last message from the conversation, and the memory from
-  a search.
-- **The page builds the preview of a forget itself.** It shows the same things as v1's. The forget
-  names the version you saw, and is refused when the moment changed since.
-- **Linking a memory needs no version.** v1 already let an edit through when only a link had
-  changed.
-- **The assistant looks up the rule decision beside a tool use with `actions_list`**, by the
-  action's ID. v1 printed the decision inside the moment. In v2 a feature can't read what the rules
-  decided.
-
-Everything else stays. Five parts are easy to miss: a retired moment still opens by its ID and still
-takes edits, a task may read a moment from any thread, only the model that wrote a reflection may
-rewrite it, a page keeps your draft when another device changes the same field, and the assistant
-hears when you forget a moment.
-
-## What shouldn't come along
-
-- **Keeping a moment yourself.** v1's API has a call for it that no page makes, so you have never
-  been able to. You can ask the assistant to keep one.
-
 ## The detail a builder needs
 
 ### Operations
@@ -131,19 +148,19 @@ hears when you forget a moment.
 Every change but a link names the `version` it was made from. When the moment moved on, the refusal
 is `stale` with the current version. An unknown or forgotten moment is `not-found`.
 
-| Operation                    | Input beside `momentID` and `version`                                                  | Returns                                 | Its own refusals                                                     |
-| ---------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------- |
-| `moments.keep`               | `first`, `last`, `title`, and no ID or version                                         | `momentID`, `version`, `keptThisWeek`   | `not-on-your-thread`, `wrong-order`                                  |
-| `moments.edit`               | `title`, or `first` and `last` together                                                | `version`                               | the two above, `unchanged`                                           |
-| `moments.reflect`            | `text`, `reflectionID?` to rewrite one                                                 | `version`, `reflectionID`               | `no-such-reflection`, `not-your-reflection`, `no-model`, `unchanged` |
-| `moments.note`               | `text`                                                                                 | `version`                               | `unchanged`                                                          |
-| `moments.remove-reflection`  | `reflectionID`                                                                         | `version`                               | `no-such-reflection`                                                 |
-| `moments.link`, `.unlink`    | `item`, and no version                                                                 | nothing                                 | `no-such-item`, `already-linked`, `not-linked`                       |
-| `moments.retire`, `.restore` | nothing                                                                                | `version`                               | `already-retired`, `not-retired`                                     |
-| `moments.find`               | `query?`, `from?`, `to?`, `includeRetired?`, `after?`, `limit?` of 1 to 25, or else 10 | `moments`, `next`, `isMeaningReady`     |                                                                      |
-| `moments.read`               | `include?` of `conversation` or `all`, `after?`, and no version                        | one page, below                         |                                                                      |
-| `moments.list-holding`       | `subject`: a message or an action, and no ID or version                                | the active moments whose stretch has it |                                                                      |
-| `moments.forget`             | nothing                                                                                | `mayLeaveQuotes?`                       |                                                                      |
+| Operation                    | Input beside `momentID` and `version`                                                               | Returns                               | Its own refusals                                                     |
+| ---------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------- |
+| `moments.keep`               | `first`, `last`, `title`, and no ID or version                                                      | `momentID`, `version`, `keptThisWeek` | `not-on-your-thread`, `wrong-order`                                  |
+| `moments.edit`               | `title`, or `first` and `last` together                                                             | `version`                             | the two above, `unchanged`                                           |
+| `moments.reflect`            | `text`, `reflectionID?` to rewrite one                                                              | `version`, `reflectionID`             | `no-such-reflection`, `not-your-reflection`, `no-model`, `unchanged` |
+| `moments.note`               | `text`                                                                                              | `version`                             | `unchanged`                                                          |
+| `moments.remove-reflection`  | `reflectionID`                                                                                      | `version`                             | `no-such-reflection`                                                 |
+| `moments.link`, `.unlink`    | `itemID`, and no version                                                                            | nothing                               | `no-such-item`, `already-linked`, `not-linked`                       |
+| `moments.retire`, `.restore` | nothing                                                                                             | `version`                             | `already-retired`, `not-retired`                                     |
+| `moments.find`               | `query?`, `from?`, `to?`, `threadID?`, `includeRetired?`, `after?`, `limit?` of 1 to 50, or else 10 | `moments`, `next`, `isMeaningReady`   |                                                                      |
+| `moments.read`               | `include?` of `conversation` or `all`, `after?`, and no version                                     | one page, below                       |                                                                      |
+| `moments.list-holding`       | `subject`: a message or an action, and no ID or version                                             | the moments whose stretch has it      |                                                                      |
+| `moments.forget`             | nothing                                                                                             | `mayLeaveQuotes?`                     |                                                                      |
 
 - A title takes 120 characters. A note and a reflection take 4,000 each. A query takes 500.
 - `first` and `last` are `field.subject(['threads.message', 'kernel.action'])`, so the model gives
@@ -154,12 +171,14 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
   moment, within the thread it is from.
 - A reflection stores the provider and the model of the asking thread, and the date. It may be
   rewritten when both match.
+- `moments.list-holding` counts retired moments too, because they still open.
 - `moments.link` checks the item with `tx.readSubjectState`, so a retired memory can be linked and a
   forgotten one can't.
 - With a query, `moments.find` returns one page, best match first. Without one, it lists the newest
   first and pages. While search by meaning isn't ready it searches by words, and `isMeaningReady` is
   false. Each entry has the ID, the title, when and by whom it was kept, when it was last edited,
-  its state and its number of reflections.
+  its state, its version and its number of reflections. Your page asks for 50 and shows the matches
+  of a search newest first, as v1 does.
 - Changes name the moment in `uses` and call `tx.withdrawQuestions`, as the notebook's do. Each card
   shows the title and the words that change.
 
@@ -171,13 +190,15 @@ interface MomentPage {
   isTitleYours: boolean;
   version: number;
   state: 'active' | 'retired';
-  thread: string;
+  threadID: string;
   keptAtMs: number;
   editedAtMs: number | null;
+  first: { subject: SubjectRef; atMs: number }; // the two edges
+  last: { subject: SubjectRef; atMs: number };
   recordCount: number; // the messages and tool uses in the stretch, for the forget's preview
   note: { text: string; atMs: number } | null; // on the first page
   reflections: { reflectionID: string; model: string; text: string; atMs: number }[];
-  items: string[]; // the linked memories
+  itemIDs: string[]; // the linked memories
   entries: (Said | PassedOn | ToolUse)[];
   next: string | null;
 }
@@ -200,8 +221,8 @@ interface ToolUse {
   own is cut.
 - `conversation` returns the messages alone, and `all` adds the tool uses. The assistant gets
   `conversation` unless it asks.
-- When a thread asks, a message of plain words shows its own text and any other type goes through
-  `wordForModel`. When you ask, every message goes through `wordForUser`.
+- A message of plain words shows its own text. Any other goes through `wordForUser`, whoever asks,
+  and a thread reads it as text from outside.
 - A picture opens as it does anywhere else. A task that was never given the file reads its marker.
 
 ### What is stored
@@ -235,7 +256,9 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
 
 - The reference is `copies` and never `quotes`, because expiry erases what quotes a result and
   leaves what copies it.
-- `readCalls` gives 200 tool uses at a time. Ask again from the place after the last one.
+- `readCalls` gives up to 200 tool uses that overlap the places you ask for. Ask again from the
+  place after the last one, and keep only those whose own `seq` is inside the stretch and past the
+  last one you copied.
 - `recordCount` is counted when a moment is kept and when an edge moves.
 - Moving an edge copies the tool uses that the stretch gained and has no copy of. A copy that falls
   outside stays stored and is not shown.
@@ -248,29 +271,44 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
 - `/moments/<momentID>` shows the title with Rename, your note, the reflections with Remove, the
   linked memories, each with a link to it and Remove, and the conversation. A tool use is one line
   with its name and outcome. It opens to the kept words and links to its record in the activity.
-- "Link a memory" searches with `memory.recall` and links the one you pick.
-- "Move the edges" reads the conversation around the moment with `threads.read`. You mark the first
+- Each linked memory shows its ID and its text, which the page reads with `memory.recall` by
+  `itemIDs`. Memory counts that as named, so it never makes a fact look recently used.
+- "Link a memory" searches with `memory.recall`, as the memory page does, and links the one you
+  pick.
+- The linked memories are left out when the session lacks `memory.recall`, as in an app without
+  memory.
+- "Move the edges" reads the conversation around the moment with `threads.read`, using the times of
+  `first` and `last` for `from` and `to` and widening them when you ask for more. You mark the first
   message and the last.
+- **Export** reads every moment page by page, the retired ones too, and saves one JSON file from the
+  browser. It holds the note, the reflections, the links and the whole stretch, with the rule
+  decision beside each tool use from `kernel.activity`. Locking the browser stops it, and a
+  half-read export saves nothing.
 - Each message has the shared Forget, so you can forget one from here. It then shows as a gap.
 - A turn that kept a moment ends with "Kept a moment: How the garden gets watered", a link to open
   it, and an offer to add a note. The browser remembers when you skip the offer. This is the
-  module's `useTimelineNotes`.
+  module's `useTimelineNotes`, which reads `moments.find` with the `threadID` on show, so a moment
+  that a task kept shows on the task's thread. Passing the hook that thread is NEW, in the web
+  client.
 - Forgetting a moment uses the shared confirmation. It lists the title, your note, each reflection
   with its model and date, and the number of links. It says that the 12 records of the conversation
-  stay, as does a message that quotes the moment. Then it says what the backups still hold, with
-  "Back to the moments".
+  stay, as does a message that quotes the moment. The shared line about backups stands there too,
+  before you press. Afterwards the page says that the moment is forgotten, with "Back to the
+  moments".
 - The module's `describeForget` adds a line to the forget of a message or an action, from
   `moments.list-holding`: "It is part of 2 moments. Each keeps its place and loses these words."
 
 ### What the assistant is told
 
+Both messages set `isForThread: true`, so your own chat never shows them.
+
 - When a task keeps a moment, the conversation gets a message with `wake: false`: "Another of your
   tasks (Garden plan) kept a moment: "How the garden gets watered". Moment mom_7q3n. Moments kept
   this week: 3." It copies the moment, so it goes when the moment does.
-- When you forget a moment, the conversation gets "Alex forgot moment mom_7q3n." with `wake: false`,
-  under your configured name. `moments.forget` takes the short ID from the version it read and
-  delivers the message in the same transaction. The message copies nothing, so it outlives the
-  moment, and it holds no words of it.
+- When you forget a moment, the conversation gets "Alex forgot moment mom_7q3n" with `wake: false`,
+  in the shape of the conversation's own message about a forgotten message:
+  `{ momentID, ownerName }`, shown as `events`. `moments.forget` delivers it in the same
+  transaction. It copies nothing, so it outlives the moment, and it holds no words of it.
 - When the conversation's context opens, its status lines include `readWeekLine`. The week is the
   last 7 days, retired moments included.
 
@@ -287,14 +325,19 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
 
 ## How it's built
 
-The record of any thread, the tool uses between two places, both wordings, versions and search are
-built. These steps are left, in order:
+The record of any thread, the tool uses between two places, the words of a message, versions and
+search are built. `useTimelineNotes` takes its thread in the web client's own step, which comes
+first. These steps are left, in order:
 
 1. The package, with `keep`, `edit`, `read` and `find`, and its rows in the capabilities table.
 2. `note`, `reflect`, `remove-reflection`, `link`, `unlink`, `retire`, `restore`, `list-holding` and
    `forget`.
-3. The message to the conversation and the status line.
-4. The web module.
+3. The two messages to the conversation, the status line and `placementMoment`.
+4. The web module, with the export.
+5. The importer, `migration/v1-moments`. It writes the copies of the tool uses too, because v1 only
+   points at them.
+6. The example task that reflects on up to 3 moments a day, from v1's
+   `docs/guides/examples/moment-reflection/`, as a guide. It uses `moments.reflect`.
 
 These v1 tests say what it must do:
 
@@ -307,7 +350,7 @@ These v1 tests say what it must do:
 - `apps/server/e2e/runtime-moment-images.test.ts` and `runtime-moment-reflection-example.test.ts`.
 
 New tests prove that a kept tool use outlives the expiry of its result, that a forget of the action
-erases the copy, and that one message reads differently to you and to the assistant.
+erases the copy, and that a task's report in a moment reaches the assistant as text from outside.
 
 With `bun verify`, let the scripted model keep a stretch that holds a tool use. Open it from the
 line under the turn, add a note, forget one of its messages and see the gap, then forget the moment

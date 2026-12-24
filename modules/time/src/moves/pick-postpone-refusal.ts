@@ -25,7 +25,7 @@ export function pickPostponeRefusal(refusal: PostponeRefusal, zone: string): Pos
     }))
     .with({ kind: 'too-far' }, (late) => ({
       kind: late.kind,
-      sentence: `The time after the next is ${buildTimeReading(late.followingAtMs, zone).local}, and the next one must come before it. Pick an earlier time, or use time_skip to drop the next time.`,
+      sentence: `The time after the next is ${buildTimeReading(late.followingAtMs, zone).local}, and the next one must come before it. Pick an earlier time, or use triggers_skip to drop the next time.`,
     }))
     .exhaustive();
 }

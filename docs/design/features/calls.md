@@ -13,11 +13,11 @@ afterwards, and nixie stores no sound.
 
 ```ts
 // You, from a browser
-await act('calls.start', {}); // → { callID, threadID }
-await act('calls.answer', { callID }); // the first browser to answer carries the call
+await act('calls.start', { tabID }); // → { callID, threadID }
+await act('calls.answer', { callID, tabID }); // the first tab to answer carries the call
 await act('calls.decline', { callID });
 await act('calls.hang-up', { callID }); // → { endedBy: 'you' }
-await act('calls.listen', { callID }); // opens the sound, for the browser that carries the call
+await act('calls.listen', { callID, tabID }); // opens the sound, for the tab that carries the call
 await act('calls.read', {}); // the call now, your settings and the voices
 await act('calls.change', { doNotDisturb: true }); // or any other setting, below
 await act('calls.connect', { key });
@@ -32,6 +32,54 @@ await act('calls.list', { before }); // past calls by date, each with its thread
 // The speech model, on the call
 await act('calls.goodbye', {}); // ends the call once the goodbye has played
 ```
+
+## What changes from v1, and why
+
+- **You set calls up on the call page:** the key, the model, the voice, the price, the rings and the
+  two lines that the call can say. v1 reads them from files as it starts.
+- **The words stay closed until you press "Show the words".** v1 shows live captions through the
+  whole call. You're listening, so they mostly pull your eyes to the screen, and they still help
+  with a name or a number you didn't catch.
+- **Addition: the call's instructions are a prompt that you can change,** beside the persona and the
+  other prompts. v1 has them in its code.
+- **Addition: the speech model can reach every tool the call may use.** It starts with the common
+  ones, and finds and calls any other by name. v1 gives it a fixed, shorter list.
+- **A card that a call raises shows on every open browser,** above whatever page you are on, like
+  any card. v1 shows it only on the browser that carries the call.
+- **An answer to a card after the call goes to the conversation at once.** v1 keeps the call's
+  thread open and sends a second report.
+- **A new voice or model counts from the next call.** v1 ends the running call. The price is fixed
+  as a call begins, as in v1.
+- **When only the speech service drops, nixie reconnects by itself.** v1 has the browser ask for it.
+- **A ring that reaches no browser ends with a message to whoever rang.** v1 gives that as the
+  tool's result. A ring still checks first that some browser can ring.
+- **Instructions that arrive late count as unread.** The answer to a request that waited reaches the
+  call in the words any thread gets, with outside text marked. Those words come without the list of
+  the instructions they show. So when a tool has instructions, the speech model reads them once more
+  before it can use the tool.
+- **The sound opens by running an operation,** so your rules and the activity page cover it. v1 uses
+  a one-time ticket.
+
+Everything else stays as in v1. These are easy to overlook:
+
+- The browser gets the microphone before it starts or answers. A blocked microphone then never
+  claims the call.
+- One call at a time, and a ring that nobody has answered counts as one.
+- The conversation hears when a call starts and ends, and may end those turns with nothing said. A
+  ring wakes whoever rang once, with its outcome.
+- An unanswered ring makes no turn, no charge and no summary.
+- A yes that you say aloud approves nothing. The card waits on your screen, and the talk goes on.
+- A call starts with no history. The speech model can read the conversation when you refer to it.
+- A summary is written by the conversation's own model, not by the speech model.
+- After an interruption nobody knows how much you heard. The line is kept and marked as cut short,
+  and a new speech session isn't given it.
+- The assistant can tell which of your screens carries the call, once the call is live.
+- An open page shows nothing for a ring by itself. The notification leads to the answer screen.
+- The provider can also charge for text, so your allowance doesn't cap its invoice.
+
+## The detail
+
+### The feature and its wiring
 
 ```ts
 // modules/calls. NEW
@@ -58,7 +106,7 @@ async function runCall(step: Step<CallsScope>): Promise<void> {
 
   if (call.state === 'ended') return reportCall(step, call); // the summary, then the thread ends
 
-  const tools = options.forStep(step, { list: 'fixed' });
+  const tools = options.openTools(step, { list: 'fixed' });
   const browser = await browsers.waitFor(call.callID, {
     limitMs: 30_000,
     signal: step.interrupted,
@@ -75,7 +123,7 @@ async function runCall(step: Step<CallsScope>): Promise<void> {
     // sound      → browser.send(bytes)
     // you spoke  → step.commit((tx) => tx.hear({ text, copies: [call] }))
     // it spoke   → step.commit((tx) => tx.say({ text, copies: [call], isCutShort }))
-    // it asks    → tools.use({ toolUseID: request.id, … }), once for each request
+    // it asks    → tools.use({ toolUseID: request.id, seen, seenItems, … }), once for each request
   }
 }
 
@@ -87,11 +135,12 @@ kit.worker({ name: 'end-rings', everyMs: 5_000, runsWhileHeld: true, work: endOl
 const calls = createCalls({
   speech: createGrokVoice(), // NEW: adapters/speech-xai
   conversationThreadID: CONVERSATION_THREAD_ID,
-  forStep: (step, list) => assistant.agent.forStep(step, list), // NEW: the agent has this list, and gives it to nobody yet
-  wordMessage: assistant.agent.wordMessage, // NEW in this form: today it takes only what a wait missed
+  openTools: assistant.agent.openTools,
+  wordLateResult: assistant.agent.wordForUser, // built. The words of an answer that comes late
   // The feature exports its built-in text as CALL_PROMPT, which the instructions feature lists
   renderInstructions: (wired) => instructing.render('call', ownerValues), // NEW: a third prompt of the instructions feature
   pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
+  isSessionOpen: signedIn.isSessionOpen, // for a hang-up from a locked browser
   countRingable: notifications.countRingable, // NEW, these three: the notifications feature's
   ring: notifications.ring,
   readQuietEndMs: notifications.readQuietEndMs,
@@ -113,8 +162,12 @@ createScreens({
   readCallSession: calls.readCallSession, // so the assistant can show a thing on the browser you call from
 });
 // buildNixieFiles: opensUploads takes a call's thread too, by isCallThreadID, which this feature exports
-serveWeb(nixie, { connections: [calls.sound], origin }); // today serve-web.ts passes [] and null
-// buildNixieAsks answers the role 'call-summary' with the conversation's model, and any other as today
+serveWeb(nixie, { connections: [calls.sound], origin }); // today the app passes [] and null
+modelChoice.buildAgentModel({
+  // …
+  // NEW option, which the models feature owns. Without it a summary runs on the small model
+  askRoles: { 'call-summary': 'conversation' },
+});
 
 // The capabilities table gains a column, 'calls'
 'calls.ring': threads, // the conversation and tasks, and never a call
@@ -133,51 +186,6 @@ serveWeb(nixie, { connections: [calls.sound], origin }); // today serve-web.ts p
 }
 ```
 
-## What changes from v1, and why
-
-- **You set calls up on the call page:** the key, the model, the voice, the price, the rings and the
-  two lines that the call can say. v1 read them from files and needed a restart.
-- **The call's instructions are a prompt that you can change,** beside the persona and the other
-  prompts. v1 had them in its code.
-- **The speech model can reach every tool the call may use.** It starts with the common ones, and
-  finds and calls any other by name. v1 gave it a shorter list that somebody kept by hand.
-- **A card that a call raises shows on every open browser,** above whatever page you are on, like
-  any card. v1 showed it only on the browser that carried the call.
-- **An answer to a card after the call goes to the conversation at once.** v1 kept the call's thread
-  open and sent a second report.
-- **A new voice or model counts from the next call.** v1 ended the running call. The price was
-  already fixed as a call began, and still is.
-- **When only the speech service drops, nixie reconnects by itself.** v1 had the browser ask for it.
-- **A ring that reaches no browser ends with a message to whoever rang.** v1 gave that as the tool's
-  result. A ring still checks first that some browser can ring.
-- **The sound opens by running an operation,** so your rules and the activity page cover it. v1 used
-  a one-time ticket.
-
-Everything else stays as in v1. These are easy to overlook:
-
-- The browser gets the microphone before it starts or answers. A blocked microphone then never
-  claims the call.
-- One call at a time, and a ring that nobody has answered counts as one.
-- The conversation hears that a call started, was answered and ended, and may end each of those
-  turns with nothing said.
-- An unanswered ring makes no turn, no charge and no summary.
-- A yes that you say aloud approves nothing. The card waits on your screen, and the talk goes on.
-- A call starts with no history. The speech model can read the conversation when you refer to it.
-- A summary is written by the conversation's own model, not by the speech model.
-- After an interruption nobody knows how much you heard. The line is kept and marked as cut short,
-  and a new speech session isn't given it.
-- The assistant can tell which of your screens carries the call, once the call is live.
-- An open page shows nothing for a ring by itself. The notification leads to the answer screen.
-- The provider can also charge for text, so your allowance doesn't cap its invoice.
-
-## Choices only you can make
-
-- **Should the call screen show live captions?** v1 always does. The pick is to keep them behind
-  "Show the words", closed until you press it. You're listening, so they mostly pull your eyes to
-  the screen, and they still help with a name or a number you didn't catch.
-
-## The detail
-
 ### Operations
 
 | Operation    | Gives                                        | Refuses                                                                                                                               |
@@ -185,8 +193,8 @@ Everything else stays as in v1. These are easy to overlook:
 | `start`      | `callID`, `threadID`                         | `not-connected`, `no-price`, `call-running`, `no-room`                                                                                |
 | `answer`     | `callID`, `threadID`                         | `not-found`, `ring-over`, also once another browser answered. The same browser's repeat is answered again                             |
 | `decline`    | who ended it                                 | `not-found`, `answered`                                                                                                               |
-| `hang-up`    | who ended it, with the first reason kept     | `not-found`                                                                                                                           |
-| `listen`     | the call, for the connection                 | `not-found`, `other-browser`                                                                                                          |
+| `hang-up`    | who ended it, with the first reason kept     | `not-found`, `locked`                                                                                                                 |
+| `listen`     | the call, for the connection                 | `not-found`, `other-tab`                                                                                                              |
 | `read`       | what the page shows, below                   |                                                                                                                                       |
 | `change`     | the settings                                 | `no-voice`                                                                                                                            |
 | `connect`    | nothing. A wrong key shows at its first call | nothing                                                                                                                               |
@@ -207,8 +215,11 @@ Everything else stays as in v1. These are easy to overlook:
 - Without a key, `ring` isn't offered, so the assistant has no tool that can only fail.
 - A card appears only when one of your rules asks. For a ring it shows the reason, which you can
   edit.
-- Every operation that is yours works from any signed-in browser. A wall screen and a reader's token
-  hold none of them.
+- Every operation that is yours works from any signed-in browser, apart from `listen`. A wall screen
+  and a reader's token hold none of them.
+- A browser that locked itself can hang up only the live call that it carries. `whileLocked` lets
+  the operation run, and its `check` refuses any other call as `locked` when `isSessionOpen` says no
+  for the asking session.
 
 The column `calls` has every tool of the conversation, apart from these:
 
@@ -222,22 +233,22 @@ you sent. A task that a call starts reports to the conversation, as every task d
 
 ### From start to end
 
-| State        | Begins with                                                      | Ends when                                                                              |
-| ------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `ringing`    | `calls.ring`                                                     | a browser answers, you decline, the ring's time passes, or the push reached no browser |
-| `connecting` | `calls.start` or `calls.answer`                                  | the speech service is ready, or 30 seconds pass                                        |
-| `live`       | the first ready speech session, and the first charge             | whatever ends the call                                                                 |
-| `ended`      | one of `you`, `nixie`, `budget`, `missed`, `declined`, `dropped` | never. A second end keeps the first reason                                             |
+| State        | Begins with                                                         | Ends when                                                                              |
+| ------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `ringing`    | `calls.ring`                                                        | a browser answers, you decline, the ring's time passes, or the push reached no browser |
+| `connecting` | `calls.start` or `calls.answer`                                     | the speech service is ready, or 30 seconds pass                                        |
+| `live`       | the first ready speech session, and the first charge                | whatever ends the call                                                                 |
+| `ended`      | one of `you`, `nixie`, `allowance`, `missed`, `declined`, `dropped` | never. A second end keeps the first reason                                             |
 
 - **The thread** opens with the call, with the conversation as its starter. While the call rings, a
   brief waits there and starts no step. Starting or answering wakes the thread.
 - **The end** is one commit, whoever makes it. It writes `calls.ended`, charges the minutes that are
   owed, interrupts the step, delivers `closing` to the call's thread, and tells the conversation.
-  For a ring that nobody answered it finishes the thread and wakes only whoever rang.
+  For a ring that nobody answered it finishes the thread.
 - **The minutes** count from the first time the call was live, a dropped connection included. Each
   started minute is charged once, under the call and the minute. The first is charged in the commit
   that makes the call live. The allowance is on the [spending](spending.md) page. With no room for
-  the next, the call says the budget line and ends.
+  the next, the call says the allowance line and ends.
 - **The summary** is one ask, over at most the last 32,000 characters of the transcript. The report
   gives the summary and the thread to read. When the ask gives no answer, the report says that there
   is no summary, and lists what the call's actions came to. After `forgotten` it builds the prompt
@@ -248,14 +259,17 @@ you sent. A task that a call starts reports to the conversation, as every task d
 
 What the assistant is told:
 
-| Message to       | When                                                                                        | Wakes |
-| ---------------- | ------------------------------------------------------------------------------------------- | ----- |
-| the conversation | you started a call, with its ID, so that it can pass a brief. Also when a ring is answered  | yes   |
-| the conversation | a call ended, by whom, and that a summary follows. Then the report                          | yes   |
-| whoever rang     | the ring was answered, declined, missed, or reached no browser                              | yes   |
-| the call         | a brief, or a late result of one of its own actions, said to the speech model as background | yes   |
+| Message to       | When                                                                        | Wakes                       |
+| ---------------- | --------------------------------------------------------------------------- | --------------------------- |
+| the conversation | you started a call, with its ID, so that it can pass a brief                | yes                         |
+| the conversation | it or a task rang you, with the call's ID                                   | no                          |
+| whoever rang     | the ring was answered, declined, missed, or reached no browser              | yes, once for each ring     |
+| the conversation | a call ended, by whom, and that a summary follows when there is one to come | only for a call you started |
+| the conversation | the report                                                                  | yes                         |
+| the call         | a brief, or a late result of one of its own actions, given as background    | yes                         |
 
-When the conversation is the one that rang, it gets one message for the answer and not two.
+A message that wakes nobody is read on the next turn. So a ring that you answer costs whoever rang
+one turn, and the conversation one more for the report.
 
 ### The speech session
 
@@ -297,6 +311,9 @@ type SpeechEvent =
 
 - **Order.** The browser joins first, then the service opens, so no paid session waits for a
   browser.
+- **Time to open.** The adapter counts the 12 seconds itself, from the connection until the service
+  is ready, and closes the socket when they pass. The network has no time limit of its own for
+  connecting.
 - **A new session** gets the instructions, and the thread's last 40 lines up to 24,000 characters,
   sent as background and without the lines that were cut short. The first session of a ring says the
   ring's reason first. A later session says the line for a reconnect.
@@ -307,6 +324,10 @@ type SpeechEvent =
   ask for 16 tools, and 5 replies in a row may ask for tools. Past either, the session drops. A
   result over 32,000 characters is replaced by a sentence that says so. A failure says that nothing
   confirms the outcome, and to repeat no action. The service has 5 seconds to take the results.
+- **Instructions of a tool.** A tool that has some is stopped until the model has read them. The
+  step keeps the `sources` and `shownItems` of what each session was given, and passes them back as
+  `seen` and `seenItems`. It adds them only once the service took the results, adds none for a
+  result it replaced as too long, and starts empty with each new session.
 - **Results of an older session** stay out of a new one, except as the thread's own record.
 - **Interruptions.** The browser lowers the volume on possible speech, and only speech counts. After
   a confirmed interruption the adapter cancels the reply, waits for quiet and sends what you said
@@ -314,8 +335,8 @@ type SpeechEvent =
 - **A goodbye.** After `calls.goodbye` the call ends 2 seconds after the reply has played, and
   within 15 seconds in any case. When you speak meanwhile, the call goes on.
 - **Losing one side.** When the socket drops, the step opens another, every 2 seconds for up to 30.
-  When the browser drops, the step waits 30 seconds for `calls.listen` from the same session. Then
-  the call ends as `dropped`. A key that the service refuses ends it at once.
+  When the browser drops, the step waits 30 seconds for `calls.listen` from the same tab. Then the
+  call ends as `dropped`. A key that the service refuses ends it at once.
 
 ### The browser's sound
 
@@ -324,14 +345,17 @@ const sound: LiveConnection = {
   operation: 'calls.listen',
   maxWaitingBytes: 4 * 1024 * 1024, // about 80 seconds of sound
   staysWhenLocked: true,
-  open: (value, socket) => browsers.join(readCallID(value), socket),
+  open: (value, socket) => browsers.join(readCallID(value), socket), // of the tab that carries the call
 };
 // bytes: 24 kHz mono 16-bit sound, both ways, in frames of 20 ms
 // text from the browser: overlap, quiet, drained:<reply>
 // text to the browser: ready, heard, response:<reply>, finished:<reply>, retry:cancel, retry:commit
 ```
 
-- A second connection for the same call takes the place of the first.
+- A `tabID` is a random ID that a tab keeps in memory. The one that started or answered the call is
+  kept with it. Only that tab connects, and it alone reconnects by itself. Its newer connection
+  replaces its older one, which may be dead without nixie knowing yet. Any other tab gets
+  `other-tab`, and doesn't try again.
 - `browsers` is a map in memory, from a call to its open connection. Nothing in it needs to survive
   a restart.
 - The speech service sends faster than sound plays, so the feature holds back what the browser
@@ -342,16 +366,16 @@ const sound: LiveConnection = {
 
 ### What is stored
 
-| Event                  | In clear                                                                                | Sealed            |
-| ---------------------- | --------------------------------------------------------------------------------------- | ----------------- |
-| `calls.opened`         | who started it, the session or the thread that rang, the thread, model, voice and price | the ring's reason |
-| `calls.answered`       | the session                                                                             |                   |
-| `calls.connected`      | whether it is the first time                                                            |                   |
-| `calls.minute-started` | the minute                                                                              |                   |
-| `calls.ended`          | who or what ended it                                                                    |                   |
-| `calls.key-changed`    | the key's ref and the action that brought it, or null                                   |                   |
+| Event                  | In clear                                                                                            | Sealed            |
+| ---------------------- | --------------------------------------------------------------------------------------------------- | ----------------- |
+| `calls.opened`         | who started it, the session and its tab or the thread that rang, the thread, model, voice and price | the ring's reason |
+| `calls.answered`       | the session and its tab                                                                             |                   |
+| `calls.connected`      | whether it is the first time                                                                        |                   |
+| `calls.minute-started` | the minute                                                                                          |                   |
+| `calls.ended`          | who or what ended it                                                                                |                   |
+| `calls.key-changed`    | the key's ref and the action that brought it, or null                                               |                   |
 
-- One table, `calls_calls`, has a row for each call: its state, session, thread, times, minutes
+- One table, `calls_calls`, has a row for each call: its state, session, tab, thread, times, minutes
   charged and end. The settings are kept with the settings package:
 
   | Setting                             | Starts as                                                                              |
@@ -361,7 +385,7 @@ const sound: LiveConnection = {
   | `doNotDisturb`, `ringsInQuietHours` | off                                                                                    |
   | `ringSeconds`, `ringsPerHour`       | 45 and 3                                                                               |
   | `reconnectLine`                     | "I dropped out for a second."                                                          |
-  | `budgetLine`                        | "The calls budget is used up for now, so I need to end this call."                     |
+  | `allowanceLine`                     | "The calls budget is used up for now, so I need to end this call."                     |
 
 - "One call at a time" is a check on that table, in the commit that opens a call.
 - The words live in the thread's record. Your words are marked as spoken, so they never pass for
@@ -374,6 +398,9 @@ const sound: LiveConnection = {
   It has the switch for do not disturb. Below are the settings, the key and your past calls. Without
   a key it shows only the field for one, and says that your voice, the persona and tool results go
   to that service.
+- **Another tab of the same browser** shows no bar, as in v1. Its Calls page says that the call is
+  in another tab, and offers Hang up. Reloading the tab that carries the call loses it, and it ends
+  as dropped after 30 seconds.
 - **A past call,** at `/calls/<callID>`, shows its lines, its actions and how it ended.
 - **The answer screen,** at `/calls?ring=<callID>`, has Answer and Decline, and says so when the
   ring is over.
@@ -392,12 +419,15 @@ const sound: LiveConnection = {
 - The call lives in the module's `Provider`, above the pages, so moving between them never ends it.
   The sound itself lives outside React, because a lock removes everything that shows what nixie
   holds.
-- **When the browser locks itself,** the call goes on, and the cover offers Hang up. A connection
-  that drops after that can't come back, so the call ends as dropped.
+- **When the browser locks itself,** the call goes on, and the cover offers Mute and Hang up while
+  it is live. A connection that drops after that can't come back, so the call ends as dropped.
 - **When you press Lock,** the page first asks, because it ends the call: `describeLock` reads
-  `calls.read`, which says whether this browser carries it. Signing out ends it too.
-- The microphone comes from `apps/web/src/system/microphone/`, which
-  [voice typing](voice.md#in-your-browser) shares.
+  `calls.read`, whose `isHere` says that some tab of this browser carries it. Signing out ends it
+  too.
+- Two parts come from the web client's own system half, and are built before this page: the
+  microphone, which [voice typing](voice.md#in-your-browser) shares, and the helper that keeps a
+  live connection open, which [wall screens](wall-screens.md) share. The helper opens `calls.listen`
+  again after a drop, and the call's own code moves the sound.
 
 ```ts
 await act('calls.read', {});
@@ -412,7 +442,7 @@ await act('calls.read', {});
 | a forget                          | The step reads its lines again, and what each tool result of this session says now. When one of them went, it opens a new speech session from what is left. Any other forget leaves the call alone |
 | a forget of the ring's reason     | The call opens without it                                                                                                                                                                          |
 | a pause                           | The call goes on. Reads work, and what a tool sends waits                                                                                                                                          |
-| a crash or a restart              | The step starts again and waits 30 seconds for the browser, which opens its connection again by itself                                                                                             |
+| a crash or a restart              | The step starts again and waits 30 seconds for the browser, whose tab opens its connection again by itself                                                                                         |
 | a crash while it rings            | The ring goes on, and ends at its own time                                                                                                                                                         |
 | a crash during the summary        | The step starts again and asks again. The report is delivered under the call's ID, so there is one                                                                                                 |
 | a silent speech service           | 12 seconds to open, and 5 to take a result. Then it counts as dropped                                                                                                                              |
@@ -423,12 +453,12 @@ await act('calls.read', {});
 ## How it's built
 
 These are built: long steps with `unread`, `hear` and `isCutShort`, a socket in a step with its
-`reaches`, the fixed tool list, asks, live connections, the lock's and the session's hooks, and the
-page's cover and lock question.
+`reaches`, the agent's `openTools` with its fixed list, asks, live connections, the lock's and the
+session's hooks, and the page's cover and lock question.
 
 This feature waits for [notifications](notifications.md), [spending](spending.md), a prompt for
-calls in [instructions](instructions.md), and the agent handing out its joined tool list and its
-wording.
+calls in [instructions](instructions.md), the `askRoles` option in [models](models.md), and the web
+client's microphone and live-connection helper.
 
 1. The states, the operations, the ring and its worker, with a speech service from the test utils
    that answers from a script.
@@ -450,9 +480,13 @@ Bring these v1 tests across:
   `runtime-call-ring.test.ts`, and the two for calls that are off
 - `apps/web/src/call/*.test.ts` and `*.test.tsx`, apart from the cards
 
-Add these, which v1 has no test for:
+Add these tests:
 
-- After an idle lock you can hang up and do nothing else.
+- After an idle lock you can mute and hang up, and do nothing else. Another browser's call, and one
+  that still rings, are refused.
+- A second tab that asks for the sound is refused, and the first keeps it.
+- A tool with instructions runs once the speech model has read them, and is stopped again in a new
+  session.
 - A forget of an unrelated note leaves the socket open, and a forget of your last line replaces it.
 - A card answered after the call reaches the conversation once.
 - A second call starts while the first one's summary is written.

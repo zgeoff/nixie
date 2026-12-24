@@ -1,12 +1,10 @@
 import { agent, createModelWords } from '@heynixie/agent';
-import type { ThreadMessage } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { threads } from '@heynixie/threads';
-import type { GiveFiles, Message } from '@heynixie/threads';
+import type { GiveFiles } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import { createConversation } from '../chat/create-conversation.ts';
-import { pickMessageText } from '../chat/operations/pick-message-text.ts';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
 
 export interface TestConversationOptions {
@@ -30,8 +28,7 @@ export interface TestConversationOptions {
 }
 
 // The conversation with the services it runs on, for the test of a package that writes or reads it.
-// The model is scripted and gets no tool, and a delivered message reads as its
-// text, or as its value where it has none.
+// The model is scripted and gets no tool.
 export function createTestConversation(options: TestConversationOptions) {
   const scripted = buildScriptedProvider(options.replies);
   const replies = options.replies;
@@ -65,28 +62,12 @@ export function createTestConversation(options: TestConversationOptions) {
 
   const running = agent.create({
     harness: () => scripted.provider,
-    readModel: () => Promise.resolve(modelRead),
+    model: { readModel: () => Promise.resolve(modelRead) },
+    scrubber: { scrubText: (text) => text, scanText: () => null },
     watchedThreadID: CONVERSATION_THREAD_ID,
-    buildSurface: () => ({
-      forStep: () => ({
-        readTools: () => Promise.resolve({ loaded: [], carried: [], groups: [] }),
-        use: useNoTool,
-        findOperation: () => null,
-      }),
-      wordMessage: (_wired, message) =>
-        Promise.resolve({
-          messageID: message.id,
-          atMs: message.atMs,
-          from: pickThreadAuthor(message),
-          text: pickMessageText(message) ?? JSON.stringify(message.value),
-          source: { type: 'threads.message', id: message.id },
-        }),
-    }),
+    surfaces: [],
     readContext: () => Promise.resolve([]),
     words: createModelWords({ readZone, files: null }),
-    newFence: () => 'c0ffee123456',
-    scrubText: (text) => text,
-    scanText: () => null,
     ownerName: 'Robin',
     appVersion: '2.0.0',
     outage: null,
@@ -111,16 +92,4 @@ export function createTestConversation(options: TestConversationOptions) {
     // Every request the model got, in order.
     requests: scripted.requests,
   };
-}
-
-function useNoTool() {
-  return Promise.reject(new Error('the scripted model has no tool'));
-}
-
-function pickThreadAuthor(message: Message): ThreadMessage['from'] {
-  if (message.from.kind === 'user') {
-    return 'owner';
-  }
-
-  return message.from.kind === 'thread' ? 'assistant' : 'sender';
 }

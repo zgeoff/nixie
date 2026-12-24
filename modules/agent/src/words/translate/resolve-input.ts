@@ -1,4 +1,5 @@
 import { FILE_SUBJECT_TYPE, TEXT_MARKS } from '../constants.ts';
+import { collectNameChanges } from '../names/collect-name-changes.ts';
 import { parseZonedTime } from '../time/parse-zoned-time.ts';
 import type { BoundShortIDs, TranslatedInput } from '../types.ts';
 import { buildReplacedValue } from './build-replaced-value.ts';
@@ -11,14 +12,15 @@ export interface InputReads {
   readonly readZone: () => Promise<string>;
 }
 
-// An ID field passes on a value that is no short ID for the operation to judge, while a subject
-// field can hold only a record, so it takes nothing but a short ID. A short ID of another subject
-// type is refused, so one kind of ID never passes for another. A file field takes only a file's.
+// The operation judges a value in an ID field that is no short ID, while a subject field, which can
+// hold only a record, takes nothing but a short ID. A short ID of another subject type is refused.
+// Each field that a model reads by another name gets its own name back first.
 export async function resolveInput(
   schema: unknown,
-  input: unknown,
+  written: unknown,
   reads: InputReads,
 ): Promise<TranslatedInput> {
+  const input = buildReplacedValue(written, collectNameChanges(schema, written, 'to-own'));
   const shortIDs = reads.shortIDs;
   const replacements: Replacement[] = [];
   const issues: { path: Replacement['path']; message: string }[] = [];

@@ -1,7 +1,6 @@
 import type { ReadTx, Scope } from '@heynixie/kernel';
 import { isTooShortToScrub } from '../scrub/is-too-short-to-scrub.ts';
 import { toTableReader } from '../tables/to-table-reader.ts';
-import { buildSecretLocksMigration } from './build-secret-locks-migration.ts';
 import { buildSecretMark } from './build-secret-mark.ts';
 import { buildSecretsMigration } from './build-secrets-migration.ts';
 import { buildSecretsProjection } from './build-secrets-projection.ts';
@@ -20,9 +19,9 @@ import type {
 import { writeKeyPair } from './write-key-pair.ts';
 import { writeRenewalMark } from './write-renewal-mark.ts';
 import {
-  writeLockedVersion,
-  writeSecretLock,
+  writeSealedVersion,
   writeSecretReplace,
+  writeSecretSeal,
   writeSecretVersion,
   writeSecretWithdrawal,
 } from './write-secret-version.ts';
@@ -77,7 +76,6 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
     return {
       subjectType: context.subjectType,
       migrations: [buildSecretsMigration(spec.type, names)],
-      locksMigration: buildSecretLocksMigration(spec.type, names),
       projection: buildSecretsProjection<Tables>(
         spec.type,
         { stored: context.kind, renewal: context.renewalKind },
@@ -103,19 +101,19 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           version: 1,
           isEnded: false,
           isTooShortToScrub: isTooShortToScrub(value),
-          lockID: null,
+          keyID: null,
           isKeyPair: false,
           fingerprint: buildFingerprint(tx, value),
         };
       },
-      createLocked: async (tx, lockID, meta, seal) => {
+      createSealed: async (tx, keyID, meta, seal) => {
         const ref = parseSecretRef(`${meta.prefix ?? ''}${tx.newID()}`);
 
-        await writeLockedVersion(
+        await writeSealedVersion(
           tx,
           context,
-          { locked: seal(ref), label: meta.label, shortID: meta.shortID ?? null },
-          { ref, version: 1, change: 'created', lockID },
+          { sealed: seal(ref), label: meta.label, shortID: meta.shortID ?? null },
+          { ref, version: 1, change: 'created', keyID },
         );
 
         return ref;
@@ -135,8 +133,8 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
       readSigningKey: (tx, ref) => readSigningKey(tx, context, ref),
       replace: (tx, ref, value, options) =>
         writeSecretReplace(tx, context, { ref, value, base: options.base, old: 'forgotten' }),
-      lock: (tx, ref, lockID, locked) => writeSecretLock(tx, context, { ref, lockID, locked }),
-      unlock: async (tx, ref, value) => {
+      seal: (tx, ref, keyID, sealed) => writeSecretSeal(tx, context, { ref, keyID, sealed }),
+      open: async (tx, ref, value) => {
         const row = await readCurrentRow(tx, names, ref);
 
         return row === undefined
@@ -146,41 +144,53 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
               value,
               base: row.version,
               old: 'forgotten',
-              change: 'unlocked',
+              change: 'opened',
             });
       },
-      listLocked: async (tx, only) => {
+      listSealed: async (tx, only) => {
         const all = toTableReader<SecretRow>(tx.db)
           .selectFrom(names.current)
-          .select(['ref', 'event_id', 'lock_id'])
-          .where('lock_id', 'is not', null)
+          .select(['ref', 'event_id', 'key_id'])
+          .where('key_id', 'is not', null)
           .orderBy('seq');
 
         const rows = await (
           'refs' in only
             ? all.where('ref', 'in', [...only.refs])
-            : all.where('lock_id', '=', only.lockID)
+            : all.where('key_id', '=', only.keyID)
         ).execute();
 
         const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
         return rows.flatMap((row) =>
-          row.lock_id === null
+          row.key_id === null
             ? []
             : [
                 {
                   ref: parseSecretRef(row.ref),
-                  lockID: row.lock_id,
-                  locked:
-                    findSecretPayload(context.kind, payloads.get(row.event_id))?.locked ?? null,
+                  keyID: row.key_id,
+                  sealed:
+                    findSecretPayload(context.kind, payloads.get(row.event_id))?.sealed ?? null,
                 },
               ],
+        );
+      },
+      listKeyIDs: async (tx) => {
+        const rows = await toTableReader<SecretRow>(tx.db)
+          .selectFrom(names.current)
+          .select(['ref', 'key_id'])
+          .where('key_id', 'is not', null)
+          .orderBy('seq')
+          .execute();
+
+        return rows.flatMap((row) =>
+          row.key_id === null ? [] : [{ ref: parseSecretRef(row.ref), keyID: row.key_id }],
         );
       },
       list: async (tx) => {
         const rows = await toTableReader<SecretRow>(tx.db)
           .selectFrom(names.current)
-          .select(['ref', 'version', 'event_id', 'is_ended', 'lock_id'])
+          .select(['ref', 'version', 'event_id', 'is_ended', 'key_id'])
           .orderBy('seq')
           .execute();
 
@@ -196,8 +206,8 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
             version: row.version,
             isEnded: row.is_ended === 1,
             isTooShortToScrub:
-              row.lock_id === null ? value !== null && isTooShortToScrub(value) : null,
-            lockID: row.lock_id,
+              row.key_id === null ? value !== null && isTooShortToScrub(value) : null,
+            keyID: row.key_id,
             isKeyPair: sealed !== null && sealed.signingKey !== null,
             fingerprint: value === null ? null : buildFingerprint(tx, value),
           };
@@ -259,16 +269,16 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           }
         }
       },
-      readLockID: async (tx, ref) => {
+      readKeyID: async (tx, ref) => {
         const row = await readCurrentRow(tx, names, ref);
 
-        return row?.lock_id ?? null;
+        return row?.key_id ?? null;
       },
       readValues: async (tx) => {
         const rows = await toTableReader<SecretRow>(tx.db)
           .selectFrom(names.current)
           .select('event_id')
-          .where('lock_id', 'is', null)
+          .where('key_id', 'is', null)
           .execute();
 
         const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
