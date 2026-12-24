@@ -360,10 +360,13 @@ gets it. The [code feature](scripts.md) passes the text to a program.
 
 ## How it's built
 
-Nothing is built.
+All 4 steps are built. Mail and Google don't call `tagLinks` yet, and code runs don't call
+`readPageText`.
 
 1. **Read a page:** port v1's `guests/fetch` as a program that takes a body, its type and its URL,
-   and returns text and links. [Mail](mail.md) needs the same program for HTML.
+   and returns text and links. [Mail](mail.md) needs the same program for HTML. The program strips
+   any link mark that the page wrote itself. The host then takes only text within the limit, and
+   only `http` and `https` links within a length and a count.
 2. **Fetch:** the loop, the rules on redirects, secrets, pauses, rewrites, pictures, and stored
    pages with `part` and `find`. Add `readPageText`.
 3. **Link IDs:** the numbering, the tags, and `tagLinks`.
