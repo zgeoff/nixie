@@ -151,7 +151,7 @@ assistant forgets anything, and one rule of yours can allow it with no card.
 | `conversation.read`        | a page before, after or around a message, 100 long, 500 most | messages, each present, forgotten or damaged, and fresh starts | nothing                          |
 | `conversation.retry`       | nothing                                                      | the last turn tries again                                      | nothing                          |
 | `conversation.start-fresh` | nothing                                                      | a line across the page                                         | nothing                          |
-| `conversation.stop`        | `sends`, each an `actionID` and a `sendID`                   | the sends it stopped                                           | nothing                          |
+| `conversation.stop`        | `sends`, each an `actionID`, a `sendID` and a `sentence?`    | the sends it stopped                                           | nothing                          |
 | `conversation.forget`      | `{ messageID }` or `{ actionID }`                            | `sources`, `mayLeaveQuotes?`                                   | `not-found`, `already-forgotten` |
 
 `conversation.post` is built apart from three parts:
@@ -192,6 +192,11 @@ apply: async (tx, input) => {
 - Your page forgets a tool call with `kernel.forget`, so it never passes an `actionID` here.
 - A call that a script made isn't a call of the thread. Forgetting the script's own call takes the
   results it holds.
+- The input is one object that holds one of the two IDs, because some models take no choice of
+  objects as a tool's input.
+- The agent keeps a call's input before the call has an action, so a forget of the action would
+  leave it. An event of the agent's, `agent.tool-use-acted`, ties the two once the action is known,
+  and the forget then takes both.
 - The card shows the words of a message. For a tool call it shows the tool's name and the time,
   since the result can be very long.
 
@@ -217,14 +222,17 @@ const { turn, calls } = await options.readCalls(tx.wired, {
 });
 
 // NEW
-if (turn !== null && calls.every((call) => call.outcome !== null)) {
+const isAtWork = ({ outcome }) => outcome === null || outcome === 'stopped';
+
+if (turn !== null && !calls.some(isAtWork)) {
   await chat.interrupt(tx.wired, CONVERSATION_THREAD_ID);
 }
 ```
 
 - When you write while the assistant writes, its answer stops, and a new turn starts with your
   message. The assistant still has everything you wrote before.
-- While a tool is at work, your message waits until the tool has finished.
+- While a tool is at work, your message waits until the tool has finished. A tool that a restart cut
+  off reads as `stopped` and runs again under its key, so it counts as at work too.
 - nixie keeps none of the cut answer, and the provider may charge for it.
 - The cut turn counts as interrupted. The page says "Your message cut in" there when your message is
   the next entry.
@@ -238,7 +246,7 @@ if (turn !== null && calls.every((call) => call.outcome !== null)) {
 ```ts
 // Your page, on a press. The read has no start time, so it finds sends of earlier turns too.
 const open = await nixie.act('kernel.activity', { about: thread, state: 'open', limit: 200 });
-await nixie.act('conversation.stop', { sends }); // NEW: { actionID, sendID } of each queued send
+await nixie.act('conversation.stop', { sends }); // NEW: { actionID, sendID, sentence? } of each queued send
 // → { stopped: [{ actionID, sendID }] }
 
 // conversation.stop, in one commit. kept: the sends whose action names this thread and hasn't
@@ -277,7 +285,10 @@ outbox: chatting.guardOutbox(threads.outbox), // NEW: drops the late notice of a
   between.
 - The assistant reads one line at its next turn, which the line doesn't start: "Robin stopped the
   turn. None of these goes out, unless it had already begun: Mail the seed list to Sam". It names
-  each send by its sentence, since two mails share a tool's name.
+  each send by its short ID and its sentence, since two mails share a tool's name.
+- The page passes each sentence, from the `summary` that `kernel.activity` gave it, because no port
+  of the kernel gives a feature the sentence of an action. The assistant reads it marked as outside
+  text. The page leaves it out for a private action.
 - The activity keeps what was cancelled, with the reason above. The assistant may send the same mail
   when you ask again.
 - It costs one operation, one event, a small table and two wraps in the app, and one small read
