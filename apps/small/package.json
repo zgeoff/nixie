@@ -27,7 +27,6 @@
     "@heynixie/store-sqlite": "workspace:*",
     "@heynixie/threads": "workspace:*",
     "@heynixie/timers": "workspace:*",
-    "@heynixie/tool-surface": "workspace:*",
     "@zgeoff/std": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
@@ -37,6 +36,7 @@
     "@heynixie/contract": "workspace:*",
     "@heynixie/sandbox": "workspace:*",
     "@heynixie/script-process": "workspace:*",
+    "@heynixie/tool-surface": "workspace:*",
     "@orpc/client": "catalog:",
     "@zgeoff/testing": "catalog:",
     "tiny-invariant": "catalog:"

@@ -127,7 +127,7 @@ export interface AgentModels<Profile> {
 }
 
 // What the agent needs of whoever knows the secrets.
-export interface AgentSecrets {
+interface AgentSecrets {
   // Cuts out every secret nixie knows.
   readonly scrubText: (text: string) => string;
 

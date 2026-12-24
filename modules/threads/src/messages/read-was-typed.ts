@@ -1,5 +1,6 @@
 import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
-import { TEXT_TYPE, THREAD_SUBJECT_TYPE } from '../constants.ts';
+import { TEXT_TYPE } from '../constants.ts';
+import { findAskingThread } from '../find-asking-thread.ts';
 import { parseTextValue } from '../record/parse-text-value.ts';
 import type { AnyMessageType, ThreadsScope } from '../types.ts';
 import { collectTypedParts } from './collect-typed-parts.ts';
@@ -12,24 +13,24 @@ export interface TypedQuery {
 // How many of the user's newest messages on a thread are looked at, with what was heard among them.
 const TYPED_WINDOW = 50;
 
-// Whether the user typed the whole text in one part of one of their newest messages on the action's last
-// thread. Words that were pasted, forgotten or only heard never count.
+// Whether the user typed the whole text in one part of one of their newest messages on the thread
+// that the action works for. Words that were pasted, forgotten or only heard never count.
 export async function readWasTyped(
   tx: ReadTx<ThreadsScope>,
   query: TypedQuery,
   types: ReadonlyMap<string, AnyMessageType>,
 ): Promise<boolean> {
   const text = query.text;
-  const thread = query.action.cause.findLast((subject) => subject.type === THREAD_SUBJECT_TYPE);
+  const threadID = findAskingThread(query.action.cause);
 
-  if (thread === undefined || text === '') {
+  if (threadID === null || text === '') {
     return false;
   }
 
   const rows = await tx.db
     .selectFrom('threads_messages')
     .select(['event_id', 'from_kind', 'type'])
-    .where('thread_id', '=', thread.id)
+    .where('thread_id', '=', threadID)
     .where('from_kind', 'in', ['user', 'heard'])
     .orderBy('seq', 'desc')
     .limit(TYPED_WINDOW)

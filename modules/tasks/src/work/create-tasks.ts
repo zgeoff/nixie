@@ -2,7 +2,7 @@ import { agent } from '@heynixie/agent';
 import type { ModelReply } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
 import type { ActionOrigin, ReadTx, WriteTx } from '@heynixie/kernel';
-import { threads } from '@heynixie/threads';
+import { findAskingThread, threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { CONVERSATION_ID, DEFAULT_SLOTS, TASK_SUBJECT_TYPE } from '../constants.ts';
 import { buildListQuestions } from '../operations/build-list-questions.ts';
@@ -14,7 +14,7 @@ import { readEventWords } from '../state/read-event-words.ts';
 import { toThreadID } from '../to-thread-id.ts';
 import type { TasksScope, TasksTables } from '../types.ts';
 import { runTranscriptCleanup } from './cleanup/run-transcript-cleanup.ts';
-import { CLEANUP_EVERY_MS, PRICES_EVERY_MS, TASK_KINDS, THREAD_SUBJECT_TYPE } from './constants.ts';
+import { CLEANUP_EVERY_MS, PRICES_EVERY_MS, TASK_KINDS } from './constants.ts';
 import { readTaskGrant } from './grant/read-task-grant.ts';
 import { TASK_MESSAGE_TYPES } from './messages/task-message-types.ts';
 import { buildCreateTask } from './operations/build-create-task.ts';
@@ -108,7 +108,6 @@ export function createTasks(options: CreateTasksOptions) {
       'tasks.questions': kit.operation(
         buildListQuestions({
           family: options.family ?? {},
-          threadType: THREAD_SUBJECT_TYPE,
           readStarted,
         }),
       ),
@@ -204,9 +203,9 @@ async function writeReplied(tx: WriteTx<TasksScope>, reply: ModelReply): Promise
 
 // Whoever may stop a task may move its next time: the user and the conversation, and no task.
 function canStop(by: Pick<ActionOrigin, 'actor' | 'cause'>): boolean {
-  const threadID = by.cause.findLast((one) => one.type === THREAD_SUBJECT_TYPE)?.id;
+  const threadID = findAskingThread(by.cause);
 
-  return threadID === undefined || threadID === CONVERSATION_ID;
+  return threadID === null || threadID === CONVERSATION_ID;
 }
 
 // The conversation starts every task, so no other thread started one.

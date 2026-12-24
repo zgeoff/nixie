@@ -1,5 +1,6 @@
 import { done } from '@heynixie/kernel';
 import type { Operation, Question, ReadTx } from '@heynixie/kernel';
+import { THREAD_SUBJECT_TYPE, findAskingThread } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { READS_TASKS, TASK_SUBJECT_TYPE } from '../constants.ts';
@@ -56,9 +57,6 @@ export interface ListQuestionsOptions {
   // The family of each operation's question that isn't a plain action.
   readonly family: Readonly<Record<string, QuestionFamily>>;
 
-  // The type of the subject that stands for a thread in a cause.
-  readonly threadType: string;
-
   // The tasks a thread started, the oldest first, each with the event that holds its name.
   readonly readStarted: (
     tx: ReadTx<TasksScope>,
@@ -82,10 +80,12 @@ export function buildListQuestions(
       fields: [],
     }),
     apply: async (tx, input) => {
-      const threadID =
-        tx.action.cause.find((subject) => subject.type === options.threadType)?.id ?? null;
-
-      const listed = await readListedQuestions(tx, options, input, threadID);
+      const listed = await readListedQuestions(
+        tx,
+        options,
+        input,
+        findAskingThread(tx.action.cause),
+      );
 
       const proposals = listed
         .map((entry) => buildPendingQuestion(entry, options.family, tx.nowMs))
@@ -119,7 +119,7 @@ async function readListedQuestions(
   const isTasksListed = input.by !== 'me';
 
   const own = isOwnListed
-    ? await tx.readOpenQuestions({ type: options.threadType, id: threadID })
+    ? await tx.readOpenQuestions({ type: THREAD_SUBJECT_TYPE, id: threadID })
     : [];
 
   const ofTasks = isTasksListed ? await readTaskQuestions(tx, options, threadID) : [];

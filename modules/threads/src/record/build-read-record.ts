@@ -3,6 +3,7 @@ import type { Operation, ReadTx } from '@heynixie/kernel';
 import type { QueryVector, SearchQueries } from '@heynixie/search';
 import { z } from 'zod';
 import { MESSAGE_SUBJECT_TYPE, THREAD_SUBJECT_TYPE } from '../constants.ts';
+import { findAskingThread } from '../find-asking-thread.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadsScope } from '../types.ts';
 import { buildRecordSelect } from './build-record-select.ts';
@@ -183,8 +184,7 @@ export function buildReadRecord(
         : search.encodeQuery(request.about),
     apply: async (tx, request, vector) => {
       const cursor = pickRecordCursor(request.after);
-      const own = tx.action.cause.find((subject) => subject.type === THREAD_SUBJECT_TYPE)?.id;
-      const readerID = own ?? null;
+      const readerID = findAskingThread(tx.action.cause);
 
       if (request.message !== undefined) {
         const start = cursor.kind === 'message' ? cursor.start : 0;
@@ -199,9 +199,9 @@ export function buildReadRecord(
         return read.kind === 'page' ? done(read.page) : refuse({ kind: read.kind });
       }
 
-      const threadID = request.thread ?? own;
+      const threadID = request.thread ?? readerID;
 
-      if (threadID === undefined || (await readThreadRow(tx, threadID)) === null) {
+      if (threadID === null || (await readThreadRow(tx, threadID)) === null) {
         return refuse({ kind: 'unknown-thread' as const });
       }
 

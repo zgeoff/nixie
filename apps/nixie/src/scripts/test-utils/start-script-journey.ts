@@ -211,6 +211,20 @@ export async function startScriptJourney(replies: readonly ScriptedReply[]) {
       return last !== undefined && 'pictures' in last ? (last.pictures ?? []) : [];
     },
 
+    // Waits until the model has read this many requests, and gives the last result in the last one.
+    waitForResult: (count: number) =>
+      waitFor(() => {
+        const results = (scripted.requests[count - 1]?.messages ?? []).flatMap((message) =>
+          message.role === 'result' ? [message.text] : [],
+        );
+
+        const last = results.at(-1);
+
+        invariant(last !== undefined, 'the model has read no result yet');
+
+        return last;
+      }),
+
     // Waits until the model has read this many requests, and gives the words of the last one after
     // the system prompt.
     waitForRequest: (count: number) =>

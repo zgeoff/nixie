@@ -1,5 +1,5 @@
 import type { ActionOrigin, ReadTx, WiredRead } from '@heynixie/kernel';
-import { THREAD_SUBJECT_TYPE } from '@heynixie/threads';
+import { findAskingThread } from '@heynixie/threads';
 import type { BuiltLoop } from '../build-loop-feature.ts';
 import { readThreadCalls } from '../reads/read-thread-calls.ts';
 import type { CallQuery, ThreadCalls, TranscriptRef } from '../reads/types.ts';
@@ -35,13 +35,13 @@ export function createAgentReads(
   return {
     readCalls: (wired, query) => read(wired, (tx) => readThreadCalls(tx, query, scrubText)),
     readTranscript: async (wired, action) => {
-      const thread = action.cause.findLast((subject) => subject.type === THREAD_SUBJECT_TYPE);
+      const threadID = findAskingThread(action.cause);
 
-      if (thread === undefined) {
+      if (threadID === null) {
         return null;
       }
 
-      const opened = await read(wired, (tx) => readNewestOpening(tx, thread.id));
+      const opened = await read(wired, (tx) => readNewestOpening(tx, threadID));
 
       return opened === null ? null : { id: opened.eventID, openedSeq: opened.seq };
     },

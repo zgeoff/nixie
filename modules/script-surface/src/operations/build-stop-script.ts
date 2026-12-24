@@ -1,11 +1,11 @@
 import { done, field } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
+import { findAskingThread } from '@heynixie/threads';
 import { z } from 'zod';
 import { RUN_OPERATION, SCRIPT_SUBJECT_TYPE } from '../constants.ts';
 import { writeScriptEnd } from '../outcome/write-script-end.ts';
 import { readScript } from '../state/read-script.ts';
 import type { ScriptsScope } from '../types.ts';
-import { findCallingThread } from './find-calling-thread.ts';
 import { isOwnScript } from './is-own-script.ts';
 import type { ScriptPorts } from './types.ts';
 
@@ -47,7 +47,7 @@ export function buildStopScript(
         return done({ state: script.row.state });
       }
 
-      const caller = findCallingThread(tx.action.cause);
+      const caller = findAskingThread(tx.action.cause);
 
       await writeScriptEnd(tx, ports, {
         script,
