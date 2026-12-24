@@ -226,9 +226,10 @@ every skill in force.
 { skillID: string; version?: number } | { name: string } // by name for an included one
 // → what skills.list shows of it, and
 {
-  contents: { path: string; text: string | null }[]; // null once that version is forgotten
-  before: { path: string; text: string | null }[]; // what was in force for the name until then
-  yours: { path: string; text: string | null }[] | null; // the skill of yours behind it, if any
+  contents: { path: string; text: string }[];
+  before: { path: string; text: string }[] | null; // what was in force for the name until then
+  // null once that is forgotten, because a forgotten version has no paths left either
+  yours: { path: string; text: string }[] | null; // the skill of yours behind it, if any
   history: { changeID; kind; version: number; atMs: number; actorID: string }[]; // newest first
 }
 
