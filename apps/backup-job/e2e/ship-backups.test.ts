@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseReceipt } from '@heynixie/backup-set';
 import { resolveProgram } from '@zgeoff/rig/e2e';
@@ -62,9 +62,48 @@ async function setupTest() {
     return ended.stdout;
   };
 
+  const packsDir = join(folder, 'key-repository', 'data');
+
+  const updatePackFolders = (mode: number) => {
+    for (const name of readdirSync(packsDir)) {
+      chmodSync(join(packsDir, name), mode);
+    }
+  };
+
   return {
     folder,
     runJob,
+
+    // Restic with a storage that deletes no pack of the keys from the first removal on.
+    writeRefusingRestic: () => {
+      const path = join(folder, 'refusing-restic');
+
+      const lines = [
+        '#!/bin/sh',
+        'case "$RESTIC_REPOSITORY $*" in',
+        `  *key-repository*" forget "*) chmod a-w '${packsDir}'/* ;;`,
+        'esac',
+        `exec '${Bun.which(restic) ?? restic}' "$@"`,
+      ];
+
+      writeFileSync(path, lines.join('\n'));
+      chmodSync(path, 0o755);
+
+      return path;
+    },
+    refuseDeletes: () => {
+      updatePackFolders(0o555);
+    },
+    allowDeletes: () => {
+      updatePackFolders(0o755);
+    },
+
+    // How many packs of keys storage holds. The one snapshot of a set takes two: its file, and its list
+    // of files.
+    countKeyPacks: () =>
+      readdirSync(packsDir, { recursive: true, withFileTypes: true }).filter((entry) =>
+        entry.isFile(),
+      ).length,
     repositories: {
       data: openRepository('data', 'data-repository', 'data-word'),
       keys: openRepository('keys', 'key-repository', 'key-word'),
@@ -184,6 +223,76 @@ test.skipIf(isResticMissing)(
           tags: ['publish-2', 'seq-200', 'copy-copy-2', 'line-0-0-first'],
         }),
       ],
+    });
+  },
+);
+
+test.skipIf(isResticMissing)(
+  'it fails the set while storage refuses to delete the bytes of the older keys',
+  async () => {
+    const ctx = await setupTest();
+
+    await seedPublishedSet(ctx.repositories, {
+      publish: 1,
+      logSeq: 100,
+      folder: join(ctx.folder, 'earlier'),
+    });
+
+    ctx.stage(2, 200);
+
+    const job = await ctx.runJob(['run'], { NIXIE_BACKUP_RESTIC: ctx.writeRefusingRestic() });
+
+    ctx.allowDeletes();
+
+    expect({
+      exitCode: job.exitCode,
+      receipt: ctx.readReceipt('000000000002'),
+      keyPacks: ctx.countKeyPacks(),
+    }).toStrictEqual({
+      exitCode: 1,
+      receipt: {
+        format: 1,
+        set: 2,
+        outcome: 'failed',
+        failure:
+          'storage still holds keys that the job removed; let the job delete from the key repository',
+      },
+      keyPacks: 4,
+    });
+  },
+);
+
+test.skipIf(isResticMissing)(
+  'it tells that storage kept the bytes of a removed key, until a later removal takes them too',
+  async () => {
+    const ctx = await setupTest();
+
+    const keys = ctx.repositories.keys;
+    const earlier = join(ctx.folder, 'earlier');
+    const older = join(writeStagedSet(earlier, { set: 1, logSeq: 100 }), 'keys.db');
+    const newer = join(writeStagedSet(earlier, { set: 2, logSeq: 200 }), 'keys.db');
+    const mark = { logSeq: 100, copyID: 'copy-1', lines: [{ lineID: 'first', fromSeq: 0 }] };
+
+    await keys.create();
+
+    const olderID = await keys.writeFile(older, 'keys.db', { ...mark, publish: 1 });
+    const newerID = await keys.writeFile(newer, 'keys.db', { ...mark, publish: 2 });
+
+    ctx.refuseDeletes();
+
+    await keys.removeSnapshots([olderID]);
+
+    const refused = { hasLeftovers: await keys.readHasLeftovers(), packs: ctx.countKeyPacks() };
+
+    ctx.allowDeletes();
+
+    await keys.removeSnapshots([newerID]);
+
+    const allowed = { hasLeftovers: await keys.readHasLeftovers(), packs: ctx.countKeyPacks() };
+
+    expect({ refused, allowed }).toStrictEqual({
+      refused: { hasLeftovers: true, packs: 4 },
+      allowed: { hasLeftovers: false, packs: 0 },
     });
   },
 );

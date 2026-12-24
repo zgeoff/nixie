@@ -92,6 +92,37 @@ test('it finishes a snapshot by taking its tag off', async () => {
   expect(ctx.readArgs()).toStrictEqual(['tag --remove unfinished d2']);
 });
 
+test.each([
+  ['a pack that its index no longer names', ['kept', 'gone'], true],
+  ['only packs that its index names', ['kept', 'other'], false],
+])('it says whether storage has leftovers when it holds %s', async (_name, stored, expected) => {
+  const ctx = setupTest();
+
+  ctx.end(
+    { stdout: `${stored.join('\n')}\n` },
+    { stdout: 'index-1\nindex-2\n' },
+    { stdout: '{\n  "packs": [{ "id": "kept", "blobs": [] }]\n}' },
+    { stdout: '{ "packs": [{ "id": "other", "blobs": [] }] }' },
+  );
+
+  const hasLeftovers = await ctx.open('writes').readHasLeftovers();
+
+  expect({ hasLeftovers, args: ctx.readArgs() }).toStrictEqual({
+    hasLeftovers: expected,
+    args: ['list packs', 'list index', 'cat index index-1', 'cat index index-2'],
+  });
+});
+
+test('it fails on an index in a shape it does not know, rather than calling storage clean', async () => {
+  const ctx = setupTest();
+
+  ctx.end({ stdout: 'pack\n' }, { stdout: 'index-1\n' }, { stdout: '{}' });
+
+  await expect(ctx.open('writes').readHasLeftovers()).rejects.toThrow(
+    'restic gave an index of the data repository in an unknown shape',
+  );
+});
+
 test('it prunes every byte that no snapshot holds', async () => {
   const ctx = setupTest();
 
