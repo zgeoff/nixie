@@ -282,11 +282,16 @@ function pickParts(node: SyntaxNode, kind: string): readonly unknown[] {
     return [node['typeParameters'], node['params'], node['returnType'] ?? pickReturned(node)];
   }
 
+  if (kind === 'CallExpression') {
+    return pickSchemaParts(node);
+  }
+
   const isHidden =
     kind === 'BlockStatement' ||
     kind === 'TemplateLiteral' ||
     (kind.endsWith('Expression') &&
       kind !== 'ObjectExpression' &&
+      kind !== 'ParenthesizedExpression' &&
       kind !== 'TSAsExpression' &&
       kind !== 'TSSatisfiesExpression');
 
@@ -308,4 +313,42 @@ function pickReturned(node: SyntaxNode): unknown {
   return statements.flatMap((statement: unknown) =>
     isRecord(statement) && statement['type'] === 'ReturnStatement' ? [statement['argument']] : [],
   );
+}
+
+const keyedCalls = new Set(['object', 'strictObject', 'looseObject', 'extend', 'safeExtend']);
+
+// The parts that hold the keys of a zod schema that a chain of calls on z builds, such as
+// z.object({ on: z.string() }).meta({ field: 'trigger' }), or none for any other call. An object
+// that another call takes, such as meta, holds options and no key of a value.
+function pickSchemaParts(node: SyntaxNode): readonly unknown[] {
+  const callee = node['callee'];
+  const from = isRecord(callee) ? callee['object'] : undefined;
+  const method = isRecord(callee) ? callee['property'] : undefined;
+
+  if (!isRecord(from) || !isRecord(method) || !isZodChain(from)) {
+    return [];
+  }
+
+  const taken: readonly unknown[] = Array.isArray(node['arguments']) ? node['arguments'] : [];
+
+  if (keyedCalls.has(String(method['name']))) {
+    return [from, ...taken.slice(0, 1)];
+  }
+
+  const parts = taken.flatMap((part) =>
+    isRecord(part) && part['type'] === 'ArrayExpression' ? part['elements'] : [part],
+  );
+
+  return [from, ...parts.filter((part) => isRecord(part) && isZodChain(part))];
+}
+
+function isZodChain(node: SyntaxNode): boolean {
+  if (node['type'] === 'Identifier') {
+    return node['name'] === 'z';
+  }
+
+  const callee = node['type'] === 'CallExpression' ? node['callee'] : undefined;
+  const from = isRecord(callee) ? callee['object'] : undefined;
+
+  return isRecord(from) && isZodChain(from);
 }
