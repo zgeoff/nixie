@@ -63,7 +63,8 @@ export function createPlaces(options: PlacesOptions) {
 
 - **A block is an entry in the list.** v1 rewrites a generated deny rule each time you block a
   place. Here one rule you can read denies `@blocked`, and places never edits a rule.
-- **One tool proposes a place, with or without a name.** v1 has a second tool for one contact.
+- **One tool proposes a place, with or without a name.** v1 has a second tool for one contact. The
+  card shows the name of a new entry alone, because a yes never renames a place you hold already.
 - **Approving a proposal takes no passkey tap, unless it lifts a block.** Marking the same place
   known on the page takes none either, and you can take a mark back at once.
 - **The list lives only in nixie.** v1 also reads a seed file from a repo.
@@ -73,8 +74,10 @@ export function createPlaces(options: PlacesOptions) {
   there. In v2 the [activity](activity.md) list shows it, and the places page shows the list as it
   stands.
 - **A block of an address also covers its forms with a plus part.** Blocking `robin@shop.example`
-  stops a mail to `robin+news@shop.example` too. In v1 it doesn't, and one more word in an address
-  would get past a block. A known address still covers itself alone.
+  stops a mail to `robin+news@shop.example` too, and blocking that one stops
+  `robin+news+daily@shop.example`. In v1 it doesn't, and one more word in an address would get past
+  a block. A block of a form with a plus part leaves `robin@shop.example` open, so block that
+  address to stop them all. A known address still covers itself alone.
 - **You can't block a public suffix**, such as `co.uk`, because a block covers every site under it.
 - **An addition: you can forget an entry for good**, as with every other record in nixie.
 
@@ -127,8 +130,12 @@ and list uses that function.
   domain in its own letters, and the keeper runs this function on what it is given.
 - Text with a name around an address, such as `Robin <robin@shop.example>`, is unreadable, because
   the name could look like another address. So is an address with a space, a bracket, a quote, a
-  comma, a `*` or a character that doesn't show.
-- Digits with no `+` and no dot are unreadable. A browser would read them as an IP address.
+  comma, a `*`, a character that doesn't show or shows as a blank, or one that only looks like
+  another, such as the wide form of `@`.
+- Digits with no `+` and no dot are unreadable, with dashes between them too. A browser would read
+  them as an IP address or as the name of a site.
+- An IPv4 address in its IPv6 form, such as `[::ffff:93.184.216.34]`, is the IPv4 address, because a
+  request to it reaches the same machine.
 - `www.` stays when the rest is a public suffix. v1's package for public suffixes, `tldts`, comes
   along.
 
@@ -281,7 +288,9 @@ list is short.
 - Switching a blocked place to Known, or removing it, runs `places.lift-block` and asks for a tap.
 - Forget is on each row. It runs `kernel.forget`, which erases the words as well. For a blocked
   place the page says that nixie can reach the place again, and the forget takes a tap.
-- While the assistant acts in a browser, an alert says so and the controls are off.
+- While the assistant acts in a browser, an alert says so and the controls are off. The page alone
+  holds back a forget then, because `kernel.forget` asks no feature whether it may run. A forget of
+  a blocked place still takes your tap.
 
 The module also names a place for other pages, such as the place "Sam" on the activity page.
 
