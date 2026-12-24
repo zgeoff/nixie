@@ -10,18 +10,20 @@ const entryFolder = join(import.meta.dir, '..', '..', 'web');
 // Each built file's bytes by its path under the build folder.
 type ClientBuild = ReadonlyMap<string, Uint8Array>;
 
-type WebEntry = 'main.ts' | 'test-utils/start-garden-web.tsx';
+type WebEntry = 'main.ts' | 'test-utils/start-garden-web.tsx' | 'test-utils/start-shelf-web.tsx';
 
-// A build runs React Compiler and takes several seconds. Both clients are built while the test file
+// A build runs React Compiler and takes several seconds. Every client is built while the test file
 // loads, so the cost never lands on whichever test runs first.
-const [client, gardenClient] = await Promise.all([
+const [client, gardenClient, shelfClient] = await Promise.all([
   createClientBuild('main.ts'),
   createClientBuild('test-utils/start-garden-web.tsx'),
+  createClientBuild('test-utils/start-shelf-web.tsx'),
 ]);
 
 const builds: Readonly<Record<WebEntry, ClientBuild>> = {
   'main.ts': client,
   'test-utils/start-garden-web.tsx': gardenClient,
+  'test-utils/start-shelf-web.tsx': shelfClient,
 };
 
 // Writes the web client's build into a folder of its own in folder, and returns that folder. The

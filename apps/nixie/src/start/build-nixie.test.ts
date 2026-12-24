@@ -98,7 +98,9 @@ function setupTest() {
 
       const testHost = await startTestHost({
         features: [nixie.built.ruling.feature, shed],
-        services: [nixie.built.signedIn],
+
+        // The rules tell the conversation about its mandates, through the threads.
+        services: [nixie.built.signedIn, nixie.built.search, nixie.built.assistant.threads],
         policy: nixie.policy,
         actors: Object.values(actors),
       });

@@ -149,7 +149,7 @@ async function readClient(
   }
 
   // Without the secret, the token site could take a live sign-in for one that ended.
-  if (client.kind === 'missing' || !mayRead) {
+  if (client.kind !== 'present' || !mayRead) {
     throw new GrantFailureError('nixie holds no client secret for this account', {
       why: 'missing',
       trouble: 'refused',

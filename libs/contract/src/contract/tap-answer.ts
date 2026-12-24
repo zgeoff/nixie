@@ -15,6 +15,8 @@ export const tapAnswer = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('tap-refused'),
-    why: tapRefusedWhy,
+
+    // wrong-key: the key beside the tap doesn't open the lock.
+    why: z.enum([...tapRefusedWhy.options, 'wrong-key']),
   }),
 ]);

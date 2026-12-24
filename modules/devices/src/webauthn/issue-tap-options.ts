@@ -6,6 +6,9 @@ import type { TapOptions } from '../types.ts';
 export async function issueTapOptions(
   rpID: string,
   credentialIDs: readonly string[],
+
+  // What the passkey derives a key from, in base64url, or null for a tap that opens nothing.
+  salt: string | null = null,
 ): Promise<TapOptions> {
   const generated = await generateAuthenticationOptions({ rpID });
 
@@ -15,5 +18,6 @@ export async function issueTapOptions(
     timeout: CHALLENGE_LIFETIME_MS,
     allowCredentials: credentialIDs.map((id) => ({ id, type: 'public-key' })),
     userVerification: 'required',
+    ...(salt === null ? {} : { extensions: { prf: { eval: { first: salt } } } }),
   };
 }

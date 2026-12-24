@@ -10,7 +10,7 @@ import { collectAnswerText } from './build-model-request.ts';
 import { pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickOpenedScope } from './pick-opened-scope.ts';
 import { pickUnkeptAnswer } from './pick-unkept-answer.ts';
-import { readHasLostWords } from './read-has-lost-words.ts';
+import { probeRequestLost } from './probe-request-lost.ts';
 import type { AnswerEvent } from './run-model-request.ts';
 import { sendTurnRestarted } from './send-turn-restarted.ts';
 import { sendUpdate } from './send-update.ts';
@@ -19,9 +19,9 @@ import type { AnsweredRequest, StepRun } from './types.ts';
 import { writeForgottenAnswer } from './write-forgotten-answer.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
-// The answer, its reply and the turn's end commit together, so a kill can neither lose the reply
-// nor deliver it twice. A rollback still hands the thread the request's end, with its usage, so a
-// repeat counts it no more. A repeat that no longer fits what the thread holds is dropped.
+// The answer, its reply and the turn's end commit together, so a kill can neither lose the reply nor
+// deliver it twice. After a rollback the request's end is recorded with its usage, so a repeat counts it
+// no more. A repeat that no longer fits is dropped, and so is an answer about something forgotten.
 export async function writeAnswer(
   run: StepRun,
   turnID: string,
@@ -57,9 +57,9 @@ export async function writeAnswer(
       isFree: false,
     } as const;
 
-    const hasLost = await readHasLostWords(tx, run, answer.sentIDs);
+    const isLost = await probeRequestLost(tx, run, answer.sentIDs);
 
-    if (hasLost) {
+    if (isLost) {
       await writeForgottenAnswer(tx, run, ended);
 
       return false;
@@ -161,7 +161,7 @@ function collectToolUseInputs(event: AnswerEvent): Map<string, JsonObject> {
 }
 
 // Whether a held answer no longer fits what the thread holds now: the user interrupted, something came
-// that the model has yet to read, or its request held words that were forgotten since.
+// that the model has yet to read, or something its request held was forgotten since.
 async function readIsStale(
   tx: ReadTx<LoopScope>,
   run: StepRun,
@@ -171,9 +171,9 @@ async function readIsStale(
 
   const records = pickCurrentTranscript(stored);
 
-  const hasLost = await readHasLostWords(tx, run, answer.sentIDs);
+  const isLost = await probeRequestLost(tx, run, answer.sentIDs);
 
-  return hasLost || run.thread.step.isInterrupted() || pickUnkeptAnswer(answer, records) === null;
+  return isLost || run.thread.step.isInterrupted() || pickUnkeptAnswer(answer, records) === null;
 }
 
 // Every token the request read, and the answer's, which the next request reads too.

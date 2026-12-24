@@ -122,6 +122,10 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'devices.read-lock': ['you'],
     'devices.lock': ['you'],
     'devices.set-auto-lock': ['you'],
+    'secrets.set-up-lock': ['you'],
+    'secrets.add-lock-copy': ['you'],
+    'secrets.replace-recovery-copy': ['you'],
+    'secrets.reveal': ['you'],
     'models.read': ['you'],
     'models.read-sign-in': ['you'],
     'models.connect': ['you'],
@@ -156,9 +160,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'files.open': ['you'],
     'files.list': ['you'],
     'health.read': ['you'],
-
-    // No thread holds it until a request to the model carries pictures, since it would show nothing.
-    'files.look': [],
+    'files.look': threads,
 
     // The codes that sign a device in while nobody can.
     'devices.issue-operator-code': ['host'],

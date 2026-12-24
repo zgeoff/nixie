@@ -18,7 +18,7 @@ async function setupTest() {
 
   const plant = kit.operation({
     description: 'Plants seeds.',
-    input: z.object({ seeds: z.string() }),
+    input: z.object({ seeds: z.string().trim() }),
     output: z.null(),
     impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
     describe: (input) => ({ sentence: `Plant ${input.seeds}.`, fields: [] }),
@@ -81,6 +81,14 @@ test('it gives the action behind a card, with its input', async () => {
     operation: 'garden.plant',
     input: { seeds: 'beans' },
   });
+});
+
+test('it gives the input as the operation reads it', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.askToPlant('  beans ');
+  const action = await ctx.read(asked.questionID);
+
+  expect(action?.input).toStrictEqual({ seeds: 'beans' });
 });
 
 test('it gives null once the action was forgotten', async () => {

@@ -41,9 +41,9 @@ export function buildPurse(fill: FillPage) {
         impact: () => inside,
         describe: (input) => ({ sentence: `Keep the card ${input.label}`, fields: [] }),
         apply: async (tx, input) => {
-          const card = await cards.put(tx, input);
+          const addedCard = await cards.put(tx, input);
 
-          return done({ card });
+          return done({ card: addedCard.ref });
         },
       }),
       'purse.pay': kit.operation({

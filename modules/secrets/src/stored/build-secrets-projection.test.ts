@@ -108,6 +108,8 @@ test('it reads the sealed value and label after a restart', async () => {
         version: 1,
         isEnded: false,
         isTooShortToScrub: false,
+        lockID: null,
+        fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
       },
     ],
   });
@@ -145,7 +147,15 @@ test('it lists a secret whose payload is damaged with no label', async () => {
   const list = await ctx.list();
 
   expect(list).toStrictEqual([
-    { ref: head.ref, label: null, version: 1, isEnded: false, isTooShortToScrub: false },
+    {
+      ref: head.ref,
+      label: null,
+      version: 1,
+      isEnded: false,
+      isTooShortToScrub: false,
+      lockID: null,
+      fingerprint: null,
+    },
   ]);
 });
 
@@ -176,10 +186,42 @@ test('it lists 4 secrets, and adds them to the scrub, in as many statements as 1
   await ctx.readIntoScrub();
 
   expect(list).toStrictEqual([
-    { ref: first.ref, label: 'seed shop', version: 1, isEnded: false, isTooShortToScrub: false },
-    { ref: second.ref, label: 'bulb shop', version: 1, isEnded: false, isTooShortToScrub: false },
-    { ref: third.ref, label: 'tool shop', version: 1, isEnded: false, isTooShortToScrub: false },
-    { ref: fourth.ref, label: 'pot shop', version: 1, isEnded: false, isTooShortToScrub: false },
+    {
+      ref: first.ref,
+      label: 'seed shop',
+      version: 1,
+      isEnded: false,
+      isTooShortToScrub: false,
+      lockID: null,
+      fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
+    },
+    {
+      ref: second.ref,
+      label: 'bulb shop',
+      version: 1,
+      isEnded: false,
+      isTooShortToScrub: false,
+      lockID: null,
+      fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
+    },
+    {
+      ref: third.ref,
+      label: 'tool shop',
+      version: 1,
+      isEnded: false,
+      isTooShortToScrub: false,
+      lockID: null,
+      fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
+    },
+    {
+      ref: fourth.ref,
+      label: 'pot shop',
+      version: 1,
+      isEnded: false,
+      isTooShortToScrub: false,
+      lockID: null,
+      fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
+    },
   ]);
 
   expect({ list: listFour.length, scrub: scrubFour.length }).toStrictEqual({
@@ -245,7 +287,17 @@ test('it replaces a secret whose current payload is damaged, with no label, and 
   expect({ replaced, read, list, damaged: damaged.kind }).toStrictEqual({
     replaced: { kind: 'applied', version: 2 },
     read: { kind: 'present', value: 'trowel-token-2' },
-    list: [{ ref: head.ref, label: null, version: 2, isEnded: false, isTooShortToScrub: false }],
+    list: [
+      {
+        ref: head.ref,
+        label: null,
+        version: 2,
+        isEnded: false,
+        isTooShortToScrub: false,
+        lockID: null,
+        fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
+      },
+    ],
     damaged: 'erased',
   });
 });
@@ -316,6 +368,8 @@ test('it reads the current value after a replace, a restart and a rebuild', asyn
         version: 2,
         isEnded: false,
         isTooShortToScrub: false,
+        lockID: null,
+        fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
       },
     ],
   });

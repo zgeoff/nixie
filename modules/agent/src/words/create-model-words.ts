@@ -1,17 +1,18 @@
 import type { ShortIDs, WiredRead } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import type { ThreadFiles } from '../types.ts';
 import { bindShortIDs } from './bind-short-ids.ts';
 import { buildModelSchema } from './schema/build-model-schema.ts';
 import { resolveInput } from './translate/resolve-input.ts';
 import { resolveOutput } from './translate/resolve-output.ts';
-import type { BoundShortIDs, ModelWords, ThreadFiles, WordsPlace } from './types.ts';
+import type { BoundShortIDs, ModelWords, WordsPlace } from './types.ts';
 
 export interface ModelWordsOptions {
   // The user's IANA zone, such as Australia/Sydney.
   readonly readZone: (wired: WiredRead) => Promise<string>;
 
   // null shows each file by its ID alone.
-  readonly files: ThreadFiles | null;
+  readonly files: Pick<ThreadFiles, 'readInfo'> | null;
 }
 
 // The one translation between what nixie stores and what a model reads and writes. Every surface

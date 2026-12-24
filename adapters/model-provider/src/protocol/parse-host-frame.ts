@@ -2,6 +2,7 @@ import { isOneOf, isRecord } from '@zgeoff/std';
 import { EFFORTS } from '../constants.ts';
 import type {
   ModelMessage,
+  ModelPicture,
   ModelRequest,
   ProviderCredential,
   ProviderProfile,
@@ -165,8 +166,18 @@ function parseMessage(value: unknown): ModelMessage | null {
     return null;
   }
 
+  const pictures = parsePictures(value['pictures']);
+
+  if (pictures === null) {
+    return null;
+  }
+
+  const pictured = pictures.length === 0 ? {} : { pictures };
+
   if (value['role'] === 'user') {
-    return typeof value['text'] === 'string' ? { role: 'user', text: value['text'] } : null;
+    return typeof value['text'] === 'string'
+      ? { role: 'user', text: value['text'], ...pictured }
+      : null;
   }
 
   if (value['role'] === 'assistant') {
@@ -185,6 +196,48 @@ function parseMessage(value: unknown): ModelMessage | null {
     typeof isError === 'boolean' &&
     typeof text === 'string' &&
     loads !== null
-    ? { role: 'result', toolUseID, name, isError, text, ...(loads.length === 0 ? {} : { loads }) }
+    ? {
+        role: 'result',
+        toolUseID,
+        name,
+        isError,
+        text,
+        ...pictured,
+        ...(loads.length === 0 ? {} : { loads }),
+      }
+    : null;
+}
+
+// No picture at all reads as none, and one that the guest can't read makes the whole frame unreadable.
+function parsePictures(value: unknown): readonly ModelPicture[] | null {
+  if (value === undefined) {
+    return [];
+  }
+
+  if (!Array.isArray(value)) {
+    return null;
+  }
+
+  const pictures = value.map((picture: unknown) => parsePicture(picture));
+
+  return pictures.every((picture) => picture !== null) ? pictures : null;
+}
+
+const MEDIA_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
+
+function parsePicture(value: unknown): ModelPicture | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  const marker = value['marker'];
+  const mediaType = value['mediaType'];
+  const data = value['data'];
+
+  return (marker === undefined || typeof marker === 'string') &&
+    typeof mediaType === 'string' &&
+    isOneOf(mediaType, MEDIA_TYPES) &&
+    typeof data === 'string'
+    ? { ...(marker === undefined ? {} : { marker }), mediaType, data }
     : null;
 }

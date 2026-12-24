@@ -58,6 +58,7 @@
   },
   "devDependencies": {
     "@heynixie/backup-set": "workspace:*",
+    "@heynixie/mcp": "workspace:*",
     "@heynixie/sandbox-docker": "workspace:*",
     "@heynixie/web": "workspace:*",
     "@tanstack/react-router": "catalog:",

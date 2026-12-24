@@ -2,6 +2,8 @@ import type { WriteTx } from '@heynixie/kernel';
 import type { ThreadMessage } from '../../types.ts';
 import { EVENTS_TYPE, LOOP_KINDS } from '../constants.ts';
 import type { TurnGaps } from '../render/format-turn-gaps.ts';
+import { toFilesClear } from '../state/to-files-clear.ts';
+import type { KeptFiles } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import type { Batch } from './pick-batch.ts';
@@ -9,6 +11,7 @@ import { pickDeviceFacts } from './pick-device-facts.ts';
 import { pickMessageTags } from './pick-message-tags.ts';
 import { pickShownItemIssue } from './pick-shown-item-issue.ts';
 import { pickTurnScope } from './pick-turn-scope.ts';
+import { toPastedPayload } from './to-pasted-payload.ts';
 import type { LoopThread, UnreadMessage } from './types.ts';
 
 export interface TakenInputs extends Batch {
@@ -17,6 +20,9 @@ export interface TakenInputs extends Batch {
 
   // The gaps before the turn, for messages that start one.
   readonly gaps?: TurnGaps;
+
+  // The files of each message, by the message's ID.
+  readonly kept: ReadonlyMap<string, KeptFiles>;
 }
 
 // Keeps each message that still has words as an input of the turn, in the caller's transaction, apart
@@ -42,6 +48,7 @@ export async function writeInputs(
         ...pickMessageShownItems(message),
         ...pickWake(message),
         ...(taken.isEnded && message === kept.at(-1) ? { endsBatch: true } : {}),
+        ...toFilesClear(taken.kept.get(message.messageID) ?? {}),
         ...(message === kept[0] ? { ...taken.gaps } : {}),
         ...pickTurnScope(thread),
       },
@@ -49,8 +56,10 @@ export async function writeInputs(
         text: message.text,
         from: message.from,
         ...(message.sender === undefined ? {} : { sender: message.sender }),
+        ...toPastedPayload(message),
         ...pickDeviceFacts(message),
         ...(message.changed === undefined ? {} : { changed: { ...message.changed } }),
+        ...(message.isSpoken === true ? { isSpoken: true } : {}),
       },
       references: [
         { role: 'copies', target: message.source },

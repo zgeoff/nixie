@@ -1,5 +1,5 @@
 import type { LoopRecord } from '../state/types.ts';
-import { isFailedCompaction } from './pick-step.ts';
+import { isFailedCompaction } from './is-failed-compaction.ts';
 import type { KnownTurn } from './types.ts';
 
 // What the records tell of an open turn that this process meets for the first time. One that has an

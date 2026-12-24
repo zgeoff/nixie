@@ -44,6 +44,7 @@ services:
       NIXIE_MODEL_EFFORT: low
       # the model's context window in tokens, from the provider's model list
       NIXIE_MODEL_CONTEXT_WINDOW: '1000000'
+      NIXIE_MODEL_SEES_PICTURES: 'yes'
       # a host that counts each preview's model spend names the route its model gateway holds for
       # this preview, which goes in front of every model API path; empty, the calls take none
       NIXIE_MODEL_BASE_URL: http://127.0.0.1:8082${PREVIEW_MODEL_ROUTE:+/$PREVIEW_MODEL_ROUTE}

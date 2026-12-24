@@ -53,6 +53,8 @@ export function buildGardenSurface(parts: GardenSurfaceParts): AgentSurface {
     wordMessage: async (_wired, message, reader) => {
       await hooks.reading?.(reader);
 
+      const words = wordValue(message, (operation) => reader.findOperation(operation)?.description);
+
       return {
         messageID: message.id,
         atMs: message.atMs,
@@ -60,7 +62,8 @@ export function buildGardenSurface(parts: GardenSurfaceParts): AgentSurface {
         ...(message.from.kind === 'actor' || message.from.kind === 'user'
           ? {}
           : { messageType: hooks.messageType ?? 'message' }),
-        text: wordValue(message, (operation) => reader.findOperation(operation)?.description),
+        text: words,
+        ...hooks.attached.get(words ?? ''),
         source: { type: 'threads.message', id: message.id },
         ...(message.from.kind === 'feature' ? { shownItems: hooks.shownItems ?? [] } : {}),
         ...(message.from.kind === 'feature' && hooks.changed !== undefined
@@ -126,14 +129,6 @@ function wordResult(result: ActionResult | OverLimit): string {
   return result.kind === 'failed' ? result.reason : `The action is ${result.kind}.`;
 }
 
-function pickAuthor(message: Message, threadID: string) {
-  if (message.from.kind === 'thread' && message.from.threadID === threadID) {
-    return 'assistant';
-  }
-
-  return message.from.kind === 'feature' ? 'sender' : 'owner';
-}
-
 function wordValue(
   message: Message,
   findDescription: (operation: string) => string | undefined,
@@ -149,4 +144,12 @@ function wordValue(
   return lateResult.is(message)
     ? `Late: ${findDescription(message.value.operation) ?? 'gone'} ${wordResult(message.value.result)}`
     : `A message of type ${message.type}`;
+}
+
+function pickAuthor(message: Message, threadID: string) {
+  if (message.from.kind === 'thread' && message.from.threadID === threadID) {
+    return 'assistant';
+  }
+
+  return message.from.kind === 'feature' ? 'sender' : 'owner';
 }

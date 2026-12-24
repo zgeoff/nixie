@@ -2,13 +2,18 @@ import type { TurnFailure } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
+import { buildRecordTally } from './build-record-tally.ts';
+import { dropOmittedTurns } from './drop-omitted-turns.ts';
+import { isFailedCompaction } from './is-failed-compaction.ts';
 import { isOmittedTurn } from './is-omitted-turn.ts';
 import { pickOpenedScope } from './pick-opened-scope.ts';
-import { isFailedCompaction } from './pick-step.ts';
+import { pickPicturePlan } from './pick-picture-plan.ts';
+import { pickSentRecords } from './pick-sent-records.ts';
 import type { FailureReason, TurnEnd } from './pick-step.ts';
 import { pickWords } from './pick-words.ts';
 import { readPayloads } from './read-payloads.ts';
 import { renderTurnFailure } from './render-turn-failure.ts';
+import type { TurnFailureFacts } from './render-turn-failure.ts';
 import { sendUpdate } from './send-update.ts';
 import type { StepRun } from './types.ts';
 
@@ -54,7 +59,11 @@ async function readFailure(
   const canWriteAgain = run.thread.step.isLasting;
 
   return {
-    text: renderTurnFailure(reason, { outOfMemory, canWriteAgain }),
+    text: renderTurnFailure(reason, {
+      outOfMemory,
+      canWriteAgain,
+      pictures: pickHeldPictures(run),
+    }),
     lastError: outOfMemory === null ? await readLastError(run, turnID) : null,
   };
 }
@@ -76,6 +85,18 @@ async function readDetail(run: StepRun, ended: LoopRecord): Promise<string | nul
   const payloads = await run.ctx.read((tx) => readPayloads(tx, [ended], REQUEST_ENDED_KIND));
 
   return pickWords(LOOP_KINDS.requestEnded, payloads.get(ended.eventID))?.detail ?? null;
+}
+
+// The pictures of the request that the model refused, which the same records give again.
+function pickHeldPictures(run: StepRun): TurnFailureFacts['pictures'] {
+  const limit = run.runtime.files === null ? null : run.runtime.pictureLimit;
+  const plan = pickPicturePlan(pickSentRecords(dropOmittedTurns(run.records)), limit);
+
+  const count = run.records
+    .filter((record) => plan.carried.has(record.eventID))
+    .reduce((total, record) => total + buildRecordTally(record).count, 0);
+
+  return limit === null || count === 0 ? null : { count, limit };
 }
 
 // The detail of the newest request that failed since the turn's last answer, because the answer ended

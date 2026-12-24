@@ -117,3 +117,62 @@ test('it refuses a result that answers no earlier tool use of its name', () => {
 
   expect(() => parseV2Recording(recording)).toThrowWithMessage(Error, /each result answers/u);
 });
+
+test('it reads the pictures of a message and of a result, each after its text', () => {
+  const recording = {
+    steps: [{ name: 'a look', firstRequest: 0 }],
+    requests: [
+      {
+        cacheKey: 'a-key',
+        system: 'You keep a garden.',
+        tools: [],
+        messages: [
+          {
+            role: 'user',
+            text: 'Which bean?\n<dropped-image n="1"/>',
+            pictures: [
+              { marker: '<dropped-image n="1"/>', mediaType: 'image/png', data: 'YmVhbg==' },
+            ],
+          },
+          {
+            role: 'assistant',
+            source: { provider: 'scripted', api: 'anthropic-messages', model: 'orchard-large' },
+            content: [{ type: 'tool-use', id: 'call-1', name: 'files_look', input: {} }],
+          },
+          {
+            role: 'result',
+            toolUseID: 'call-1',
+            name: 'files_look',
+            isError: false,
+            text: 'Shown.',
+            pictures: [{ mediaType: 'image/jpeg', data: 'cG9k' }],
+          },
+        ],
+      },
+    ],
+  };
+
+  const [request] = parseV2Recording(recording).requests;
+
+  expect(request?.messages.map((message) => message.blocks)).toStrictEqual([
+    [
+      { kind: 'text', text: 'Which bean?\n<dropped-image n="1"/>' },
+      {
+        kind: 'image',
+        mediaType: 'image/png',
+        bytes: 4,
+        digest: expect.stringMatching(/^[0-9a-f]{8}$/u),
+      },
+    ],
+    [{ kind: 'call', name: 'files_look', input: {} }],
+    [
+      { kind: 'text', text: 'Shown.' },
+      {
+        kind: 'image',
+        mediaType: 'image/jpeg',
+        bytes: 3,
+        digest: expect.stringMatching(/^[0-9a-f]{8}$/u),
+      },
+    ],
+  ]);
+});

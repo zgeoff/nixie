@@ -74,6 +74,10 @@ export const TAP_LEVELS = {
   'devices.issue-code': 'none',
   'devices.revoke-passkey': 'fresh',
   'devices.set-auto-lock': 'fresh',
+  'secrets.set-up-lock': 'fresh',
+  'secrets.add-lock-copy': 'fresh',
+  'secrets.replace-recovery-copy': 'fresh',
+  'secrets.reveal': 'fresh',
 } as const;
 
 // How long nixie keeps what each action returned before it erases it.

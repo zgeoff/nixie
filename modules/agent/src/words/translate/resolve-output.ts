@@ -1,7 +1,8 @@
 import { isRecord } from '@zgeoff/std';
+import type { ThreadFileInfo } from '../../types.ts';
 import { OUTSIDE_TEXT_MARK } from '../constants.ts';
 import { renderZonedTime } from '../time/render-zoned-time.ts';
-import type { BoundShortIDs, DamagedFile, ShownOutput, ThreadFileInfo } from '../types.ts';
+import type { BoundShortIDs, DamagedFile, ShownOutput } from '../types.ts';
 import { buildReplacedPath, buildReplacedValue } from './build-replaced-value.ts';
 import type { Replacement } from './build-replaced-value.ts';
 import { collectFieldSlots } from './collect-field-slots.ts';

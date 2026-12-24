@@ -89,8 +89,13 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
 
   return {
     // Keeps the value as one of the probe's secrets, and returns its ref.
-    put: (value: string) =>
-      started.nixie.host.writePorts((wired) => tokens.put({ wired }, { value, label: 'the shed' })),
+    put: async (value: string) => {
+      const added = await started.nixie.host.writePorts((wired) =>
+        tokens.put({ wired }, { value, label: 'the shed' }),
+      );
+
+      return added.ref;
+    },
 
     // Has the conversation read the site with the secret, and returns what the action kept of the
     // reply.

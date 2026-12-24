@@ -153,6 +153,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       once: reached?.storesResult === false ? null : (options.once ?? null),
       waitForOutcomeMs: options.waitForOutcomeMs ?? null,
       signal: options.signal ?? null,
+      onStarted: options.onStarted ?? null,
     });
   };
 
@@ -184,6 +185,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       return {
         kind: 'parsed',
         inputDigest: buildInputDigest(entry.name, open, deps.env.fingerprint),
+        input: parsed.value,
       };
     },
     listOffered: async (wired) => {

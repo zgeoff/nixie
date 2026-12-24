@@ -1,5 +1,12 @@
 import type { SubjectRef } from '@heynixie/kernel';
-import type { ContextQuery, FailureKind, ModelChoice, Stop, TurnOutcome } from '../../types.ts';
+import type {
+  ContextQuery,
+  FailureKind,
+  FileRef,
+  ModelChoice,
+  Stop,
+  TurnOutcome,
+} from '../../types.ts';
 import type { ToolUseOutcome } from '../types.ts';
 
 export type RequestPurpose = 'turn' | 'compaction';
@@ -19,6 +26,29 @@ export type ClearReason = RenewalReason | 'fresh';
 export interface ToolUseRef {
   readonly id: string;
   readonly name: string;
+}
+
+// Why no request shows a picture that a record names.
+export type UnshownReason = 'missing' | 'damaged' | 'unreadable' | 'too-big';
+
+// A file as the record that names it keeps it, with no name, since a name is the file's own words.
+export interface KeptFile extends FileRef {
+  // Left out for a file that couldn't be read.
+  readonly mediaType?: string;
+
+  // The size of the copy that a request carries, for a picture, and of the file for any other.
+  readonly bytes?: number;
+  readonly durationMs?: number;
+
+  // Set once for a picture that no request can show, so each request leaves out the same ones.
+  readonly unshown?: UnshownReason;
+}
+
+// The files a record brought: those that came with a message, and the pictures that a feature or a
+// tool showed. Each is left out when there is none.
+export interface KeptFiles {
+  readonly files?: readonly KeptFile[];
+  readonly pictures?: readonly KeptFile[];
 }
 
 // The loop's one table. Each row is a projection of one loop event and holds no words.
@@ -79,7 +109,8 @@ export type LoopRecord = RecordBase &
 
         // The last message that its request takes, as nothing joins a task's brief.
         readonly endsBatch?: true;
-      } & ShownTime)
+      } & ShownTime &
+        KeptFiles)
     | {
         readonly kind: 'input';
         readonly turnID: string;
@@ -182,6 +213,9 @@ export type LoopRecord = RecordBase &
 
         // The action the tool use ran, left out when it ran none.
         readonly actionID?: string;
+
+        // The pictures the result showed.
+        readonly pictures?: readonly KeptFile[];
       }
     | {
         readonly kind: 'request-ended';

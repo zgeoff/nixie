@@ -56,6 +56,12 @@ test('it asks for a tap of any live passkey at the address nixie is served on', 
       userVerification: 'required',
       timeout: 300_000,
     }),
+    passkeys: [
+      {
+        credentialID: ctx.passkey.authenticator.credentialID,
+        passkeyID: ctx.passkey.passkeyID,
+      },
+    ],
   });
 });
 
@@ -362,4 +368,20 @@ test('it opens no window for the tap that set when the browser locks itself', as
   const result = await ctx.readWindow();
 
   expect(result).toBeNull();
+});
+
+test('it asks for the key that the passkey derives from the salt, and for none with no salt', async () => {
+  const ctx = await setupTest();
+
+  const asking = { sessionID: ctx.laptop, purpose: ctx.sow };
+
+  const salted = await ctx.device().taps.ask({ ...asking, salt: 'c2FsdA' });
+  const plain = await ctx.device().taps.ask({ ...asking, salt: null });
+
+  invariant(salted.kind === 'asked' && plain.kind === 'asked', 'the passkey can answer');
+
+  expect([salted.options.extensions, plain.options.extensions]).toStrictEqual([
+    { prf: { eval: { first: 'c2FsdA' } } },
+    undefined,
+  ]);
 });

@@ -193,6 +193,8 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   },
   { from: 'modules/secrets/src/scan/a.ts', specifier: 're2js', names: [] },
   { from: 'modules/secrets/src/fetch/a.ts', specifier: 're2js', names: ['key-shapes'] },
+  { from: 'modules/secrets/src/lock/cipher/a.ts', specifier: 'node:crypto', names: [] },
+  { from: 'modules/secrets/src/lock/a.ts', specifier: 'node:crypto', names: ['cipher'] },
   { from: 'modules/devices/src/webauthn/a.ts', specifier: '@simplewebauthn/server', names: [] },
   {
     from: 'modules/http-surface/src/a.ts',

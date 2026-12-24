@@ -2,9 +2,14 @@ import type { JsonObject } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 import { LOOP_KINDS } from '../constants.ts';
+import { KEPT_FILES_SCHEMA } from '../state/kept-files-schema.ts';
 
 const words = z.object({ text: z.string() });
 const changed = z.object({ operation: z.string(), text: z.string() });
+
+const pasted = z.array(
+  z.object({ start: z.number(), end: z.number(), source: z.enum(['pasted', 'dropped']) }),
+);
 
 // The author, the zone and the device are the message's own, and a wake's text has none.
 const input = z.object({
@@ -15,6 +20,8 @@ const input = z.object({
   session: z.string().exactOptional(),
   writtenAtMs: z.number().exactOptional(),
   changed: changed.exactOptional(),
+  isSpoken: z.literal(true).exactOptional(),
+  pasted: pasted.exactOptional(),
 });
 
 const jsonObject = z.custom<JsonObject>((value) => isRecord(value) && !Array.isArray(value));
@@ -102,7 +109,10 @@ const historyMessage = z.object({
   session: z.string().exactOptional(),
   writtenAtMs: z.number().exactOptional(),
   isSpoken: z.literal(true).exactOptional(),
+  isCutShort: z.literal(true).exactOptional(),
   blockID: z.string().exactOptional(),
+  pasted: pasted.exactOptional(),
+  ...KEPT_FILES_SCHEMA.shape,
 });
 
 // The words that each transcript event holds. An event of any other kind holds none.

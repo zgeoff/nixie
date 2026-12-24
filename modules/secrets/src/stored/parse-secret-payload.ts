@@ -9,10 +9,18 @@ const textOrNone = z
   .optional()
   .transform((text) => (typeof text === 'string' ? text : null));
 
+const lockedValueSchema = z.object({ sealed: z.string(), boundTo: z.string() });
+
+const lockedOrNone = z
+  .unknown()
+  .optional()
+  .transform((locked) => lockedValueSchema.safeParse(locked).data ?? null);
+
 const secretPayloadSchema = z.object({
   value: textOrNone,
   label: textOrNone,
   shortID: textOrNone,
+  locked: lockedOrNone,
 });
 
 // What a stored version seals. Whoever sends the value refuses one that reads as none.

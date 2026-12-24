@@ -45,8 +45,8 @@ export function createOpenRouter(options: OpenRouterOptions = {}): ModelSource<P
   });
 }
 
-// The pictures travel in the request's one frame to the guest, as base64.
-const MAX_PICTURE_MIB = 48;
+// With this much, in base64, a request takes most of the memory of the sandbox it is sent from.
+const MAX_PICTURE_MIB = 24;
 
 function toAdjusted(
   models: readonly ListedModel[],

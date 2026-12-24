@@ -275,6 +275,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
             contextWindow: chosen.contextWindow,
             canLoadTools: chosen.canLoadTools ?? true,
             ...(chosen.connectedSeq === undefined ? {} : { connectedSeq: chosen.connectedSeq }),
+            ...(chosen.pictures === undefined ? {} : { pictures: chosen.pictures }),
           };
         };
 
@@ -319,6 +320,9 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
             };
           },
           context: started.sources,
+          files: options.files ?? null,
+          readShortID: context.shortIDs.readShortID,
+          threadPictureLimit: options.pictureLimits?.[feature] ?? null,
 
           // Each read acts under a key of its own, so a rebuilt transcript never gets an old answer.
           actForContext: async (operation, input) => {

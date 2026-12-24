@@ -19,14 +19,19 @@ export interface SecretRow {
 
   // When the provider last gave a token for this version, or when it was put, whichever is later
   readonly renewed_at_ms: number;
+
+  // the lock whose key seals the value, or null for a value that nixie can open
+  readonly lock_id: string | null;
 }
+
+export type SecretChange = 'created' | 'replaced' | 'withdrawn' | 'locked' | 'unlocked';
 
 export interface SecretAuditRow {
   readonly event_id: string;
   readonly ref: string;
   readonly subject_id: string;
   readonly version: number;
-  readonly change: 'created' | 'replaced' | 'withdrawn';
+  readonly change: SecretChange;
   readonly at_ms: number;
   readonly actor_id: string;
 }
@@ -39,11 +44,25 @@ export interface SecretPayload {
   readonly shortID: string | null;
 }
 
+// A value under its lock's key, and what the seal binds it to.
+export interface LockedValue {
+  readonly sealed: string;
+  readonly boundTo: string;
+}
+
+// The same for a value that nixie can't open. null once it was removed.
+export interface LockedPayload {
+  readonly locked: LockedValue | null;
+  readonly label: string | null;
+  readonly shortID: string | null;
+}
+
 // What a stored version turned out to hold, with null for each text that can't be read.
 export interface OpenedSecret {
   readonly value: string | null;
   readonly label: string | null;
   readonly shortID: string | null;
+  readonly locked: LockedValue | null;
 }
 
 export type SecretsTables<Owner extends string, Type extends string> = Readonly<
@@ -74,11 +93,22 @@ export interface SecretsScope<
 
 // The parts of the kernel's read transaction stored secrets use, so any read transaction of the
 // feature's scope fits.
-export type SecretsReadTx<S extends Scope> = Pick<ReadTx<S>, 'db' | 'readPayload' | 'readPayloads'>;
+export type SecretsReadTx<S extends Scope> = Pick<
+  ReadTx<S>,
+  'db' | 'fingerprint' | 'readPayload' | 'readPayloads'
+>;
 
 export type SecretsWriteTx<S extends Scope> = Pick<
   WriteTx<S>,
-  'db' | 'readPayload' | 'readPayloads' | 'append' | 'newSubject' | 'newID' | 'forget' | 'dropWords'
+  | 'db'
+  | 'fingerprint'
+  | 'readPayload'
+  | 'readPayloads'
+  | 'append'
+  | 'newSubject'
+  | 'newID'
+  | 'forget'
+  | 'dropWords'
 >;
 
 // The read a prepare, a worker or a send attempt gets, which opens a read transaction.
@@ -119,13 +149,19 @@ interface SecretHead {
   readonly isEnded: boolean;
 
   // The scrub leaves the value alone, so a reply that repeats it shows it. False when the payload
-  // is damaged, because no value of it can be sent.
-  readonly isTooShortToScrub: boolean;
+  // is damaged, because no value of it can be sent. null for a locked value, whose length nixie can't
+  // tell.
+  readonly isTooShortToScrub: boolean | null;
+  readonly lockID: string | null;
+
+  // A few digits that differ for two values. null for one that can't be read, and for a locked one,
+  // because nixie could try every short value against them.
+  readonly fingerprint: string | null;
 }
 
 interface SecretAuditLine {
   readonly version: number;
-  readonly change: 'created' | 'replaced' | 'withdrawn';
+  readonly change: SecretChange;
   readonly atMs: number;
   readonly actorID: string;
 }
@@ -138,6 +174,12 @@ interface SecretMeta {
 
   // Starts the ref, for a store that holds the secrets of several holders.
   readonly prefix?: string;
+}
+
+interface LockedSecret {
+  readonly ref: SecretRef;
+  readonly lockID: string;
+  readonly locked: LockedValue | null;
 }
 
 export interface RenewedAt {
@@ -157,18 +199,51 @@ export interface StoredSecrets<
 > {
   readonly subjectType: `${Owner}.${Type}`;
   readonly migrations: readonly Migration[];
+
+  // Lets a value be locked. It came after the others, so it goes at the end of the owner's list.
+  readonly locksMigration: Migration;
   readonly projection: Projection<Tables>;
   readonly create: (
     tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
     value: string,
     meta: SecretMeta,
   ) => Promise<SecretHead>;
+
+  // Keeps a new value under a lock from the start. seal gets the new ref, which it binds the value to.
+  readonly createLocked: (
+    tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
+    lockID: string,
+    meta: SecretMeta,
+    seal: (ref: SecretRef) => LockedValue,
+  ) => Promise<SecretRef>;
   readonly replace: (
     tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
     ref: SecretRef,
     value: string,
     options: SecretReplaceOptions,
   ) => Promise<SecretReplace>;
+
+  // Puts a value that nixie can't open in place of the one it holds, and forgets that one.
+  readonly lock: (
+    tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
+    ref: SecretRef,
+    lockID: string,
+    locked: LockedValue,
+  ) => Promise<SecretReplace>;
+
+  // Puts the opened value of a locked secret in place of the sealed one.
+  readonly unlock: (
+    tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
+    ref: SecretRef,
+    value: string,
+  ) => Promise<SecretReplace>;
+
+  // The kept secrets of one lock, or of every lock, oldest first. One whose sealed value can't be
+  // read has null for it.
+  readonly listLocked: (
+    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
+    lockID?: string,
+  ) => Promise<readonly LockedSecret[]>;
   readonly list: (
     tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
   ) => Promise<readonly SecretHead[]>;
@@ -192,10 +267,21 @@ export interface StoredSecrets<
     only?: SecretRef,
   ) => Promise<void>;
 
-  // The value in the caller's own transaction, for one that must agree with what else it reads.
+  // The lock that a kept secret is under, or null.
+  readonly readLockID: (
+    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
+    ref: string,
+  ) => Promise<string | null>;
+
+  // Every present value that nixie can open.
+  readonly readValues: (
+    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
+  ) => Promise<readonly string[]>;
+
+  // The value of one kept secret that nixie can open.
   readonly readValue: (
-    tx: ReadTx<SecretsScope<Owner, Type, Tables>>,
-    ref: SecretRef,
+    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
+    ref: string,
   ) => Promise<SecretRead>;
   readonly source: (
     ref: SecretRef,

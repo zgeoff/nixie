@@ -49,6 +49,7 @@ export function pickActDone<Name extends OperationName>(
     result.kind === 'needs-tap' ||
     result.kind === 'tap-refused' ||
     result.kind === 'tap-cancelled' ||
+    result.kind === 'lock-closed' ||
     result.kind === 'no-passkey'
   ) {
     throw new TapEndError(operation, result);

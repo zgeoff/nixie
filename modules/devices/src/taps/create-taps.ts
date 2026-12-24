@@ -97,6 +97,7 @@ export function createTaps(options: TapsOptions): Taps {
         const asked = await issueTapOptions(
           options.address.rpID,
           read.usable.map((passkey) => passkey.credential_id),
+          request.salt ?? null,
         );
 
         pending.add(asked.challenge, request.sessionID, {
@@ -104,7 +105,14 @@ export function createTaps(options: TapsOptions): Taps {
           lock: read.lock,
         });
 
-        return { kind: 'asked', options: asked };
+        return {
+          kind: 'asked',
+          options: asked,
+          passkeys: read.usable.map((passkey) => ({
+            credentialID: passkey.credential_id,
+            passkeyID: passkey.passkey_id,
+          })),
+        };
       },
       verify: async (request) => {
         const sessionID = request.sessionID;

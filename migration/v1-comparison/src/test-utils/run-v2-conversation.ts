@@ -18,9 +18,21 @@ await readInstalledStore();
 
 const TASK_NAME = 'Seed count';
 
-// v1 takes pictures and marks the pasted part of a message; v2 takes text alone today.
+// v1 marks the pasted part of the message. In v2 a client can't say yet which part was pasted.
 const FIRST_MESSAGE =
   'Here is the packet, and the shelf and the tray. Broad beans: sow 5 cm deep, 15 cm apart.';
+
+// The two pictures of one pixel each that v1's recorder sends, in the same order.
+const PICTURES = [
+  {
+    name: 'shelf.png',
+    data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
+  },
+  {
+    name: 'tray.png',
+    data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  },
+] as const;
 
 const OVER_THRESHOLD = {
   inputTokens: 170_000,
@@ -133,8 +145,20 @@ export async function runV2Conversation(): Promise<Transcript> {
     });
   };
 
-  const post = async (text: string) => {
-    const posted = await you.act('conversation.post', { text });
+  const upload = async (picture: (typeof PICTURES)[number]) => {
+    const bytes = Buffer.from(picture.data, 'base64');
+
+    const made = await you.act('files.upload', { mediaType: 'image/png', bytes: bytes.length });
+
+    invariant(made.kind === 'done', `the upload ended ${made.kind}`);
+
+    await testHost.nixie.files.writeUpload(made.value.file, { name: picture.name, bytes });
+
+    return made.value.file;
+  };
+
+  const post = async (text: string, files: string[] = []) => {
+    const posted = await you.act('conversation.post', { text, files });
 
     invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 
@@ -201,7 +225,9 @@ export async function runV2Conversation(): Promise<Transcript> {
 
   addConversationReplies({ text: 'I asked you before I keep the depth.' });
 
-  const firstMessageID = await post(FIRST_MESSAGE);
+  const files = [await upload(PICTURES[0]), await upload(PICTURES[1])];
+
+  const firstMessageID = await post(FIRST_MESSAGE, files);
 
   await citeFirstMessage();
   await waitForReply('I asked you before I keep the depth.');

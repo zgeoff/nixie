@@ -34,6 +34,7 @@ function setupTest() {
         userVerification: 'required',
       },
       attestation: 'none',
+      extensions: { prf: {} },
     },
   } satisfies Begun;
 
@@ -55,6 +56,9 @@ function setupTest() {
       ...stub.nixie.client,
       session: {
         ...stub.nixie.client.session,
+
+        // the client is a proxy, so a spread copies none of its calls
+        readLock: stub.nixie.client.session.readLock,
         beginPasskey: (input: ContractInputs['session']['beginPasskey']) => {
           begins.push(input);
 
@@ -84,6 +88,7 @@ function setupTest() {
   };
 
   return {
+    stub,
     desk,
     begun,
     answers,
@@ -99,7 +104,12 @@ function setupTest() {
 test('it offers a passkey after a sign-in with a host code, and adds one', async () => {
   const ctx = setupTest();
 
-  ctx.sheets.push({ kind: 'answered', response: { id: 'fern' } });
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  });
 
   const rendered = ctx.show(true);
 
@@ -160,7 +170,13 @@ test('it takes a code from the host when a press waits and the code of the sign-
   const ctx = setupTest();
 
   ctx.answers.begin.push({ kind: 'refused', why: 'code-used' });
-  ctx.sheets.push({ kind: 'answered', response: { id: 'fern' } });
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  });
 
   const rendered = ctx.show(false);
 
@@ -182,7 +198,13 @@ test('it says that adding a passkey removes those of another address, and does s
   const ctx = setupTest();
 
   ctx.answers.begin.push({ kind: 'refused', why: 'other-address' });
-  ctx.sheets.push({ kind: 'answered', response: { id: 'fern' } });
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  });
 
   const rendered = ctx.show(false);
 
@@ -210,7 +232,12 @@ test('it removes your other passkeys when you tick that, as after you lost them'
     },
   });
 
-  ctx.sheets.push({ kind: 'answered', response: { id: 'fern' } });
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  });
 
   const rendered = ctx.show(true);
 
@@ -231,7 +258,13 @@ test('it adds nothing and removes nothing when you leave while nixie still answe
   const slow = Promise.withResolvers<Begun>();
 
   ctx.answers.begin.push({ kind: 'refused', why: 'other-address' }, slow.promise);
-  ctx.sheets.push({ kind: 'answered', response: { id: 'fern' } });
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  });
 
   const rendered = ctx.show(false);
 
@@ -258,7 +291,13 @@ test('it lets you leave no more once nixie stores the passkey', async () => {
   const slow = Promise.withResolvers<Finished>();
 
   ctx.answers.finish.push(slow.promise);
-  ctx.sheets.push({ kind: 'answered', response: { id: 'fern' } });
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  });
 
   const rendered = ctx.show(true);
 
@@ -290,4 +329,76 @@ test('it tells the press that waits when you leave', async () => {
   await userEvent.click(leave);
 
   await expect(answer.waiting).resolves.toBe('left');
+});
+
+test('it says that a passkey added with a host code opens no locked secret, while you have locks', async () => {
+  const ctx = setupTest();
+
+  ctx.answers.begin.push({ kind: 'refused', why: 'code-used' });
+
+  ctx.stub.updateLockView({
+    salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
+    publicKey: 'cHVibGlj',
+    publicKeyDigest: 'digest-1',
+    copies: [],
+    recoveryCopy: 'cmVjb3Zlcnk',
+    recoveryVersion: 1,
+    locked: 1,
+  });
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  });
+
+  const rendered = ctx.show(false);
+
+  const answer = await act(() => Promise.resolve({ waiting: ctx.desk.request() }));
+  const code = await rendered.findByLabelText(/Code from nixie enrol-code/u);
+
+  await userEvent.type(code, 'ABCD-EFGH');
+  await userEvent.click(rendered.getByRole('button', { name: 'Add a passkey' }));
+
+  const note = await rendered.findByRole('dialog', { name: 'Passkey added' });
+
+  expect(note).toHaveTextContent('This passkey opens no locked secret yet.');
+
+  expect(rendered.getByRole('link', { name: 'Locked secrets' })).toHaveAttribute(
+    'href',
+    '/locked-secrets',
+  );
+
+  await userEvent.click(rendered.getByRole('button', { name: 'Later' }));
+
+  await expect(answer.waiting).resolves.toBe('added');
+});
+
+test('it closes with no note after a host code added a passkey, when you have no locks', async () => {
+  const ctx = setupTest();
+
+  ctx.answers.begin.push({ kind: 'refused', why: 'code-used' });
+  ctx.stub.updateLockView(null);
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  });
+
+  const rendered = ctx.show(false);
+
+  const answer = await act(() => Promise.resolve({ waiting: ctx.desk.request() }));
+  const code = await rendered.findByLabelText(/Code from nixie enrol-code/u);
+
+  await userEvent.type(code, 'ABCD-EFGH');
+  await userEvent.click(rendered.getByRole('button', { name: 'Add a passkey' }));
+
+  await expect(answer.waiting).resolves.toBe('added');
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('dialog')).toBeNull();
+  });
 });

@@ -52,6 +52,22 @@ export const LOST_RESULT_TEXTS = [
   'the record of this action is damaged',
 ] as const;
 
+const MIB = 1024 * 1024;
+
+// The types that a request carries as a picture.
+export const PICTURE_TYPES: ReadonlySet<string> = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+]);
+
+// The copy of a picture that a request carries.
+export const PICTURE_FIT = { longEdge: 1568, maxBytes: 5 * MIB } as const;
+
+// What one request carries for a model that names no limit of its own.
+export const DEFAULT_PICTURE_LIMIT = { count: 100, bytes: 24 * MIB } as const;
+
 export const DEFAULT_LOOP_SETTINGS = {
   minRecheckMs: 500,
   maxRecheckMs: 60_000,

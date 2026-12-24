@@ -1,9 +1,11 @@
 import type { InputOf, OperationName, ResultOf, TapAnswer } from '@heynixie/contract';
+import type { LockClosed } from '../locked-secrets/types.ts';
 
 // Why a press that takes a passkey tap did nothing. no-passkey: you left the page that adds one.
 export type TapEnd =
   | { readonly kind: 'tap-cancelled' }
   | { readonly kind: 'no-passkey' }
+  | LockClosed
   | Extract<TapAnswer, { kind: 'tap-refused' }>;
 
 // How a press ended: what nixie answered, that no tap allowed it, or that no answer came. After no

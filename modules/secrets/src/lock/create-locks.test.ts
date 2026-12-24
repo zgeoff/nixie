@@ -1,0 +1,648 @@
+import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
+import { startLockHost } from '../test-utils/start-lock-host.ts';
+import { createTestLockClient } from './cipher/test-utils/create-test-lock-client.ts';
+
+async function setupTest() {
+  const host = await startLockHost();
+
+  const client = createTestLockClient();
+
+  return { ...host, client };
+}
+
+test('it opens a locked secret with the recovery code after every passkey ended', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+  await ctx.endPasskey('fern');
+
+  const view = await ctx.readView();
+
+  const privateKey = ctx.client.openCopy(
+    view.recoveryCopy,
+    { kind: 'recovery', code: 'code-moss' },
+    view.salt,
+  );
+
+  invariant(privateKey, 'the recovery copy opens');
+
+  ctx.live.add('reed');
+
+  const passkey = { kind: 'passkey', passkeyID: 'reed' } as const;
+  const copy = ctx.client.sealCopy(privateKey, passkey, view.salt);
+
+  await ctx.you.act('secrets.add-lock-copy', {
+    publicKeyDigest: view.publicKeyDigest,
+    passkeyID: 'reed',
+    copy,
+  });
+
+  const revealed = await ctx.actWithTap(ctx.client, 'reed', 'secrets.reveal', { ref });
+
+  expect({ copiesLeft: view.copies, revealed: revealed.result }).toMatchObject({
+    copiesLeft: [],
+    revealed: { kind: 'done', value: { value: 'sow-deep-at-dawn' } },
+  });
+});
+
+test('it leaves no key store row that opens the secret without the entry key', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+  const before = await ctx.readEverything();
+
+  await ctx.lock([ref]);
+
+  const after = await ctx.readEverything();
+
+  expect([before.includes('sow-deep-at-dawn'), after.includes('sow-deep-at-dawn')]).toStrictEqual([
+    true,
+    false,
+  ]);
+});
+
+test('it opens a recovery copy with the code and the salt that wrapped it', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const view = await ctx.readView();
+
+  const open = (code: string) =>
+    ctx.client.openCopy(view.recoveryCopy, { kind: 'recovery', code }, view.salt);
+
+  const opened = open('code-moss');
+  const other = open('code-reed');
+
+  invariant(opened, 'the recovery copy opens');
+
+  expect({
+    isSame: Buffer.from(opened).equals(ctx.client.privateKey),
+    other,
+  }).toStrictEqual({ isSame: true, other: null });
+});
+
+test('#replaceRecoveryCode replaces the recovery copy and destroys the old one', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const before = await ctx.readView();
+
+  const recoveryCopy = ctx.client.sealCopy(
+    ctx.client.privateKey,
+    { kind: 'recovery', code: 'code-reed' },
+    before.salt,
+  );
+
+  await ctx.you.act('secrets.replace-recovery-copy', {
+    publicKeyDigest: before.publicKeyDigest,
+    replaces: before.recoveryVersion,
+    recoveryCopy,
+  });
+
+  const kept = await ctx.testHost.readKindPayloads('secrets.recovery-copy-set');
+  const everything = await ctx.readEverything();
+
+  expect({
+    view: await ctx.readView(),
+    kept: kept.map((payload) => payload.kind),
+    hasOld: everything.includes(before.recoveryCopy),
+  }).toStrictEqual({
+    view: { ...before, recoveryCopy, recoveryVersion: 2 },
+    kept: ['erased', 'present'],
+    hasOld: false,
+  });
+});
+
+test('#replaceRecoveryCode refuses the second of 2 replacements whose challenges returned the same recovery copy', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const before = await ctx.readView();
+
+  const replace = (recoveryCopy: string) =>
+    ctx.you.act('secrets.replace-recovery-copy', {
+      publicKeyDigest: before.publicKeyDigest,
+      replaces: before.recoveryVersion,
+      recoveryCopy,
+    });
+
+  const results = await Promise.all([replace('A'.repeat(64)), replace('B'.repeat(64))]);
+  const after = await ctx.readView();
+
+  const won = results.findIndex((result) => result.kind === 'done');
+
+  expect({
+    kinds: results.map((result) => result.kind).toSorted(),
+    kept: after.recoveryCopy,
+  }).toStrictEqual({ kinds: ['done', 'refused'], kept: ['A', 'B'][won]?.repeat(64) ?? '' });
+});
+
+test('#revoke of the last copy removes the public key and the recovery copy while no entry is sealed', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+  await ctx.endPasskey('fern');
+
+  const pairs = await ctx.testHost.readKindPayloads('secrets.lock-set-up');
+  const recovery = await ctx.testHost.readKindPayloads('secrets.recovery-copy-set');
+
+  expect({
+    view: await ctx.service.readLock(),
+    kinds: [...pairs, ...recovery].map((payload) => payload.kind),
+  }).toStrictEqual({ view: null, kinds: ['erased', 'erased'] });
+});
+
+test('it gives the key back to the action it was held for and to no other', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const holder = await ctx.askUnlock(ref);
+  const other = await ctx.askUnlock(ref);
+
+  await ctx.holdKey(ctx.client, 'fern', holder, ref);
+
+  await expect(ctx.unlockAs(other, ref)).rejects.toThrow('that secret is locked');
+
+  await ctx.unlockAs(holder, ref);
+
+  const view = await ctx.readView();
+
+  expect(view.locked).toBe(0);
+});
+
+test('it finds no key once the tap lifetime has passed', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const actionID = await ctx.askUnlock(ref);
+
+  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+
+  ctx.clock.advance(120_000);
+
+  await expect(ctx.unlockAs(actionID, ref)).rejects.toThrow('that secret is locked');
+});
+
+test('it finds no key whose time runs out while nixie reads whether the work goes on', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const actionID = await ctx.askUnlock(ref);
+
+  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+
+  ctx.duringNextWorkRead(() => {
+    ctx.clock.advance(120_000);
+  });
+
+  await expect(ctx.unlockAs(actionID, ref)).rejects.toThrow('locked');
+});
+
+test('it still finds the key just before the tap lifetime has passed', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const actionID = await ctx.askUnlock(ref);
+
+  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+
+  ctx.clock.advance(119_999);
+
+  await ctx.unlockAs(actionID, ref);
+
+  const view = await ctx.readView();
+
+  expect(view.locked).toBe(0);
+});
+
+test('it drops the key of an action whose task paused and resumed before the sweep read it', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const actionID = await ctx.askUnlock(ref);
+
+  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+
+  ctx.clock.advance(1000);
+
+  await ctx.holdTask();
+
+  ctx.clock.advance(1000);
+
+  await ctx.releaseTask();
+
+  await expect(ctx.unlockAs(actionID, ref)).rejects.toThrow('that secret is locked');
+});
+
+test('it drops the key of an action that a stop cancelled', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const actionID = await ctx.askUnlock(ref);
+
+  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+  await ctx.stopTask();
+
+  await expect(ctx.unlockAs(actionID, ref)).rejects.toThrow('that secret is locked');
+});
+
+test('it writes the record that makes a backup due, with the cause lock', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+  const before = await ctx.readLastForgetSeq();
+
+  await ctx.lock([ref]);
+
+  const after = await ctx.readLastForgetSeq();
+
+  expect(after).toBeGreaterThan(before);
+});
+
+test('it makes a backup due when a secret is unlocked and when the recovery code is replaced', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const locked = await ctx.readLastForgetSeq();
+
+  await ctx.actWithTap(ctx.client, 'fern', 'safe.unlock', { ref });
+
+  const unlocked = await ctx.readLastForgetSeq();
+  const view = await ctx.readView();
+
+  await ctx.you.act('secrets.replace-recovery-copy', {
+    publicKeyDigest: view.publicKeyDigest,
+    replaces: view.recoveryVersion,
+    recoveryCopy: 'A'.repeat(64),
+  });
+
+  const replaced = await ctx.readLastForgetSeq();
+
+  expect([view.locked, unlocked > locked, replaced > unlocked]).toStrictEqual([0, true, true]);
+});
+
+test('it keeps one pair of two set-ups at once', async () => {
+  const ctx = await setupTest();
+
+  const other = createTestLockClient();
+
+  ctx.live.add('fern').add('reed');
+
+  const results = await Promise.all([
+    ctx.setUp(ctx.client, 'fern', 'code-moss'),
+    ctx.setUp(other, 'reed', 'code-reed'),
+  ]);
+
+  const won = results[0].kind === 'done' ? ctx.client : other;
+  const holder = won === other ? 'reed' : 'fern';
+
+  const view = await ctx.readView();
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const revealed = await ctx.actWithTap(won, holder, 'secrets.reveal', { ref });
+
+  expect({
+    kinds: results.map((result) => result.kind).toSorted(),
+    publicKey: view.publicKey,
+    holders: view.copies.map((copy) => copy.passkeyID),
+    revealed: revealed.result,
+  }).toStrictEqual({
+    kinds: ['done', 'refused'],
+    publicKey: won.publicKey,
+    holders: [holder],
+    revealed: expect.objectContaining({ kind: 'done', value: { value: 'sow-deep-at-dawn' } }),
+  });
+});
+
+test('it changes nothing for a passkey copy or a recovery copy of another pair', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern').add('reed');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const before = await ctx.readView();
+
+  const other = createTestLockClient();
+  const publicKeyDigest = other.publicKeyDigest;
+
+  const added = await ctx.you.act('secrets.add-lock-copy', {
+    publicKeyDigest,
+    passkeyID: 'reed',
+    copy: 'A'.repeat(64),
+  });
+
+  const replaced = await ctx.you.act('secrets.replace-recovery-copy', {
+    publicKeyDigest,
+    replaces: before.recoveryVersion,
+    recoveryCopy: 'A'.repeat(64),
+  });
+
+  expect({ added, replaced, view: await ctx.readView() }).toStrictEqual({
+    added: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: { kind: 'stale' },
+      sentence: 'The locks changed since that copy was made.',
+    },
+    replaced: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: { kind: 'stale' },
+      sentence: 'The recovery code changed since that copy was made.',
+    },
+    view: before,
+  });
+});
+
+test('it refuses a copy for a passkey that is not live', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const before = await ctx.readView();
+
+  const added = await ctx.you.act('secrets.add-lock-copy', {
+    publicKeyDigest: before.publicKeyDigest,
+    passkeyID: 'reed',
+    copy: 'A'.repeat(64),
+  });
+
+  expect({ added, view: await ctx.readView() }).toMatchObject({
+    added: { kind: 'refused', refusal: { kind: 'no-passkey' } },
+    view: before,
+  });
+});
+
+test('it opens nothing with a key whose passkey ended after the tap', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const actionID = await ctx.askUnlock(ref);
+
+  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+  await ctx.endPasskey('fern');
+
+  await expect(ctx.unlockAs(actionID, ref)).rejects.toThrow('that secret is locked');
+});
+
+test('it gives each of several reveals at once the key of its own tap alone', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const first = await ctx.put('sow-deep-at-dawn');
+  const second = await ctx.put('water-the-beans');
+
+  await ctx.lock([first]);
+  await ctx.lock([second]);
+
+  const [one, two, bare] = await Promise.all([
+    ctx.actWithTap(ctx.client, 'fern', 'secrets.reveal', { ref: first }),
+    ctx.actWithTap(ctx.client, 'fern', 'secrets.reveal', { ref: second }),
+    ctx.you.act('secrets.reveal', { ref: first }),
+  ]);
+
+  expect([one.result, two.result, bare]).toMatchObject([
+    { kind: 'done', value: { value: 'sow-deep-at-dawn' } },
+    { kind: 'done', value: { value: 'water-the-beans' } },
+    { kind: 'refused', refusal: { kind: 'locked' } },
+  ]);
+});
+
+test('it refuses a reveal of a locked secret without a key', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const revealed = await ctx.you.act('secrets.reveal', { ref });
+
+  expect(revealed).toMatchObject({ kind: 'refused', refusal: { kind: 'locked' } });
+});
+
+test('it keeps a revealed value and the key of its tap in no row, event or log line', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const act = { operation: 'secrets.reveal', input: { ref } };
+
+  const tap = await ctx.readTap(ctx.client, 'fern', act);
+  const revealed = await ctx.actWithTap(ctx.client, 'fern', act.operation, act.input);
+  const everything = await ctx.readEverything();
+  const settled = await ctx.testHost.readKindPayloads('kernel.action-settled');
+
+  expect({
+    revealed: revealed.result,
+    hasAction: everything.includes('secrets.reveal'),
+    hasValue: everything.includes('sow-deep-at-dawn'),
+    hasKey: everything.includes(tap.given.key),
+    kept: settled.at(-1),
+  }).toMatchObject({
+    revealed: { kind: 'done', value: { value: 'sow-deep-at-dawn' } },
+    hasAction: true,
+    hasValue: false,
+    hasKey: false,
+
+    // not even a digest, which a short value could be found by
+    kept: { payload: { result: { value: { value: '[not kept]' } } } },
+  });
+});
+
+test('it takes a locked value off the scrub', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  const before = ctx.service.scrubText('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  expect([before, ctx.service.scrubText('sow-deep-at-dawn')]).toStrictEqual([
+    '[secret removed]',
+    'sow-deep-at-dawn',
+  ]);
+});
+
+test('it goes on scrubbing a locked value that another kept secret has too', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.put('sow-deep-at-dawn');
+  await ctx.lock([ref]);
+
+  expect(ctx.service.scrubText('sow-deep-at-dawn')).toBe('[secret removed]');
+});
+
+test('it keeps a new secret under the lock of another with the key of its own tap', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const input = { value: 'water-the-beans', label: 'pond', lockWith: ref };
+
+  const bare = await ctx.you.act('safe.put', input);
+  const tapped = await ctx.actWithTap(ctx.client, 'fern', 'safe.put', input);
+  const view = await ctx.readView();
+
+  expect({ bare, tapped: tapped.result, locked: view.locked }).toMatchObject({
+    bare: { kind: 'failed' },
+    tapped: { kind: 'done' },
+    locked: 2,
+  });
+});
+
+test('it refuses a public key of 2048 bits', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  const short = createTestLockClient(2048);
+
+  const result = await ctx.setUp(short, 'fern', 'code-moss');
+
+  expect({ result, view: await ctx.service.readLock() }).toMatchObject({
+    result: { kind: 'refused', refusal: { kind: 'bad-key' } },
+    view: null,
+  });
+});
+
+test('it refuses a public key whose base64url has spare bits set', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  // 422 bytes end in a character with 2 spare bits, and the next character sets one of them.
+  const last = ctx.client.publicKey.codePointAt(-1 + ctx.client.publicKey.length);
+
+  invariant(last !== undefined, 'the key is not empty');
+
+  const publicKey = `${ctx.client.publicKey.slice(0, -1)}${String.fromCodePoint(last + 1)}`;
+
+  const result = await ctx.setUp({ ...ctx.client, publicKey }, 'fern', 'code-moss');
+
+  expect({
+    isSameKey: Buffer.from(publicKey, 'base64url').equals(
+      Buffer.from(ctx.client.publicKey, 'base64url'),
+    ),
+    result,
+  }).toMatchObject({
+    isSameKey: true,
+    result: { kind: 'refused', refusal: { kind: 'bad-key' } },
+  });
+});

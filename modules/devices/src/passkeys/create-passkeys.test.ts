@@ -22,6 +22,7 @@ test('it adds a passkey with the code that signed the browser in, and names it a
       addedAtMs: ctx.clock.now(),
       lastUsedAtMs: null,
       endedAtMs: null,
+      neededFor: [],
     },
   ]);
 });
@@ -460,4 +461,132 @@ test('it refuses to forget a passkey, and names devices as what ends it', async 
     kind: 'refused',
     refusal: { code: 'never-forgotten', subject, endedBy: 'devices' },
   });
+});
+
+test('it asks a new passkey for the key it derives from the salt, or whether it derives one at all', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.signIn('Laptop');
+
+  const asking = { sessionID: laptop, by: { kind: 'sign-in-code' }, endsOthers: false } as const;
+
+  const salted = await ctx.device().passkeys.begin({ ...asking, salt: 'c2FsdA' });
+  const plain = await ctx.device().passkeys.begin({ ...asking, salt: null });
+
+  expect([salted, plain]).toStrictEqual([
+    {
+      kind: 'begun',
+      options: expect.objectContaining({ extensions: { prf: { eval: { first: 'c2FsdA' } } } }),
+    },
+    { kind: 'begun', options: expect.objectContaining({ extensions: { prf: {} } }) },
+  ]);
+});
+
+test('it tells of a passkey in the write that stores it, with what allowed it and its copy of the key', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.signIn('Laptop');
+  const first = await ctx.addPasskey(laptop);
+  const asked = await ctx.ask(laptop, { kind: 'add-passkey' });
+  const evidence = await first.authenticator.assert(asked);
+  const second = await createTestAuthenticator();
+  const options = await ctx.beginNew(laptop, { kind: 'tap', evidence });
+  const response = await second.register(options);
+
+  const lockCopy = { publicKeyDigest: 'digest-1', copy: 'copy-2' };
+
+  const added = await ctx.device().passkeys.finish({
+    sessionID: laptop,
+    clientActionID: 'add-second',
+    response,
+    label: null,
+    lockCopy,
+  });
+
+  invariant(added.kind === 'added', 'the tap allows a second passkey');
+
+  expect(ctx.heard).toStrictEqual([
+    { kind: 'added', passkeyID: first.passkeyID, allowedBy: null, lockCopy: null, isLive: true },
+    {
+      kind: 'added',
+      passkeyID: added.passkeyID,
+      allowedBy: first.passkeyID,
+      lockCopy,
+      isLive: true,
+    },
+  ]);
+});
+
+test('it tells of the end of each passkey that a new one replaces before it tells of the new one, and asks nothing of what needs them', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.signIn('Laptop');
+  const first = await ctx.addPasskey(laptop);
+  const firstCode = await ctx.issueHostCode();
+  const second = await ctx.addPasskey(laptop, { kind: 'host-code', code: firstCode });
+
+  ctx.needs.set(first.passkeyID, ['2 locked secrets']);
+
+  const code = await ctx.issueHostCode();
+  const authenticator = await createTestAuthenticator();
+  const options = await ctx.beginNew(laptop, { kind: 'host-code', code }, true);
+  const response = await authenticator.register(options);
+
+  ctx.heard.length = 0;
+
+  const added = await ctx.finish(laptop, response);
+
+  invariant(added.kind === 'added', 'the code replaces both passkeys');
+
+  const heard = {
+    ended: ctx.heard.slice(0, 2),
+    added: ctx.heard.slice(2),
+    askedNeeds: ctx.askedNeeds,
+  };
+
+  expect(heard).toStrictEqual({
+    ended: expect.toIncludeSameMembers([
+      { kind: 'ended', passkeyID: first.passkeyID, isLive: false },
+      { kind: 'ended', passkeyID: second.passkeyID, isLive: false },
+    ]),
+    added: [
+      { kind: 'added', passkeyID: added.passkeyID, allowedBy: null, lockCopy: null, isLive: true },
+    ],
+    askedNeeds: [],
+  });
+});
+
+test('it stores no passkey, ends none and spends no code when whoever hears of the new one throws', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.signIn('Laptop');
+  const first = await ctx.addPasskey(laptop);
+  const code = await ctx.issueHostCode();
+  const authenticator = await createTestAuthenticator();
+  const options = await ctx.beginNew(laptop, { kind: 'host-code', code }, true);
+  const response = await authenticator.register(options);
+
+  ctx.failHearing('added');
+
+  await expect(ctx.finish(laptop, response)).rejects.toThrow('the lock of the shed is stuck');
+
+  const passkeys = await ctx.call('devices.list-passkeys', {});
+  const again = await ctx.begin(laptop, { kind: 'host-code', code }, true);
+
+  expect({
+    passkeys: passkeys.map((passkey) => [passkey.passkeyID, passkey.endedAtMs]),
+    again: again.kind,
+  }).toStrictEqual({ passkeys: [[first.passkeyID, null]], again: 'begun' });
+});
+
+test('#isPasskeyLive says yes for a live passkey, and no for one that ended or that nixie does not know', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.signIn('Laptop');
+  const ended = await ctx.addPasskey(laptop);
+  const code = await ctx.issueHostCode();
+  const live = await ctx.addPasskey(laptop, { kind: 'host-code', code });
+
+  await ctx.call('devices.revoke-passkey', { passkeyID: ended.passkeyID });
+
+  expect({
+    live: await ctx.readIsPasskeyLive(live.passkeyID),
+    ended: await ctx.readIsPasskeyLive(ended.passkeyID),
+    unknown: await ctx.readIsPasskeyLive('passkey-unknown'),
+  }).toStrictEqual({ live: true, ended: false, unknown: false });
 });

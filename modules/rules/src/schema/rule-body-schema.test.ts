@@ -15,8 +15,28 @@ function setupTest() {
         ruling: 'allow',
         impact: { destinations: [{ kind }] },
       }),
+    parseEffect: (effect: string) =>
+      ruleBodySchema.safeParse({ name: 'the orchard', ruling: 'allow', effects: [effect] }),
   };
 }
+
+test.each(['orchard.count_trees', 'orchard.getSoil_v2', 'orchard.*'])(
+  'it accepts the effect %s, which can carry a name that a connected server chose',
+  (effect) => {
+    const ctx = setupTest();
+
+    expect(ctx.parseEffect(effect).success).toBe(true);
+  },
+);
+
+test.each(['Orchard.prune', 'orchard', 'orchard.prune trees', 'orchard.`prune`'])(
+  'it refuses %j as an effect, which no operation can have',
+  (effect) => {
+    const ctx = setupTest();
+
+    expect(ctx.parseEffect(effect).success).toBe(false);
+  },
+);
 
 test.each(['email', 'host', 'service', 'web-page', 'ipv6'])(
   'it accepts a place of the kind %s',
