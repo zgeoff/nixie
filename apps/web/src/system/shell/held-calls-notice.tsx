@@ -3,6 +3,8 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
+import { isPutOff } from '../questions/is-put-off.ts';
+import { usePutOffClock } from '../questions/use-put-off-clock.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 
 const notice = css({
@@ -17,11 +19,14 @@ const notice = css({
 
 const link = css({ color: 'link', textDecoration: 'underline' });
 
-// A question waits for the owner, so the page says so wherever the owner is reading.
+// A question waits for the owner, so the page says so wherever the owner is reading. One put off
+// waits again once its time passes.
 export function HeldCallsNotice(): ReactNode {
   const nixie = useNixieClient();
   const questions = useQuery(buildOperationQuery(nixie, 'kernel.questions', { state: 'open' }));
-  const count = questions.data?.length ?? 0;
+  const open = questions.data ?? [];
+  const nowMs = usePutOffClock(open);
+  const count = open.filter((question) => !isPutOff(question, nowMs)).length;
 
   if (count === 0) {
     return null;

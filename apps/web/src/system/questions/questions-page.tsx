@@ -8,6 +8,7 @@ import { useCatchingUp } from '../live/use-catching-up.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { ApproveRoutine } from './approve-routine.tsx';
+import { isPutOff } from './is-put-off.ts';
 import type { PageAnswer, TrackedQuestion } from './pick-question-cards.ts';
 import { pickQuestionCards } from './pick-question-cards.ts';
 import { pickQuestionGroup } from './pick-question-group.ts';
@@ -15,6 +16,7 @@ import { pickRoutineCards } from './pick-routine-cards.ts';
 import { QuestionCard } from './question-card.tsx';
 import { sortQuestions } from './sort-questions.ts';
 import type { Question } from './types.ts';
+import { usePutOffClock } from './use-put-off-clock.ts';
 import { useSettledCardCount } from './use-settled-card-count.ts';
 
 const page = css({
@@ -66,9 +68,10 @@ export function QuestionsPage(): ReactNode {
   const [busyIDs, setBusyIDs] = useState<ReadonlySet<string>>(new Set());
   const [answeringIDs, setAnsweringIDs] = useState<ReadonlySet<string>>(new Set());
   const waiting = isRead ? (questions.data ?? []) : [];
-  const open = sortQuestions(waiting, (question) => pickQuestionGroup(modules, question));
-  const cards = pickQuestionCards(open, seen, tracked);
-  const routine = pickRoutineCards(cards, busyIDs);
+  const nowMs = usePutOffClock(waiting);
+  const open = sortQuestions(waiting, (question) => pickQuestionGroup(modules, question), nowMs);
+  const cards = pickQuestionCards(open, seen, tracked, nowMs);
+  const routine = pickRoutineCards(cards, busyIDs, nowMs);
   const shown = cards.map((card) => card.question);
   const settledCount = useSettledCardCount(shown);
 
@@ -132,6 +135,7 @@ export function QuestionsPage(): ReactNode {
         <QuestionCard
           areNamesSettled={index < settledCount}
           isBeingAnswered={answeringIDs.has(card.question.id)}
+          isPutOff={isPutOff(card.question, nowMs)}
           isRedrawDue={card.isRedrawDue === true && isListOlderThanAnswer(card.question)}
           key={card.question.id}
           onBusy={onBusy}

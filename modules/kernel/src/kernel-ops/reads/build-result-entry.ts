@@ -1,13 +1,14 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { PRIVATE_OPENED } from '../../act/constants.ts';
+import { isPrivateEnd } from '../../act/is-private-end.ts';
 import { parsePlainData } from '../../act/parse-plain-data.ts';
 import { readActionInput } from '../../act/read-action-input.ts';
 import { scrubJSON } from '../../act/scrub-json.ts';
 import type { ActionInput } from '../../act/types.ts';
 import type { JsonValue } from '../../core-tier/types.ts';
 import type { KernelOperationEntry, KernelOpsKit, KernelWriteTx } from '../../kernel-parts.ts';
-import type { ActionID, ActionResult, KernelOperations } from '../../types.ts';
+import type { ActionID, ActionResult, KernelOperations, UserEdit } from '../../types.ts';
 import { isPrivateResult } from '../decisions/is-private-result.ts';
 import { pickShownInput } from '../decisions/pick-shown-input.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
@@ -67,19 +68,22 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
 
       const installed = kit.context.operations.get(row.operation);
       const isAsker = row.actor_id === tx.action.actor.id;
+      const mayBePrivate = installed === undefined || installed.operation.isPrivate !== undefined;
+
+      const hasPrivateLine = await readHasPrivateLine(kit, ktx, {
+        actionID: request.actionID,
+        wasPrivate: row.has_private_line === 1,
+        keptWords: row.described_event_id !== null && row.input_event_id === null,
+        isWaiting: result === null || result.kind === 'asked',
+        input: given.input,
+      });
 
       const closed = pickShownInput({
         input: given.input,
         result,
         isSummaryPrivate: row.described_event_id === null ? null : row.is_summary_private === 1,
-        mayBePrivate: installed === undefined || installed.operation.isPrivate !== undefined,
-        hasPrivateLine: await readHasPrivateLine(kit, ktx, {
-          actionID: request.actionID,
-          wasPrivate: row.has_private_line === 1,
-          keptWords: row.described_event_id !== null && row.input_event_id === null,
-          isWaiting: result === null || result.kind === 'asked',
-          input: given.input,
-        }),
+        mayBePrivate,
+        hasPrivateLine,
       });
 
       const isOpening = request.showPrivate === true && tx.action.actor.id === kit.context.you;
@@ -94,9 +98,26 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
         ? await kit.parts().questions.readPrivateCard(ktx, request.actionID)
         : null;
 
+      const stored = await kit.parts().actions.readStoredResult(ktx, request.actionID);
+
+      const sealed = isOpening ? (stored?.opened ?? null) : null;
+
+      const openedResult =
+        sealed === null || result === null ? sealed : { ...sealed, ...pickEdits(result) };
+
       // A result that is gone holds no words, so nothing opens then.
       const isMarkedPrivate = result !== null && 'isPrivate' in result && result.isPrivate;
-      const isResultOpened = isOpening && !isAsker && isMarkedPrivate;
+      const isResultOpened = openedResult !== null || (isOpening && !isAsker && isMarkedPrivate);
+
+      // An action that kept no words of its card can't say that they were public.
+      const isSummaryPrivate =
+        row.is_summary_private === 1 || (row.described_event_id === null && mayBePrivate);
+
+      // nixie's own words for a result the log doesn't hold quote nothing.
+      const isClosed =
+        result !== null &&
+        (isPrivateResult(result, row.is_summary_private === 1) ||
+          (stored !== null && isPrivateEnd(stored.result, { isSummaryPrivate, hasPrivateLine })));
 
       if (opened !== null || isResultOpened) {
         await tx.append({
@@ -113,17 +134,14 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
           ? { kind: shown.kind, value: scrubValue(shown.value, ktx.scrubText) }
           : shown;
 
-      if (
-        result === null ||
-        isAsker ||
-        isOpening ||
-        !isPrivateResult(result, row.is_summary_private === 1)
-      ) {
+      if (result === null || isAsker || isOpening || !isClosed) {
         const heldBy =
           result?.kind === 'sending' ? await kit.parts().sends.readHeldBy(ktx, result.sendID) : [];
 
         const standing =
-          result?.kind === 'sending' && heldBy.length > 0 ? { ...result, heldBy } : result;
+          result?.kind === 'sending' && heldBy.length > 0
+            ? { ...result, heldBy }
+            : (openedResult ?? result);
 
         const shownResult = standing === null ? null : scrubResultValue(standing, ktx.scrubText);
 
@@ -182,6 +200,11 @@ async function readHasPrivateLine(
   return drawn.description.kind === 'failed'
     ? given.isWaiting || !given.keptWords
     : drawn.description.value.fields.some((line) => line.isPrivate === true);
+}
+
+// The sealed result keeps no edits, so the opened one takes them from the result.
+function pickEdits(result: ActionResult): { readonly edits?: readonly UserEdit[] } {
+  return 'edits' in result && result.edits !== undefined ? { edits: result.edits } : {};
 }
 
 // A field name can be a word the user chose, so the names in a value are scrubbed too.

@@ -14,6 +14,8 @@ import type { Checked } from './run-check.ts';
 import type { Prepared } from './run-prepare.ts';
 import type { ActDeps, ActRequest, CardContacts, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
+import { writeFailed } from './write-failed.ts';
+import type { FailedAction } from './write-failed.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeRulingOutcome } from './write-ruling-outcome.ts';
 import type { RulingOutcome } from './write-ruling-outcome.ts';
@@ -177,7 +179,7 @@ async function writeAfterStart(
   const before = action.before;
 
   if (before.kind === 'failed') {
-    return writeUnchecked(ktx, actionID, action, before);
+    return writeFailed(deps, ktx, { ...before, ...pickRan(action), actionID, isShared: true });
   }
 
   if (before.kind === 'revoked') {
@@ -214,35 +216,14 @@ async function writeAfterStart(
   }
 
   if (before.prepared.kind === 'failed') {
-    return writeSettled(
-      ktx,
-      actionID,
-      { kind: 'failed', actionID, reason: before.prepared.reason },
-      before.prepared.reads,
-    );
+    return writeFailed(deps, ktx, { ...before.prepared, ...pickRan(action), actionID });
   }
 
   return writeAtCommit(deps, ktx, { started, action, prepared: before.prepared });
 }
 
-function writeUnchecked(
-  ktx: KernelWriteTx,
-  actionID: ActionID,
-  action: NewAction,
-  failed: Pick<Extract<Checked, { kind: 'failed' }>, 'reason' | 'reads'>,
-): Promise<ActionResult> {
-  return writeSettled(
-    ktx,
-    actionID,
-    { kind: 'failed', actionID, reason: failed.reason, ...pickPrivacy(action.installed) },
-    failed.reads,
-  );
-}
-
-// No output says whether a result that never came is private, so an operation that may keep one private
-// keeps why it has none private too.
-function pickPrivacy(installed: InstalledOperation): { readonly isPrivate?: true } {
-  return installed.operation.isPrivate === undefined ? {} : { isPrivate: true };
+function pickRan(action: NewAction): Pick<FailedAction, 'installed' | 'value' | 'isShared'> {
+  return { installed: action.installed, value: action.value, isShared: false };
 }
 
 function writeRefused(
@@ -260,6 +241,12 @@ function writeRefused(
     stored: { kind: 'whole' },
     sources: reads,
   });
+}
+
+// No output says whether a result that never came is private, so an operation that may keep one private
+// keeps why it has none private too.
+function pickPrivacy(installed: InstalledOperation): { readonly isPrivate?: true } {
+  return installed.operation.isPrivate === undefined ? {} : { isPrivate: true };
 }
 
 interface HeldAction extends Pick<
@@ -304,9 +291,14 @@ async function writeHeld(
       }),
     )
     .with({ kind: 'refused' }, (refused) => writeRefused(ktx, actionID, action, refused))
-    .with({ kind: 'failed' }, (failed) => writeUnchecked(ktx, actionID, action, failed))
+    .with({ kind: 'failed' }, (failed) =>
+      writeFailed(deps, ktx, { ...failed, ...pickRan(action), actionID, isShared: true }),
+    )
     .with({ kind: 'invalid' }, (invalid) =>
-      writeUnchecked(ktx, actionID, action, {
+      writeFailed(deps, ktx, {
+        ...pickRan(action),
+        actionID,
+        isShared: true,
         reason: invalid.issues.map((issue) => issue.message).join('; '),
         reads: [],
       }),
@@ -367,10 +359,12 @@ async function writeAtCommit(
   }
 
   if (judged.kind === 'failed') {
-    return writeSettled(ktx, actionID, { kind: 'failed', actionID, reason: judged.reason }, [
-      ...prepared.reads,
-      ...judged.reads,
-    ]);
+    return writeFailed(deps, ktx, {
+      ...judged,
+      ...pickRan(action),
+      actionID,
+      reads: [...prepared.reads, ...judged.reads],
+    });
   }
 
   await writeRuled(ktx, {

@@ -1,4 +1,5 @@
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import type {
   Actions,
   DrawnCard,
@@ -16,9 +17,11 @@ import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type { ActionID, ActionResult, Question } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { collectTouched } from './collect-sources.ts';
+import { PRIVATE_REASON } from './constants.ts';
 import { createOnceFlights } from './create-once-flights.ts';
 import type { OnceFlights } from './create-once-flights.ts';
 import { drawDescription } from './draw-description.ts';
+import { isPrivateEnd } from './is-private-end.ts';
 import { judgeAction } from './judge-action.ts';
 import type { Judgement } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
@@ -26,6 +29,7 @@ import { parseOrNull } from './parse-or-null.ts';
 import { parseSummary } from './parse-summary.ts';
 import { PolicyFaultError } from './policy-fault-error.ts';
 import { readActionFacts } from './read-action-facts.ts';
+import { readHeldPrivacy, readIsFailurePrivate } from './read-action-privacy.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { readFoundAction } from './read-found-action.ts';
@@ -33,6 +37,7 @@ import type { FindRequest } from './read-found-action.ts';
 import { readImpact } from './read-impact.ts';
 import { readIsInputErased } from './read-is-input-erased.ts';
 import { readReply } from './read-reply.ts';
+import { readStoredResult } from './read-stored-result.ts';
 import { resumeAction } from './resume-action.ts';
 import { runAct } from './run-act.ts';
 import { runCheck } from './run-check.ts';
@@ -42,6 +47,7 @@ import { writeForget } from './write-forget.ts';
 import { ActionStoppedError } from './write-new-action.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeSettled } from './write-settled.ts';
+import type { SettledResult } from './write-settled.ts';
 
 export interface KernelActions extends Actions {
   readonly act: (request: ActRequest) => ReturnType<typeof runAct>;
@@ -190,18 +196,28 @@ export function createActions(deps: ActDeps): KernelActions {
         return checked;
       }
 
-      if (checked.kind === 'failed') {
-        return { kind: 'failed', actionID, reason: checked.reason };
-      }
+      const ended = match(checked)
+        .with({ kind: 'failed' }, (failed) => ({
+          kind: failed.kind,
+          actionID,
+          reason: failed.reason,
+        }))
+        .with({ kind: 'refused' }, (refused) => ({
+          kind: refused.kind,
+          actionID,
+          refusal: refused.refusal,
+          ...(refused.sentence === undefined ? {} : { sentence: refused.sentence }),
+        }))
+        .exhaustive();
 
-      return {
-        kind: 'refused',
-        actionID,
-        refusal: checked.refusal,
-        ...(checked.sentence === undefined ? {} : { sentence: checked.sentence }),
-      };
+      const privacy = await readHeldPrivacy(deps, ktx, actionID, [input]);
+
+      return isPrivateEnd(ended, privacy) ? { ...ended, isPrivate: true } : ended;
     },
     readResult: (ktx, actionID) => readActionResult(deps, ktx, actionID),
+    readStoredResult: (ktx, actionID) => readStoredResult(deps, ktx, actionID),
+    readIsFailurePrivate: (ktx, actionID, edited) =>
+      readIsFailurePrivate(deps, ktx, actionID, edited),
     checkPolicy: (ktx, request) => checkPolicy(deps, ktx, request),
     readAction: (ktx, actionID) => readActionView(deps, ktx, actionID),
     readActionFacts: (ktx, actionID) => readActionFacts(ktx, actionID),
@@ -246,7 +262,9 @@ export function createActions(deps: ActDeps): KernelActions {
         `a ${result.kind} result is never recorded`,
       );
 
-      await writeSettled(ktx, actionID, result, reads ?? []);
+      const kept = await resolveSentResult(deps, ktx, actionID, result);
+
+      await writeSettled(ktx, actionID, kept, reads ?? []);
     },
   };
 }
@@ -375,7 +393,11 @@ async function readJudgement(
   }
 
   if (judged.kind === 'failed') {
-    throw new PolicyFaultError(judged.reason);
+    const isPrivate = await readIsFailurePrivate(deps, ktx, request.actionID);
+
+    const reason = isPrivate ? PRIVATE_REASON : judged.reason;
+
+    throw new PolicyFaultError(reason);
   }
 
   if (judged.isFault) {
@@ -383,4 +405,20 @@ async function readJudgement(
   }
 
   return judged;
+}
+
+// What the service said can quote a line that turned private since the action ran.
+async function resolveSentResult(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  actionID: ActionID,
+  result: SettledResult,
+): Promise<SettledResult> {
+  if (result.kind !== 'sent' || result.outcome.kind !== 'failed') {
+    return result;
+  }
+
+  const isPrivate = await readIsFailurePrivate(deps, ktx, actionID);
+
+  return isPrivate ? { ...result, isPrivate: true } : result;
 }

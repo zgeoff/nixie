@@ -27,6 +27,7 @@ test('it lists what always asks, then routine questions by task, then those put 
       buildMockQuestion({ id: 'tap-1', raisedAtMs: 4 }),
     ],
     (question) => question.cause[0]?.id ?? '',
+    89,
   );
 
   expect(sorted.map((question) => question.id)).toStrictEqual([
@@ -37,4 +38,17 @@ test('it lists what always asks, then routine questions by task, then those put 
     'beds-1',
     'later',
   ]);
+});
+
+test('it lists a question among those that wait from the moment it returns', () => {
+  const sorted = sortQuestions(
+    [
+      buildMockQuestion({ id: 'newer', raisedAtMs: 2 }),
+      buildMockQuestion({ id: 'back', raisedAtMs: 1, laterUntilMs: 90 }),
+    ],
+    () => '',
+    90,
+  );
+
+  expect(sorted.map((question) => question.id)).toStrictEqual(['back', 'newer']);
 });
