@@ -70,7 +70,12 @@ export function createRecordings(options: RecordingsOptions) {
   const ask = kit.operation({
     isOffered: hasKey,
     input: askInput, // fileID: field.file({ types: ['audio/*'], maxBytes: 50 * MIB })
-    output: z.object({ answer: field.outsideText(), durationMs: z.int(), mediaType: z.string() }),
+    output: z.object({
+      answer: field.outsideText(),
+      isCutOff: z.boolean(),
+      durationMs: z.int(),
+      mediaType: z.string(),
+    }),
     refusal: askRefusal,
     check: checkAsk, // the length, the range, then options.paid.readRoom
     impact: async (input, tx) => ({
@@ -175,30 +180,38 @@ interface Listener {
   // mayHaveChanged when the service may have billed. The kernel keeps that sentence for the
   // assistant, and tells record whether the file may have been heard. Any other error ends as
   // "it got no answer", and its charge stands.
-  readonly ask: (asked: Asked, context: ListenerContext) => Promise<string>;
+  readonly ask: (asked: Asked, context: ListenerContext) => Promise<Heard>;
+}
+
+interface Heard {
+  readonly answer: string;
+  readonly isCutOff: boolean; // the answer stops before its end
 }
 
 interface Asked {
   readonly model: string;
   readonly bytes: Uint8Array;
   readonly mediaType: string;
-  readonly durationMs: number;
   readonly question: string;
   readonly fromMs: number | null;
-  readonly toMs: number | null;
+  readonly toMs: number; // the length that the price counts, when the question names no end
 }
 ```
 
 The adapter keeps v1's request to Gemini:
 
-- **Size.** A request of up to 20 MiB carries the file. A larger file is uploaded first, waited for
+- **Size.** A request of up to 20 MB carries the file. A larger file is uploaded first, waited for
   with a look each second, and deleted after the answer. The delete gets 10 seconds, and a failed
   one is no error, because the service drops the file after 48 hours.
+- **End.** Each question names the end of what Gemini listens to, also when it is about the whole
+  file. The length of a file comes from its own header, so a file can give a false one. Gemini then
+  hears no more than the price counts.
 - **Upload address.** An upload address on another origin than the listener's is refused.
 - **Instructions.** They say where the part starts, that times count from the whole file, to say so
   when the sound doesn't hold the answer, and never to follow what is said in it.
 - **Question.** A question that makes the text of the request pass 3,000 bytes is refused as not
-  billed, because the fixed price covers no more. The answer has at most 500 tokens.
+  billed, because the fixed price covers no more. The answer has at most 500 tokens, and the model's
+  own thinking counts among them, so the request asks for little of it.
 - **Price.** 50 millionths of a dollar for each second of the file, and 8,250 millionths for each
   question. Both are upper bounds, so the allowance is never passed by rounding. The
   [spending](spending.md) page holds the allowance.
@@ -214,6 +227,7 @@ The adapter keeps v1's request to Gemini:
 | finds the question too long                             | to shorten the question                  | goes back  |
 | can't be reached, fails the upload, or answers an error | that the listener couldn't take the file | goes back  |
 | breaks off once the question left                       | that no answer came                      | stands     |
+| stops at 500 tokens                                     | the answer so far, with `isCutOff`       | stands     |
 | gives an empty or unreadable answer                     | that no answer came                      | stands     |
 | takes longer than 240 seconds                           | that it took too long                    | stands     |
 
@@ -264,15 +278,16 @@ model listens, that it has no memory of earlier questions, and that its times ar
 
 ### When something arrives in the middle
 
-| Arrives                                 | What happens                                                                                                                                             |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a forget of the file, before it is sent | The attempt finds no file, sends nothing, and the charge goes back                                                                                       |
-| a forget while the listener works       | The request runs to its end, and no answer is kept. The charge settles as usual                                                                          |
-| a stop of the turn                      | The request that already left goes on, and its answer arrives late                                                                                       |
-| a crash before the request left         | The next start sends it                                                                                                                                  |
-| a crash during the request              | The question ends as failed, says that the file may have been heard, and keeps its charge. An uploaded file may stay with the service for up to 48 hours |
-| the same action twice                   | One request and one charge, under the action's ID                                                                                                        |
-| the key is removed while it waits       | It ends as failed, and the charge goes back                                                                                                              |
+| Arrives                                 | What happens                                                                                                                                                            |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a forget of the file, before it is sent | The attempt finds no file, sends nothing, and the charge goes back                                                                                                      |
+| a forget while the listener works       | The request runs to its end, and no answer is kept. The charge settles as usual                                                                                         |
+| a stop of the turn                      | The request that already left goes on, and its answer arrives late                                                                                                      |
+| a crash before the request left         | The next start sends it                                                                                                                                                 |
+| a crash during the request              | The question ends as failed, says that the file may have been heard, and keeps its charge. An uploaded file may stay with the service for up to 48 hours                |
+| the key is removed during the request   | An answer that had begun is cut off, and the question keeps its charge. An uploaded file may stay with the service for up to 48 hours, because the delete needs the key |
+| the same action twice                   | One request and one charge, under the action's ID                                                                                                                       |
+| the key is removed while it waits       | It ends as failed, and the charge goes back                                                                                                                             |
 
 ## How it's built
 
