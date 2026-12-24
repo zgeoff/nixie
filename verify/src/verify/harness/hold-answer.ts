@@ -26,5 +26,5 @@ export async function holdAnswer(answer: Response, holdMs: number): Promise<Resp
     },
   });
 
-  return new Response(body, { status: answer.status, headers: answer.headers });
+  return new Response(body, { status: answer.status, headers: [...answer.headers] });
 }

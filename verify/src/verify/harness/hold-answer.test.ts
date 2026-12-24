@@ -17,7 +17,8 @@ test('it sends the words at once, and the end after the wait', async () => {
 
   const held = await holdAnswer(answer, 50);
 
-  const reader = held.body?.getReader();
+  const body: ReadableStream<Uint8Array> | null = held.body;
+  const reader = body?.getReader();
   const startMs = Date.now();
 
   const first = await reader?.read();
