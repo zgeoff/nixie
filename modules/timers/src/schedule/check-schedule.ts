@@ -3,6 +3,7 @@ import { checkScheduleShape } from './check-schedule-shape.ts';
 import type { ScheduleRefusal } from './check-schedule-shape.ts';
 import { collectNextFires } from './collect-next-fires.ts';
 import { formatLocalDate } from './format-local-date.ts';
+import { toFilledSchedule } from './to-filled-schedule.ts';
 import type { RepeatSchedule } from './types.ts';
 
 export type ScheduleCheck =
@@ -35,7 +36,7 @@ export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): Sche
     return { status: 'refused', ...shape };
   }
 
-  const schedule = buildFilledSchedule(given, facts.nowMs, zone);
+  const schedule = toFilledSchedule(given, formatLocalDate(buildZoneParts(facts.nowMs, zone)));
 
   const fires = collectNextFires(
     'check',
@@ -78,14 +79,6 @@ export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): Sche
   }
 
   return { status: 'ok', schedule };
-}
-
-// The schedule with the start date it counts from, and its times in order with none twice.
-function buildFilledSchedule(given: RepeatSchedule, nowMs: number, zone: string): RepeatSchedule {
-  const starts = given.repeat.starts ?? formatLocalDate(buildZoneParts(nowMs, zone));
-  const at = given.repeat.at === undefined ? {} : { at: [...new Set(given.repeat.at)].toSorted() };
-
-  return { ...given, repeat: { ...given.repeat, ...at, starts } };
 }
 
 // The 400 days count from now, or from the start date when that lies later, so a schedule that

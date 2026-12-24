@@ -41,7 +41,7 @@ function setupTest() {
   const config = {
     dataPath: join(folder, 'nixie.db'),
     rootKeyPath: writeKey('root.key'),
-    zone: 'UTC',
+    homeZone: 'UTC',
   };
 
   const scripted = buildScriptedEncoder();

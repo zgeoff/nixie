@@ -27,7 +27,7 @@ test('it reads the zone as UTC and serves nothing when neither is set', () => {
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,
@@ -58,7 +58,7 @@ test('it reads the owner zone, the port, the address to listen on, the one brows
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'Australia/Sydney',
+      homeZone: 'Australia/Sydney',
       serve: { port: 8080, hostname: '0.0.0.0', origin: 'https://nixie.example' },
       readerTokensPath: null,
       model: null,
@@ -85,7 +85,7 @@ test('it starts with the encoder folder set, which nixie check-encoder reads in 
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,
@@ -112,7 +112,7 @@ test('it starts with the files folder set, so the files keep their bytes there',
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,
@@ -141,7 +141,7 @@ test("it reads what a start's network may reach", () => {
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,
@@ -189,7 +189,7 @@ test('it reads the owner name a start shows the model, with no model set', () =>
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,
@@ -240,7 +240,7 @@ test('it answers usage for a start that sets an idle wake with no model to wake'
   expect(picked).toStrictEqual({
     kind: 'usage',
     issue:
-      "NIXIE_WAKE_AFTER wakes the model, so set NIXIE_MODEL_API and the model's settings too, or unset NIXIE_WAKE_AFTER",
+      'NIXIE_WAKE_AFTER wakes the model, so set NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE too, or unset NIXIE_WAKE_AFTER',
   });
 });
 
@@ -260,7 +260,7 @@ test('it installs with an owner name and an idle wake but no model, since instal
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,
@@ -340,7 +340,7 @@ test('it installs with model and serve settings set, since install runs and serv
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,
@@ -421,7 +421,7 @@ test.each([
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,
@@ -499,7 +499,7 @@ test('it installs with an owner token, an unwired setting and a code image with 
     settings: {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
-      zone: 'UTC',
+      homeZone: 'UTC',
       serve: null,
       readerTokensPath: null,
       model: null,

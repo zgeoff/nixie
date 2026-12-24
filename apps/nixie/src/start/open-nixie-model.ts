@@ -6,6 +6,7 @@ import type { NixieRuntime } from '../types.ts';
 import type { NixieHostDeps } from './build-nixie.ts';
 import { readMountedSecret } from './read-mounted-secret.ts';
 import { toPinnedImage } from './to-pinned-image.ts';
+import type { MountedFiles } from './types.ts';
 
 export interface NixieSandboxImages {
   readonly model: PinnedImage;
@@ -20,14 +21,14 @@ export interface NixieModelPorts {
   readonly openRuntime: (
     settings: NixieModelSettings,
     images: NixieSandboxImages,
-    mountedSecrets: Set<string>,
+    mounted: MountedFiles,
   ) => Promise<NixieRuntime>;
 
   // Reads the bundled program that sends each model request from its sandbox.
   readonly readGuestScript: () => Promise<Uint8Array<ArrayBuffer>>;
 
-  // Gets each secret that is read from a mounted file, for the vault to scrub.
-  readonly mountedSecrets: Set<string>;
+  // Where the key and the host's token are read.
+  readonly mounted: MountedFiles;
 }
 
 // The first model as its settings name it. Each request goes out from a sandbox, and gets the
@@ -43,7 +44,7 @@ export async function openNixieModel(
 
   // read first, so a build without it fails before nixie reaches the sandbox runtime
   const guestScript = await ports.readGuestScript();
-  const runtime = await ports.openRuntime(settings, images, ports.mountedSecrets);
+  const runtime = await ports.openRuntime(settings, images, ports.mounted);
 
   // A test's clock can jump hours ahead, and a request to the provider still takes real time.
   const sending = createSandboxHarness({
@@ -52,7 +53,7 @@ export async function openNixieModel(
     clock: systemClock,
   });
 
-  const key = buildDeploymentKey(settings.keyPath, ports.mountedSecrets);
+  const key = buildDeploymentKey(settings.keyPath, ports.mounted);
 
   return {
     model: {
@@ -69,11 +70,11 @@ export async function openNixieModel(
 }
 
 // The key in the deployment's file, which nixie keeps sealed and takes again when the file changes.
-function buildDeploymentKey(keyPath: string | null, mountedSecrets: Set<string>) {
+function buildDeploymentKey(keyPath: string | null, mounted: MountedFiles) {
   return keyPath === null
     ? {}
     : {
-        readKey: () => readMountedSecret(keyPath, mountedSecrets),
+        readKey: () => readMountedSecret(keyPath, mounted),
         keySetting: 'NIXIE_MODEL_KEY_PATH',
       };
 }

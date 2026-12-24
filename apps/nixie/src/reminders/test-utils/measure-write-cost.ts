@@ -63,7 +63,7 @@ try {
   const config = {
     dataPath: join(folder, 'nixie.db'),
     rootKeyPath: join(folder, 'root.key'),
-    zone: 'UTC',
+    homeZone: 'UTC',
   };
 
   writeFileSync(config.rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));

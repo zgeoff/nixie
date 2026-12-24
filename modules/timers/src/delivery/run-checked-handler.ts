@@ -13,7 +13,7 @@ export async function runCheckedHandler(
 
   if (!isDueResult(result)) {
     throw new TypeError(
-      `the ${due.topic} handler returned ${JSON.stringify(result)}; return { kind: 'done' } or { kind: 'retry', reason }`,
+      `the ${due.topic} handler returned ${JSON.stringify(result)}; return { kind: 'done' }, { kind: 'wait' } or { kind: 'retry', reason }`,
     );
   }
 
@@ -22,7 +22,7 @@ export async function runCheckedHandler(
 
 function isDueResult(value: unknown): value is DueResult {
   return match(value)
-    .with({ kind: 'done' }, () => true)
+    .with({ kind: 'done' }, { kind: 'wait' }, () => true)
     .with({ kind: 'retry', reason: P.string }, () => true)
     .otherwise(() => false);
 }

@@ -1,10 +1,12 @@
 import { defineFeature } from '@heynixie/kernel';
+import { readPassedTimes } from './delivery/read-passed-times.ts';
 import { runCheckedHandler } from './delivery/run-checked-handler.ts';
 import { runDueTimers } from './delivery/run-due-timers.ts';
 import { readNextTimes } from './repeats/read-next-times.ts';
 import { readPostponeRefusal } from './repeats/read-postpone-refusal.ts';
 import { repeatProjection } from './repeats/repeat-projection.ts';
 import { runZoneChange } from './repeats/run-zone-change.ts';
+import type { ZoneTry } from './repeats/run-zone-change.ts';
 import { writeCancel } from './repeats/write-cancel.ts';
 import type { ReadZone } from './repeats/write-repeat-armed.ts';
 import { writeRepeatPostponed } from './repeats/write-repeat-postponed.ts';
@@ -52,9 +54,12 @@ export function createTimerParts(options: TimerPartsOptions) {
       readPostponeRefusal(tx, readZone, { key, untilMs }),
     ),
     readNext: kit.readPort((tx, key, count) => readNextTimes(tx, readZone, { key, count })),
+    readPassed: kit.readPort(readPassedTimes),
   };
 
-  const deliver = kit.port(runCheckedHandler);
+  const zoneTries = new Map<string, ZoneTry>();
+
+  const ports = { handlers, deliver: kit.port(runCheckedHandler), readZone, waiting: new Map() };
 
   const feature = kit.feature({
     operations: {},
@@ -64,12 +69,25 @@ export function createTimerParts(options: TimerPartsOptions) {
         name: 'due-timers',
         everyMs,
         backOffMs: Math.min(everyMs, BACK_OFF_MS),
-        wakesOn: { kinds: [...timerProjection.kinds, ...repeatProjection.kinds] },
+
+        // A pause keeps the times that serve nothing the user let through, and a release wakes it.
+        runsWhileHeld: true,
+        wakesOn: {
+          kinds: [...timerProjection.kinds, ...repeatProjection.kinds],
+          subjectTypes: ['kernel.hold'],
+        },
         batchesWakes: true,
         work: async (context) => {
-          await runZoneChange(context, readZone);
+          const retryAtMs = await runZoneChange(context, readZone, zoneTries);
+          const next = await runDueTimers(context, ports);
 
-          return runDueTimers(context, handlers, deliver, readZone);
+          return {
+            ...next,
+            nextAtMs:
+              retryAtMs === null || next.nextAtMs === null
+                ? (retryAtMs ?? next.nextAtMs)
+                : Math.min(retryAtMs, next.nextAtMs),
+          };
         },
       }),
     ],

@@ -34,6 +34,7 @@ export const tasksModule: WebModule = {
     buildMessageSend('tasks.message', (message) => ({
       to: message.about?.id ?? '',
       text: message.text,
+      zone: message.zone,
     })),
   ],
   describeFile: describeTaskFile,

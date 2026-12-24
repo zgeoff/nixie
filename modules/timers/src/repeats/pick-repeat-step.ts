@@ -1,4 +1,5 @@
 import { pickDueFire } from '../schedule/pick-due-fire.ts';
+import type { PassReason } from '../schedule/pick-due-fire.ts';
 import type { NextFire, RepeatSchedule } from '../schedule/types.ts';
 import type { RepeatRow } from './read-repeat.ts';
 
@@ -15,20 +16,22 @@ export interface DueRepeatFacts {
 }
 
 // none: the zone moved under the timer, so its time is no longer one of the schedule's. pass: the
-// time that came due goes by in silence.
+// time that came due goes by, for the reason it names.
 export type RepeatStep =
   | { readonly kind: 'none' }
   | {
       readonly kind: 'fire' | 'pass';
       readonly dueAtMs: number;
       readonly missed: number;
+      readonly reason: PassReason | null;
 
       // The newest slot this step handles.
       readonly handled: NextFire;
     };
 
 // Decides what the newest time that came due does. The times before it were missed. One that comes
-// late passes when its schedule catches nothing up, or when it is outside its hours by now.
+// late passes when it is more than half its interval late, when its schedule catches nothing up, or
+// when it is outside its hours by now.
 export function pickRepeatStep(facts: DueRepeatFacts): RepeatStep {
   const repeat = facts.repeat;
   const moved = pickMovedSlot(repeat);
@@ -38,17 +41,18 @@ export function pickRepeatStep(facts: DueRepeatFacts): RepeatStep {
     timing: { schedule: facts.schedule },
     afterMs: moved?.scheduledFor ?? pickCountedFromMs(repeat),
     handledKey: moved?.dedupeKey ?? repeat.handled_key,
-    catchesUpAnyTime: true,
     zone: facts.zone,
     nowMs: facts.nowMs,
   });
 
-  // A time the user moved comes however late and whatever the zone, until a later one is due.
-  if (moved !== null && (newest.kind === 'none' || newest.slot.scheduledFor <= facts.dueAtMs)) {
+  // A time the user moved comes however late and whatever the zone, until a later one comes in its
+  // place.
+  if (moved !== null && (newest.kind !== 'fire' || newest.slot.scheduledFor <= facts.dueAtMs)) {
     return {
       kind: 'fire',
       dueAtMs: facts.dueAtMs,
       missed: newest.kind === 'none' ? 0 : newest.missedCount + 1,
+      reason: null,
       handled: newest.kind === 'none' ? moved : newest.slot,
     };
   }
@@ -61,6 +65,7 @@ export function pickRepeatStep(facts: DueRepeatFacts): RepeatStep {
     kind: newest.kind === 'fire' ? 'fire' : 'pass',
     dueAtMs: newest.slot.scheduledFor,
     missed: newest.missedCount + (moved === null ? 0 : 1),
+    reason: newest.kind === 'skip' ? newest.reason : null,
     handled: newest.slot,
   };
 }

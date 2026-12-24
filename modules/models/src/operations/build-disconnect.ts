@@ -1,8 +1,9 @@
 import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { CHANGES_MODELS, PROVIDER_KINDS } from '../constants.ts';
+import { CHANGES_MODELS, PROVIDER_KINDS, SIGN_IN_SUBJECT_TYPE } from '../constants.ts';
 import { writeProviderEvent } from '../providers/write-provider-event.ts';
+import { readSignIn } from '../sign-in/read-sign-in.ts';
 import type { ModelsDeps, ModelsScope } from '../types.ts';
 
 const disconnectInput = z.strictObject({
@@ -10,7 +11,7 @@ const disconnectInput = z.strictObject({
 });
 
 // Removes a provider's credential. The choices that name the provider stay, so what runs on it
-// waits, and goes on once the user connects it again.
+// waits, and goes on once the user connects it again. A sign-in under way ends with it.
 export function buildDisconnect<Profile>(
   deps: ModelsDeps<Profile>,
 ): Operation<ModelsScope, z.infer<typeof disconnectInput>, boolean> {
@@ -31,8 +32,16 @@ export function buildDisconnect<Profile>(
         .where('provider', '=', input.provider)
         .executeTakeFirst();
 
-      if (row?.is_connected !== 1) {
+      const isConnected = row?.is_connected === 1;
+
+      const signIn = await readSignIn(tx, input.provider);
+
+      if (!isConnected && signIn === null) {
         return done(false);
+      }
+
+      if (signIn !== null) {
+        await tx.dropWords({ type: SIGN_IN_SUBJECT_TYPE, id: signIn.subjectID });
       }
 
       const credential = deps.credentials[input.provider];
@@ -48,7 +57,7 @@ export function buildDisconnect<Profile>(
         clear: { provider: input.provider },
       });
 
-      return done(true);
+      return done(isConnected);
     },
   };
 }

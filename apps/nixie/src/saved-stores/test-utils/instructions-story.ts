@@ -38,15 +38,15 @@ export const INSTRUCTIONS_STORY: StoryPart = {
     await nixie.act('instructions.change', {
       kind: 'override',
       prompt: 'session',
-      parts: { conversation: 'Name each plant in full.', output: 'Write in full sentences.' },
-      template: '{{ parts.conversation }}{{ parts.output }}{{ parts.safety }}',
+      parts: { output: 'Write in full sentences.' },
+      template: null,
       base: 1,
     });
 
     await nixie.act('instructions.change', {
       kind: 'override',
       prompt: 'session',
-      parts: { output: 'Write in full sentences.' },
+      parts: {},
       template: null,
       base: 2,
     });
@@ -55,15 +55,16 @@ export const INSTRUCTIONS_STORY: StoryPart = {
       kind: 'override',
       prompt: 'session',
       parts: {},
-      template: null,
+      template: '{{ parts.conversation }}{{ parts.safety }}',
       base: 3,
     });
 
+    // Last, so the read gives back an override that holds both.
     await nixie.act('instructions.change', {
       kind: 'override',
       prompt: 'session',
-      parts: {},
-      template: '{{ parts.conversation }}{{ parts.safety }}',
+      parts: { conversation: 'Name each plant in full.', output: 'Write in full sentences.' },
+      template: '{{ parts.conversation }}{{ parts.output }}{{ parts.safety }}',
       base: 4,
     });
   },

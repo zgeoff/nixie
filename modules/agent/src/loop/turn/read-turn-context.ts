@@ -35,6 +35,7 @@ export async function readTurnContext(
   const query: ContextQuery = {
     threadID: run.thread.threadID,
     text,
+    zone: run.runtime.timeZone,
     epoch: (start ?? findFreshStart(run.records))?.eventID ?? 'start',
     ...collectGivenSources(run.records),
     contextWindow: run.runtime.model?.contextWindow ?? 0,

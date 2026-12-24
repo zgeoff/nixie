@@ -342,6 +342,7 @@ export type {
   RecentOf,
   SetForAsker,
   SetWait,
+  NewlySetWait,
   StoppedWait,
   Trigger,
   TriggerListing,

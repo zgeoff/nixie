@@ -28,7 +28,7 @@ test('it names the subject the timer serves as a copy', () => {
     topic: 'garden',
     dueAtMs: 1_800_000_000_000,
     payload: {},
-    copies: { type: 'garden.bed', id: '7f1c' },
+    copies: [{ type: 'garden.bed', id: '7f1c' }],
   });
 
   expect(draft.references).toStrictEqual([

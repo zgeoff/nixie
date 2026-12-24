@@ -8,7 +8,7 @@ import { parseQuietClear } from './parse-quiet-clear.ts';
 // and holds no words.
 export const QUIET_PROJECTION: Projection<ChatTables> = {
   name: 'quiet',
-  version: 2,
+  version: 3,
   kinds: Object.values(QUIET_KINDS),
   reset: async (db) => {
     await db.deleteFrom('conversation_quiet').execute();
@@ -21,7 +21,7 @@ export const QUIET_PROJECTION: Projection<ChatTables> = {
         db.deleteFrom('conversation_quiet').where('wait_id', '=', waitID).execute(),
       )
       .with({ kind: QUIET_KINDS.armed }, (armed) => {
-        const row = { timer_key: armed.clear.timerKey };
+        const row = { timer_key: armed.clear.timerKey, after_ms: armed.clear.afterMs };
 
         return db
           .insertInto('conversation_quiet')

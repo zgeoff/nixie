@@ -21,6 +21,16 @@ export function readRepeatOfTimer(
     .executeTakeFirst();
 }
 
+// null for a schedule that was erased or damaged, which a new one may replace.
+export async function readRepeatContentIfWhole(
+  tx: ReadTx<TimersScope>,
+  repeat: RepeatRow,
+): Promise<RepeatContent | null> {
+  const opened = await tx.readPayload(repeat.set_event_id);
+
+  return opened.kind === 'present' ? parseRepeatContent(opened.payload) : null;
+}
+
 // The table holds no schedule, because its event is what a forget erases.
 export async function readRepeatContent(
   tx: ReadTx<TimersScope>,

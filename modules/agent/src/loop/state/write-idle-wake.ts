@@ -12,6 +12,7 @@ export async function writeIdleWake(
   tx: WriteTx<LoopScope>,
   threadID: string,
   idleWake: IdleWake,
+  zone: string,
 ): Promise<boolean> {
   const records = await readThreadRecords(tx, threadID);
 
@@ -24,6 +25,6 @@ export async function writeIdleWake(
   return writeNewWake(tx, {
     threadID,
     key: `clock:${String(idleSinceMs)}`,
-    text: idleWake.renderText(tx.nowMs),
+    text: idleWake.renderText(tx.nowMs, zone),
   });
 }

@@ -28,7 +28,7 @@ async function setupTest() {
   return {
     start: async (add: AddToNixie) => {
       const started = await startTestNixie({
-        config: { ...store, zone: 'UTC' },
+        config: { ...store, homeZone: 'UTC' },
         deps: {
           clock: systemClock,
           ids: systemIDs,

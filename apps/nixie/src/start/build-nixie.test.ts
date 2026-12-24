@@ -17,7 +17,7 @@ function setupTest() {
   return {
     build: (code?: NixieCodeRunner) =>
       buildNixie(buildMockActors(), {
-        zone: 'UTC',
+        homeZone: 'UTC',
         clock: systemClock,
         ids: systemIDs,
         log: () => {},
@@ -89,7 +89,7 @@ function setupTest() {
 
       const nixie = buildTestNixie(
         actors,
-        { zone: 'UTC', clock: manualClock(0), ids: systemIDs, log: () => {} },
+        { homeZone: 'UTC', clock: manualClock(0), ids: systemIDs, log: () => {} },
         () => ({
           features: [shed],
           rows: { 'shed.add-key': ['you'], 'shed.unlock': ['conversation'] },

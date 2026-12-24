@@ -1,5 +1,6 @@
 import type { ChosenModel, ModelChoice, ModelUsage } from '@heynixie/agent';
-import type { SecretHandle, Sites } from '@heynixie/secrets';
+import type { FeatureNetwork } from '@heynixie/kernel';
+import type { DefaultSignIn, SecretHandle, Sites } from '@heynixie/secrets';
 import type { SettingsTables } from '@heynixie/settings';
 import type { z } from 'zod';
 import type { modelsValuesSchema } from './settings/models-values-schema.ts';
@@ -34,6 +35,48 @@ interface PastedKey {
   readonly asks: string;
 }
 
+// A sign-in by a code that the user types on the provider's own page.
+export interface CodeSignIn {
+  readonly kind: 'code';
+  readonly sites: Sites;
+
+  // How the kept token is traded for the one that a request carries.
+  readonly renewal: DefaultSignIn;
+
+  // The one place that start and check reach.
+  readonly signInOrigin: string;
+
+  // off: the account takes no code.
+  readonly start: (
+    network: FeatureNetwork,
+    signal: AbortSignal,
+  ) => Promise<StartedSignIn | { readonly kind: 'off'; readonly reason: string }>;
+
+  // A throw says nothing about the sign-in, so nixie asks again.
+  readonly check: (
+    handle: string,
+    network: FeatureNetwork,
+    signal: AbortSignal,
+  ) => Promise<
+    | { readonly kind: 'waiting' }
+    | { readonly kind: 'accepted'; readonly token: string; readonly account: string }
+    | { readonly kind: 'refused'; readonly reason: string }
+  >;
+}
+
+export interface StartedSignIn {
+  readonly kind: 'started';
+
+  // The page to open, on signInOrigin.
+  readonly address: string;
+  readonly code: string;
+
+  // Whoever holds it can finish the sign-in.
+  readonly handle: string;
+  readonly everyMs: number;
+  readonly lastsMs: number;
+}
+
 // A key that only the deployment holds, so there is nothing for the user to connect.
 interface DeploymentKey extends KeySource {
   readonly kind: 'deployment';
@@ -57,11 +100,14 @@ export interface Provider<Profile> {
   // Kept with the user's choice, so it never changes. It is also the type of its secrets use.
   readonly id: string;
   readonly name: string;
-  readonly connect: PastedKey | DeploymentKey | { readonly kind: 'none' };
+  readonly connect: PastedKey | CodeSignIn | DeploymentKey | { readonly kind: 'none' };
 
   // Where its model requests go.
   readonly reaches: { readonly origin: string; readonly within?: string };
   readonly models: readonly OfferedModel[];
+
+  // The day its prices were listed, as YYYY-MM-DD. Left out for prices that the user typed.
+  readonly pricesFrom?: string;
   readonly buildProfile: (choice: ModelChoice) => Profile;
 
   // Dollars, or null when no price is known.
@@ -150,14 +196,36 @@ export interface ProviderRow {
 
   // Of the deployment's key file, as nixie last read it.
   taken_digest: string | null;
+
+  // The last connect, whose event seals which account signed in.
+  account_event_id: string | null;
+  connected_at_ms: number | null;
+}
+
+// Each provider's last try to sign in with a code, until it is kept.
+export interface SignInRow {
+  provider: string;
+  subject_id: string;
+
+  // The action that asked.
+  action_id: string;
+
+  // asked: no code came yet.
+  state: 'asked' | 'waiting' | 'failed';
+
+  // The event that seals the code, or the reason.
+  event_id: string;
+  every_ms: number | null;
+  ends_at_ms: number | null;
 }
 
 export type ModelsTables = SettingsTables<'models', 'settings'> & {
   readonly models_providers: ProviderRow;
+  readonly models_sign_ins: SignInRow;
 };
 
 export interface ModelsScope {
   readonly name: 'models';
   readonly tables: ModelsTables;
-  readonly subjects: 'models.settings' | 'models.provider';
+  readonly subjects: 'models.settings' | 'models.provider' | 'models.sign-in';
 }

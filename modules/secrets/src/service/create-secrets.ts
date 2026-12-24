@@ -303,7 +303,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
         return;
       }
 
-      const present = tx.action?.id ?? null;
+      const present = given.signedInBy ?? tx.action?.id ?? null;
 
       const kept = await readSites(tx.wired, ref);
 

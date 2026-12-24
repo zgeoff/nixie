@@ -47,7 +47,7 @@ export async function startMemoryJourney(
     const started = await openNixieHost(
       opened,
       { keyRing: openLocalKeyRing(rootKey) },
-      { zone: 'UTC' },
+      { homeZone: 'UTC' },
       {
         clock: options.clock,
         ids: systemIDs,

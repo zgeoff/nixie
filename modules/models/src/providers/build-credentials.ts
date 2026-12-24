@@ -8,7 +8,18 @@ export function buildCredentials<Profile>(providers: readonly Provider<Profile>[
     providers.flatMap((provider) =>
       provider.connect.kind === 'none'
         ? []
-        : [[provider.id, secrets.use({ type: provider.id, sites: provider.connect.sites })]],
+        : [[provider.id, secrets.use(toSecretOptions(provider.id, provider.connect))]],
     ),
   );
+}
+
+function toSecretOptions(
+  type: string,
+  connect: Exclude<Provider<unknown>['connect'], { kind: 'none' }>,
+) {
+  return {
+    type,
+    sites: connect.sites,
+    ...(connect.kind === 'code' ? { signIn: connect.renewal } : {}),
+  };
 }

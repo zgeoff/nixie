@@ -267,7 +267,7 @@ async function setupTest() {
     // Starts nixie on the test's installed store, as a start does once every service is ready.
     startHost: async () => {
       const started = await startNixieHost(
-        { ...installed, zone: 'UTC' },
+        { ...installed, homeZone: 'UTC' },
         {
           clock,
           ids: systemIDs,

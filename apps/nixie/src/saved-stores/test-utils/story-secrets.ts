@@ -6,8 +6,8 @@ const SITE = 'https://tools.orchard.test';
 // The one service that every sign-in of the story uses.
 export const STORY_ACCOUNTS = 'https://accounts.orchard.test';
 
-// Every value is invented. No action carries a value or a label, so each one holds the story's mark itself. Each
-// optional field of a stored secret is in one entry and not in another.
+// Every value is invented. No action carries a value or a label, so each one holds the story's mark itself,
+// except the code of the shed door. Each optional field of a stored secret is in one entry and not in another.
 export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, PutSecret>([
   [
     'seed-shop',
@@ -80,6 +80,9 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
       },
     },
   ],
+
+  // Too short to scrub. The list says so only when it reads the value, which no operation returns.
+  ['shed-door', { value: '4417', label: `${STORY_MARK} Shed door` }],
   [
     'workbench',
     {

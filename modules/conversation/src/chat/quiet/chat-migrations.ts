@@ -10,4 +10,13 @@ export const CHAT_MIGRATIONS: readonly Migration[] = [
         timer_key TEXT NOT NULL) STRICT`.execute(db);
     },
   },
+  {
+    // The projection's new version fills the column at the next start.
+    name: 'keep-quiet-count',
+    up: async (db) => {
+      await sql`ALTER TABLE conversation_quiet ADD COLUMN after_ms INTEGER NOT NULL DEFAULT 0`.execute(
+        db,
+      );
+    },
+  },
 ];

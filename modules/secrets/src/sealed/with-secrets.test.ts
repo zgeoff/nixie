@@ -637,6 +637,27 @@ test('it renews a sign-in that no action replaced only where the rules allow it'
   });
 });
 
+test('it renews a sign-in that a worker keeps under the action that asked for it', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.connect();
+  const asking = await ctx.you.act('mail.connect', { provider: 'https://accounts.test' });
+
+  invariant(asking.kind === 'done', 'the sign-in is kept');
+
+  await ctx.host.writePorts((wired) =>
+    ctx.account.put({ wired }, { ref, value: 'refresh-leek-3', signedInBy: asking.actionID }),
+  );
+
+  ctx.rules.ofReaches = 'ask';
+
+  const changed = await ctx.you.act('mail.change', { ref, urls: ['https://mail.test/read'] });
+
+  expect({ kind: changed.kind, sent: ctx.sent }).toStrictEqual({
+    kind: 'done',
+    sent: ['https://accounts.test/token', 'https://mail.test/read'],
+  });
+});
+
 test('it stops a request before it sends when its site is taken away while it opens', async () => {
   const ctx = await setupTest();
   const ref = await ctx.connect();

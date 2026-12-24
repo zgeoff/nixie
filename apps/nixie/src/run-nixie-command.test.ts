@@ -11,6 +11,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
@@ -86,6 +87,7 @@ function setupTest() {
         lines.push(line);
       },
       stopRequested: Promise.resolve(),
+      readText: (path) => readFile(path, 'utf8'),
       openRuntime: openImpdRuntime,
       readGuestScript: () => Promise.resolve(new Uint8Array(8)),
       ...io,
@@ -227,7 +229,7 @@ function setupTest() {
     // while a host runs, put back once the host has stopped and cleared the log
     leaveStoreLog: async () => {
       const started = await startNixieHost(
-        { dataPath, rootKeyPath, zone: 'UTC' },
+        { dataPath, rootKeyPath, homeZone: 'UTC' },
         {
           clock: systemClock,
           ids: systemIDs,
@@ -262,8 +264,8 @@ function setupTest() {
       });
     },
 
-    // installs the store as a release without the timers' last migration would, so the next start
-    // upgrades it; an install writes no timer, so it runs without that migration
+    // installs the store as a release without the files' last migration would, so the next start
+    // upgrades it; an install stores no file, so it runs without that migration
     installOneMigrationBehind: async () => {
       const key = openRootKeyRing(rootKeyPath);
 
@@ -284,7 +286,7 @@ function setupTest() {
           runMigrations: (owners, atMs) =>
             inner.runMigrations(
               owners.map((owner) =>
-                owner.name === 'timers'
+                owner.name === 'files'
                   ? { ...owner, migrations: owner.migrations.slice(0, -1) }
                   : owner,
               ),
@@ -292,7 +294,7 @@ function setupTest() {
             ),
         },
         key.keyRing,
-        { zone: 'UTC', clock: systemClock, ids: systemIDs, log: () => {} },
+        { homeZone: 'UTC', clock: systemClock, ids: systemIDs, log: () => {} },
         () => [],
       );
 
@@ -435,7 +437,7 @@ function setupTest() {
     // NIXIE_FILES_DIR set
     startFilesHost: async (filesDir: string) => {
       const started = await startNixieHost(
-        { dataPath, rootKeyPath, zone: 'UTC' },
+        { dataPath, rootKeyPath, homeZone: 'UTC' },
         {
           clock: systemClock,
           ids: systemIDs,
@@ -660,7 +662,7 @@ test('it refuses NIXIE_WAKE_AFTER without a model, with the usage line', async (
   expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
     code: 2,
     line: expect.stringMatching(
-      /^usage: .*; NIXIE_WAKE_AFTER wakes the model, so set NIXIE_MODEL_API and the model's settings too, or unset NIXIE_WAKE_AFTER$/u,
+      /^usage: .*; NIXIE_WAKE_AFTER wakes the model, so set NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE too, or unset NIXIE_WAKE_AFTER$/u,
     ),
   });
 });
@@ -1664,7 +1666,7 @@ test('it refuses a model whose impd token file is missing, naming the settings t
       level: 'error',
       reason: 'model',
       detail:
-        'check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset NIXIE_MODEL_API to start nixie without a model',
+        'check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset them all to start nixie without a model',
       error: 'Error',
       code: 'ENOENT',
       path: '/nonexistent/impd-token',
@@ -1688,10 +1690,10 @@ test('it reads the sandbox host token and the root key into the secrets that the
     ['start'],
     { ...ctx.modelEnv, NIXIE_IMPD_URL: imp.impd.url },
     {
-      openRuntime: async (settings, images, mountedSecrets) => {
-        await openImpdRuntime(settings, images, mountedSecrets).catch(() => null);
+      openRuntime: async (settings, images, mounted) => {
+        await openImpdRuntime(settings, images, mounted).catch(() => null);
 
-        read.push(...mountedSecrets);
+        read.push(...mounted.secrets);
         throw new Error('the test opens no runtime');
       },
     },

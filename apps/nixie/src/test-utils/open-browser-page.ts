@@ -172,6 +172,16 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       })()`);
     },
 
+    // Chooses the first option of a group in a list, as a person who opens the list does.
+    updateChoice: async (selector: string, group: string) => {
+      await view.evaluate(`(() => {
+        const list = document.querySelector(${JSON.stringify(selector)});
+        const option = [...list.querySelectorAll('optgroup')].find((g) => g.label === ${JSON.stringify(group)}).querySelector('option');
+        option.selected = true;
+        list.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+    },
+
     // Opens the conversation, enrolling the browser first when it has no session. It adds no passkey.
     signIn: async () => {
       await view.navigate(`${url}/`);

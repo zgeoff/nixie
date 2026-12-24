@@ -31,7 +31,7 @@ test('it posts a message written on the page of a task to that task', async () =
       about: { type: 'tasks.task', id: 'task-7' },
       text: 'Plant the beans first.',
       files: [],
-      zone: 'UTC',
+      zone: 'Asia/Tokyo',
       writtenAtMs: 1_800_000_000_000,
     },
     'press-1',
@@ -42,7 +42,7 @@ test('it posts a message written on the page of a task to that task', async () =
     calls: [
       {
         operation: 'tasks.message',
-        input: { to: 'task-7', text: 'Plant the beans first.' },
+        input: { to: 'task-7', text: 'Plant the beans first.', zone: 'Asia/Tokyo' },
         clientActionID: 'press-1',
       },
     ],

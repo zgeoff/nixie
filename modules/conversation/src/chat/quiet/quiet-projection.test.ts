@@ -19,7 +19,7 @@ async function setupTest() {
         {
           kind: 'conversation.quiet-armed',
           subject: { type: 'conversation.window', id: waitID },
-          clear: { timerKey },
+          clear: { timerKey, afterMs: 1_800_000_000_000 },
         },
         1_800_000_000_000,
       ),
@@ -44,7 +44,7 @@ test('it keeps the newest timer of each wait that has one, live and after a rebu
 
   const rows = await ctx.readLiveAndRebuilt();
 
-  const kept = [{ wait_id: 'wait-1', timer_key: 'wait-1/second' }];
+  const kept = [{ wait_id: 'wait-1', timer_key: 'wait-1/second', after_ms: 1_800_000_000_000 }];
 
   expect(rows).toStrictEqual({ live: kept, rebuilt: kept });
 });

@@ -11,6 +11,9 @@ interface ProviderSpec<Connect> {
   readonly connect: Connect;
   readonly models: readonly ListedModel[];
 
+  // The day its prices were listed. Left out for prices that the user typed.
+  readonly pricesFrom?: string;
+
   // The API, the address and the form of the credential, which no choice of the user's changes.
   readonly route: Pick<ProviderProfile, 'api' | 'baseURL' | 'credential'>;
   readonly pickCredential?: (choice: ModelChoice) => ProviderProfile['credential'];
@@ -37,6 +40,7 @@ export function buildProvider<Connect>(spec: ProviderSpec<Connect>): ModelSource
       ...(spec.unlisted === undefined ? {} : { unlisted: spec.unlisted }),
       ...(spec.maxTokens === undefined ? {} : { maxTokens: spec.maxTokens }),
     }),
+    ...(spec.pricesFrom === undefined ? {} : { pricesFrom: spec.pricesFrom }),
     findPrice: (model, usage) => {
       const found = rates.get(model) ?? null;
 

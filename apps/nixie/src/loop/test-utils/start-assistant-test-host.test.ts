@@ -49,7 +49,7 @@ test('it moves the host clock on by the time the test advances it', async () => 
 test('it starts the host clock at the time it is given, in the zone it is given', async () => {
   const testHost = await startAssistantTestHost([], {
     startAtMs: Date.parse('2027-05-08T07:00:00Z'),
-    zone: 'Australia/Sydney',
+    homeZone: 'Australia/Sydney',
   });
 
   const now = await testHost.nixie.you.act('time.now', {});

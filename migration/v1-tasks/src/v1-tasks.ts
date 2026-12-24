@@ -484,7 +484,8 @@ type SkipReason = Extract<MissedTimes, { readonly kind: 'skip' }>['reason'];
 
 const SKIP_SENTENCES: Readonly<Record<SkipReason, string>> = {
   'catch-up-off': "the schedule doesn't catch up",
-  'too-late': 'its hours are over',
+  'outside-hours': 'its hours are over',
+  'too-late': 'the newest is more than half its interval late',
 };
 
 interface OutcomeFacts {

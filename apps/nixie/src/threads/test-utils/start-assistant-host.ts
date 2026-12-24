@@ -151,7 +151,10 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         Promise.resolve(cause.find((one) => one.type === 'devices.session')?.id ?? null),
     });
 
-    const time = createTime({ readZone: () => Promise.resolve(ZONE) });
+    const time = createTime({
+      readZone: () => Promise.resolve(ZONE),
+      readZoneSource: () => Promise.resolve('settings'),
+    }).feature;
 
     const shed = createShed({
       at: (moment) => (moment === 'posted' ? post.arrives : Promise.resolve()),

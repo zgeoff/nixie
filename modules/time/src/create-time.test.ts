@@ -11,7 +11,12 @@ import { createTime } from './create-time.ts';
 async function setupTest(startAt: string) {
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
-  const place = { zone: 'UTC' };
+
+  const place: { zone: string; source: 'message' | 'settings' } = {
+    zone: 'UTC',
+    source: 'message',
+  };
+
   const row = { names: ['chores.create', 'time.at', 'time.repeats'] };
   const readZone = () => Promise.resolve(place.zone);
 
@@ -39,13 +44,17 @@ async function setupTest(startAt: string) {
 
     const bench = buildTimerBench(() => running.host, { readZone });
 
+    const time = createTime({
+      readZone,
+      readZoneSource: () => Promise.resolve(place.source),
+      readCarriedAfterMs: () => carried.afterMs,
+    });
+
     return {
       chores,
       bench,
-      features: [
-        chores.feature,
-        createTime({ readZone, readCarriedAfterMs: () => carried.afterMs }),
-      ],
+      time,
+      features: [chores.feature, time.feature],
       services: [service, bench.service],
     };
   };
@@ -112,6 +121,11 @@ async function setupTest(startAt: string) {
       return lines.filter((line) => line.state === 'pending').length;
     },
     runTimers: () => current.parts.bench.run(),
+    runChores: () => running.host.runWorker('threads.chores-1'),
+    readPassed: (waitID: string) =>
+      running.host.read(current.parts.time.feature, (tx) =>
+        current.parts.time.readPassed(tx.wired, { waitID, sinceMs: 0 }),
+      ),
 
     // Moves the clock to a moment, then the timers look, then the chores step until they rest.
     passTo: async (at: string) => {
@@ -246,25 +260,103 @@ test("#time.repeats follows the user's zone when it changes", async () => {
   ]);
 });
 
-test('#time.repeats skips a time that comes while a run works', async () => {
+test('#time.repeats waits for a run that still works, then starts one within half the interval', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
-  await ctx.create('time.repeats', {
-    schedule: { repeat: { frequency: 'daily', at: ['09:00', '10:00', '11:00'] } },
+  await ctx.create('time.repeats', { schedule: { repeat: { frequency: 'hourly' } } });
+
+  ctx.waitTo('2027-06-01T01:00Z');
+
+  await ctx.runTimers();
+
+  ctx.waitTo('2027-06-01T02:00Z');
+
+  await ctx.runTimers();
+
+  const during = await ctx.readChores();
+
+  // The first run ends.
+  await ctx.runChores();
+  await ctx.passTo('2027-06-01T02:20Z');
+
+  const after = await ctx.readChores();
+
+  expect({
+    during: during.map((chore) => chore.runs),
+    after: after.map((chore) => chore.runs),
+    came: await ctx.readCame(),
+  }).toStrictEqual({
+    during: [1],
+    after: [2],
+    came: [
+      `time.came {"dueAtMs":${String(Date.parse('2027-06-01T01:00Z'))},"isLate":false,"missed":0}`,
+      `time.came {"dueAtMs":${String(Date.parse('2027-06-01T02:00Z'))},"isLate":true,"missed":0}`,
+    ],
+  });
+});
+
+test('#time.repeats passes over a time once a run worked past half the interval, and keeps why', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const choreID = await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'hourly' } },
   });
 
-  ctx.script.workOn = () => 'goes-on';
+  ctx.waitTo('2027-06-01T01:00Z');
 
-  await ctx.passTo('2027-06-01T09:00Z');
-  await ctx.passTo('2027-06-01T10:00Z');
+  await ctx.runTimers();
+
+  ctx.waitTo('2027-06-01T02:00Z');
+
+  await ctx.runTimers();
+
+  ctx.waitTo('2027-06-01T02:31Z');
+
+  await ctx.runTimers();
+  await ctx.runChores();
+  await ctx.passTo('2027-06-01T02:32Z');
 
   const chores = await ctx.readChores();
-  const pending = await ctx.countPending();
+  const waitID = await ctx.readWaitID(choreID);
 
-  expect({ runs: chores.map((chore) => chore.runs), pending }).toStrictEqual({
+  expect({
+    runs: chores.map((chore) => chore.runs),
+    passed: await ctx.readPassed(waitID),
+  }).toStrictEqual({
     runs: [1],
-    pending: 1,
+    passed: [
+      {
+        dueAtMs: Date.parse('2027-06-01T02:00Z'),
+        cameAtMs: null,
+        missed: 0,
+        reason: 'too-late',
+      },
+    ],
   });
+});
+
+test('#readPassed gives the late times of the one wait it is asked for', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+  const choreID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });
+
+  await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['08:00'] } },
+  });
+
+  const waitID = await ctx.readWaitID(choreID);
+
+  await ctx.passTo('2027-06-01T10:00Z');
+
+  const passed = await ctx.readPassed(waitID);
+
+  expect(passed).toStrictEqual([
+    {
+      dueAtMs: Date.parse('2027-06-01T09:00Z'),
+      cameAtMs: Date.parse('2027-06-01T10:00Z'),
+      missed: 0,
+      reason: null,
+    },
+  ]);
 });
 
 test('#time.repeats comes once for the times missed while nixie was off, and says so', async () => {
@@ -287,7 +379,7 @@ test('#time.repeats comes once for the times missed while nixie was off, and say
   ]);
 });
 
-test('#time.repeats comes once for a time missed by most of a day, and says it is late', async () => {
+test('#time.repeats passes over a time missed by most of a day, and comes the next day', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
   await ctx.create('time.repeats', {
@@ -298,12 +390,12 @@ test('#time.repeats comes once for a time missed by most of a day, and says it i
 
   await ctx.restart();
   await ctx.passTo('2027-06-01T22:00Z');
-  await ctx.passTo('2027-06-01T22:05Z');
+  await ctx.passTo('2027-06-02T09:00Z');
 
   const came = await ctx.readCame();
 
   expect(came).toStrictEqual([
-    `time.came {"dueAtMs":${String(Date.parse('2027-06-01T09:00Z'))},"isLate":true,"missed":0}`,
+    `time.came {"dueAtMs":${String(Date.parse('2027-06-02T09:00Z'))},"isLate":false,"missed":0}`,
   ]);
 });
 
@@ -710,7 +802,7 @@ test('it refuses a schedule it cannot read, in the words of the timers', async (
       {
         path: ['when', 'match'],
         message:
-          "time.repeats can't match that: schedule set repeat.frequency to one of minutely, hourly, daily, weekly, monthly, yearly.",
+          "time.repeats can't match that: schedule.repeat.frequency set it to minutely, hourly, daily, weekly, monthly or yearly.",
       },
     ],
   });
@@ -909,26 +1001,31 @@ test.each([
   expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-wait' } });
 });
 
-test('#time.now answers with the time on the clock, in UTC and in the zone the user is in now', async () => {
-  const ctx = await setupTest('2026-06-11T10:01:30Z');
+test.each<['message' | 'settings']>([['message'], ['settings']])(
+  '#time.now answers with the time in UTC and where the user is now, by a zone from their %s',
+  async (source) => {
+    const ctx = await setupTest('2026-06-11T10:01:30Z');
 
-  ctx.place.zone = 'Europe/London';
+    ctx.place.zone = 'Europe/London';
+    ctx.place.source = source;
 
-  const now = await ctx.act('time.now', {});
+    const now = await ctx.act('time.now', {});
 
-  expect(now).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    sources: [],
-    value: {
-      utc: '2026-06-11T10:01:30.000Z',
-      local: '2026-06-11T11:01:30+01:00',
-      weekday: 'Thursday',
-      timeZone: 'Europe/London',
-      nowMs: Date.UTC(2026, 5, 11, 10, 1, 30),
-    },
-  });
-});
+    expect(now).toStrictEqual({
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [],
+      value: {
+        utc: '2026-06-11T10:01:30.000Z',
+        local: '2026-06-11T11:01:30+01:00',
+        weekday: 'Thursday',
+        timeZone: 'Europe/London',
+        timeZoneFrom: source,
+        nowMs: Date.UTC(2026, 5, 11, 10, 1, 30),
+      },
+    });
+  },
+);
 
 test('#time.now refuses an input with a field, since it takes none', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
@@ -945,7 +1042,7 @@ test('#time.now is offered with its description and a closed empty input', async
   expect(listing).toMatchObject({
     toolName: 'time_now',
     description:
-      'Returns the current time as utc, in ISO 8601, and as local, in ISO 8601 with its UTC offset, with the local weekday, timeZone, the IANA zone, and nowMs, the same moment in milliseconds since 1970-01-01T00:00Z. Call it whenever an answer depends on the date or the time, such as today, tomorrow, or how long until a time, and before you set a reminder. local uses the configured zone, which may not be where the owner is.',
+      'Returns the current time as utc, in ISO 8601, and as local, in ISO 8601 with its UTC offset, with the local weekday, timeZone, the IANA zone, and nowMs, the same moment in milliseconds since 1970-01-01T00:00Z. Call it whenever an answer depends on the date or the time, such as today, tomorrow, or how long until a time, and before you set a reminder. timeZoneFrom is message when the zone is that of the newest message {{ owner.name }} sent, and settings when no message carried one, so {{ owner.name }} may be elsewhere.',
     input: { type: 'object', additionalProperties: false, properties: {} },
   });
 });

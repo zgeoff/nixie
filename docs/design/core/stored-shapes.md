@@ -198,7 +198,6 @@ first kept store needs its reader's default too.
 | the result of an action with a secret output, in [actions](kernel-actions.md) | `isDigested`                                   | the operation says so, while it is installed |
 | `agent.request-ended`, in [the agent](agent.md)                               | `cutBy`                                        | a restart cut the request                    |
 | the agent's records that hold a time                                          | the zone each was written in                   | the zone of the read                         |
-| a time that passed, in [timers](timers-and-zone.md)                           | why it passed                                  | no reason                                    |
 | a saved file, in [files](files.md)                                            | what made it, its thread, and if it was shared | unknown, and not shared                      |
 
 ### Opening a store

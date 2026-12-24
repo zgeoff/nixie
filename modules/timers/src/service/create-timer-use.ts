@@ -5,6 +5,8 @@ import type {
   Due,
   DueResult,
   NextTime,
+  PassedQuery,
+  PassedTime,
   PostponeRefusal,
   PostponeResult,
   RepeatDraft,
@@ -29,6 +31,12 @@ export interface FeatureTimers {
     untilMs: number,
   ) => Promise<PostponeRefusal | null>;
   readonly readNext: (wired: WiredRead, key: string, count: number) => Promise<readonly number[]>;
+
+  // The feature's times that came late or passed, the newest first, 200 at most.
+  readonly readPassed: (
+    wired: WiredRead,
+    query: Omit<PassedQuery, 'topic'>,
+  ) => Promise<readonly PassedTime[]>;
 }
 
 // The time has come, under the feature's own key.
@@ -86,6 +94,23 @@ export function createTimerUse<S extends Scope>(options: TimerUseOptions<S>): Ti
     checkPostpone: (wired, key, untilMs) =>
       getInstalled().ports.checkPostpone(wired, toKey(key), untilMs),
     readNext: (wired, key, count) => getInstalled().ports.readNext(wired, toKey(key), count),
+    readPassed: async (wired, query) => {
+      const topic = getInstalled().topic;
+
+      const passed = await getInstalled().ports.readPassed(wired, {
+        topic,
+        sinceMs: query.sinceMs,
+        keyPrefix: toKey(query.keyPrefix ?? ''),
+      });
+
+      return passed.map((time) => ({
+        key: time.key.slice(topic.length + 1),
+        dueAtMs: time.dueAtMs,
+        cameAtMs: time.cameAtMs,
+        missed: time.missed,
+        reason: time.reason,
+      }));
+    },
     [useKey]: {
       bind: (binding) => {
         installed.binding = binding;
@@ -106,6 +131,7 @@ export function createTimerUse<S extends Scope>(options: TimerUseOptions<S>): Ti
             dueAtMs: due.dueAtMs,
             attempt: due.attempt,
             payload: due.payload,
+            copies: due.copies,
             missed: due.missed,
           });
 

@@ -35,7 +35,7 @@ async function setupTest() {
 
   const installed = await writeInstalledStore(folder);
 
-  const config = { ...installed, zone: 'UTC' };
+  const config = { ...installed, homeZone: 'UTC' };
   const path = join(exports, 'log.db');
 
   const deps = {

@@ -3,7 +3,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { QUIET_KINDS } from '../constants.ts';
 
-const storedArmed = z.object({ timerKey: z.string() });
+const storedArmed = z.object({ timerKey: z.string(), afterMs: z.int() });
 
 export type QuietClear =
   | { readonly kind: typeof QUIET_KINDS.armed; readonly clear: z.infer<typeof storedArmed> }

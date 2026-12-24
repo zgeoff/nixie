@@ -18,6 +18,7 @@ import type { createModels } from '@heynixie/models';
 import { createReminders } from '@heynixie/reminders';
 import type { PersistentKind, SandboxHost } from '@heynixie/sandboxes';
 import { skills } from '@heynixie/skills';
+import type { ThreadsService } from '@heynixie/threads';
 import { createTime } from '@heynixie/time';
 import { createToolSurface } from '@heynixie/tool-surface';
 import type { ReadTriggers, ToolSurfaceOptions } from '@heynixie/tool-surface';
@@ -45,6 +46,9 @@ interface NixieModelSource extends Pick<
   readonly readHost: () => SandboxHost;
 }
 
+// Where the user is now, as the threads service reads it.
+export type ZoneReads = Pick<ThreadsService, 'readZone' | 'readZoneSource'>;
+
 // What a one-time import carries over into the task it creates next.
 export interface CarriedTask {
   // The time its wait counts from, so a time the import was running through still comes once.
@@ -55,8 +59,8 @@ export interface CarriedTask {
 }
 
 export interface NixieAssistantOptions {
-  // The owner's IANA zone, read on each use.
-  readonly zone: () => string;
+  // The IANA zone for a time nothing else places, while no message of the user's says where they are.
+  readonly homeZone: string;
 
   // The owner's configured name, or null when none is set.
   readonly ownerName: string | null;
@@ -118,7 +122,6 @@ export function buildNixieAssistantFeatures(
   actors: Actors,
   options: Pick<
     NixieAssistantOptions,
-    | 'zone'
     | 'codeRunner'
     | 'clock'
     | 'newFence'
@@ -128,7 +131,7 @@ export function buildNixieAssistantFeatures(
     | 'readDeviceName'
   > & {
     readonly files: FilesService;
-
+    readonly zones: ZoneReads;
     readonly log: Log;
 
     // Gets each code run that broke partway.
@@ -138,7 +141,7 @@ export function buildNixieAssistantFeatures(
   const held: HeldAssistant = { agent: null, features: [] };
   const ownerName = options.ownerName ?? DEFAULT_OWNER_NAME;
   const owner = { name: ownerName };
-  const readZone = () => Promise.resolve(options.zone());
+  const readZone = options.zones.readZone;
   const words = createModelWords({ readZone, files: options.files.readThreadFile });
   const wakeAfterMs = options.wakeAfterMs;
   const instructing = instructions(SESSION_PARTS);
@@ -177,7 +180,7 @@ export function buildNixieAssistantFeatures(
       : {
           idleWake: {
             afterMs: wakeAfterMs,
-            renderText: (nowMs: number) => formatClockText(nowMs, options.zone()),
+            renderText: formatClockText,
           },
         }),
   });
@@ -189,7 +192,12 @@ export function buildNixieAssistantFeatures(
   });
 
   const keeping = buildNixieNotebook({ assistantActorID: actors.assistant.id });
-  const telling = createTime({ readZone, ...carrying });
+
+  const telling = createTime({
+    readZone,
+    readZoneSource: options.zones.readZoneSource,
+    ...carrying,
+  });
 
   const remembering = memory({
     isOwner: (actor) => actor.id === actors.owner.id,
@@ -259,7 +267,7 @@ export function buildNixieAssistantFeatures(
       keeping,
       remembering,
       instructing.feature,
-      telling,
+      telling.feature,
       reminding.feature,
       coding,
     ] as const,

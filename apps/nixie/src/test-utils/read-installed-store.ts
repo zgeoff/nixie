@@ -58,7 +58,7 @@ async function createTemplate(
     await writeFile(store.rootKeyPath, rootKey, { mode: 0o600 });
 
     const installed = await installNixieHost(
-      { ...store, zone: 'UTC' },
+      { ...store, homeZone: 'UTC' },
       {
         clock: { now: () => installedAtMs, sleep: systemClock.sleep },
         ids: systemIDs,

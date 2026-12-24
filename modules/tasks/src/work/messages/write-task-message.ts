@@ -21,6 +21,9 @@ export interface TaskMessage {
   readonly to: string;
   readonly text: string;
   readonly wake: boolean;
+
+  // The zone of the device it was written on, for one from the user.
+  readonly zone?: string;
 }
 
 type Sent = MessageSent | { readonly kind: 'refused'; readonly refusal: MessageRefusal };
@@ -55,7 +58,10 @@ export async function writeTaskMessage(
     message.from === null
       ? await parts.messages.deliver(tx.wired, receiver.threadID, 'text', {
           ...delivery,
-          value: { text: message.text },
+          value: {
+            text: message.text,
+            ...(message.zone === undefined ? {} : { zone: message.zone }),
+          },
         })
       : await parts.messages.deliver(tx.wired, receiver.threadID, 'said', {
           ...delivery,

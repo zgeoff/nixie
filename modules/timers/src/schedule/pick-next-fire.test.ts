@@ -215,3 +215,33 @@ test('it keys a minutes fire by its UTC instant', () => {
 
   expect(fire?.dedupeKey).toBe('water-the-tomatoes|2027-03-09T03:05:00.000Z');
 });
+
+test.each([
+  [{ frequency: 'daily', interval: 3, starts: '2027-03-01', at: ['08:00'] }, '2027-03-10T08:00'],
+  [
+    { frequency: 'daily', byDay: ['mon', 'tue', 'wed', 'thu', 'fri'], at: ['08:00'] },
+    '2027-03-09T08:00',
+  ],
+  [{ frequency: 'weekly', starts: '2027-03-10', at: ['08:00'] }, '2027-03-10T08:00'],
+  [{ frequency: 'monthly', byDay: [{ day: 'tue', nth: 2 }], at: ['09:00'] }, '2027-03-09T09:00'],
+  [
+    { frequency: 'monthly', byDay: ['mon', 'tue', 'wed', 'thu', 'fri'], at: ['08:00'] },
+    '2027-03-09T08:00',
+  ],
+  [{ frequency: 'monthly', byMonthDay: [1, -1], at: ['09:00'] }, '2027-03-31T09:00'],
+  [{ frequency: 'monthly', starts: '2027-01-31', at: ['09:00'] }, '2027-03-31T09:00'],
+  [{ frequency: 'yearly', starts: '2027-03-14', at: ['08:00'] }, '2027-03-14T08:00'],
+  [{ frequency: 'yearly', byMonth: [3, 9], byMonthDay: [15], at: ['08:00'] }, '2027-03-15T08:00'],
+])('it gives the next time of %j as %s', (repeat, localTime) => {
+  const ctx = setupTest();
+
+  // 11:00 on Monday 8 March in Sydney.
+  const [fire] = ctx.readFires(
+    ctx.buildSchedule({ repeat }),
+    Date.parse('2027-03-08T00:00:00Z'),
+    'Australia/Sydney',
+    1,
+  );
+
+  expect(fire?.dedupeKey).toBe(`water-the-tomatoes|${localTime}`);
+});

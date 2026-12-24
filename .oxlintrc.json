@@ -381,6 +381,8 @@
             "allow": [
               "apps/nixie/src/start/",
               "apps/nixie/src/run-nixie-command.ts",
+              "apps/nixie/src/release/write-release-bundle.ts",
+              "apps/nixie/src/operation-types/read-nixie-listings.ts",
               "apps/nixie/src/image/run-image-check.ts",
               "apps/nixie/src/image/run-preview-check.ts"
             ],
@@ -389,14 +391,29 @@
               {
                 "movedBy": "8d",
                 "files": ["apps/nixie/src/model-guest/pick-model-settings.ts"]
-              },
-              {
-                "movedBy": "the end of the core",
-                "files": [
-                  "apps/nixie/src/release/write-release-bundle.ts",
-                  "apps/nixie/src/operation-types/read-nixie-listings.ts"
-                ]
               }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // An app opens no file, socket or process outside its entry point. The rest are programs of their
+      // own, which build or check an app and never run in it: the release build, the lists that CI
+      // compares, and CI's checks of the built image.
+      "files": ["apps/{nixie,small}/src/**"],
+      "rules": {
+        "nixie/open-in-entry": [
+          "error",
+          {
+            "allow": [
+              "apps/nixie/src/main.ts",
+              "apps/small/src/main.ts",
+              "apps/nixie/src/release/",
+              "apps/nixie/src/operation-types/",
+              "apps/nixie/src/schema/print-revision-lines.ts",
+              "apps/nixie/src/image/run-image-check.ts",
+              "apps/nixie/src/image/run-preview-check.ts"
             ]
           }
         ]

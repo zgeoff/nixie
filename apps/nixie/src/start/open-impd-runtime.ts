@@ -4,6 +4,7 @@ import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieRuntime } from '../types.ts';
 import type { NixieSandboxImages } from './open-nixie-model.ts';
 import { readMountedSecret } from './read-mounted-secret.ts';
+import type { MountedFiles } from './types.ts';
 
 type ImpdSettings = Pick<NixieModelSettings, 'impdURL' | 'impdTokenPath'>;
 
@@ -12,9 +13,9 @@ type ImpdSettings = Pick<NixieModelSettings, 'impdURL' | 'impdTokenPath'>;
 export async function openImpdRuntime(
   settings: ImpdSettings,
   images: NixieSandboxImages,
-  mountedSecrets: Set<string>,
+  mounted: MountedFiles,
 ): Promise<NixieRuntime> {
-  const plan = { settings, images, mountedSecrets };
+  const plan = { settings, images, mounted };
 
   const opened = await openOnce(plan);
 
@@ -41,7 +42,7 @@ export async function openImpdRuntime(
 interface OpenPlan {
   readonly settings: ImpdSettings;
   readonly images: NixieSandboxImages;
-  readonly mountedSecrets: Set<string>;
+  readonly mounted: MountedFiles;
 }
 
 // Reads the token each time, so a token the operator puts right needs no restart. The signal ends
@@ -49,7 +50,7 @@ interface OpenPlan {
 async function openOnce(plan: OpenPlan, signal?: AbortSignal): ReturnType<typeof openImpRuntime> {
   const images = plan.images;
 
-  const token = await readMountedSecret(plan.settings.impdTokenPath, plan.mountedSecrets);
+  const token = await readMountedSecret(plan.settings.impdTokenPath, plan.mounted);
 
   return openImpRuntime({
     port: buildImpPort({ url: plan.settings.impdURL, token }),

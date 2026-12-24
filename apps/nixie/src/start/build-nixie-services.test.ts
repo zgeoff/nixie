@@ -43,7 +43,7 @@ function setupTest() {
       });
 
       const started = await startTestNixie({
-        config: { ...store, zone: 'UTC' },
+        config: { ...store, homeZone: 'UTC' },
         add: () => ({ features: [buildVisitFeature({ lane })], rows: { 'kinds.visit': ['you'] } }),
         deps: {
           ...deps,

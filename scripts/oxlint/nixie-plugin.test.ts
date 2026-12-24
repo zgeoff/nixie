@@ -163,3 +163,105 @@ test.each([
 
   expect(reports).toStrictEqual([]);
 });
+
+test.each([
+  {
+    what: 'node:fs',
+    source: "import { existsSync } from 'node:fs';\n\nexport const isHere = existsSync('/bed');\n",
+  },
+  {
+    what: 'fs/promises',
+    source:
+      "export async function readBed() {\n  return (await import('fs/promises')).readFile('/bed');\n}\n",
+  },
+  { what: 'node:net', source: "export { connect } from 'node:net';\n" },
+  { what: 'node:fs', source: "export const bed = require('node:fs').readFileSync('/bed');\n" },
+  { what: 'node:fs', source: "import fs = require('node:fs');\n\nfs.readFileSync('/bed');\n" },
+  { what: 'node:fs/promises', source: 'export const disk = await import(`node:fs/promises`);\n' },
+  {
+    what: 'a module named by an expression',
+    source: 'export const load = (name) => import(name);\n',
+  },
+  { what: 'node:sqlite', source: "export { DatabaseSync } from 'node:sqlite';\n" },
+  {
+    what: 'process.getBuiltinModule',
+    source: "export const disk = process.getBuiltinModule('fs');\n",
+  },
+  { what: 'process.loadEnvFile', source: "process.loadEnvFile('bed.env');\n" },
+  { what: 'fetch', source: 'const request = fetch;\n\nexport const shed = { request };\n' },
+  { what: 'require', source: "const load = require;\n\nload('node:fs');\n" },
+  {
+    what: 'loadEnvFile',
+    source: "const { loadEnvFile } = process;\n\nloadEnvFile('bed.env');\n",
+  },
+  { what: 'fetch', source: 'const { fetch: request } = globalThis;\n\nrequest();\n' },
+  { what: 'fetch', source: 'export const shed = buildShed({ fetch });\n' },
+  { what: 'WebSocket', source: 'export const shed = buildShed(WebSocket);\n' },
+  { what: 'bun', source: "import { spawn } from 'bun';\n\nspawn(['ls']);\n" },
+  { what: 'Bun.file', source: "export const bed = Bun.file('/bed');\n" },
+  { what: 'Bun.serve', source: "export const shed = globalThis.Bun['serve']({ port: 0 });\n" },
+  { what: 'Bun', source: "const { write } = Bun;\n\nwrite('/bed', '');\n" },
+  { what: 'fetch', source: "export const page = fetch('https://garden.test');\n" },
+  { what: 'fetch', source: "export const page = globalThis.fetch('https://garden.test');\n" },
+  { what: 'WebSocket', source: "export const socket = new WebSocket('wss://garden.test');\n" },
+])('it refuses an app file outside the entry point that opens $what', async (row) => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('open-in-entry', {
+    file: 'apps/nixie/src/alpha/alpha.ts',
+    source: row.source,
+    options: { allow: ['apps/nixie/src/main.ts'] },
+  });
+
+  expect(reports).toStrictEqual([{ messageId: 'opened', data: { what: row.what } }]);
+});
+
+test.each([
+  {
+    place: 'an entry point that opens a file',
+    file: 'apps/nixie/src/main.ts',
+    source: "import { readFile } from 'node:fs/promises';\n\nawait readFile('/bed');\n",
+  },
+  {
+    place: "a file system's type",
+    file: 'apps/nixie/src/alpha/alpha.ts',
+    source: "import type { Stats } from 'node:fs';\n\nexport type Bed = Stats;\n",
+  },
+  {
+    place: "a type passed on from a file system's module",
+    file: 'apps/nixie/src/alpha/alpha.ts',
+    source: "export { type Stats } from 'node:fs';\n",
+  },
+  {
+    place: 'a module of the runtime that opens nothing',
+    file: 'apps/nixie/src/alpha/alpha.ts',
+    source: "import { join } from 'node:path';\n\nexport const bed = join('a', 'b');\n",
+  },
+  {
+    place: 'an import from Bun that opens nothing',
+    file: 'apps/nixie/src/alpha/alpha.ts',
+    source:
+      "import { deepEquals, type BunFile } from 'bun';\n\nexport const isSame = deepEquals([], []);\n",
+  },
+  {
+    place: 'a request on the network that nixie passes in',
+    file: 'apps/nixie/src/alpha/alpha.ts',
+    source:
+      "export function readBed(network, pass) {\n  return network.fetch(pass, 'https://garden.test');\n}\n",
+  },
+  {
+    place: 'a part of Bun that opens nothing',
+    file: 'apps/nixie/src/alpha/alpha.ts',
+    source: 'export const isSame = Bun.deepEquals([], []);\n',
+  },
+])('it accepts $place', async (row) => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('open-in-entry', {
+    file: row.file,
+    source: row.source,
+    options: { allow: ['apps/nixie/src/main.ts'] },
+  });
+
+  expect(reports).toStrictEqual([]);
+});

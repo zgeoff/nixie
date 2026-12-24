@@ -123,6 +123,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'devices.lock': ['you'],
     'devices.set-auto-lock': ['you'],
     'models.read': ['you'],
+    'models.read-sign-in': ['you'],
     'models.connect': ['you'],
     'models.disconnect': ['you'],
     'models.choose': ['you'],

@@ -3,7 +3,6 @@ import { formatMessageTime } from '@heynixie/agent';
 import { match } from 'ts-pattern';
 
 export interface StatusContextOptions {
-  readonly zone: () => string;
   readonly nowMs: () => number;
   readonly ownerName: string;
 
@@ -14,8 +13,7 @@ export interface StatusContextOptions {
 // The status lines a transcript opens with: why it opened, when, on which nixie and on which model.
 export function makeStatusContext(options: StatusContextOptions): ContextSource {
   return (query) => {
-    const lines =
-      query.opening === null ? [] : renderStatusLines(options, query.opening, query.model);
+    const lines = query.opening === null ? [] : renderStatusLines(options, query.opening, query);
 
     return Promise.resolve(
       lines.map((text) => ({ title: 'Status', text, sources: [], isStatus: true })),
@@ -28,16 +26,16 @@ type Opening = NonNullable<ContextQuery['opening']>;
 function renderStatusLines(
   options: StatusContextOptions,
   opening: Opening,
-  model: string | null,
+  query: Pick<ContextQuery, 'model' | 'zone'>,
 ): readonly string[] {
   const nowMs = options.nowMs();
-  const opened = formatMessageTime(nowMs, options.zone(), nowMs);
+  const opened = formatMessageTime(nowMs, query.zone, nowMs);
 
   return [
     renderOpening(opening, options.ownerName),
     `Session started: ${opened}. Each message carries its own time.`,
     ...(options.version === null ? [] : [`nixie version: ${options.version}`]),
-    ...(model === null ? [] : [`Model: ${model}`]),
+    ...(query.model === null ? [] : [`Model: ${query.model}`]),
   ];
 }
 

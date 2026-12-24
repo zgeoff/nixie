@@ -4,6 +4,7 @@ export type { SandboxHarness, SandboxHarnessPlan } from './host/create-sandbox-h
 export { parseProviderEvent } from './host/parse-provider-event.ts';
 export { parseProviderProfile } from './host/parse-provider-profile.ts';
 export { createAnthropicKey } from './providers/create-anthropic-key.ts';
+export { createChatgptPlan } from './providers/create-chatgpt-plan.ts';
 export { createClaudePlan } from './providers/create-claude-plan.ts';
 export { createDeploymentProvider } from './providers/create-deployment-provider.ts';
 export { pickPlainHTTPIssue } from './providers/pick-plain-http-issue.ts';

@@ -1,4 +1,4 @@
-import type { JsonObject, WiredRead, WriteTx } from '@heynixie/kernel';
+import type { JsonObject, SubjectRef, WiredRead, WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { repeatEventKinds, repeatSubjectType } from '../constants.ts';
 import { pickScheduleFire } from '../schedule/pick-next-fire.ts';
@@ -14,8 +14,12 @@ import type { RepeatRow } from './read-repeat.ts';
 export type ReadZone = (wired: WiredRead) => Promise<string>;
 
 export interface Arming {
-  readonly repeat: Pick<RepeatRow, 'key' | 'topic' | 'copies_type' | 'copies_id'>;
+  readonly repeat: Pick<RepeatRow, 'key' | 'topic'>;
+  readonly copies: readonly SubjectRef[];
   readonly schedule: RepeatSchedule;
+
+  // The IANA zone it reads in: the caller has resolved owner.
+  readonly zone: string;
   readonly payload: JsonObject;
 
   // The next time comes after this one, and after the local date and time in this key.
@@ -33,12 +37,10 @@ const MAX_FIRED_TIMES = 300;
 // between zones repeats comes once.
 export async function writeRepeatArmed(
   tx: WriteTx<TimersScope>,
-  readZone: ReadZone,
   arming: Arming,
 ): Promise<NextTime> {
   const repeat = arming.repeat;
-  const followsUser = arming.schedule.zone === 'owner';
-  const zone = followsUser ? await readZone(tx.wired) : arming.schedule.zone;
+  const zone = arming.zone;
   const schedule = toNormalizedSchedule(arming.schedule);
   let next = pickUnhandledFire(repeat.key, schedule, arming, zone);
 
@@ -54,31 +56,26 @@ export async function writeRepeatArmed(
     next = pickScheduleFire(repeat.key, schedule, next.scheduledFor, zone);
   }
 
-  const copies =
-    repeat.copies_type === null || repeat.copies_id === null
-      ? null
-      : { type: repeat.copies_type, id: repeat.copies_id };
-
   if (next !== null) {
     await writeTimerSet(tx, {
       key: next.dedupeKey,
       topic: repeat.topic,
       dueAtMs: next.scheduledFor,
       payload: arming.payload,
-      ...(copies === null ? {} : { copies }),
+      copies: arming.copies,
     });
   }
 
   await tx.append({
     kind: repeatEventKinds.armed,
     subject: { type: repeatSubjectType, id: repeat.key },
-    references: buildTimerReferences(copies),
+    references: buildTimerReferences(arming.copies),
     clear: {
       afterMs: arming.afterMs,
       handledKey: arming.handledKey,
       slotMs: next?.scheduledFor ?? null,
       timerKey: next?.dedupeKey ?? null,
-      zone: followsUser ? zone : null,
+      zone: arming.schedule.zone === 'owner' ? zone : null,
       isPostponed: false,
       reason: arming.reason,
     },

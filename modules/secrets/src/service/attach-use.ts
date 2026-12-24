@@ -49,6 +49,10 @@ export interface SecretOptions {
 interface PutSites {
   readonly sites?: Sites;
   readonly signIn?: SignIn;
+
+  // The action that asked for this sign-in, when a worker keeps it later. Left out, it is the action
+  // that the put is part of.
+  readonly signedInBy?: ActionID;
 }
 
 export type PutSecret =

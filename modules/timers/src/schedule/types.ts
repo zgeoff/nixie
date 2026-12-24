@@ -25,7 +25,7 @@ export interface Repeat {
   readonly starts?: string;
 }
 
-export type CatchUp = 'once' | 'skip';
+type CatchUp = 'once' | 'skip';
 
 export interface RepeatSchedule {
   readonly repeat: Repeat;

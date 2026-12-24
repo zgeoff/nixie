@@ -1,7 +1,6 @@
 import { isRecord } from '@zgeoff/std';
-import type { Parsed, Schedule, Timing } from '../types.ts';
-import { parseRepeatSchedule } from './parse-repeat-schedule.ts';
-import { toInvalid } from './to-invalid.ts';
+import { scheduleSchema } from '../schedule-schema.ts';
+import type { Parsed, Timing } from '../types.ts';
 
 const OFFSET_DATE_TIME =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/u;
@@ -24,19 +23,17 @@ export function parseTiming(value: unknown): Parsed<Timing> {
     return { kind: 'valid', input: { at } };
   }
 
-  const schedule = parseSchedule(value['schedule']);
-
-  return schedule.kind === 'valid'
-    ? { kind: 'valid', input: { schedule: schedule.input } }
-    : schedule;
-}
-
-function parseSchedule(value: unknown): Parsed<Schedule> {
-  if (!isRecord(value)) {
+  if (!isRecord(value['schedule'])) {
     return toInvalid('give exactly one of at or schedule, as an object');
   }
 
-  return Object.hasOwn(value, 'repeat')
-    ? parseRepeatSchedule(value)
-    : toInvalid('set schedule.repeat, such as { frequency: "daily", at: ["09:00"] }');
+  const schedule = scheduleSchema.safeParse(value['schedule']);
+
+  return schedule.success
+    ? { kind: 'valid', input: { schedule: schedule.data } }
+    : toInvalid(schedule.error.issues[0]?.message ?? 'schedule can not be read');
+}
+
+function toInvalid(issue: string): Parsed<Timing> {
+  return { kind: 'invalid', issue };
 }

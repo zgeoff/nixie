@@ -2,12 +2,12 @@
 // it at the fault point in NIXIE_FAULT_POINT, such as before-commit:threads.delivered. The model's
 // requests run as processes of this host and the model's code in Docker, because the tests have no impd.
 import { writeSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { startDockerRuntime } from '@heynixie/sandbox-docker';
 import { runNixieCommand } from '../../run-nixie-command.ts';
-import { readGuestScript } from '../../start/read-guest-script.ts';
 import { watchNixieFaults } from '../../start/watch-nixie-faults.ts';
 import { buildJourneyClock } from '../build-journey-clock.ts';
 import { buildSplitRuntime } from '../build-split-runtime.ts';
@@ -93,7 +93,8 @@ process.exitCode = await runNixieCommand({
 
     return buildSplitRuntime({ processes, code, images });
   },
-  readGuestScript,
+  readText: (path) => readFile(path, 'utf8'),
+  readGuestScript: () => readFile(join(import.meta.dir, 'model-guest.js')),
 });
 
 process.exit();

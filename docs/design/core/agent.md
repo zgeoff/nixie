@@ -149,6 +149,7 @@ await source(
 
 interface ContextQuery {
   // …existing fields
+  zone: string; // the zone the step read, for each time a source writes
   changed: readonly Changed[]; // for a turn's messages, those of its late results
 }
 ```

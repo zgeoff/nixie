@@ -44,7 +44,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
   // Starts the imported store as nixie start does.
   const startNixie = async () => {
     const started = await startNixieHost(
-      { dataPath, rootKeyPath, zone: copy.fixture.ownerZone },
+      { dataPath, rootKeyPath, homeZone: copy.fixture.ownerZone },
       {
         clock,
         ids: systemIDs,
@@ -1581,6 +1581,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'models.connect',
     'models.disconnect',
     'models.read',
+    'models.read-sign-in',
     'reminders.forget',
     'rules.change',
     'rules.end-mandate',

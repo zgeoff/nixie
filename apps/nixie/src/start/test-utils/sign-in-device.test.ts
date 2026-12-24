@@ -20,7 +20,7 @@ async function setupTest() {
   const store = await writeInstalledStore(folder);
 
   const started = await startNixieHost(
-    { ...store, zone: 'UTC' },
+    { ...store, homeZone: 'UTC' },
     {
       clock: systemClock,
       ids: systemIDs,

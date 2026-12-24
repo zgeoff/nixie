@@ -8,7 +8,7 @@ export {
   wakeLimitReached,
 } from './messages/own-types.ts';
 
-export type { ThreadsOptions, ThreadsService } from './service/types.ts';
+export type { ThreadsOptions, ThreadsService, ZoneSource } from './service/types.ts';
 export type { WaitDefaults, WordRecent } from './triggers/types.ts';
 export { StepOverError } from './steps/step-over-error.ts';
 export { threads } from './threads.ts';

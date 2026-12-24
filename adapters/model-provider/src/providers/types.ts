@@ -1,3 +1,4 @@
+import type { FeatureNetwork } from '@heynixie/kernel';
 import type { CREDENTIAL_STAND_IN } from '../constants.ts';
 import type { ModelChoice, ModelUsage, PictureLimits, ProviderProfile } from '../types.ts';
 
@@ -25,6 +26,50 @@ export interface PastedKey {
   readonly asks: string;
 }
 
+// A sign-in by a code that the user types on the provider's own page.
+export interface CodeSignIn {
+  readonly kind: 'code';
+
+  // Where the model requests carry the access token.
+  readonly sites: ProviderSites;
+
+  // How secrets trades the kept refresh token for an access token.
+  readonly renewal: {
+    readonly tokenURL: string;
+    readonly origins: readonly string[];
+    readonly clientID: string;
+    readonly format?: 'form' | 'json';
+  };
+
+  // The one place that start and check reach.
+  readonly signInOrigin: string;
+  readonly start: (network: FeatureNetwork, signal: AbortSignal) => Promise<AskedCode>;
+  readonly check: (
+    handle: string,
+    network: FeatureNetwork,
+    signal: AbortSignal,
+  ) => Promise<CheckedSignIn>;
+}
+
+// off: the account takes no code.
+type AskedCode =
+  | {
+      readonly kind: 'started';
+      readonly address: string;
+      readonly code: string;
+
+      // Whoever holds it can finish the sign-in.
+      readonly handle: string;
+      readonly everyMs: number;
+      readonly lastsMs: number;
+    }
+  | { readonly kind: 'off'; readonly reason: string };
+
+export type CheckedSignIn =
+  | { readonly kind: 'waiting' }
+  | { readonly kind: 'accepted'; readonly token: string; readonly account: string }
+  | { readonly kind: 'refused'; readonly reason: string };
+
 export interface OfferedModel {
   readonly id: string;
   readonly name: string;
@@ -47,6 +92,9 @@ export interface ModelSource<Connect> {
   readonly connect: Connect;
   readonly reaches: { readonly origin: string; readonly within?: string };
   readonly models: readonly OfferedModel[];
+
+  // The day its prices were listed, as YYYY-MM-DD. Left out for prices that the user typed.
+  readonly pricesFrom?: string;
   readonly buildProfile: (choice: ModelChoice) => ProviderProfile;
 
   // Dollars, or null when no price is known.

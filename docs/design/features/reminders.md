@@ -76,7 +76,7 @@ const set = kit.operation({
 
   apply: async (tx, input) => {
     const reminder = tx.newSubject('reminders.reminder');
-    const timer = { key: reminder.id, payload: {}, copies: reminder };
+    const timer = { key: reminder.id, payload: {}, copies: [reminder] };
 
     await tx.append({ kind: 'reminders.set', subject: reminder, payload: input });
 

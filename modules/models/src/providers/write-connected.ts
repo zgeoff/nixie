@@ -1,4 +1,4 @@
-import type { WriteTx } from '@heynixie/kernel';
+import type { ActionID, WriteTx } from '@heynixie/kernel';
 import type { SecretHandle } from '@heynixie/secrets';
 import { PROVIDER_KINDS } from '../constants.ts';
 import type { ModelsScope } from '../types.ts';
@@ -13,11 +13,14 @@ interface NewConnection {
   readonly key: string;
   readonly label: string;
   readonly by: 'you' | 'deployment';
-  readonly actionID: string | null;
-  readonly lastDay: string | undefined;
+  readonly actionID: ActionID | null;
+  readonly lastDay?: string | undefined;
 
   // Where a key of the deployment goes.
   readonly origin?: string;
+
+  // Who signed in, in the provider's words. Left out for a key.
+  readonly account?: string;
 }
 
 const FINGERPRINT_LENGTH = 8;
@@ -28,22 +31,29 @@ export async function writeConnected(
   tx: WriteTx<ModelsScope>,
   connection: NewConnection,
 ): Promise<void> {
-  const secret =
-    connection.ref === null
-      ? { value: connection.key, label: connection.label }
-      : { ref: connection.ref, value: connection.key };
+  const kept = {
+    value: connection.key,
+    ...(connection.ref === null ? { label: connection.label } : { ref: connection.ref }),
+    ...(connection.actionID === null ? {} : { signedInBy: connection.actionID }),
+  };
 
-  await connection.credential.put(tx, secret);
+  const words = connection.account === undefined ? undefined : { account: connection.account };
 
-  await writeProviderEvent(tx, {
-    kind: PROVIDER_KINDS.connected,
-    clear: {
-      provider: connection.provider,
-      by: connection.by,
-      actionID: connection.actionID,
-      fingerprint: tx.fingerprint(connection.key).slice(0, FINGERPRINT_LENGTH),
-      ...(connection.lastDay === undefined ? {} : { lastDay: connection.lastDay }),
-      ...(connection.origin === undefined ? {} : { origin: connection.origin }),
+  await connection.credential.put(tx, kept);
+
+  await writeProviderEvent(
+    tx,
+    {
+      kind: PROVIDER_KINDS.connected,
+      clear: {
+        provider: connection.provider,
+        by: connection.by,
+        actionID: connection.actionID,
+        fingerprint: tx.fingerprint(connection.key).slice(0, FINGERPRINT_LENGTH),
+        ...(connection.lastDay === undefined ? {} : { lastDay: connection.lastDay }),
+        ...(connection.origin === undefined ? {} : { origin: connection.origin }),
+      },
     },
-  });
+    words,
+  );
 }

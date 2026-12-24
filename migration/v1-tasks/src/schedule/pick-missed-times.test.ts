@@ -74,7 +74,7 @@ test.each<MissedCase>([
         },
       },
     },
-    expected: { kind: 'skip', dueCount: 9, reason: 'too-late' },
+    expected: { kind: 'skip', dueCount: 9, reason: 'outside-hours' },
   },
 ])('it gives $name', (row) => {
   const missed = pickMissedTimes({

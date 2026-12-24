@@ -60,12 +60,12 @@ export async function writeWaitSet(
       ? tx.newSubject(WAIT_SUBJECT_TYPE)
       : ({ type: WAIT_SUBJECT_TYPE, id: change.waitID } as const);
 
-  const copies = [...draft.copies, ...(await readMatchCopies(tx, offer, draft))];
+  const copies = collectOnce([...draft.copies, ...(await readMatchCopies(tx, offer, draft))]);
 
   await tx.append({
     kind: WAIT_KINDS.set,
     subject,
-    references: collectOnce(copies).map((target) => ({ role: 'copies', target })),
+    references: copies.map((target) => ({ role: 'copies', target })),
     clear: {
       owner: draft.owner,
       feature: draft.feature,
@@ -92,7 +92,7 @@ export async function writeWaitSet(
   if (onWaitSet !== undefined && change.tellsSource) {
     await offer.offering
       .getBinding()
-      .runPort(tx.wired, (own) => onWaitSet(own, { waitID: subject.id, ...when }));
+      .runPort(tx.wired, (own) => onWaitSet(own, { waitID: subject.id, ...when, copies }));
   }
 
   return {
@@ -101,6 +101,12 @@ export async function writeWaitSet(
     isNew: change.waitID === null,
     recent: await readRecent(tx, deps, offer, draft),
   };
+}
+
+function collectOnce(subjects: readonly SubjectRef[]): readonly SubjectRef[] {
+  const once = new Map(subjects.map((subject) => [`${subject.type}/${subject.id}`, subject]));
+
+  return [...once.values()].map((subject) => ({ type: subject.type, id: subject.id }));
 }
 
 // What the match is about, as the feature that offers the trigger finds it.
@@ -123,10 +129,4 @@ async function readMatchCopies(
   });
 
   return copies;
-}
-
-function collectOnce(subjects: readonly SubjectRef[]): readonly SubjectRef[] {
-  const once = new Map(subjects.map((subject) => [`${subject.type}/${subject.id}`, subject]));
-
-  return [...once.values()].map((subject) => ({ type: subject.type, id: subject.id }));
 }

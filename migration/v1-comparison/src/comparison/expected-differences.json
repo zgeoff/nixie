@@ -1128,7 +1128,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool time_now",
-          "digest": "485123797d55",
+          "digest": "4a137111d500",
           "steps": [6]
         },
         {
@@ -1354,7 +1354,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool time_now",
-          "digest": "485123797d55",
+          "digest": "4a137111d500",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1375,7 +1375,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "df21c5c36370",
+          "digest": "532477f62af6",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1396,7 +1396,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_message",
-          "digest": "ccc04b85bbde",
+          "digest": "96d6b000df62",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1419,7 +1419,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool threads_wait",
-          "digest": "92b7c356ea10",
+          "digest": "ec9dd5e826f6",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1440,7 +1440,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool threads_wait",
-          "digest": "92b7c356ea10",
+          "digest": "ec9dd5e826f6",
           "steps": [6]
         },
         {

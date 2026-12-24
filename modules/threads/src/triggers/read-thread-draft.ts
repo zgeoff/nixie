@@ -3,6 +3,7 @@ import { THREADS_SERVICE } from '../constants.ts';
 import { collectWithheld } from '../runs/collect-withheld.ts';
 import { pickAllowed, pickColumnKind } from '../runs/pick-allowed.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
+import { SUBJECT_LIST } from '../state/thread-schemas.ts';
 import type { ThreadsScope, When } from '../types.ts';
 import { formatSortedJSON } from './format-sorted-json.ts';
 import type { WaitGrant } from './pick-wait-triggers.ts';
@@ -83,7 +84,9 @@ export async function readThreadDraft(
       when: wait.when,
       grant,
       cause: caller === null ? action.cause : toLastingCause(action.cause, caller),
-      copies: [],
+
+      // What the woken thread is for, such as a task, so whatever is kept for the wait goes with it.
+      copies: SUBJECT_LIST.parse(JSON.parse(woken.cause)),
       windowMs: wait.windowMs ?? pickDefaultWindow(deps.waits.windowMs, wait.untilMs, tx.nowMs),
       untilMs: wait.untilMs,
     },

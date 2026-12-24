@@ -26,7 +26,7 @@ export async function startInstalledNixie() {
     const scripted = buildScriptedProvider(replies ?? []);
 
     const started = await startNixieHost(
-      { ...store, zone: 'UTC' },
+      { ...store, homeZone: 'UTC' },
       {
         clock: systemClock,
         ids: systemIDs,

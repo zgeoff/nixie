@@ -1,5 +1,5 @@
 import { checkSchedule, parseTiming, pickDueFire } from '@heynixie/timers';
-import type { SkipReason } from '@heynixie/timers';
+import type { PassReason } from '@heynixie/timers';
 import type { TaskWait } from './pick-wait-input';
 
 export interface MissedTimesFacts {
@@ -15,7 +15,7 @@ export interface MissedTimesFacts {
 export type MissedTimes =
   | { readonly kind: 'none' }
   | { readonly kind: 'catch-up'; readonly dueCount: number }
-  | { readonly kind: 'skip'; readonly dueCount: number; readonly reason: SkipReason };
+  | { readonly kind: 'skip'; readonly dueCount: number; readonly reason: PassReason };
 
 // The times that came due between the one the wait counts from and now, and what the first start does
 // with them.
@@ -48,7 +48,6 @@ export function pickMissedTimes(facts: MissedTimesFacts): MissedTimes {
     key: 'missed',
     timing: { schedule: checked.schedule },
     afterMs: facts.afterMs,
-    catchesUpAnyTime: true,
     zone: zone === 'owner' ? facts.userZone : zone,
     nowMs: facts.nowMs,
   });
