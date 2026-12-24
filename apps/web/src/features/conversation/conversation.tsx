@@ -8,7 +8,6 @@ import { readAgain } from '../../system/act/read-again.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
-import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
@@ -60,6 +59,9 @@ const notice = css({
 export interface ConversationProps {
   // the message that a link opens the page at
   readonly linkedMessageID?: string | undefined;
+
+  // whether anything can listen to a recording. Left out: nothing can.
+  readonly canListen?: boolean;
 }
 
 export function Conversation(props: ConversationProps): ReactNode {
@@ -72,7 +74,6 @@ export function Conversation(props: ConversationProps): ReactNode {
   const records = useTurnRecords(transcript.isOn, conversation.pageStarts.length);
   const outbox = useSharedOutbox();
   const actors = useActors();
-  const modules = useWebModules();
 
   const notes = useThreadNotes(
     CONVERSATION_THREAD_ID,
@@ -244,7 +245,7 @@ export function Conversation(props: ConversationProps): ReactNode {
       ) : null}
       <div className={composerBar}>
         <Composer
-          canListen={modules.some((module) => module.canListen === true)}
+          canListen={props.canListen === true}
           draft={outbox.draft}
           onDraftChange={outbox.updateDraft}
           onSend={(message) => {

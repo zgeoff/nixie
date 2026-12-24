@@ -1,4 +1,11 @@
 import { expect, test } from 'bun:test';
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+} from '@tanstack/react-router';
+import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../system/forget/constants.ts';
 import { LiveProvider } from '../system/live/live-provider.tsx';
@@ -10,7 +17,14 @@ import { buildMockWireEvent } from '../system/test-utils/build-mock-wire-event.t
 import { buildStubNixie } from '../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../system/test-utils/render-with-router.tsx';
 import { render } from '../system/test-utils/render.tsx';
-import { conversationModule, filesModule, notebookModule } from './index.ts';
+import { UnsentProvider } from '../system/unsent/unsent-provider.tsx';
+import {
+  buildConversationModule,
+  filesModule,
+  notebookModule,
+  recordingsModule,
+  useTakesRecordings,
+} from './index.ts';
 
 test('it says older backups keep a note on the card that forgets it', () => {
   const rendered = render(
@@ -75,7 +89,10 @@ test('it says that a question came from the conversation by name', async () => {
       outcome={null}
       question={buildMockQuestion({ cause: [{ type: 'threads.thread', id: 'conversation' }] })}
     />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [conversationModule] },
+    {
+      nixie: buildStubNixie({ 'kernel.actors': [] }).nixie,
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
+    },
   );
 
   await expect(
@@ -163,4 +180,75 @@ test('it keeps the program off the card that asks to run code until you open it,
     readsBefore,
     reads: stub.calls.find((call) => call.operation === 'kernel.result')?.input,
   }).toStrictEqual({ readsBefore: [], reads: { actionID: 'action-9' } });
+});
+
+test('it offers to attach a recording in the open conversation once you save a key, and takes the offer back with the key', async () => {
+  const streams = buildLiveStreams();
+
+  const read = {
+    isConnected: false,
+    listener: 'Orchard Ear',
+    origin: 'https://ear.orchard.test',
+    model: 'ear-2',
+    dollarsPerSecond: 0.000032,
+    dollarsPerQuestion: 0.009,
+    leastDollarsPerQuestion: 0.009,
+  };
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+    'recordings.read': read,
+  });
+
+  const conversation = buildConversationModule({ useTakesRecordings });
+  const root = createRootRoute();
+
+  const router = createRouter({
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+    routeTree: root.addChildren([...(conversation.routes?.(root) ?? [])]),
+  });
+
+  const Provider = conversation.Provider ?? (() => null);
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <Provider onSignedOut={() => {}}>
+          <RouterProvider router={router} />
+        </Provider>
+      </UnsentProvider>
+    </LiveProvider>,
+    {
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      modules: [conversation, recordingsModule],
+    },
+  );
+
+  await rendered.findByLabelText('Photos');
+
+  const offerBefore = rendered.queryByLabelText('Recording');
+
+  stub.updateValue('recordings.read', { ...read, isConnected: true });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'recordings.connected' }),
+  });
+
+  const offer = await rendered.findByLabelText('Recording');
+
+  stub.updateValue('recordings.read', read);
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'recordings.disconnected' }),
+  });
+
+  await waitFor(() => {
+    expect(offer).not.toBeInTheDocument();
+  });
+
+  expect(offerBefore).toBeNull();
 });
