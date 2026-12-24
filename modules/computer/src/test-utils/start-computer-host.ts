@@ -117,7 +117,18 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
     'computer.browser-click',
     'computer.browser-fill',
     'computer.browser-download',
+    'computer.browser-close',
+    'computer.screenshot',
+    'computer.screen-click',
+    'computer.screen-type',
+    'computer.screen-scroll',
+    'computer.run',
+    'computer.read-file',
+    'computer.write-file',
+    'computer.export-file',
   ] as const;
+
+  const user = testHost.host.capability(USER, ['kernel.answer', 'kernel.questions']);
 
   return {
     ...testHost,
@@ -129,6 +140,25 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
     assistant: testHost.host.capability(ASSISTANT, reach, {
       cause: [{ type: 'threads.thread', id: 'conversation' }],
     }),
+
+    user,
+
+    // Approves the one open question.
+    approve: async () => {
+      const read = await user.act('kernel.questions', { state: 'open' });
+
+      invariant(read.kind === 'done', 'the open questions are read');
+
+      const [question] = read.value;
+
+      invariant(question?.description.kind === 'drawn', 'a question is open');
+
+      return user.act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+    },
 
     // The assistant in other work.
     elsewhere: testHost.host.capability(ASSISTANT, reach, { cause: [] }),

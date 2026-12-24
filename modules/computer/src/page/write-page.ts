@@ -1,14 +1,16 @@
 import type { Files } from '@heynixie/files';
 import type { WriteTx } from '@heynixie/kernel';
+import type { ActIntent } from '../act/act-intent.ts';
 import { COMPUTER_KINDS, PART_CHARACTERS, VIEW_SUBJECT_TYPE } from '../constants.ts';
 import type { ViewPayload } from '../state/view-payload.ts';
 import { writeOpened } from '../state/write-opened.ts';
 import type { ComputerScope } from '../types.ts';
-import type { ActIntent } from './act-intent.ts';
 import { collectTextParts } from './collect-text-parts.ts';
 import { formatPageText } from './format-page-text.ts';
 import type { PageView } from './page-view.ts';
 import type { PageRead } from './types.ts';
+
+export type ViewFiles = Pick<Files, 'save'>;
 
 export interface PageWrite {
   readonly by: ActIntent;
@@ -20,7 +22,7 @@ export interface PageWrite {
 // Saves the page that an act read as a view, and answers with it.
 export async function writePage(
   tx: WriteTx<ComputerScope>,
-  files: Pick<Files, 'save'>,
+  files: ViewFiles,
   write: PageWrite,
 ): Promise<PageView> {
   const opened = write.read.opened;

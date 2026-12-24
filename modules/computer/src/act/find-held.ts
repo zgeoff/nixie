@@ -15,7 +15,7 @@ export function findHeld(
     : {
         kind: 'refused',
         reason: 'page-held',
-        message: `${reason} You can still read the page's words with computer.browser-read.`,
+        message: `${reason} You can still read the page's words with computer_browser_read.`,
         page: null,
       };
 }

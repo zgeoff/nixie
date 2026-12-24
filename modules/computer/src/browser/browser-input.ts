@@ -18,7 +18,7 @@ export const browserInput = {
 };
 
 export const PAGE_NOTE =
-  ' The words come in parts, and computer.browser-read gives another. A mark such as [E4 textbox "Name"] is a control: pass E4 and the viewID to click or fill it.';
+  ' The words come in parts, and computer_browser_read gives another. A mark such as [E4 textbox "Name"] is a control: pass E4 and the viewID to click or fill it.';
 
 export const SLEEP_NOTE =
   ' The computer sleeps after 30 minutes without use, which closes every tab and keeps the sign-ins.';

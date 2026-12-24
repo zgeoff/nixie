@@ -1,7 +1,5 @@
 import type { Front, GuestPage } from '@heynixie/computer-wire';
 import type { StagedFile } from '@heynixie/files';
-import type { ActRefusalKind } from './act-refusal.ts';
-import type { PageView } from './page-view.ts';
 
 // A page as an attempt read it, with its words and its picture stored and not yet kept.
 export interface StagedPage {
@@ -39,16 +37,4 @@ export interface PageRead {
 
   // The file that a download saved, under the desktop's folder.
   readonly saved?: { readonly path: string; readonly bytes: number };
-}
-
-// What an attempt gives its record.
-export type PageSent = ActRefused | PageRead | { readonly kind: 'saved'; readonly view: PageView };
-
-export interface ActRefused {
-  readonly kind: 'refused';
-  readonly reason: ActRefusalKind;
-  readonly message: string;
-
-  // The page as it now is, for an act decided on an older one.
-  readonly page: PageRead | null;
 }

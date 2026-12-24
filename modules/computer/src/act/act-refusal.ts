@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { pageView } from './page-view.ts';
+import { pageView } from '../page/page-view.ts';
 
 const KINDS = [
   'address',

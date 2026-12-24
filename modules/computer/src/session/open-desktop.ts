@@ -2,6 +2,7 @@ import { SendRefusedError } from '@heynixie/kernel';
 import type { ActionID, AttemptContext, ReadTx } from '@heynixie/kernel';
 import type { OpenSandbox, PersistentSandboxes } from '@heynixie/sandboxes';
 import { CLEARING_SUBJECT_TYPE, DESKTOP_KEY } from '../constants.ts';
+import { readControl } from '../state/read-control.ts';
 import { readOpenings } from '../state/read-openings.ts';
 import { readSitesToClear } from '../state/read-sites-to-clear.ts';
 import type { ComputerScope, PageChecks } from '../types.ts';
@@ -56,7 +57,7 @@ async function openLast(plan: DesktopPlan, context: OpeningContext): Promise<Ope
   const sandbox = await openWithLast(plan, openings, context.signal);
 
   if (sandbox === 'none') {
-    throw new SendRefusedError('no page is open, so open one with computer.browser-open first');
+    throw new SendRefusedError('no page is open, so open one with computer_browser_open first');
   }
 
   if (sandbox === null) {
@@ -139,14 +140,9 @@ async function readRunID(plan: DesktopPlan, context: Pick<OpeningContext, 'write
 
 // No tab gets a name that an earlier one had, so an act on a closed tab never reaches another.
 async function readNextTab(tx: ReadTx<ComputerScope>): Promise<number> {
-  const newest = await tx.db
-    .selectFrom('computer_views')
-    .select('tab_number')
-    .orderBy('tab_number', 'desc')
-    .limit(1)
-    .executeTakeFirst();
+  const control = await readControl(tx);
 
-  return (newest?.tab_number ?? 0) + 1;
+  return (control?.last_tab ?? 0) + 1;
 }
 
 async function clearSites(

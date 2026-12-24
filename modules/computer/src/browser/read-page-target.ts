@@ -1,11 +1,11 @@
 import type { AttemptContext, ReadTx } from '@heynixie/kernel';
-import type { ActPlan, AskedPage } from '../page/build-page-send.ts';
-import { findHeld } from '../page/find-held.ts';
+import { findHeld } from '../act/find-held.ts';
+import { refuseAct } from '../act/refuse-act.ts';
+import { toActRefused } from '../act/to-act-refused.ts';
+import { toPageName } from '../act/to-page-name.ts';
+import type { ActRefused } from '../act/types.ts';
+import type { ActPlan, AskedPage } from '../page/build-page-operation.ts';
 import { findSiteHost } from '../page/find-site-host.ts';
-import { refuseAct } from '../page/refuse-act.ts';
-import { toActRefused } from '../page/to-act-refused.ts';
-import { toPageName } from '../page/to-page-name.ts';
-import type { ActRefused } from '../page/types.ts';
 import { readView } from '../state/read-view.ts';
 import type { SavedPage } from '../state/read-view.ts';
 import type { ComputerScope } from '../types.ts';

@@ -1,63 +1,45 @@
-import { refuse } from '@heynixie/kernel';
-import type {
-  ApplyTx,
-  AttemptContext,
-  Description,
-  Effect,
-  InvalidInput,
-  Operation,
-  Pin,
-  ReadTx,
-} from '@heynixie/kernel';
-import { z } from 'zod';
-import { DESKTOP_SUBJECT_TYPE } from '../constants.ts';
-import { readControl } from '../state/read-control.ts';
+import type { GuestAsk } from '@heynixie/computer-wire';
+import type { Files } from '@heynixie/files';
+import type { AttemptContext } from '@heynixie/kernel';
+import { buildActOperation } from '../act/build-act-operation.ts';
+import type { ActFields, ActOperation, Acted } from '../act/build-act-operation.ts';
+import { toActRefused } from '../act/to-act-refused.ts';
+import type { ActRefused } from '../act/types.ts';
+import { openDesktop } from '../session/open-desktop.ts';
+import type { DesktopPlan } from '../session/open-desktop.ts';
+import type { SavedPage } from '../state/read-view.ts';
 import type { ComputerScope } from '../types.ts';
-import { actIntent, readActIntent } from './act-intent.ts';
-import type { ActIntent } from './act-intent.ts';
-import { actRefusal } from './act-refusal.ts';
-import type { ActRefusal } from './act-refusal.ts';
-import { buildPageSend } from './build-page-send.ts';
-import type { ActPlan, AskedPage, AskedSaved } from './build-page-send.ts';
 import { pageView } from './page-view.ts';
 import type { PageView } from './page-view.ts';
-import type { ActRefused, PageSent } from './types.ts';
+import { runPageAsk } from './run-page-ask.ts';
+import type { PageAskPlan } from './run-page-ask.ts';
+import type { PageRead } from './types.ts';
+import { writePage } from './write-page.ts';
 
-type PageCheckTx = Parameters<
-  NonNullable<Operation<ComputerScope, unknown, PageView, ActRefusal>['check']>
->[1];
-
-export interface PageReach {
-  // The sites it acts on.
-  readonly hosts: readonly string[];
-
-  // Whether it changes anything on a site or on the desktop.
-  readonly changesData: boolean;
-  readonly effects?: readonly Effect[];
+export interface ActPlan extends PageAskPlan {
+  readonly desktop: DesktopPlan;
+  readonly files: Files;
 }
 
-export interface PageOperation<Input extends object> {
-  readonly description: string;
-  readonly input: z.ZodType<Input>;
-  readonly effects?: readonly Effect[];
-  readonly pins?: Readonly<Partial<Record<keyof Input & string, Pin>>>;
-  readonly content?: readonly (keyof Input & string)[];
+export interface AskedPage {
+  readonly ask: GuestAsk;
 
-  // own: the act may contact any site. last: it goes through the last act that did.
-  readonly opens: 'last' | 'own';
+  // The view that the act was decided on, whose tab must still belong to the guest that opened it.
+  readonly view: SavedPage | null;
 
-  // While a person holds the desktop: a look runs, a wait goes once they hand it back, and anything
-  // else is refused.
-  readonly whileHeld: 'refused' | 'runs' | 'waits';
-  readonly check?: (
-    input: Input,
-    tx: PageCheckTx,
-  ) => Promise<InvalidInput | { kind: 'refused'; refusal: ActRefusal } | undefined>;
-  readonly reach: (input: Input, tx: ReadTx<ComputerScope>) => Promise<PageReach>;
-  readonly describe: (
-    input: Input,
-    tx: ReadTx<ComputerScope>,
-  ) => Description | Promise<Description>;
+  readonly saved?: never;
+
+  // One control to picture first. Its picture is the one that the answer shows.
+  readonly picture?: GuestAsk;
+}
+
+// Another part of a view that is saved already, which needs no desktop.
+export interface AskedSaved {
+  readonly saved: PageView;
+}
+
+export interface PageOperation<Input extends object> extends ActFields<Input> {
+  // Reads what to ask of the browser, or why not to.
   readonly readAsk: (
     context: AttemptContext<ComputerScope>,
     input: Input,
@@ -66,61 +48,62 @@ export interface PageOperation<Input extends object> {
   readonly showsPicture?: true;
 }
 
-export const TAKEN_OVER_REFUSAL: ActRefusal = {
-  kind: 'taken-over',
-  message:
-    '{{ owner.name }} holds the computer. You can still read pages, take pictures and read files.',
-};
-
-type PageIntent<Input> = ActIntent & { readonly input: Input };
+type PageValue = PageRead | { readonly kind: 'saved'; readonly view: PageView };
 
 // An act of the browser that answers with the page that follows it, saved as a view.
 export function buildPageOperation<Input extends object>(
   plan: ActPlan,
   spec: PageOperation<Input>,
-): Operation<ComputerScope, Input, PageView, ActRefusal, undefined, PageIntent<Input>, PageSent> {
-  return {
-    description: spec.description,
-    input: spec.input,
+): ActOperation<Input, PageView, PageValue> {
+  return buildActOperation<Input, PageView, PageValue>(plan.files, {
+    ...spec,
     output: pageView,
-    refusal: actRefusal,
-    describeRefusal: (refusal) => refusal.message,
-    recordsUse: ['computer.viewed', 'computer.opened', 'computer.files-changed'],
-    ...(spec.effects === undefined ? {} : { effects: spec.effects }),
-    ...(spec.pins === undefined ? {} : { pins: spec.pins }),
-    content: spec.content ?? [],
-    check: async (input, tx) => {
-      const control = await readControl(tx);
+    attempt: (context, input) => runPageAttempt(plan, spec, context, input),
+    write: (tx, written) => {
+      const value = written.value;
 
-      return control !== null && control.held_by !== null && spec.whileHeld === 'refused'
-        ? refuse(TAKEN_OVER_REFUSAL)
-        : spec.check?.(input, tx);
-    },
-    impact: async (input, tx) => {
-      const reach = await spec.reach(input, tx);
-      const control = await readControl(tx);
+      if (value.kind === 'saved') {
+        return Promise.resolve(value.view);
+      }
 
-      return {
-        changesData: reach.changesData,
-        undoable: false,
-        widensAccess: false,
-        destinations: [...new Set(reach.hosts)].map((id) => ({ kind: 'host' as const, id })),
-        contacts: spec.opens === 'own' ? 'any' : [],
-        ...(reach.effects === undefined ? {} : { effects: reach.effects }),
-        ...(control === null || spec.whileHeld === 'runs'
-          ? {}
-          : { uses: [{ type: DESKTOP_SUBJECT_TYPE, id: control.desktop_id }] }),
-      };
+      return writePage(tx, plan.files, {
+        by: written.by,
+        read: value,
+        as: spec.as?.(written.input) ?? 'controls',
+        showsPicture: spec.showsPicture === true,
+      });
     },
-    describe: spec.describe,
-    apply: async (tx: ApplyTx<ComputerScope, PageIntent<Input>>, input) =>
-      tx.send({ ...(await readActIntent(tx)), input }),
-    send: buildPageSend<PageIntent<Input>>(plan, {
-      intent: z.object({ ...actIntent, input: spec.input }),
-      opens: spec.opens,
-      readAsk: (context, intent) => spec.readAsk(context, intent.input),
-      as: (intent) => spec.as?.(intent.input) ?? 'controls',
-      ...(spec.showsPicture === undefined ? {} : { showsPicture: spec.showsPicture }),
-    }),
-  };
+  });
+}
+
+async function runPageAttempt<Input extends object>(
+  plan: ActPlan,
+  spec: PageOperation<Input>,
+  context: AttemptContext<ComputerScope>,
+  input: Input,
+): Promise<ActRefused | Acted<PageValue>> {
+  const asked = await spec.readAsk(context, input);
+
+  if ('kind' in asked) {
+    return asked;
+  }
+
+  if (asked.saved !== undefined) {
+    return { kind: 'acted', value: { kind: 'saved', view: asked.saved } };
+  }
+
+  await using desktop = await openDesktop(plan.desktop, context, spec.opens);
+
+  if (asked.view !== null && asked.view.guest !== desktop.guest.guest) {
+    return toActRefused({ reason: 'gone', mayHaveActed: false });
+  }
+
+  const read = await runPageAsk(plan, context, {
+    desktop,
+    isOwn: spec.opens === 'own',
+    ask: asked.ask,
+    ...(asked.picture === undefined ? {} : { picture: asked.picture }),
+  });
+
+  return read.kind === 'refused' ? read : { kind: 'acted', value: read };
 }

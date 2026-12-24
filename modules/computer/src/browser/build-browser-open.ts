@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { buildPageOperation } from '../page/build-page-operation.ts';
-import type { ActPlan } from '../page/build-page-send.ts';
+import type { ActPlan } from '../page/build-page-operation.ts';
 import { findSiteHost } from '../page/find-site-host.ts';
 import { PAGE_NOTE, SLEEP_NOTE, browserInput } from './browser-input.ts';
 import { makeAddressCheck, toCheckedAddress } from './make-address-check.ts';

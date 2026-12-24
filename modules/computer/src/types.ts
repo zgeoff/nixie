@@ -50,7 +50,6 @@ interface ViewsTable {
 
   // null for a view of the screen with no browser in front
   tab: string | null;
-  tab_number: number;
   page: number | null;
 
   // the files with its words and its picture
@@ -76,6 +75,9 @@ interface SitesToClearTable {
 // One row for the one desktop.
 interface ControlTable {
   desktop_id: string;
+
+  // the number of the newest tab that nixie ever knew, or 0
+  last_tab: number;
 
   // the log's seq of the newest event that says files may have changed, or 0
   files_changed_seq: number;

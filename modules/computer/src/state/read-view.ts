@@ -60,6 +60,27 @@ export async function readTabView(
   return view?.kind === 'page' ? view : null;
 }
 
+// The newest view of the screen with the tab in front, or null.
+export async function readScreenOf(
+  tx: ReadTx<ComputerScope>,
+  tab: string,
+): Promise<{ readonly seq: number; readonly address: string } | null> {
+  const row = await tx.db
+    .selectFrom('computer_views')
+    .selectAll()
+    .where('tab', '=', tab)
+    .where('kind', '=', 'screen')
+    .orderBy('seq', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+
+  const view = row === undefined ? null : await openView(tx, row);
+
+  return view?.kind === 'screen' && view.front.kind === 'browser'
+    ? { seq: view.seq, address: view.front.address }
+    : null;
+}
+
 async function openView(tx: ReadTx<ComputerScope>, row: ViewRow): Promise<SavedView | null> {
   const opened = await tx.readPayload(row.event_id);
 

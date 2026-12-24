@@ -27,12 +27,12 @@ const REFUSALS: Record<StopReason, { readonly kind: ActRefusalKind; readonly mes
   },
   terminal: {
     kind: 'use-run',
-    message: 'The terminal is in front. Run a command with computer.run instead.',
+    message: 'The terminal is in front. Run a command with computer_run instead.',
   },
   'address-bar': {
     kind: 'use-browser-open',
     message:
-      'That would reach the address bar or the tabs. Open an address with computer.browser-open instead.',
+      'That would reach the address bar or the tabs. Open an address with computer_browser_open instead.',
   },
   'too-large': { kind: 'too-large', message: 'The file is larger than 25 MiB.' },
   missing: { kind: 'missing', message: 'There is no such file.' },

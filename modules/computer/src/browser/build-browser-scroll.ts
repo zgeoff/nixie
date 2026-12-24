@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { buildPageOperation } from '../page/build-page-operation.ts';
-import type { ActPlan } from '../page/build-page-send.ts';
+import type { ActPlan } from '../page/build-page-operation.ts';
 import { PAGE_NOTE, browserInput } from './browser-input.ts';
 import { checkTab, readTabAsk, readTabHosts } from './read-tab-ask.ts';
 

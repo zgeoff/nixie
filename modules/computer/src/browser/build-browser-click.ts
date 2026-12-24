@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { buildPageOperation } from '../page/build-page-operation.ts';
-import type { ActPlan } from '../page/build-page-send.ts';
+import type { ActPlan } from '../page/build-page-operation.ts';
 import { PAGE_NOTE, browserInput } from './browser-input.ts';
 import {
   checkPageTarget,
@@ -12,7 +12,7 @@ import {
 const input = z.strictObject({ viewID: browserInput.viewID, control: browserInput.control });
 
 const DESCRIPTION =
-  'Clicks one control of a page in your browser, such as a link, a button or a checkbox, and returns a view of the page that follows. Use it to move through a site. To save a file that a link leads to, use computer.browser-download. A button whose form goes to another site is refused.';
+  'Clicks one control of a page in your browser, such as a link, a button or a checkbox, and returns a view of the page that follows. Use it to move through a site. To save a file that a link leads to, use computer_browser_download. A button whose form goes to another site is refused.';
 
 export function buildBrowserClick(plan: ActPlan) {
   return buildPageOperation(plan, {

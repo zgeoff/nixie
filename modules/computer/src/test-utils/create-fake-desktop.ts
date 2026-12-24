@@ -57,6 +57,12 @@ export interface FakeDesktop {
   // The pages of the web, by address. An address left out is unreachable.
   readonly web: Map<string, FakePage>;
 
+  // The files of the desktop, by path.
+  readonly files: Map<string, Uint8Array>;
+
+  // The window in front. Null shows the newest tab.
+  front: Front | null;
+
   // Everything nixie asked, oldest first.
   readonly asked: GuestAsk[];
   readonly hellos: Hello[];
@@ -139,6 +145,15 @@ export async function createFakeDesktop(): Promise<FakeDesktop> {
     front: tab === undefined ? null : buildFront(tab),
   });
 
+  const readFront = (): Front => {
+    const tab = [...desktop.tabs.values()].at(-1);
+
+    return (
+      desktop.front ??
+      (tab === undefined ? { kind: 'other', window: '', title: '' } : buildFront(tab))
+    );
+  };
+
   const answerAsk = (ask: GuestAsk): GuestReply => {
     if (ask.kind === 'open') {
       if (!desktop.web.has(ask.url)) {
@@ -163,6 +178,42 @@ export async function createFakeDesktop(): Promise<FakeDesktop> {
       desktop.tabs.set(tab.tab, tab);
 
       return answerPage(tab, ask.withPicture);
+    }
+
+    if (ask.kind === 'read-file') {
+      const bytes = desktop.files.get(ask.path);
+
+      return bytes === undefined ? stop('missing') : { kind: 'file', base64: bytes.toBase64() };
+    }
+
+    if (ask.kind === 'write-file') {
+      desktop.files.set(ask.path, new TextEncoder().encode(ask.text));
+
+      return { kind: 'done' };
+    }
+
+    if (ask.kind === 'run') {
+      return {
+        kind: 'ran',
+        exitCode: 0,
+        hasTimedOut: false,
+        stdout: { text: `ran ${ask.command}`, isCut: false },
+        stderr: { text: '', isCut: false },
+        seconds: 0.1,
+      };
+    }
+
+    if (
+      ask.kind === 'screen' ||
+      ask.kind === 'screen-click' ||
+      ask.kind === 'screen-type' ||
+      ask.kind === 'screen-scroll'
+    ) {
+      const front = readFront();
+
+      return ask.kind === 'screen' || isInFront(front, ask.expect)
+        ? { kind: 'screen', picture: { base64, width: 1280, height: 800 }, front }
+        : stop('moved');
     }
 
     if (!('tab' in ask)) {
@@ -419,6 +470,8 @@ export async function createFakeDesktop(): Promise<FakeDesktop> {
       },
     },
     web: new Map(),
+    files: new Map(),
+    front: null,
     asked: [],
     hellos: [],
     gaveUp: [],
@@ -477,6 +530,18 @@ function buildFront(tab: FakeTab): Front {
     address: tab.address,
     title: 'A page',
   };
+}
+
+type ExpectedFront = Extract<GuestAsk, { kind: 'screen-click' }>['expect'];
+
+function isInFront(front: Front, expect: ExpectedFront): boolean {
+  if (front.kind === 'browser') {
+    return expect.kind === 'browser' && expect.tab === front.tab && expect.page === front.page;
+  }
+
+  return front.kind === 'other'
+    ? expect.kind === 'other' && expect.window === front.window
+    : expect.kind === 'terminal';
 }
 
 function goTo(tab: FakeTab, address: string): void {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
+import { refuseAct } from '../act/refuse-act.ts';
 import { buildPageOperation } from '../page/build-page-operation.ts';
-import type { ActPlan } from '../page/build-page-send.ts';
-import { refuseAct } from '../page/refuse-act.ts';
+import type { ActPlan } from '../page/build-page-operation.ts';
 import type { ComputerOptions } from '../types.ts';
 import { PAGE_NOTE, browserInput } from './browser-input.ts';
 import {
@@ -27,7 +27,7 @@ const input = z.strictObject({
 });
 
 const DESCRIPTION =
-  'Types a value into one control of a page in your browser, such as a search box, and can press Enter in it. It returns a view of the page that follows. A value that holds a secret is refused, and so is a control that takes a password, which vault.sign-in fills.';
+  'Types a value into one control of a page in your browser, such as a search box, and can press Enter in it. It returns a view of the page that follows. A value that holds a secret is refused, and so is a control that takes a password.';
 
 export function buildBrowserFill(plan: ActPlan & Pick<ComputerOptions, 'scanText'>) {
   return buildPageOperation(plan, {
@@ -50,7 +50,7 @@ export function buildBrowserFill(plan: ActPlan & Pick<ComputerOptions, 'scanText
       if (target.control.takesPassword) {
         return refuseAct(
           'takes-password',
-          'The control takes a password. Fill it with vault.sign-in, which keeps the password from you.',
+          'The control takes a password, which you never type. Sign in with a tool of the vault when you have one, or ask for a person with computer_hand_over.',
         );
       }
 

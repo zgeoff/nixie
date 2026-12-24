@@ -13,15 +13,13 @@ export const COMPUTER_MIGRATIONS: readonly Migration[] = [
         kind TEXT NOT NULL CHECK (kind IN ('page', 'screen')),
         guest TEXT NOT NULL,
         tab TEXT,
-        tab_number INTEGER NOT NULL,
         page INTEGER,
         text_id TEXT,
         picture_id TEXT,
         viewed_at_ms INTEGER NOT NULL) STRICT`.execute(db);
 
       await sql`CREATE INDEX computer_views_tab ON computer_views (tab, seq)`.execute(db);
-      await sql`CREATE INDEX computer_views_tab_number ON computer_views (tab_number)`.execute(db);
-      await sql`CREATE INDEX computer_views_viewed ON computer_views (viewed_at_ms)`.execute(db);
+      await sql`CREATE INDEX computer_views_seq ON computer_views (seq)`.execute(db);
 
       await sql`CREATE TABLE computer_openings (
         action_id TEXT PRIMARY KEY,
@@ -37,6 +35,7 @@ export const COMPUTER_MIGRATIONS: readonly Migration[] = [
 
       await sql`CREATE TABLE computer_control (
         desktop_id TEXT PRIMARY KEY,
+        last_tab INTEGER NOT NULL,
         files_changed_seq INTEGER NOT NULL,
         held_by TEXT,
         held_since_ms INTEGER,

@@ -287,7 +287,7 @@ test('it refuses to type a secret, and to type into a password', async () => {
     { kind: 'refused', refusal: { kind: 'holds-secret' } },
     {
       kind: 'refused',
-      refusal: { kind: 'takes-password', message: expect.stringContaining('vault.sign-in') },
+      refusal: { kind: 'takes-password', message: expect.stringContaining('vault') },
     },
   ]);
 });
@@ -451,4 +451,15 @@ test('it forgets the words and the picture of a page with its view', async () =>
   });
 
   expect(traces.after).toStrictEqual([]);
+});
+
+test('it closes a tab', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.open();
+
+  await ctx.assistant.act('computer.browser-close', { tabID: view.tabID });
+
+  const read = await ctx.assistant.act('computer.browser-read', { tabID: view.tabID });
+
+  expect(read).toMatchObject({ kind: 'refused', refusal: { kind: 'tab-closed' } });
 });

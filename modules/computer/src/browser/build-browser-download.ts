@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { MAX_FILE_BYTES } from '../constants.ts';
 import { buildPageOperation } from '../page/build-page-operation.ts';
-import type { ActPlan } from '../page/build-page-send.ts';
+import type { ActPlan } from '../page/build-page-operation.ts';
 import { browserInput } from './browser-input.ts';
 import {
   checkPageTarget,
@@ -13,7 +13,7 @@ import {
 const input = z.strictObject({ viewID: browserInput.viewID, control: browserInput.control });
 
 const DESCRIPTION =
-  "Clicks a control that starts a download, and saves the file in the folder of the computer's files. savedTo is its path there, for computer.read-file, computer.run or computer.export-file. A file over 25 MiB is refused.";
+  "Clicks a control that starts a download, and saves the file in the folder of the computer's files. savedTo is its path there, for computer_read_file, computer_run or computer_export_file. A file over 25 MiB is refused.";
 
 export function buildBrowserDownload(plan: ActPlan) {
   return buildPageOperation(plan, {

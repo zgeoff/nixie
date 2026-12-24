@@ -19,11 +19,11 @@ export interface SolvedPage {
 }
 
 const NOTES = {
-  person: 'The page wants a person. Ask for one with computer.hand-over.',
+  person: 'The page wants a person. Ask for one with computer_hand_over, or say so in your report.',
   refused:
-    'The page wants a person, and your rules keep nixie from asking its solver. Ask for a person with computer.hand-over.',
+    'The page wants a person, and your rules keep nixie from asking its solver. Ask for a person with computer_hand_over, or say so in your report.',
   failed:
-    "The page wants a person, and nixie's solver found no answer. Ask for a person with computer.hand-over.",
+    "The page wants a person, and nixie's solver found no answer. Ask for a person with computer_hand_over, or say so in your report.",
 } as const;
 
 // Has the solver answer the page's challenge once, and reads the page that follows.

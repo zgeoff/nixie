@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { COMPUTER_KINDS } from '../constants.ts';
 import type { ComputerScope } from '../types.ts';
 import { readControl } from './read-control.ts';
-import { readTabView } from './read-view.ts';
+import { readScreenOf, readTabView } from './read-view.ts';
 import type { SavedPage } from './read-view.ts';
 
 export interface KnownTab {
@@ -38,6 +38,13 @@ export async function readTab(tx: ReadTx<ComputerScope>, tab: string): Promise<K
     if (found !== undefined) {
       return { address: found.origin, view };
     }
+  }
+
+  // A picture of the screen may have named the tab, with no page read from it since.
+  const seen = await readScreenOf(tx, tab);
+
+  if (seen !== null && (view === null || view.seq < seen.seq)) {
+    return { address: seen.address, view };
   }
 
   return view === null ? null : { address: view.address, view };

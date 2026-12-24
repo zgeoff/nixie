@@ -1,10 +1,10 @@
 import { invalid } from '@heynixie/kernel';
 import { z } from 'zod';
+import { findHeld } from '../act/find-held.ts';
+import { toActRefused } from '../act/to-act-refused.ts';
+import { toPageName } from '../act/to-page-name.ts';
 import { buildPageOperation } from '../page/build-page-operation.ts';
-import type { ActPlan } from '../page/build-page-send.ts';
-import { findHeld } from '../page/find-held.ts';
-import { toActRefused } from '../page/to-act-refused.ts';
-import { toPageName } from '../page/to-page-name.ts';
+import type { ActPlan } from '../page/build-page-operation.ts';
 import { readTab } from '../state/read-tab.ts';
 import { PAGE_NOTE, browserInput } from './browser-input.ts';
 import { checkTab, readTabHosts } from './read-tab-ask.ts';

@@ -1,14 +1,15 @@
 import type { GuestAsk, GuestPage, GuestReply } from '@heynixie/computer-wire';
 import type { Files } from '@heynixie/files';
 import type { AttemptContext } from '@heynixie/kernel';
+import { toActRefused } from '../act/to-act-refused.ts';
+import type { ActRefused } from '../act/types.ts';
 import { solveChallenge } from '../challenge/solve-challenge.ts';
 import type { ChallengeSolver } from '../challenge/types.ts';
 import type { Desktop } from '../session/open-desktop.ts';
 import type { ComputerScope } from '../types.ts';
 import { findSiteHost } from './find-site-host.ts';
 import { stagePage, stagePicture } from './stage-page.ts';
-import { toActRefused } from './to-act-refused.ts';
-import type { ActRefused, OpenedBy, PageRead } from './types.ts';
+import type { OpenedBy, PageRead } from './types.ts';
 
 export interface PageAskPlan {
   readonly files: Pick<Files, 'stage'>;
