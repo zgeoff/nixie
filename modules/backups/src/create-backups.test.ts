@@ -28,6 +28,13 @@ async function setupTest(options: BackupsHostOptions = {}) {
 
       host.staging.sets.set(set, { manifest, receipt: null });
     },
+    readTrouble: async () => {
+      const read = await host.read();
+
+      invariant(read.state === 'on', 'nixie makes backups');
+
+      return { failure: read.failure, forget: read.forget, cause: read.notice?.cause ?? null };
+    },
     readWhy: () => [...host.staging.sets.values()].map((found) => found.manifest?.why),
     readChecks: async () => {
       const checks = await host.readKind('backups.checked');
@@ -344,16 +351,16 @@ test('it sets aside a failure from before the copy it was restored from, and tel
 
   await ctx.round();
 
-  const failed = await ctx.read();
+  const failed = await ctx.readTrouble();
 
   await ctx.writeRestored('older-copy');
 
-  const restored = await ctx.read();
+  const restored = await ctx.readTrouble();
 
   await ctx.resume();
   await ctx.round();
 
-  const resumed = await ctx.read();
+  const resumed = await ctx.readTrouble();
 
   ctx.advanceHours(1);
 
@@ -363,13 +370,13 @@ test('it sets aside a failure from before the copy it was restored from, and tel
 
   await ctx.round();
 
-  const failedAgain = await ctx.read();
+  const failedAgain = await ctx.readTrouble();
 
-  expect([failed, restored, resumed, failedAgain]).toMatchObject([
-    { failure: 'no room', forget: 'failed', notice: { cause: 'failed' } },
-    { failure: null, forget: 'pending', notice: null },
-    { failure: null, forget: 'pending', notice: null },
-    { failure: 'still no room', notice: { cause: 'failed' } },
+  expect([failed, restored, resumed, failedAgain]).toStrictEqual([
+    { failure: 'no room', forget: 'failed', cause: 'failed' },
+    { failure: null, forget: 'pending', cause: null },
+    { failure: null, forget: 'pending', cause: null },
+    { failure: 'still no room', forget: 'failed', cause: 'failed' },
   ]);
 });
 
@@ -388,13 +395,16 @@ test('it sets aside a check that failed before the copy it was restored from', a
 
   await ctx.round();
 
-  const before = await ctx.read();
+  const before = await ctx.readTrouble();
 
   await ctx.writeRestored('older-copy');
 
-  const after = await ctx.read();
+  const after = await ctx.readTrouble();
 
-  expect([before, after]).toMatchObject([{ notice: { cause: 'check' } }, { notice: null }]);
+  expect([before, after]).toStrictEqual([
+    { failure: null, forget: 'complete', cause: 'check' },
+    { failure: null, forget: 'complete', cause: null },
+  ]);
 });
 
 test('it stages a scheduled set while a pause of yours holds', async () => {

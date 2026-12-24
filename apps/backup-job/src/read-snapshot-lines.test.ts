@@ -1,10 +1,16 @@
 import { expect, test } from 'bun:test';
+import { z } from 'zod';
 import { readSnapshotLines } from './read-snapshot-lines.ts';
 import { buildMockSnapshotMark } from './test-utils/build-mock-snapshot-mark.ts';
 import { createTestRepository } from './test-utils/create-test-repository.ts';
 
 function setupTest() {
-  return { data: createTestRepository('data'), keys: createTestRepository('keys') };
+  return {
+    data: createTestRepository('data'),
+    keys: createTestRepository('keys'),
+    parseID: (line: string) =>
+      z.object({ snapshotID: z.string() }).parse(JSON.parse(line)).snapshotID,
+  };
 }
 
 test('it prints one line for each backup of the data and the keys, the oldest first', async () => {
@@ -71,10 +77,10 @@ test('it leaves out the data that nixie left behind at a restore, once newer key
 
   const lines = await readSnapshotLines(ctx);
 
-  expect(lines.map((line): unknown => JSON.parse(line))).toStrictEqual([
-    expect.objectContaining({ snapshotID: 'data-kept' }),
-    expect.objectContaining({ snapshotID: 'data-next' }),
-    expect.objectContaining({ snapshotID: 'keys-next' }),
+  expect(lines.map((line) => ctx.parseID(line))).toStrictEqual([
+    'data-kept',
+    'data-next',
+    'keys-next',
   ]);
 });
 
@@ -99,7 +105,5 @@ test('it leaves out what no fetch would take: a set cut short, and a snapshot of
 
   const lines = await readSnapshotLines(ctx);
 
-  expect(lines.map((line): unknown => JSON.parse(line))).toStrictEqual([
-    expect.objectContaining({ snapshotID: 'keys-new' }),
-  ]);
+  expect(lines.map((line) => ctx.parseID(line))).toStrictEqual(['keys-new']);
 });
