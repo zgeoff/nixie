@@ -30,7 +30,11 @@ export interface ControlParts {
 
   // null where nixie makes no backup
   readonly backupJob: BackupJob | null;
-  readonly runRestore: (job: BackupJob, snapshotID: string) => Promise<void>;
+  readonly runRestore: (
+    job: BackupJob,
+    snapshotID: string,
+    setsStoreAside: boolean,
+  ) => Promise<void>;
 }
 
 // What each control route does. The verify CLI and this program share the routes, so one command
@@ -98,7 +102,9 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
     },
     backups: async () => ({ backups: await requireBackupJob(parts).list() }),
     restoreBackup: async (restore) => {
-      await parts.runRestore(requireBackupJob(parts), restore.snapshot);
+      const job = requireBackupJob(parts);
+
+      await parts.runRestore(job, restore.snapshot, restore.setStoreAside ?? false);
 
       return { restored: restore.snapshot };
     },

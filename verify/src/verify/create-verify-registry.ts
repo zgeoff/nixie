@@ -148,7 +148,7 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'restore-backup',
       summary:
-        'Stop nixie, put the backup whose data has the ID --snapshot in place, and start it again. It signs every browser out, so run `sign-in` next',
+        'Stop nixie, put the backup whose data has the ID --snapshot in place, and start it again. nixie refuses a backup newer than the store, unless --set-store-aside moves the store out of the way first. It signs every browser out, so run `sign-in` next',
       effect: 'write',
       timeoutMs: 120_000,
       input: controlRoutes.restoreBackup.input,

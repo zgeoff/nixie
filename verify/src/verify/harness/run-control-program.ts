@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { ignoreRejection } from '@zgeoff/std';
+import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { createAppClient } from './app-client.ts';
 import { buildControlHandlers } from './build-control-handlers.ts';
 import type { AppSession } from './build-control-handlers.ts';
@@ -140,14 +140,20 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
           return;
         }
 
-        await pending.run();
+        const changed = await toSettledResult(pending.run());
+
+        // a change that nixie refused left the store as it was, so nixie serves it again
         await nixie.start();
 
         current.session = await openSession();
 
         change.pending = null;
 
-        pending.done.resolve();
+        if (changed.status === 'rejected') {
+          pending.done.reject(changed.reason);
+        } else {
+          pending.done.resolve();
+        }
       },
       onRunningChange: (isRunning) => {
         running.isRunning = isRunning;
@@ -197,7 +203,11 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
   };
 
   // The backup is fetched while nixie runs, so a fetch that fails changes nothing.
-  const runRestore = async (job: BackupJob, snapshotID: string): Promise<void> => {
+  const runRestore = async (
+    job: BackupJob,
+    snapshotID: string,
+    setsStoreAside: boolean,
+  ): Promise<void> => {
     const folder = join(dirname(nixie.dataPath), 'fetched');
 
     await rm(folder, { recursive: true, force: true });
@@ -207,7 +217,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
     await job.fetch(snapshotID, folder);
 
-    await runChange(() => nixie.restore(folder));
+    await runChange(() => nixie.restore(folder, { setsStoreAside }));
     await rm(folder, { recursive: true });
   };
 

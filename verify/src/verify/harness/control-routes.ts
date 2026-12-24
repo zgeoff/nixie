@@ -179,7 +179,12 @@ export const controlRoutes = {
   },
   restoreBackup: {
     path: '/control/restore-backup',
-    input: z.strictObject({ snapshot: z.string().min(1) }),
+
+    // setStoreAside restores with the backup's own keys, as a backup newer than the store needs
+    input: z.strictObject({
+      snapshot: z.string().min(1),
+      setStoreAside: z.boolean().optional(),
+    }),
     output: z.strictObject({ restored: z.string() }),
   },
   modelReceived: {

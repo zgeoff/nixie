@@ -16,8 +16,8 @@ wrong.
 - forget: the confirmation of a forget says that backups in storage hold the text until the next one
   goes out.
 - restore: the user picks a backup by its time, and nixie comes back as it was then, paused. The
-  page then says that nothing is backed up until the user resumes nixie. The notice says so too once
-  a backup is an hour late.
+  page then says that nothing is backed up until the user resumes nixie, and the notice on every
+  page warns which backups the resume ends. The warning goes after the resume.
 
 ## How a user reaches it
 
@@ -68,6 +68,9 @@ again. Pick a backup of the `data` repository by its `time` in `bun verify backu
 `snapshotID` to `action restore-backup --snapshot <ID>`. Sign in again, because a restore signs
 every browser out. Read which messages came back, then the page and the notice, and press "Resume
 nixie".
+
+To go forward again, restore a later backup before you press "Resume nixie". nixie refuses it, until
+you add `--set-store-aside` to the command.
 
 ## Gotchas
 
