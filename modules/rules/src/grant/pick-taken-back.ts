@@ -80,7 +80,7 @@ function collectOthers(except: ExceptBlocks, added: ExceptBlocks): ExceptBlocks 
 function hasChangedBlock(others: ExceptBlocks, missing: ExceptBlocks): boolean {
   const subjects = missing.flatMap((block) => block.subjects ?? []);
 
-  return others.some((other) =>
-    other.subjects?.some((subject) => subjects.some((one) => isDeepStrictEqual(one, subject))),
-  );
+  return others
+    .flatMap((other) => other.subjects ?? [])
+    .some((subject) => subjects.some((one) => isDeepStrictEqual(one, subject)));
 }
