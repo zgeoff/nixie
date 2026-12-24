@@ -697,19 +697,19 @@ test("it cancels a reminder of the assistant without asking once v1's ask on sch
 
 test.each([
   {
-    case: 'with its phone and image tools',
+    case: 'with its phone and letter tools',
     toolEffects: new Map([
       ['phone.forget', ['delete']],
-      ['image.forget', ['delete']],
+      ['letter.forget', ['delete']],
     ]),
     phone: 'phone.forget: v2 has no such operation',
-    image: 'image.forget: v2 has no such operation',
+    letter: 'letter.forget: v2 has no such operation',
   },
   {
-    case: 'without phone or image tools',
+    case: 'without phone or letter tools',
     toolEffects: null,
     phone: "phone.forget: the import doesn't know which coarse effects v1 gave it",
-    image: "image.forget: the import doesn't know which coarse effects v1 gave it",
+    letter: "letter.forget: the import doesn't know which coarse effects v1 gave it",
   },
 ])(
   'it asks before the assistant forgets a note under the imported allows of a v1 $case, retires one under the rest of the same allow, and reports what it left out',
@@ -719,7 +719,7 @@ test.each([
         {
           id: 'allow-personal-erasure',
           outcome: 'allow',
-          tools: ['notebook.forget', 'phone.forget', 'image.forget'],
+          tools: ['notebook.forget', 'phone.forget', 'letter.forget'],
           effects: ['delete'],
         },
         {
@@ -764,7 +764,7 @@ test.each([
           {
             what: 'v1 rule allow-personal-erasure',
             detail: expect.stringContaining(
-              `it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; ${row.phone}; ${row.image}.`,
+              `it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; ${row.phone}; ${row.letter}.`,
             ),
           },
         ],
@@ -1157,12 +1157,12 @@ test('it asks before the assistant sets a reminder that a v1 ask on schedules al
   expect(set).toMatchObject({ kind: 'asked' });
 });
 
-test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on sends that no ported operation meets', async () => {
+test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on spending that no ported operation meets', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.rules).toIncludeAllMembers([
     { id: 'reads', outcome: 'allow', effects: ['read'] },
-    { id: 'ask-sends', outcome: 'ask', effects: ['send'] },
+    { id: 'ask-spends', outcome: 'ask', effects: ['spend'] },
   ]);
 
   invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
@@ -1174,7 +1174,7 @@ test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on s
     unrepresentable: rules?.unrepresentable.map((item) => item.what),
   }).toStrictEqual({
     pending: ['v1 rule reads'],
-    unrepresentable: ['v1 rule ask-sends'],
+    unrepresentable: ['v1 rule ask-spends'],
   });
 });
 
@@ -1223,11 +1223,27 @@ test.each([
     ['memory.edit', 'memory.pin', 'memory.remember', 'memory.retire', 'memory.restore'],
   ],
   [
+    'a deny on calls to outside services holds a drawing',
+    'deny' as const,
+    'fetch',
+    ['images.draw', 'images.send-photo'],
+  ],
+  [
+    'a deny on sends holds a drawing, which can send a photo',
+    'deny' as const,
+    'send',
+    ['images.draw', 'images.send-photo'],
+  ],
+  [
     'a deny on writes holds a task message from a task too',
     'deny' as const,
     'write',
     [
       'code.send-file',
+      'images.import',
+      'images.name',
+      'images.pin',
+      'images.unpin',
       'notebook.edit',
       'notebook.link',
       'notebook.retire',
@@ -1249,6 +1265,8 @@ test.each([
     'deny' as const,
     'read',
     [
+      'images.list',
+      'images.read',
       'files.look',
       'memory.recall',
       'notebook.find',
@@ -1268,6 +1286,8 @@ test.each([
     'allow' as const,
     'read',
     [
+      'images.list',
+      'images.read',
       'files.look',
       'memory.recall',
       'notebook.find',
@@ -1481,7 +1501,7 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
   ]);
 });
 
-test.each(['send', 'fetch'])(
+test.each(['spend', 'device'])(
   '#convertV1Rules lists a deny on %s as matching nothing, since no installed operation does what a v1 tool with it did',
   (effect) => {
     const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: [effect] }]);
@@ -1605,6 +1625,11 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'files.open',
     'files.upload',
     'health.read',
+    'images.change-settings',
+    'images.connect',
+    'images.disconnect',
+    'images.profiles',
+    'images.read-settings',
     'instructions.change',
     'instructions.read',
     'kernel.activity',

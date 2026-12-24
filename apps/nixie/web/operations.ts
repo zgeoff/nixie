@@ -682,6 +682,217 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Changes the profiles that draw pictures, their prices and the default.
+    // effects: images.change-settings
+    readonly 'images.change-settings': {
+      readonly input: {
+        readonly defaultProfile?: string;
+        readonly profiles?: Readonly<
+          Record<
+            string,
+            {
+              readonly provider: string;
+              readonly model: string;
+              readonly dollars: {
+                readonly '1024x1024': number;
+                readonly '1536x1024': number;
+                readonly '1024x1536': number;
+              };
+            }
+          >
+        >;
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'no-provider';
+            readonly provider: string;
+          }
+        | {
+            readonly kind: 'no-profile';
+            readonly profile: string;
+          };
+    };
+
+    // Connects an image provider with a pasted key, or replaces its key.
+    // effects: images.connect
+    readonly 'images.connect': {
+      readonly input: {
+        readonly provider: string;
+        readonly key: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-provider';
+        readonly provider: string;
+      };
+    };
+
+    // Disconnects an image provider, and erases its key. The pictures stay.
+    // effects: images.disconnect
+    readonly 'images.disconnect': {
+      readonly input: {
+        readonly provider: string;
+      };
+      readonly output: boolean;
+      readonly refusal: never;
+    };
+
+    // Forgets a picture you drew, for good: the picture, its prompt and its name. Use it to remove a drawing you no longer want. It can't be undone, and what you drew from the picture stays. A picture that came from a photo or a file is for {{ owner.name }} to forget.
+    // effects: images.forget
+    readonly 'images.forget': {
+      readonly input: {
+        // field: id of images.image
+        readonly imageID: string;
+      };
+      readonly output: {
+        // field: id of images.image
+        readonly imageID: string;
+        readonly mayLeaveQuotes?: true;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-image';
+
+            // field: id of images.image
+            readonly imageID: string;
+          }
+        | {
+            readonly kind: 'forgotten';
+
+            // field: id of images.image
+            readonly imageID: string;
+          }
+        | {
+            readonly kind: 'imported';
+
+            // field: id of images.image
+            readonly imageID: string;
+          };
+    };
+
+    // Lists the pictures of the library, newest first, with the ID, the name, the prompt and the time of each. Use it to find a picture from earlier. To look at one, use images_read. A forgotten picture stays in the list with no name and no prompt.
+    // effects: images.list
+    readonly 'images.list': {
+      readonly input: {
+        readonly isPinned?: boolean;
+        readonly isForgotten?: boolean;
+
+        // field: id of images.image
+        readonly fromImageID?: string;
+        readonly limit?: number;
+
+        // field: id of images.image
+        readonly after?: string;
+      };
+      readonly output: {
+        readonly images: readonly {
+          // field: id of images.image
+          readonly imageID: string;
+          readonly fileID: string | null;
+          readonly fromImageID: string | null;
+          readonly origin: 'drawn' | 'file' | 'photo';
+          readonly size: string;
+          readonly name: string | null;
+          readonly prompt: string | null;
+          readonly isPinned: boolean;
+          readonly isForgotten: boolean;
+
+          // field: time
+          readonly madeAtMs: number;
+        }[];
+        readonly next: string | null;
+      };
+      readonly refusal: {
+        readonly kind: 'no-image';
+
+        // field: id of images.image
+        readonly imageID: string;
+      };
+    };
+
+    // Shows you a picture of the library again, whole or one part of it enlarged, with its name and the prompt it was drawn from. Use it to look at a picture from earlier before you change it or talk about it. To find one, use images_list.
+    // effects: images.read
+    readonly 'images.read': {
+      readonly input: {
+        // field: id of images.image
+        readonly imageID: string;
+        readonly region?: {
+          readonly left: number;
+          readonly top: number;
+          readonly width: number;
+          readonly height: number;
+        };
+      };
+      readonly output:
+        | {
+            // field: id of images.image
+            readonly imageID: string;
+            readonly fromImageID: string | null;
+            readonly origin: 'drawn' | 'file' | 'photo';
+            readonly size: string;
+            readonly name: string | null;
+            readonly prompt: string | null;
+            readonly isPinned: boolean;
+            readonly isForgotten: false;
+
+            // field: time
+            readonly madeAtMs: number;
+            readonly picture: {
+              // field: file
+              readonly fileID: string;
+              readonly region?: {
+                readonly left: number;
+                readonly top: number;
+                readonly width: number;
+                readonly height: number;
+              };
+            };
+          }
+        | {
+            readonly isForgotten: true;
+
+            // field: id of images.image
+            readonly imageID: string;
+            readonly fromImageID: string | null;
+          };
+      readonly refusal: {
+        readonly kind: 'no-image';
+
+        // field: id of images.image
+        readonly imageID: string;
+      };
+    };
+
+    // Reads the profiles that draw pictures, their prices, and which provider has a key.
+    // effects: images.read-settings
+    readonly 'images.read-settings': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly defaultProfile: string;
+        readonly profiles: Readonly<
+          Record<
+            string,
+            {
+              readonly provider: string;
+              readonly model: string;
+              readonly dollars: {
+                readonly '1024x1024': number;
+                readonly '1536x1024': number;
+                readonly '1024x1536': number;
+              };
+            }
+          >
+        >;
+        readonly providers: readonly {
+          readonly id: string;
+          readonly name: string;
+          readonly isConnected: boolean;
+        }[];
+      };
+      readonly refusal: never;
+    };
+
     // Sets the persona, or the override of one prompt, against the version you read. Leave base null when there is none yet.
     // effects: instructions.change
     readonly 'instructions.change': {

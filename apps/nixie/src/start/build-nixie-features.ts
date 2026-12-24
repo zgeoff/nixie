@@ -23,6 +23,7 @@ import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assist
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
+import { buildNixieImages } from './build-nixie-images.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
@@ -153,6 +154,13 @@ export function buildNixieFeatures(
     listSurfaces,
   });
 
+  const imaging = buildNixieImages({
+    isOwner: assistant.isOwner,
+    isCodeFile: assistant.isCodeFile,
+    paid: spending.paidFor('images.draw'),
+    clock: parts.clock,
+  });
+
   const backups = createBackups({
     source: parts.backups ?? null,
     clock: parts.clock,
@@ -198,6 +206,7 @@ export function buildNixieFeatures(
       ruling.feature,
       modelChoice.feature,
       spending.feature,
+      imaging.feature,
       logExport,
       health.feature,
       backups.feature,

@@ -49,6 +49,7 @@ function setupTest() {
     queueAnswers: (...queued) => {
       answers.push(...queued);
     },
+    readLastSeen: () => '',
   });
 
   return { nixie, acted, answers, uploads, failures };

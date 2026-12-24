@@ -267,6 +267,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   return {
+    isOwner,
+    isCodeFile: coding.isCodeFile,
     readTaskGrant: tasked.readTaskGrant,
     threads: threading,
     agent: running,

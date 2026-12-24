@@ -5,6 +5,7 @@ import { CODE_STORY } from './code-story.ts';
 import { CONVERSATION_STORY } from './conversation-story.ts';
 import { DEVICES_STORY } from './devices-story.ts';
 import { FILES_STORY } from './files-story.ts';
+import { IMAGES_STORY } from './images-story.ts';
 import { INSTRUCTIONS_STORY } from './instructions-story.ts';
 import { KERNEL_HOST_STORY } from './kernel-host-story.ts';
 import { KERNEL_STORY } from './kernel-story.ts';
@@ -32,6 +33,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   REMINDERS_STORY,
   MODELS_STORY,
   SPENDING_STORY,
+  IMAGES_STORY,
   THREADS_STORY,
   THREAD_TASKS_STORY,
   AGENT_STORY,

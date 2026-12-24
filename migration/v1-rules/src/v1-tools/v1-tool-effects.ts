@@ -4,6 +4,16 @@
 export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
   ['code.run', ['code_run']],
   ['file.send', ['write']],
+
+  // a draw that sends a photo of the user's adds send
+  ['image.draw', ['fetch', 'send']],
+  ['image.forget', ['delete']],
+  ['image.import', ['write']],
+  ['image.list', ['read']],
+  ['image.name', ['write']],
+  ['image.pin', ['write']],
+  ['image.read', ['read']],
+  ['image.unpin', ['write']],
   ['log.read_image', ['read']],
   ['memory.edit', ['memory_write']],
   ['memory.pin', ['memory_write']],
