@@ -476,16 +476,16 @@ The assistant hears nothing about a note that it forgot itself.
 
 ## When something interrupts
 
-| What happens                               | What the notebook does                                                                                                                                                                                                               |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| You forget a note                          | Its versions, its own links and its row go, its cards are withdrawn, and results that showed it are erased                                                                                                                           |
-| You forget what a note links to            | The link stays and reads as gone, until the assistant unlinks it                                                                                                                                                                     |
-| All of nixie is paused, or was off         | A due note still retires during a pause, and at the next start after nixie was off                                                                                                                                                   |
-| A note changes while its edit waits on you | Every card about the note is withdrawn, and the assistant can ask again                                                                                                                                                              |
-| Search by meaning isn't ready              | Search uses words alone, and the result says so                                                                                                                                                                                      |
-| A note can't be read                       | `list` and `read` give `{ kind: 'damaged', noteID }`, and `find` leaves it out. You can still forget it. Any change to its text or state, a link from one of its items and "Open" are refused as `damaged`, and `retireDue` skips it |
-| A link's reason can't be read              | The link shows and its reason is marked as damaged                                                                                                                                                                                   |
-| The same request comes twice               | It writes once, under the action's key                                                                                                                                                                                               |
+| What happens                               | What the notebook does                                                                                     |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| You forget a note                          | Its versions, its own links and its row go, its cards are withdrawn, and results that showed it are erased |
+| You forget what a note links to            | The link stays and reads as gone, until the assistant unlinks it                                           |
+| All of nixie is paused, or was off         | A due note still retires during a pause, and at the next start after nixie was off                         |
+| A note changes while its edit waits on you | Every card about the note is withdrawn, and the assistant can ask again                                    |
+| Search by meaning isn't ready              | Search uses words alone, and the result says so                                                            |
+| A note can't be read                       | `list` and `read` give `{ kind: 'damaged', noteID }`, and `find` leaves it out. You can still forget it    |
+| A link's reason can't be read              | The link shows and its reason is marked as damaged                                                         |
+| The same request comes twice               | It writes once, under the action's key                                                                     |
 
 ## How it's built
 

@@ -17,11 +17,12 @@ presses "Open".
 - versions: each version in "History" opens at its own address. A version after the first shows the
   words that changed under "Changes since the version before".
 - private: with "Show private" off, the lists, the counts and the searches leave a private note out,
-  and its own address says only that the note is private.
+  and a user who opens its address sees only that the note is private.
 - broken-links: `/notebook/check` lists each link to something the user forgot.
 - damaged: a note whose record can't be read stays in the list, and the user can still forget it.
   Can't be driven: no command damages a record.
-- forget: "Forget this note" says what goes and what stays, and asks "Forget for good" or "Keep".
+- forget: the user presses "Forget this note", reads what goes and what stays, and presses "Forget
+  for good" or "Keep".
 
 ## How a user reaches it
 
@@ -43,8 +44,8 @@ bun verify browser click --role button --name 'Open'
 bun verify browser snapshot --until-text 'Dear diary, it snowed.'
 ```
 
-Read the list before you tick "Show private": it leaves the private note out. A note's page shows
-its short ID, such as `nte_4k2p`.
+Before you tick "Show private", read the list, which leaves the private note out. A note's page
+shows its short ID, such as `nte_4k2p`.
 
 To make the assistant do anything else to a note, such as edit it or link it, queue the tool call
 with `--tool-calls`, and send a message:
@@ -70,6 +71,7 @@ bun verify browser snapshot --until-text 'The note is forgotten.'
   off, in the list, a search, the page of a note linked with it, "Check", `/activity` and
   `/approvals`.
 - `--notebook` queues 4 replies: the writes, a link between the notes, and the closing text.
-- The address holds "Show private". When you open a page by its plain address, the switch is off.
+- The address holds "Show private". When you open a page by its plain address, "Show private" is
+  off.
 - The assistant can ask to forget a note too. That call waits for the user, as the
   [approvals map](feature-approvals.md) says.
