@@ -1,3 +1,5 @@
+import invariant from 'tiny-invariant';
+
 export interface LimitedBody {
   readonly bytes: Uint8Array<ArrayBuffer>;
 
@@ -17,9 +19,13 @@ export async function readLimitedBody(response: Response, limit: number): Promis
   let read = 0;
 
   for (let next = await reader.read(); !next.done; next = await reader.read()) {
-    chunks.push(next.value.subarray(0, limit - read));
+    const chunk: unknown = next.value;
 
-    read += next.value.byteLength;
+    invariant(chunk instanceof Uint8Array, 'the body of a reply comes in bytes');
+
+    chunks.push(chunk.subarray(0, limit - read));
+
+    read += chunk.byteLength;
 
     if (read > limit) {
       await reader.cancel();

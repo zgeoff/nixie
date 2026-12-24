@@ -45,10 +45,14 @@ const OTHER_NAMES = [
   'spades ♠ clubs ♣ hearts ♥ diams ♦',
 ].join(' ');
 
-const OTHER_PAIRS = OTHER_NAMES.matchAll(/(?<name>\S+) (?<character>\S+)/gu).map((pair) => [
-  pair.groups?.['name'] ?? '',
-  pair.groups?.['character'] ?? '',
-]);
+const OTHER_PAIRS = OTHER_NAMES.matchAll(/(?<name>\S+) (?<character>\S+)/gu).map((pair) => {
+  const entry: readonly [string, string] = [
+    pair.groups?.['name'] ?? '',
+    pair.groups?.['character'] ?? '',
+  ];
+
+  return entry;
+});
 
 const NEWER_NAMED: Readonly<Record<string, string>> = {
   ...Object.fromEntries(OTHER_PAIRS),
