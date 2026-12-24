@@ -897,6 +897,7 @@
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
       },
     },
     "modules/reminders": {

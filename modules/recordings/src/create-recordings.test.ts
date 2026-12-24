@@ -17,6 +17,7 @@ import {
 } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { createRecordings } from './create-recordings.ts';
 import { createScriptedListener, createTestPaid } from './test-utils/index.ts';
 
@@ -27,6 +28,7 @@ async function setupTest() {
   const paid = createTestPaid();
   const outside = createOutsideStorage();
   const requests: { readonly url: string; readonly key: string | null }[] = [];
+  const rules = { asksAboutQuestions: false };
 
   const createParts = () => {
     const recordings = createRecordings({ listener: scripted.listener, paid: paid.paid });
@@ -58,6 +60,11 @@ async function setupTest() {
     services: parts.services,
     actors: [you, assistant],
     whenUnknown: { read: 'fail', change: 'ask' },
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind: rules.asksAboutQuestions && input.operation === 'recordings.ask' ? 'ask' : 'allow',
+        reason: { text: 'the test decides', credits: [] },
+      }),
     workers: 'running',
     network: withSecrets(
       {
@@ -89,6 +96,28 @@ async function setupTest() {
     createParts,
     readIsListening: () => testHost.host.readPorts((wired) => parts.recordings.isListening(wired)),
     connect: () => user.act('recordings.connect', { key: 'pear-pear-pear-pear' }),
+
+    // From now on, a question about a recording waits on a card.
+    askFirst: () => {
+      rules.asksAboutQuestions = true;
+    },
+
+    // Approves the card that waits, as it reads now.
+    approve: async () => {
+      const cards = await user.act('kernel.questions', { state: 'open' });
+
+      invariant(cards.kind === 'done', `the cards ended ${cards.kind}`);
+
+      const [card] = cards.value;
+
+      invariant(card?.description.kind === 'drawn', 'a card waits');
+
+      return user.act('kernel.answer', {
+        questionID: card.id,
+        choice: 'approve',
+        seenDescriptionVersion: card.description.version,
+      });
+    },
     act: (threadID: string) => inThread(testHost, threadID),
     readOffered: async (threadID: string) => {
       const offered = await testHost.host.readPorts((wired) =>
@@ -698,5 +727,49 @@ test('it refuses a price for a question below the shipped one, and changes nothi
   expect([refused, read]).toMatchObject([
     { kind: 'refused', refusal: { kind: 'price-too-low', least: 0.01 } },
     { kind: 'done', value: { model: 'fern-ear-1' } },
+  ]);
+});
+
+test('it asks with the model and the price of the moment you approve, when they change while a card waits', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  ctx.askFirst();
+
+  const fileID = await ctx.writeFile('garden', buildWAVBytes(20), 'audio/wav');
+
+  await ctx.act('garden').act('recordings.ask', { fileID, question: 'What drips?' });
+  await ctx.you.act('recordings.change', { model: 'fern-ear-2', dollarsPerQuestion: 0.05 });
+  await ctx.approve();
+
+  await waitFor(() => {
+    expect(ctx.scripted.asked).toMatchObject([{ model: 'fern-ear-2' }]);
+  });
+
+  expect(ctx.paid.listCharges()).toStrictEqual([
+    { dollars: expect.closeTo(0.07, 9), isGivenBack: false },
+  ]);
+});
+
+test('it keeps the model and the price it was asked with, when they change while the question waits to be sent', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const fileID = await ctx.writeFile('garden', buildWAVBytes(20), 'audio/wav');
+
+  // A pause holds the question before it leaves, after its charge.
+  await ctx.you.act('kernel.pause', {});
+  await ctx.act('garden').act('recordings.ask', { fileID, question: 'What drips?' });
+  await ctx.you.act('recordings.change', { model: 'fern-ear-2', dollarsPerQuestion: 0.05 });
+  await ctx.you.act('kernel.resume', {});
+
+  await waitFor(() => {
+    expect(ctx.scripted.asked).toMatchObject([{ model: 'fern-ear-1' }]);
+  });
+
+  expect(ctx.paid.listCharges()).toStrictEqual([
+    { dollars: expect.closeTo(0.03, 9), isGivenBack: false },
   ]);
 });

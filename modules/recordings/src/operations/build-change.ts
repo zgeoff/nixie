@@ -17,7 +17,8 @@ const LABELS = {
   dollarsPerQuestion: 'Dollars for a question',
 } as const;
 
-// A question that already waits keeps the model and the price it was asked with.
+// A question that waits to be sent keeps the model and the price it was asked with. One that waits on
+// a card takes the new ones.
 export function buildChange(
   listener: Listener,
   settings: RecordingsSettings,
