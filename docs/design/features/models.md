@@ -169,6 +169,7 @@ models.buildAgentModel({
   alsoWakesOn: ['rules.rule'],
   askRoles: { 'call-summary': 'conversation' }, // the model for an ask, by the role the ask names
   onRequestPriced: spending.recordRequest, // after models' own write. One that throws is logged
+  log, // NEW, in models. The feature had none
 });
 ```
 
@@ -231,13 +232,14 @@ interface Provider<Profile> {
 }
 
 // NEW, in models: the one place that joins the shipped list and your entries
-listOffered(tx, provider); // → OfferedModel[]. An entry takes the place of a listed model
+listOffered(provider, added); // → OfferedModel[]. An entry takes the place of a listed model
 ```
 
 - The provider sets the address, the API and the key, so you type none of them.
 - An entry for a listed model replaces what the list says of it. `null` goes back to the list, or
   removes a model that the list doesn't have, and is refused as `in-use` while a choice names it.
-- With no price it is like a model at home: a dollar limit can't hold it.
+- With no price it is like a model at home: a dollar limit can't hold it, and `findPrice` gives
+  `null`, for a listed model too.
 - The form fills in what the list has when you change a listed model, its rate for long prompts
   included. So `prices` in `models.read` holds every rate, and each model says what it knows of
   pictures and of tools. Past `overTokens`, the whole request takes that rate.
@@ -307,7 +309,7 @@ the conversation to another provider that a summary of it goes to that company.
   state, the fingerprint and the last day.
 - The tables are `models_providers`, `models_sign_ins` and `models_copies`. The choices are in the
   settings of `models`. The page needs no new table. The settings schema gains `contextWindows` and
-  the models you typed in, and reads a missing one as none.
+  the models you typed in.
 - Each copy has a key of its own in its event, so forgetting the event makes the copy unreadable.
   Copies go after 7 days, or sooner when they pass 2 GiB.
 
@@ -362,8 +364,8 @@ Tests:
 - Port `apps/server/src/connection/build-connection-status.heavy.test.ts` for the line about a key.
 - Add tests that an ask with a role in `askRoles` uses that model and any other the small one, that
   a task runs on the model it asked for, and that a throw in `onRequestPriced` loses no refused key.
-- Add tests that a window above the model's gives the model's own, that a named task model takes the
-  one for tasks, and that stored choices from before the setting still open.
+- Add tests that a window above the model's gives the model's own, and that a named task model takes
+  the one for tasks.
 - Add page tests to `apps/web/src/features/models/models-page.test.tsx` for each new part.
 
 Extend the `feature-models` journey of `bun verify`: add a task model that asks first, set a window,
