@@ -260,7 +260,7 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - `attempt` must be one that the kernel started and has not ended.
 - The tab's top address is `https`. For a password, its origin and the origin of the field's frame
   are both in the binding. For a card, it has the host of the action's one `host` destination, on
-  any port. A card with sites of its own needs both.
+  any port. A card with sites of its own must match those too.
 - A card field sits in the top page, or in an `https` frame directly under it whose origin the
   action names. A frame that changed since stops the fill with `changed`, and paying again asks you
   again.
@@ -270,8 +270,8 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - While a card field holds a typed value, the tab gives no picture and takes no click, scroll or
   download. That ends when its card fields are empty or the tab leaves the page.
 - While a tab holds a locked password that nixie typed, it gives no picture until it leaves the
-  page, because the page can show the password on a button press. A password that isn't locked stops
-  none of these.
+  page, because the page can show the password on a button press. A typed password that isn't locked
+  stops no picture, click, scroll or download.
 - When the browser reports before the opening it asked for is done, the opening gives nothing and
   leaves the key.
 - What a page sends is searched for each value typed in it, until the tab leaves the page.

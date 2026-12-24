@@ -166,7 +166,7 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 - A request or a socket registers to be cut off before secrets reads its binding and its value. So a
   site or a value that changes while it opens cuts it off before it sends.
 - A secret that is typed is never sent in a request, and one that is sent is never typed. A typed
-  one names each page's site in full, with no suffix.
+  secret names each page's site in full, with no suffix.
 - A secret goes over plain http only where [outside access](outside-access.md) allows it. A binding
   holds no range of its own.
 - A sign-in's token never goes to a path under `/oauth2/`, nor to its provider's authorize, token or
