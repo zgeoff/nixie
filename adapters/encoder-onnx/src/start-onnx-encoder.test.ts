@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readRecords } from '@heynixie/log/records';
 import { createMemoryItem, startTestMemory } from '@heynixie/memory/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import { startONNXEncoder } from './start-onnx-encoder';
 
 // Bun 1.4.2's skipIf takes a boolean and has no in-body skip, so the file looks for the model files
@@ -84,16 +85,27 @@ test.skipIf(isModelMissing)(
 test.skipIf(isModelMissing || process.platform !== 'linux')(
   'it encodes on 2 threads, the calling one and 1 more, however many cores the host has',
   async () => {
-    // the first encoder of a process also starts the runtime's own threads
-    await setupTest();
-
     const before = await readdir('/proc/self/task');
 
-    await setupTest();
+    // stopped in the body, not by the setup, because a second stop throws
+    const encoder = await startONNXEncoder(
+      join(import.meta.dir, '../../../node_modules/.cache/nixie-encoder'),
+    );
 
-    const after = await readdir('/proc/self/task');
+    const during = await readdir('/proc/self/task');
 
-    expect(after.length - before.length).toBe(1);
+    await encoder.stop();
+
+    const started = during.filter((id) => !before.includes(id));
+
+    // Bun starts and ends threads of its own at any time, so a count of every thread is off by some.
+    // Only the encoder's threads start with it and end with it. Linux can list a thread for a moment
+    // after it ends.
+    await waitFor(async () => {
+      const after = await readdir('/proc/self/task');
+
+      expect(started.filter((id) => !after.includes(id))).toHaveLength(1);
+    });
   },
 );
 
