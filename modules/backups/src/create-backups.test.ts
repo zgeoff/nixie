@@ -341,6 +341,39 @@ test('it stages nothing after a restore until the resume, then what is due', asy
   expect(answer).toMatchObject({ kind: 'refused', refusal: { code: 'restore-waits' } });
 });
 
+test('it gives no time of a last backup after a restore and a resume, until storage receives the next one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  // The copy that went to storage holds no record that it arrived, and a restore clears the folder.
+  ctx.staging.sets.clear();
+
+  await ctx.writeRestored('older-copy');
+
+  const held = await ctx.read();
+
+  await ctx.resume();
+
+  const resumed = await ctx.read();
+
+  ctx.advanceHours(1);
+
+  await ctx.round();
+
+  ctx.publish(2);
+
+  await ctx.round();
+
+  const received = await ctx.read();
+
+  expect([held, resumed, received]).toMatchObject([
+    { lastReceivedAtMs: null, waitsForResume: true },
+    { lastReceivedAtMs: null, waitsForResume: false },
+    { lastReceivedAtMs: ctx.startMs + 3_600_000, waitsForResume: false },
+  ]);
+});
+
 test('it sets aside a failure from before the copy it was restored from, and tells of the next one', async () => {
   const ctx = await setupTest();
 
