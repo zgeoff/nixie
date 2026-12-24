@@ -127,7 +127,7 @@ interface QuoteCopy {
 }
 
 // Who first wrote the words of a version, and whether they are the user's own.
-export interface ImportedWords {
+interface ImportedWords {
   readonly isByOwner: boolean;
   readonly isOwn: boolean;
   readonly model: string | null;
