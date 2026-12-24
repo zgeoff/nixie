@@ -17,7 +17,7 @@ export interface BackupJobOptions {
   readonly storageDir: string;
 }
 
-export type StoredBackups = z.output<typeof controlRoutes.backups.output>['backups'];
+type StoredBackups = z.output<typeof controlRoutes.backups.output>['backups'];
 
 // The backup job, run by hand on two repositories on this disk.
 export interface BackupJob {
