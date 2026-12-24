@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 const toolInputSchema = z.record(z.string(), z.json());
+const toolCallSchema = z.strictObject({ name: z.string().min(1), input: toolInputSchema });
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
 
 const listedTaskSchema = z.strictObject({
@@ -87,6 +88,12 @@ export const controlRoutes = {
     path: '/control/add-reply',
     input: z.strictObject({
       text: z.string().min(1),
+
+      // the open task whose turn this answers; absent, any turn takes it
+      as: z.string().min(1).optional(),
+
+      // the calls the model makes before its reply, in order
+      calls: z.array(toolCallSchema).optional(),
 
       // a memory the model saves with the memory tool before its reply
       memory: z.string().min(1).optional(),

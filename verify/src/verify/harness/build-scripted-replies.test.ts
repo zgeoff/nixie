@@ -111,8 +111,8 @@ test("it queues the task start and the reply for the conversation, and the task'
     { nowMs: () => 0 },
   );
 
-  const conversation = { tools: [{ name: 'tasks_list' }] };
-  const taskTurn = { tools: [{ name: 'memory_recall' }] };
+  const conversation = { system: 'You are nixie.' };
+  const taskTurn = { system: 'You are "Tide tables", a task working for Wren.' };
 
   expect(
     replies.map((reply) => ({
@@ -268,10 +268,49 @@ test('it runs a program, and sends the first file that the run wrote', () => {
   ]);
 });
 
+test('it makes the calls as one task before its reply, and answers no other thread', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'I wait.',
+      as: 'Tide tables',
+      calls: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which harbour?' } }],
+    },
+    { nowMs: () => 0 },
+  );
+
+  const own = {
+    system: [{ type: 'text', text: 'You are "Tide tables", a task working for Wren.' }],
+  };
+
+  const other = { system: 'You are "Bird log", a task working for Wren.' };
+
+  expect(
+    replies.map((reply) => ({
+      reply: getReplyContent(reply, {}),
+      own: reply.when?.(own),
+      other: reply.when?.(other),
+    })),
+  ).toStrictEqual([
+    {
+      reply: {
+        name: 'tasks_message',
+        input: { to: 'conversation', text: 'Which harbour?' },
+      },
+      own: true,
+      other: false,
+    },
+    { reply: 'I wait.', own: true, other: false },
+  ]);
+});
+
 test.each([
-  { name: 'lists tasks', tools: ['log_read', 'tasks_list'], isTurn: true },
-  { name: 'offers other tools', tools: ['log_read'], isTurn: false },
-  { name: 'offers no tool', tools: [], isTurn: false },
+  { name: 'has the prompt of the conversation', system: 'You are nixie.', isTurn: true },
+  { name: 'has no prompt', system: undefined, isTurn: true },
+  {
+    name: 'has the prompt of a task',
+    system: 'You are "Bird log", a task working for Wren.',
+    isTurn: false,
+  },
 ])('#isConversationTurn answers $isTurn for a request that $name', (row) => {
-  expect(isConversationTurn({ tools: row.tools.map((name) => ({ name })) })).toBe(row.isTurn);
+  expect(isConversationTurn({ system: row.system })).toBe(row.isTurn);
 });

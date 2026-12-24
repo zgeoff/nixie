@@ -8,7 +8,14 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'notebook_link',
   'notebook_retire',
   'rules_propose_mandate',
+  'tasks_change',
   'tasks_create',
+  'tasks_end',
+  'tasks_read',
+  'tasks_runs',
+  'tasks_stop',
+  'triggers_set',
+  'triggers_stop',
 ]);
 
 // The replies with a search before the first use of each tool that waits for one, as a real model has
