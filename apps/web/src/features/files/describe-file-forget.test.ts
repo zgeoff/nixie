@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { OutputOf } from '@heynixie/contract';
 import { runRead } from '../../system/act/run-read.ts';
 import type { ReadAct } from '../../system/modules/types.ts';
+import { buildMockActionRecord } from '../../system/test-utils/build-mock-action-record.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { describeFileForget } from './describe-file-forget.ts';
 
@@ -39,6 +40,26 @@ function setupTest(files: readonly Pick<FileFacts, 'name' | 'madeWith'>[], next:
   return {
     read,
     describe: (type: string, id: string) => describeFileForget({ type, id }, read),
+
+    // Sets the one action that nixie knows, and what came back from it.
+    setAction: (
+      record: Parameters<typeof buildMockActionRecord>[0],
+      result: OutputOf<'kernel.result'>['result'],
+    ) => {
+      stub.updateValue('kernel.activity', {
+        records: [buildMockActionRecord({ id: 'action-1', ...record })],
+        nextAfterSeq: 1,
+        nextBeforeSeq: null,
+        hasMore: false,
+        isStoppedEarly: false,
+      });
+
+      stub.updateValue('kernel.result', {
+        result,
+        input: { kind: 'present', value: {} },
+        card: null,
+      });
+    },
   };
 }
 
@@ -184,4 +205,98 @@ test('it still forgets the whole code run when its other files do not load', asy
     ],
     forget: { operation: 'code.forget', input: { run: 'run-1' } },
   });
+});
+
+test('it forgets the whole code run from its action, and names every file that goes', async () => {
+  const run = { type: 'code.run', id: 'run-1' };
+  const ctx = setupTest([{ name: 'plan.csv', madeWith: run }], null);
+
+  ctx.setAction(
+    { operation: 'code.run', result: 'done' },
+    { kind: 'done', actionID: 'action-1', value: { kind: 'ran', run: 'run-1' } },
+  );
+
+  const described = await ctx.describe('kernel.action', 'action-1');
+
+  expect(described).toStrictEqual({
+    lines: [
+      {
+        sentence:
+          'nixie forgets the whole code run: its output, each message that sent one of its files, and every file it wrote:',
+        items: ['plan.csv'],
+      },
+      {
+        sentence:
+          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
+        items: [],
+      },
+    ],
+    forget: { operation: 'code.forget', input: { run: 'run-1' } },
+  });
+});
+
+test('it says that a code run which wrote no file goes with its output alone', async () => {
+  const ctx = setupTest([], null);
+
+  ctx.setAction(
+    { operation: 'code.run', result: 'done' },
+    { kind: 'done', actionID: 'action-1', value: { kind: 'ran', run: 'run-1' } },
+  );
+
+  const described = await ctx.describe('kernel.action', 'action-1');
+
+  expect(described).toStrictEqual({
+    lines: [
+      { sentence: 'nixie forgets the whole code run, with everything it printed.', items: [] },
+    ],
+    forget: { operation: 'code.forget', input: { run: 'run-1' } },
+  });
+});
+
+test.each<{ name: string; result: OutputOf<'kernel.result'>['result'] }>([
+  {
+    name: 'is gone',
+    result: {
+      kind: 'failed',
+      actionID: 'action-1',
+      reason: 'the result of this action expired: it is old enough that it was removed',
+    },
+  },
+  {
+    name: 'is private',
+    result: { kind: 'done', actionID: 'action-1', value: null, isPrivate: true },
+  },
+])(
+  'it takes the action alone, and says what stays, when the result of a code run $name',
+  async (row) => {
+    const ctx = setupTest([], null);
+
+    ctx.setAction({ operation: 'code.run', result: 'done' }, row.result);
+
+    const described = await ctx.describe('kernel.action', 'action-1');
+
+    expect(described).toStrictEqual({
+      lines: [
+        {
+          sentence:
+            "nixie can't tell from this row which code run it was, so any file it wrote and any full copy of a long output stay. If it wrote a file, forget that file on the Files page to take the rest.",
+          items: [],
+        },
+      ],
+    });
+  },
+);
+
+test.each([
+  { name: 'a code run that never ran', operation: 'code.run', result: 'denied' as const },
+  { name: 'another action', operation: 'garden.water', result: 'done' as const },
+])('it says nothing of $name', async (row) => {
+  const ctx = setupTest([], null);
+
+  ctx.setAction(
+    { operation: row.operation, result: row.result },
+    { kind: 'done', actionID: 'action-1', value: { kind: 'ran', run: 'run-1' } },
+  );
+
+  await expect(ctx.describe('kernel.action', 'action-1')).resolves.toBeNull();
 });

@@ -122,3 +122,22 @@ test('it lets you keep the subject but not forget it while the page catches up',
   expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeDisabled();
   expect(rendered.getByRole('button', { name: 'Keep' })).toBeEnabled();
 });
+
+test('it forgets nothing when two features each give a forget, and says so', async () => {
+  const forget = { operation: 'code.forget', input: { run: 'run-1' } } as const;
+
+  const ctx = setupTest([
+    { name: 'seeds', describeForget: () => Promise.resolve({ lines: [], forget }) },
+    { name: 'tools', describeForget: () => Promise.resolve({ lines: [], forget }) },
+  ]);
+
+  const rendered = ctx.open();
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    "nixie couldn't tell what to forget, so it can't forget this here.",
+  );
+
+  expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeDisabled();
+});

@@ -35,11 +35,12 @@ export interface ForgetConfirmationProps {
 // answers, so you read them first, and a module that can't answer never keeps it off.
 export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
   const plan = useForgetPlan(props.subject).data;
-  const press = usePress(plan?.call.operation ?? 'kernel.forget', props.subject.id);
+  const call = plan?.call ?? null;
+  const press = usePress(call?.operation ?? 'kernel.forget', props.subject.id);
   const isCatchingUp = useCatchingUp(props.shownBy);
 
   const forget = useMutation({
-    mutationFn: (call: ForgetCall) => runOperation(press, call.input),
+    mutationFn: (chosen: ForgetCall) => runOperation(press, chosen.input),
     onSuccess: (done) => {
       const value: unknown = done.kind === 'ran' ? done.value : null;
 
@@ -55,11 +56,14 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
         {REPEATS_KEEP_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
       <ForgetLines plan={plan} />
+      {plan?.call === null ? (
+        <p role="alert">nixie couldn't tell what to forget, so it can't forget this here.</p>
+      ) : null}
       <button
-        disabled={plan === undefined || isCatchingUp || forget.isPending}
+        disabled={call === null || isCatchingUp || forget.isPending}
         onClick={() => {
-          if (plan !== undefined) {
-            forget.mutate(plan.call);
+          if (call !== null) {
+            forget.mutate(call);
           }
         }}
         type="button"

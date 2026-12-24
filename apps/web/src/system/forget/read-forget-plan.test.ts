@@ -85,3 +85,19 @@ test('it takes the action from the module that owns the subject alone', async ()
 
   expect(plan.call).toStrictEqual(whole);
 });
+
+test('it takes the action that a module gives for a subject no module owns', async () => {
+  const ctx = setupTest();
+  const whole = { operation: 'code.forget', input: { run: 'run-1' } } as const;
+
+  const plan = await readForgetPlan(
+    buildStubNixie({}).nixie,
+    [
+      ctx.buildModule('seeds', '1 packet stays.'),
+      { name: 'tools', describeForget: () => Promise.resolve({ lines: [], forget: whole }) },
+    ],
+    ctx.bed,
+  );
+
+  expect(plan.call).toStrictEqual(whole);
+});
