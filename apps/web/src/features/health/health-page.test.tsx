@@ -1,0 +1,253 @@
+import { expect, test } from 'bun:test';
+import type { OutputOf } from '@heynixie/contract';
+import { act, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import type { WebModule } from '../../system/modules/types.ts';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { HealthPage } from './health-page.tsx';
+import type { HealthRead } from './types.ts';
+
+function setupTest(
+  report: HealthRead,
+  others: {
+    readonly backups?: OutputOf<'backups.read'>;
+    readonly models?: OutputOf<'models.read'>;
+  } = {},
+  modules: readonly WebModule[] = [],
+) {
+  const timer = buildStubTimer();
+  const page = { isShown: true };
+
+  const stub = buildStubNixie({
+    'health.read': report,
+    ...(others.backups === undefined ? {} : { 'backups.read': others.backups }),
+    ...(others.models === undefined ? {} : { 'models.read': others.models }),
+  });
+
+  const rendered = renderWithRouter(<HealthPage />, {
+    modules,
+    nixie: {
+      ...stub.nixie,
+      startTimer: timer.startTimer,
+      page: { ...stub.nixie.page, isShown: () => page.isShown },
+    },
+  });
+
+  return {
+    stub,
+    page,
+    rendered,
+    user: userEvent.setup(),
+    passMinute: () => {
+      act(() => {
+        timer.advance(60_000);
+      });
+    },
+    readRows: (name: string) =>
+      within(rendered.getByRole('list', { name }))
+        .getAllByRole('listitem')
+        .map((row) => row.textContent),
+  };
+}
+
+test('it lists each part that is not well first, with its reason, then the others with their note', async () => {
+  const ctx = setupTest({
+    status: 'degraded',
+    parts: [
+      { part: 'store', isReady: true },
+      { part: 'disk', isReady: false, reason: 'the volume that holds nixie.db is 93% full' },
+      { part: 'backups', isReady: false, reason: 'no backup was received for two intervals' },
+      { part: 'greenhouse', isReady: true, note: 'the vents are shut' },
+    ],
+  });
+
+  const status = await ctx.rendered.findByRole('status');
+
+  const headings = ctx.rendered.getAllByRole('heading', { level: 2 });
+
+  expect({
+    status: status.textContent,
+    headings: headings.map((heading) => heading.textContent),
+    failing: ctx.readRows('Needs a look'),
+    well: ctx.readRows('Well'),
+  }).toStrictEqual({
+    status: 'nixie works, but something it needs isn’t well.',
+    headings: ['Needs a look', 'Well'],
+    failing: [
+      'DiskThe volume that holds nixie.db is 93% full.',
+      'BackupsNo backup was received for two intervals.',
+    ],
+    well: ['Database', 'greenhouseThe vents are shut.'],
+  });
+});
+
+test('it opens what keeps failing from the part for background work', async () => {
+  const ctx = setupTest({
+    status: 'ready',
+    parts: [{ part: 'work', isReady: false, reason: 'this work keeps failing: sandboxes.host' }],
+  });
+
+  const link = await ctx.rendered.findByRole('link', { name: 'What keeps failing' });
+
+  await ctx.user.click(link);
+
+  expect(ctx.rendered.router.state.location.pathname).toBe('/failures');
+});
+
+test('it reads the parts again within a minute, though no event tells of a change', async () => {
+  const ctx = setupTest({ status: 'ready', parts: [{ part: 'disk', isReady: true }] });
+
+  await ctx.rendered.findByText('All is well.');
+
+  ctx.stub.updateValue('health.read', {
+    status: 'degraded',
+    parts: [{ part: 'disk', isReady: false, reason: 'the volume that holds nixie.db is 93% full' }],
+  });
+
+  ctx.passMinute();
+
+  const reason = await ctx.rendered.findByText('The volume that holds nixie.db is 93% full.');
+
+  expect(reason).toBeInTheDocument();
+});
+
+test('it takes the last report away when nixie does not answer, and shows the next one it gives', async () => {
+  const ctx = setupTest({ status: 'ready', parts: [{ part: 'disk', isReady: true }] });
+
+  await ctx.rendered.findByText('All is well.');
+
+  ctx.stub.loseAnswer('health.read');
+  ctx.passMinute();
+
+  const alert = await ctx.rendered.findByRole('alert');
+
+  const whileSilent = { alert: alert.textContent, status: ctx.rendered.queryByRole('status') };
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Read it again' }));
+
+  const back = await ctx.rendered.findByText('All is well.');
+
+  expect({
+    whileSilent,
+    back: back.textContent,
+    alert: ctx.rendered.queryByRole('alert'),
+  }).toStrictEqual({
+    whileSilent: {
+      alert: expect.stringContaining('nixie doesn’t answer'),
+      status: null,
+    },
+    back: 'All is well.',
+    alert: null,
+  });
+});
+
+test('it takes the last report away when a read stays open for a minute', async () => {
+  const ctx = setupTest({ status: 'ready', parts: [{ part: 'disk', isReady: true }] });
+
+  await ctx.rendered.findByText('All is well.');
+
+  ctx.stub.hold('health.read');
+  ctx.passMinute();
+  ctx.passMinute();
+
+  await ctx.rendered.findByRole('alert');
+
+  expect(ctx.rendered.queryByText('All is well.')).toBeNull();
+});
+
+test('it shows no report from before the page was hidden for a minute', async () => {
+  const ctx = setupTest({ status: 'ready', parts: [{ part: 'disk', isReady: true }] });
+
+  await ctx.rendered.findByText('All is well.');
+
+  ctx.page.isShown = false;
+
+  ctx.passMinute();
+
+  await ctx.rendered.findByText('Reading how nixie is…');
+
+  expect(ctx.rendered.queryByText('All is well.')).toBeNull();
+});
+
+test('it says when storage last took a backup, and links to each page that the app has', async () => {
+  const ctx = setupTest(
+    { status: 'ready', parts: [] },
+    {
+      backups: {
+        state: 'on',
+        lastReceivedAtMs: 1_796_117_400_000,
+        waiting: null,
+        failure: null,
+        lastCheck: null,
+        forget: 'complete',
+      },
+      models: {
+        providers: [
+          {
+            id: 'orchard',
+            name: 'Orchard plan',
+            state: 'ended',
+            connect: 'code',
+            account: 'plus',
+            signIn: null,
+            isPlainHTTP: false,
+            fingerprint: null,
+            lastDay: null,
+            asks: null,
+            pricesFrom: null,
+            models: [],
+          },
+        ],
+        conversation: { choice: null, waiting: null },
+        task: { choice: null, waiting: null },
+        small: null,
+        taskModels: {},
+        issues: [],
+      },
+    },
+    [{ name: 'models', nav: [{ label: 'Models', to: '/models' }] }],
+  );
+
+  const label = await ctx.rendered.findByText(/^Last good backup:/u);
+
+  await ctx.rendered.findByText('Orchard plan (plus): needs a new sign-in');
+
+  expect({
+    time: label.querySelector('time')?.dateTime,
+    links: ctx.rendered.getAllByRole('link').map((link) => link.textContent),
+  }).toStrictEqual({ time: '2026-12-01T09:30:00.000Z', links: ['See the models'] });
+});
+
+test.each<[OutputOf<'backups.read'>, string]>([
+  [{ state: 'off' }, 'Off: this nixie keeps no backups.'],
+  [
+    {
+      state: 'on',
+      lastReceivedAtMs: null,
+      waiting: null,
+      failure: null,
+      lastCheck: null,
+      forget: 'complete',
+    },
+    'No backup has reached storage yet.',
+  ],
+])('it words the backups %j', async (backups, text) => {
+  const ctx = setupTest({ status: 'ready', parts: [] }, { backups });
+
+  const line = await ctx.rendered.findByText(text);
+
+  expect(line).toBeInTheDocument();
+});
+
+test('it leaves out the backups and the providers in an app without those features', async () => {
+  const ctx = setupTest({ status: 'ready', parts: [{ part: 'store', isReady: true }] });
+
+  await ctx.rendered.findByText('All is well.');
+
+  expect(ctx.rendered.getAllByRole('heading').map((heading) => heading.textContent)).toStrictEqual([
+    'Health',
+    'Well',
+  ]);
+});
