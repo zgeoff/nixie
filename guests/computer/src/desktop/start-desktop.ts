@@ -7,10 +7,7 @@ import { display } from './constants';
 import { removeDesktopStaleFiles } from './remove-desktop-stale-files';
 import type { ProcessSupervision } from './supervise-process';
 import { spawnProcess, superviseProcess } from './supervise-process';
-
-export interface Desktop {
-  readonly stop: () => void;
-}
+import type { Desktop } from './types';
 
 export interface DesktopStart {
   readonly locations: StaleFileLocations;
