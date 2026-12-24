@@ -387,6 +387,25 @@ test('it names no persona that the template leaves out, and no override whose on
   });
 });
 
+test('it names no persona whose text an override replaces', async () => {
+  const ctx = await setupTest();
+
+  await ctx.change({ kind: 'persona', text: 'Be brief.', base: null });
+
+  const sessionID = await ctx.change({
+    kind: 'override',
+    prompt: 'session',
+    parts: { persona: 'Use a hand rake.' },
+    template: '{{ parts.persona }}',
+    base: null,
+  });
+
+  expect(ctx.instructing.renderSession({ owner: { name: 'Robin' }, features: [] })).toStrictEqual({
+    text: 'Use a hand rake.',
+    sources: [{ type: 'instructions.prompt', id: sessionID }],
+  });
+});
+
 test("it renders no persona once the owner's persona is forgotten", async () => {
   const ctx = await setupTest();
 

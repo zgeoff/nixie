@@ -177,7 +177,7 @@ export function instructions(options: InstructionsOptions = {}) {
 
       if (entry.body.kind === 'persona') {
         persona = entry.body.text;
-        personaItem = item;
+        personaItem = persona === '' ? null : item;
       } else if (Object.keys(entry.body.parts).length > 0 || entry.body.template !== null) {
         overrides[entry.body.prompt] = { parts: entry.body.parts, template: entry.body.template };
         overrideItems[entry.body.prompt] = item;
@@ -305,15 +305,19 @@ function pickPromptKey(body: PromptBody): string {
   return body.kind === 'persona' ? 'persona' : body.prompt;
 }
 
-// A template can leave the persona out, and a part can be hidden, so a prompt quotes only an item whose
-// absence changes its text.
+// No real persona has this text. It isn't empty, because an override may show words of its own only while
+// there is a persona, and those words don't quote it.
+const OTHER_PERSONA = '[another persona]';
+
+// A template can leave the persona out, and a part can be hidden, so a prompt quotes only an item that
+// its text depends on.
 function buildRendered(
   held: HeldPrompts,
   prompt: PromptID,
   render: (persona: string, overrides: PromptOverrides) => string,
 ): RenderedPrompt {
   const text = render(held.persona, held.overrides);
-  const persona = render('', held.overrides) === text ? null : held.personaItem;
+  const persona = render(OTHER_PERSONA, held.overrides) === text ? null : held.personaItem;
   const override = render(held.persona, {}) === text ? null : held.overrideItems[prompt];
 
   return { text, sources: [persona, override].flatMap((item) => item ?? []) };
