@@ -2,6 +2,7 @@ import type { WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { CHARGE_SUBJECT_TYPE, SPENDING_KINDS } from '../constants.ts';
 import { toMicrosUp } from '../money/to-micros-up.ts';
+import { writeHealed } from '../settings/write-healed.ts';
 import type { Charge, PaidTool, ReadZone, Room, SpendingScope } from '../types.ts';
 import { readCharge } from './read-charge.ts';
 import { readChargingDay } from './read-charging-day.ts';
@@ -31,6 +32,8 @@ export async function writeCharge(
   if (room.kind === 'no-room') {
     return room;
   }
+
+  await writeHealed(tx);
 
   await tx.append({
     kind: SPENDING_KINDS.charged,

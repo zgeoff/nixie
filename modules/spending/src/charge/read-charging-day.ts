@@ -2,6 +2,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import { addDays } from '../period/add-days.ts';
 import { readToday } from '../period/read-today.ts';
 import type { ReadZone, SpendingScope } from '../types.ts';
+import { readNewestDate } from './read-newest-date.ts';
 
 // Two zones are never further apart than this, so a charge dated later came from a wrong clock.
 const MOST_DAYS_AHEAD = 2;
@@ -15,15 +16,9 @@ export async function readChargingDay(
 ): Promise<string> {
   const today = await readToday(tx, readZone);
 
-  const newest = await tx.db
-    .selectFrom('spending_charges')
-    .select((builder) => builder.fn.max('date').as('date'))
-    .where('tool', '=', tool)
-    .where('is_credited', '=', 0)
-    .where('date', '<=', addDays(today, MOST_DAYS_AHEAD))
-    .executeTakeFirst();
+  const until = addDays(today, MOST_DAYS_AHEAD);
 
-  const charged = newest?.date ?? today;
+  const newest = await readNewestDate(tx, { tool, until });
 
-  return charged > today ? charged : today;
+  return newest !== null && newest > today ? newest : today;
 }
