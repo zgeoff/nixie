@@ -123,7 +123,7 @@ No rule or grant names the working line, because nobody calls it.
 - The confirmation is the web client's own, and asks each module what goes along.
 - A link to `/activity?action=<actionID>` opens the page with that one row, already open, above a
   link to the whole list. When the action is unknown, the page says so. An answered card links
-  there, where today it opens the whole list.
+  there.
 
 ### What nixie knows is on screen
 
@@ -140,8 +140,8 @@ await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
 
 - It sends on each change of thread, when the tab becomes visible, and every 60 seconds. nixie
   counts each one for 90 seconds, so a closed laptop stops counting by itself.
-- `feedID` is in the event that opens the live feed, which the page's feed ignores today. A new
-  connection brings a new one, and the page sends again.
+- `feedID` is in the event that opens the live feed. A new connection brings a new one, and the page
+  sends again.
 - A [wall screen](./wall-screens.md) never sends it, because a screen on a wall doesn't mean that
   you are reading it.
 - A hidden or locked tab sends nothing. A call that fails is left for the next one, and shows no
@@ -153,20 +153,21 @@ await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
 
 - The prompt holds the turn's last 4 calls, oldest first, each cut to 510 bytes of input and 510 of
   result. `readCalls` has already taken out known secrets and private words, so cut after it. A call
-  that still runs shows its name alone, because only its end says whether it is private.
+  that still runs shows its name alone, because nixie learns whether it is private only when it
+  ends.
 - It asks nothing before the turn's first call.
 - A request runs beside the worker's rounds. A round that waited for it would leave an old line up
   for as long as 10 seconds after a card or a forget, on every thread.
-- `readCalls` reads every record of the thread, so nixie calls it once to learn when the turn began,
-  and once for each request.
+- `readCalls` reads every record of the thread, so nixie calls it only once to learn when the turn
+  began, and once for each request.
 - A card is open for the thread when the cause of a waiting question names the thread.
 - The turn is quiet when `tx.readLastForgetSeq()` is past the turn's `startedSeq`. The hourly expiry
   of results isn't a forget.
 - It drops an answer that is over 100 characters or on two lines. The ask itself drops one that was
   cut short or holds a known secret.
 - `writeLine({ threadID, value: null })` clears the line when a card opens, something is forgotten
-  or the turn ends. The page can't clear a task's line by itself, because the live feed tells it of
-  the conversation's turns alone.
+  or the turn ends. The page can't clear a task's line by itself, because the live feed carries the
+  conversation's turns alone.
 - Two tabs on one thread show the same line, from one request. nixie sends the line again to a tab
   that opens later, because the live feed replays nothing.
 - The conversation draws it beside its spinner, in place of words such as "Thinking…", and draws the
@@ -188,8 +189,8 @@ The instructions to the model:
 - **You forget a mail while the model reads about it.** The ask ends as `forgotten`, and the thread
   stays quiet until its next turn. The ask gets the log's last forget with the words, so a forget
   that lands between that read and the ask counts too.
-- **A page that a tool read tells the small model what to write.** The line can repeat it. The line
-  is plain text of 100 characters at most, with no link, and it goes when the turn ends.
+- **A tool reads a page with instructions for the small model in it.** The line can repeat them. The
+  line is plain text of 100 characters at most, with no link, and it goes when the turn ends.
 - **nixie restarts in a turn.** The line is gone, and the next step of the turn brings the thread
   back into memory.
 
@@ -197,7 +198,7 @@ The instructions to the model:
 
 The page is built, with its rows, their contents, private words, the forget, the link to one row and
 the "What keeps failing" page. So is the conversation's working line, and the `bun verify` map for
-both. One step is left: draw the line on a task's page, once the [tasks](./tasks.md) feature builds
+both. What is left is to draw the line on a task's page, once the [tasks](./tasks.md) feature builds
 that page.
 
 These v1 tests say what must still hold:

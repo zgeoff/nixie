@@ -1,7 +1,7 @@
 # activity
 
 The Activity page shows each action that nixie took, with its words and the rule behind it. During a
-long turn, the conversation shows one short line that says what the assistant is doing.
+long turn, the conversation shows one short line about what the assistant is doing.
 
 ## Sub-features
 
@@ -9,8 +9,8 @@ long turn, the conversation shows one short line that says what the assistant is
   allowed or refused. A private or forgotten action shows the name of its operation in place of its
   words.
 - contents: press a row to open what the action was given and what came back.
-- forget: an opened row has a "Forget" button. It asks you to choose "Forget for good" or "Keep".
-  The row stays, and its words go.
+- forget: press "Forget" in an opened row, then choose "Forget for good" or "Keep". A forgotten row
+  stays, and its words go.
 - one-row: `/activity?action=<action ID>` shows that action alone, already open, above the link
   "Show everything nixie did". An answered card on Approvals links there.
 - working-line: beside the spinner, a line appears in a turn that has used a tool and is 6 seconds
@@ -25,12 +25,12 @@ long turn, the conversation shows one short line that says what the assistant is
 
 ## How to drive it
 
-Choose the scripted model for small requests first: the form "Small requests" on `/models` starts at
-"Off", and pressing `End` on its "Model" field picks the scripted model, which is last. Press "Use
+Choose the scripted model for small requests first. The form "Small requests" on `/models` starts at
+"Off". Press `End` on its "Model" field to pick the scripted model, which is last, then press "Use
 it" by its ref.
 
-Then hold a turn open. The turn needs a tool use before its reply, such as the notes that
-`--notebook` writes:
+Then hold a turn open. Queue a tool use before the turn's reply, such as the notes that `--notebook`
+writes:
 
 ```wringer
 bun verify action script-reply --text 'The count is in.' --notebook '{"title":"Heron count","body":"Four herons.","privateTitle":"Fence","privateBody":"It is low."}' --working-line 'Counting the herons…' --hold-seconds 40
@@ -42,7 +42,7 @@ bun verify browser snapshot --until-text 'Counting the herons'
 
 To see the line go, forget an earlier message while the turn is held.
 
-After the turn, open its rows, and forget one:
+After the turn, read its rows, and find the ID of an action:
 
 ```wringer
 bun verify browser goto /activity
@@ -51,12 +51,13 @@ bun verify db query "select seq, subject_id from events_log where kind = 'kernel
 ```
 
 Open one action by its `subject_id` with `browser goto '/activity?action=<subject_id>'`, in quotes,
-because the shell reads a bare `?` as a pattern.
+because the shell reads a bare `?` as a pattern. Then press "Forget", and "Forget for good".
 
 ## Gotchas
 
-- A forget in the middle of a turn starts the turn's model request again. Queue a second reply
-  before you forget, or the turn fails for want of one.
+- When you forget something in the middle of a turn, nixie starts the turn's model request again.
+  Queue a second reply before you forget, or the turn fails for want of one.
 - A line that the turn never asked for stays in the queue, and answers the next turn's request.
-- Leaving the conversation ends its line. When you come back, a new line needs a new tool use.
+- When you leave the conversation, its line ends. After you come back, no line shows until the
+  assistant uses another tool.
 - The clock that counts the 6 seconds runs at real speed, so wait for the line's text.
