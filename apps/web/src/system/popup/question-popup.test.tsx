@@ -64,7 +64,7 @@ test('it shows the newest card on a page of your own, and takes a press only onc
 
   expect({
     isOffEarly,
-    others: rendered.queryByRole('link', { name: 'Approvals (1 more)' }) !== null,
+    others: rendered.queryByRole('link', { name: 'Approvals (1 more action)' }) !== null,
     next: rendered.queryByRole('button', { name: 'Next' }) !== null,
     answers: answers.map((call) => call.input),
   }).toStrictEqual({

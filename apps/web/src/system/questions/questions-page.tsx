@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { useState } from 'react';
+import type { ReactNode, RefObject } from 'react';
+import { useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
@@ -8,6 +8,7 @@ import type { IdleAnswer } from './approve-routine.tsx';
 import { ApproveRoutine } from './approve-routine.tsx';
 import { isPutOff } from './is-put-off.ts';
 import { isSettledAnswer } from './is-settled-answer.ts';
+import { NewCount } from './new-count.tsx';
 import type { CardPart } from './pick-card-part.ts';
 import type { PageAnswer } from './pick-question-cards.ts';
 import { pickRoutineCards } from './pick-routine-cards.ts';
@@ -27,7 +28,12 @@ const top = css({
   minHeight: '9',
 });
 
-const parted = css({ display: 'flex', flexDirection: 'column', gap: '3' });
+const parted = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '3',
+  scrollMarginTop: 'calc(token(sizes.appBar) + token(spacing.3))',
+});
 
 // as tall as the line of a closed card
 const cameBack = css({
@@ -53,13 +59,17 @@ export function QuestionsPage(): ReactNode {
   const [openIDs, setOpenIDs] = useState<ReadonlySet<string>>(new Set());
   const [idle, setIdle] = useState<readonly IdleAnswer[]>([]);
   const [selectedIDs, setSelectedIDs] = useState<ReadonlySet<string>>(new Set());
+  const newRef = useRef<HTMLDivElement | null>(null);
   const cards = page.cards;
 
+  // The cards of a part as the page opened, with a line left where one stood that came back since.
   const pickPart = (part: CardPart): readonly PageCard[] =>
-    cards.filter((card) => card.part === part);
+    cards.filter((card) => card.origin === part).toSorted((one, other) => one.place - other.place);
+
+  const newCards = cards.filter((card) => card.part === 'new' || card.part === 'back');
 
   // One press approves only cards that stood here as the page opened, never one that has just come.
-  const routineCards = pickPart('routine');
+  const routineCards = cards.filter((card) => card.part === 'routine');
   const routine = pickRoutineCards(routineCards, page.busyIDs, page.nowMs);
 
   const routineIDs = new Set(routine.map((question) => question.id));
@@ -112,12 +122,18 @@ export function QuestionsPage(): ReactNode {
     );
   };
 
-  // a card that came back leaves its place empty here, so the lines below it stay where they are
-  const later = cards
-    .filter((card) => card.part === 'later' || card.part === 'back')
-    .toSorted((one, other) => one.place - other.place);
+  // a card that came back keeps a line where it stood, so nothing below it moves
+  const renderPlace = (card: PageCard): ReactNode =>
+    card.part === 'back' ? (
+      <p className={cameBack} key={card.question.id}>
+        This came back. It stands at the end of the page.
+      </p>
+    ) : (
+      renderCard(card)
+    );
 
-  const laterCount = pickPart('later').length;
+  const later = pickPart('later');
+  const laterCount = later.filter((card) => card.part === 'later').length;
 
   return (
     <main className={pageStyles.page}>
@@ -158,27 +174,18 @@ export function QuestionsPage(): ReactNode {
       {page.isRead && page.error === null && cards.length === 0 ? (
         <p className={pageStyles.muted}>Nothing waits for your approval.</p>
       ) : null}
-      <CardsPart cards={pickPart('unknown')} renderCard={renderCard} title="Did it happen?" />
-      <CardsPart cards={pickPart('always')} renderCard={renderCard} title="Always asks" />
-      <RoutineGroups cards={pickPart('routine')} renderCard={renderCard} />
+      <CardsPart cards={pickPart('unknown')} renderCard={renderPlace} title="Did it happen?" />
+      <CardsPart cards={pickPart('always')} renderCard={renderPlace} title="Always asks" />
+      <RoutineGroups cards={pickPart('routine')} renderCard={renderPlace} />
       {later.length === 0 ? null : (
         <details aria-label="Put off">
           <summary className={summary}>Put off ({laterCount})</summary>
-          <div className={parted}>
-            {later.map((card) =>
-              card.part === 'back' ? (
-                <p className={cameBack} key={card.question.id}>
-                  This came back. It stands at the end of the page.
-                </p>
-              ) : (
-                renderCard(card)
-              ),
-            )}
-          </div>
+          <div className={parted}>{later.map((card) => renderPlace(card))}</div>
         </details>
       )}
       <CardsPart
-        cards={cards.filter((card) => card.part === 'new' || card.part === 'back')}
+        cards={newCards}
+        partRef={newRef}
         renderCard={renderCard}
         title="New since you opened this page"
       />
@@ -189,6 +196,7 @@ export function QuestionsPage(): ReactNode {
           ))}
         </ul>
       )}
+      <NewCount count={newCards.filter((card) => card.outcome === null).length} partRef={newRef} />
     </main>
   );
 }
@@ -204,11 +212,19 @@ interface CardsPartProps {
   readonly title: string;
   readonly cards: readonly PageCard[];
   readonly renderCard: (card: PageCard) => ReactNode;
+
+  // where the count of the new ones takes you, for the part that has them
+  readonly partRef?: RefObject<HTMLDivElement | null>;
 }
 
 function CardsPart(props: CardsPartProps): ReactNode {
   return props.cards.length === 0 ? null : (
-    <div aria-label={props.title} className={parted} role="group">
+    <div
+      aria-label={props.title}
+      className={parted}
+      role="group"
+      {...(props.partRef === undefined ? {} : { ref: props.partRef, tabIndex: -1 })}
+    >
       <h2 className={pageStyles.subheading}>{props.title}</h2>
       {props.cards.map((card) => props.renderCard(card))}
     </div>

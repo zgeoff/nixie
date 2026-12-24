@@ -5,6 +5,7 @@ import { buildDismissKey, pickPopupCard } from './pick-popup-card.ts';
 function setupTest() {
   const place = {
     part: 'always',
+    origin: 'always',
     place: 0,
     areNamesSettled: true,
     isRedrawAwaited: false,

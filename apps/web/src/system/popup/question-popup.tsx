@@ -91,7 +91,9 @@ function WaitingCard(): ReactNode {
     <aside aria-label="Waits for you" className={popup}>
       <div className={bar}>
         <Link className={pageStyles.link} to="/approvals">
-          {others === 0 ? 'Approvals' : `Approvals (${String(others)} more)`}
+          {others === 0
+            ? 'Approvals'
+            : `Approvals (${String(others)} more ${others === 1 ? 'action' : 'actions'})`}
         </Link>
         <button
           className={pageStyles.button}

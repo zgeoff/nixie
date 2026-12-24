@@ -29,10 +29,10 @@ export function QuestionPage(props: QuestionPageProps): ReactNode {
         Approvals
       </Link>
       {!page.isRead && page.error === null ? (
-        <p className={pageStyles.muted}>Loading the card…</p>
+        <p className={pageStyles.muted}>Loading the action…</p>
       ) : null}
       {page.error === null ? null : (
-        <p role="alert">The card did not load. {describeCallError(page.error)}</p>
+        <p role="alert">The action did not load. {describeCallError(page.error)}</p>
       )}
       {card === undefined ? null : (
         <QuestionCard
@@ -54,7 +54,7 @@ export function QuestionPage(props: QuestionPageProps): ReactNode {
         />
       ) : null}
       {page.isRead && page.error === null && closed === undefined && card === undefined ? (
-        <p role="alert">nixie has no card with this ID.</p>
+        <p role="alert">nixie has no action to approve with this ID.</p>
       ) : null}
     </main>
   );

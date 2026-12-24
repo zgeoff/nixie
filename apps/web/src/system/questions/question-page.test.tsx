@@ -59,6 +59,6 @@ test('it says so when nixie has no such card', async () => {
   });
 
   await expect(rendered.findByRole('alert')).resolves.toHaveTextContent(
-    'nixie has no card with this ID.',
+    'nixie has no action to approve with this ID.',
   );
 });

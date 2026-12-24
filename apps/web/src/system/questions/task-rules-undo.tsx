@@ -70,7 +70,7 @@ function TakenBackText(props: TakenBackTextProps): ReactNode {
       <p>
         {props.taken.takenBack.length === 0
           ? 'Nothing was taken back.'
-          : 'The rules of this card are taken back.'}
+          : 'The rules from this approval are taken back.'}
       </p>
       {left.length === 0 ? null : (
         <>

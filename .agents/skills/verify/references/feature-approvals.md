@@ -6,7 +6,8 @@ card waits on the approvals page, and the newest also pops up above every other 
 ## Sub-features
 
 - parts: `/approvals` lists the cards as "Did it happen?", "Always asks", "Routine" by task, and
-  "Put off". A card that comes while the page is open stands after the others.
+  "Put off". A card that comes while the page is open stands after the others, and a count over the
+  foot of the page, such as "2 new actions", goes to it.
 - card: each card but those of "Did it happen?" is one line that opens. It has "Approve", or the
   action's own name, "Reject" and "Ask me later".
 - reject: "Reject" opens a note, and a second press sends it. "Keep it" goes back.

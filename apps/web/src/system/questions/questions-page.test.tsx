@@ -1192,3 +1192,165 @@ test('it keeps the place of a card that came back, so no line below it moves', a
     count: 'Put off (1)',
   });
 });
+
+test('it sends an answer for exactly the routine cards that stood there, when one comes between the press and the request', async () => {
+  const ctx = setupTest();
+
+  const reason = {
+    kind: 'ruling',
+    reason: { text: '', credits: [], detail: { answerTakes: 'none' } },
+    sendID: null,
+  } as const;
+
+  const first = [
+    buildMockQuestion({ id: 'question-1', reason }),
+    buildMockQuestion({ id: 'question-2', reason }),
+  ];
+
+  ctx.stub.updateValue('kernel.questions', first);
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const approve = await rendered.findByRole('button', { name: 'Approve all 2 routine' });
+
+  await waitFor(() => {
+    expect(approve).toBeEnabled();
+  });
+
+  const gate = ctx.stub.hold('kernel.answer');
+
+  await ctx.user.click(approve);
+
+  ctx.stub.updateValue('kernel.questions', [
+    ...first,
+    buildMockQuestion({ id: 'question-3', reason }),
+  ]);
+
+  ctx.pushEvent('kernel.question-raised');
+
+  await rendered.findByRole('group', { name: 'New since you opened this page' });
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(rendered.getAllByRole('status')).toHaveLength(2);
+  });
+
+  expect(ctx.readAnswers()).toStrictEqual([
+    { questionID: 'question-1', choice: 'approve', seenDescriptionVersion: 'version-1' },
+    { questionID: 'question-2', choice: 'approve', seenDescriptionVersion: 'version-1' },
+  ]);
+});
+
+test('it counts the new actions on a page that opened with none, and takes you to them', async () => {
+  const ctx = setupTest();
+
+  const reason = {
+    kind: 'ruling',
+    reason: { text: '', credits: [], detail: { answerTakes: 'none' } },
+    sendID: null,
+  } as const;
+
+  ctx.stub.updateValue('kernel.questions', []);
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  await rendered.findByText('Nothing waits for your approval.');
+
+  ctx.stub.updateValue('kernel.questions', [buildMockQuestion({ id: 'question-1', reason })]);
+  ctx.pushEvent('kernel.question-raised');
+
+  await rendered.findByRole('button', { name: '1 new action' });
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ id: 'question-1', reason }),
+    buildMockQuestion({ id: 'question-2', reason }),
+  ]);
+
+  ctx.pushEvent('kernel.question-raised');
+
+  const count = await rendered.findByRole('button', { name: '2 new actions' });
+
+  await ctx.user.click(count);
+
+  const part = rendered.getByRole('group', { name: 'New since you opened this page' });
+
+  expect({
+    isThere: document.activeElement === part,
+    approves: rendered.queryByRole('button', { name: /^Approve/u }) !== null,
+  }).toStrictEqual({ isThere: true, approves: false });
+});
+
+test('it moves a card you put off here to the new ones once it returns, and leaves it out of the press for all', async () => {
+  const ctx = setupTest();
+  const timer = buildStubTimer();
+
+  const reason = {
+    kind: 'ruling',
+    reason: { text: '', credits: [], detail: { answerTakes: 'none' } },
+    sendID: null,
+  } as const;
+
+  const choices = [
+    { choice: 'approve', label: 'Water' },
+    { choice: 'later', label: 'Later' },
+  ];
+
+  const [first, ...rest] = ['question-1', 'question-2', 'question-3'].map((id) =>
+    buildMockQuestion({ id, reason, choices }),
+  );
+
+  invariant(first !== undefined, 'three questions wait');
+
+  ctx.stub.updateValue('kernel.questions', [first, ...rest]);
+
+  ctx.stub.updateValue('kernel.answer', {
+    kind: 'answered',
+    result: { kind: 'asked', actionID: 'action-1', questionID: first.id, shortID: 'q1' },
+  });
+
+  const rendered = renderWithRouter(<QuestionsPage />, {
+    nixie: { ...ctx.nixie, now: timer.now, startTimer: timer.startTimer },
+  });
+
+  const [line] = await rendered.findAllByRole('button', { name: 'Water the tomato bed' });
+
+  invariant(line !== undefined, 'the first card has a line');
+
+  await ctx.user.click(line);
+
+  const later = await rendered.findByRole('button', { name: 'Later' });
+
+  await ctx.user.click(later);
+
+  ctx.stub.updateValue('kernel.questions', [{ ...first, laterUntilMs: 3_600_000 }, ...rest]);
+
+  const inAnHour = await rendered.findByRole('button', { name: 'In 1 hour' });
+
+  await ctx.user.click(inAnHour);
+  await rendered.findByRole('button', { name: 'Approve all 2 routine' });
+
+  act(() => {
+    timer.advance(3_600_000);
+  });
+
+  const part = await rendered.findByRole('group', { name: 'New since you opened this page' });
+
+  expect({
+    cards: within(part).getAllByRole('region').length,
+    leavesLine:
+      within(rendered.getByRole('group', { name: 'Routine' })).queryByText(/^This came back\./u) !==
+      null,
+    approves: rendered.getByRole('button', { name: /^Approve all/u }).textContent,
+  }).toStrictEqual({ cards: 1, leavesLine: true, approves: 'Approve all 2 routine' });
+});

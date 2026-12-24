@@ -112,8 +112,8 @@ export function ApproveRoutine(props: ApproveRoutineProps): ReactNode {
       <PressWait press={press} />
       {approve.isError ? (
         <p className={wide} role="alert">
-          nixie did not answer, so some of these may still wait. Check each card before you approve
-          it again.
+          nixie did not answer, so some of these may still wait. Check each action before you
+          approve it again.
         </p>
       ) : null}
     </>

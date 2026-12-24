@@ -8,6 +8,7 @@ import type { CardPart } from './pick-card-part.ts';
 import type { PageAnswer, QuestionCardView, TrackedQuestion } from './pick-question-cards.ts';
 import { pickQuestionCards } from './pick-question-cards.ts';
 import { pickQuestionGroup } from './pick-question-group.ts';
+import type { CardPlace } from './place-cards.ts';
 import { placeCards } from './place-cards.ts';
 import { sortQuestions } from './sort-questions.ts';
 import type { Question } from './types.ts';
@@ -16,6 +17,9 @@ import { useSettledCardCount } from './use-settled-card-count.ts';
 
 export interface PageCard extends QuestionCardView {
   readonly part: CardPart;
+
+  // the part it stood in first, which keeps a line for it once it came back
+  readonly origin: CardPlace['origin'];
 
   // where the card stands among all that this page showed, in the order it first showed them
   readonly place: number;
@@ -65,7 +69,8 @@ export function useQuestionCards(input: InputOf<'kernel.questions'>): QuestionCa
   const [openedReadAtMs] = useState(readAtMs);
   const isRead = questions.isFetchedAfterMount && readAtMs !== openedReadAtMs;
   const [seen, setSeen] = useState<readonly Question[]>([]);
-  const [placed, setPlaced] = useState<ReadonlyMap<string, CardPart>>(new Map());
+  const [placed, setPlaced] = useState<ReadonlyMap<string, CardPlace>>(new Map());
+  const [isOpened, setOpened] = useState(false);
   const [tracked, setTracked] = useState<readonly PageTrackedQuestion[]>([]);
   const [busyIDs, setBusyIDs] = useState<ReadonlySet<string>>(new Set());
   const read = isRead ? (questions.data ?? []) : [];
@@ -73,15 +78,15 @@ export function useQuestionCards(input: InputOf<'kernel.questions'>): QuestionCa
   const nowMs = usePutOffClock(waiting);
   const open = sortQuestions(waiting, (question) => pickQuestionGroup(modules, question), nowMs);
   const views = pickQuestionCards(open, seen, tracked, nowMs);
-  const parts = placeCards(views, placed, busyIDs, nowMs);
+  const places = placeCards(views, { placed, isOpening: !isOpened, busyIDs, nowMs });
 
   const byID = new Map(views.map((view) => [view.question.id, view]));
 
   // The cards that came or came back stand last, in the order they came.
-  const arrived = [...parts].filter((entry) => entry[1] === 'new' || entry[1] === 'back');
+  const arrived = [...places].filter(([, place]) => place.part === 'new' || place.part === 'back');
 
   const shown = [
-    ...PARTS.flatMap((part) => views.filter((view) => parts.get(view.question.id) === part)),
+    ...PARTS.flatMap((part) => views.filter((view) => places.get(view.question.id)?.part === part)),
     ...arrived.flatMap(([id]) => byID.get(id) ?? []),
   ];
 
@@ -91,8 +96,13 @@ export function useQuestionCards(input: InputOf<'kernel.questions'>): QuestionCa
     setSeen(views.map((view) => view.question));
   }
 
-  if ([...parts].some(([id, part]) => placed.get(id) !== part)) {
-    setPlaced(parts);
+  if ([...places].some(([id, place]) => !isSamePlace(placed.get(id), place))) {
+    setPlaced(places);
+  }
+
+  // From its first read on, a card that comes is new, also on a page that opened with none.
+  if (isRead && !isOpened) {
+    setOpened(true);
   }
 
   // Only a read after the answer says whether nixie drew the question again, or changed it back.
@@ -102,7 +112,8 @@ export function useQuestionCards(input: InputOf<'kernel.questions'>): QuestionCa
   return {
     cards: shown.map((view, index) =>
       buildPageCard(view, {
-        part: parts.get(view.question.id) ?? 'new',
+        part: places.get(view.question.id)?.part ?? 'new',
+        origin: places.get(view.question.id)?.origin ?? 'new',
         place: views.indexOf(view),
         areNamesSettled: index < settledCount,
         isRedrawAwaited: view.isRedrawDue === true && isListOlderThanAnswer(view.question),
@@ -132,9 +143,13 @@ export function useQuestionCards(input: InputOf<'kernel.questions'>): QuestionCa
   };
 }
 
+function isSamePlace(held: CardPlace | undefined, place: CardPlace): boolean {
+  return held?.part === place.part && held.isAway === place.isAway;
+}
+
 function buildPageCard(
   view: QuestionCardView,
-  place: Pick<PageCard, 'part' | 'place' | 'areNamesSettled' | 'isRedrawAwaited'>,
+  place: Pick<PageCard, 'part' | 'origin' | 'place' | 'areNamesSettled' | 'isRedrawAwaited'>,
 ): PageCard {
   return { ...view, ...place };
 }
