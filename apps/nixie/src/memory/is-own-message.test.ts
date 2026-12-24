@@ -14,6 +14,14 @@ test.each([
     ],
     false,
   ],
+  [
+    'pasted in full, with its parts out of order',
+    [
+      { start: 5, end: 33, source: 'pasted' },
+      { start: 0, end: 5, source: 'pasted' },
+    ],
+    false,
+  ],
 ])('it judges a message that the user %s', (_title, pasted, expected) => {
   const isOwn = isOwnMessage({
     from: { kind: 'user', actorID: 'actor-owner', actionID: 'act-1' },
