@@ -293,6 +293,12 @@ interface Recall {
   from the fact. A rule can then allow edits, and still ask about the assistant's own notes.
 - `sourceIDs` counts as content, like the text, so no rule pins it. Every fact must cite something,
   and a rule can't pin a list. Without this, "allow from now on" could never cover a memory write.
+- Before a rule judges a write, a move or a recall, its topic takes the spelling that a fact already
+  has. Otherwise a rule on `Health` misses `health`, and nixie still files the fact under `Health`.
+  When no fact has the whole topic, the part before the first slash takes the spelling of a topic
+  that has it. So `health/teeth` becomes `Health/teeth`, and a rule on `Health/*` holds.
+- A rule compares the exact spelling. When no fact has the topic yet, or you write the rule in other
+  capitals than memory shows, the rule misses it. List both spellings in such a rule.
 - A move is one transaction and takes sub-topics and retired facts along. When it waited on a card,
   it leaves a fact that joined the topic after the card was made. Order the two by the fact's
   `changedSeq` and `tx.action.startedSeq`.
