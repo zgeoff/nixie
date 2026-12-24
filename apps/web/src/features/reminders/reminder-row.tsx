@@ -108,8 +108,8 @@ function ReminderTimes(props: ReminderTimesProps): ReactNode {
         {reminder.timing}
         {reminder.nextAtMs === null ? null : (
           <>
-            {' '}
-            · next at <ShownTime atMs={reminder.nextAtMs} />
+            {reminder.timing === null ? null : ' · '}
+            next at <ShownTime atMs={reminder.nextAtMs} />
           </>
         )}
         {cameOnceAtMs === undefined ? null : (

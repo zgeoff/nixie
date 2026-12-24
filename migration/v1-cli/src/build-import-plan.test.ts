@@ -149,7 +149,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('conversation.post', { text }),
-    rescheduleAsAssistant: (reminderID: AssistantReminderID, dueAtMs: number) =>
+    editAsAssistant: (reminderID: AssistantReminderID, dueAtMs: number) =>
       nixie.host
         .capability(nixie.actors.assistant, ['reminders.edit'])
         .act('reminders.edit', { reminderID, when: { at: dueAtMs } }),
@@ -431,6 +431,58 @@ test('it lets the conversation read a file v1 sent it, and delivers an overdue v
   });
 });
 
+test('it goes on with a v1 repeat from the last time v1 handled, so the time it missed comes once and says how late', async () => {
+  const ctx = await setupTest({
+    rules: [],
+    toolEffects: null,
+    repeats: [
+      {
+        reminderID: 'aaaaaaaa-0000-4000-8000-000000000081',
+        shortID: 'rp1',
+        name: 'Ferns',
+        note: 'Water the ferns',
+        schedule: { repeat: { frequency: 'daily', at: ['16:00'] }, zone: 'owner', catchUp: 'once' },
+        setAtMs: Date.parse('2026-02-27T00:00:00Z'),
+        firedAt: ['2026-03-01T05:00:01Z'],
+
+        // 16:00 on 1 March in Sydney. The import runs at 23:00 on 2 March.
+        after: '2026-03-01T05:00:00Z',
+        hold: null,
+      },
+    ],
+  });
+
+  const texts = await waitFor(async () => {
+    const read = await ctx.readConversation();
+
+    invariant(read.kind === 'done', () => `no conversation: ${JSON.stringify(read)}`);
+
+    const ferns = read.value.flatMap((message) =>
+      message.state === 'present' && message.text.includes('ferns') ? [message.text] : [],
+    );
+
+    expect(ferns).not.toBeEmpty();
+
+    return ferns;
+  });
+
+  const listed = await ctx.listReminders();
+
+  invariant(listed.kind === 'done', 'the reminders list');
+
+  expect({
+    texts,
+    next: listed.value.reminders
+      .filter((reminder) => reminder.name === 'Ferns')
+      .map((reminder) => reminder.nextAtMs),
+  }).toStrictEqual({
+    texts: [
+      'Reminder: Water the ferns\nName: Ferns\nIt was set for Mon 2 Mar, 16:00, Sydney, and came 7 h late.',
+    ],
+    next: [Date.parse('2026-03-03T05:00:00Z')],
+  });
+});
+
 test('it converts nothing again on a second start, and delivers the overdue v1 reminder no second time', async () => {
   const ctx = await setupTest();
 
@@ -572,7 +624,7 @@ test("it asks before the assistant reschedules the reminder v1 moved in, as v1's
 
   const dueAtMs = Date.parse('2026-03-05T08:00:00Z');
 
-  const asked = await ctx.rescheduleAsAssistant(moved.reminderID, dueAtMs);
+  const asked = await ctx.editAsAssistant(moved.reminderID, dueAtMs);
 
   invariant(asked.kind === 'asked', () => `the reschedule was not asked: ${JSON.stringify(asked)}`);
 

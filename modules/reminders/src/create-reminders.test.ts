@@ -680,13 +680,13 @@ test.each([
     'times closer than the least time between them',
     { schedule: { repeat: { frequency: 'minutely', interval: 5, starts: '2026-12-16' } } },
     ['when', 'schedule', 'repeat'],
-    'A schedule fires at most every 15 minutes, and 2 of its next fires lie closer than that. Widen the interval, or drop a time from at.',
+    'Times must come at least 15 minutes apart, and 2 of these are closer. Widen the interval, or drop a time from at.',
   ],
   [
     'fields that never go together',
     { schedule: { repeat: { frequency: 'daily' } } },
     ['when', 'schedule', 'repeat', 'at'],
-    'A daily schedule needs the times of day it fires: add repeat.at, such as 09:00.',
+    'A daily repeat needs the times of day it comes at: add repeat.at, such as 09:00.',
   ],
   [
     'an interval with no start date',
@@ -732,7 +732,7 @@ test.each([
 
   expect(result).toStrictEqual({
     kind: 'invalid',
-    issues: [{ path: [field], message, code: 'custom' }],
+    issues: [{ path: [field], message, isOwnMessage: true, code: 'custom' }],
   });
 });
 
@@ -921,6 +921,36 @@ test('it drops the next time of a repeat and brings the one after it', async () 
   });
 });
 
+test('it keeps a skip and a snooze through an edit of the words alone', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
+
+  await ctx.owner.act('reminders.skip', { reminderID });
+
+  await ctx.owner.act('reminders.snooze', {
+    reminderID,
+    untilMs: Date.parse('2026-12-18T04:00:00Z'),
+  });
+
+  const edited = await ctx.edit({ reminderID, note: 'Water the ferns and the moss' });
+
+  expect(edited).toMatchObject({
+    kind: 'done',
+    value: {
+      nextAtMs: [
+        Date.parse('2026-12-18T04:00:00Z'),
+        Date.parse('2026-12-18T22:00:00Z'),
+        Date.parse('2026-12-19T22:00:00Z'),
+      ],
+    },
+  });
+});
+
 test('it moves the next time of a repeat, keeps the ones after it, and is on time at the new one', async () => {
   const ctx = await setupTest();
 
@@ -970,7 +1000,7 @@ test.each([
   [
     '2026-12-17T22:00:00Z',
     'too-far',
-    'The time after the next is Fri 18 Dec, 09:00, Sydney, and a snooze must end before it. Pick an earlier time, or use reminders_skip to drop the next time.',
+    'The time after the next is Fri 18 Dec, 09:00, Sydney, and a snooze must end before it. Pick an earlier time, or skip the next time instead.',
   ],
 ])('it refuses a snooze until %s as %s, and keeps the next time', async (until, kind, sentence) => {
   const ctx = await setupTest();
@@ -1017,8 +1047,7 @@ test.each([
     kind: 'refused',
     refusal: {
       kind: 'comes-once',
-      sentence:
-        'That is a one-time reminder. Use reminders_edit to move it, or reminders_cancel to drop it.',
+      sentence: 'That is a one-time reminder. Edit it to move it, or cancel it.',
     },
   });
 });

@@ -68,7 +68,7 @@ export const TOOL_WORDING = {
   'threads.wait': {
     alongside: {
       'reminders.set':
-        'For a note to {{ owner.name }} or to yourself at a time, once or on a repeat, use reminders_set.',
+        'For a note that comes into the conversation at a time, to {{ owner.name }} or to yourself, once or on a repeat, use reminders_set.',
       'tasks.create': 'To start separate work each time instead, use tasks_create.',
     },
   },

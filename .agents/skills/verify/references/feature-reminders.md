@@ -35,9 +35,9 @@ bun verify browser snapshot --until-text 'Check the bees'
 bun verify db query "select short_id from events_short_ids where subject_type = 'reminders.reminder'"
 ```
 
-Change it by that ID. After you queue each reply, send a message for it to answer. Snooze to a time
-after the reminder's next time and before the one that follows, and give `inMinutes` counted from
-now:
+Change it by that ID. After you queue each reply, send a message for it to answer. For the snooze,
+read the next time on the page, and give the minutes from now to a time after it and before the one
+that follows:
 
 ```wringer
 bun verify action script-reply --edit-reminder '{"reminderID":"rem_4k2p","note":"Feed the bees"}' --text 'I changed it.'
@@ -46,7 +46,8 @@ bun verify action script-reply --snooze-reminder '{"reminderID":"rem_4k2p","inMi
 ```
 
 To see one arrive, queue the reply for the turn that it starts, then move the clock past its time.
-With `--off`, nixie is off meanwhile, so the reminder comes late, once:
+With `--off`, nixie is off meanwhile, so the reminder comes late, once. For a reminder set with
+`"inMinutes":30`, this brings it 30 minutes late:
 
 ```wringer
 bun verify action script-reply --text 'Time to look at the bees.'

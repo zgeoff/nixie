@@ -14,7 +14,7 @@ export function buildRefusalSchema<const Kinds extends readonly [string, ...stri
 
 export const NOT_FOUND = {
   kind: 'not-found',
-  sentence: 'No reminder has that ID. reminders_list gives the IDs.',
+  sentence: 'No reminder has that ID. The list of reminders gives the IDs.',
 } as const;
 
 export const PAST = {

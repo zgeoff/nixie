@@ -25,7 +25,7 @@ export function pickSnoozeRefusal(
     }))
     .with({ kind: 'too-far' }, (late) => ({
       kind: late.kind,
-      sentence: `The time after the next is ${formatDueTime(late.followingAtMs, zone, nowMs)}, and a snooze must end before it. Pick an earlier time, or use reminders_skip to drop the next time.`,
+      sentence: `The time after the next is ${formatDueTime(late.followingAtMs, zone, nowMs)}, and a snooze must end before it. Pick an earlier time, or skip the next time instead.`,
     }))
     .exhaustive();
 }

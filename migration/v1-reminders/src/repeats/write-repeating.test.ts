@@ -231,8 +231,48 @@ test('it refuses the whole import for a schedule that comes too often, and says 
     {
       code: 'reminder-not-set',
       detail: expect.stringMatching(
-        /^reminders: v1 reminder rp1 can't go on in v2: .*at most every 15 minutes.*Change it or cancel it in v1/u,
+        /^reminders: v1 reminder rp1 can't go on in v2: .*at least 15 minutes apart.*Change it or cancel it in v1/u,
       ),
+    },
+  ]);
+});
+
+test('it goes on with the old minute schedule at the same times, which v1 counted from 1970', async () => {
+  const ctx = setupTest();
+
+  await ctx.importRepeat({
+    schedule: { every: { minutes: 30 }, zone: 'owner', catchUp: 'once' },
+    setAtMs: Date.parse('2030-03-14T00:00:00.000Z'),
+    firedAt: [],
+    after: '2030-03-17T17:30:00.000Z',
+    hold: null,
+  });
+
+  const listed = await ctx.listImported();
+
+  expect(listed.map((reminder) => reminder.nextAtMs)).toStrictEqual([
+    Date.parse('2030-03-17T18:00:00.000Z'),
+  ]);
+});
+
+test('it refuses the import when the time that v1 snoozed is not the next one in v2', async () => {
+  const ctx = setupTest();
+
+  const outcome = await ctx.importRepeat({
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'owner', catchUp: 'once' },
+    setAtMs: Date.parse('2030-03-14T00:00:00.000Z'),
+    firedAt: [],
+    after: '2030-03-17T09:00:00.000Z',
+    hold: { slot: '2030-03-18T10:00:00.000Z', until: '2030-03-18T15:00:00.000Z' },
+  });
+
+  invariant(outcome.kind === 'refused', 'the import refuses');
+
+  expect(outcome.refusals).toStrictEqual([
+    {
+      code: 'reminder-not-set',
+      detail:
+        "reminders: v1 reminder rp1 can't go on in v2: v1 snoozed its time at 2030-03-18T10:00:00.000Z, which isn't its next in v2. Change it or cancel it in v1, then stop v1, take a new fingerprint and import again.",
     },
   ]);
 });

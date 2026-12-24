@@ -38,3 +38,29 @@ test.each([
     nameReminderSubject({ type: 'reminders.reminder', id: row.id }, ctx.read),
   ).resolves.toBe(row.expected);
 });
+
+test('it finds a reminder on a later page of the list', async () => {
+  const kiln = {
+    reminderID: 'reminder-2',
+    name: 'Kiln',
+    note: 'Open the kiln',
+    timing: null,
+    state: 'scheduled' as const,
+    nextAtMs: null,
+    cameAtMs: [],
+  };
+
+  const bins = { ...kiln, reminderID: 'reminder-1', name: 'Bins' };
+  const first = buildStubNixie({ 'reminders.list': { reminders: [kiln], next: 7 } });
+  const second = buildStubNixie({ 'reminders.list': { reminders: [bins], next: null } });
+
+  const read: ReadAct = (operation, input) => {
+    const stub = 'after' in input ? second : first;
+
+    return runRead(stub.nixie, operation, input);
+  };
+
+  await expect(
+    nameReminderSubject({ type: 'reminders.reminder', id: 'reminder-1' }, read),
+  ).resolves.toBe('the reminder “Bins”');
+});

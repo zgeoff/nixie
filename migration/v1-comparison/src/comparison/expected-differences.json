@@ -1499,7 +1499,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool triggers_set",
-          "digest": "28cc23fc759b",
+          "digest": "077cf186aca9",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1520,7 +1520,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_set",
-          "digest": "819cdc81d7de",
+          "digest": "d272b0ced79f",
           "steps": [6]
         },
         {
@@ -1910,7 +1910,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "b0e1fde4840d",
+          "digest": "8ce60d8e8993",
           "steps": [9]
         },
         {

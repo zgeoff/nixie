@@ -37,15 +37,25 @@ export interface V1RemindersOptions {
 // events, and sets the timer of one that repeats through the feature's own operations, so nothing in
 // the runtime knows v1 existed.
 export function v1Reminders(options: V1RemindersOptions): FeatureImporter {
-  const readPlan = (source: V1Source) => readReminderPlan(source, options);
+  // One import reads the time once, so a snooze that ends while it runs can't change its plan.
+  let nowMs: number | null = null;
+
+  const readNowMs = () => {
+    nowMs ??= options.readNowMs();
+
+    return nowMs;
+  };
+
+  const steady = { ...options, readNowMs };
+  const readPlan = (source: V1Source) => readReminderPlan(source, steady);
 
   return {
     name: 'reminders',
     tables: [...claimedTables],
     check: (source) => Promise.resolve(readPlan(source).refusals),
     historyReferences: (source) => Promise.resolve(buildHistoryCopies(readPlan(source).reminders)),
-    run: (source, target) => writeReminderImport(source, target, options),
-    convert: (source, session) => convertRepeating(readPlan(source), session, options),
+    run: (source, target) => writeReminderImport(source, target, steady),
+    convert: (source, session) => convertRepeating(readPlan(source), session, steady),
     verify: (source, target) => readMismatches(readPlan(source), target),
   };
 }

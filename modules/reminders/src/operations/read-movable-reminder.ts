@@ -36,8 +36,7 @@ export async function readMovableReminder(
       kind: 'refused',
       refusal: {
         kind: 'comes-once',
-        sentence:
-          'That is a one-time reminder. Use reminders_edit to move it, or reminders_cancel to drop it.',
+        sentence: 'That is a one-time reminder. Edit it to move it, or cancel it.',
       },
     };
   }

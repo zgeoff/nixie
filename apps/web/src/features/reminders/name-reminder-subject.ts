@@ -6,9 +6,15 @@ export async function nameReminderSubject(
   subject: SubjectRef,
   read: ReadAct,
 ): Promise<string | null> {
-  const listed = await read('reminders.list', {});
+  let page = await read('reminders.list', {});
 
-  const reminder = listed.reminders.find((candidate) => candidate.reminderID === subject.id);
+  let reminder = page.reminders.find((candidate) => candidate.reminderID === subject.id);
+
+  while (reminder === undefined && page.next !== null) {
+    page = await read('reminders.list', { after: page.next });
+
+    reminder = page.reminders.find((candidate) => candidate.reminderID === subject.id);
+  }
 
   if (reminder === undefined || reminder.name === null) {
     return null;

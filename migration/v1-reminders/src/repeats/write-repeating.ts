@@ -42,8 +42,16 @@ export async function writeRepeating(
     nextAtMs = pickNextAtMs(result);
   }
 
-  // v1 heeds a hold only while the held time is the next one.
-  if (result.kind === 'done' && hold !== null && nextAtMs === hold.slotMs) {
+  if (result.kind === 'done' && hold !== null) {
+    if (nextAtMs !== hold.slotMs) {
+      const slot = new Date(hold.slotMs).toISOString();
+
+      return {
+        kind: 'refused',
+        detail: `v1 snoozed its time at ${slot}, which isn't its next in v2`,
+      };
+    }
+
     result = await session.act('owner', 'reminders.snooze', { reminderID, untilMs: hold.untilMs });
   }
 
