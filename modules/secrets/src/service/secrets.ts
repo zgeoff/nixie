@@ -1,5 +1,6 @@
 import { importKept } from '../import/import-kept.ts';
-import { buildSealableUse, buildSecretUse } from './build-secret-use.ts';
+import { buildSealableUse } from './build-sealable-use.ts';
+import { buildSecretUse } from './build-secret-use.ts';
 import { buildSignInUse } from './build-sign-in-use.ts';
 import { createSecrets } from './create-secrets.ts';
 

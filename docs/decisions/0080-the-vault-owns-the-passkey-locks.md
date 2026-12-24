@@ -1,4 +1,4 @@
-# 0080: The vault owns the passkey locks, and secrets only stores sealed bytes
+# 0080: The vault owns the passkey locks, and secrets knows only that a value is sealed
 
 - Date: 2026-12-17
 - Updated: 2026-12-24
@@ -12,14 +12,18 @@ passkeys. The vault keeps the key pair, the passkey copies, the recovery code an
 lock, with their tables, workers, operations and page. Secrets knows only that a value is sealed,
 and whom to ask to open it for one action.
 
-An app that leaves the vault out has no trace of a lock. No core package holds locks for a second
-feature.
+An app that leaves the vault out has no table, worker, operation or page of a lock. No core package
+holds locks for a second feature.
+
+The [design of the vault's locks](../design/features/vault-locks.md) holds the contract between the
+two.
 
 ## Why
 
 - Secrets serves every feature, and an app can have no vault.
 - A core service that knows of passkeys must change with each way to open a value.
-- Secrets still opens and types every value, so there stays one place to check where a value goes.
+- Secrets still opens every value and checks where it goes, so there stays one place to check where
+  a value goes.
 
 ## Rejected alternatives
 

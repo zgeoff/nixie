@@ -143,6 +143,8 @@ signedIn.sessionKinds; // as declared, the first kind first
 
 // These run in the caller's transaction.
 isSessionLive: WiredReadPort<[sessionID: string], boolean>;
+isPasskeyLive: WiredReadPort<[passkeyID: string], boolean>;
+hasPasskeyEnded: WiredReadPort<[passkeyID: string], boolean>; // no for one that nixie holds no record of
 isSessionOpen: WiredReadPort<[sessionID: string], boolean>; // live, and not locked now
 hasLock: WiredReadPort<[sessionID: string], boolean>; // locked now, or locks by itself
 readDeviceName: WiredReadPort<[sessionID: string], string | null>; // built
@@ -319,11 +321,11 @@ Passkeys:
 - The options name each live passkey as excluded. With `endsOthers` they name none, because those
   passkeys end in the same write.
 - `endsOthers` works only with a host code. Locked secrets then stay closed until you type the
-  recovery code, which gives the new passkey a copy of the lock's key.
-- An added passkey names the passkey whose tap allowed it, or null for a code. Secrets keeps the new
-  copy only when that passkey holds one.
-- `devices.revoke-passkey` asks `readPasskeyNeeds` in its own write, and refuses when it answers
-  anything.
+  recovery code, which gives the new passkey a copy of its own.
+- An added passkey names the passkey whose tap allowed it, or null for a code. The vault keeps the
+  new copy only when that passkey holds one.
+- `devices.revoke-passkey` asks `readNeeds` of `passkeyHooks` in its own write, and refuses when it
+  answers anything.
 - A passkey added with no label takes the name of the browser that added it.
 - All passkeys share one random user handle. The options ask for a discoverable credential, user
   verification and no attestation.

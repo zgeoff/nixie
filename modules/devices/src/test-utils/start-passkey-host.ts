@@ -180,6 +180,8 @@ export async function startPasskeyHost(origin = 'https://nixie.example') {
     },
     readIsPasskeyLive: (passkeyID: string) =>
       testHost.host.readPorts((wired) => device.isPasskeyLive(wired, passkeyID)),
+    readHasPasskeyEnded: (passkeyID: string) =>
+      testHost.host.readPorts((wired) => device.hasPasskeyEnded(wired, passkeyID)),
 
     // The answers of the ports that other packages ask in a transaction of their own.
     readPorts: (sessionID: string) =>

@@ -541,6 +541,10 @@ export interface DevicesService extends Service<
   // Whether nixie holds the passkey and it has not ended.
   readonly isPasskeyLive: WiredReadPort<[passkeyID: string], boolean>;
 
+  // Whether the passkey ended for good. No for one that nixie holds no record of, because a record
+  // that it can't read now may come back.
+  readonly hasPasskeyEnded: WiredReadPort<[passkeyID: string], boolean>;
+
   // Whether the session is signed in and not locked now, for whatever only an open browser may get.
   readonly isSessionOpen: WiredReadPort<[sessionID: string], boolean>;
 

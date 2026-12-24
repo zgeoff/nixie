@@ -357,6 +357,11 @@ export function createDevices(options: DevicesOptions): DevicesService {
 
       return passkey?.ended_at_ms === null;
     }),
+    hasPasskeyEnded: kit.readPort(async (tx, passkeyID: string) => {
+      const passkey = await readPasskey(tx, 'passkey_id', passkeyID);
+
+      return passkey !== undefined && passkey.ended_at_ms !== null;
+    }),
     isSessionOpen: kit.readPort(async (tx, sessionID: string) => {
       const standing = await readSessionStanding(tx, inputs, sessionID);
 

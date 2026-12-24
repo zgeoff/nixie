@@ -31,6 +31,9 @@ export interface LockOptions {
   // A copy of the lock's key goes to a live passkey alone.
   readonly isPasskeyLive: WiredReadPort<[passkeyID: string], boolean>;
 
+  // No for a passkey that nixie holds no record of, whose copy stays.
+  readonly hasPasskeyEnded: WiredReadPort<[passkeyID: string], boolean>;
+
   // Both are the kernel's own ports.
   readonly readAskedAction: WiredReadPort<[from: AskedFrom], AskedAction | null>;
   readonly readActionWork: WiredReadPort<[actionID: ActionID], ActionWork | null>;

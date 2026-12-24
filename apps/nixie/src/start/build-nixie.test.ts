@@ -14,13 +14,14 @@ import { buildTestNixie } from './test-utils/start-test-nixie.ts';
 
 function setupTest() {
   return {
-    build: (code?: NixieCodeRunner) =>
+    build: (code?: NixieCodeRunner, mountedSecrets?: Set<string>) =>
       buildNixie(buildMockActors(), {
         homeZone: 'UTC',
         clock: systemClock,
         ids: systemIDs,
         log: () => {},
         ...(code === undefined ? {} : { code }),
+        ...(mountedSecrets === undefined ? {} : { mountedSecrets }),
       }),
 
     // Starts a host under the distribution's own policy that installs the rules beside one feature,
@@ -166,9 +167,28 @@ test('it scrubs every result through the secrets service, so a known secret neve
 
 test('it scrubs every payload through the secrets service, so no event holds a secret of the host', () => {
   const ctx = setupTest();
-  const built = ctx.build();
+  const built = ctx.build(undefined, new Set(['sow-deep-at-dawn']));
 
-  expect(built.plan.scrubPayload).toBe(built.built.secretsService.scrubPayload);
+  const payload = built.plan.scrubPayload({
+    kind: 'garden.planted',
+    clear: {},
+    payload: { note: 'say sow-deep-at-dawn' },
+  });
+
+  expect(payload).toStrictEqual({ note: 'say [secret removed]' });
+});
+
+test('it keeps each part of a lock whole, also where it reads like a secret of the host', () => {
+  const ctx = setupTest();
+  const built = ctx.build(undefined, new Set(['sow-deep-at-dawn']));
+
+  const payload = built.plan.scrubPayload({
+    kind: 'vault.lock-copy-added',
+    clear: {},
+    payload: { copy: 'ab-sow-deep-at-dawn-yz' },
+  });
+
+  expect(payload).toStrictEqual({ copy: 'ab-sow-deep-at-dawn-yz' });
 });
 
 test('it keeps what each action returned for a year', () => {

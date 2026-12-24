@@ -10,6 +10,7 @@ test('it offers one operation, which locks a password', () => {
   const vault = createVault({
     clock: systemClock,
     isPasskeyLive: () => Promise.resolve(false),
+    hasPasskeyEnded: () => Promise.resolve(false),
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
   });

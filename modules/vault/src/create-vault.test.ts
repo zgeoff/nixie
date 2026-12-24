@@ -965,6 +965,138 @@ test('it refuses to open a locked secret and keeps it while the distribution lea
   });
 });
 
+test('it lets nobody forget a part of a lock while the distribution leaves the vault out', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const without = await ctx.restartWithoutVault();
+  const forgotten = await ctx.forgetLockParts(without);
+
+  await ctx.restart();
+
+  const revealed = await ctx.actWithTap(ctx.client, 'fern', 'secrets.reveal', { ref });
+
+  expect({ forgotten, revealed: revealed.result }).toMatchObject({
+    forgotten: ['refused', 'refused', 'refused', 'refused'],
+    revealed: { kind: 'done', value: { value: 'sow-deep-at-dawn' } },
+  });
+});
+
+test('it refuses to lock a secret when the only passkey with a copy ended unheard', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  ctx.live.delete('fern');
+
+  const locked = await ctx.you.act('safe.lock', { refs: [ref] });
+  const view = await ctx.readView();
+
+  expect({
+    locked: locked.kind,
+    copies: view.copies,
+    sealed: await ctx.readLockedCount(),
+  }).toStrictEqual({
+    locked: 'failed',
+    copies: [],
+    sealed: 0,
+  });
+});
+
+test('it forgets the copy of a passkey that ended unheard, and keeps the recovery copy while a secret is locked', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  ctx.live.delete('fern');
+
+  await ctx.testHost.runWorker('vault.end-idle-pair');
+
+  const rows = await ctx.readPairRows();
+
+  expect(rows).toStrictEqual({ pairs: 1, recovery: 1, copies: 0 });
+});
+
+test('it keeps the copy of a passkey that nixie holds no record of', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  ctx.live.delete('fern');
+  ctx.unread.add('fern');
+
+  await ctx.testHost.runWorker('vault.end-idle-pair');
+
+  const rows = await ctx.readPairRows();
+
+  expect(rows).toStrictEqual({ pairs: 1, recovery: 1, copies: 1 });
+});
+
+test('it lets you set up locks again at once when the only passkey with a copy ended unheard and nothing is locked', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  ctx.live.delete('fern');
+  ctx.live.add('reed');
+
+  const again = await ctx.setUp(createTestLockClient(), 'reed', 'code-reed');
+
+  expect(again.kind).toBe('done');
+});
+
+test.each([
+  { named: 'a secret of another feature', lockWith: 'mail/account/none' },
+  { named: 'an entry that the vault does not keep', lockWith: 'vault/entry/none' },
+])('it refuses to keep a new secret under the lock of $named', async (row) => {
+  const ctx = await setupTest();
+
+  const kept = await ctx.you.act('safe.put', {
+    value: 'water-at-dusk',
+    label: 'shed',
+    lockWith: row.lockWith,
+  });
+
+  const everything = await ctx.readEverything();
+
+  expect({ kept: kept.kind, isStored: everything.includes('water-at-dusk') }).toStrictEqual({
+    kept: 'failed',
+    isStored: false,
+  });
+});
+
+test('it refuses to change a secret under the lock of another', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  const changed = ctx.testHost.host.writePorts((wired) =>
+    ctx.vault.entries.put({ wired }, { ref, value: 'water-at-dusk' }, ref),
+  );
+
+  await expect(changed).rejects.toThrow('a secret that you change keeps its own lock');
+});
+
 test('#canHoldSecret says yes to every event of the vault, and no to any other', async () => {
   const ctx = await setupTest();
 

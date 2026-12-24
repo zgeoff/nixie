@@ -72,6 +72,7 @@ export function buildNixieFeatures(
   const vault: Vault = createVault({
     clock: parts.clock,
     isPasskeyLive: signedIn.isPasskeyLive,
+    hasPasskeyEnded: signedIn.hasPasskeyEnded,
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
   });

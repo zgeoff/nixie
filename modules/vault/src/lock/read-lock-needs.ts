@@ -29,7 +29,7 @@ export async function readLockNeeds(
     return null;
   }
 
-  const view = await readLockView(tx, entries);
+  const view = await readLockView(tx, entries, options);
 
   // A set-up keeps the salt that every new pair gets, also in place of an idle pair from an earlier
   // nixie, whose salt is another.

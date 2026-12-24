@@ -73,6 +73,7 @@ await vault.readLock(wired);
 const vault = createVault({
   clock,
   isPasskeyLive: signedIn.isPasskeyLive,
+  hasPasskeyEnded: signedIn.hasPasskeyEnded, // no for one that nixie holds no record of
   readAskedAction: ports.readAskedAction, // finds an action, or the one behind a card
   readActionWork: ports.readActionWork, // says whether an action ended, and what it works for
   opens: { 'wallet.pay': wallet.readRefsToOpen }, // WiredReadPort<[input: unknown], readonly string[]>
@@ -91,8 +92,8 @@ await vault.runWithTapKey(readPorts, { lockID, key, passkeyID }, needs.for, asyn
 ```
 
 The browser opens the private half with the passkey, uses it to open the key of that one lock, and
-sends that key beside the tap. `opens` is null for the three operations that change the lock, whose
-page needs only the salt and the copies.
+sends that key beside the tap. `opens` is null for the three operations that change the lock,
+because they open no locked secret.
 
 ### What devices asks
 
@@ -108,7 +109,7 @@ passkeyHooks.readNeeds(wired, passkeyID); // → ['2 locked secrets']. Anything 
 ### What is stored
 
 ```ts
-// All on one kind of subject, vault.lock, which a forget from outside secrets refuses.
+// All on one kind of subject, vault.lock, which only the vault can forget.
 type NewLockEvents = {
   'vault.lock-set-up': { publicKeyDigest: string }; // sealed: the public key and the salt
   'vault.recovery-copy-set': { version: number }; // sealed: the copy
@@ -125,9 +126,9 @@ lock's ID is that key ID.
 
 **Losing every passkey.** You sign in with a host code, add a passkey and end all the others. The
 key pair and its recovery copy stay, because a password is locked. The page says that this passkey
-opens no locked secret, and asks for the recovery code. The browser opens the private half with it,
-encrypts it for the new passkey, and opens that copy once to check it. It sends the copy with a
-fresh tap. The password opens.
+opens no locked secret, and asks for the recovery code. The browser opens the private half with the
+code, encrypts the private half for the new passkey, and opens that copy once to check it. It sends
+the copy with a fresh tap. The password opens.
 
 **Paying with a locked card.** The card shows the shop, the payment company's site and €41.20. Your
 approval takes a fresh tap, and the browser sends the key of the card's lock with it. The attempt
@@ -164,8 +165,10 @@ types nothing, and the card asks for your passkey again.
   has read back the stored copy and found it the same.
 - A new passkey gets its copy in the write that stores it, when the passkey that allowed it holds
   one. Any other gets it through `add-lock-copy`, and the page lists each live passkey with none.
-- When a passkey ends, its copy goes in the same write. You can't end the last one with a copy while
-  anything is locked. A host code can, with `endsOthers`.
+- When a passkey ends, its copy goes in the same write. When it ended while the app left the vault
+  out, its copy counts for nothing once the vault is back, and a worker forgets it. A passkey that
+  nixie holds no record of keeps its copy, because the record may come back. You can't end the last
+  one with a copy while anything is locked. A host code can, with `endsOthers`.
 - A session gets the copies only when it is unlocked and of the first kind. Every copy is encrypted.
 - The salt is made once and kept with the key pair, so a change of nixie's own keys closes no lock.
 
@@ -181,9 +184,9 @@ types nothing, and the card asks for your passkey again.
   that first gave nixie the value keeps nothing of it, not even a digest, because its feature marks
   that field as [secret input](../../architecture/actions.md#secret-fields).
 - An operation opens one lock at most. When its refs have two, it is refused.
-- A tap's key opens one lock, for one action, in one fill, within 2 minutes. `apply` may use it
-  first. A fill opens only the secrets that the action's line in `opens` names, and refuses any
-  other under the same lock.
+- A tap's key opens one lock, for one action, within 2 minutes. `apply` may read the key and leave
+  it for the action's fill. The first fill uses it up. A fill opens only the secrets that the
+  action's line in `opens` names, and refuses any other under the same lock.
 - The key is dropped when the action isn't approved or ends, when its secret changes, when its
   passkey ends, on a pause of the work, on a stop, and at a restart. A resume doesn't bring it back.
 - While all of nixie is paused, or restored and not yet resumed, the action that your tap starts
@@ -197,8 +200,10 @@ types nothing, and the card asks for your passkey again.
   locked secret uses the key of its own tap, in `apply`. Without that key it is refused, and shows
   nothing.
 - A key that doesn't open its lock refuses the request, and changes nothing.
-- `put({ lockWith })` of a locked secret needs the key of this action's tap. Without it, the action
-  fails and keeps nothing.
+- `put` takes `lockWith` only for a new secret, and only when it names a secret that the vault
+  keeps. Any other is refused, so nixie never keeps a value open that was meant to be locked.
+- `put` with `lockWith` of a locked secret needs the key of this action's tap. Without it, the
+  action fails and keeps nothing.
 - nixie can't tell whether a locked value is too short to scrub, so the list says that its length is
   unknown. The list gives no fingerprint either, because nixie could try each short value against
   the fingerprint.
@@ -212,7 +217,7 @@ types nothing, and the card asks for your passkey again.
   earlier nixie used with the recovery code.
 - It refuses a lock with no recovery copy, a secret with no key, and a public key that `set-up-lock`
   would refuse. It names the secret's label, and says to unlock it in the earlier nixie first.
-- No passkey has a copy of the lock's key afterwards. You add one with the recovery code, as after
+- No passkey has a copy of the private half afterwards. You add one with the recovery code, as after
   losing every passkey.
 
 ### Secrets and the vault
@@ -221,26 +226,29 @@ types nothing, and the card asks for your passkey again.
   public half, all in one write.
 - Secrets asks the vault for the key of one action, and gets the key or nothing. The vault never
   asks secrets for a value, and no other feature can ask the vault for a key.
-- The vault seals and opens only the secrets it keeps. A feature such as [the wallet](wallet.md)
-  gets a sealed card from the vault, and never locks one.
-- With the vault left out, a locked secret stays as it is. nixie refuses to show or type it, and
-  opens it again once the vault is back.
+- Only secrets that the vault keeps can be locked. A feature such as [the wallet](wallet.md) gets a
+  sealed card from the vault, and never locks one.
+- With the vault left out, a store that already holds a locked secret keeps it. nixie refuses to
+  show it, to type it, and to forget any part of its lock. It opens the secret again once the vault
+  is back.
 - With the vault left out, nixie removes the last passkey that opens a lock without a warning. The
-  recovery code still opens the lock. When the vault is back, it counts no copy of a passkey that
-  ended meanwhile.
+  recovery code still opens the lock.
+- The distribution keeps each event of the vault out of the scrub and out of an export of the log,
+  because a part of a lock opens nothing once a piece is cut.
 
 ### What holds each promise
 
-| Promise                                                                | Test                                                                                                                                                                                          |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No stored value of a lock opens without a passkey or the recovery code | `it leaves no key store row that opens the secret without the entry key`                                                                                                                      |
-| A tap's key serves one action                                          | `it gives the key back to the action it was held for and to no other`, `it opens a locked password once for one tap, so a second fill of the attempt asks you`                                |
-| A stop, a crash and a wait each lose the key                           | `it drops the key of an action that a stop cancelled`, `it asks again after a restart dropped the key of a sign-in that waits`, `it finds no key once the tap lifetime has passed`            |
-| A held browser or a stolen session opens nothing                       | `it refuses a reveal of a locked secret without a key`, `it opens nothing with a key whose passkey ended after the tap`                                                                       |
-| The scrub covers a value while it is open                              | `it scrubs an opened password only while it is on the page`                                                                                                                                   |
-| The passkey with the last copy can't be removed unseen                 | `it refuses to remove a passkey that something needs, says what, and ends nothing`, `#readPasskeyNeeds names the last live passkey that opens your locks, also beside one that ended unheard` |
-| You can open a locked secret while all of nixie is paused or restored  | `it opens a locked secret with your tap while all of nixie is paused`, `it opens a locked secret with your tap in a restored store before you resume`                                         |
-| An app without the vault loses nothing                                 | `it refuses to open a locked secret and keeps it while the distribution leaves the vault out, and opens it once the vault is back`                                                            |
+| Promise                                                                | Test                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| No stored value of a lock opens without a passkey or the recovery code | `it leaves no key store row that opens the secret without the entry key`                                                                                                                                                 |
+| A tap's key serves one action                                          | `it gives the key back to the action it was held for and to no other`, `it opens a locked password once for one tap, so a second fill of the attempt asks you`                                                           |
+| A stop, a crash and a wait each lose the key                           | `it drops the key of an action that a stop cancelled`, `it asks again after a restart dropped the key of a sign-in that waits`, `it finds no key once the tap lifetime has passed`                                       |
+| A held browser or a stolen session opens nothing                       | `it refuses a reveal of a locked secret without a key`, `it opens nothing with a key whose passkey ended after the tap`                                                                                                  |
+| The scrub covers a value while it is open                              | `it scrubs an opened password only while it is on the page`                                                                                                                                                              |
+| The passkey with the last copy can't be removed unseen                 | `it refuses to remove a passkey that something needs, says what, and ends nothing`, `#readPasskeyNeeds names the last live passkey that opens your locks, also beside one that ended unheard`                            |
+| You can open a locked secret while all of nixie is paused or restored  | `it opens a locked secret with your tap while all of nixie is paused`, `it opens a locked secret with your tap in a restored store before you resume`                                                                    |
+| An app without the vault loses nothing                                 | `it refuses to open a locked secret and keeps it while the distribution leaves the vault out, and opens it once the vault is back`, `it lets nobody forget a part of a lock while the distribution leaves the vault out` |
+| A passkey that ended while the vault was out opens nothing new         | `it refuses to lock a secret when the only passkey with a copy ended unheard`, `it forgets the copy of a passkey that ended unheard, and keeps the recovery copy while a secret is locked`                               |
 
 ### What arrives in the middle
 
@@ -264,6 +272,7 @@ types nothing, and the card asks for your passkey again.
 | `readAskedAction`, `readActionWork`                                   | the kernel                               | the vault                                                      |
 | `KeyHolder`                                                           | [secrets](../core/secrets.md)            | the vault gives one, and the distribution hands it to secrets  |
 | `passkeyHooks`                                                        | [devices](../core/devices-and-taps.md)   | the vault, joined by the distribution                          |
+| `isPasskeyLive`, `hasPasskeyEnded`                                    | [devices](../core/devices-and-taps.md)   | the vault                                                      |
 | the salt in a passkey's options                                       | the vault gives it, devices passes it on | the browser                                                    |
 | `tapLevels` of the three operations, and of all that opens or unlocks | the distribution's rules                 | the vault decides nothing about consent                        |
 
@@ -287,6 +296,9 @@ types nothing, and the card asks for your passkey again.
 - **A fill asks which secrets its action opens again, after your tap.** When a feature's own record
   changed in between, the fill can open another secret under the same lock. It still goes only to
   its own site, or to the shop you approved.
+- **An app that exports its log after it left the vault out writes the encrypted parts of a lock
+  into the file.** They open nothing without your passkey or the recovery code. No app that nixie
+  ships exports the log without the vault.
 - **A locked value isn't scrubbed from text while its lock is closed.** nixie can't know it. You see
   it only if a site echoes it later.
 - **A backup from before a lock still opens the secret** until that backup is pruned. The page says

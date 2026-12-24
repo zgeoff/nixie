@@ -235,8 +235,8 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 - Secrets keeps the ID of a key, and never its bytes. It seals the value with the secret's own ref,
   so a value moved to another secret opens nothing.
 - Only a secret that is typed into a page can be sealed, and never one that a sign-in renews.
-- Secrets asks for a key only to show one value or to type it into a page. It uses the key up as it
-  opens the value.
+- Secrets asks for a key only to show one value to you or to type it into a page. It uses the key up
+  as it types the value.
 - The scrub covers a sealed value only while it is open.
 - With no key holder, or with one that has no key for the action, secrets refuses to open the value
   and changes nothing.

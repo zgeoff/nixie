@@ -1,6 +1,6 @@
 import { EVENTS_OWNER } from '@heynixie/events';
 import { createKernelPorts } from '@heynixie/kernel';
-import type { ActionID, Ruling, WiredRead } from '@heynixie/kernel';
+import type { ActionID, Ruling, UntypedCapability, WiredRead } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
 import type { FillPage, FillRequest } from '@heynixie/secrets';
@@ -40,6 +40,9 @@ interface LockHostOptions {
 // A host with a safe, whose passwords can be locked, and with the browser's calls to nixie.
 export async function startLockHost(options: LockHostOptions = {}) {
   const live = new Set<string>();
+
+  // The passkeys whose record nixie can't read now, so it can't tell whether they ended.
+  const unread = new Set<string>();
   const asks = new Set<string>();
   const namedAs = new Map<string, string | null>();
 
@@ -62,6 +65,8 @@ export async function startLockHost(options: LockHostOptions = {}) {
     const vault = createVault({
       clock: { now: () => time.now() },
       isPasskeyLive: (_wired, passkeyID) => Promise.resolve(live.has(passkeyID)),
+      hasPasskeyEnded: (_wired, passkeyID) =>
+        Promise.resolve(!live.has(passkeyID) && !unread.has(passkeyID)),
       readAskedAction: ports.readAskedAction,
       readActionWork: (wired, actionID) => {
         const run = interruption.run;
@@ -185,6 +190,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
   return {
     live,
+    unread,
     asks,
 
     // What the distribution calls a ref that a sign-in opens, or null where it names none.
@@ -244,6 +250,25 @@ export async function startLockHost(options: LockHostOptions = {}) {
       invariant(added.kind === 'done', () => `the put ended ${JSON.stringify(added)}`);
 
       return added.value.ref;
+    },
+
+    // Asks for a forget of every part of the locks, as you do from outside the vault.
+    forgetLockParts: async (asker: Pick<UntypedCapability, 'actByName'>) => {
+      const events = await testHost.readOpenedLog();
+
+      const parts = events
+        .map((event) => event.envelope)
+        .filter((envelope) => envelope.subject.type === 'vault.lock');
+
+      const forgotten: string[] = [];
+
+      for (const part of parts) {
+        const result = await asker.actByName('kernel.forget', { subject: part.subject });
+
+        forgotten.push(result.kind);
+      }
+
+      return forgotten;
     },
 
     // Forgets a locked secret as you do from outside secrets, by the subject of its locked version.

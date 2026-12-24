@@ -23,6 +23,7 @@ import type {
   LocksReadTx,
   PasskeyAddition,
 } from './lock/types.ts';
+import { writeEndedCopies } from './lock/write-ended-copies.ts';
 import { writeIdleLockEnd } from './lock/write-idle-lock-end.ts';
 import { writeIdlePairEnd } from './lock/write-idle-pair-end.ts';
 import { writeLockCopy } from './lock/write-lock-copy.ts';
@@ -127,8 +128,25 @@ export function createVault(options: VaultOptions) {
     return all.sealed.find((secret) => secret.ref === ref)?.keyID ?? null;
   };
 
+  // An entry that nobody holds has no lock to share, and the caller would take the new one for locked.
+  const refuseLockWith = async (tx: LocksReadTx, secret: PutSecret, lockWith: string) => {
+    if (secret.ref !== undefined) {
+      throw new SecretRefusedError('a secret that you change keeps its own lock, so give no other');
+    }
+
+    const all = await entries.list(tx);
+
+    if (!all.kept.some((kept) => kept.ref === lockWith)) {
+      throw new SecretRefusedError('the vault keeps no secret whose lock that one could take');
+    }
+  };
+
   const putEntry = kit.port(
     async (tx, action: Action, secret: PutSecret, lockWith: string | undefined) => {
+      if (lockWith !== undefined) {
+        await refuseLockWith(tx, secret, lockWith);
+      }
+
       const own = { wired: tx.wired, ...(action === undefined ? {} : { action }) };
 
       const changed =
@@ -155,7 +173,7 @@ export function createVault(options: VaultOptions) {
   );
 
   const lockEntries = kit.port(async (tx, action: Action, refs: readonly string[]) => ({
-    lockID: await writeLock(tx, entries, action, refs),
+    lockID: await writeLock(tx, { entries, options }, action, refs),
   }));
 
   const unlockEntry = kit.port(async (tx, action: Action, ref: string) => {
@@ -243,14 +261,18 @@ export function createVault(options: VaultOptions) {
           },
         }),
 
-        // Ends a pair that a forget left without a use, because you can't set up locks while one is
-        // there. It waits while nixie is held, so it takes nothing from a store that was restored
+        // Ends the copy of each passkey that ended while the vault was left out, then a pair without a
+        // use, because you can't set up locks while one is there. It waits while nixie is held, so it takes nothing from a store that was restored
         // until you say that it goes on.
         kit.worker({
           name: 'end-idle-pair',
           everyMs: END_IDLE_PAIR_EVERY_MS,
           wakesOn: { forgets: true },
-          work: (context) => context.write((tx) => writeIdlePairEnd(tx, entries)),
+          work: (context) =>
+            context.write(async (tx) => {
+              await writeEndedCopies(tx, options);
+              await writeIdlePairEnd(tx, entries);
+            }),
         }),
       ],
     }),
@@ -278,7 +300,7 @@ export function createVault(options: VaultOptions) {
 
     // What the page needs to open the locks, or null while there is no key pair. The copies are
     // encrypted.
-    readLock: kit.readPort((tx) => readLockView(tx, entries)),
+    readLock: kit.readPort((tx) => readLockView(tx, entries, options)),
 
     // What the page needs for one act that opens a locked secret or changes the lock, or null.
     readLockNeeds: kit.readPort((tx, asked: AskedAct) =>
@@ -376,24 +398,13 @@ export function createVault(options: VaultOptions) {
 
       // What would stay locked if this passkey ended, in words. Empty when another one opens it too.
       readNeeds: kit.readPort(async (tx, passkeyID: string): Promise<readonly string[]> => {
-        const view = await readLockView(tx, entries);
+        const view = await readLockView(tx, entries, options);
 
         if (view === null || view.locked === 0) {
           return [];
         }
 
-        const openers: string[] = [];
-
-        // A passkey that ended while the distribution left the vault out still has its copy here.
-        for (const copy of view.copies) {
-          const isLive = await options.isPasskeyLive(tx.wired, copy.passkeyID);
-
-          if (isLive) {
-            openers.push(copy.passkeyID);
-          }
-        }
-
-        return openers.length !== 1 || openers[0] !== passkeyID
+        return view.copies.length !== 1 || view.copies[0]?.passkeyID !== passkeyID
           ? []
           : [view.locked === 1 ? '1 locked secret' : `${view.locked} locked secrets`];
       }),

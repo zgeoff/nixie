@@ -53,6 +53,7 @@ async function setupTest() {
     const vault = createVault({
       clock: opening.clock,
       isPasskeyLive: (_wired, passkeyID) => Promise.resolve(passkeyID === 'fern'),
+      hasPasskeyEnded: () => Promise.resolve(false),
       readAskedAction: ports.readAskedAction,
       readActionWork: ports.readActionWork,
     });

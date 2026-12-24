@@ -1,11 +1,12 @@
 import { findLockPart } from './find-lock-part.ts';
-import type { Entries, LockView, LocksReadTx } from './types.ts';
+import type { Entries, LockCopy, LockOptions, LockView, LocksReadTx } from './types.ts';
 
-// The key pair with each copy of its private half, or null when there is none. A copy that can't be
-// read is left out, as one that opens nothing.
+// The key pair with the copy of its private half for each live passkey, or null when there is none. A
+// copy that can't be read is left out, as one that opens nothing.
 export async function readLockView(
   tx: LocksReadTx,
   entries: Pick<Entries, 'listSealed'>,
+  options: Pick<LockOptions, 'isPasskeyLive'>,
 ): Promise<LockView | null> {
   const pair = await tx.db
     .selectFrom('vault_lock_pair')
@@ -39,15 +40,25 @@ export async function readLockView(
     throw new Error('the key pair of the lock is damaged, so nothing locked can be opened');
   }
 
+  const copies: LockCopy[] = [];
+
+  // A passkey that ended while the distribution left the vault out has its copy here until the vault
+  // ends it.
+  for (const row of held) {
+    const copy = findLockPart(payloads.get(row.event_id), 'copy');
+
+    const isLive = await options.isPasskeyLive(tx.wired, row.passkey_id);
+
+    if (copy !== null && isLive) {
+      copies.push({ passkeyID: row.passkey_id, copy });
+    }
+  }
+
   return {
     salt,
     publicKey,
     publicKeyDigest: pair.public_key_digest,
-    copies: held.flatMap((row) => {
-      const copy = findLockPart(payloads.get(row.event_id), 'copy');
-
-      return copy === null ? [] : [{ passkeyID: row.passkey_id, copy }];
-    }),
+    copies,
     recoveryCopy,
     recoveryVersion: recovery.version,
     locked: locked.sealed.length,

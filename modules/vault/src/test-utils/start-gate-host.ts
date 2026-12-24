@@ -29,6 +29,7 @@ export async function startGateHost() {
   const vault = createVault({
     clock: manualClock(0),
     isPasskeyLive: () => Promise.resolve(true),
+    hasPasskeyEnded: () => Promise.resolve(false),
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
     opens: {

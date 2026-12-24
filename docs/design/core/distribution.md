@@ -65,6 +65,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
   const vault = createVault({
     clock: parts.clock,
     isPasskeyLive: signedIn.isPasskeyLive,
+    hasPasskeyEnded: signedIn.hasPasskeyEnded,
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
     opens: {}, // 'wallet.pay': (wired, input): Promise<readonly string[]> => wallet.readRefsToOpen(…)
@@ -146,7 +147,9 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     network: withSecrets(parts.network, secretsService.unsealing),
     log,
     scrubText: secretsService.scrubText,
-    scrubPayload: secretsService.scrubPayload,
+    // An event of the vault holds a part of a lock, which opens nothing once a piece is cut.
+    scrubPayload: (event): JsonObject =>
+      vault.canHoldSecret(event) ? event.payload : secretsService.scrubPayload(event),
     ...LIMITS,
   };
   type Operations = OperationsOf<typeof features, typeof services>;

@@ -5,19 +5,24 @@ import { parseLockPublicKey } from './cipher/parse-lock-public-key.ts';
 import { sealLockKey } from './cipher/seal-lock-key.ts';
 import { LOCK_KINDS, LOCK_SUBJECT_TYPE } from './constants.ts';
 import { readLockView } from './read-lock-view.ts';
-import type { Entries, LocksWriteTx } from './types.ts';
+import type { Entries, LockOptions, LocksWriteTx } from './types.ts';
 
 const KEY_BYTES = 32;
+
+interface LockParts {
+  readonly entries: Entries;
+  readonly options: Pick<LockOptions, 'isPasskeyLive'>;
+}
 
 // Seals the secrets under a new key and that key to the public half, so only the private half, which
 // nixie never has, opens them again. Each value that nixie could open is forgotten in the same write.
 export async function writeLock(
   tx: LocksWriteTx,
-  entries: Entries,
+  parts: LockParts,
   action: PutTx['action'],
   refs: readonly string[],
 ): Promise<string> {
-  const view = await readLockView(tx, entries);
+  const view = await readLockView(tx, parts.entries, parts.options);
 
   if (view === null) {
     throw new SecretRefusedError('set up locks before you lock a secret');
@@ -43,10 +48,14 @@ export async function writeLock(
     payload: { sealedKey: sealLockKey(key, publicKey.key) },
   });
 
-  await entries.sealUnder({ wired: tx.wired, ...(action === undefined ? {} : { action }) }, refs, {
-    keyID: lock.id,
-    key,
-  });
+  await parts.entries.sealUnder(
+    { wired: tx.wired, ...(action === undefined ? {} : { action }) },
+    refs,
+    {
+      keyID: lock.id,
+      key,
+    },
+  );
 
   key.fill(0);
 

@@ -624,3 +624,19 @@ test('#isPasskeyLive says yes for a live passkey, and no for one that ended or t
     unknown: await ctx.readIsPasskeyLive('passkey-unknown'),
   }).toStrictEqual({ live: true, ended: false, unknown: false });
 });
+
+test('#hasPasskeyEnded says yes for a passkey that ended, and no for a live one or one that nixie does not know', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.signIn('Laptop');
+  const ended = await ctx.addPasskey(laptop);
+  const code = await ctx.issueHostCode();
+  const live = await ctx.addPasskey(laptop, { kind: 'host-code', code });
+
+  await ctx.call('devices.revoke-passkey', { passkeyID: ended.passkeyID });
+
+  expect({
+    live: await ctx.readHasPasskeyEnded(live.passkeyID),
+    ended: await ctx.readHasPasskeyEnded(ended.passkeyID),
+    unknown: await ctx.readHasPasskeyEnded('passkey-unknown'),
+  }).toStrictEqual({ live: false, ended: true, unknown: false });
+});

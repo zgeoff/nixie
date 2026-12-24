@@ -11,13 +11,20 @@ interface RefusedForget {
 // an action holds no words that don't go with their action.
 export async function readForgetRefusal(
   ktx: KernelReadTx,
-  context: Pick<KernelContext, 'neverForgotten' | 'log'>,
+  context: Pick<KernelContext, 'log'>,
   named: SubjectRef,
 ): Promise<RefusedForget | null> {
   const subject = { type: named.type, id: named.id };
   const owner = subject.type.split('.')[0] ?? subject.type;
 
-  if (context.neverForgotten.has(subject.type)) {
+  // Kept in the store, so the answer is the same while a start leaves the feature out.
+  const never = await ktx.db
+    .selectFrom('kernel_never_forgotten')
+    .select('subject_type')
+    .where('subject_type', '=', subject.type)
+    .executeTakeFirst();
+
+  if (never !== undefined) {
     return { kind: 'refused', refusal: { code: 'never-forgotten', subject, endedBy: owner } };
   }
 

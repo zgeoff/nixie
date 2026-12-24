@@ -5,9 +5,10 @@
   [the vault's locks](../features/vault-locks.md), which holds the key of a value that only your
   passkey opens
 
-nixie types a password or a card into a web page without showing it to the assistant or to any
-feature. The secrets service opens each value for one attempt, once the browser has found the right
-page and the right fields.
+nixie types a password or a card into a web page without showing it to the assistant or to the
+feature that asks for the fill. The secrets service opens each value for one attempt, once the
+browser driver has found the right page and the right fields. Only that driver gets the value, to
+type it.
 
 ## Shape
 

@@ -6,6 +6,7 @@ import { lockInputs } from './lock-inputs.ts';
 import { LOCKS_PROJECTION } from './locks-projection.ts';
 import { readLockSalt } from './read-lock-salt.ts';
 import type { Entries, LockOptions, LocksKit } from './types.ts';
+import { writeEndedCopies } from './write-ended-copies.ts';
 import { writeIdlePairEnd } from './write-idle-pair-end.ts';
 import { writeLockCopy } from './write-lock-copy.ts';
 import { writeLockSetUp } from './write-lock-set-up.ts';
@@ -42,7 +43,8 @@ export function buildSetUpLock(kit: LocksKit, entries: Entries, options: LockOpt
         return refuse({ kind: 'no-passkey' as const });
       }
 
-      // The worker that ends an idle pair waits while nixie is held.
+      // The worker that does this waits while nixie is held.
+      await writeEndedCopies(tx, options);
       await writeIdlePairEnd(tx, entries);
 
       const pair = await tx.db.selectFrom('vault_lock_pair').select('event_id').executeTakeFirst();
