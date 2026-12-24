@@ -38,6 +38,8 @@ await assistant.act('rules.propose-mandate', { title: 'Sort the calendar', until
   the rest in files. v2 has one place to change a rule.
 - **A mandate that you start yourself starts at once.** In v1 you approve your own proposal.
 - **A new card pops up on every page of nixie.** v1 shows it on the conversation it came from.
+- **An ask or a deny catches a text in any capitals.** A deny on the topic `Health` stops `health`
+  too. v1 compares the exact text, apart from addresses. An allow still covers the exact text alone.
 - **A card closes when what it was about has changed.** v1 refuses your answer and redraws the card.
   The assistant asks again if it still wants to.
 - **A card that you put off returns at the time you chose, even in quiet hours.** In v1 it returns
