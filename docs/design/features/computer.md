@@ -89,7 +89,7 @@ const kit = defineFeature<ComputerTables>()({
       limits: options.limits,
       network: 'public',
       tunnels: 'browser', // the one account whose pages are encrypted
-      idleMs: 30 * 60_000,
+      idleMs: 3 * 60_000, // the worker stay-awake holds it for longer
       carryOver: copyDisk, // the profile and the files, without the browser's caches
     }),
     files: files.use(),
@@ -235,6 +235,11 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
 | reads, pictures, scrolls, clicks or fills an open page | the page's host, and a link's | `[]`       | the last opening       |
 | acts on or pictures the whole screen                   | the host of the page in front | `[]`       | the last opening       |
 
+- The desktop's own program, the guest, outlives the act that started it. The sandboxes service
+  stops what an opening started once that opening closes, so the first act starts the guest as a
+  process of its own, and each opening talks to it through a small program and a socket in the
+  sandbox. The answer to the first message names the guest. A tab belongs to one guest, so a tab of
+  an earlier one is closed.
 - A page can load parts from any site, so opening one says `'any'`. The card says that too. A rule
   that denies a host still stops an address there, because the host is a destination.
 - Forgetting the conversation that opened a page takes its opening away. When none is left, the
@@ -370,16 +375,24 @@ const takeOver = kit.operation({
 
 The desktop sleeps 30 minutes after its last use. Sleep closes the tabs and keeps the sign-ins.
 
+A sandbox host puts a sandbox to sleep after about a minute with no command from outside, whatever
+runs in it. So the worker holds the desktop open, with a connection to the guest, from the commit of
+each act until those 30 minutes are over. Then it tells the guest to end, which closes the browser
+in order, and lets the desktop go. `idleMs` covers the moment between the end of an act and the
+worker's round.
+
 ```ts
 kit.worker({
   name: 'stay-awake',
   everyMs: 60_000,
   runsWhileHeld: true,
+  wakesOn: { kinds: ['computer.opened', 'computer.viewed', 'computer.taken-over'] },
   work: async ({ read }) => {
     const cards = await read((tx) => tx.readOpenQuestions({ uses: DESKTOP })); // 72 hours at most
     const live = await read(readWatchAndTakeOver);
 
-    await keepOpenWhile({ cards, live }); // with the last opening, whenMoving: 'refuse'
+    // With the last opening, whenMoving: 'refuse', and a connection to the guest.
+    await keepOpenWhile({ cards, live, usedWithinMs: 30 * 60_000 });
   },
 });
 ```
@@ -483,10 +496,12 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
   under way and its text reads the same twice, for 3 seconds at most. Then it checks the page again
   and presses. A checkout works out its total again once the card is typed, and a change at the
   press cancels it for good.
-- **Sleep.** The sandbox host can put the desktop to sleep with the guest still running, and then
-  closes the guest's connection. The guest ends on a hangup and at the end of its input. It handles
-  the hangup itself before the display starts, because Playwright catches it while Chromium is open.
-  It stops Xvfb first, because Xvfb never ends on a hangup.
+- **Sleep.** nixie tells the guest to end before it lets the desktop sleep. When nixie is gone, the
+  last connection closes, and the guest ends by itself 3 minutes later, or at once on a hangup or a
+  stop signal. It handles the hangup itself before the display starts, because Playwright catches it
+  while Chromium is open. It stops Xvfb first, because Xvfb never ends on a hangup.
+- **One nixie.** Each connection names the nixie that opened it. A guest that an earlier nixie
+  started, such as one that a sandbox host froze and woke again, ends, and a new one starts.
 - **Start.** A new guest ends any earlier guest and every process of the three accounts before it
   starts the display.
 
@@ -527,7 +542,8 @@ These v1 tests come across under their titles:
 
 These are new, on a real sandbox:
 
-- The guest exits when the sandbox sleeps with Chromium open, and a new one starts beside an earlier
+- A page opened by one act is there for the next, after the first has closed the desktop.
+- The guest ends with Chromium open once nobody is connected, and a new one starts beside an earlier
   guest that is still running.
 - The terminal's account can't reach `GUEST_TUNNEL_PORT`.
 - A site that records what arrives gets exactly what was scanned, also after a redirect. When the
