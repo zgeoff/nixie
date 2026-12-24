@@ -2,6 +2,8 @@ import type { Operation, WiredReadPort, WriteTx } from '@heynixie/kernel';
 import { done, invalid, refuse } from '@heynixie/kernel';
 import type { z } from 'zod';
 import { checkCondition } from '../condition/check-condition.ts';
+import { readConditionZone } from '../policy/read-condition-zone.ts';
+import { readWordsZone } from '../policy/read-words-zone.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import type { RuleBody, WrittenRule } from '../types.ts';
 import {
@@ -10,6 +12,7 @@ import {
   mandateRefusalSchema,
   proposeMandateOutputSchema,
 } from './constants.ts';
+import type { Mandates } from './create-mandates.ts';
 import { formatZonedISO } from './format-zoned-iso.ts';
 import { pickMandateEnd } from './pick-mandate-end.ts';
 import { renderRuleWords } from './render-rule-words.ts';
@@ -20,6 +23,7 @@ export interface ProposeMandateDeps {
   readonly maxHours: number;
   readonly readZone: WiredReadPort<[], string>;
   readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
+  readonly writeOpened: Mandates['writeOpened'];
 }
 
 type ProposeMandateOutput = z.output<typeof proposeMandateOutputSchema>;
@@ -30,7 +34,7 @@ type ProposeMandateOutput = z.output<typeof proposeMandateOutputSchema>;
 export function buildProposeMandate(
   deps: ProposeMandateDeps,
 ): Operation<RulesScope, MandateInput, ProposeMandateOutput, MandateRefusal> {
-  const pickEnd = (input: MandateInput, nowMs: number, zone: string) =>
+  const pickEnd = (input: MandateInput, nowMs: number, zone: string | null) =>
     pickMandateEnd({ expires: input.expires, nowMs, zone, maxHours: deps.maxHours });
 
   return {
@@ -56,7 +60,7 @@ export function buildProposeMandate(
         };
       }
 
-      const zone = await deps.readZone(tx.wired);
+      const zone = await readConditionZone(deps.readZone, tx.wired);
 
       const end = pickEnd(input, tx.nowMs, zone);
 
@@ -64,7 +68,7 @@ export function buildProposeMandate(
     },
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: true }),
     describe: async (input, tx) => {
-      const zone = await deps.readZone(tx.wired);
+      const zone = await readWordsZone(deps.readZone, tx.wired);
 
       const end = pickEnd(input, tx.nowMs, zone);
       const ends = end.kind === 'ends' ? formatZonedISO(end.expiresAtMs, zone) : 'never';
@@ -88,14 +92,14 @@ export function buildProposeMandate(
       };
     },
     expiresAtMs: async (input, tx) => {
-      const zone = await deps.readZone(tx.wired);
+      const zone = await readConditionZone(deps.readZone, tx.wired);
 
       const end = pickEnd(input, tx.nowMs, zone);
 
       return end.kind === 'ends' ? end.expiresAtMs : tx.nowMs;
     },
     apply: async (tx, input) => {
-      const zone = await deps.readZone(tx.wired);
+      const zone = await readConditionZone(deps.readZone, tx.wired);
 
       const end = pickEnd(input, tx.action.askedAtMs, zone);
 
@@ -104,6 +108,8 @@ export function buildProposeMandate(
         return refuse(end.refusal);
       }
 
+      const wordsZone = zone ?? 'UTC';
+      const ruleIDs: string[] = [];
       const rules = [];
 
       for (const rule of input.rules) {
@@ -121,10 +127,18 @@ export function buildProposeMandate(
           },
         });
 
-        rules.push({ rule: written.shortID, ...toRuleWords(body, zone) });
+        ruleIDs.push(written.item.id);
+        rules.push({ rule: written.shortID, ...toRuleWords(body, wordsZone) });
       }
 
-      return done({ expiresAtMs: end.expiresAtMs, rules });
+      const mandate = await deps.writeOpened(tx, {
+        actionID: tx.action.id,
+        ruleIDs,
+        title: input.title,
+        expiresAtMs: end.expiresAtMs,
+      });
+
+      return done({ mandate, expiresAtMs: end.expiresAtMs, rules });
     },
   };
 }

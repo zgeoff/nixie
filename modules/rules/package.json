@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/threads": "workspace:*",
     "@heynixie/versions": "workspace:*",
     "@marcbachmann/cel-js": "catalog:",
     "@zgeoff/std": "catalog:",
@@ -17,6 +18,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/storage": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }
 }

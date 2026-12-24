@@ -179,8 +179,9 @@ test('it writes every rule, each ending with the mandate, when you say yes', asy
   expect(answered.value.result).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
-    sources: [expect.anything(), expect.anything()],
+    sources: [expect.anything(), expect.anything(), expect.anything()],
     value: {
+      mandate: expect.stringMatching(/^man_/u),
       expiresAtMs: Date.parse('2031-03-03T13:00:00Z'),
       rules: [
         {

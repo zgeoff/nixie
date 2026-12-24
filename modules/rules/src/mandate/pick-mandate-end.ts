@@ -4,11 +4,19 @@ import type { MandateRefusal } from './types.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
 
+const ZONE_UNKNOWN: MandateRefusal = {
+  code: 'zone_unknown',
+  message:
+    'The mandate was refused: zone_unknown. nixie does not know the time zone now, so it can not tell when the next midnight is. Propose again with expires.',
+};
+
 export interface MandateClock {
   // the ISO time the proposal gives, or undefined for the next midnight
   readonly expires: string | undefined;
   readonly nowMs: number;
-  readonly zone: string;
+
+  // null when it can't be read, so the next midnight is unknown
+  readonly zone: string | null;
   readonly maxHours: number;
 }
 
@@ -19,19 +27,23 @@ export type MandateEnd =
 // When a mandate ends: at the time it gives, or the next midnight in the zone, and never in the
 // past or past the longest mandate allowed.
 export function pickMandateEnd(clock: MandateClock): MandateEnd {
+  if (clock.expires === undefined && clock.zone === null) {
+    return { kind: 'refused', refusal: ZONE_UNKNOWN };
+  }
+
+  const zone = clock.zone ?? 'UTC';
+
   const expiresAtMs =
-    clock.expires === undefined
-      ? pickNextMidnight(clock.nowMs, clock.zone)
-      : Date.parse(clock.expires);
+    clock.expires === undefined ? pickNextMidnight(clock.nowMs, zone) : Date.parse(clock.expires);
 
   if (expiresAtMs <= clock.nowMs) {
-    return { kind: 'refused', refusal: buildPastRefusal(clock.nowMs, clock.zone) };
+    return { kind: 'refused', refusal: buildPastRefusal(clock.nowMs, zone) };
   }
 
   const latestAtMs = clock.nowMs + clock.maxHours * HOUR_MS;
 
   if (expiresAtMs > latestAtMs) {
-    const latest = formatZonedISO(latestAtMs, clock.zone);
+    const latest = formatZonedISO(latestAtMs, zone);
 
     return {
       kind: 'refused',

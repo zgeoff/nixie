@@ -13,7 +13,7 @@ export interface MandateFacts {
   readonly expiresAtMs: number | null;
   readonly nowMs: number;
 
-  // whether every rule the mandate wrote is still in force, unchanged
+  // whether one of the rules the mandate wrote is still in force, unchanged
   readonly isInForce: boolean;
 }
 

@@ -149,7 +149,7 @@ test('it lists one mandate in each state, the newest first', async () => {
   ]);
 });
 
-test('it shows a mandate by its ID, the proposal ID its card gave, title, state, expiry and rules in words', async () => {
+test('it shows a mandate that waits with no ID yet, the proposal ID its card gave, title, state, expiry and rules in words', async () => {
   const ctx = await setupTest();
 
   const asked = await ctx.proposeWith({
@@ -171,7 +171,7 @@ test('it shows a mandate by its ID, the proposal ID its card gave, title, state,
   expect(listed).toStrictEqual({
     mandates: [
       {
-        mandate: expect.stringMatching(/^act_/u),
+        mandate: null,
         proposal: asked.shortID,
         title: 'Evening notes',
         state: 'pending',
@@ -219,7 +219,7 @@ test('it keeps the state and end of a mandate whose proposal a forget erased, li
   expect(listed).toStrictEqual({
     mandates: [
       {
-        mandate: expect.stringMatching(/^act_/u),
+        mandate: expect.stringMatching(/^man_/u),
         proposal: asked.shortID,
         title: null,
         state: 'active',
@@ -275,28 +275,6 @@ test("it lists a rule of another caller's mandate that applies to the caller as 
       words: '**Allow** `rules.list-standing`.',
     },
   ]);
-});
-
-test('it lists a rule still in force as a standing rule once you retire the rest of its mandate', async () => {
-  const ctx = await setupTest();
-
-  await ctx.proposeWith({
-    title: 'Two notes',
-    rules: [
-      { ruling: 'allow', effects: ['notebook.write'] },
-      { ruling: 'allow', effects: ['notebook.tag'] },
-    ],
-  });
-
-  await ctx.answer('approve');
-  await ctx.retireRule('Two notes');
-
-  const listed = await ctx.listStanding();
-
-  expect({
-    states: listed.mandates.map((mandate) => mandate.state),
-    rules: listed.rules.map((rule) => rule.name),
-  }).toStrictEqual({ states: ['ended'], rules: ['Two notes', 'reads'] });
 });
 
 test('it lists the standing allow and ask rules that apply to the caller, and no deny rule or mandate rule', async () => {

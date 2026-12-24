@@ -95,6 +95,10 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // Only the conversation proposes a mandate.
     'rules.list-standing': ['you', 'conversation'],
     'rules.propose-mandate': ['you', 'conversation'],
+    'rules.end-mandate': ['you'],
+
+    // Only nixie's own round suggests a rule.
+    'rules.suggest': [],
 
     // The conversation offers the rules of a task it created. The offer always asks you.
     'rules.grant-task': ['you', 'conversation'],

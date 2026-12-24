@@ -1,4 +1,4 @@
-import type { ActionResult } from '@heynixie/kernel';
+import type { ActionResult, SubjectID } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import type { RulesOptions } from '../create-rules.ts';
@@ -15,6 +15,11 @@ type DeskOptions = Partial<Omit<RulesOptions, 'consent'>> & {
   readonly consent?: Partial<ConsentOptions>;
 };
 
+interface CardAnswer {
+  readonly choice: 'approve' | 'reject';
+  readonly edits?: readonly { readonly path: readonly string[]; readonly value: unknown }[];
+}
+
 // A host whose assistant runs commands, clicks, opens pages and sends mail under your rules, with
 // one mail account.
 export async function startDeskHost(options: DeskOptions = {}) {
@@ -25,53 +30,85 @@ export async function startDeskHost(options: DeskOptions = {}) {
 
   const contacted: string[] = [];
 
-  const rules = createRules({
-    maxMandateHours: 24,
-    readZone: () => Promise.resolve('UTC'),
-    ...options,
-    consent: {
-      you: YOU.id,
-      widensAccess: 'ask',
-      widenByRule: [],
-      alwaysAsk: [],
-      neverStanding: [],
-      tapLevels: 'none',
-      isPresent: (presence, level) => presence.evidence === 'fresh' || presence.evidence === level,
-      latestWordWins: true,
-      questionLimitMs: 72 * 60 * 60 * 1000,
-      ...options.consent,
-    },
-  });
+  // Everything a process builds as it starts, so a crash can start the next one on new parts.
+  const createParts = () => {
+    const rules = createRules({
+      maxMandateHours: 24,
+      readZone: () => Promise.resolve('UTC'),
+      ...options,
+      consent: {
+        you: YOU.id,
+        widensAccess: 'ask',
+        widenByRule: [],
+        alwaysAsk: [],
+        neverStanding: [],
+        tapLevels: 'none',
+        isPresent: (presence, level) =>
+          presence.evidence === 'fresh' || presence.evidence === level,
+        latestWordWins: true,
+        questionLimitMs: 72 * 60 * 60 * 1000,
+        ...options.consent,
+      },
+    });
 
-  const testHost = await startTestHost({
-    features: [
+    const features = [
       rules.feature,
       buildDeskFeature({ tried, outage }),
       buildTestFetch({ moves, contacted }),
-    ],
+    ] as const;
+
+    return { rules, features };
+  };
+
+  interface Running {
+    parts: ReturnType<typeof createParts>;
+
+    // Runs before the rules judge an action, so a test can crash nixie there.
+    onJudged: (operation: string) => void;
+  }
+
+  // The host binds to these ports once, so each reads the parts of the process that runs now.
+  const running: Running = { parts: createParts(), onJudged: () => {} };
+
+  const testHost = await startTestHost({
+    features: running.parts.features,
     actors: [YOU, ASSISTANT],
-    policy: rules.policy,
+    policy: (wired, input) => {
+      running.onJudged(input.operation);
+
+      return running.parts.rules.policy(wired, input);
+    },
+    onAnswered: (wired, answered) => running.parts.rules.recordAnswer(wired, answered),
     startMs: Date.UTC(2031, 2, 3, 9),
   });
 
-  const you = testHost.host.capability(YOU, [
-    'kernel.answer',
-    'kernel.questions',
-    'rules.change',
-    'rules.list',
-    'rules.test',
-    'desk.add-account',
-  ]);
+  const openHost = (host: typeof testHost) => ({
+    testHost: host,
+    you: host.host.capability(YOU, [
+      'kernel.answer',
+      'kernel.forget',
+      'kernel.pause',
+      'kernel.questions',
+      'kernel.resume',
+      'rules.change',
+      'rules.end-mandate',
+      'rules.list',
+      'rules.test',
+      'desk.add-account',
+    ]),
+    assistant: host.host.capability(ASSISTANT, [
+      'desk.run',
+      'desk.click',
+      'desk.mail',
+      'desk.print',
+      'web.open',
+    ]),
+  });
 
-  const assistant = testHost.host.capability(ASSISTANT, [
-    'desk.run',
-    'desk.click',
-    'desk.mail',
-    'web.open',
-  ]);
+  const open = { ...openHost(testHost) };
 
   const addAccount = async () => {
-    const added = await you.act('desk.add-account', {});
+    const added = await open.you.act('desk.add-account', {});
 
     invariant(added.kind === 'done', `the account was not added: ${added.kind}`);
 
@@ -79,35 +116,47 @@ export async function startDeskHost(options: DeskOptions = {}) {
   };
 
   const readCards = async () => {
-    const listed = await you.act('kernel.questions', { state: 'open' });
+    const listed = await open.you.act('kernel.questions', { state: 'open' });
 
     invariant(listed.kind === 'done', `the cards were not read: ${listed.kind}`);
 
     return listed.value;
   };
 
-  const answer = async (asked: ActionResult, choice: 'approve' | 'reject') => {
-    invariant(asked.kind === 'asked', `nothing was asked: ${asked.kind}`);
-
+  const answerCard = async (questionID: string, given: CardAnswer) => {
     const cards = await readCards();
 
-    const card = cards.find((open) => open.id === asked.questionID);
+    const card = cards.find((waiting) => waiting.id === questionID);
 
     invariant(card?.description.kind === 'drawn', 'the card is open');
 
-    return you.act('kernel.answer', {
+    return open.you.actByName('kernel.answer', {
       questionID: card.id,
-      choice,
+      ...given,
       seenDescriptionVersion: card.description.version,
     });
   };
 
+  const answer = (asked: ActionResult, choice: CardAnswer['choice']) => {
+    invariant(asked.kind === 'asked', `nothing was asked: ${asked.kind}`);
+
+    return answerCard(asked.questionID, { choice });
+  };
+
   return {
-    testHost,
-    rules,
+    get testHost() {
+      return open.testHost;
+    },
+    get rules() {
+      return running.parts.rules;
+    },
+    get you() {
+      return open.you;
+    },
+    get assistant() {
+      return open.assistant;
+    },
     clock: testHost.clock,
-    you,
-    assistant,
     tried,
     outage,
     moves,
@@ -115,6 +164,49 @@ export async function startDeskHost(options: DeskOptions = {}) {
     addAccount,
     readCards,
     answer,
-    writeRule: (body: RuleBody) => you.act('rules.change', { kind: 'write', body }),
+    answerCard,
+    writeRule: (body: RuleBody) => open.you.act('rules.change', { kind: 'write', body }),
+
+    // Has the assistant run a command, and answers its card.
+    answerRun: async (command: string, choice: CardAnswer['choice'] = 'approve') => {
+      const asked = await open.assistant.act('desk.run', { command });
+
+      await answer(asked, choice);
+
+      return asked;
+    },
+
+    // Has the assistant send a mail from the account, and answers its card.
+    answerMail: async (from: SubjectID<'desk.account'>, to: string) => {
+      const asked = await open.assistant.act('desk.mail', { from, to });
+
+      await answer(asked, 'approve');
+
+      return asked;
+    },
+
+    // Does one round of suggesting rules, and gives the cards of the suggestions that wait.
+    runSuggestRound: async () => {
+      await open.testHost.runWorker('rules.suggest-round');
+
+      const cards = await readCards();
+
+      return cards.filter((card) => card.operation === 'rules.suggest');
+    },
+
+    onJudged: (work: (operation: string) => void) => {
+      running.onJudged = work;
+    },
+
+    // Kills the host and starts the next one on the same store.
+    crash: async () => {
+      const parts = createParts();
+
+      const next = await open.testHost.crash(parts.features);
+
+      running.parts = parts;
+
+      Object.assign(open, openHost(next));
+    },
   };
 }

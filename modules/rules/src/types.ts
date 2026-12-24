@@ -1,4 +1,4 @@
-import type { SubjectRef } from '@heynixie/kernel';
+import type { Listing, SubjectRef } from '@heynixie/kernel';
 import type { z } from 'zod';
 import type { matchFieldsSchema, ruleBodySchema } from './schema/rule-body-schema.ts';
 
@@ -107,4 +107,12 @@ export interface InstalledNames {
   readonly effects: ReadonlySet<string>;
   readonly placeLists: ReadonlySet<string>;
   readonly causeTypes: ReadonlySet<string>;
+}
+
+// How an operation has its arguments, as it is installed now, for the rule offered for it.
+export interface OperationArguments {
+  readonly contentArgs: readonly string[] | null;
+  readonly pins: Listing['pins'];
+  readonly argumentNames: readonly string[];
+  readonly isBrought: boolean;
 }

@@ -19,6 +19,9 @@ export interface AlwaysAllowFacts {
   // how the operation has each argument pinned; exact for one it leaves out
   readonly pins: Readonly<Partial<Record<string, Pin>>>;
 
+  // the arguments that a rule for several actions checks nothing of, because their values differ
+  readonly differing?: ReadonlySet<string>;
+
   // a feature that another brought, such as a connected server's tools, whose rule names its effect
   // alone, because nobody marked which of its arguments are free text
   readonly isBrought: boolean;
@@ -137,9 +140,15 @@ function pickChecks(facts: AlwaysAllowFacts): PickedChecks {
 
   const given = new Set(entries.map(([name]) => name));
 
+  const isDiffering = (name: string): boolean => facts.differing?.has(name) === true;
+
   // An argument that this action left out would change a later one that gives it.
   const leftOut = facts.argumentNames.filter(
-    (name) => !given.has(name) && !contentArgs.has(name) && facts.pins[name] !== 'any',
+    (name) =>
+      !given.has(name) &&
+      !contentArgs.has(name) &&
+      !isDiffering(name) &&
+      facts.pins[name] !== 'any',
   );
 
   const checks: RuleCheck[] = leftOut.map((name) => ({ arg: name, op: 'left-out' }));
@@ -148,7 +157,7 @@ function pickChecks(facts: AlwaysAllowFacts): PickedChecks {
   for (const [name, value] of entries) {
     const pin = (Object.hasOwn(facts.pins, name) ? facts.pins[name] : undefined) ?? 'exact';
 
-    if (contentArgs.has(name)) {
+    if (contentArgs.has(name) || isDiffering(name)) {
       continue;
     }
 

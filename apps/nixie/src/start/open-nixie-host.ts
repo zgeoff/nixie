@@ -57,6 +57,7 @@ type NotYoursOperation =
   | 'devices.enrol'
   | 'tasks.send'
   | 'tasks.end'
+  | 'rules.suggest'
   | 'kernel.withdraw';
 
 export type { NixieHostDeps, NixiePlanOptions } from './build-nixie.ts';

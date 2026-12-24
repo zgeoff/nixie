@@ -7,4 +7,5 @@ export { renderCodeSpan } from './mandate/render-code-span.ts';
 export { renderHeld } from './words/render-held.ts';
 export { checkCondition } from './condition/check-condition.ts';
 export type { CardOffer, ConsentOptions, ListKeeper, Tap } from './policy/types.ts';
+export type { SuggestOptions } from './suggest/types.ts';
 export type { ConditionError, RuleBody, RuleCheck, MatchFields } from './types.ts';

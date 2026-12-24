@@ -4,12 +4,11 @@ import { P, match } from 'ts-pattern';
 import { z } from 'zod';
 import { renderRuleWords } from '../mandate/render-rule-words.ts';
 import type { RulesRuling } from '../match/pick-ruling.ts';
-import { buildAlwaysAllowRule } from '../propose/build-always-allow-rule.ts';
+import { buildOffer } from '../propose/build-offer.ts';
 import type { RuledUse } from '../types.ts';
 import { isNamed } from './is-named.ts';
 import { pickAlwaysAsk } from './pick-always-ask.ts';
 import { pickTap } from './pick-tap.ts';
-import { toContactPlace } from './to-contact-place.ts';
 import type { ConsentOptions, Tap } from './types.ts';
 
 export interface ConsentFacts {
@@ -214,7 +213,14 @@ function buildRuledAsk(
   const held = ruled.held === undefined ? {} : { held: { ...ruled.held, effects: input.effects } };
 
   const always =
-    credits.length > 0 || isNamed(consent.neverStanding, input) ? null : buildOffer(facts);
+    credits.length > 0 || isNamed(consent.neverStanding, input)
+      ? null
+      : buildOffer(input, facts.uses, {
+          contentArgs: input.contentArgs,
+          pins: facts.pins,
+          argumentNames: facts.argumentNames,
+          isBrought: facts.isBrought,
+        });
 
   // an offered rule never ends, so its words hold no time for a zone to read
   const offered =
@@ -226,26 +232,4 @@ function buildRuledAsk(
       : {};
 
   return withDetail(ask, { ...held, ...offered, ...pickErrors(ruled) });
-}
-
-function buildOffer(facts: ConsentFacts) {
-  const input = facts.input;
-
-  return buildAlwaysAllowRule({
-    operation: input.operation,
-    effects: input.effects,
-    actorID: input.actor.id,
-    input: input.input,
-    contentArgs: input.contentArgs === null ? 'unmarked' : new Set(input.contentArgs),
-    pins: facts.pins,
-    argumentNames: facts.argumentNames,
-    isBrought: facts.isBrought,
-    destinations: input.impact.destinations,
-    contacts:
-      input.impact.contacts === 'any'
-        ? 'any'
-        : input.impact.contacts.map((contact) => toContactPlace(contact)),
-    uses: facts.uses,
-    ...(input.impact.price === undefined ? {} : { price: input.impact.price }),
-  });
 }
