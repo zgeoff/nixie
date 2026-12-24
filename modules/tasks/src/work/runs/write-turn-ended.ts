@@ -6,6 +6,7 @@ import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { readEventWords } from '../../state/read-event-words.ts';
 import type { TaskRunRow, TasksScope } from '../../types.ts';
 import { readOwnAsks } from '../asks/read-own-asks.ts';
+import { writeAsksReplied } from '../asks/write-asks-replied.ts';
 import { cutLastError } from '../messages/cut-last-error.ts';
 import { parseEndingPayload } from '../state/parse-ending-payload.ts';
 import { readRun } from '../state/read-run.ts';
@@ -44,6 +45,7 @@ export async function writeTurnEnded(
 
   if (task.ending_event_id !== null) {
     await writeEndReason(tx, parts, task, run);
+    await writeAsksReplied(tx, parts, task, run);
     await writeRunEnded(tx, parts, run, { outcome: 'done', failure: null });
 
     return;
@@ -71,6 +73,7 @@ export async function writeTurnEnded(
     })
     .with('done', async () => {
       await writeReport(tx, parts, task, run);
+      await writeAsksReplied(tx, parts, task, run);
       await writeRunEnded(tx, parts, run, { outcome: 'done', failure: null });
     })
     .with('failed', 'cut', async (failed) => {

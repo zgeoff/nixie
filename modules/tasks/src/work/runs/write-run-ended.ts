@@ -1,7 +1,9 @@
 import type { WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import type { TaskRunRow, TasksScope } from '../../types.ts';
+import { readAsksByHearing } from '../asks/read-asks-by-hearing.ts';
 import { writeAskedEnded } from '../asks/write-asked-ended.ts';
+import { writeAsksEnded } from '../asks/write-asks-ended.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskParts } from '../types.ts';
 import { writeTaskEnded } from '../write-task-ended.ts';
@@ -29,13 +31,21 @@ export async function writeRunEnded(
 
   await writeRunClosed(tx, parts, run, { ...end, isThreadOver });
 
+  // What each task whose question is still open hears of the run.
+  const asked = end.outcome === 'failed' ? 'failed' : 'finished';
+
   if (isOver) {
     const state = isEnding ? 'ended' : end.outcome;
 
     await writeTaskEnded(tx, parts, run.task_id, state);
   } else if (isThreadOver) {
     // The next start is on a thread that never heard the question.
-    await writeAskedEnded(tx, parts, run.task_id, 'finished');
+    await writeAskedEnded(tx, parts, run.task_id, asked);
+  } else {
+    // A question that the run never read stays open for the next one, which is on the same thread.
+    const asks = await readAsksByHearing(tx, parts, run);
+
+    await writeAsksEnded(tx, parts, [...asks.heard, ...asks.gone], asked);
   }
 }
 

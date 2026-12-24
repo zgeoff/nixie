@@ -1,5 +1,12 @@
 import { useKey } from '@heynixie/kernel';
-import type { Scope, ServiceUse, SubjectRef, UseBinding, WiredTx } from '@heynixie/kernel';
+import type {
+  Scope,
+  ServiceUse,
+  SubjectRef,
+  UseBinding,
+  WiredRead,
+  WiredTx,
+} from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import type { Leave, OwnThreads } from '@heynixie/threads';
 import { AGENT_SERVICE } from '../../constants.ts';
@@ -26,6 +33,13 @@ export function createModelThreadsUse<S extends Scope>(
         lookAgain: running.lookAgain,
       }),
   });
+
+  const probeStepping = async (wired: WiredRead, threadID: string): Promise<boolean> => {
+    const isInStep = await running.isStepping(wired, threadID);
+    const isAsking = await attachment.getPorts().probeAsking(wired, threadID);
+
+    return isInStep || isAsking;
+  };
 
   const closeEnded = async (
     wired: WiredTx,
@@ -60,7 +74,7 @@ export function createModelThreadsUse<S extends Scope>(
     interrupt: running.interrupt,
     lookAgain: running.lookAgain,
     readWaiting: running.readWaiting,
-    isStepping: running.isStepping,
+    isStepping: probeStepping,
     countWaits: running.countWaits,
     readAllowed: running.readAllowed,
     readRecord: running.readRecord,

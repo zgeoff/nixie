@@ -16,6 +16,7 @@ import { reportMode, storedMeters } from '../state/stored-definition.ts';
 import type { TaskDefinition } from '../state/stored-definition.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 import { readTaskView } from '../view/read-task-view.ts';
+import { readUnread, unreadMessage } from '../view/read-unread.ts';
 import { readViewReader } from '../view/read-view-reader.ts';
 import { taskView } from '../view/task-view.ts';
 import { notFoundRefusal } from './change-refusal.ts';
@@ -47,6 +48,9 @@ const readTaskOutput = taskView.extend({
 
   // The last times that came late or went by.
   passed: z.array(passedView),
+
+  // What it was sent between two starts, which its next start reads.
+  unread: z.array(unreadMessage),
 });
 
 export function buildReadTask(
@@ -59,7 +63,7 @@ export function buildReadTask(
 > {
   return {
     description:
-      'Reads one task in full: its whole brief, what starts it, its tools, limits, skills, model and accounts, how it reports, what it waits for, and the last times that came late or were skipped. Use it before you change a task, or to say what a task does. For its past runs and their reports, use tasks_runs.',
+      'Reads one task in full: its whole brief, what starts it, its tools, limits, skills, model and accounts, how it reports, what it waits for, the last times that came late or were skipped, and the messages its next start will read. Use it before you change a task, or to say what a task does. For its past runs and their reports, use tasks_runs.',
     toolName: 'tasks_read',
     input: taskIDInput,
     output: readTaskOutput,
@@ -88,6 +92,8 @@ export function buildReadTask(
         limit: PASSED_MOST,
       });
 
+      const unread = await readUnread(tx, task.task_id);
+
       const definition = task.definition;
 
       return done({
@@ -113,6 +119,7 @@ export function buildReadTask(
           missed: time.missed,
           reason: time.reason,
         })),
+        unread: [...unread],
       });
     },
   };

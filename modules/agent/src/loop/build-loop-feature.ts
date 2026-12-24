@@ -21,6 +21,7 @@ import { buildAsksProjection } from './state/build-asks-projection.ts';
 import { buildRecordsProjection } from './state/build-records-projection.ts';
 import { createAsksTable } from './state/create-asks-table.ts';
 import { createLoopTables } from './state/create-loop-tables.ts';
+import { probeAsking } from './state/probe-asking.ts';
 import { readTurnState } from './state/read-turn-state.ts';
 import type { LoopTables } from './state/types.ts';
 import { writeFreshStart } from './state/write-fresh-start.ts';
@@ -52,6 +53,7 @@ export interface BuiltLoop {
   readonly buildAskWorker: (work: Worker<LoopScope>['work']) => Worker<LoopScope>;
   readonly startFresh: WiredPort<[threadID: string], void>;
   readonly readTurnState: WiredReadPort<[threadID: string], TurnState | null>;
+  readonly probeAsking: WiredReadPort<[threadID: string], boolean>;
 }
 
 const LOOK_EVERY_MS = 60 * 60_000;
@@ -106,6 +108,7 @@ export function buildLoopFeature(
       }),
     startFresh: kit.port(writeFreshStart),
     readTurnState: kit.readPort(readTurnState),
+    probeAsking: kit.readPort(probeAsking),
   };
 }
 

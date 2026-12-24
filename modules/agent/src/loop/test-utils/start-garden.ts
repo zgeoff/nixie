@@ -23,6 +23,7 @@ import type { ScriptedReply } from './build-scripted-provider.ts';
 import { buildScriptedSurface } from './build-scripted-surface.ts';
 import { pickConnectedSeq } from './pick-connected-seq.ts';
 import { pickGardenHarness } from './pick-garden-harness.ts';
+import { toGardenOrigin } from './to-garden-origin.ts';
 import type {
   GardenHooks,
   GardenModel,
@@ -144,7 +145,7 @@ export async function startGarden(options: GardenOptions = {}) {
             ...pickConnectedSeq(model.connectedSeqs, choice.provider),
             isPriced: true,
             ...(options.pictures === undefined ? {} : { pictures: options.pictures }),
-            reaches: [{ origin: toOrigin(choice.provider) }],
+            reaches: [{ origin: toGardenOrigin(choice.provider) }],
             send: sendBytes,
           };
         },
@@ -379,6 +380,8 @@ export async function startGarden(options: GardenOptions = {}) {
       testHost.read(parts.feature, (tx) => parts.running.readThreadModel(tx.wired, threadID)),
     readTurnState: (threadID: string) =>
       testHost.read(parts.feature, (tx) => parts.work.readTurnState(tx.wired, threadID)),
+    isStepping: (threadID: string) =>
+      testHost.read(parts.feature, (tx) => parts.work.isStepping(tx.wired, threadID)),
     readTranscriptRef: (threadID: string | null) =>
       testHost.read(parts.feature, (tx) =>
         parts.running.readTranscript(tx.wired, {
@@ -588,10 +591,4 @@ export async function startGarden(options: GardenOptions = {}) {
       return entries.flatMap((entry) => entry.text ?? []);
     },
   };
-}
-
-function toOrigin(provider: string): string {
-  return provider === 'greenhouse'
-    ? 'https://models.garden.test'
-    : `https://${provider}.garden.test`;
 }

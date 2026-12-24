@@ -46,6 +46,7 @@ export interface AgentPorts {
   readonly closeEnded: (wired: WiredTx, ended: EndedThread) => Promise<void>;
   readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
   readonly readTurnState: (wired: WiredRead, threadID: string) => Promise<TurnState | null>;
+  readonly probeAsking: (wired: WiredRead, threadID: string) => Promise<boolean>;
 }
 
 export interface Attachable {

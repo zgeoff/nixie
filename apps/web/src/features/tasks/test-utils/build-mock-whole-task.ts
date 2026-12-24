@@ -17,6 +17,7 @@ export function buildMockWholeTask(overrides: Partial<WholeTask> = {}): WholeTas
     context: { persona: true, memory: true },
     threadID: 'tasks/task-1',
     passed: [],
+    unread: [],
     ...overrides,
   };
 }

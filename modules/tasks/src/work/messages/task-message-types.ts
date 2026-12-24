@@ -145,7 +145,15 @@ const startMissed = threads.messages.type({
   pickShownAs,
   value: z.object({ name: z.string() }),
   formatWords: (shown) =>
-    `The task "${shown.name}" missed its only start time while it was held, so send it a message or set a new time to start it.`,
+    `The task "${shown.name}" missed its only start time while it was held. If it should still run, send it a message or set a new time.`,
+});
+
+// A one-off is paused before its only start as nothing else holds it then.
+const skipped = threads.messages.type({
+  pickShownAs,
+  value: z.object({ name: z.string() }),
+  formatWords: (shown) =>
+    `The task "${shown.name}" ended, because its only start time passed while it was paused. If it should still run, create it again.`,
 });
 
 // The messages tasks sends, by the name each is delivered under.
@@ -164,6 +172,7 @@ export const TASK_MESSAGE_TYPES = {
   ended,
   waitBroken,
   startMissed,
+  skipped,
 } as const;
 
 // The element that a model reads each in, as the messages of a task.

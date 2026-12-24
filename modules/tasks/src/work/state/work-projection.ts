@@ -4,6 +4,7 @@ import { match } from 'ts-pattern';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TaskChangeRow, TaskItemRow, TasksTables } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
+import { parseAskKeys } from './parse-ask-keys.ts';
 import { parseDefinition } from './parse-definition.ts';
 import { parseWorkClear } from './parse-work-clear.ts';
 import type { WorkClear } from './parse-work-clear.ts';
@@ -150,15 +151,26 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
         return;
       }
 
+      const open = await db
+        .selectFrom('tasks_asks')
+        .select('message_keys')
+        .where('run_id', '=', id)
+        .where('asked', '=', asked.clear.asked)
+        .executeTakeFirst();
+
+      const earlier = open === undefined ? [] : parseAskKeys(open.message_keys);
+      const keys = { message_keys: JSON.stringify([...earlier, asked.clear.messageKey]) };
+
       await db
         .insertInto('tasks_asks')
         .values({
           run_id: id,
           task_id: asked.clear.taskID,
           asked: asked.clear.asked,
+          ...keys,
           since_ms: event.atMs,
         })
-        .onConflict((conflict) => conflict.doNothing())
+        .onConflict((conflict) => conflict.doUpdateSet(keys))
         .execute();
 
       await setRun(db, id, { last_active_at_ms: event.atMs });
@@ -181,8 +193,10 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
           task_id: id,
           from_task_id: kept.clear.from,
           sent_by: kept.clear.by,
+          from_thread_id: kept.clear.threadID,
           actor_id: event.actorID,
           action_id: kept.clear.actionID,
+          at_ms: event.atMs,
         })
         .execute();
     })

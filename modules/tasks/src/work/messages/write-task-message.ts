@@ -2,7 +2,7 @@ import type { ApplyTx, ReadTx, SubjectRef } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import { CONVERSATION_ID, MESSAGE_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
 import { readAnsweredAsks } from '../asks/read-answered-asks.ts';
 import { writeAsksAnswered } from '../asks/write-asks-answered.ts';
@@ -15,6 +15,7 @@ import type { RefusedMessage } from './build-message-refusal.ts';
 import { readMessageReceiver } from './read-message-receiver.ts';
 import type { MessageReceiver } from './read-message-receiver.ts';
 import { renderHeldNote } from './render-held-note.ts';
+import { writeMessageUnwoken } from './write-message-unwoken.ts';
 import { writeTaskWoken } from './write-task-woken.ts';
 
 export interface TaskMessage {
@@ -64,7 +65,7 @@ async function writeKept(
   message: TaskMessage,
   task: TaskItem,
 ): Promise<MessageSent> {
-  const isFromUser = findAskingThread(tx.action.cause) === null;
+  const threadID = findAskingThread(tx.action.cause);
 
   const kept = await tx.append({
     kind: TASK_KINDS.messageKept,
@@ -72,7 +73,8 @@ async function writeKept(
     references: toTaskRefs(message.from).map((target) => ({ role: 'copies', target })),
     clear: {
       from: message.from?.task_id ?? null,
-      by: message.from === null ? pickSenderKind(isFromUser) : 'task',
+      by: message.from === null ? pickSenderKind(threadID === null) : 'task',
+      threadID,
       actionID: tx.action.id,
     },
     payload: {
@@ -147,7 +149,11 @@ async function writeDelivered(
   }
 
   if (threadID !== null && !delivered.wakes) {
-    await writeMessageUnwoken(tx, task ?? message.from, delivered.messageID);
+    const either = task ?? message.from;
+
+    invariant(either !== null, 'a message between threads has a task at one end');
+
+    await writeMessageUnwoken(tx, either, delivered.messageID);
   }
 
   if (task !== null) {
@@ -174,22 +180,6 @@ async function writeDelivered(
           })
         : null,
   };
-}
-
-// Keeps that a message woke nobody, which the thread's own record of it doesn't say.
-async function writeMessageUnwoken(
-  tx: ApplyTx<TasksScope, never>,
-  task: TaskItem | null,
-  messageID: string,
-): Promise<void> {
-  invariant(task !== null, 'a message between threads has a task at one end');
-
-  await tx.append({
-    kind: TASK_KINDS.messageUnwoken,
-    subject: { type: TASK_SUBJECT_TYPE, id: task.task_id },
-    references: [{ role: 'copies', target: { type: MESSAGE_SUBJECT_TYPE, id: messageID } }],
-    clear: { messageID },
-  });
 }
 
 async function readReceiverName(tx: ReadTx<TasksScope>, task: TaskItem | null): Promise<string> {

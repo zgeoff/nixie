@@ -4,6 +4,7 @@ import invariant from 'tiny-invariant';
 import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TaskRunRow, TasksScope } from '../../types.ts';
 import { writeAskedEnded } from '../asks/write-asked-ended.ts';
+import { writeAsksReplied } from '../asks/write-asks-replied.ts';
 import { LATE_MS, TASK_KINDS } from '../constants.ts';
 import { readEarlierStartMs } from '../runs/read-earlier-start-ms.ts';
 import { writeOneOffOpened } from '../runs/write-one-off-opened.ts';
@@ -14,6 +15,7 @@ import { writeStartedMessage } from '../runs/write-started-message.ts';
 import { probeAtWork } from '../state/probe-at-work.ts';
 import { readIdleRun } from '../state/read-idle-run.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
+import { readTaskName } from '../state/read-task-name.ts';
 import { readTask } from '../state/read-task.ts';
 import type { StartedBy, TaskItem, TaskParts } from '../types.ts';
 import { writeTaskEnded } from '../write-task-ended.ts';
@@ -78,6 +80,7 @@ export async function writeFired(
   // Its only time went by, so nothing is left to start it.
   if (fired.isLast && task.is_ongoing === 0 && runs.length === 0) {
     await writeTaskEnded(tx, parts, taskID, 'skipped');
+    await writeSkippedTold(tx, parts, task);
   }
 
   if (fired.isLast && task.is_ongoing === 1 && reason === 'held') {
@@ -96,6 +99,7 @@ async function writeIdleRunEnded(
   run: TaskRunRow,
 ): Promise<void> {
   await writeReport(tx, parts, task, run);
+  await writeAsksReplied(tx, parts, task, run);
   await writeRunClosed(tx, parts, run, { outcome: 'done', failure: null, isThreadOver: true });
   await writeAskedEnded(tx, parts, task.task_id, 'finished');
 }
@@ -129,4 +133,18 @@ async function writeStart(
   await writeStartedMessage(tx, parts, task, { threadID, runID, earlierAtMs });
 
   return threadID;
+}
+
+// The task has ended, so whoever made it hears that it never ran.
+async function writeSkippedTold(
+  tx: WriteTx<TasksScope>,
+  parts: TaskParts,
+  task: TaskItem,
+): Promise<void> {
+  await parts.messages.deliver(tx.wired, parts.options.threadID, 'skipped', {
+    key: `skipped/${task.task_id}`,
+    value: { name: await readTaskName(tx, task) },
+    copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
+    wake: true,
+  });
 }

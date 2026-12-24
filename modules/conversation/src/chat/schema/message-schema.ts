@@ -3,7 +3,15 @@ import { z } from 'zod';
 
 const fileIDsSchema = z.array(field.file()).optional();
 const actorAuthorSchema = z.object({ kind: z.literal('actor'), actorID: z.string() });
-const senderAuthorSchema = z.object({ kind: z.literal('sender'), sender: z.string() });
+
+const senderAuthorSchema = z.object({
+  kind: z.literal('sender'),
+  sender: z.string(),
+
+  // The thread that wrote it, when that isn't the conversation.
+  threadID: z.string().exactOptional(),
+});
+
 const authorSchema = z.discriminatedUnion('kind', [actorAuthorSchema, senderAuthorSchema]);
 const head = { messageID: z.string(), atMs: field.time() };
 

@@ -103,7 +103,11 @@ function pickAuthor(message: RecordedMessage): MessageAuthor {
     return { kind: 'actor', actorID: from.actorID };
   }
 
-  return from.kind === 'thread' && from.threadID === message.threadID
+  if (from.kind !== 'thread') {
+    return { kind: 'sender', sender: message.sender };
+  }
+
+  return from.threadID === message.threadID
     ? { kind: 'sender', sender: ASSISTANT_SENDER }
-    : { kind: 'sender', sender: message.sender };
+    : { kind: 'sender', sender: message.sender, threadID: from.threadID };
 }

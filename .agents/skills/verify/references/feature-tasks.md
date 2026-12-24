@@ -8,13 +8,14 @@ user can read, message, change, limit and stop it on its own page.
 - tasks-page: `/tasks` lists each open task with its state, what it waits for and its last report,
   and sets the limits of every task.
 - task-page: the page of one task has its brief, its runs, what it read and said, and a box to write
-  to it. "Change" opens a form.
+  to it. "Waiting for its next start" lists what a one-off was sent between its starts. "Change"
+  opens a form.
 - past-runs: `/tasks/ended` lists the runs that ended, and the start times that came late or were
   skipped.
 - report: a task's report comes into the conversation. The report of a task that a time started
   waits there for the user's next message.
-- asking: a task asks another task, waits, and goes on with the answer. Its page marks a message
-  that did not wake its reader.
+- asking: a task asks another task, waits, and goes on with the answer, which can be a message or
+  the last words of the other's run. Its page marks a message that did not wake its reader.
 - limits: a task run holds at its limit until the user raises the limit.
 - ongoing: a task that keeps one thread, and rests until a message comes.
 - notices: the conversation has a line for each task that the assistant scheduled, changed or
@@ -32,7 +33,8 @@ user can read, message, change, limit and stop it on its own page.
 
 - Ask in the conversation for work. The model creates the task.
 - Open "Tasks" in the main navigation, then press a task's name for its page, or "Past runs".
-- Press the name of a task in a line of the conversation.
+- Press the name of a task in a line of the conversation. The name beside a message from a task
+  opens the task's page at that message, or at the newest one when an older start sent it.
 
 ## How to drive it
 

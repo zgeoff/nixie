@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
@@ -207,4 +207,96 @@ test('it posts what you write to the task, and says when the task reads it later
       input: expect.objectContaining({ to: 'task-1', text: 'Mist the moss first.' }),
     }),
   );
+});
+
+test('it lists what a resting task was sent, with who sent each', async () => {
+  const ctx = setupTest(
+    buildMockWholeTask({
+      unread: [
+        { messageID: 'kept-1', from: 'user', taskID: null, text: 'Skip the moss.', atMs: 100 },
+        {
+          messageID: 'kept-2',
+          from: 'conversation',
+          taskID: null,
+          text: 'Bring a cloth.',
+          atMs: 200,
+        },
+        { messageID: 'kept-3', from: 'task', taskID: 'task-9', text: null, atMs: 300 },
+      ],
+    }),
+  );
+
+  const rendered = ctx.render();
+
+  const unread = await rendered.findByRole('region', { name: 'Waiting for its next start' });
+
+  const items = within(unread).getAllByRole('listitem');
+
+  expect(items.map((item) => item.textContent)).toStrictEqual([
+    expect.stringMatching(/^You .*Skip the moss\.$/u),
+    expect.stringMatching(/^The conversation .*Bring a cloth\.$/u),
+    expect.stringMatching(/^Another task .*— forgotten$/u),
+  ]);
+});
+
+test('it opens at the message that a link names by its time', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const scroll = spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    scroll.mockRestore();
+  });
+
+  const rendered = ctx.render();
+
+  await rendered.findByText('Is the moss dry?');
+  await rendered.router.navigate({ to: '/', hash: 'at-150' });
+
+  await waitFor(() => {
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  const opened = rendered.getByText('Is the moss dry?').closest('li');
+
+  expect(scroll.mock.contexts[0]).toBe(opened);
+});
+
+test('it waits for its newest messages before it opens at the one a link names', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const scroll = spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    scroll.mockRestore();
+  });
+
+  const rendered = ctx.render();
+
+  await rendered.findByText('Misted.');
+  await rendered.router.navigate({ to: '/$', params: { _splat: 'away' } });
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [
+      {
+        messageID: 'm-3',
+        who: 'assistant',
+        sentBy: { thread: 'tasks/task-1/run-1' },
+        atMs: 300,
+        text: 'Misted again.',
+        isCut: false,
+      },
+    ],
+    next: null,
+  });
+
+  await rendered.router.navigate({ to: '/', hash: 'at-300' });
+
+  await waitFor(() => {
+    expect(scroll).toHaveBeenCalled();
+  });
+
+  const opened = scroll.mock.contexts.map((item) =>
+    item instanceof HTMLElement ? item.textContent : null,
+  );
+
+  expect(opened).toStrictEqual(['The taskMisted again.']);
 });

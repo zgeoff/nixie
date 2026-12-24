@@ -164,8 +164,9 @@ export type Delivered =
   | { readonly kind: 'unknown' }
   | FileRefusal;
 
-// What became of a message the feature delivered. forgotten: nothing of what it said is left.
-export type DeliveredState = 'present' | 'forgotten';
+// What became of a message the feature delivered. unread: no step has taken it. present: a step took
+// it, or it only shows to the user. forgotten: nothing of what it said is left.
+export type DeliveredState = 'unread' | 'present' | 'forgotten';
 
 export type ThreadState = 'open' | 'ended';
 

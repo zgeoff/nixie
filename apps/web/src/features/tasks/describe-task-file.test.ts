@@ -7,7 +7,7 @@ import { buildMockTask } from './test-utils/build-mock-task.ts';
 test.each([
   ['tasks/task-1', { label: 'From the task “Seed order”', to: '/tasks/task-1' }],
   ['tasks/task-1/run-4', { label: 'From the task “Seed order”', to: '/tasks/task-1' }],
-  ['tasks/task-2', { label: 'From a task that was since forgotten', to: '/tasks/task-2' }],
+  ['tasks/task-2', { label: 'From a task that was since forgotten' }],
   ['conversation', null],
   [null, null],
 ])('it names the task whose thread is %s', async (threadID, origin) => {

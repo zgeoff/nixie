@@ -54,6 +54,15 @@ async function writeAsked(nixie: StoryNixie): Promise<void> {
     { text: 'I told them.', when: makeTaskMatch('Keep the seed list') },
     { toolUses: [ask('How many are left?')], when: makeTaskMatch('Plan the beds') },
     { text: 'I wait for the count.', when: makeTaskMatch('Plan the beds') },
+    {
+      toolUses: [
+        {
+          name: 'tasks_message',
+          input: { to: 'conversation', text: 'Is the tin in the shed?', asks: true },
+        },
+      ],
+      when: makeTaskMatch('Keep the seed list'),
+    },
     { text: 'I am still counting.', when: makeTaskMatch('Keep the seed list') },
     { text: 'Broad beans go in the long bed.', when: makeTaskMatch('Plan the beds') },
   );
@@ -64,7 +73,7 @@ async function writeAsked(nixie: StoryNixie): Promise<void> {
   await nixie.runWorker(TASKS);
   await nixie.runWorker(TASKS);
 
-  // The question still stands, and goes with the task.
+  // The asked task waits for an answer itself, so the second question stands, and goes with it.
   await nixie.act('tasks.stop', { taskID: asked });
   await nixie.runWorker(TASKS);
 }
