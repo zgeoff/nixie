@@ -134,6 +134,10 @@ export function createVault(options: VaultOptions) {
       throw new SecretRefusedError('a secret that you change keeps its own lock, so give no other');
     }
 
+    if (secret.make === 'key-pair') {
+      throw new SecretRefusedError('a key pair can’t be locked, because nixie signs with it');
+    }
+
     const all = await entries.list(tx);
 
     if (!all.kept.some((kept) => kept.ref === lockWith)) {
@@ -281,10 +285,13 @@ export function createVault(options: VaultOptions) {
     keyHolder,
 
     // The vault's own secrets, each in its caller's transaction. A put with lockWith takes the lock of
-    // the entry it names, while that one is locked.
+    // the entry it names, while that one is locked. A key pair takes none.
     entries: {
-      put: (tx: PutTx, secret: PutSecret, lockWith?: string): Promise<PutResult> =>
-        putEntry(tx.wired, tx.action, secret, lockWith),
+      put: <Secret extends PutSecret>(
+        tx: PutTx,
+        secret: Secret,
+        lockWith?: Secret extends { readonly make: 'key-pair' } ? undefined : string,
+      ): Promise<PutResult> => putEntry(tx.wired, tx.action, secret, lockWith),
 
       // Locks these under one new key, so nixie can't open them without your passkey. From this commit
       // nixie holds none of their values.
