@@ -95,6 +95,8 @@ test.each<[string, string]>([
   ['the same number with a hidden mark', `07700-${String.fromCodePoint(0x20_0b)}900123`],
   ['the same number in wide digits', '０７７００-９００１２３'],
   ['a number with the long mark of Japanese as its dash', '090ー1234ー5678'],
+  ['a number with the Chinese one as its dash', '090一1234一5678'],
+  ['a number with a Korean vowel as its dash', '090ㅡ1234ㅡ5678'],
   ['a number that is too short', '+12345'],
   ['a number that is too long', '+1234567890123456'],
   ['the subdomains of an IP address', '*.10.0.0.1'],

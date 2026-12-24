@@ -1,7 +1,7 @@
 import type { JsonObject } from '@heynixie/events';
 import type { V1BlockRuleChange } from '../types.ts';
 
-// The two reasons that v1 itself wrote for a change to a block rule. Neither names the place.
+// The two reasons that v1 gives when you block or unblock a place. Neither names the place.
 const KNOWN_REASONS: ReadonlySet<string> = new Set([
   'Added a place to the blocked rule',
   'Removed a place from the blocked rule',

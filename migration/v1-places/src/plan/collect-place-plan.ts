@@ -247,7 +247,7 @@ function collectRuleChangeParts(changes: readonly V1BlockRuleChange[]): readonly
       table: 'records',
       rows: changes.filter((change) => !isKnownReason(change.reason)).length,
       reason:
-        'the reason in a change to a rule of blocked places, when v1 did not write it itself; it could name a place',
+        'the reason in a change to a rule of blocked places, when it is not one of the two that v1 gives for a place added or removed; it could name a place',
     },
   ].filter((entry) => entry.rows > 0);
 }
