@@ -352,8 +352,6 @@ interface LinkRow { // notebook_links
 - `notebook.versions` queries `notebook_note_versions` itself, a page at a time, because `history()`
   has no pages. The length, model and thread of each version are in its `clear_json`.
   `findAskingThread(tx.action.cause)` gives the thread, and `readThreadModel` its model.
-- An old `notebook.linked` event that points at another note still reads. The projection leaves out
-  one that points at a bare event, since nothing checked it.
 - Titles, tags and text stay sealed. A list reads all the notes it needs with one `readMany`,
   filters by privacy from the table first and by tag second, and then cuts the page.
 - Search follows memory: `encodeQuery` in `prepare`, then `readHits` with an `isVisible` that checks
