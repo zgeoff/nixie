@@ -60,8 +60,8 @@ export function openRootKeyRing(rootKeyPath: string): OpenedKeyRing {
   };
 }
 
-// The vault looks for no shorter value, and a start refuses a form that the vault leaves in.
-const SHORTEST_KEY_TEXT = 8;
+// A shorter text is mostly padding, and may be a word that other text holds too.
+const SHORTEST_KEY_TEXT_BYTES = 24;
 
 // The key as the text that someone typed or a password generator made, without the spaces or the
 // newline around it. Null for a key of binary bytes, and for a text too short to look for.
@@ -74,5 +74,7 @@ function parseKeyText(bytes: Uint8Array): string | null {
     return null;
   }
 
-  return text.length < SHORTEST_KEY_TEXT || /\p{Cc}/u.test(text) ? null : text;
+  const hasControl = /[^\P{Cc}\s]/u.test(text);
+
+  return hasControl || Buffer.byteLength(text) < SHORTEST_KEY_TEXT_BYTES ? null : text;
 }

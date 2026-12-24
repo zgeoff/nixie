@@ -84,6 +84,7 @@ test.each([
   ['letters, digits and hyphens', 'thistle-Barrow-7731-fennel-Gate9'],
   ['quotes, a backslash and spaces', String.raw`thistle "Barrow"\7731 fennel-Gat`],
   ['a letter outside ASCII', 'thistle-Bärrow-7731-fennel-Gate'],
+  ['two lines', 'thistle-Barrow-7731\nfennel-Gate9'],
 ])('it gives a root key of %s as that text too', (_, text) => {
   const ctx = setupTest();
   const opened = openRootKeyRing(ctx.writeKeyOf(Buffer.from(text)));
@@ -103,13 +104,13 @@ test('it gives a root key of text without the newline that an editor leaves at i
 });
 
 test.each([
-  ['a byte that is not UTF-8', Buffer.from('thistle-Barrow-7731-fennel-Gateÿ', 'latin1')],
-  ['a control character', Buffer.from('thistle-Barrow-7731-fennel-Gate\0')],
-  ['spaces alone', Buffer.from(' '.repeat(32))],
-  ['a text too short for the scrub to look for', Buffer.from('thistle'.padEnd(32))],
-])('it gives no text for a root key that holds %s', (_, key) => {
+  ['a byte that is not UTF-8', 'thistle-Barrow-7731-fennel-Gateÿ', 'latin1'],
+  ['a control character', 'thistle-Barrow-7731-fennel-Gate\0', 'utf8'],
+  ['spaces alone', '                                ', 'utf8'],
+  ['an ordinary word and spaces', 'raincoat                        ', 'utf8'],
+] as const)('it gives no text for a root key that holds %s', (_, text, encoding) => {
   const ctx = setupTest();
-  const opened = openRootKeyRing(ctx.writeKeyOf(key));
+  const opened = openRootKeyRing(ctx.writeKeyOf(Buffer.from(text, encoding)));
 
   invariant(opened.kind === 'opened', 'the key ring opens');
 

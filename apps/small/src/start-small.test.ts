@@ -238,13 +238,13 @@ test('it scrubs a root key of text where JSON or a URL escapes it, and leaves it
   );
 });
 
-test('it starts with a root key of text that is too short to scrub', async () => {
-  const ctx = await setupTest(new TextEncoder().encode('thistle'.padEnd(32)));
+test('it starts with a root key of words and spaces that the mark for a secret holds', async () => {
+  const ctx = await setupTest(new TextEncoder().encode('secret removed'.padEnd(32)));
   const small = await ctx.start();
 
-  small.log('shed.said', { note: 'a thistle by the gate' });
+  small.log('shed.said', { note: 'the secret removed the weeds' });
 
   expect(ctx.lines.at(-1)).toBe(
-    JSON.stringify({ event: 'shed.said', note: 'a thistle by the gate' }),
+    JSON.stringify({ event: 'shed.said', note: 'the secret removed the weeds' }),
   );
 });
