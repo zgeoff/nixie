@@ -33,7 +33,7 @@
   ],
   "differences": [
     {
-      "what": "v1 and v2 word the conversation's system prompt differently. v2's names no persona until the user writes one, has no line on moments, doesn't say to talk to tasks with a tool, says in one phrase that each pasted, dropped or attached file isn't the user's own words, where v1 names each kind, says the same of what a reminder delivers as of what a task sends, names no task-message element, and says that the names and reports tasks_list returns are data",
+      "what": "v1 and v2 word the conversation's system prompt differently. v2's names no persona until the user writes one, has no line on moments, doesn't say to talk to tasks with a tool, says that each file a marker names isn't the user's own words, where v1 names each image and each audio file, says the same of what a reminder delivers as of what a task sends, names no task-message element, and says that the names and reports tasks_list returns are data",
       "why": {
         "kind": "step",
         "step": "10c"
