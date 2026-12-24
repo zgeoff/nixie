@@ -65,6 +65,10 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
   // The conversion build's tasks feature, which takes what the importer carries over.
   const working = createTasks({
+    threadID: 'conversation',
+    toToolName: (operation) => operation,
+    listTriggers: () => ['time.at', 'time.repeats', 'conversation.quiet'],
+    listModels: () => Promise.resolve([]),
     listTools: () => [
       { name: 'notes_list', operation: 'notes.list', broughtBy: null, canRun: true },
     ],

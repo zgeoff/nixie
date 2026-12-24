@@ -16,6 +16,17 @@ export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
     'skills.retire',
     { operations: ['skills.restore'], reason: "v1's skill.retire restored a retired skill too" },
   ],
+  [
+    'tasks.create',
+    { operations: ['tasks.change'], reason: "v1's task.define changed a task's definition too" },
+  ],
+  [
+    'tasks.list',
+    {
+      operations: ['tasks.read', 'tasks.runs'],
+      reason: 'v1 listed the definitions and the runs of tasks with tools of their own',
+    },
+  ],
 ]);
 
 // by the v1 effect an effects-only hold lists

@@ -23,8 +23,10 @@ test.each<MismatchCase>([
     staged: {
       clear: {
         isOngoing: false,
-        actions: [{ name: 'notes.write', source: 'nixie' }],
-        context: { persona: true, memory: false },
+        definition: {
+          actions: [{ name: 'notes.write', source: 'nixie' }],
+          context: { persona: true, memory: false },
+        },
       },
     },
     expected: ["v1 task schedule digest: its task's tools differ from the v1 schedule's"],
@@ -34,8 +36,10 @@ test.each<MismatchCase>([
     staged: {
       clear: {
         isOngoing: true,
-        actions: [{ name: 'notes.list', source: 'nixie' }],
-        context: { persona: true, memory: false },
+        definition: {
+          actions: [{ name: 'notes.list', source: 'nixie' }],
+          context: { persona: true, memory: false },
+        },
       },
     },
     expected: [
@@ -47,8 +51,10 @@ test.each<MismatchCase>([
     staged: {
       clear: {
         isOngoing: false,
-        actions: [{ name: 'notes.list', source: 'nixie' }],
-        context: { persona: true, memory: true },
+        definition: {
+          actions: [{ name: 'notes.list', source: 'nixie' }],
+          context: { persona: true, memory: true },
+        },
       },
     },
     expected: ['v1 task schedule digest: its task reads another persona or memory than v1 gave it'],
@@ -119,8 +125,10 @@ test.each<MismatchCase>([
         taskID: 'digest-1',
         clear: {
           isOngoing: false,
-          actions: [{ name: 'notes.list', source: 'nixie' }],
-          context: { persona: true, memory: false },
+          definition: {
+            actions: [{ name: 'notes.list', source: 'nixie' }],
+            context: { persona: true, memory: false },
+          },
         },
         waits: [wait],
         afterMs: 1000,
@@ -153,7 +161,10 @@ test("it reports a task that doesn't keep the v1 task's ID", () => {
     [
       {
         taskID: 'minted-1',
-        clear: { isOngoing: false, actions: [], context: { persona: true, memory: false } },
+        clear: {
+          isOngoing: false,
+          definition: { actions: [], context: { persona: true, memory: false } },
+        },
         waits: [wait],
         afterMs: null,
       },
@@ -173,7 +184,10 @@ test('it reports a converted task the staged log creates twice', () => {
 
   const task = {
     taskID: 'dentist-1',
-    clear: { isOngoing: false, actions: [], context: { persona: true, memory: false } },
+    clear: {
+      isOngoing: false,
+      definition: { actions: [], context: { persona: true, memory: false } },
+    },
     waits: [wait],
     afterMs: null,
   };

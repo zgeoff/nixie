@@ -75,8 +75,9 @@ export function collectTaskMismatches(
 
 function pickContentMismatch(expected: ConvertedTask, task: StagedTask): string | null {
   const clear = isRecord(task.clear) ? task.clear : {};
+  const definition = isRecord(clear['definition']) ? clear['definition'] : {};
 
-  if (!isSameList(collectActionNames(clear['actions']), expected.actions)) {
+  if (!isSameList(collectActionNames(definition['actions']), expected.actions)) {
     return "its task's tools differ from the v1 schedule's";
   }
 
@@ -86,7 +87,7 @@ function pickContentMismatch(expected: ConvertedTask, task: StagedTask): string 
       : 'its task keeps its context, where v1 started afresh each time';
   }
 
-  const context = isRecord(clear['context']) ? clear['context'] : {};
+  const context = isRecord(definition['context']) ? definition['context'] : {};
 
   if (
     context['persona'] !== expected.context.persona ||
