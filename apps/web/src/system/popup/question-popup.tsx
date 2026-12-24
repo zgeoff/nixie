@@ -61,6 +61,7 @@ function WaitingCard(): ReactNode {
     cards: page.cards,
     frontID,
     dismissed: dismissed.keys,
+    busyIDs: page.busyIDs,
     nowMs: page.nowMs,
   });
 
@@ -94,6 +95,7 @@ function WaitingCard(): ReactNode {
         </Link>
         <button
           className={pageStyles.button}
+          disabled={pressableID !== front.question.id}
           onClick={() => {
             dismissed.dismiss(buildDismissKey(front.question));
           }}

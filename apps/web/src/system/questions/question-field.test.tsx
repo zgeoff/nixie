@@ -36,7 +36,11 @@ test.each<[string, Field, string | null, RegExp]>([
   ],
   [
     'a long list',
-    { label: 'Beds', value: '- a\n- b\n- c\n- d\n- e\n- f' },
+    {
+      label: 'Beds',
+      value: '- a\n- b\n- c\n- d\n- e\n- f',
+      edit: { kind: 'list' as const, path: ['beds'] },
+    },
     null,
     /^<details><summary>6 items<\/summary>- a\n- b\n- c\n- d\n- e\n- f<\/details>$/u,
   ],

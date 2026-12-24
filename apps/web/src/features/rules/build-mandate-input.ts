@@ -38,6 +38,13 @@ export function buildMandateInput(draft: MandateDraft, zone: string): BuiltManda
 
     const { name: _name, ...body } = built.body;
 
+    if (Object.keys(body).every((key) => key === 'ruling' || key === 'note')) {
+      return {
+        kind: 'invalid',
+        message: `Rule ${String(index + 1)}: say what it allows. An empty rule allows everything.`,
+      };
+    }
+
     rules.push({ ...body, ruling: 'allow' });
   }
 

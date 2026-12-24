@@ -10,7 +10,7 @@ test('it tests a draft that replaces a rule in force against the action the owne
       changesData: true,
       undoable: false,
       widensAccess: false,
-      destinationsText: 'email gardener@example.test\n\nweb seeds.example.test',
+      destinationsText: 'address gardener@example.test\n\nweb seeds.example.test',
       priceText: '',
       usesText: '',
       effectsText: '',
@@ -30,7 +30,7 @@ test('it tests a draft that replaces a rule in force against the action the owne
           undoable: false,
           widensAccess: false,
           destinations: [
-            { kind: 'email', id: 'gardener@example.test' },
+            { kind: 'address', id: 'gardener@example.test' },
             { kind: 'web', id: 'seeds.example.test' },
           ],
         },
@@ -208,7 +208,7 @@ test.each([
   ['input that is not JSON', { inputText: '{bed' }, "The action's input must be a JSON object."],
   [
     'a destination with no ID',
-    { destinationsText: 'email' },
+    { destinationsText: 'address' },
     'Write each destination as its kind, a space, then its ID.',
   ],
 ])('it refuses %s', (_case, change, message) => {

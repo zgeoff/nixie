@@ -29,7 +29,7 @@ export function placeCards(
         !isPutOff(question, nowMs) &&
         !busyIDs.has(question.id);
 
-      const part = isBack ? 'new' : held;
+      const part = isBack ? 'back' : held;
 
       return [question.id, part];
     }),

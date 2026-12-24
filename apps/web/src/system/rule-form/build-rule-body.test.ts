@@ -23,7 +23,7 @@ test('it reads an ID alone as a task, and joins the places of one kind', () => {
       ...buildEmptyRuleDraft(),
       name: 'seeds',
       partOf: 'tasks.run\nseed-order',
-      places: 'email sam@shop.example\nhost seeds.example\nemail  ines@shop.example',
+      places: 'address sam@shop.example\nhost seeds.example\naddress  ines@shop.example',
     },
     'UTC',
   );
@@ -37,7 +37,7 @@ test('it reads an ID alone as a task, and joins the places of one kind', () => {
       subjects: [{ type: 'tasks.task', id: 'seed-order' }],
       impact: {
         destinations: [
-          { kind: 'email', in: ['sam@shop.example', 'ines@shop.example'] },
+          { kind: 'address', in: ['sam@shop.example', 'ines@shop.example'] },
           { kind: 'host', in: ['seeds.example'] },
         ],
       },

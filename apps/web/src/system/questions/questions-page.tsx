@@ -4,6 +4,7 @@ import { css } from '../../styled-system/css';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { pageStyles } from '../shell/page-styles.ts';
+import type { IdleAnswer } from './approve-routine.tsx';
 import { ApproveRoutine } from './approve-routine.tsx';
 import { isPutOff } from './is-put-off.ts';
 import { isSettledAnswer } from './is-settled-answer.ts';
@@ -27,6 +28,20 @@ const top = css({
 });
 
 const parted = css({ display: 'flex', flexDirection: 'column', gap: '3' });
+
+// as tall as the line of a closed card
+const cameBack = css({
+  alignItems: 'center',
+  borderRadius: 'lg',
+  borderWidth: '1px',
+  color: 'textMuted',
+  display: 'flex',
+  fontSize: 'sm',
+  minHeight: '4.875rem',
+  paddingInline: '4',
+});
+
+const idleList = css({ fontSize: 'sm' });
 const summary = css({ cursor: 'pointer', fontSize: 'lg', fontWeight: 'semibold' });
 
 // Everything that waits for you: what nixie can't tell the outcome of, what always asks, what is routine
@@ -36,9 +51,16 @@ export function QuestionsPage(): ReactNode {
   const page = useQuestionCards({ state: 'open' });
   const [answeringIDs, setAnsweringIDs] = useState<ReadonlySet<string>>(new Set());
   const [openIDs, setOpenIDs] = useState<ReadonlySet<string>>(new Set());
+  const [idle, setIdle] = useState<readonly IdleAnswer[]>([]);
   const [selectedIDs, setSelectedIDs] = useState<ReadonlySet<string>>(new Set());
   const cards = page.cards;
-  const routine = pickRoutineCards(cards, page.busyIDs, page.nowMs);
+
+  const pickPart = (part: CardPart): readonly PageCard[] =>
+    cards.filter((card) => card.part === part);
+
+  // One press approves only cards that stood here as the page opened, never one that has just come.
+  const routineCards = pickPart('routine');
+  const routine = pickRoutineCards(routineCards, page.busyIDs, page.nowMs);
 
   const routineIDs = new Set(routine.map((question) => question.id));
 
@@ -71,7 +93,7 @@ export function QuestionsPage(): ReactNode {
       onToggle: () => {
         setOpenIDs((current) => toggle(current, id, !isOpen));
       },
-      ...(card.part === 'routine' ? { selection } : {}),
+      ...(card.part === 'routine' && routineCards.length > 1 ? { selection } : {}),
     };
 
     return (
@@ -90,10 +112,9 @@ export function QuestionsPage(): ReactNode {
     );
   };
 
-  const pickPart = (part: CardPart): readonly PageCard[] =>
-    cards.filter((card) => card.part === part);
-
-  const later = pickPart('later');
+  // a card that came back leaves its place empty here, so the lines below it stay where they are
+  const later = cards.filter((card) => card.part === 'later' || card.part === 'back');
+  const laterCount = pickPart('later').length;
 
   return (
     <main className={pageStyles.page}>
@@ -102,12 +123,19 @@ export function QuestionsPage(): ReactNode {
         <ApproveRoutine
           isDisabled={isCatchingUp || cards.some((card) => !card.areNamesSettled)}
           onAnswering={(questions) => {
+            if (questions.length > 0) {
+              setIdle([]);
+            }
+
             setAnsweringIDs(new Set(questions.map((question) => question.id)));
           }}
           onSettled={(question, answer) => {
             page.onSettled(question, answer);
 
             setSelectedIDs((current) => toggle(current, question.id, false));
+          }}
+          onIdle={(answer) => {
+            setIdle((current) => [...current, answer]);
           }}
           questions={routine}
           selectedIDs={selectedIDs}
@@ -132,15 +160,32 @@ export function QuestionsPage(): ReactNode {
       <RoutineGroups cards={pickPart('routine')} renderCard={renderCard} />
       {later.length === 0 ? null : (
         <details aria-label="Put off">
-          <summary className={summary}>Put off ({later.length})</summary>
-          <div className={parted}>{later.map((card) => renderCard(card))}</div>
+          <summary className={summary}>Put off ({laterCount})</summary>
+          <div className={parted}>
+            {later.map((card) =>
+              card.part === 'back' ? (
+                <p className={cameBack} key={card.question.id}>
+                  This came back. It stands at the end of the page.
+                </p>
+              ) : (
+                renderCard(card)
+              ),
+            )}
+          </div>
         </details>
       )}
       <CardsPart
-        cards={pickPart('new')}
+        cards={cards.filter((card) => card.part === 'new' || card.part === 'back')}
         renderCard={renderCard}
         title="New since you opened this page"
       />
+      {idle.length === 0 ? null : (
+        <ul aria-label="Answers that changed nothing" className={idleList} role="status">
+          {idle.map((answer) => (
+            <li key={answer.questionID}>{answer.text}</li>
+          ))}
+        </ul>
+      )}
     </main>
   );
 }

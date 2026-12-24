@@ -127,7 +127,7 @@ export function RuleForm(props: RuleFormProps): ReactNode {
         />
       </label>
       <label className={field}>
-        Places, one a line, such as email sam@shop.example, or nowhere
+        Places, one a line, such as address sam@shop.example, or nowhere
         <textarea
           className={box}
           onChange={(event) => {

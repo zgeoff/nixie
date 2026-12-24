@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { NoAnswerError } from '../act/no-answer-error.ts';
@@ -17,6 +16,12 @@ import type { AnswerResult, Question } from './types.ts';
 
 const wide = css({ flexBasis: 'full', fontSize: 'sm' });
 
+// An answer that ran nothing, with why.
+export interface IdleAnswer {
+  readonly questionID: string;
+  readonly text: string;
+}
+
 export interface ApproveRoutineProps {
   // the routine questions that wait, as their cards show them
   readonly questions: readonly Question[];
@@ -26,33 +31,24 @@ export interface ApproveRoutineProps {
   // told which questions the press answers as it starts, and none once it ends
   readonly onAnswering: (questions: readonly Question[]) => void;
   readonly onSettled: (question: Question, answer: PageAnswer) => void;
-}
 
-// An answer that ran nothing, with why.
-interface IdleAnswer {
-  readonly questionID: string;
-  readonly text: string;
+  // told each answer that ran nothing, for the page to list below the cards, where it moves none
+  readonly onIdle: (idle: IdleAnswer) => void;
 }
 
 // Approves each routine question, or each one you ticked, with an answer of its own, in the order of the
-// page, so one that changed or failed holds no other back. It lists each answer that changed nothing,
-// because the card of one is folded.
+// page, so one that changed or failed holds no other back.
 export function ApproveRoutine(props: ApproveRoutineProps): ReactNode {
   const press = usePress('kernel.answer', null);
   const queryClient = useQueryClient();
-  const [idle, setIdle] = useState<readonly IdleAnswer[]>([]);
   const selected = props.questions.filter((question) => props.selectedIDs.has(question.id));
 
   const markIdle = (question: Question, reason: string): void => {
-    const text = `${readSentence(question)}: ${reason}`;
-
-    setIdle((current) => [...current, { questionID: question.id, text }]);
+    props.onIdle({ questionID: question.id, text: `${readSentence(question)}: ${reason}` });
   };
 
   const approve = useMutation({
     onMutate: (questions: readonly Question[]) => {
-      setIdle([]);
-
       props.onAnswering(questions);
     },
     mutationFn: async (questions: readonly Question[]) => {
@@ -87,7 +83,7 @@ export function ApproveRoutine(props: ApproveRoutineProps): ReactNode {
 
   return (
     <>
-      {props.questions.length > 1 || approve.isPending ? (
+      {props.questions.length > 1 || selected.length > 0 || approve.isPending ? (
         <div className={pageStyles.actions}>
           <button
             className={pageStyles.button}
@@ -99,16 +95,18 @@ export function ApproveRoutine(props: ApproveRoutineProps): ReactNode {
           >
             Approve selected
           </button>
-          <button
-            className={pageStyles.button}
-            disabled={props.isDisabled || approve.isPending}
-            onClick={() => {
-              approve.mutate(props.questions);
-            }}
-            type="button"
-          >
-            Approve all {props.questions.length} routine
-          </button>
+          {props.questions.length > 1 || approve.isPending ? (
+            <button
+              className={pageStyles.button}
+              disabled={props.isDisabled || approve.isPending}
+              onClick={() => {
+                approve.mutate(props.questions);
+              }}
+              type="button"
+            >
+              Approve all {props.questions.length} routine
+            </button>
+          ) : null}
         </div>
       ) : null}
       <PressWait press={press} />
@@ -118,13 +116,6 @@ export function ApproveRoutine(props: ApproveRoutineProps): ReactNode {
           it again.
         </p>
       ) : null}
-      {idle.length === 0 ? null : (
-        <ul aria-label="Answers that changed nothing" className={wide} role="status">
-          {idle.map((line) => (
-            <li key={line.questionID}>{line.text}</li>
-          ))}
-        </ul>
-      )}
     </>
   );
 }

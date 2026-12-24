@@ -221,6 +221,7 @@ test('it says no more that a mandate is in force once it has ended', async () =>
   const title = await rendered.findByLabelText('Title');
 
   await ctx.user.type(title, 'Handle my invites');
+  await ctx.user.type(rendered.getByLabelText(/^Actions/u), 'calendar.answer');
 
   ctx.updateValue('rules.list-standing', {
     mandates: [buildMockListedMandate({ mandate: 'man_4k2', state: 'ended' })],
@@ -251,6 +252,7 @@ test('it keeps the form and says why when nixie refuses the end', async () => {
   const title = await rendered.findByLabelText('Title');
 
   await ctx.user.type(title, 'Handle my invites');
+  await ctx.user.type(rendered.getByLabelText(/^Actions/u), 'calendar.answer');
   await ctx.user.click(rendered.getByRole('button', { name: 'Start the mandate' }));
 
   await waitFor(() => {

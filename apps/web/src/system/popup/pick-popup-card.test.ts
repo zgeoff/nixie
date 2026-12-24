@@ -27,6 +27,7 @@ test('it shows the newest card that waits, and counts the others', () => {
     cards: [ctx.older, ctx.newer],
     frontID: null,
     dismissed: new Set(),
+    busyIDs: new Set(),
     nowMs: 10,
   });
 
@@ -40,13 +41,14 @@ test('it keeps the card in front when a newer one comes', () => {
     cards: [ctx.older, ctx.newer],
     frontID: 'older',
     dismissed: new Set(),
+    busyIDs: new Set(),
     nowMs: 10,
   });
 
   expect(picked).toStrictEqual({ front: ctx.older, othersCount: 1 });
 });
 
-test('it keeps the card you answered here until you go on, and drops one answered elsewhere', () => {
+test('it keeps the card you answered here until you go on, and drops one answered elsewhere unless your answer is on its way', () => {
   const ctx = setupTest();
 
   const answered = {
@@ -59,14 +61,22 @@ test('it keeps the card you answered here until you go on, and drops one answere
   };
 
   const gone = { ...ctx.older, outcome: { kind: 'gone' as const } };
-  const state = { frontID: 'older', dismissed: new Set<string>(), nowMs: 10 };
+
+  const state = {
+    frontID: 'older',
+    dismissed: new Set<string>(),
+    busyIDs: new Set<string>(),
+    nowMs: 10,
+  };
 
   expect([
     pickPopupCard({ ...state, cards: [answered, ctx.newer] }),
     pickPopupCard({ ...state, cards: [gone, ctx.newer] }),
+    pickPopupCard({ ...state, cards: [gone, ctx.newer], busyIDs: new Set(['older']) }),
   ]).toStrictEqual([
     { front: answered, othersCount: 1 },
     { front: ctx.newer, othersCount: 0 },
+    { front: gone, othersCount: 1 },
   ]);
 });
 
@@ -83,8 +93,8 @@ test('it leaves out a card you dismissed or put off, and shows that one again on
   const cards = [ctx.older, later];
 
   expect([
-    pickPopupCard({ cards, dismissed, frontID: null, nowMs: 49 }),
-    pickPopupCard({ cards, dismissed, frontID: null, nowMs: 50 }),
+    pickPopupCard({ cards, dismissed, busyIDs: new Set(), frontID: null, nowMs: 49 }),
+    pickPopupCard({ cards, dismissed, busyIDs: new Set(), frontID: null, nowMs: 50 }),
   ]).toStrictEqual([
     { front: null, othersCount: 0 },
     { front: later, othersCount: 0 },

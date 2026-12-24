@@ -14,21 +14,18 @@ import {
 import { parseMandateInput } from './parse-mandate-input.ts';
 import { parseRuleIDs } from './parse-rule-ids.ts';
 import { pickMandateState } from './pick-mandate-state.ts';
-import type { RuleWording } from './render-rule-words.ts';
 import { toRuleWords } from './to-rule-words.ts';
 
 export interface ListStandingDeps {
-  // the user, who reads the words with no marks on them
-  readonly you: string;
   readonly readZone: WiredReadPort<[], string>;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
 }
 
 type ListStandingOutput = z.output<typeof listStandingOutputSchema>;
 
-// What the caller may already do without asking: the newest mandates, whoever
-// started them, and the standing allow
-// and ask rules that apply to it. A mandate's rules show under the mandate while it is in force.
+// What the caller may already do without asking: the newest mandates, whoever started them, and the
+// standing allow and ask rules that apply to it. A mandate's rules show under the mandate while it is
+// in force.
 export function buildListStanding(
   deps: ListStandingDeps,
 ): Operation<RulesScope, Record<string, never>, ListStandingOutput> {
@@ -44,7 +41,6 @@ export function buildListStanding(
       const zone = await readWordsZone(deps.readZone, tx.wired);
 
       const caller = tx.action.actor.id;
-      const wording = caller === deps.you ? 'plain' : 'marked';
 
       const proposals = await tx.readOwnActions(PROPOSE_MANDATE_OPERATION, {
         limit: MANDATE_READ_LIMIT,
@@ -75,9 +71,7 @@ export function buildListStanding(
       }));
 
       const mandates = proposed
-        .flatMap((proposal) =>
-          collectMandate(proposal, { nowMs: tx.nowMs, zone, wording, heldIDs }),
-        )
+        .flatMap((proposal) => collectMandate(proposal, { nowMs: tx.nowMs, zone, heldIDs }))
         .slice(0, MANDATE_LIST_LIMIT);
 
       // A rule lists under its mandate while the mandate holds it and its proposal still says what it
@@ -110,7 +104,7 @@ export function buildListStanding(
             ruling: body.ruling,
             version: rule.version,
             body,
-            ...toRuleWords(body, zone, wording),
+            ...toRuleWords(body, zone),
           },
         ];
       });
@@ -131,7 +125,6 @@ interface Proposal {
 interface MandateContext {
   readonly nowMs: number;
   readonly zone: string;
-  readonly wording: RuleWording;
   readonly heldIDs: ReadonlySet<string>;
 }
 
@@ -173,7 +166,7 @@ function collectMandate(
       title: input?.title ?? null,
       state,
       expiresAtMs,
-      rules: rules.map((rule) => toRuleWords(rule, context.zone, context.wording)),
+      rules: rules.map((rule) => toRuleWords(rule, context.zone)),
     },
   ];
 }

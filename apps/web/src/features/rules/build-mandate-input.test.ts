@@ -20,7 +20,11 @@ test('it leaves the end to nixie when the field is empty', () => {
 
 test('it gives the instant of the end on the clock of the zone', () => {
   const built = buildMandateInput(
-    { title: 'Seed orders', ends: '2031-06-04T18:30', rules: [buildEmptyRuleDraft()] },
+    {
+      title: 'Seed orders',
+      ends: '2031-06-04T18:30',
+      rules: [{ ...buildEmptyRuleDraft(), effects: 'wallet.pay' }],
+    },
     'Europe/London',
   );
 
@@ -28,7 +32,7 @@ test('it gives the instant of the end on the clock of the zone', () => {
     kind: 'built',
     input: {
       title: 'Seed orders',
-      rules: [{ ruling: 'allow' }],
+      rules: [{ ruling: 'allow', effects: ['wallet.pay'] }],
       until: Date.UTC(2031, 5, 4, 17, 30),
     },
   });
@@ -39,8 +43,13 @@ test.each([
   ['an empty title', { title: ' ' }, 'Give the mandate a title.'],
   [
     'a rule that does not read',
-    { rules: [buildEmptyRuleDraft(), { ...buildEmptyRuleDraft(), price: 'ten' }] },
-    'Rule 2: Write the price as a number of dollars.',
+    { rules: [{ ...buildEmptyRuleDraft(), price: 'ten' }] },
+    'Rule 1: Write the price as a number of dollars.',
+  ],
+  [
+    'a rule left empty beside a filled one',
+    { rules: [{ ...buildEmptyRuleDraft(), effects: 'wallet.pay' }, buildEmptyRuleDraft()] },
+    'Rule 2: say what it allows. An empty rule allows everything.',
   ],
 ])('it refuses %s', (_name, changed, message) => {
   const built = buildMandateInput(

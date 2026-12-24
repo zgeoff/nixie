@@ -7,15 +7,15 @@ test('it gives each place that a rule names, and a kind alone for any place of i
     ruling: 'allow',
     impact: {
       destinations: [
-        { kind: 'email', in: ['sam@shop.example', 'ines@shop.example'] },
+        { kind: 'address', in: ['sam@shop.example', 'ines@shop.example'] },
         { kind: 'host' },
       ],
     },
   });
 
   expect(places).toStrictEqual([
-    { text: 'email sam@shop.example', kind: 'email', id: 'sam@shop.example' },
-    { text: 'email ines@shop.example', kind: 'email', id: 'ines@shop.example' },
+    { text: 'address sam@shop.example', kind: 'address', id: 'sam@shop.example' },
+    { text: 'address ines@shop.example', kind: 'address', id: 'ines@shop.example' },
     { text: 'host', kind: 'host', id: null },
   ]);
 });

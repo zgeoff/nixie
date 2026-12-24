@@ -1108,3 +1108,89 @@ test('it approves only the routine cards you tick, one answer each, and lists ea
     line: expect.stringMatching(/^Water the tomato bed: .*the tap is stuck/u),
   });
 });
+
+test('it leaves a routine card that comes while the page is open out of the press that approves them all', async () => {
+  const ctx = setupTest();
+
+  const reason = {
+    kind: 'ruling',
+    reason: { text: '', credits: [], detail: { answerTakes: 'none' } },
+    sendID: null,
+  } as const;
+
+  const first = [
+    buildMockQuestion({ id: 'question-1', reason }),
+    buildMockQuestion({ id: 'question-2', reason }),
+  ];
+
+  ctx.stub.updateValue('kernel.questions', first);
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  await rendered.findByRole('button', { name: 'Approve all 2 routine' });
+
+  ctx.stub.updateValue('kernel.questions', [
+    ...first,
+    buildMockQuestion({ id: 'question-3', reason }),
+  ]);
+
+  ctx.pushEvent('kernel.question-raised');
+
+  await rendered.findByRole('group', { name: 'New since you opened this page' });
+
+  const approve = rendered.getByRole('button', { name: 'Approve all 2 routine' });
+
+  await waitFor(() => {
+    expect(approve).toBeEnabled();
+  });
+
+  await ctx.user.click(approve);
+
+  await waitFor(() => {
+    expect(rendered.getAllByRole('status')).toHaveLength(2);
+  });
+
+  expect(ctx.readAnswers()).toStrictEqual([
+    { questionID: 'question-1', choice: 'approve', seenDescriptionVersion: 'version-1' },
+    { questionID: 'question-2', choice: 'approve', seenDescriptionVersion: 'version-1' },
+  ]);
+});
+
+test('it keeps the place of a card that came back, so no line below it moves', async () => {
+  const ctx = setupTest();
+  const timer = buildStubTimer();
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ id: 'question-1', laterUntilMs: 90_000 }),
+    buildMockQuestion({ id: 'question-2', laterUntilMs: 900_000 }),
+  ]);
+
+  const rendered = renderWithRouter(<QuestionsPage />, {
+    nixie: { ...ctx.nixie, now: timer.now, startTimer: timer.startTimer },
+  });
+
+  const putOff = await rendered.findByRole('group', { name: 'Put off' });
+
+  act(() => {
+    timer.advance(90_000);
+  });
+
+  await rendered.findByRole('group', { name: 'New since you opened this page' });
+
+  const lines = [...(putOff.querySelector('summary + div')?.children ?? [])];
+
+  expect({
+    lines: lines.length,
+    kept: lines.filter((line) => line.textContent.startsWith('This came back.')).length,
+    count: rendered.getByText(/^Put off/u).textContent,
+  }).toStrictEqual({
+    lines: 2,
+    kept: 1,
+    count: 'Put off (1)',
+  });
+});

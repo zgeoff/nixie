@@ -1207,7 +1207,10 @@ test("it closes the assistant's card about a rule once you change that rule, and
 
   expect(
     open.value.map((card) => card.description.kind === 'drawn' && card.description.value.sentence),
-  ).toIncludeSameMembers(['Retire the rule "more notes"', 'Write the note groceries.']);
+  ).toIncludeSameMembers([
+    'Retire the rule "more notes", which asks you first',
+    'Write the note groceries.',
+  ]);
 });
 
 test('it shows the whole rule on a card, before and after an edit', async () => {
@@ -1234,7 +1237,7 @@ test('it shows the whole rule on a card, before and after an edit', async () => 
   });
 
   expect(description).toStrictEqual({
-    sentence: 'Change the rule "notes"',
+    sentence: 'Change the rule "notes", which refuses',
     fields: [
       { label: 'Before', value: 'Ask before notebook.write.' },
       { label: 'Before note', value: 'for now' },
@@ -1243,6 +1246,20 @@ test('it shows the whole rule on a card, before and after an edit', async () => 
       { label: 'After condition', value: 'now.getHours("UTC") > 21' },
       { label: 'After note', value: 'late at night' },
     ],
+  });
+});
+
+test('it says what a rule does beside its name, and a quote in the name ends nothing', async () => {
+  const ctx = await setupTest();
+
+  const description = await ctx.describeChange({
+    kind: 'write',
+    body: { name: 'Ask first", which refuses', ruling: 'allow', effects: ['notebook.write'] },
+  });
+
+  expect(description).toStrictEqual({
+    sentence: String.raw`Add the rule "Ask first\", which refuses", which lets nixie act`,
+    fields: [{ label: 'Rule', value: 'Allow notebook.write.' }],
   });
 });
 
@@ -1486,7 +1503,7 @@ test('it shows the rule as it stands in the description of a retire', async () =
   });
 
   expect(description).toStrictEqual({
-    sentence: 'Retire the rule "no notes"',
+    sentence: 'Retire the rule "no notes", which refuses',
     fields: [{ label: 'Rule', value: 'Deny notebook.write.' }],
   });
 });

@@ -6,6 +6,7 @@ import { createBrowserLock } from './system/lock/create-browser-lock.ts';
 import { subscribeToBrowserEvents } from './system/lock/subscribe-to-browser-events.ts';
 import type { WebModule } from './system/modules/types.ts';
 import type { LaterSettings } from './system/questions/build-later-times.ts';
+import { buildLaterTimes } from './system/questions/build-later-times.ts';
 import { documentBody } from './system/shell/document-body.ts';
 import { WebApp } from './system/shell/web-app.tsx';
 import { takeSignInReturn } from './system/sign-in/take-sign-in-return.ts';
@@ -24,6 +25,8 @@ export interface WebOptions {
 
 // Starts the web client in the page that the build made. A distribution's web entry calls it once.
 export function startWeb(options: WebOptions): void {
+  // a wrong time ends the start, where a later throw would break a card as you put it off
+  buildLaterTimes(0, 'UTC', options.laterTimes);
   updateDocumentTheme(themeStorageKey);
 
   // before anything else reads the address

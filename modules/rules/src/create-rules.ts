@@ -302,7 +302,6 @@ export function createRules(options: RulesOptions) {
 
     'rules.list-standing': kit.operation(
       buildListStanding({
-        you: consent.you,
         readZone,
         readActiveRules: (tx) => readStoredRules(tx, 'active'),
       }),

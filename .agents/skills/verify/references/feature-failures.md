@@ -33,7 +33,7 @@ requests:
 ```wringer
 bun verify browser goto /rules
 bun verify browser click --role link --name 'allow-reads'
-bun verify browser type --role textbox --name 'Places, one a line, such as email sam@shop.example, or nowhere' --value nowhere
+bun verify browser type --role textbox --name 'Places, one a line, such as address sam@shop.example, or nowhere' --value nowhere
 bun verify browser click --role button --name Save
 ```
 

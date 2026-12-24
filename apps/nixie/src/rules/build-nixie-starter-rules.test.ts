@@ -842,7 +842,7 @@ test.each<RulingRow>([
     actionID: expect.any(String),
     value: {
       current: ruling,
-      draft: { ...ruling, words: { words: 'Deny nothing.matches.' } },
+      draft: { ...ruling, words: { words: '**Deny** `nothing.matches`.' } },
       issues: [
         'it names nothing.matches, which no installed feature has, so that name matches no action until a feature that has it is installed',
       ],
@@ -879,7 +879,7 @@ test.each(['notebook.read', 'memory.recall'])(
       actionID: expect.any(String),
       value: {
         current: ruling,
-        draft: { ...ruling, words: { words: 'Deny nothing.matches.' } },
+        draft: { ...ruling, words: { words: '**Deny** `nothing.matches`.' } },
         issues: [
           'it names nothing.matches, which no installed feature has, so that name matches no action until a feature that has it is installed',
         ],

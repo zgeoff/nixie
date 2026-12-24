@@ -1,7 +1,7 @@
 import type { RuleBody } from '../rule-form/types.ts';
 
-// The rule without the places that you unticked, or null when none is left: a rule that names no place
-// covers every place, which is more than you ticked.
+// The rule without the places that you unticked, or null when it would cover more than it did. A rule
+// that names no place covers every place, and one that names no site allows contact with any site.
 export function buildNarrowedRule(body: RuleBody, unticked: ReadonlySet<string>): RuleBody | null {
   const destinations = body.impact?.destinations;
 
@@ -19,5 +19,13 @@ export function buildNarrowedRule(body: RuleBody, unticked: ReadonlySet<string>)
     return places.length === 0 ? [] : [{ ...entry, in: places }];
   });
 
-  return kept.length === 0 ? null : { ...body, impact: { ...body.impact, destinations: kept } };
+  const isWider =
+    kept.length === 0 ||
+    (destinations.some((entry) => isSite(entry.kind)) && !kept.some((entry) => isSite(entry.kind)));
+
+  return isWider ? null : { ...body, impact: { ...body.impact, destinations: kept } };
+}
+
+function isSite(kind: string): boolean {
+  return kind === 'host' || kind === 'origin';
 }

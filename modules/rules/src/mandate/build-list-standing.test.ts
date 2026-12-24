@@ -277,11 +277,13 @@ test("it lists another caller's mandate, and none of its rules as standing ones"
   }).toStrictEqual({ mandates: [['Helper notes', 'active']], rules: ['reads'] });
 });
 
-test('it gives you the words with no marks on them', async () => {
+test('it gives you the words with their marks, which the page draws', async () => {
   const ctx = await setupTest();
   const listed = await ctx.listAsYou();
 
-  expect(listed.rules.map((rule) => rule.words)).toStrictEqual(['Allow rules.list-standing.']);
+  expect(listed.rules.map((rule) => rule.words)).toStrictEqual([
+    '**Allow** `rules.list-standing`.',
+  ]);
 });
 
 test('it lists the standing allow and ask rules that apply to the caller, and no deny rule or mandate rule', async () => {

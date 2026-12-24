@@ -55,7 +55,7 @@ test('it puts a card that comes later after the others, and keeps the part of ea
 });
 
 test.each([
-  ['moves a card that returns after the others', 2000, [], 'new'],
+  ['moves a card that returns after the others', 2000, [], 'back'],
   ['leaves a card you put off where it is until its time', 1999, [], 'later'],
   ['leaves a card that you write on where it is', 2000, ['off'], 'later'],
 ] as const)('it %s', (_name, nowMs, busyIDs, part) => {

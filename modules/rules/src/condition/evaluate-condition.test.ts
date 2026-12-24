@@ -971,6 +971,17 @@ test('it allows a loop that looks each of the most elements up in the largest li
   ).toStrictEqual({ kind: 'true' });
 });
 
+test('it keeps the capitals of an argument beside an equals that joins it to a check of the destinations', () => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.evaluate('(args.to == "Sam@School.example") == (destinations[0] == "Kim@School.example")', {
+      args: { to: 'Sam@School.example' },
+      destinations: ['kim@school.example'],
+    }),
+  ).toStrictEqual({ kind: 'true' });
+});
+
 test('it lowercases the receiver of a loop once, not once per element', () => {
   const ctx = setupTest();
   const key = 'k'.repeat(2000);

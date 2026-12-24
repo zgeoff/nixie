@@ -67,7 +67,11 @@ function TakenBackText(props: TakenBackTextProps): ReactNode {
 
   return (
     <div role="status">
-      <p>The rules of this card are taken back.</p>
+      <p>
+        {props.taken.takenBack.length === 0
+          ? 'Nothing was taken back.'
+          : 'The rules of this card are taken back.'}
+      </p>
       {left.length === 0 ? null : (
         <>
           <p>You changed these since, so they stay:</p>

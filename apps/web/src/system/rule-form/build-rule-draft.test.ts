@@ -11,7 +11,7 @@ test.each<[string, RuleBody]>([
       ruling: 'allow',
       effects: ['mail.send', 'mail.*'],
       impact: {
-        destinations: [{ kind: 'email', in: ['sam@shop.example', '*@garden.example'] }],
+        destinations: [{ kind: 'address', in: ['sam@shop.example', '*@garden.example'] }],
         price: { atMost: 12.5 },
       },
       cause: ['tasks.run'],

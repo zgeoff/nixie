@@ -950,7 +950,9 @@ test('it saves the added rule for the places that stay ticked, and never for non
                 name: 'seed mail',
                 ruling: 'allow',
                 impact: {
-                  destinations: [{ kind: 'email', in: ['sam@shop.example', 'ines@shop.example'] }],
+                  destinations: [
+                    { kind: 'address', in: ['sam@shop.example', 'ines@shop.example'] },
+                  ],
                 },
               },
               alwaysWords: '**Allow** `garden.write`.',
@@ -969,12 +971,12 @@ test('it saves the added rule for the places that stay ticked, and never for non
   const edit = await rendered.findByRole('button', { name: 'Edit' });
 
   await ctx.user.click(edit);
-  await ctx.user.click(rendered.getByLabelText('email sam@shop.example'));
-  await ctx.user.click(rendered.getByLabelText('email ines@shop.example'));
+  await ctx.user.click(rendered.getByLabelText('address sam@shop.example'));
+  await ctx.user.click(rendered.getByLabelText('address ines@shop.example'));
 
   const isOffWithNone = rendered.getByRole('button', { name: 'Save' }).hasAttribute('disabled');
 
-  await ctx.user.click(rendered.getByLabelText('email ines@shop.example'));
+  await ctx.user.click(rendered.getByLabelText('address ines@shop.example'));
   await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
 
   await waitFor(() => {
@@ -990,7 +992,7 @@ test('it saves the added rule for the places that stay ticked, and never for non
       body: {
         name: 'seed mail',
         ruling: 'allow',
-        impact: { destinations: [{ kind: 'email', in: ['ines@shop.example'] }] },
+        impact: { destinations: [{ kind: 'address', in: ['ines@shop.example'] }] },
       },
     },
   });
@@ -1039,6 +1041,34 @@ test('it undoes the rules that an approved card gave a task, and names each rule
   const undone = ctx.calls.filter((call) => call.operation === 'rules.take-back-task');
 
   expect(undone.map((call) => call.input)).toStrictEqual([{ grantActionID: 'action-1' }]);
+});
+
+test('it says that nothing was taken back when every rule of the card changed since', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.take-back-task', { takenBack: [], left: ['rul_2'] });
+  ctx.updateValue('rules.list', []);
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={{
+        kind: 'answered',
+        choice: 'approve',
+        answer: {
+          kind: 'answered',
+          result: { kind: 'done', actionID: 'action-1', value: { rules: ['rul_2'] } },
+        },
+      }}
+      question={buildMockQuestion({ operation: 'rules.grant-task' })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Undo' }));
+
+  await expect(rendered.findByText('Nothing was taken back.')).resolves.toBeInTheDocument();
 });
 
 test('it offers no Undo on an approved card of another action', () => {

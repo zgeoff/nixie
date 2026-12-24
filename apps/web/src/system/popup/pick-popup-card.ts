@@ -6,6 +6,9 @@ export interface PopupState {
   readonly cards: readonly PageCard[];
   readonly frontID: string | null;
   readonly dismissed: ReadonlySet<string>;
+
+  // the cards whose answer is on its way
+  readonly busyIDs: ReadonlySet<string>;
   readonly nowMs: number;
 }
 
@@ -19,7 +22,7 @@ export interface PopupCard {
 
 // The card that the pop-up shows. The one in front stays until you answer or dismiss it, so a newer one
 // never lands under your finger, and it stays with how it ended until you go on. It goes when it was
-// answered elsewhere. With none in front, the newest that waits comes.
+// answered elsewhere, unless your own answer is still on its way. With none in front, the newest that waits comes.
 export function pickPopupCard(state: PopupState): PopupCard {
   const shown = state.cards.filter((card) => !state.dismissed.has(buildDismissKey(card.question)));
 
@@ -30,8 +33,8 @@ export function pickPopupCard(state: PopupState): PopupCard {
   const kept = shown.find(
     (card) =>
       card.question.id === state.frontID &&
-      card.outcome?.kind !== 'gone' &&
-      (card.outcome !== null || waiting.includes(card)),
+      (state.busyIDs.has(card.question.id) ||
+        (card.outcome === null ? waiting.includes(card) : card.outcome.kind !== 'gone')),
   );
 
   const newest = waiting

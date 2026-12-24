@@ -70,9 +70,9 @@ const destinationSchema = z
       .string()
       .min(1)
       .refine((kind) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(kind), {
-        error: 'a kind of place is lowercase letters, digits and hyphens, such as email',
+        error: 'a kind of place is lowercase letters, digits and hyphens, such as address',
       })
-      .describe('The kind of place, such as email.'),
+      .describe('The kind of place, such as address for an email address, or host for a site.'),
     in: z
       .array(z.string().min(1))
       .min(1)

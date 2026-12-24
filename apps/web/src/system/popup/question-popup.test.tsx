@@ -84,6 +84,16 @@ test('it hides a card you dismiss through a reload, and answers nothing', async 
 
   const dismiss = await rendered.findByRole('button', { name: 'Dismiss' });
 
+  const isOffEarly = dismiss.hasAttribute('disabled');
+
+  act(() => {
+    ctx.timer.advance(700);
+  });
+
+  await waitFor(() => {
+    expect(dismiss).toBeEnabled();
+  });
+
   await ctx.user.click(dismiss);
 
   const isShown = rendered.queryByRole('complementary') !== null;
@@ -98,10 +108,11 @@ test('it hides a card you dismiss through a reload, and answers nothing', async 
   });
 
   expect({
+    isOffEarly,
     isShown,
     isShownAfterReload: reloaded.queryByRole('complementary') !== null,
     answers: ctx.stub.calls.filter((call) => call.operation === 'kernel.answer'),
-  }).toStrictEqual({ isShown: false, isShownAfterReload: false, answers: [] });
+  }).toStrictEqual({ isOffEarly: true, isShown: false, isShownAfterReload: false, answers: [] });
 });
 
 test('it pops up a card you put off when its time comes', async () => {

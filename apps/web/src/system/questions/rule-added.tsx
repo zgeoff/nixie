@@ -98,7 +98,13 @@ export function RuleAdded(props: RuleAddedProps): ReactNode {
   return (
     <div aria-label="Rule added" className={box} role="group">
       <p role="status">
-        Rule added: <RuleSentence sentence={current?.words?.words ?? held.words} />
+        {held.version === props.saved.version || current?.words?.words !== undefined ? (
+          <>
+            Rule added: <RuleSentence sentence={current?.words?.words ?? held.words} />
+          </>
+        ) : (
+          'Rule changed. It covers only the places you kept.'
+        )}
       </p>
       {unticked === null ? (
         <div className={pageStyles.actions}>
@@ -143,7 +149,12 @@ export function RuleAdded(props: RuleAddedProps): ReactNode {
               {place.text}
             </label>
           ))}
-          {narrowed === null ? <p>Keep at least one place, or undo the rule.</p> : null}
+          {narrowed === null ? (
+            <p>
+              Keep at least one place, and a site when the rule names one. Without them the rule
+              would cover more, so undo it instead.
+            </p>
+          ) : null}
           <div className={pageStyles.actions}>
             <button
               className={pageStyles.button}

@@ -1,7 +1,7 @@
 import type { RuleBody } from '../rule-form/types.ts';
 
 export interface RulePlace {
-  // the place as the rule form writes it, such as email sam@shop.example
+  // the place as the rule form writes it, such as address sam@shop.example
   readonly text: string;
   readonly kind: string;
 
