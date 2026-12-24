@@ -41,7 +41,10 @@ await act('models.set-model', {
 await act('models.read', {});
 // → { providers: [{ id: 'claude-plan', name, state: 'ended', connect: 'paste', signIn: null,
 //       account, fingerprint, lastDay, asks, pricesFrom,
-//       models: [{ id, name, contextWindow, efforts, prices, canPinUpstream }] }, …],
+//       warning: 'The key of OpenRouter works until 2027-09-01.', // NEW. From warnDays ahead, or null
+//       cap: null, // NEW. 'billing' or 'quota' while the provider is at its cap
+//       models: [{ id, name, contextWindow, efforts, prices, canPinUpstream,
+//         pictures, canLoadTools, isYours, isListed }] }, …], // NEW, all four
 //     conversation: { choice, waiting: 'Your Claude plan ended its sign-in.' },
 //     task: { choice: null, waiting: null }, small: null, taskModels: {}, issues: [],
 //     contextWindows: { conversation: 300_000, task: null }, // NEW
@@ -236,7 +239,10 @@ listOffered(tx, provider); // → OfferedModel[]. An entry takes the place of a 
   removes a model that the list doesn't have, and is refused as `in-use` while a choice names it.
 - With no price it is like a model at home: a dollar limit can't hold it.
 - The form fills in what the list has when you change a listed model, its rate for long prompts
-  included. Past `overTokens`, the whole request takes that rate.
+  included. So `prices` in `models.read` holds every rate, and each model says what it knows of
+  pictures and of tools. Past `overTokens`, the whole request takes that rate.
+- `isYours` says that you typed the entry, and `isListed` that the shipped list has the model. The
+  page then offers "Go back to the list" or "Remove it".
 - The entries are in the settings of `models`. `models.read`, `models.choose`, `readModel`,
   `hasPrices` and `listTaskModels` read `listOffered` in place of `provider.models`.
 - `buildProfile` sets `unlisted` with your window for a model that the shipped list lacks, which
