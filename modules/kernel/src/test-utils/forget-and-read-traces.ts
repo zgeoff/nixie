@@ -8,7 +8,8 @@ export interface ForgetCheck {
   // them by chance, and JSON writes them as they are.
   readonly words: string;
 
-  // Forgets the source, as the user would. Resolve only once the files that go with it are removed.
+  // Forgets the source, as the user would. The check then waits for the host's workers, so wait here
+  // only for a removal that takes real time, such as from a disk.
   readonly forget: () => Promise<unknown>;
 
   // The text of each file that nixie keeps beside the store, opened, under the file's name. Throw on

@@ -93,7 +93,7 @@ test('it lists a forgotten event with no texts', async () => {
   expect(read).toStrictEqual([
     ['garden.noted', []],
     ['garden.noted', ['{"text":"The path is wet."}']],
-    ['events.erased', expect.toBeArray()],
+    ['events.erased', ['{}']],
   ]);
 });
 
@@ -104,8 +104,10 @@ test('it reads a log that is longer than one page to its end', async () => {
 
   const events = await ctx.readOpenedLog();
 
-  expect(events.map((event) => event.texts)).toStrictEqual(
-    Array.from({ length: 501 }, (_, index) => [`{"index":${index}}`]),
+  const read = events.map((event) => [event.envelope.subject.id, event.texts]);
+
+  expect(read).toStrictEqual(
+    Array.from({ length: 501 }, (_, index) => [`note-${index}`, [`{"index":${index}}`]]),
   );
 });
 
