@@ -27,6 +27,11 @@ export function pickTurnRoom(records: readonly LoopRecord[]): TurnRoom {
       sentCount = BATCH_LIMIT;
     }
 
+    // A message came after the turn was full, or its pictures had no room.
+    if (record.kind === 'request-started' && record.isFull === true) {
+      sentBeforeSeq = record.seq;
+    }
+
     if (record.kind === 'input' && !record.wake) {
       const isEnd = record.endsBatch === true;
 

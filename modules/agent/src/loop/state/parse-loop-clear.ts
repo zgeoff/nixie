@@ -122,6 +122,7 @@ const requestStarted = z.object({
   requestID: z.string(),
   purpose: z.enum(PURPOSES),
   cutBy: z.string().exactOptional(),
+  isFull: z.literal(true).exactOptional(),
   contextWindow: z.number(),
   choice,
 });

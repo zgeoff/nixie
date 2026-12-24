@@ -323,3 +323,38 @@ test('it goes on in a pause with a full turn that a mail opened once a message o
     after: [['The seeds shipped.'], [], [], ['When do I sow peas?']],
   });
 });
+
+test('it tells a step that starts in no pause that every message may open a turn', async () => {
+  const ctx = await setupTest();
+
+  const told: boolean[] = [];
+
+  ctx.script.runStep = (step) => {
+    told.push(step.isForUser);
+
+    return Promise.resolve();
+  };
+
+  await ctx.say('When do I sow peas?');
+  await ctx.settle();
+
+  expect(told).toStrictEqual([false]);
+});
+
+test('it tells a step that starts in a pause that the thread is left to the user', async () => {
+  const ctx = await setupTest();
+
+  const told: boolean[] = [];
+
+  ctx.script.runStep = (step) => {
+    told.push(step.isForUser);
+
+    return Promise.resolve();
+  };
+
+  await ctx.pause();
+  await ctx.say('When do I sow peas?');
+  await ctx.settle();
+
+  expect(told).toStrictEqual([true]);
+});
