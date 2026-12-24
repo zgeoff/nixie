@@ -7,6 +7,7 @@ import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { QuestionsPage } from './questions-page.tsx';
 
@@ -794,4 +795,77 @@ test('it lists a card you put off among those that wait once its time has passed
     ],
     approvesBoth: true,
   });
+});
+
+test('it drops the time you put a card off to from an open page the moment the card returns', async () => {
+  const ctx = setupTest();
+  const timer = buildStubTimer();
+
+  ctx.stub.updateValue('kernel.questions', [buildMockQuestion({ laterUntilMs: 90_000 })]);
+
+  const rendered = renderWithRouter(<QuestionsPage />, {
+    nixie: { ...ctx.nixie, now: timer.now, startTimer: timer.startTimer },
+  });
+
+  await rendered.findByText(/You put it off until/u);
+
+  act(() => {
+    timer.advance(89_999);
+  });
+
+  const early = rendered.queryByText(/You put it off until/u);
+
+  act(() => {
+    timer.advance(1);
+  });
+
+  expect({
+    isPutOffBefore: early !== null,
+    isPutOffAfter: rendered.queryByText(/You put it off until/u) !== null,
+  }).toStrictEqual({ isPutOffBefore: true, isPutOffAfter: false });
+});
+
+test('it offers the choices of a card you put off here again the moment the card returns', async () => {
+  const ctx = setupTest();
+  const timer = buildStubTimer();
+
+  const question = buildMockQuestion({
+    choices: [
+      { choice: 'approve', label: 'Water' },
+      { choice: 'later', label: 'Later' },
+    ],
+  });
+
+  ctx.stub.updateValue('kernel.questions', [question]);
+
+  ctx.stub.updateValue('kernel.answer', {
+    kind: 'answered',
+    result: { kind: 'asked', actionID: 'action-1', questionID: question.id, shortID: 'q1' },
+  });
+
+  const rendered = renderWithRouter(<QuestionsPage />, {
+    nixie: { ...ctx.nixie, now: timer.now, startTimer: timer.startTimer },
+  });
+
+  const later = await rendered.findByRole('button', { name: 'Later' });
+
+  await ctx.user.click(later);
+
+  ctx.stub.updateValue('kernel.questions', [{ ...question, laterUntilMs: 3_600_000 }]);
+
+  const inAnHour = await rendered.findByRole('button', { name: 'In 1 hour' });
+
+  await ctx.user.click(inAnHour);
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('button', { name: 'Water' })).toBeNull();
+  });
+
+  act(() => {
+    timer.advance(3_600_000);
+  });
+
+  const water = await rendered.findByRole('button', { name: 'Water' });
+
+  expect(water).toBeEnabled();
 });

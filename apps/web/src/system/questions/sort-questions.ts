@@ -1,3 +1,4 @@
+import { isPutOff } from './is-put-off.ts';
 import { isRoutineQuestion } from './is-routine-question.ts';
 import type { Question } from './types.ts';
 
@@ -6,14 +7,15 @@ import type { Question } from './types.ts';
 export function sortQuestions(
   questions: readonly Question[],
   pickGroup: (question: Question) => string,
+  nowMs: number,
 ): readonly Question[] {
   const oldest = questions.toSorted((first, second) => first.raisedAtMs - second.raisedAtMs);
-  const waiting = oldest.filter((question) => question.laterUntilMs === null);
+  const waiting = oldest.filter((question) => !isPutOff(question, nowMs));
   const routine = waiting.filter((question) => isRoutineQuestion(question));
 
   return [
     ...waiting.filter((question) => !isRoutineQuestion(question)),
     ...Map.groupBy(routine, pickGroup).values(),
-    ...oldest.filter((question) => question.laterUntilMs !== null),
+    ...oldest.filter((question) => isPutOff(question, nowMs)),
   ].flat();
 }
