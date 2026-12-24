@@ -345,7 +345,7 @@ async function setupTest() {
 
   const surfaceOptions: ToolSurfaceOptions = {
     startsLoaded: 'all',
-    threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+    threadNames: (_wired, threadID) => Promise.resolve({ other: threadID, sources: [] }),
     ownerName: 'your human',
     log: () => {},
     listShownItems: (operation, value) => {
@@ -1184,7 +1184,11 @@ test('it names a sender as its distribution does, and words a ruling and a file 
 
   const surface = createToolSurface(ctx.surfaceHost, {
     startsLoaded: 'all',
-    threadNames: (_wired, threadID) => Promise.resolve({ other: `plot ${threadID}` }),
+    threadNames: (_wired, threadID) =>
+      Promise.resolve({
+        other: `plot ${threadID}`,
+        sources: [{ type: 'garden.plot', id: threadID }],
+      }),
     ownerName: 'Robin',
     log: () => {},
   });
@@ -1200,17 +1204,34 @@ test('it names a sender as its distribution does, and words a ruling and a file 
     declaredBy: snapshot,
     value: { text: 'The beans are up.', photo: 'file-1' },
     from: { kind: 'thread', threadID: 'north' },
-    pastLimit: { count: 1, wokenBy: null, canReplyWake: true },
+    pastLimit: {
+      count: 1,
+      wokenBy: buildMessage({
+        declaredBy: snapshot,
+        value: { text: 'Look.', photo: 'file-1' },
+        from: { kind: 'thread', threadID: 'west' },
+      }),
+      canReplyWake: true,
+    },
   });
 
   const worded = await ctx.surfaceHost.read((wired) =>
     surface.wordMessage(wired, message, { threadID: 'south', findOperation: () => null }),
   );
 
-  expect({ denied: denied.text, from: worded.from, text: worded.text }).toStrictEqual({
+  expect({
+    denied: denied.text,
+    from: worded.from,
+    text: worded.text,
+    named: worded.named,
+  }).toStrictEqual({
     denied: 'This call was refused: no digging after dark',
     from: 'sender',
-    text: '1 message from plot north arrived after the exchange reached its limit, so it did not wake you. You woke for work you continued, so a reply from you will wake plot north.\n\nThe beans are up.',
+    text: '1 message from plot north arrived after the exchange reached its limit, so it did not wake you. You woke for a message from plot west, so a reply from you will wake plot north.\n\nThe beans are up.',
+    named: [
+      { type: 'garden.plot', id: 'north' },
+      { type: 'garden.plot', id: 'west' },
+    ],
   });
 });
 
@@ -1230,7 +1251,7 @@ test("it words a message for the user's own page at once when a read fails, and 
 
   const surface = createToolSurface(surfaceHost, {
     startsLoaded: 'all',
-    threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+    threadNames: (_wired, threadID) => Promise.resolve({ other: threadID, sources: [] }),
     ownerName: 'your human',
     log: () => {},
   });

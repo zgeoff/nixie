@@ -1,11 +1,11 @@
-import type { IdleWake } from '@heynixie/agent';
+import type { IdleWake, QuotingText } from '@heynixie/agent';
 import type { FeatureKit, Scope, SubjectRef, WiredRead } from '@heynixie/kernel';
 import type { Message } from '@heynixie/threads';
 import type { ReadZone } from '@heynixie/timers';
 
 export interface CreateConversationOptions {
   // The system prompt, read as each step begins.
-  readonly renderSystem: (wired: WiredRead) => Promise<string>;
+  readonly renderSystem: (wired: WiredRead) => Promise<QuotingText>;
 
   // The user's configured name, such as your human.
   readonly ownerName: string;

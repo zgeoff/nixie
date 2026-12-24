@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { ThreadMessage } from '../../types.ts';
-import { collectNamedFiles } from './collect-named-files.ts';
+import { collectNamedSubjects } from './collect-named-subjects.ts';
 
 function setupTest() {
   return {
@@ -10,15 +10,15 @@ function setupTest() {
       from: 'owner',
       text,
       source: { type: 'message', id: 'm-1' },
-      namedFiles: [{ type: 'files.file', id: fileID }],
+      named: [{ type: 'files.file', id: fileID }],
     }),
   };
 }
 
-test('it collects the files of the messages that still have words', () => {
+test('it collects what the messages name, of those that still have words', () => {
   const ctx = setupTest();
 
-  expect(collectNamedFiles([ctx.build('A file.', 'f-1'), ctx.build(null, 'f-2')])).toStrictEqual([
-    { type: 'files.file', id: 'f-1' },
-  ]);
+  expect(collectNamedSubjects([ctx.build('A file.', 'f-1'), ctx.build(null, 'f-2')])).toStrictEqual(
+    [{ type: 'files.file', id: 'f-1' }],
+  );
 });

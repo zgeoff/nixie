@@ -282,6 +282,158 @@ test('it keeps the prompt and tools through a rebuild in the middle of a turn', 
   ]);
 });
 
+test('it still names what the kept prompt quotes after a rebuild in the middle of a turn', async () => {
+  const ctx = await setupTest();
+  const gate = await ctx.openGate();
+
+  ctx.hooks.persona = 'The gate code is 4417.';
+  ctx.hooks.promptSources = [gate];
+
+  const refused = ctx.scriptHeld({ fail: { error: 'overflow', detail: 'prompt is too long' } });
+
+  ctx.script({ text: 'Water them.' }, { text: 'Plums.' });
+
+  await ctx.say('What now?');
+
+  await refused.entered;
+
+  ctx.hooks.persona = 'You tend an orchard.';
+  ctx.hooks.promptSources = [];
+
+  refused.release();
+
+  await ctx.settle();
+
+  const before = await ctx.readRecordTexts();
+
+  await ctx.forgetSubject(gate);
+
+  const after = await ctx.readRecordTexts();
+
+  expect({
+    systems: ctx.requests.map((request) => request.system),
+    before: before.filter((text) => text.includes('4417')).length,
+    after: after.filter((text) => text.includes('4417')).length,
+  }).toStrictEqual({
+    systems: ['The gate code is 4417.', 'The gate code is 4417.'],
+    before: 2,
+    after: 0,
+  });
+});
+
+test('it renders the prompt of now once the prompt of the turn is forgotten, and brings back no older one', async () => {
+  const ctx = await setupTest();
+  const gate = await ctx.openGate();
+
+  ctx.hooks.persona = 'Use a copper tray.';
+
+  ctx.script({ text: 'Ready.' });
+
+  await ctx.say('Start.');
+  await ctx.settle();
+
+  ctx.hooks.persona = 'Use the amber crate.';
+  ctx.hooks.promptSources = [gate];
+
+  const held = ctx.scriptHeld({ text: 'Done.' });
+
+  ctx.script({ text: 'Ready again.' });
+
+  await ctx.say('Go on.');
+
+  await held.entered;
+
+  ctx.hooks.persona = 'Use a canvas bag.';
+  ctx.hooks.promptSources = [];
+
+  await ctx.forgetSubject(gate);
+
+  held.release();
+
+  await ctx.settle();
+
+  expect(ctx.requests.map((request) => request.system)).toStrictEqual([
+    'Use a copper tray.',
+    'Use the amber crate.',
+    'Use a canvas bag.',
+  ]);
+});
+
+test('it keeps no prompt in the middle of a turn whose opening says nothing of what it quotes', async () => {
+  const ctx = await setupTest();
+
+  const refused = ctx.scriptHeld({ fail: { error: 'overflow', detail: 'prompt is too long' } });
+
+  ctx.script({ text: 'Water them.' });
+
+  await ctx.say('What now?');
+
+  await refused.entered;
+
+  // An opening as a version before sources wrote it.
+  await ctx.appendRecord({
+    kind: 'agent.opened',
+    clear: {
+      reason: 'first',
+      digest: 'd-1',
+      model: 'greenhouse-1',
+      provider: 'greenhouse',
+      carried: [],
+      zone: 'UTC',
+    },
+    payload: { system: 'The gate code is 4417.', tools: [], status: [], groups: [] },
+  });
+
+  refused.release();
+
+  await ctx.settle();
+
+  expect(ctx.requests.map((request) => request.system)).toStrictEqual([
+    'You tend a garden.',
+    'You tend a garden.',
+  ]);
+});
+
+test('it keeps no prompt whose source is forgotten before the transcript opens', async () => {
+  const reading = { hook: () => Promise.resolve() };
+
+  const ctx = await setupTest({
+    readContext: () => [
+      async () => {
+        await reading.hook();
+
+        return [];
+      },
+    ],
+  });
+
+  const gate = await ctx.openGate();
+
+  ctx.hooks.persona = 'The gate code is 4417.';
+  ctx.hooks.promptSources = [gate];
+
+  // The step has rendered the prompt by the time it reads the context.
+  reading.hook = async () => {
+    reading.hook = () => Promise.resolve();
+    ctx.hooks.persona = 'You tend a garden.';
+    ctx.hooks.promptSources = [];
+
+    await ctx.forgetSubject(gate);
+  };
+
+  ctx.script({ text: 'Hello.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  const texts = await ctx.readRecordTexts();
+
+  expect({
+    systems: ctx.requests.map((request) => request.system),
+    quoting: texts.filter((text) => text.includes('4417')),
+  }).toStrictEqual({ systems: ['You tend a garden.'], quoting: [] });
+});
+
 test('it offers a tool that a restart added in the next transcript', async () => {
   const ctx = await setupTest();
 

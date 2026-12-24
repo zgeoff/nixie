@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { SubjectRef } from '@heynixie/kernel';
 import { z } from 'zod';
 import type { ContextSource, ModelEvent, ModelProvider, TurnFailure } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
@@ -1580,6 +1581,58 @@ test('it stores none of the compaction records and ends the step held when a for
     summaries: 0,
     cuts: [['compaction', 'forget']],
     copies: [],
+    ends: ['finished', 'finished'],
+  });
+});
+
+test('it keeps no summary when what the words that ask for it quote is forgotten while the request is out', async () => {
+  const quoted: SubjectRef[] = [];
+
+  const ctx = await setupTest({
+    contextWindow: 1000,
+    renderCompaction: () => ({ text: 'Sum up the bed.', sources: [...quoted] }),
+  });
+
+  const gate = await ctx.openGate();
+
+  quoted.push(gate);
+
+  ctx.script({
+    text: 'Noted.',
+    usage: { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+  });
+
+  await ctx.say('The oats are in the shed.');
+  await ctx.settle();
+
+  const summary = ctx.scriptHeld({ text: 'Lost.' });
+
+  ctx.script({ text: 'The oats are in the shed.' }, { text: 'Hello again.' });
+
+  await ctx.say('Hi.');
+
+  await summary.entered;
+
+  quoted.pop();
+
+  await ctx.forgetSubject(gate);
+
+  summary.release();
+
+  await ctx.settle();
+
+  const records = await ctx.readRecords();
+  const texts = await ctx.readRecordTexts();
+
+  expect({
+    cuts: records.flatMap((record) =>
+      record.kind === 'request-ended' ? [[record.purpose, record.cutBy]] : [],
+    ),
+    lost: texts.filter((text) => text.includes('Lost.')),
+    ends: ctx.turnEnds.map((end) => end.outcome),
+  }).toStrictEqual({
+    cuts: [['compaction', 'forget']],
+    lost: [],
     ends: ['finished', 'finished'],
   });
 });

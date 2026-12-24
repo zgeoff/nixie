@@ -183,7 +183,7 @@ async function setupTest() {
     createSurfaceHost({ host: first.host, zone: 'Australia/Sydney' }),
     {
       startsLoaded: 'all',
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID, sources: [] }),
       ownerName: 'your human',
       triggers: (_wired, threadID) => Promise.resolve(listed.get(threadID) ?? []),
       log: () => {},
