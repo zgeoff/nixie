@@ -9,12 +9,6 @@ export interface ReminderContent {
   readonly when: ReminderWhen;
 }
 
-// What a reminder needs of the timers service.
-export type ReminderTimers = Pick<
-  FeatureTimers,
-  'at' | 'repeat' | 'cancel' | 'skip' | 'postpone' | 'checkPostpone' | 'readNext'
->;
-
 export interface ReminderOptions {
   // The thread that each reminder comes to, such as the conversation's.
   readonly threadID: string;
@@ -34,7 +28,10 @@ export interface ReminderPorts extends Pick<
   ReminderOptions,
   'readZone' | 'minGapMinutes' | 'readCarriedAfterMs'
 > {
-  readonly timers: ReminderTimers;
+  readonly timers: Pick<
+    FeatureTimers,
+    'at' | 'repeat' | 'cancel' | 'skip' | 'postpone' | 'checkPostpone' | 'readNext'
+  >;
 }
 
 // State.
