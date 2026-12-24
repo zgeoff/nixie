@@ -405,8 +405,8 @@ task run with an open card or ask goes on, and the start waits for it.
 
 Something that happens, such as a mail, never ends a waiting task run, because it can be the very
 thing that the run waits for. The run hears it and goes on, whatever the trigger's `whileRunning`
-says. Without that, a task that starts when the conversation goes quiet would never start again
-after a wait with no end.
+says. A task run with an open turn, card or ask follows `whileRunning`. Without that, a task that
+starts when the conversation goes quiet would never start again after a wait with no end.
 
 A task run that waits holds no slot, and the task shows as waiting from the end of its turn until
 the next turn opens. The agent service says whether a turn is open:
