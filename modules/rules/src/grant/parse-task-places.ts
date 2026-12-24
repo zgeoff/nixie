@@ -34,6 +34,9 @@ export function parseTaskPlaces(
 const PLACE_LINE =
   /^(?<kind>[a-z\d]+(?:-[a-z\d]+)*)(?: +(?<id>[^\s\p{C}][^\p{C}\p{Zl}\p{Zp}]*))?$/iu;
 
+// What shows as nothing or as a blank, so a place that holds it would read as another place.
+const UNSEEN = /[\p{Default_Ignorable_Code_Point}\u{2800}]|(?! )\p{Zs}/u;
+
 type ParsedPlace =
   | { readonly kind: 'parsed'; readonly place: string }
   | { readonly kind: 'invalid'; readonly sentence: string };
@@ -43,10 +46,7 @@ function parsePlace(line: string, placeLists: ReadonlySet<string>): ParsedPlace 
   const kind = groups?.['kind']?.toLowerCase();
 
   if (kind === undefined) {
-    return {
-      kind: 'invalid',
-      sentence: `${JSON.stringify(line)} isn't a place. Write its kind first, such as address sam@shop.example or host shop.example.`,
-    };
+    return toNoPlace(line);
   }
 
   if (kind === 'nowhere') {
@@ -66,8 +66,16 @@ function parsePlace(line: string, placeLists: ReadonlySet<string>): ParsedPlace 
   const id = match(kind)
     .with('address', () => normalizeAddress(written))
     .with('host', () => normalizeHost(written))
-    .with('origin', () => normalizeOrigin({ name: written, within: undefined }).origin)
+    .with(
+      'origin',
+      'payment-frame',
+      () => normalizeOrigin({ name: written, within: undefined }).origin,
+    )
     .otherwise(() => written);
+
+  if (UNSEEN.test(id)) {
+    return toNoPlace(line);
+  }
 
   if (PLACE_LIST_NAME.test(id) && !placeLists.has(id)) {
     return {
@@ -84,4 +92,11 @@ function parsePlace(line: string, placeLists: ReadonlySet<string>): ParsedPlace 
   return issue === undefined
     ? { kind: 'parsed', place: `${kind} ${id}` }
     : { kind: 'invalid', sentence: `${JSON.stringify(line)} isn't a place: ${issue}.` };
+}
+
+function toNoPlace(line: string): ParsedPlace {
+  return {
+    kind: 'invalid',
+    sentence: `${JSON.stringify(line)} isn't a place. Write its kind first, such as address sam@shop.example or host shop.example.`,
+  };
 }

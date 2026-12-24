@@ -102,7 +102,10 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
 
     return picked.kind === 'gone'
       ? null
-      : { rule: head.shortID, isTakenBack: result?.kind === 'applied' };
+      : {
+          rule: head.shortID,
+          isTakenBack: result?.kind === 'applied' && !(picked.kind === 'edit' && picked.leavesSome),
+        };
   };
 
   return {

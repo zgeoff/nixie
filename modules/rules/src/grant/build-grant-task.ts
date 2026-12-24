@@ -2,6 +2,7 @@ import type { Operation, ReadTx, WiredReadPort, WriteTx } from '@heynixie/kernel
 import { done, refuse } from '@heynixie/kernel';
 import type { z } from 'zod';
 import { renderQuoted } from '../mandate/render-quoted.ts';
+import { isSiteKind } from '../match/is-site-kind.ts';
 import type { TaskRuleChange, TaskRuleChanges } from '../propose/collect-task-rule-changes.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import type { WrittenRule } from '../types.ts';
@@ -14,6 +15,7 @@ import {
 import { renderPlaces } from './render-places.ts';
 import { renderTaskChange } from './render-task-change.ts';
 import { toOfferSubject } from './to-offer-subject.ts';
+import { toPlaceEntry } from './to-place-entry.ts';
 import type { RuledTask } from './types.ts';
 
 export interface GrantTaskDeps {
@@ -109,10 +111,7 @@ export function buildGrantTask(
             : [{ label: 'May still ask', value: mayStillAsk.join(', ') }]),
           {
             label: 'Asks you first',
-            value:
-              plan.task.places.length === 0
-                ? 'Before it reaches any place outside nixie'
-                : "Before it reaches any place outside nixie that isn't listed here",
+            value: renderAsksFirst(plan.task.places),
           },
           ...(refused.length === 0
             ? []
@@ -202,4 +201,17 @@ function findRefusal(plan: GrantPlan | null): GrantTaskRefusal | null {
         code: 'nothing_to_change',
         message: 'The rules already let the task do all that a rule can allow ahead.',
       };
+}
+
+// A rule for a person says nothing of the sites that a mail passes, so the card says so.
+function renderAsksFirst(places: readonly string[]): string {
+  if (places.length === 0) {
+    return 'Before it reaches any place outside nixie';
+  }
+
+  const words = "Before it reaches any place outside nixie that isn't listed here";
+
+  return places.every((place) => isSiteKind(toPlaceEntry(place).kind))
+    ? words
+    : `${words}. It may contact any site on the way to a listed place`;
 }

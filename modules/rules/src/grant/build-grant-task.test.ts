@@ -607,7 +607,8 @@ test("it lists the task's places on the card, with a rule for its sites and one 
     },
     {
       label: 'Asks you first',
-      value: "Before it reaches any place outside nixie that isn't listed here",
+      value:
+        "Before it reaches any place outside nixie that isn't listed here. It may contact any site on the way to a listed place",
     },
   ]);
 });
