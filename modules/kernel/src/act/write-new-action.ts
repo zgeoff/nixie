@@ -282,7 +282,13 @@ async function writeHeld(
     const read = await readUses(deps, ktx, held);
 
     if (read.kind === 'failed') {
-      return writeUnchecked(ktx, actionID, action, read);
+      return writeFailed(deps, ktx, {
+        ...pickRan(action),
+        actionID,
+        isShared: true,
+        reason: read.reason,
+        reads: read.reads,
+      });
     }
 
     return writeRulingOutcome(deps, ktx, {
