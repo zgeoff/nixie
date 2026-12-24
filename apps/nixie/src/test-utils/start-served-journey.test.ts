@@ -421,6 +421,76 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
   });
 });
 
+test('it lets a signed-in device approve a held action after nixie restarts on the same port', async () => {
+  const ctx = await setupTest();
+
+  const note = { id: '' };
+
+  const model = await ctx.writeModel([
+    buildSearchTurn(['notebook_retire']),
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_retire',
+          name: 'notebook_retire',
+          input: { noteID: note.id },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'It waits for you.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'It is retired.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const first = await ctx.start(0, { model });
+  const laptop = await first.enrol('Laptop');
+
+  const before = first.client(laptop.token);
+
+  const written = await before.act('notebook.write', { title: 'Leeks', body: 'Water them.' });
+
+  invariant(written.kind === 'done', `the note ended ${written.kind}`);
+
+  note.id = written.value.noteID;
+
+  await before.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask before a retire', ruling: 'ask', effects: ['notebook.retire'] },
+  });
+
+  await before.act('conversation.post', { text: 'Retire the leek note.' });
+
+  await waitFor(() => {
+    expect(model.requests).toHaveLength(3);
+  });
+
+  await first.stop();
+
+  const second = await ctx.start(first.port, { model });
+
+  const after = second.client(laptop.token);
+
+  const open = await after.act('kernel.questions', { state: 'open' });
+
+  const [held] = open.kind === 'done' ? open.value : [];
+
+  invariant(held?.description.kind === 'drawn', 'the held retire has no question');
+
+  const answered = await after.act('kernel.answer', {
+    questionID: held.id,
+    choice: 'approve',
+    seenDescriptionVersion: held.description.version,
+  });
+
+  const listed = await after.act('notebook.list', { include: 'all' });
+
+  expect({
+    answered: answered.kind === 'done' ? answered.value.kind : answered.kind,
+    notes: listed.kind === 'done' ? listed.value.map((one) => [one.title, one.state]) : null,
+  }).toStrictEqual({ answered: 'answered', notes: [['Leeks', 'retired']] });
+});
+
 test('it brings a pinned memory into the model request after a restart, and leaves it out once you forget it', async () => {
   const ctx = await setupTest();
 
