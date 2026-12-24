@@ -222,8 +222,8 @@ export function AppShell(props: AppShellProps): ReactNode {
       </header>
       <div>
         <PauseBanner />
-        <FailureNotice />
         <ModuleNotices />
+        <FailureNotice />
         <RetryNotice />
         <LockNotice className={alert} />
         {isAsking && lost > 0 ? (
