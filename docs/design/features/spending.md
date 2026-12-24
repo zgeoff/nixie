@@ -230,7 +230,7 @@ They take the place of v1's `budgets list` and `budgets ledger`, and use the sam
   would be free.
 - `mayBeBilled` is false only when the service said that it didn't bill, or nothing was sent. The
   paid feature decides, because it knows its service. A service that says so and bills anyway gets
-  past the allowance, as in v1. The provider's cap still holds.
+  past the allowance. The provider's cap still holds.
 - A paid read stays a read, because `charge` and `settle` name the events they write with
   `recordsUse`.
 - A call charges each minute before the minute starts. With no room, the [call](calls.md) ends.
