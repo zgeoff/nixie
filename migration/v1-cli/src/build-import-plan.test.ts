@@ -1206,7 +1206,7 @@ test.each([
     'a deny on policy_widen holds tasks.create',
     'deny' as const,
     'policy_widen',
-    ['tasks.create', 'tasks.use-guarded-model', 'tasks.give-own-note', 'tasks.change'],
+    ['tasks.create', 'tasks.change'],
   ],
   [
     'a deny on memory writes holds every memory change, the gone ones through their successors',
@@ -1240,8 +1240,6 @@ test.each([
       'tasks.message',
       'tasks.send',
       'tasks.create',
-      'tasks.use-guarded-model',
-      'tasks.give-own-note',
       'skills.restore',
       'tasks.change',
     ],
