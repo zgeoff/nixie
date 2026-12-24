@@ -32,9 +32,9 @@ await you.act('moments.note', { momentID: 'mom_7q3n', version: 2, text: 'Still t
   both and had to spare the results from expiry.
 - **A message in plain words reads the same to you and to the assistant.** Any other message in a
   moment, such as a task's report, reaches the assistant in the words of your page. nixie's notice
-  that a task hit a limit then says "you", where the assistant would read your name. The whole
-  message is marked as text from outside, and a part inside it that a model or a website wrote has
-  no mark of its own.
+  that a task hit a limit then says "you", where the assistant would read your name. Text that
+  another model wrote loses its own mark inside such a message, and text from a website keeps its
+  own. The whole message is marked as text from outside.
 - **You pick instead of typing.** v1's page takes raw record numbers to move an edge and a memory's
   ID to link it. Here you pick the first and last message from the conversation, and the memory from
   a search.

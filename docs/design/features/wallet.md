@@ -59,9 +59,10 @@ Everything else stays as in v1. A builder could overlook these:
 
 ## Choices only you can make
 
-- **When you deny or block a site, does that also stop its payment frame inside another shop?** My
-  pick is yes, because your card goes to that site. The cost is that denying a payment company stops
-  the checkout of every shop that uses it. An allow for the shop still covers the frame.
+- **When you block a site, does that also stop its payment frame inside another shop?** My pick is
+  yes, because your card goes to that site. The cost is that blocking a payment company stops the
+  checkout of every shop that uses it. A deny that you write yourself catches a payment frame only
+  when it names one. An allow for the shop still covers the frame.
 
 ## The detail
 
@@ -343,7 +344,9 @@ first.
 2. The rates, with the adapter from v1 and `readRate`.
 3. `wallet.pay`, its note and its probe.
 4. Cancel, never charged and forget, then the page.
-5. The payment frames, which the [rules](rules.md) catch once you have said yes.
+5. Once you have said yes, the payment frames. Name `payment-frame` in the `hostKinds` of
+   [places](places.md) and in its rule `deny-blocked`. Places then takes the host from the frame's
+   origin, such as `https://pay.example`.
 
 These v1 tests come across under their titles:
 

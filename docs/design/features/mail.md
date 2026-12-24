@@ -281,9 +281,9 @@ await triggers.fire(tx.wired, 'arrived', {
   alone. nixie keeps attachments up to the first 25 MiB of a mail.
 - A mail joins the thread of the newest stored mail that its reply headers name.
 - An idle round writes nothing.
-- The trigger says in words what a wait asks for, such as
-  `mail from @seeds.example, subject "order"`, for the lists of waits and a task's card. The
-  function for it is NEW on a trigger in threads.
+- The trigger's `formatMatch` says in words what a wait asks for, such as
+  `mail from @seeds.example, subject "order"`, for the lists of waits and a task's card. It is an
+  optional function, NEW on a trigger in threads.
 - After a failure, the health page shows the poll among the work that keeps failing.
 
 **A wait for a task.** Threads narrows a wait by the tools that the task run was given, and
@@ -425,7 +425,7 @@ sends are built too. The steps left, after [places](places.md):
 3. `mail.send` and `mail.reply`, with their part of the shared starter rule and the reply wait.
 4. HTML and links, once the web feature has its guest image and `tagLinks`.
 5. The Fastmail adapter, ported from v1 onto `network.fetch` and the sealed token.
-6. The page, and the trigger's words once threads takes them.
+6. The page, and the trigger's `formatMatch` once threads takes it.
 
 v1's own parser of raw mail comes along as it is, because it reads hostile bytes and its tests are
 thorough.

@@ -214,6 +214,10 @@ await places.isBlocked(wired, { kind: 'host', id: 'cdn.ads.example' }); // → {
   parent with no `*`. It opens no sealed text.
 - It answers for `address`, `phone-number` and each kind in `hostKinds`, and gives null for any
   other. Rules asks about the host of an origin by itself, so a block holds on any port.
+- If you say yes to the question on the [wallet](wallet.md) page, `hostKinds` and `deny-blocked`
+  take `payment-frame` too. Blocking a site then also stops its payment frame inside another shop.
+  The ID of a frame is an origin, such as `https://pay.example`, and a keeper takes the host from
+  it.
 - The list is read as it stands at each ruling, attempts and redirects included. Nothing caches it.
 - `sinceSeq` is the seq of the event that set the entry's level. Rules compares it with your answer
   on a card, so a block that you made after you approved stops the action.

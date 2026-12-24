@@ -331,9 +331,8 @@ that and reads the rules alone.
 The engine, its tables, events and workers are built. Seven steps are left:
 
 1. Addresses that match in any capitals. `is-places-match.ts` compares them exactly today, so a deny
-   on `Sam@shop.example` has to catch `sam@shop.example` before a feature sends mail. If you say yes
-   to the question on the [wallet](wallet.md) page, a deny or an ask on a site catches its payment
-   frames here too.
+   on `Sam@shop.example` has to catch `sam@shop.example` before a feature sends mail. A pattern such
+   as `*@Shop.example` ignores capitals too.
 2. `findNameIssue`, `rules.suggest` on the 14-day list, and `rules.waiting`.
 3. The new fields of `rules.list` and `rules.test`, everyone's mandates in `rules.list-standing`,
    and a policy that works out no problems.

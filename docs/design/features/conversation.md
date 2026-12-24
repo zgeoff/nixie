@@ -39,7 +39,6 @@ export function createConversation(options: CreateConversationOptions) {
     idleWake: options.idleWake,
     renderCompaction: options.renderCompaction, // the words that ask for a summary
     onTurnEnded, // posts why a turn failed
-    cutsAnswer: (message) => message.isFromUser, // NEW, the agent's: your message cuts in at once
   });
 
   const kit = defineFeature<ChatTables>()({
@@ -59,6 +58,7 @@ export function createConversation(options: CreateConversationOptions) {
       'conversation.read': read,
       'conversation.retry': retry,
       'conversation.start-fresh': startFresh,
+      'conversation.stop': stop, // NEW
       'conversation.forget': forget,
     },
   });
@@ -74,8 +74,10 @@ export function createConversation(options: CreateConversationOptions) {
   memory lost its history.
 - **One Stop, and the conversation goes on.** v1 has two controls. One ends the turn and cancels
   nothing. The other cancels what is queued, takes back the waiting cards and timers, and leaves the
-  conversation stopped until you restart it. Here Stop ends the turn and keeps cards and timers.
-  Whether it also cancels queued sends is [your choice](#a-choice-only-you-can-make).
+  conversation stopped until you restart it. Here Stop ends the turn, cancels what is queued, and
+  keeps cards and timers.
+- **A message that cuts in starts a new turn.** The turn it cut keeps a line and totals of its own,
+  which says "Your message cut in".
 - **A tool call's words load when you open it,** and they load whole. In v1 a long one opens
   clipped, with a button for the rest.
 - **You can forget even when a list can't load.** The page names the feature that it couldn't check.
@@ -95,6 +97,7 @@ Everything else stays as in v1. These behaviours are easy to miss:
 - A card for something the assistant wants to do pops up over the page, and you answer it there. The
   [approvals page](./rules.md#the-approvals-page) describes it.
 - Your message cuts off the answer that the assistant is writing.
+- Stop cancels mail and other sends that are queued.
 - Tools show however far back you scroll.
 - A message between the assistant and a task is one line that opens it on the task's page.
 - A line tells the assistant when you forget a message, and a setting turns that line off.
@@ -109,16 +112,6 @@ Everything else stays as in v1. These behaviours are easy to miss:
 
 - **The notice of a stuck forget, with its Finish button.** The words now go in one step, so no
   forget can stop halfway.
-
-## A choice only you can make
-
-**Does Stop also cancel mail and other sends that are queued?** My pick is yes. When you press Stop
-on a wrong mail, you expect it not to go. The other way is that Stop ends the turn alone, as built,
-and the page says which sends still go out.
-
-Yes costs one operation, one event, a small table and one more message to the assistant. The app
-also wraps the rules and the queue of sends, so nixie does one more small read before each try of
-any send.
 
 ## The detail a builder needs
 
@@ -143,6 +136,7 @@ const chatting = createConversation({
 'conversation.read': ['you', 'reader'],
 'conversation.retry': ['you'],
 'conversation.start-fresh': ['you'],
+'conversation.stop': ['you'], // NEW
 'conversation.forget': ['you', 'conversation'], // NEW: 'conversation'
 ```
 
@@ -151,20 +145,21 @@ assistant forgets anything, and one rule of yours can allow it with no card.
 
 ### Operations
 
-| Operation                  | Input                                                                  | Done                                                           | Refuses                          |
-| -------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------- |
-| `conversation.post`        | `text`, `pasted?`, `files?`, `zone?`, `writtenAtMs?`                   | `messageID`                                                    | `no-file`, `too-many-files`      |
-| `conversation.read`        | a page before, after or around a message, 100 long, 500 most           | messages, each present, forgotten or damaged, and fresh starts | nothing                          |
-| `conversation.retry`       | nothing                                                                | the last turn tries again                                      | nothing                          |
-| `conversation.start-fresh` | nothing                                                                | a line across the page                                         | nothing                          |
-| `conversation.stop`        | `sends`, once you say yes to [the choice](#a-choice-only-you-can-make) | the sends it stopped                                           | nothing                          |
-| `conversation.forget`      | `{ messageID }` or `{ actionID }`                                      | `sources`, `mayLeaveQuotes?`                                   | `not-found`, `already-forgotten` |
+| Operation                  | Input                                                        | Done                                                           | Refuses                          |
+| -------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------- | -------------------------------- |
+| `conversation.post`        | `text`, `pasted?`, `files?`, `zone?`, `writtenAtMs?`         | `messageID`                                                    | `no-file`, `too-many-files`      |
+| `conversation.read`        | a page before, after or around a message, 100 long, 500 most | messages, each present, forgotten or damaged, and fresh starts | nothing                          |
+| `conversation.retry`       | nothing                                                      | the last turn tries again                                      | nothing                          |
+| `conversation.start-fresh` | nothing                                                      | a line across the page                                         | nothing                          |
+| `conversation.stop`        | `sends`, each an `actionID` and a `sendID`                   | the sends it stopped                                           | nothing                          |
+| `conversation.forget`      | `{ messageID }` or `{ actionID }`                            | `sources`, `mayLeaveQuotes?`                                   | `not-found`, `already-forgotten` |
 
-`conversation.post` is built apart from two parts:
+`conversation.post` is built apart from three parts:
 
 - `pasted` takes spans of `{ start, end, source }`, where `source` is `pasted` or `dropped`. The
   message already stores them, and the agent already puts each in a marked block for the model.
 - `text` takes 100,000 characters at most.
+- A post [cuts in](#a-message-that-cuts-in) on the answer that the assistant is writing.
 
 `conversation.forget` gains the second input:
 
@@ -213,17 +208,32 @@ apply: async (tx, input) => {
 
 ### A message that cuts in
 
-- A message from you ends the model's request when the request is writing an answer and has begun no
-  tool use. Otherwise the message waits for the next request, as every other sender's does.
-- The request ends with `cutBy: 'message'`, which is new in the agent. The turn stays open, and its
-  next request holds your message. Several messages in a row are answered together.
-- nixie keeps none of the cut answer, and the provider may charge for it. The session prompt already
-  tells the assistant that you never got it.
+```ts
+// conversation.post, after it delivers the message and in the same commit
+const { turn, calls } = await options.readCalls(tx.wired, {
+  threadID: CONVERSATION_THREAD_ID,
+  turn: 'open',
+  limit: 200,
+});
+
+// NEW
+if (turn !== null && calls.every((call) => call.outcome !== null)) {
+  await chat.interrupt(tx.wired, CONVERSATION_THREAD_ID);
+}
+```
+
+- When you write while the assistant writes, its answer stops, and a new turn starts with your
+  message. The assistant still has everything you wrote before.
+- While a tool is at work, your message waits until the tool has finished.
+- nixie keeps none of the cut answer, and the provider may charge for it.
+- The cut turn counts as interrupted. The page says "Your message cut in" there when your message is
+  the next entry.
+- A tool that the assistant asked for in that same instant, and that hadn't begun, reads as
+  interrupted. The assistant may ask for it again.
+- A message that comes during a summary makes the summary start over.
+- Nobody has run this yet. The [cases below](#how-its-built) prove it.
 
 ### Stop
-
-Whichever way you answer, Stop ends the turn through the agent, and the page reads what is queued
-and names each send. The rest of this section waits for your answer, and is for a yes.
 
 ```ts
 // Your page, on a press. The read has no start time, so it finds sends of earlier turns too.
@@ -231,33 +241,47 @@ const open = await nixie.act('kernel.activity', { about: thread, state: 'open', 
 await nixie.act('conversation.stop', { sends }); // NEW: { actionID, sendID } of each queued send
 // → { stopped: [{ actionID, sendID }] }
 
-// conversation.stop, in one commit
+// conversation.stop, in one commit. kept: the sends whose action names this thread and hasn't
+// ended, as readActionWork says
 await chat.interrupt(tx.wired, CONVERSATION_THREAD_ID);
-await tx.append({ kind: 'conversation.stopped', subject, clear: { sends } }); // NEW
+await tx.append({ kind: 'conversation.stopped', subject, clear: { sends: kept } }); // NEW
 await kit.uses.messages.deliver(tx.wired, CONVERSATION_THREAD_ID, 'stopped', line); // NEW
 
-// The distribution. The kernel asks the policy before each try of a send.
-policy: chatting.guardPolicy(signedIn.guard(ruling.policy)), // NEW: refuses a send you stopped
-outbox: chatting.guardOutbox(threads.outbox), // NEW: drops the late notice of that send
+// NEW. What the conversation returns beside its feature, in the same shape as makeGuard in
+// devices. The kernel asks the policy before each try of a send.
+guardPolicy: (policy) =>
+  kit.policy(async (input, tx) =>
+    input.check.kind === 'attempt' && (await isStoppedSend(tx, input.check.sendID))
+      ? { kind: 'deny', reason: { text: 'You stopped the turn before it went.', credits: [] } }
+      : policy(tx.wired, input),
+  ),
 
-'conversation.stop': ['you'], // NEW
+// The distribution
+readActionWork: ports.readActionWork, // NEW, an option of createConversation
+policy: chatting.guardPolicy(signedIn.guard(ruling.policy)), // NEW
+outbox: chatting.guardOutbox(threads.outbox), // NEW: drops the late notice of a stopped send
 ```
 
-- It cancels every send of the conversation that hasn't begun, one that waits to try again included.
-  It leaves out any send of a task or of another thread, even when a press names one.
+- It cancels every send of the conversation that hasn't begun. The operation keeps only sends whose
+  action names the conversation's thread and hasn't ended, so a send of a task goes on even when a
+  press names it.
 - A send that has begun finishes, and the assistant hears how it went.
+- A cancelled send ends at its next try. One that waits to try again may stand in the kernel for up
+  to 30 minutes, and one stopped in a pause until you resume. It never goes. Until then the page
+  words it from `conversation.stopped`.
+- When an earlier try may have reached the service, the page says that it may have gone.
 - Cards that wait for you stay open.
 - A script goes on. Its queued sends are cancelled, and it can queue more unless the page also calls
   `scripts.stop`.
-- While nixie is paused, the turn ends at once. A cancelled send ends when you resume, and never
-  goes. Until then the page words it from `conversation.stopped`.
 - The page reads again once the turn has ended, and sends a second press for anything queued in
   between.
 - The assistant reads one line at its next turn, which the line doesn't start: "Robin stopped the
   turn. None of these goes out, unless it had already begun: Mail the seed list to Sam". It names
   each send by its sentence, since two mails share a tool's name.
-- The activity keeps what was cancelled, and says "You stopped the turn before it went." The
-  assistant may send the same mail when you ask again.
+- The activity keeps what was cancelled, with the reason above. The assistant may send the same mail
+  when you ask again.
+- It costs one operation, one event, a small table and two wraps in the app, and one small read
+  before each try of any send.
 
 ### The composer
 
@@ -298,7 +322,8 @@ await nixie.act('kernel.activity', { about: thread, fromMs, toMs, limit: 200 });
   `kernel.activity` gives the words for each tool. A tool with no words there, such as a private
   one, shows its name.
 - The message under a failed turn says why it failed. A turn that ended in silence says "ended with
-  no reply", and one that you stopped says "You stopped this turn".
+  no reply", one that you stopped says "You stopped this turn", and one that your message cut off
+  says "Your message cut in".
 - A tool opens in place with its input, its result and a control to forget them, from the same
   component as [the activity page](./activity.md). A tool that began no action shows its name and
   outcome only.
@@ -334,9 +359,9 @@ await nixie.act('kernel.activity', { about: thread, fromMs, toMs, limit: 200 });
 
 A message lives once, in the thread, with its words sealed. The feature keeps one table,
 `conversation_quiet`, for who waits until you stop talking. Its events `conversation.quiet-armed`
-and `conversation.quiet-cleared` hold a timer's key and a time in clear, and no words. Nothing here
-adds an event or a table, unless [Stop](#stop) cancels sends. Then `conversation.stopped` and one
-table hold the IDs of the stopped sends, in clear.
+and `conversation.quiet-cleared` hold a timer's key and a time in clear, and no words.
+`conversation.stopped` and a table beside it, both new, hold the IDs of the sends you stopped, in
+clear.
 
 ### When something goes wrong
 
@@ -356,13 +381,12 @@ trigger, search, unsent messages, Stop and the failure notice are built. These s
 
 1. Add `pasted` and the length limit to `conversation.post`, and spans to the unsent message.
 2. Finish the composer: the picker, the camera, paste, drop, recordings and the notices.
-3. Let a message from you cut in, which the agent does.
+3. Let a message from you cut in, through `conversation.post`. Nobody has run this yet.
 4. Add `untilMs` to `agent.turns`, then draw turns with tools that open in place.
 5. Add `actionID` and the assistant to `conversation.forget`. Add `tellsForgets`, and hold back the
    line about you when the assistant forgets.
 6. Pass `renderCompaction` on to the agent. Add the link to a message and the switch.
-7. Show which sends are queued when you press Stop. After a yes, add `conversation.stop` and wrap
-   the policy and the outbox.
+7. Add `conversation.stop`, and wrap the policy and the outbox.
 8. Update the chat journey of `bun verify`, which today says that tools go after a reload and that
    only you can forget.
 
@@ -382,14 +406,18 @@ These v1 tests say what must still hold:
 In `bun verify`, a scripted reply proves each journey:
 
 1. Paste a line into a typed message and send it. The model input shows the line in a marked block.
-2. Send a message while a long answer is being written. The answer stops, and the next one starts
-   from your message.
-3. Let the assistant write, use a tool and write again. Reload, and the tool still stands between
+2. Let the assistant write, use a tool and write again. Reload, and the tool still stands between
    the two replies.
-4. Let the assistant ask to forget that tool call. Allow the card, and the words are gone from the
+3. Let the assistant ask to forget that tool call. Allow the card, and the words are gone from the
    conversation and from the activity.
 
-These cases prove Stop, and wait for your answer:
+These cases prove a message that cuts in:
+
+1. Send a message while an answer streams. The answer stops, and the next one starts from yours.
+2. Send a message while a tool runs. The tool finishes, and then the assistant answers.
+3. Send two messages in a row. The last turn answers both.
+
+These cases prove Stop:
 
 1. Press Stop with one mail queued and one begun. The queued one never goes, the begun one finishes,
    and the assistant reads the line without starting a turn.

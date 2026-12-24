@@ -123,8 +123,8 @@ const kit = defineFeature<ScreensTables>()({
   uses: {
     files: files.use(),
     messages: threads.messages.use({ tapped, changed }),
-    triggers: threads.triggers.offer({ offers: SCREENS_OFFERS }), // tapped, changed. Each says in
-    // words what it waits for, with the optional function that threads gains (NEW)
+    triggers: threads.triggers.offer({ offers: SCREENS_OFFERS }), // tapped, changed. The optional
+    // formatMatch (NEW, threads) of each says what it waits for: "a tap on the Hallway tablet"
     ...(draw === null ? {} : { draw }), // a disposable sandbox with one slot, from options.image
   },
 });
@@ -382,6 +382,8 @@ await act('screens.switch', { isOn: true });
   the session's own right.
 - A ticket is random, opens one region's page or one picture of a show or an idle scene, and lasts
   while that is shown. Each request asks `isSessionOpen`, so a locked browser gets nothing.
+- The policy allows `data:` because packages keep icons and fonts in their styles. It opens no way
+  out of the frame: such an address holds its own bytes, so the browser sends no request for it.
 - A fetched body has up to 2 MiB, and a connection takes messages up to 1 MiB, so nixie sends a
   larger body in parts, and each part waits until `readWaitingBytes()` has room for it.
 - Each open view reports itself every 40 seconds, and nixie forgets one it hasn't heard from in 120.

@@ -487,8 +487,9 @@ await parts.work.begin(tx.wired, threadID, {
   how nixie starts.
 - `describeTaskFile` links to the task's page in place of the list. A forget of the task names what
   goes, through `describeForget`: its brief, its transcripts and its reports.
-- The pages, the card and the notices show a trigger in words, through one optional function on a
-  trigger (NEW, the threads service's). For a trigger without it, they show its name and its match.
+- The pages, the card and the notices show a trigger in words, through the trigger's optional
+  `formatMatch: (match, zone) => string` (NEW, the threads service's). A trigger without it shows
+  its description.
 - **After a restore**, the module lists above every page the tasks that were in the middle of
   something, from `threads.read-restored`, which is built. Each links to its page, and says whether
   a step was open and how many actions wait for an outcome. The list goes when you resume nixie.
