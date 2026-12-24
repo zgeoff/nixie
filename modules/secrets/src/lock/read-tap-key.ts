@@ -39,6 +39,15 @@ export async function readTapKey(
     return null;
   }
 
+  const now = held.keys.findKey(actionID, lockID);
+
   // Its time may have run out during the reads.
-  return held.keys.findKey(actionID, lockID)?.key ?? null;
+  if (now === null) {
+    return null;
+  }
+
+  // Another tap may have brought a newer key, whose passkey and time nothing above checked.
+  return now.passkeyID === entry.passkeyID && now.heldAtMs === entry.heldAtMs
+    ? now.key
+    : readTapKey(tx, held, actionID, lockID);
 }

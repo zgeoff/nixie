@@ -43,7 +43,13 @@ export function LockedSecretsPage(): ReactNode {
       setRecoveryCode(code);
 
       if (code !== null) {
-        queryClient.setQueryData(buildLockViewQuery(nixie).queryKey, code.view);
+        // The page may have read a newer code of another tab since.
+        queryClient.setQueryData(buildLockViewQuery(nixie).queryKey, (read) =>
+          read?.publicKeyDigest === code.view.publicKeyDigest &&
+          read.recoveryVersion > code.view.recoveryVersion
+            ? read
+            : code.view,
+        );
       }
     },
     onSettled: async () => {
