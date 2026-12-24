@@ -14,8 +14,8 @@ user can read, message, change, limit and stop it on its own page.
   skipped.
 - report: a task's report comes into the conversation. The report of a task that a time started
   waits there for the user's next message.
-- asking: a task asks another task, waits, and goes on with the answer. Its page marks a message
-  that did not wake its reader.
+- asking: a task asks another task, waits, and goes on with the answer, which can be a message or
+  the last words of the other's run. Its page marks a message that did not wake its reader.
 - limits: a task run holds at its limit until the user raises the limit.
 - ongoing: a task that keeps one thread, and rests until a message comes.
 - notices: the conversation has a line for each task that the assistant scheduled, changed or

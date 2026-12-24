@@ -439,10 +439,21 @@ alone.
 1. `tasks.send` with `asks` keeps who was asked, on the task run.
 2. The next message from the one asked closes the ask and wakes the task. So does any message from
    you. When the message isn't the answer, the task can ask again.
-3. When the task that was asked ends, is stopped or is forgotten, the ask closes, and the task that
-   asked hears why and wakes. So it does when the task run of a one-off that was asked ends, because
-   the next start opens a thread that never heard the question.
+3. When the task run that was asked ends well with the ask still open, its last words are the
+   answer. The task that asked gets them as a message and wakes, and the ask closes as answered.
+   This holds for a one-off and an ongoing task alike.
+4. When that task run ends with no words, fails or is stopped, or its task is forgotten, the ask
+   closes, and the task that asked hears why and wakes.
 
+- Last words answer only a question that the task run has read. One that arrived without waking it,
+  past the limit on waking in a row, stays open until a task run reads it. The next start of a
+  one-off would never hear it, so there the ask closes as in step 4. Tasks keeps the key of each
+  question with its ask, and asks threads which were read when the task run ends. One that was read
+  is enough.
+- When every question of an ask was forgotten, the ask closes as in step 4.
+- The answer reads as words from outside, as a report does. Last words that weren't meant as an
+  answer can reach the task that asked, and it can ask again.
+- A task run that waits for something itself hasn't ended, so its asks stay open.
 - A task that asks the same one twice has one ask open. After asking two, it waits for both, and
   still wakes for each.
 - Nothing ends a wait by time. The task shows as waiting, with whom it asked and since when, and a
@@ -534,9 +545,9 @@ await parts.work.begin(tx.wired, threadID, {
   the time that started it. Two filters pick a task and an outcome. Above them are the times that
   came late or were skipped, for every task, with why.
 - **`/tasks/$taskID`** shows the same facts with the whole brief, then the task's thread, drawn as
-  the conversation is, with its steps and what it used. The tasks web module also draws the
-  conversation's line for a message, which links here. A message box sends `tasks.post`. A message
-  between tasks says when it didn't wake its reader.
+  the conversation is, with its steps and what it used. The conversation's line for a message links
+  here, through the `describeThread` of the tasks web module. A message box sends `tasks.post`. A
+  message between tasks says when it didn't wake its reader.
 - The page asks `threads.read` for you, the assistant and others, so what another task said shows as
   soon as it arrives, read or not. A message between two tasks has a type of its own, `tasks.told`,
   with `hasWords`, because the read leaves out a type without it. The brief shows there too, as a
@@ -587,6 +598,29 @@ await parts.work.begin(tx.wired, threadID, {
   that the task has ended. The assistant asks for more work by creating a task, and makes it ongoing
   when more will follow.
 
+### What the core gains
+
+```ts
+// Threads
+formatMatch?: (match, zone) => string; // on a trigger: "every Monday at 09:00", for a card or a page
+waits.describe(wired, when); // those words for one wait, or null when nothing offers the trigger
+messages.readDelivered(wired, threadID, keys); // 'unread' is new, beside 'present' and 'forgotten'
+fired.dueAtMs; // when the start was due, or null, so the page can say how late it came
+work.isStepping(wired, threadID); // a step is under way. The agent's own call below asks it
+
+// The agent
+work.isStepping(wired, threadID); // that, or a request to the model is out: "Pause requested"
+work.readTurnState(wired, threadID); // 'open' | 'over' | 'interrupted' | null
+```
+
+- Threads also takes a cap in `maxActions` on a tool that isn't there, and holds it once the tool is
+  back. Today a task with such a cap can't start. Tasks checks the names itself.
+- `readDelivered` answers `'unread'` until a step takes the message, so tasks can tell whether the
+  one asked has read the question. A forgotten message still answers `'forgotten'`. Only tests call
+  it today.
+- `readTurnState` takes the place of `probeInterrupted`, which only tasks calls.
+- The kernel doesn't change.
+
 ## How it's built
 
 Built: every operation without `NEW`, triggers, limits, the rules card, reports, the 20 wakes, the
@@ -627,6 +661,8 @@ These v1 tests on `main` hold behaviour to carry over:
 
 Extend the `feature-tasks` journeys of `bun verify`:
 
+- A task asks an ongoing one, which answers in plain words and sends no message. The first one gets
+  those words, and goes on.
 - A task asks the conversation, waits, and goes on with the answer.
 - You message, pause, resume and stop a task from its page, after reading what the stop cancels.
 - A task reaches its limit on turns, and you raise it from the page.
