@@ -2416,6 +2416,7 @@ test('it keeps the card, the words and the result of a task that waits for nothi
   const listed = await ctx.act('kernel.activity', { actionID: asked.actionID });
 
   const summary = expect.objectContaining({ sentence: 'Create an ongoing task' });
+  const withoutSow: unknown = expect.not.arrayContaining([{ type: 'tasks.task', id: sow?.taskID }]);
 
   expect({ open, read, listed }).toStrictEqual({
     open: [expect.objectContaining({ operation: 'tasks.create' })],
@@ -2431,7 +2432,7 @@ test('it keeps the card, the words and the result of a task that waits for nothi
           firstAtMs: null,
           rules: null,
         },
-        sources: expect.not.arrayContaining([{ type: 'tasks.task', id: sow?.taskID }]),
+        sources: withoutSow,
       },
       input: { kind: 'present', value: { name: 'Water', brief: 'Water the beds.', ongoing: true } },
       card: null,
