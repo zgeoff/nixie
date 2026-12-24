@@ -414,6 +414,9 @@ the next turn opens. The agent service says whether a turn is open:
 ```ts
 // NEW, in place of probeInterrupted, which answers only whether the last turn was interrupted
 work.readTurnState(wired, threadID); // 'open' | 'over' | 'interrupted' | null
+
+// NEW. Whether a step is under way, or a request to the model is out. A pause lets it end first
+work.isStepping(wired, threadID);
 ```
 
 What a task says as it starts to wait isn't its report. Until that task run ends, the list and the
@@ -542,7 +545,8 @@ await parts.work.begin(tx.wired, threadID, {
 - What a one-off was sent between its starts is in no thread yet. The page lists it from `unread`,
   above the message box, with "Its next start reads this".
 - Its buttons pause, resume, interrupt, stop and forget. After a pause during a step, the page says
-  "Pause requested" until the step ends. Change opens a form for every field of `tasks.change`.
+  "Pause requested" until the step ends, which `work.isStepping` tells it. Change opens a form for
+  every field of `tasks.change`.
 - The page splits its open actions into queued and begun with
   `kernel.activity({ about, state: 'open' })`. Before a stop, it lists what the stop cancels and
   what runs to its end.
