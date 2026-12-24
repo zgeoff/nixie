@@ -61,10 +61,18 @@ async function setupTest(startAt: string) {
 
   const current = { parts: createAll() };
 
+  // The one operation the user is asked about first, or null for none.
+  const held: { operation: string | null } = { operation: null };
+
   const first = await startTestHost({
     features: current.parts.features,
     services: current.parts.services,
     actors: [user, assistant],
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind: input.operation === held.operation ? 'ask' : 'allow',
+        reason: { text: 'The rules say so.', credits: [] },
+      }),
     startMs: Date.parse(startAt),
   });
 
@@ -97,6 +105,20 @@ async function setupTest(startAt: string) {
       }
 
       return z.object({ choreID: z.string() }).parse(made.value).choreID;
+    },
+    hold: async (operation: string, input: unknown) => {
+      held.operation = operation;
+
+      const result = await act(operation, input);
+
+      held.operation = null;
+
+      return result;
+    },
+    countOpenCards: async () => {
+      const open = await act('kernel.questions', { state: 'open' });
+
+      return z.object({ value: z.array(z.unknown()) }).parse(open).value.length;
     },
     readWait,
     readWaitID: async (choreID: string): Promise<string> => {
@@ -845,6 +867,47 @@ test('#time.skip drops the next time alone, and returns it with the next 3', asy
     ],
     match: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
   });
+});
+
+test('#time.skip closes its card once the time it would drop has come', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const choreID = await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  const waitID = await ctx.readWaitID(choreID);
+  const held = await ctx.hold('time.skip', { waitID });
+  const before = await ctx.countOpenCards();
+
+  await ctx.passTo('2027-06-01T09:00Z');
+
+  const after = await ctx.countOpenCards();
+
+  expect({ held: held.kind, before, after }).toStrictEqual({ held: 'asked', before: 1, after: 0 });
+});
+
+test.each([
+  ['time.skip', {}],
+  ['time.postpone', { untilMs: Date.parse('2027-06-01T12:00Z') }],
+])('it closes the card to move a next time once %s moved that time', async (operation, input) => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const choreID = await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  const waitID = await ctx.readWaitID(choreID);
+
+  const untilMs = Date.parse('2027-06-01T15:00Z');
+
+  const held = await ctx.hold('time.postpone', { waitID, untilMs });
+
+  await ctx.act(operation, { waitID, ...input });
+
+  const cards = await ctx.countOpenCards();
+
+  expect({ held: held.kind, cards }).toStrictEqual({ held: 'asked', cards: 0 });
 });
 
 test('#time.postpone moves the next time alone, and returns the next 3', async () => {

@@ -1,5 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import type { z } from 'zod';
 import { CHANGES_MEMORY, MEMORY_ITEM_TYPE, PINNED_FLAG } from '../../constants.ts';
 import { rememberInput } from '../../inputs/remember-input.ts';
@@ -7,7 +7,7 @@ import type { RememberInput } from '../../inputs/remember-input.ts';
 import type { StoredBody } from '../../items/build-memory-items.ts';
 import { collectUniqueSources } from '../../items/collect-unique-sources.ts';
 import { readContentRefusal } from '../../items/read-content-refusal.ts';
-import type { MemoryScope } from '../../types.ts';
+import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import type { MemoryParts } from '../types.ts';
 import { memoryRefusal, writtenOutput } from '../written-output.ts';
 import {
@@ -36,22 +36,24 @@ export function buildRemember(
     output: writtenOutput,
     refusal: memoryRefusal,
     content: ['text', 'gist', 'topic', 'triggers'],
-    impact: () => CHANGES_MEMORY,
+    check: async (input, tx) => {
+      const refusal = await readRememberRefusal(tx, parts, input);
+
+      return refusal === null ? undefined : refuse(refusal);
+    },
+    impact: (input) => ({ ...CHANGES_MEMORY, uses: [...(input.from ?? [])] }),
     describe: (input) => ({
       sentence: 'Remember a memory item',
       fields: [{ label: 'Memory', value: input.text, edit: { path: ['text'], kind: 'text' } }],
     }),
+    expiresAtMs: (input) => input.until ?? null,
     sources: (output) => [{ type: MEMORY_ITEM_TYPE, id: output.itemID }],
     apply: async (tx, input) => {
       const body = buildRememberBody(input);
       const byOwner = parts.isOwner(tx.action.actor);
       const isPinned = input.isPinned === true;
 
-      const refusal = await readContentRefusal(tx, parts.items, {
-        body,
-        sources: body.sources,
-        core: isPinned ? { budgetTokens: parts.pinnedCoreTokens, itemID: null } : null,
-      });
+      const refusal = await readRememberRefusal(tx, parts, input);
 
       if (refusal !== null) {
         return refuse(refusal);
@@ -69,6 +71,20 @@ export function buildRemember(
         : done(buildWritten(written.item));
     },
   };
+}
+
+function readRememberRefusal(
+  tx: ReadTx<MemoryScope>,
+  parts: MemoryParts,
+  input: RememberInput,
+): Promise<MemoryRefusal | null> {
+  const body = buildRememberBody(input);
+
+  return readContentRefusal(tx, parts.items, {
+    body,
+    sources: body.sources,
+    core: input.isPinned === true ? { budgetTokens: parts.pinnedCoreTokens, itemID: null } : null,
+  });
 }
 
 function buildRememberBody(input: RememberInput): StoredBody {

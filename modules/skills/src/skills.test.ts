@@ -67,6 +67,21 @@ async function setupTest() {
       testHost.host.capability({ id: 'assistant', label: 'Assistant' }, ['skills.write'], {
         cause: [{ type: 'agent.thread', id: threadID }],
       }),
+    approveOpenQuestion: async () => {
+      const read = await testHost.capability().act('kernel.questions', { state: 'open' });
+
+      invariant(read.kind === 'done', 'the questions were not read');
+
+      const [question] = read.value;
+
+      invariant(question?.description.kind === 'drawn', 'the held write has a question');
+
+      await testHost.capability().act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+    },
     readQuestionStates: async () => {
       const read = await testHost.capability().act('kernel.questions', {});
 
@@ -896,6 +911,66 @@ test("it closes the assistant's held write once the owner writes a skill of that
   const states = await ctx.readQuestionStates();
 
   expect(states).toStrictEqual(['withdrawn']);
+});
+
+test("it closes the assistant's held write over the owner's skill once the owner changes that skill, though the assistant retired one of that name", async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('skills.write', {
+    name: 'held-compost',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+      },
+    ],
+  });
+
+  await ctx.approveOpenQuestion();
+  await ctx.assistant.act('skills.retire', { name: 'held-compost' });
+
+  const owned = await ctx.owner.act('skills.write', {
+    name: 'held-compost',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nFeed it.\n',
+      },
+    ],
+  });
+
+  invariant(owned.kind === 'done', "the owner's skill was written");
+
+  const version = owned.value.version;
+
+  const held = await ctx.assistant.act('skills.write', {
+    name: 'held-compost',
+    version,
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nFeed it weekly.\n',
+      },
+    ],
+  });
+
+  await ctx.owner.act('skills.write', {
+    name: 'held-compost',
+    version,
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nFeed it daily.\n',
+      },
+    ],
+  });
+
+  const states = await ctx.readQuestionStates();
+
+  expect({ held: held.kind, states }).toStrictEqual({
+    held: 'asked',
+    states: expect.toIncludeSameMembers(['answered', 'withdrawn']),
+  });
 });
 
 test('it asks nobody about a write from a version the skill never had', async () => {

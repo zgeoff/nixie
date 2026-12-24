@@ -1,11 +1,13 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
+import { TIMER_SUBJECT_TYPE } from '../constants.ts';
 import type { TimeScope } from '../types.ts';
-import { MOVES_TIME, SHOWN_TIMES } from './constants.ts';
+import { SHOWN_TIMES } from './constants.ts';
 import { NO_NEXT_TIME, readMovedTimer, targetRefusalSchema } from './read-moved-timer.ts';
 import type { TargetRefusal } from './read-moved-timer.ts';
 import { readTimeFields } from './read-time-fields.ts';
+import { toMoveImpact } from './to-move-impact.ts';
 import type { MovePorts } from './types.ts';
 import { waitIDField } from './wait-id-field.ts';
 
@@ -37,7 +39,7 @@ export function buildSkipTime(
       return found.kind === 'refused' ? found : undefined;
     },
     sources: () => [],
-    impact: (input) => ({ ...MOVES_TIME, uses: [{ type: 'threads.wait', id: input.waitID }] }),
+    impact: (input) => toMoveImpact(input.waitID),
     describe: async (input, tx) => ({
       sentence: 'Skip the next time',
       fields: await readTimeFields(tx, ports, input.waitID),
@@ -51,12 +53,16 @@ export function buildSkipTime(
 
       const skipped = await ports.due.skip(tx.wired, found.timerKey);
 
-      return skipped.kind === 'not-pending'
-        ? refuse(NO_NEXT_TIME)
-        : done({
-            skippedAtMs: skipped.skippedMs,
-            nextAtMs: [...(await ports.due.readNext(tx.wired, found.timerKey, SHOWN_TIMES))],
-          });
+      if (skipped.kind === 'not-pending') {
+        return refuse(NO_NEXT_TIME);
+      }
+
+      await tx.withdrawQuestions({ type: TIMER_SUBJECT_TYPE, id: input.waitID });
+
+      return done({
+        skippedAtMs: skipped.skippedMs,
+        nextAtMs: [...(await ports.due.readNext(tx.wired, found.timerKey, SHOWN_TIMES))],
+      });
     },
   };
 }

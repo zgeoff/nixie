@@ -365,6 +365,37 @@ test('it closes the card of a held link once the target note changed', async () 
   await ctx.asOwner('notebook.edit', { noteID: to.noteID, body: 'Name and number.' });
 
   const cards = await ctx.countOpenCards();
+  const heard = await ctx.readLateResults();
+
+  expect({ cards, heard }).toStrictEqual({
+    cards: 0,
+    heard: [
+      {
+        kind: 'withdrawn',
+        actionID: expect.any(String),
+        by: { kind: 'changed', subject: { type: 'notebook.note', id: to.noteID } },
+      },
+    ],
+  });
+});
+
+test('it closes the card of a held link to an event once the note of the event is forgotten', async () => {
+  const ctx = await setupTest();
+  const from = await ctx.asOwner('notebook.write', { title: 'Flat', body: 'Rent.' });
+  const cited = await ctx.asOwner('notebook.write', { title: 'Landlord', body: 'Name.' });
+  const history = await ctx.readHistory();
+
+  const event = history.find((found) => found.subjectID === cited.noteID);
+
+  await ctx.holdForOwner('notebook.link', {
+    fromNoteID: from.noteID,
+    to: { kind: 'event', eventID: event?.eventID ?? '' },
+    type: 'cites',
+  });
+
+  await ctx.asOwner('notebook.forget', { noteID: cited.noteID, version: 1 });
+
+  const cards = await ctx.countOpenCards();
 
   expect(cards).toBe(0);
 });

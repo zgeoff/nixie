@@ -172,6 +172,28 @@ test('it asks nobody about an edit from a version that is no longer current', as
   });
 });
 
+test('it closes the card of a held edit once a source it cites is forgotten', async () => {
+  const ctx = await startMemoryHost({ startMs: 1_000_000, asksBeforeAssistantChanges: true });
+  const letter = await ctx.writeLetter();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', { text: 'Lives on Elm Street', subject: 'owner' }),
+  );
+
+  const held = await ctx.assistant.act('memory.edit', {
+    item: written.itemID,
+    version: 1,
+    text: 'Lives on Oak Avenue',
+    from: [letter],
+  });
+
+  await ctx.forgetLetter(letter);
+
+  const open = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  expect({ held: held.kind, open: readDone(open) }).toStrictEqual({ held: 'asked', open: [] });
+});
+
 test('it names the edited item as the source of the result', async () => {
   const ctx = await setupTest();
 

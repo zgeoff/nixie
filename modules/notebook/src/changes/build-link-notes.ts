@@ -60,15 +60,20 @@ export function buildLinkNotes(context: NotebookContext) {
 
       return found.kind === 'refused' ? found : undefined;
     },
-    impact: (input) => ({
-      changesData: true,
-      undoable: false,
-      destinations: [],
-      widensAccess: false,
-      uses: [input.fromNoteID, input.to.noteID].flatMap((id) =>
-        id === undefined ? [] : [{ type: NOTE_SUBJECT_TYPE, id }],
-      ),
-    }),
+    impact: async (input, tx) => {
+      const found = await readLinkable(tx, input, context.isAssistant(tx.action.actor.id));
+
+      // An event goes when the note it belongs to is forgotten, so a link to one uses that note too.
+      const usedIDs = found.kind === 'found' ? found.noteIDs : [input.fromNoteID, input.to.noteID];
+
+      return {
+        changesData: true,
+        undoable: false,
+        destinations: [],
+        widensAccess: false,
+        uses: usedIDs.flatMap((id) => (id === undefined ? [] : [{ type: NOTE_SUBJECT_TYPE, id }])),
+      };
+    },
     describe: (input, tx) => describeLink(tx, input),
 
     // A link's reason may cite a private note, so every link counts.

@@ -557,6 +557,22 @@ test.each([
   expect(timers).toStrictEqual([]);
 });
 
+test('it asks nobody about a reminder whose time has passed', async () => {
+  const ctx = await setupTest();
+
+  ctx.hold('reminders.set');
+
+  const result = await ctx.owner.act('reminders.set', {
+    text: 'Stretch',
+    dueAtMs: ctx.clock.now() - 1000,
+  });
+
+  expect({ kind: result.kind, judged: ctx.countJudged('reminders.set') }).toStrictEqual({
+    kind: 'refused',
+    judged: 0,
+  });
+});
+
 test('it stops delivery on cancel and keeps the text and history', async () => {
   const ctx = await setupTest();
 

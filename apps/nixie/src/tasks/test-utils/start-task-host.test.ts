@@ -82,7 +82,7 @@ test('it names each part of a repeat that it did not change, and sets the time a
   });
 });
 
-test('it says nothing of a repeat that gives what the task has', async () => {
+test('it refuses a repeat with no when as a task that is already open', async () => {
   const ctx = await startTaskHost();
 
   const sow = {
@@ -95,19 +95,34 @@ test('it says nothing of a repeat that gives what the task has', async () => {
   };
 
   const taskID = await ctx.createTask(sow);
-  const same = await ctx.act('tasks.create', { ...sow, actions: ['yard.plant'] });
-  const less = await ctx.act('tasks.create', { name: 'Sow', brief: 'Sow peas.' });
+  const same = await ctx.attempt('tasks.create', { ...sow, actions: ['yard.plant'] });
+  const less = await ctx.attempt('tasks.create', { name: 'Sow', brief: 'Sow peas.' });
+  const more = await ctx.attempt('tasks.create', { ...sow, limits: { dollars: 9 } });
 
-  const repeat = {
-    kind: 'created',
-    taskID,
-    isRepeat: true,
-    tools: ['yard_plant'],
-    firstAtMs: null,
-    rules: expect.any(Object),
-  };
+  const kept = 'This task was already there, and it goes on as it was.';
 
-  expect({ same, less }).toStrictEqual({ same: repeat, less: repeat });
+  expect({ same, less, more }).toStrictEqual({
+    same: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: { kind: 'already-open', taskID, sentence: kept },
+    },
+    less: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: { kind: 'already-open', taskID, sentence: kept },
+    },
+    more: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: {
+        kind: 'already-open',
+        taskID,
+        sentence:
+          'This task was already there, and this call did not change its dollar limit. To change that, stop the task with tasks_stop, then create it again.',
+      },
+    },
+  });
 });
 
 test('it refuses a taken name before it asks you, and again once you say yes', async () => {
@@ -1382,6 +1397,30 @@ test('it offers one card for the rules of a task, and takes them back once the t
     }),
     left: [expect.objectContaining({ body: own })],
   });
+});
+
+test('it keeps one card for the rules of a task when they are offered twice', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+  });
+
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  const offer = { toolUses: [{ name: 'rules_grant_task', input: { taskID: shortID } }] };
+
+  ctx.script(offer, { text: 'I offered them.' }, offer, { text: 'I offered them again.' });
+
+  await ctx.post({ text: 'Let it.' });
+  await ctx.post({ text: 'Let it.' });
+
+  const cards = await ctx.readQuestions();
+
+  expect(cards).toStrictEqual([expect.objectContaining({ operation: 'rules.grant-task' })]);
 });
 
 test('it gives the card for the rules of a task 14 days to wait for an answer', async () => {

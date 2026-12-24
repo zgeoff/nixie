@@ -169,7 +169,13 @@ export function createTime(options: CreateTimeOptions) {
       },
     });
 
-    return fired.kind === 'busy' ? { kind: 'wait' } : { kind: 'done' };
+    if (fired.kind === 'busy') {
+      return { kind: 'wait' };
+    }
+
+    await tx.withdrawQuestions({ type: TIMER_SUBJECT_TYPE, id: waitID });
+
+    return { kind: 'done' };
   };
 
   const moves = {

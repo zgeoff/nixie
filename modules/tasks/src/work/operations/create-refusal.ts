@@ -8,6 +8,12 @@ export const nameTakenRefusal = z.object({
   sentence: z.string(),
 });
 
+export const alreadyOpenRefusal = z.object({
+  kind: z.literal('already-open'),
+  taskID: field.id('tasks.task'),
+  sentence: z.string(),
+});
+
 export const overLimitRefusal = z.object({
   kind: z.literal('over-limit'),
   limit: z.enum(['turns', 'dollars']),
@@ -17,6 +23,7 @@ export const overLimitRefusal = z.object({
 export const createRefusal = z.discriminatedUnion('kind', [
   unknownToolsRefusal,
   nameTakenRefusal,
+  alreadyOpenRefusal,
   overLimitRefusal,
 
   // What the task would wait for stopped fitting while a card waited.

@@ -8,6 +8,7 @@ import { buildStoredInput } from './build-stored-input.ts';
 import { ACTION_STARTED, CUT_OFF_REASON, FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
 import { judgeAction } from './judge-action.ts';
+import { readImpact } from './read-impact.ts';
 import { readOnceReplay } from './read-once-replay.ts';
 import { runCheck } from './run-check.ts';
 import type { Checked } from './run-check.ts';
@@ -276,20 +277,23 @@ async function writeHeld(
         })
       : null;
 
+  if (checked === null) {
+    const uses = await readUses(deps, ktx, held);
+
+    return writeRulingOutcome(deps, ktx, {
+      actionID,
+      ruling: held.ruling,
+      impact: { ...held.impact, ...(uses === undefined ? {} : { uses }) },
+      cardContacts: held.cardContacts,
+      installed: action.installed,
+      value: action.value,
+      run: action.request.run,
+      reach: action.request.reach,
+      inputDigest: action.inputDigest,
+    });
+  }
+
   return match(checked)
-    .with(null, () =>
-      writeRulingOutcome(deps, ktx, {
-        actionID,
-        ruling: held.ruling,
-        impact: held.impact,
-        cardContacts: held.cardContacts,
-        installed: action.installed,
-        value: action.value,
-        run: action.request.run,
-        reach: action.request.reach,
-        inputDigest: action.inputDigest,
-      }),
-    )
     .with({ kind: 'refused' }, (refused) => writeRefused(ktx, actionID, action, refused))
     .with({ kind: 'failed' }, (failed) =>
       writeFailed(deps, ktx, { ...failed, ...pickRan(action), actionID, isShared: true }),
@@ -304,6 +308,26 @@ async function writeHeld(
       }),
     )
     .exhaustive();
+}
+
+// What the action uses as the store stands under the writer. A card that named what it used before
+// would stay open after the thing it now needs is gone.
+async function readUses(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  held: HeldAction,
+): Promise<JudgedImpact['uses']> {
+  if (held.ruling.kind !== 'ask') {
+    return held.impact.uses;
+  }
+
+  const read = await readImpact(deps, ktx, {
+    installed: held.action.installed,
+    asker: held.action.request,
+    value: held.action.value,
+  });
+
+  return read.kind === 'read' ? read.impact.uses : held.impact.uses;
 }
 
 // Work that runs outside a transaction cannot wait on a question, so an ask denies it.

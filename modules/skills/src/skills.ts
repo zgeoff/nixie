@@ -46,13 +46,6 @@ const READ_IMPACT = {
   widensAccess: false,
 } as const;
 
-const CHANGE_IMPACT = {
-  changesData: true,
-  undoable: false,
-  destinations: [],
-  widensAccess: false,
-} as const;
-
 type EditStep =
   | Extract<SkillWriteStep, { kind: 'write' }>
   | { readonly kind: 'refused'; readonly refusal: EditRefusal };
@@ -72,19 +65,6 @@ export function skills(options: SkillsOptions) {
 
   const pickLayer = (actorID: string): SkillLayer =>
     actorID === options.assistantActorID ? 'assistant' : 'owner';
-
-  // A newer proposal for a skill closes the older one's card. The skill is the one in the asking
-  // actor's layer, which the change lands in. A skill that isn't written yet has only its name.
-  const toChangeImpact = (name: string, actorID: string): Impact => {
-    const layer = pickLayer(actorID);
-    const skill = held.list().find((listed) => listed.name === name && listed.layer === layer);
-
-    return {
-      ...CHANGE_IMPACT,
-      uses: [{ type: SKILL_SUBJECT_TYPE, id: skill?.item.id ?? name }],
-      replacesOlder: true,
-    };
-  };
 
   const pickWriteStep = (input: WriteInput, actorID: string): SkillWriteStep =>
     pickSkillWrite(held.list(), pickLayer(actorID), {
@@ -186,7 +166,7 @@ export function skills(options: SkillsOptions) {
 
         return step.kind === 'refused' ? step : undefined;
       },
-      impact: (input, tx) => toChangeImpact(input.name, tx.action.actor.id),
+      impact: (input) => toChangeImpact(input.name),
       describe: (input) => ({
         sentence: `Write the skill ${input.name}`,
         fields: input.files.map((entry) => ({ label: entry.path, value: entry.text })),
@@ -221,7 +201,7 @@ export function skills(options: SkillsOptions) {
 
         return step.kind === 'refused' ? step : undefined;
       },
-      impact: (input, tx) => toChangeImpact(input.name, tx.action.actor.id),
+      impact: (input) => toChangeImpact(input.name),
       describe: (input) => ({
         sentence: `Edit ${input.path ?? 'the instructions'} of the skill ${input.name}`,
         fields: [{ label: 'Text', value: input.body ?? input.append ?? '' }],
@@ -255,7 +235,7 @@ export function skills(options: SkillsOptions) {
 
         return step.kind === 'refused' ? refuse(step) : undefined;
       },
-      impact: (input, tx) => toChangeImpact(input.name, tx.action.actor.id),
+      impact: (input) => toChangeImpact(input.name),
       describe: (input) => ({
         sentence:
           input.retired === false
@@ -372,4 +352,21 @@ async function readSkill(
   return text === undefined
     ? { kind: 'no-file', skill: skill.name, path: input.path }
     : { kind: 'file', skill: skill.name, version: skill.version, path: input.path, text };
+}
+
+const CHANGE_IMPACT = {
+  changesData: true,
+  undoable: false,
+  destinations: [],
+  widensAccess: false,
+} as const;
+
+// A newer proposal for a skill closes the older one's card. It names the skill by its name, because a
+// change to the owner's skill of that name can end a change to the assistant's.
+function toChangeImpact(name: string): Impact {
+  return {
+    ...CHANGE_IMPACT,
+    uses: [{ type: SKILL_SUBJECT_TYPE, id: name }],
+    replacesOlder: true,
+  };
 }

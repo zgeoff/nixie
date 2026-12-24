@@ -78,7 +78,7 @@ export function buildGrantTask(
         undoable: false,
         destinations: [],
         widensAccess: true,
-        ...(task === null ? {} : { uses: [task.task] }),
+        ...(task === null ? {} : { uses: [task.task], replacesOlder: true }),
       };
     },
     describe: async (input, tx) => {

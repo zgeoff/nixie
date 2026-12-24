@@ -74,13 +74,16 @@ export async function writeTaskMessage(
 
   const isHeld = message.wake && !delivered.wakes;
 
+  const to =
+    receiver.task === undefined ? 'the conversation' : `"${await readTaskName(tx, receiver.task)}"`;
+
   return {
     kind: 'sent',
     messageID: delivered.messageID,
     woke: delivered.wakes,
     note: isHeld
       ? renderHeldNote({
-          to: receiver.name,
+          to,
           times: parts.options.wakeLimit,
           ownerName: parts.options.ownerName,
         })

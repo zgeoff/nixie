@@ -1,10 +1,10 @@
 import type { WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import { SKILL_SUBJECT_TYPE } from '../constants.ts';
 import type { WriteOutput } from '../schema/constants.ts';
 import type { SkillVersions, SkillsScope } from '../state/create-skill-versions.ts';
 import type { ListedSkill } from '../types.ts';
 import type { SkillWriteStep } from './pick-skill-write.ts';
-import { writeCardsClosed } from './write-cards-closed.ts';
 
 // Writes a skill's whole set of files as a new version of the writer's layer.
 export async function writeSkill(
@@ -22,7 +22,7 @@ export async function writeSkill(
 
     invariant(written.kind === 'applied', `a new skill was not written: ${written.kind}`);
 
-    await writeCardsClosed(tx, name, null);
+    await tx.withdrawQuestions({ type: SKILL_SUBJECT_TYPE, id: name });
 
     return { kind: 'applied', name, version };
   }
@@ -35,7 +35,7 @@ export async function writeSkill(
     `the skill ${name} was not edited: ${edited.kind}`,
   );
 
-  await writeCardsClosed(tx, name, target.item.id);
+  await tx.withdrawQuestions({ type: SKILL_SUBJECT_TYPE, id: name });
 
   return { kind: 'applied', name, version };
 }

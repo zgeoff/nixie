@@ -58,6 +58,11 @@ export function buildChangeState(
     },
     impact: (input) => ({ ...CHANGES_MEMORY, uses: [{ type: MEMORY_ITEM_TYPE, id: input.item }] }),
     describe: () => ({ sentence: words.sentence, fields: [] }),
+    expiresAtMs: async (input, tx) => {
+      const found = await readChangeable(tx, parts, change, input);
+
+      return found.kind === 'found' ? found.item.body.untilMs : null;
+    },
     sources: () => [],
     apply: async (tx, input) => {
       const found = await readChangeable(tx, parts, change, input);

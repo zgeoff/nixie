@@ -2,13 +2,15 @@ import { done, field, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { buildTimeReading } from '../build-time-reading.ts';
+import { TIMER_SUBJECT_TYPE } from '../constants.ts';
 import type { TimeScope } from '../types.ts';
-import { MOVES_TIME, SHOWN_TIMES } from './constants.ts';
+import { SHOWN_TIMES } from './constants.ts';
 import { pickPostponeRefusal, postponeRefusalSchema } from './pick-postpone-refusal.ts';
 import type { PostponeRefused } from './pick-postpone-refusal.ts';
 import { readMovedTimer } from './read-moved-timer.ts';
 import type { MovedTimer } from './read-moved-timer.ts';
 import { readTimeFields } from './read-time-fields.ts';
+import { toMoveImpact } from './to-move-impact.ts';
 import type { MovePorts } from './types.ts';
 import { waitIDField } from './wait-id-field.ts';
 
@@ -45,7 +47,7 @@ export function buildPostponeTime(
       return found.kind === 'refused' ? found : undefined;
     },
     sources: () => [],
-    impact: (input) => ({ ...MOVES_TIME, uses: [{ type: 'threads.wait', id: input.waitID }] }),
+    impact: (input) => toMoveImpact(input.waitID),
     describe: async (input, tx) => {
       const zone = await ports.readZone(tx.wired);
       const fields = await readTimeFields(tx, ports, input.waitID);
@@ -71,6 +73,7 @@ export function buildPostponeTime(
       }
 
       await ports.due.postpone(tx.wired, found.timerKey, input.untilMs);
+      await tx.withdrawQuestions({ type: TIMER_SUBJECT_TYPE, id: input.waitID });
 
       return done({
         nextAtMs: [...(await ports.due.readNext(tx.wired, found.timerKey, SHOWN_TIMES))],

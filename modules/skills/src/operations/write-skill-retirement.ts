@@ -1,9 +1,9 @@
 import type { WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import { SKILL_SUBJECT_TYPE } from '../constants.ts';
 import type { RetireOutput } from '../schema/constants.ts';
 import type { SkillVersions, SkillsScope } from '../state/create-skill-versions.ts';
 import type { ListedSkill, RetirementRequest } from '../types.ts';
-import { writeCardsClosed } from './write-cards-closed.ts';
 
 // Retires or restores a skill that its asker may.
 export async function writeSkillRetirement(
@@ -21,7 +21,7 @@ export async function writeSkillRetirement(
     `the skill ${request.name} did not change: ${changed.kind}`,
   );
 
-  await writeCardsClosed(tx, request.name, skill.item.id);
+  await tx.withdrawQuestions({ type: SKILL_SUBJECT_TYPE, id: request.name });
 
   return { kind: request.retired ? 'retired' : 'restored', name: request.name };
 }

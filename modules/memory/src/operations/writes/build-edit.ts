@@ -39,7 +39,15 @@ export function buildEdit(
 
       return found.kind === 'refused' ? found : undefined;
     },
-    impact: (input) => ({ ...CHANGES_MEMORY, uses: [{ type: MEMORY_ITEM_TYPE, id: input.item }] }),
+    impact: (input) => ({
+      ...CHANGES_MEMORY,
+      uses: [{ type: MEMORY_ITEM_TYPE, id: input.item }, ...(input.from ?? [])],
+    }),
+    expiresAtMs: async (input, tx) => {
+      const found = await readEditable(tx, parts, input);
+
+      return found.kind === 'found' ? found.next.untilMs : null;
+    },
     describe: (input) => ({
       sentence: 'Edit a memory item',
       fields:

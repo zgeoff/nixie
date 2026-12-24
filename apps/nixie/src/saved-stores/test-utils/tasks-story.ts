@@ -10,6 +10,7 @@ const SEEDLINGS = {
   brief: `${STORY_MARK} Water them when I say so.`,
   ongoing: true,
   actions: [],
+  when: { on: 'time.at', match: { at: Date.parse('2030-03-02T13:00:00Z') } },
 };
 
 // Tasks that reach each limit, report, fail, and are stopped and forgotten.
@@ -36,7 +37,7 @@ export const TASKS_STORY: StoryPart = {
       input: { thread: 'conversation', order: 'oldest', include: ['assistant', 'others'] },
     },
 
-    // A create with the name and brief of an open task returns that task, so it reads both.
+    // A create with the name, brief and time of an open task returns that task, so it reads them.
     { operation: 'tasks.create', input: SEEDLINGS },
   ],
 };
