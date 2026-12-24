@@ -15,5 +15,5 @@ test('it lists each entry in short, and leaves your own places out', async () =>
 test('it throws when a place it marks is refused', async () => {
   const ctx = await startPlacesHost();
 
-  expect(ctx.mark('not a place')).toReject();
+  await expect(ctx.mark('not a place')).toReject();
 });

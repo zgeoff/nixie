@@ -22,7 +22,8 @@ export async function readEntries(
       : [row.added_event_id, row.name_event_id],
   );
 
-  const opened = eventIDs.length === 0 ? new Map() : await tx.readPayloads(eventIDs);
+  const opened: ReadonlyMap<string, PayloadOpened> =
+    eventIDs.length === 0 ? new Map() : await tx.readPayloads(eventIDs);
 
   return rows.map((row) => ({
     row,

@@ -210,7 +210,7 @@ test.each([
   async (kind, id) => {
     const ctx = await startPlacesHost();
 
-    expect(ctx.readKept('isBlocked', kind, id)).rejects.toThrowWithMessage(
+    await expect(ctx.readKept('isBlocked', kind, id)).rejects.toThrowWithMessage(
       Error,
       /can't tell whether the place is on a list$/u,
     );
