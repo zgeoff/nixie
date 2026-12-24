@@ -82,8 +82,18 @@ async function describeWholeRun(
 
   if (listed.status === 'fulfilled' && made.files.length === 0) {
     return {
+      // The list leaves out the full copy of a long output, which a message may have sent.
       lines: [
-        { sentence: 'nixie forgets the whole code run, with everything it printed.', items: [] },
+        {
+          sentence:
+            'nixie forgets the whole code run: what it printed, any full copy of a long output, and each message that sent one.',
+          items: [],
+        },
+        {
+          sentence:
+            'If another code run read a full copy, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
+          items: [],
+        },
       ],
       forget,
     };
@@ -126,7 +136,23 @@ async function describeCodeRunAction(
 
   const [record] = activity.records;
 
-  if (record?.operation !== CODE_RUN_OPERATION || record.result !== 'done') {
+  if (record?.operation !== CODE_RUN_OPERATION) {
+    return null;
+  }
+
+  if (record.result === 'preparing') {
+    return {
+      lines: [
+        {
+          sentence:
+            'This code run is still going. If it finishes before you forget it, any file it wrote and any full copy of a long output stay. To take them too, choose Keep, and forget it once it has finished.',
+          items: [],
+        },
+      ],
+    };
+  }
+
+  if (record.result !== 'done') {
     return null;
   }
 

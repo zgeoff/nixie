@@ -235,7 +235,7 @@ test('it forgets the whole code run from its action, and names every file that g
   });
 });
 
-test('it says that a code run which wrote no file goes with its output alone', async () => {
+test('it says that messages may go too when the list names no file of a code run', async () => {
   const ctx = setupTest([], null);
 
   ctx.setAction(
@@ -247,7 +247,16 @@ test('it says that a code run which wrote no file goes with its output alone', a
 
   expect(described).toStrictEqual({
     lines: [
-      { sentence: 'nixie forgets the whole code run, with everything it printed.', items: [] },
+      {
+        sentence:
+          'nixie forgets the whole code run: what it printed, any full copy of a long output, and each message that sent one.',
+        items: [],
+      },
+      {
+        sentence:
+          'If another code run read a full copy, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
+        items: [],
+      },
     ],
     forget: { operation: 'code.forget', input: { run: 'run-1' } },
   });
@@ -299,4 +308,22 @@ test.each([
   );
 
   await expect(ctx.describe('kernel.action', 'action-1')).resolves.toBeNull();
+});
+
+test('it says what stays when a code run finishes while you decide', async () => {
+  const ctx = setupTest([], null);
+
+  ctx.setAction({ operation: 'code.run', result: 'preparing' }, null);
+
+  const described = await ctx.describe('kernel.action', 'action-1');
+
+  expect(described).toStrictEqual({
+    lines: [
+      {
+        sentence:
+          'This code run is still going. If it finishes before you forget it, any file it wrote and any full copy of a long output stay. To take them too, choose Keep, and forget it once it has finished.',
+        items: [],
+      },
+    ],
+  });
 });
