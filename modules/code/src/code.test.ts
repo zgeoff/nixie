@@ -303,6 +303,14 @@ async function setupTest(image: string | null = 'code-test') {
         words,
         forget: () => capabilityOfUser().actByName('code.forget', { run }),
       }),
+    forgetActionAndReadTraces: (actionID: ActionID, words: string) =>
+      forgetAndReadTraces(testHost, {
+        words,
+        forget: () =>
+          capabilityOfUser().act('kernel.forget', {
+            subject: { type: 'kernel.action', id: actionID },
+          }),
+      }),
     forgetFileAndReadTraces: (file: string, words: string) =>
       forgetAndReadTraces(testHost, {
         words,
@@ -1552,6 +1560,21 @@ test('it takes the kept stream of the next code run in a chain, and leaves the o
     thirdStream: 'done',
     thirdResult: 'present',
   });
+});
+
+test('it leaves nothing of what a program printed once the user forgets only the action that ran it', async () => {
+  const ctx = await setupTest();
+
+  const ran = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'echo frost-marker-5528',
+  });
+
+  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
+
+  const traces = await ctx.forgetActionAndReadTraces(ran.actionID, 'frost-marker-5528');
+
+  expect(traces.after).toStrictEqual([]);
 });
 
 test('it erases what asked for a forgotten run, and keeps what asked to send one of its files', async () => {
