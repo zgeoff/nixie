@@ -394,12 +394,30 @@ clear: {
   threadID, // for memory_held, and null for a recall inside a script
 },
 
+interface MemoryChangeRow { // memory_changes, NEW, in place of memory_notices
+  change_id: string;
+  item_id: string;
+  seq: number;
+  made_by: 'owner' | 'assistant' | 'end-time';
+  thread_id: string | null;
+  move_id: string | null; // the action of the move, which gives one notice
+  is_news: 0 | 1; // 0 for a change of labels alone
+}
+
+interface MemoryCitationRow { // memory_citations, NEW: finds the facts that cite a record
+  item_id: string;
+  version: number;
+  source_type: string;
+  source_id: string;
+}
+
 interface MemoryUsageRow { // memory_usage, NEW
   item_id: string;
   searches: number;
   triggers: number;
   related: number;
   named: number;
+  first_at_ms: number; // gives memory.list-unused its sinceMs
   last_at_ms: number | null; // by any reason but named
 }
 ```
@@ -410,6 +428,10 @@ interface MemoryUsageRow { // memory_usage, NEW
 - `threadID` tells a task's change from the assistant's, and gives the news.
 - `memory.list-unused` leaves out pinned facts. It gives those that never came up first, then those
   that last came up longest ago.
+- The notice of a move reads both topics from the record of the move's action, because the tables
+  hold no words. When you forget a fact that moved, the notice names no topic.
+- An operation that answers with gists or sources opens the sealed event of each fact it names, so a
+  forget of the fact finds and erases that answer.
 - The gists and topics stay out of the tables. The in-memory projection reads them from the sealed
   events at the start, and drops a fact when it is forgotten.
 
