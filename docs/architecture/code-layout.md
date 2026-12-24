@@ -131,6 +131,7 @@ tests included.
 | `web-entry`     | `apps/{nixie,small}/web/`                                                                | client, lib                                   |
 | `migration`     | `migration/`                                                                             | module, lib, adapter, distribution, migration |
 | `verify`        | `verify`                                                                                 | core, lib, adapter, verify                    |
+| `deployment`    | `deploy/`                                                                                | deployment                                    |
 
 <!-- end generated:edges -->
 
