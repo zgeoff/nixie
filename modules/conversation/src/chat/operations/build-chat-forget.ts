@@ -11,8 +11,6 @@ import { readMessageWords } from './read-message-words.ts';
 import { toSentenceStart } from './to-sentence-start.ts';
 import type { ChatThread } from './types.ts';
 
-const GONE = 'gone, or already forgotten';
-
 // Erases what the message says, with every copy of it, and tells the assistant that it went. The
 // message keeps its place, its author and its time. A delivered copy leaves its source and names it.
 // The line of a fresh start holds no words, so there is no message to forget.
@@ -21,18 +19,6 @@ export function buildChatForget(
   chat: ChatThread,
   options: Pick<CreateConversationOptions, 'ownerName' | 'wordForUser'>,
 ) {
-  const readShownText = async (tx: ReadTx<ChatScope>, messageID: string): Promise<string> => {
-    const [message] = await chat.readMessages(tx.wired, { messageID, limit: 1 });
-
-    if (message === undefined || message.state === 'forgotten') {
-      return GONE;
-    }
-
-    return message.state === 'damaged'
-      ? 'could not be opened'
-      : readMessageWords(tx.wired, message, options);
-  };
-
   return kit.operation({
     description: 'Forgets a message: erases its words and the records that copied them.',
     input: forgetInput,
@@ -59,7 +45,7 @@ export function buildChatForget(
     // The answer holds no words, so no later forget may erase the record that the message went.
     sources: () => [],
     describe: async (input, tx) => {
-      const shown = await readShownText(tx, input.messageID);
+      const shown = await readShownText(chat, options, tx, input.messageID);
 
       return {
         sentence: 'Forget a message and the records it copied',
@@ -119,4 +105,23 @@ async function readGone(
   }
 
   return message.state === 'forgotten' ? { kind: 'already-forgotten' } : undefined;
+}
+
+const GONE = 'gone, or already forgotten';
+
+async function readShownText(
+  chat: ChatThread,
+  options: Pick<CreateConversationOptions, 'wordForUser'>,
+  tx: ReadTx<ChatScope>,
+  messageID: string,
+): Promise<string> {
+  const [message] = await chat.readMessages(tx.wired, { messageID, limit: 1 });
+
+  if (message === undefined || message.state === 'forgotten') {
+    return GONE;
+  }
+
+  return message.state === 'damaged'
+    ? 'could not be opened'
+    : readMessageWords(tx.wired, message, options);
 }

@@ -36,14 +36,13 @@ An answer to a card whose action can no longer do anything is wasted, so a featu
 off the page in two places:
 
 - **Before the card.** An operation's `check` refuses an action that can't work, such as a forget of
-  a message that is gone. The rules are never asked, and whoever asked gets the refusal at once. The
-  kernel checks again as it raises the card, because the store can change while the rules decide.
+  a message that is gone.
 - **While the card waits.** The action names what it acts on in the `uses` of its impact. When that
-  thing changes, the feature calls `tx.withdrawQuestions` in the same commit, and the cards close.
-  The assistant hears that what the call acts on changed, so it can look again and ask afresh.
+  thing changes, the feature calls `tx.withdrawQuestions` in the same commit. The cards close, and
+  whoever asked hears why.
 
 A forget withdraws each card that names what it erases in `uses` or was drawn from its words, with
-no call from the feature.
+no call from the feature. A question about a send that may have gone stays open.
 
 The first answer to commit counts, and any later one hears what became of the action. The page
 answers several routine cards with one `kernel.answer` for each, so a stale card holds back no

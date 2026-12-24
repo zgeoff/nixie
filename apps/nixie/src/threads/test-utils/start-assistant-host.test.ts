@@ -200,9 +200,11 @@ test('it answers a second forget of a message as already forgotten', async () =>
 
   const answered = await ctx.attempt('conversation.forget', { messageID });
 
-  expect(answered).toMatchObject({
+  expect(answered).toStrictEqual({
     kind: 'refused',
+    actionID: expect.any(String),
     refusal: { kind: 'already-forgotten' },
+    sentence: 'The message is forgotten already.',
   });
 });
 

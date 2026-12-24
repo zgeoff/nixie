@@ -1,6 +1,7 @@
 import { isUnreadableRecord } from '../act/is-unreadable-record.ts';
 import type { KernelContext, KernelReadTx } from '../kernel-parts.ts';
 import type { ActionID, LateNotice } from '../types.ts';
+import { QUESTION_SCHEMAS } from './question-schemas.ts';
 import { readGivenAtMs } from './read-given-at-ms.ts';
 
 export type ClosedQuestion = NonNullable<LateNotice['question']>;
@@ -14,7 +15,7 @@ export async function readClosed(
 ): Promise<ClosedQuestion | null> {
   const closed = await ktx.db
     .selectFrom('kernel_questions')
-    .select(['question_id', 'short_id', 'choice', 'state', 'send_id'])
+    .select(['question_id', 'short_id', 'choice', 'withdrawn_by_json', 'send_id'])
     .where('action_id', '=', actionID)
     .where('closed_at_ms', 'is not', null)
     .orderBy('closed_at_ms', 'desc')
@@ -34,7 +35,11 @@ export async function readClosed(
 
   return {
     shortID: latest.short_id,
-    ...(latest.state === 'withdrawn' && latest.send_id === null ? { isWithdrawn: true } : {}),
+    ...(latest.withdrawn_by_json === null || latest.send_id !== null
+      ? {}
+      : {
+          withdrawnBy: QUESTION_SCHEMAS.withdrawnBy.parse(JSON.parse(latest.withdrawn_by_json)),
+        }),
     ...(approvedAtMs === null ? {} : { approvedAtMs }),
   };
 }

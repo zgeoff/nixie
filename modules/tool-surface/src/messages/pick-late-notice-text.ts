@@ -48,9 +48,6 @@ export interface LateSettled {
 const WAIT: LateNoticeText = { kind: 'wait', reason: 'the action has not settled yet' };
 const NOT_COMPLETED = 'it did not run to completion';
 
-const FORGOTTEN_FIRST =
-  'no longer waits: something it was about was forgotten first, so it did not run.';
-
 // What a thread reads when an action it started settles after the call returned. Each end that v1 had
 // keeps v1's words.
 export function pickLateNoticeText(
@@ -72,9 +69,9 @@ export function pickLateNoticeText(
     }))
     .with({ kind: 'denied' }, () => buildFailed('a rule denied it', 'rule_denied'))
     .with({ kind: 'failed' }, (failed) =>
-      settled.question?.isWithdrawn === true
-        ? outcome(`${call} ${FORGOTTEN_FIRST}`)
-        : { ...buildFailed(NOT_COMPLETED), detail: failed.reason },
+      settled.question?.withdrawnBy === undefined
+        ? { ...buildFailed(NOT_COMPLETED), detail: failed.reason }
+        : pickWithdrawnText(call, settled.question.withdrawnBy),
     )
     .with({ kind: 'rejected' }, (rejected) =>
       shortID === undefined
@@ -93,19 +90,7 @@ export function pickLateNoticeText(
     .with({ kind: 'invalid' }, () =>
       outcome(`${call} was approved, but its input was refused when it ran.`),
     )
-    .with({ kind: 'withdrawn', by: { kind: 'changed' } }, () =>
-      outcome(
-        `${call} no longer waits: what it acts on changed first, so it did not run. Look at it again, and call afresh if you still want to.`,
-      ),
-    )
-    .with({ kind: 'withdrawn', by: { kind: 'forget' } }, () =>
-      outcome(`${call} ${FORGOTTEN_FIRST}`),
-    )
-    .with({ kind: 'withdrawn' }, () =>
-      outcome(
-        `${call} no longer waits: it was withdrawn before the owner decided, so it did not run.`,
-      ),
-    )
+    .with({ kind: 'withdrawn' }, (withdrawn) => pickWithdrawnText(call, withdrawn.by))
     .with({ kind: 'stopped' }, () => WAIT)
     .with({ kind: 'unreachable' }, { kind: 'revoked' }, { kind: 'diverged' }, () => ({
       kind: 'result',
@@ -160,6 +145,28 @@ function pickAbandonedText(by: AbandonedBy): LateSettledText {
     .with('owner', () => buildFailed('the user dropped it', 'dropped'))
     .with('ruling', () => buildFailed('a rule denied it', 'rule_denied'))
     .with('stop', 'forget', () => ({ ...buildFailed(NOT_COMPLETED), showsResult: true }))
+    .exhaustive();
+}
+
+type WithdrawnBy = Extract<ActionResult, { readonly kind: 'withdrawn' }>['by'];
+
+function pickWithdrawnText(call: string, by: WithdrawnBy): LateNoticeText {
+  return match(by)
+    .with({ kind: 'changed' }, () =>
+      outcome(
+        `${call} no longer waits: what it acts on changed first, so it did not run. Look at it again, and call afresh if you still want to.`,
+      ),
+    )
+    .with({ kind: 'forget' }, () =>
+      outcome(
+        `${call} no longer waits: something it was about was forgotten first, so it did not run.`,
+      ),
+    )
+    .with({ kind: 'stop' }, { kind: 'asker' }, () =>
+      outcome(
+        `${call} no longer waits: it was withdrawn before the owner decided, so it did not run.`,
+      ),
+    )
     .exhaustive();
 }
 

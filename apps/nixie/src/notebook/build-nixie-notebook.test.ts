@@ -281,11 +281,18 @@ test("it answers not found to the owner's read, edit, retire and forget of the a
     forget: await ctx.you.act('notebook.forget', { noteID: written.noteID, version: 1 }),
   };
 
+  const refused = {
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: { kind: 'not-found' },
+    sentence: 'There is no note with that ID.',
+  } as const;
+
   expect(yours).toStrictEqual({
     read: expect.objectContaining({ kind: 'done', value: { kind: 'not-found' } }),
-    edit: expect.objectContaining({ kind: 'refused', refusal: { kind: 'not-found' } }),
-    retire: expect.objectContaining({ kind: 'refused', refusal: { kind: 'not-found' } }),
-    forget: expect.objectContaining({ kind: 'refused', refusal: { kind: 'not-found' } }),
+    edit: { ...refused, isPrivate: true },
+    retire: refused,
+    forget: refused,
   });
 });
 
