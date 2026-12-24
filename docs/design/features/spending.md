@@ -192,7 +192,9 @@ it, the page shows dollars alone and says why. An app with no wallet refuses it.
 - The day is the date in your zone when the charge is made. When the zone can't be read, it is the
   date in UTC, so a fault never lets a call go free. A week starts on Monday.
 - A tool's day never goes back past its newest charge. When you fly west, or write from a device in
-  another zone, the day it already used stays used.
+  another zone, the day it already used stays used. When the host's clock was set far ahead and is
+  put right, every charge until that far date counts as one day. Raising the allowance buys that
+  much more, and only the real date ends it.
 - A key that was charged already returns `room` and charges nothing. So a send that tries again has
   one charge.
 - A key belongs to its tool, so one paid feature never rides on the charge of another.
