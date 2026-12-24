@@ -39,7 +39,7 @@ Then find your device name among the devices that nixie lists:
 ```wringer
 bun verify enrol-code --device 'hallway tablet'
 bun verify browser snapshot --until-text 'textbox "Message"'
-bun verify http request --path /control/devices
+bun verify http request --method POST --path /control/devices
 ```
 
 - `bun verify sign-in` does the same in one command for every other feature, and does nothing when
@@ -68,7 +68,7 @@ Sign out, and read that the form is back and the device has left the list:
 ```wringer
 bun verify browser click --role button --name 'Sign out'
 bun verify browser snapshot --until-text 'heading "Enrol this browser"'
-bun verify http request --path /control/devices
+bun verify http request --method POST --path /control/devices
 ```
 
 ## Gotchas
@@ -81,7 +81,8 @@ bun verify http request --path /control/devices
 - Each tab holds its own passkeys, and loses them on `browser reset`, on `sign-in --reset` and when
   a command runs past its deadline. nixie still counts them, so the next tap fails. Run
   `up --restart` to start with none.
-- On `preview`, nobody can add a passkey, because the preview's nixie takes one only at `localhost`.
+- On `preview`, you can add a passkey only when the preview's nixie knows the `https` address that
+  you open it at. Else the dialog "Add a passkey" never opens.
 - Only a browser with no session shows the form. After `up`, the browser has none until the first
   `sign-in` or `enrol-code`. Run `bun verify browser reset` to drop the session. `sign-in --reset`
   drops it and signs in again, so it never shows the form.

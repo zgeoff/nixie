@@ -1,6 +1,6 @@
 # A throwaway nixie for one pull request: a test build that serves the web client too, and one origin
 # in front of it. Every start of a new project makes a fresh store and a fresh root key. Whoever can
-# open the address is signed in, so keep it on a private network, and serve it over https anywhere but
+# open the address is signed in and can empty the store, so keep it on a private network, and serve it over https anywhere but
 # on localhost, because a browser drops the session cookie elsewhere. The preview says which commit it
 # runs when you build it from a clone with that commit checked out detached, never from a linked
 # worktree. Run it from this folder:

@@ -11,7 +11,7 @@ import { superviseNixie } from './supervise-nixie.ts';
 import type { ModelKind, RouteHandler } from './types.ts';
 import { writeRecordLines } from './write-record-lines.ts';
 
-export interface ServingProgram {
+interface ServingProgram {
   // the address that nixie names, which a browser opens
   readonly web: string;
   readonly control: string;

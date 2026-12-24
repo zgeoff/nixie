@@ -21,12 +21,21 @@ request's preview.
    each minute until it passes, for up to 15 minutes as in step 3, then run `doctor` again. Without
    `--restart`, `attach` never opens the link again while you are attached.
 
-## What you can check there
+## Check a feature there
 
-- Judge the page alone. The link is the only way in, so you can run no command on the preview's
-  machine and read no row of its database.
+The commands of the maps work on a preview as they do on `local`, apart from the ones below.
+
+- To follow a map that queues replies, run `action reset-data --model scripted`, then `sign-in`. The
+  preview starts with the real model, and refuses `action script-reply` until then.
+- Run `action reset-data` only when nobody else is using the preview, because it deletes everything
+  they made there. Run it again with no `--model` when you finish, so the next person finds the real
+  model.
+- On the real model, wait for a turn to end with
+  `browser snapshot --wait-ms 60000 --until-no-text 'button "Stop"'`. When no reply stands under
+  your message yet, run the command again. Judge the reply by reading it.
+- Check these on `local`: an edit you have not pushed, the enrol form, a nixie that is killed, and a
+  program that the model runs.
 - Expect `bun verify publish` to post your verdicts and the list of commands, and to count files in
   `data.local`. It keeps the evidence on your machine, because the evidence holds the preview's
   private address and the pull request is public.
 - Leave the preview's address out of the text you give `done`, because `publish` posts that text.
-- Check the enrol form on `local`, because each page you open on a preview signs you in.

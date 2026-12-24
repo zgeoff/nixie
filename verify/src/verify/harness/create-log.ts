@@ -1,4 +1,4 @@
-export interface LogPlace {
+interface LogPlace {
   // names one start of the program
   readonly start: string;
 
@@ -6,7 +6,7 @@ export interface LogPlace {
   readonly after: number;
 }
 
-export interface LogSlice extends LogPlace {
+interface LogSlice extends LogPlace {
   readonly lines: string[];
 }
 
