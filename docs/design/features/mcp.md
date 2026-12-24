@@ -136,7 +136,7 @@ calls them by name in `execute`. Neither way of acting needs a line for MCP.
 | `mcp.find-sign-in` | `server`                                                                                              | `site`, the host you sign in at                     | A read and a send to the server's origin                                                                                      |
 | `mcp.sign-in`      | `server`                                                                                              | `authorizeURL`, a secret output, and `expiresAtMs`  | Widens access. Contacts the server's origin with its range, the token site, and the site that ends a sign-in, if there is one |
 | `mcp.disconnect`   | `server`                                                                                              | whether it was connected                            | Changes data, can't be undone, stays inside nixie                                                                             |
-| `mcp.list-servers` | nothing                                                                                               | each server, as below                               | A read inside nixie                                                                                                           |
+| `mcp.list-servers` | nothing                                                                                               | each server and `returnURL`, as below               | A read inside nixie                                                                                                           |
 
 `mcp.connect` and `mcp.disconnect` are built. `mcp.connect` gains four fields:
 
@@ -158,12 +158,20 @@ with a key. `mcp.sign-in` refuses `no-site` when no site was found, and `no-addr
 no web address of its own.
 
 ```ts
-// mcp.list-servers, for each server. The page and the assistant read the same.
+// mcp.list-servers. The page and the assistant read the same.
+interface ListServersOutput {
+  servers: ListedServer[];
+  returnURL: string | null; // the page shows it, and it reads nothing but this operation
+}
+
 interface ListedServer {
   name: string;
   about: string | null;
   url: string;
+  within: string | null;
   access: 'key' | 'signed-in' | 'needs-sign-in';
+  // null for a key. isEnded: you were signed in before, and have to sign in again
+  signIn: { clientID: string; scopes: string[]; isEnded: boolean } | null;
   trouble: { reason: string; nextTryAtMs: number } | null; // nixie's words. null while listings work
   isUnhealthy: boolean; // the third failure in a row, until a listing works
   tools: { name: string; isReadOnly: boolean }[] | null; // null until the first listing
@@ -193,7 +201,7 @@ Built, apart from the lines marked `NEW`, which are all mcp's own:
   // NEW: undoable is true for a read, and when destructiveHint is false
   describe, // basis: tool.version. NEW: in place of the connection's ID
   apply: (tx, given) => tx.send({ version: tool.version, input: given, actionID: tx.action.id }), // NEW
-  send: { intent, retry: { kind: 'never' }, waitMs: 60_000, attempt, record }, // NEW: 60, not 30
+  send: { intent, retry: { kind: 'never' }, waitMs: 65_000, timeLimitMs: 65_000, attempt, record }, // NEW: 65, not 30
 });
 ```
 
@@ -210,7 +218,8 @@ Built, apart from the lines marked `NEW`, which are all mcp's own:
 - A call takes 60 seconds at most, and the caller waits for all of them. The attempt keeps this
   limit itself with the clock, as a listing does with `withLimit`, over every request of the call.
   The send's own limit starts again with each byte, so a server that trickles would hold the call
-  open.
+  open. That limit and the caller's wait are 5 seconds longer than the attempt's own, so the attempt
+  ends first and the caller hears that no answer came.
 - When no answer comes, a tool that only reads fails, and one that changes things asks you once
   whether it happened. The app's `whenUnknown` already says so.
 
@@ -384,7 +393,8 @@ serves both, and runs under Bun. When it serves only one, the stand-in server co
 
 **Tests to carry over from v1,** in `modules/mcp/src/` on v1:
 
-- `call/build-call-outcome.test.ts`, all but the hash cases: texts, pictures, data, cuts.
+- `call/build-call-outcome.test.ts`, all but the hash cases: texts, pictures, data checked against
+  the output form, cuts.
 - `call/run-proxied-call.heavy.test.ts`: a refusal with the next try, an ended sign-in during a
   call, a rule on a whole server, outside text in every reply.
 - `health/plan-health.test.ts` and `health/create-health-tracker.heavy.test.ts`: the waits, the
@@ -393,7 +403,6 @@ serves both, and runs under Bun. When it serves only one, the stand-in server co
 - `name/pick-name-refusal.test.ts`, `registry/pick-form-refusal.test.ts`,
   `declaration/pick-annotation-effects.test.ts` and `listing/pick-listing-refusal.test.ts`: which
   tools and listings nixie takes, and what a hint means.
-- `listing/build-result-validator.test.ts`: data checked against the output form.
 - `signin/create-sign-in.heavy.test.ts` and `signin/discover-authorization.test.ts`.
 - `notice/make-tool-change-notifier.heavy.test.ts`: who hears of a change, and that nobody wakes.
 - `apps/web/src/routes/settings.mcp.test.tsx`, without the cases on proposals.
