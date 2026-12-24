@@ -11,6 +11,7 @@ import { buildPurse } from '../test-utils/build-purse.ts';
 import { buildReadResponse } from '../test-utils/build-read-response.ts';
 import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
 import { openWorkWeb } from '../test-utils/open-work-web.ts';
+import { readStoreRows } from '../test-utils/read-store-rows.ts';
 import { secrets } from './secrets.ts';
 import type { SecretsService } from './types.ts';
 
@@ -170,7 +171,20 @@ async function setupTest(options: SetupOptions = {}) {
     workers: options.workers ?? 'manual',
   });
 
-  return { ...first, host, create, browser, sent, provider };
+  // Sealing draws random bytes, so two stores that hold the same differ in them. The log holds what
+  // they open to.
+  const readKept = async () => {
+    const log = await host.readOpenedLog();
+    const tables = await readStoreRows(host.store);
+
+    const store = JSON.stringify(tables, (_key, cell: unknown) =>
+      cell instanceof Uint8Array ? 'sealed' : cell,
+    );
+
+    return { log: JSON.stringify(log), store };
+  };
+
+  return { ...first, host, create, browser, sent, provider, readKept };
 }
 
 test('it sends a secret the feature never sees, and scrubs it from the answer', async () => {
@@ -273,6 +287,37 @@ test('it leaves the name of a forgotten card nowhere, also in a list of the card
     ],
     after: [],
   });
+});
+
+// Both hosts draw the same IDs and keys, so a digest of the card would be the one thing that differs.
+test('it keeps no digest of a card in the log or the store, before and after a forget', async () => {
+  const ctx = await setupTest();
+  const other = await setupTest();
+
+  const keepAndForget = async (card: string, on: typeof ctx) => {
+    const you = on.host.capability();
+
+    const added = await you.actByName('purse.add', { value: card, label: 'the card' }, {});
+
+    invariant(added.kind === 'done', `the card ended ${JSON.stringify(added)}`);
+
+    const kept = await on.readKept();
+
+    await you.actByName('purse.forget', added.value, {});
+    await on.host.runWorker('secrets.remove-secrets');
+
+    const forgotten = await on.readKept();
+
+    return { kept: { ...kept, log: kept.log.replaceAll(card, '[card]') }, forgotten };
+  };
+
+  const traces = await keepAndForget('4000001234567899', ctx);
+  const otherTraces = await keepAndForget('5200008765432109', other);
+
+  invariant(traces.kept.log.includes('[card]'), 'the log held the card before the forget');
+  invariant(traces.kept.store.includes('"input_digest":"'), 'the store holds the input digests');
+
+  expect(otherTraces).toStrictEqual(traces);
 });
 
 test('it scrubs every kept value and client secret as soon as a restart is ready', async () => {
