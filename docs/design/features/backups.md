@@ -158,9 +158,12 @@ From top to bottom, the page shows:
   received a backup.
 - While a restore waits for you, the page says that nothing is backed up until you resume, and so
   does the notice once a backup is late. The backup job isn't at fault then.
-- The warning before a resume says "Do you want a backup from after the one you restored? Restore it
-  before you resume. Soon after you resume, nixie replaces the keys, and those backups can never be
-  opened again." The notice shows it whole on every page while a restore waits, this one included,
+- The warning before a resume says "Do you want a later backup from storage instead? Restore it
+  before you resume, as the backup guide says. Soon after you resume, nixie replaces the keys in
+  storage, and the later backups there can never be opened again." A backup that you keep by hand
+  still opens. "The backup guide" links to the [runbook](../../runbooks/backup-and-restore.md),
+  which says how to move the restored store aside first, and stays plain text when the page has no
+  address for it. The notice shows it whole on every page while a restore waits, this one included,
   so the page doesn't repeat it.
 - A backup turns late with no event, so the page and the notice read again each minute while the tab
   is visible.
