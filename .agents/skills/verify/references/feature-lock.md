@@ -14,8 +14,7 @@ shows only a cover, in every tab, until the user opens it with a passkey or sign
 - lock-by-itself: the "Lock" page sets the minutes without a touch after which this browser locks.
   "Never lock by itself" turns that off. Each change takes a fresh passkey tap.
 - sign-out: "Sign out" on the cover ends the session, and the enrol form comes back.
-- closed-sheet: a user who closes the passkey sheet stays locked, and the cover says why. Can't be
-  driven: the test build's passkey says yes to every sheet.
+- closed-sheet: a user who closes the passkey sheet stays locked, and the cover says why.
 - offline: a lock pressed with nixie out of reach covers the page at once, and goes out later. Can't
   be driven: the commands can't take the browser offline.
 - every-tab: a lock covers the other tabs of the browser. Can't be driven: the commands open one
@@ -65,6 +64,10 @@ and the setting. A lock that fell by itself writes no event:
 ```wringer
 bun verify db query "select seq, kind from events_log where kind like 'devices.%' order by seq"
 ```
+
+To see a passkey sheet that ends with no tap, run `bun verify sign-in --reset` once nixie holds a
+passkey, which leaves the browser with none. Lock it, press "Open with your passkey", and read the
+alert on the cover.
 
 ## Gotchas
 

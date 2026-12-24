@@ -55,14 +55,6 @@ end nixie, and open the page once more. nixie is the `run-fault-nixie.js start` 
 working directory holds the file in `data.endpoints.db` of `bun verify status`. End it with
 `kill -9`, and the harness starts it again on the same data.
 
-Sign out, and read that the form is back and the device has left the list:
-
-```wringer
-bun verify browser click --role button --name 'Sign out'
-bun verify browser snapshot --until-text 'heading "Enrol this browser"'
-bun verify http request --path /control/devices
-```
-
 To add a passkey, make a press that asks for one, such as "Lock now" in the
 [lock map](feature-lock.md) or a wider rule in the [rules map](feature-rules.md), and press "Add a
 passkey" in the dialog. Read that nixie holds it, and each tap after it:
@@ -71,12 +63,21 @@ passkey" in the dialog. Read that nixie holds it, and each tap after it:
 bun verify db query "select seq, kind from events_log where kind like 'devices.passkey-%' order by seq"
 ```
 
+Sign out, and read that the form is back and the device has left the list:
+
+```wringer
+bun verify browser click --role button --name 'Sign out'
+bun verify browser snapshot --until-text 'heading "Enrol this browser"'
+bun verify http request --path /control/devices
+```
+
 ## Gotchas
 
 - The browser holds passkeys in software, and says yes to every passkey sheet by itself. So only the
   first press shows a dialog. A later tap shows in the log alone.
-- One tap covers the next 10 minutes for a rule or an approval. Move the clock 11 minutes with
-  `action advance-clock` to see the next press take a tap.
+- One tap covers the presses of the next 10 minutes. To see the next press take a tap, move the
+  clock 11 minutes with `action advance-clock`. Opening a locked browser, and changing when it locks
+  by itself, take a tap each time.
 - Each tab holds its own passkeys, and loses them on `browser reset`, on `sign-in --reset` and when
   a command runs past its deadline. nixie still counts them, so its next tap fails. Run
   `up --restart` to start with none.

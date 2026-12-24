@@ -37,7 +37,7 @@ bun verify db query "select provider, is_connected, fingerprint, last_day from m
 
 The dialog opens only while nixie holds no passkey, as the [sign-in map](feature-sign-in.md) says.
 The row of the provider you chose is connected, with the fingerprint that the page shows. Then press
-its "Disconnect", so no turn runs on the made-up key.
+its "Disconnect", and "Disconnect it", so no turn runs on the made-up key.
 
 To choose a model, press `ArrowUp` or `ArrowDown` on the "Model" field of the conversation, by its
 ref, then press "Use it". Read the wait on the same form when its provider isn't connected.
