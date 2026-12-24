@@ -43,3 +43,21 @@ test('it leaves out what was asked after the turn you stopped', () => {
     { actionID: 'action-1', sendID: 'send-1' },
   ]);
 });
+
+test.each([
+  ['plain letters', 'a'.repeat(1001), 'a'.repeat(1000)],
+  ['a character of two units over the limit', `${'a'.repeat(999)}🌱`, `${'a'.repeat(999)}\u{FFFD}`],
+  ['a character of two units at the limit', `${'a'.repeat(998)}🌱b`, `${'a'.repeat(998)}🌱`],
+])('it cuts a sentence with %s to the 1,000 units that a Stop takes', (_case, sentence, cut) => {
+  const records = [
+    buildMockActionRecord({
+      id: 'action-1',
+      summary: { sentence, fields: [] },
+      sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
+    }),
+  ];
+
+  expect(collectQueuedSends(records)).toStrictEqual([
+    { actionID: 'action-1', sendID: 'send-1', sentence: cut },
+  ]);
+});

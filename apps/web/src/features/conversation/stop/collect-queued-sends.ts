@@ -15,7 +15,8 @@ export function collectQueuedSends(
   return records
     .filter((record) => record.atMs < beforeMs)
     .flatMap((record) => {
-      const sentence = record.summary?.sentence.slice(0, longestSentence);
+      // The cut can fall inside a character of two units, which leaves half of it.
+      const sentence = record.summary?.sentence.slice(0, longestSentence).toWellFormed();
 
       return record.sends
         .filter((send) => send.outcome === 'pending' && send.state === 'queued')
