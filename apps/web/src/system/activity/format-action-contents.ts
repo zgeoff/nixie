@@ -58,7 +58,7 @@ function formatValue(value: unknown): Contents {
       return [{ label, text: field }];
     }
 
-    return hasLines(field) ? [{ label: `${label}.text`, text: field.text }] : [];
+    return hasLines(field) ? [{ label, text: field.text }] : [];
   });
 
   const rest = entries
