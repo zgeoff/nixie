@@ -21,7 +21,10 @@ await assistant.actByName('garden.dig', { bed: 'roses', depthCm: 20 });
 // The feature. It has no tables: it keeps the servers in memory, from its own events.
 const kit = defineFeature<object>()({
   name: 'mcp',
-  subjects: { server: { shortIDPrefix: 'mcp', neverForgotten: true } }, // you disconnect a server
+  subjects: {
+    server: { shortIDPrefix: 'mcp', neverForgotten: true }, // you disconnect a server
+    listing: { shortIDPrefix: 'mls', neverForgotten: true }, // one for each listing
+  },
   migrations: [],
   uses: {
     keys: secrets.use({ type: 'key' }),
@@ -275,15 +278,21 @@ wake nobody. The first listing after you connect a server tells nobody.
 The agent already tells each thread which tools came and went, so the second message leaves them
 out. A message names 10 tools of each kind at most, and counts the rest.
 
-nixie keeps each listing that differs from the last, up to 1 MiB, whatever order the tools come in.
-A changed tool puts a line in the conversation. A change to the tools left out shows only on the
+nixie records each listing that differs from the last, up to 1 MiB, whatever order the tools come
+in. A changed tool puts a line in the conversation. A change to the tools left out shows only on the
 page.
 
-**A server that changes too often** could fill your disk while nobody watches. So nixie keeps 10
-listings of a server in any 24 hours, its first among them, and then doesn't ask that server for its
-tools until the oldest of the 10 is a day old. The tools that nixie knows keep working, and the page
-says when nixie looks again. When you save a change to the server, nixie looks at once and counts
-from zero. The count comes from the events, so a restart doesn't clear it.
+**A server that keeps changing its tools** can't fill your disk, even when nobody watches:
+
+- nixie keeps the words of a server's latest listing alone. The commit that appends `mcp.listed`
+  drops those of the one before with `dropWords`, and disconnecting the server drops the last. Each
+  listing is a subject of its own for this. It also holds the names of the dropped tools and the
+  times that the limit below counts, so a start reads one listing for each server.
+- nixie records 10 listings of a server in any 24 hours, its first among them. It then asks the
+  server for its tools no more until the oldest of the 10 is a day old. The tools that nixie knows
+  keep working, and the page says when nixie looks again. When you save a change to the server,
+  nixie looks at once and counts from zero. Without this limit, each change would still add a line
+  to the conversation and a small record to the log.
 
 **When a listing fails,** the next one waits a minute, then twice as long each time, up to an hour,
 as built. Until one works, `check` refuses each call of the server's tools as `unreachable` with the
@@ -351,18 +360,19 @@ The feature never sets `namesNoIssuer`, because a server could then excuse itsel
 
 ### Events
 
-All are about `mcp.server`, whose ID is new when you connect a server and stays through a change.
-Everything they hold is sealed.
+All but `mcp.listed` are about `mcp.server`, whose ID is new when you connect a server and stays
+through a change. `mcp.listed` is about `mcp.listing`, which is new each time. Everything they hold
+is sealed.
 
-| Event                                | Holds                                                                                                                                        |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mcp.connected`, `mcp.changed`       | the name, address, range and description, the key's reference or the client ID and scopes, and the action's ID, which an import leaves empty |
-| `mcp.sign-in-found`                  | the sign-in site's addresses and issuer                                                                                                      |
-| `mcp.sign-in-began`, `mcp.signed-in` | the sign-in's ID and the action's ID, and then the reference of its token                                                                    |
-| `mcp.sign-in-ended`                  | nothing                                                                                                                                      |
-| `mcp.listed`                         | every tool with its whole form, those left out with the reason, and the protocol's form                                                      |
-| `mcp.health-changed`                 | whether it is unhealthy, and nixie's words for why                                                                                           |
-| `mcp.disconnected`                   | nothing                                                                                                                                      |
+| Event                                | Holds                                                                                                                                                                      |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mcp.connected`, `mcp.changed`       | the name, address, range and description, the key's reference or the client ID and scopes, and the action's ID, which an import leaves empty                               |
+| `mcp.sign-in-found`                  | the sign-in site's addresses and issuer                                                                                                                                    |
+| `mcp.sign-in-began`, `mcp.signed-in` | the sign-in's ID and the action's ID, and then the reference of its token                                                                                                  |
+| `mcp.sign-in-ended`                  | nothing                                                                                                                                                                    |
+| `mcp.listed`                         | the server's ID, every tool with its whole form, those left out with the reason, the protocol's form, the names of the dropped tools and the times of the last 10 listings |
+| `mcp.health-changed`                 | whether it is unhealthy, and nixie's words for why                                                                                                                         |
+| `mcp.disconnected`                   | nothing                                                                                                                                                                    |
 
 ### The page
 
