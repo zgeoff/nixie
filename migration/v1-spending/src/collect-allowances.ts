@@ -57,7 +57,10 @@ export function collectAllowances(budgets: readonly V1Budget[]): AllowancePlan {
         input: { tool, period: budget.period, dollars },
       });
     } else {
-      unused.push({ what, detail: `the budget ${lowest.budgetID} of the same tool is lower` });
+      unused.push({
+        what,
+        detail: `left out, because the budget ${lowest.budgetID} of the same tool is lower`,
+      });
     }
   }
 

@@ -1,10 +1,10 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
+import { readChargingDay } from '../charge/read-charging-day.ts';
 import { READS_SPENDING } from '../constants.ts';
 import { toDollars } from '../money/to-dollars.ts';
 import { getPeriodBounds } from '../period/get-period-bounds.ts';
-import { readToday } from '../period/read-today.ts';
 import type { SpendingDeps, SpendingScope } from '../types.ts';
 import { NO_TOOL, PERIOD_FIELD, TOOL_FIELD, buildNoTool, describeNoTool } from './tool-field.ts';
 import type { NoTool } from './tool-field.ts';
@@ -46,7 +46,7 @@ export function buildListCharges(
         return refuse(buildNoTool(deps.tools, input.tool));
       }
 
-      const today = await readToday(tx, deps.readZone);
+      const today = await readChargingDay(tx, deps.readZone, input.tool);
 
       const bounds = getPeriodBounds(today, input.period);
 

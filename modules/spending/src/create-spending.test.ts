@@ -11,7 +11,11 @@ import type { Charge, Rate, Room } from './types.ts';
 async function setupTest() {
   const user = { zone: 'UTC', hasZone: true };
 
-  const prices = new Map<string, number | null>([['fern-4', 0.25]]);
+  const prices = new Map<string, number | null>([
+    ['fern-4', 0.25],
+    ['oak', 2_000_000],
+  ]);
+
   const rates = new Map<string, Rate>([['EUR', { dollars: '1.084', date: '2026-11-04' }]]);
 
   const createFeatures = () => {
@@ -240,6 +244,24 @@ test.each([
   expect(room).toStrictEqual({ kind: 'no-room', period: 'day', resetsOn: '2026-11-05' });
 });
 
+test('it holds the day a tool used when the date goes back', async () => {
+  const ctx = await setupTest();
+
+  ctx.user.zone = 'Pacific/Kiritimati';
+
+  await ctx.charge({ key: 'call-1', dollars: 5 });
+
+  ctx.user.zone = 'Pacific/Honolulu';
+
+  const room = await ctx.charge({ key: 'call-2', dollars: 0.01 });
+  const read = await ctx.read();
+
+  expect({ room, used: read.tools[0]?.used.day }).toStrictEqual({
+    room: { kind: 'no-room', period: 'day', resetsOn: '2026-11-06' },
+    used: 5,
+  });
+});
+
 test('it charges a key once, so a send that tries again pays once, even at a full allowance', async () => {
   const ctx = await setupTest();
 
@@ -402,7 +424,7 @@ test("it charges nothing while the user's allowances can't be read, and says so"
 
   expect({ room, full: read.tools[0]?.full, issues: read.issues }).toStrictEqual({
     room: { kind: 'no-room', period: 'day', resetsOn: null },
-    full: { period: 'day', resetsOn: null },
+    full: null,
     issues: [expect.stringContaining("can't read the allowances you set")],
   });
 });
@@ -433,12 +455,14 @@ test('it keeps, shows and holds one rounded allowance', async () => {
     dollars: 0.0000004,
   });
 
-  const room = await ctx.charge({ key: 'call-1', dollars: 0.0000004 });
+  await ctx.charge({ key: 'call-1', dollars: 0.0000004 });
+
+  const room = await ctx.charge({ key: 'call-2', dollars: 0.0000004 });
   const read = await ctx.read();
 
   expect({ room, day: read.tools[0]?.allowances.day }).toStrictEqual({
-    room: { kind: 'no-room', period: 'day', resetsOn: null },
-    day: 0,
+    room: { kind: 'no-room', period: 'day', resetsOn: '2026-11-05' },
+    day: 0.000001,
   });
 });
 
@@ -566,6 +590,7 @@ test.each([
   ['that ended with no use reported', { usage: null }, 1],
   ['that a restart cut', { usage: null, cutBy: 'restart' }, 1],
   ['whose model has no price', { model: 'moss' }, 1],
+  ['whose reported use costs more than any request does', { model: 'oak' }, 1],
   ['that the provider refused', { usage: null, isFree: true, error: 'auth' }, 0],
 ] as const)('it counts a request %s', async (_name, end, unpriced) => {
   const ctx = await setupTest();
@@ -577,6 +602,16 @@ test.each([
   expect(read.models).toMatchObject([
     { today: 0, thisMonth: 0, unpricedToday: unpriced, unpricedThisMonth: unpriced },
   ]);
+});
+
+test('it says that the models may have cost more while it misses a request', async () => {
+  const ctx = await setupTest();
+
+  await seedSkippedEvent(ctx.testHost.store, 'requests');
+
+  const read = await ctx.read();
+
+  expect(read.issues).toStrictEqual([expect.stringContaining('may have cost more')]);
 });
 
 test('it shows a second currency at its rate, and takes its code in lower case', async () => {

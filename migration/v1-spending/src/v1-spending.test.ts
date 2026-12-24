@@ -91,7 +91,10 @@ test('it takes the lowest of two budgets of one tool and period, and names each 
   expect(report).toStrictEqual({
     applied: [
       { what: 'budgets.low', detail: 'the allowance of web.search for a day' },
-      { what: 'budgets.high', detail: 'the budget low of the same tool is lower' },
+      {
+        what: 'budgets.high',
+        detail: 'left out, because the budget low of the same tool is lower',
+      },
     ],
     pending: [],
     unrepresentable: [
