@@ -208,6 +208,16 @@ test('it takes your press on a card, a host command and a block of the assistant
   ]);
 });
 
+test('it never takes a mark of the host for your press on a card', async () => {
+  const ctx = await startPlacesHost();
+
+  await ctx.host.act('places.mark', { place: 'news.example', onCard: true });
+
+  const listed = await ctx.readList({ query: 'news' });
+
+  expect(listed.places[0]?.addedBy).toBe('you');
+});
+
 test.each<['known' | 'blocked', boolean]>([
   ['known', false],
   ['blocked', true],

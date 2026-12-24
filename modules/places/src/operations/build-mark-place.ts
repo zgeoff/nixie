@@ -84,7 +84,9 @@ export function buildMarkPlace(
         text: wanted.text,
         level: 'known',
         name: input.name ?? null,
-        addedBy: input.onCard === true ? 'card' : 'you',
+
+        // only you can press a card, whatever the input of a host command says
+        addedBy: input.onCard === true && options.isYou(tx.action.actor) ? 'card' : 'you',
       });
 
       return done({ placeID: toPlaceID(placeID), isNew: true });
