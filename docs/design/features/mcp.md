@@ -200,7 +200,7 @@ Built, apart from the lines marked `NEW`, which are all mcp's own:
   // NEW: undoable is true for a read, and when destructiveHint is false
   describe, // basis: tool.version. NEW: in place of the connection's ID
   apply: (tx, given) => tx.send({ version: tool.version, input: given, actionID: tx.action.id }), // NEW
-  send: { intent, retry: { kind: 'never' }, waitMs: 60_000, attempt, record }, // NEW: 60, not 30
+  send: { intent, retry: { kind: 'never' }, waitMs: 65_000, timeLimitMs: 65_000, attempt, record }, // NEW: 65, not 30
 });
 ```
 
@@ -217,7 +217,8 @@ Built, apart from the lines marked `NEW`, which are all mcp's own:
 - A call takes 60 seconds at most, and the caller waits for all of them. The attempt keeps this
   limit itself with the clock, as a listing does with `withLimit`, over every request of the call.
   The send's own limit starts again with each byte, so a server that trickles would hold the call
-  open.
+  open. That limit and the caller's wait are 5 seconds longer than the attempt's own, so the attempt
+  ends first and the caller hears that no answer came.
 - When no answer comes, a tool that only reads fails, and one that changes things asks you once
   whether it happened. The app's `whenUnknown` already says so.
 
