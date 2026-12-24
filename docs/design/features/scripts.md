@@ -259,10 +259,13 @@ Run a python program in a sandbox with no network
 
 ## What is stored
 
-| Event                 | In clear                                                   | Sealed                   | References                                                                           |
-| --------------------- | ---------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------ |
-| `code.ran`            | `files`, the IDs of the files it wrote, and `streams`, NEW | what the program printed | `quotes` each file, note, page and skill it read                                     |
-| `code.file-sent`, NEW | the file's ID                                              | nothing                  | `copies` what the message copies: the code run that wrote the file, or else the file |
+| Event                 | In clear                                                   | Sealed  | References                                                                           |
+| --------------------- | ---------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
+| `code.ran`            | `files`, the IDs of the files it wrote, and `streams`, NEW | nothing | `quotes` each file, note, page and skill it read                                     |
+| `code.file-sent`, NEW | the file's ID                                              | nothing | `copies` what the message copies: the code run that wrote the file, or else the file |
+
+The result of the action holds what the program printed, and `code.ran` keeps no copy of it. No page
+shows that event, so a copy there would stay after a forget of the action alone.
 
 The files service keeps each file as a copy of the code run. It keeps a stream as a copy of each
 input too, because a forget of an input takes the code run's output and not the files that copy the
@@ -330,7 +333,7 @@ general one, which says that replies and memories can still repeat the text:
 
 | When                                     | What the confirmation says                                                                                                                                                                                                                 |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| You forget a code run                    | "The program stays in nixie's own record of the conversation, and the caption of each file it sent stays too."                                                                                                                             |
+| You forget a code run                    | "The program stays in nixie's own record, and the caption of each file it sent stays too."                                                                                                                                                 |
 | Another code run may have read its files | "If another code run read one of them, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words."                                              |
 | You forget a message with files          | "If a code run read one of them, what that run printed goes too. The files it wrote stay, and so does the full copy of a long output. They may still hold the words. To take the full copy too, forget the file first, on the Files page." |
 | You brought code runs over from v1       | "A code run from version 1 that read one of them may keep what it printed."                                                                                                                                                                |

@@ -326,7 +326,8 @@ sent with.
 - A request that ends as `auth` ends no turn and counts as no try, in a task too. The hook that
   hears of the end runs in the same write, so the step's next `readModel` answers with the wait.
 - `ToolUse.signal` aborts when you interrupt the turn, and when the step ends. The action that the
-  tool runs hears the interrupt too.
+  tool runs hears the interrupt too. After a restart, nixie only looks up the open uses of a turn
+  that you had interrupted, and their signal has already aborted.
 - A retry waits for the later of `retryAtMs` and the loop's own wait, also after a restart. nixie
   waits no longer than a day on a provider's word, and a new message or Retry in the conversation
   tries at once.

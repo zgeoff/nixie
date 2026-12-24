@@ -147,7 +147,10 @@ export function buildRunCode(
             .filter((file) => file.stream !== null)
             .map((file) => file.staged),
         },
-        payload: { stdout: prepared.stdout.text, stderr: prepared.stderr.text },
+
+        // The action's result holds what the program printed. A forget of the action would leave a
+        // copy here, which no page shows.
+        payload: {},
       });
 
       // A kept stream repeats the inputs as the output does, and a forget never goes on from the run

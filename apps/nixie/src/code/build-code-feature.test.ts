@@ -79,12 +79,17 @@ test('it refuses every run, and says nixie has no code image, when none is set',
 test('it keeps the sandbox host token out of the result and the events of a run whose output repeats it', async () => {
   const ctx = await setupTest({ runner: 'fake' });
   const result = await ctx.run.act('code.run', { language: 'bash', program: 'status' });
-  const events = await ctx.testHost.readKindPayloads('code.ran');
+  const events = await ctx.testHost.readOpenedLog();
 
-  expect({ result, events }).toMatchObject({
+  const written = events.flatMap((event) => event.texts).join(' ');
+
+  expect({
+    result,
+    keepsOutput: written.includes('the host said [secret removed]'),
+    keepsToken: written.includes('sandbox-token-thyme'),
+  }).toMatchObject({
     result: { kind: 'done', value: { stdout: { text: 'the host said [secret removed]' } } },
-    events: [
-      { kind: 'present', payload: { stdout: 'the host said [secret removed]', stderr: '' } },
-    ],
+    keepsOutput: true,
+    keepsToken: false,
   });
 });

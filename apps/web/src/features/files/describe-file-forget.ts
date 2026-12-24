@@ -75,8 +75,11 @@ function describeOneFile(
 
   return describeWholeRun(
     madeWith,
-    'A code run wrote this file, so nixie forgets the whole run: its output, each message that sent one of its files, and every file it wrote:',
-    hasImported,
+    {
+      sentence:
+        'A code run wrote this file, so nixie forgets the whole run: its output, each message that sent one of its files, and every file it wrote:',
+      hasImported,
+    },
     read,
   );
 }
@@ -86,11 +89,15 @@ const IMPORTED_RUN_LINE: ForgetLine = {
   items: [],
 };
 
-// The lines and the forget of a code run, under the sentence that its files are listed after.
+interface WholeRunWords {
+  // stands above the names of the files it wrote
+  readonly sentence: string;
+  readonly hasImported: boolean;
+}
+
 async function describeWholeRun(
   madeWith: SubjectRef,
-  sentence: string,
-  hasImported: boolean,
+  words: WholeRunWords,
   read: ReadAct,
 ): Promise<ForgetDescription> {
   // The run is known, so a list that fails still leaves the right forget, and says so.
@@ -99,29 +106,20 @@ async function describeWholeRun(
   const made = listed.status === 'fulfilled' ? listed.value : { files: [], next: null };
   const forget = { operation: 'code.forget', input: { run: madeWith.id } } as const;
 
+  // The list leaves out the full copy of a long output, which another code run may have read.
   if (listed.status === 'fulfilled' && made.files.length === 0) {
-    return {
-      // The list leaves out the full copy of a long output, which a message may have sent.
-      lines: [
-        {
-          sentence:
-            'nixie forgets the whole code run: what it printed, any full copy of a long output, and each message that sent one.',
-          items: [],
-        },
-        {
-          sentence:
-            'If another code run read a full copy, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
-          items: [],
-        },
-      ],
-      forget,
-    };
+    const sentences = [
+      'nixie forgets the whole code run: its output, with the full copy of a long output.',
+      'If another code run read that copy, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
+    ];
+
+    return { lines: sentences.map((sentence) => ({ sentence, items: [] })), forget };
   }
 
   return {
     lines: [
       {
-        sentence,
+        sentence: words.sentence,
         items: made.files.map((file) => formatName(file)),
       },
       ...(made.next === null ? [] : [{ sentence: 'It wrote more files than these.', items: [] }]),
@@ -133,7 +131,7 @@ async function describeWholeRun(
           'If another code run read one of them, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
         items: [],
       },
-      ...(hasImported ? [IMPORTED_RUN_LINE] : []),
+      ...(words.hasImported ? [IMPORTED_RUN_LINE] : []),
     ],
     forget,
   };
@@ -186,12 +184,15 @@ async function describeCodeRunAction(
     );
   }
 
-  const hasImported = await mayHaveImportedRuns(read);
-
   return describeWholeRun(
     { type: CODE_RUN_SUBJECT_TYPE, id: ran.value.run },
-    'nixie forgets the whole code run: its output, each message that sent one of its files, and every file it wrote:',
-    hasImported,
+    {
+      sentence:
+        'nixie forgets the whole code run: its output, each message that sent one of its files, and every file it wrote:',
+
+      // An imported code run ended before this one began, so it never read a file of this one.
+      hasImported: false,
+    },
     read,
   );
 }

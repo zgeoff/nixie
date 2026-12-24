@@ -273,7 +273,7 @@ test('it forgets the whole code run from its action, and names every file that g
   });
 });
 
-test('it says that messages may go too when the list names no file of a code run', async () => {
+test('it forgets the whole code run from its action when the list names no file of it', async () => {
   const ctx = setupTest([], null);
 
   ctx.setAction(
@@ -287,12 +287,12 @@ test('it says that messages may go too when the list names no file of a code run
     lines: [
       {
         sentence:
-          'nixie forgets the whole code run: what it printed, any full copy of a long output, and each message that sent one.',
+          'nixie forgets the whole code run: its output, with the full copy of a long output.',
         items: [],
       },
       {
         sentence:
-          'If another code run read a full copy, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
+          'If another code run read that copy, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
         items: [],
       },
     ],
@@ -300,22 +300,22 @@ test('it says that messages may go too when the list names no file of a code run
   });
 });
 
-test.each<{ name: string; result: OutputOf<'kernel.result'>['result']; sentence: string }>([
+test.each<{ name: string; sentence: string; result: OutputOf<'kernel.result'>['result'] }>([
   {
     name: 'is gone',
+    sentence:
+      'The result of this run is gone already, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.',
     result: {
       kind: 'failed',
       actionID: 'action-1',
       reason: 'the result of this action expired: it is old enough that it was removed',
     },
-    sentence:
-      'The result of this run is gone already, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.',
   },
   {
     name: 'is private',
-    result: { kind: 'done', actionID: 'action-1', value: null, isPrivate: true },
     sentence:
       'The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.',
+    result: { kind: 'done', actionID: 'action-1', value: null, isPrivate: true },
   },
 ])(
   'it takes the action alone, and says what stays, when the result of a code run $name',
@@ -391,5 +391,23 @@ test('it says that files may stay when nixie cannot read what came back from a c
         items: [],
       },
     ],
+  });
+});
+
+test('it says nothing of an imported code run when you forget a code run from its action', async () => {
+  const ctx = setupTest([{ name: 'plan.csv', madeWith: { type: 'code.run', id: 'run-1' } }], null);
+
+  ctx.setAction(
+    { operation: 'code.run', result: 'done' },
+    { kind: 'done', actionID: 'action-1', value: { kind: 'ran', run: 'run-1' } },
+  );
+
+  ctx.updateValue('code.read-imported', { hasImported: true });
+
+  const described = await ctx.describe('kernel.action', 'action-1');
+
+  expect(described?.lines).not.toContainEqual({
+    sentence: 'A code run from version 1 that read one of them may keep what it printed.',
+    items: [],
   });
 });
