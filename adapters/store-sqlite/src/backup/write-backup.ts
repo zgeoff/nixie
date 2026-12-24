@@ -93,7 +93,10 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
     };
   }
 
-  const rootKey = request.rootKeyPath === null ? null : await readFileIdentity(request.rootKeyPath);
+  const rootKey =
+    request.filesDir === null || request.rootKeyPath === null
+      ? null
+      : await readFileIdentity(request.rootKeyPath);
 
   if (request.filesDir !== null && rootKey === null) {
     return {
