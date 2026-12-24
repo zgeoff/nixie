@@ -84,11 +84,6 @@ export interface ThreadMessage {
 
 export type TurnOutcome = 'finished' | 'interrupted' | 'failed' | 'limit';
 
-// asking: the turn works, and a request to the model is out. open: the turn works on something else, or a
-// restart cut it and its step runs again. over: it ended by itself. interrupted: somebody ended it, and
-// none has opened since.
-export type TurnState = 'asking' | 'open' | 'over' | 'interrupted';
-
 // Why a turn failed, for a thread that words its own failures.
 export interface TurnFailure {
   // The loop's own sentence, which says how to retry only where writing again would.

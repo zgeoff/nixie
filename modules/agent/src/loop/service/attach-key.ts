@@ -7,8 +7,8 @@ import type {
   WiredTx,
 } from '@heynixie/kernel';
 import type { Step, StepEnd } from '@heynixie/threads';
-import type { TurnState } from '../../types.ts';
 import type { Answered, Ask } from '../asks/types.ts';
+import type { TurnState } from '../types.ts';
 import type { ModelThreadsOptions } from './types.ts';
 
 // Joins a use to the running service. Only this package holds the symbol.
@@ -46,6 +46,7 @@ export interface AgentPorts {
   readonly closeEnded: (wired: WiredTx, ended: EndedThread) => Promise<void>;
   readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
   readonly readTurnState: (wired: WiredRead, threadID: string) => Promise<TurnState | null>;
+  readonly probeAsking: (wired: WiredRead, threadID: string) => Promise<boolean>;
 }
 
 export interface Attachable {

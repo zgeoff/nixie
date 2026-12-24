@@ -37,7 +37,6 @@ import type {
   ToolSurface,
   TurnEnded,
   TurnFailure,
-  TurnState,
 } from '../../types.ts';
 import type { ModelWords } from '../../words/types.ts';
 import type { Outage } from '../turn/types.ts';
@@ -49,6 +48,7 @@ import type {
   ModelWait,
   OpenedTranscript,
   SentCopy,
+  TurnState,
   WriteUpdate,
 } from '../types.ts';
 import type { AgentReads } from './create-agent-reads.ts';
@@ -310,6 +310,10 @@ export interface ModelThreads extends OwnThreads {
   // The thread's next turn knows nothing of what came before. The old transcript still reads, and a
   // forget still erases it.
   readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
+
+  // Whether a step of the thread is under way, or a request of it to the model is out. A step that tries
+  // the model again takes no message, so only its request shows that it works. A pause lets it end.
+  readonly isStepping: (wired: WiredRead, threadID: string) => Promise<boolean>;
 
   // Where the thread's newest turn stands, or null before its first. A message that waits opens the
   // next one.
