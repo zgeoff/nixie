@@ -392,6 +392,9 @@ mail, closes no run, because it can be what the run waits for. It is let go, as 
 A task run that waits holds no slot, and the task shows as waiting from the end of its turn until
 the next turn opens. The agent service says whether a turn is open.
 
+What a task says as it starts to wait isn't its report. Until its task run ends, the list and the
+page show the report of the task run before.
+
 A task run that finishes at its limit reports first, and then holds. `pickRunEnd` calls it done
 today. The assistant hears of the limit in a message of its own, because the report doesn't mention
 it.
@@ -494,16 +497,16 @@ await parts.work.begin(tx.wired, threadID, {
   came late or were skipped, for every task, with why.
 - **`/tasks/$taskID`** shows the same facts with the whole brief, then the task's thread, drawn as
   the conversation is, with its steps and what it used. The tasks web module also draws the
-  conversation's line for a message, which links here. A message box sends `tasks.post`. A message
-  between tasks says when it didn't wake its reader.
+  conversation's line for a message, which links here. A message box sends `tasks.post`. When a
+  message between tasks doesn't wake its reader, the result that the sender gets says so.
 - Its buttons pause, resume, interrupt, stop and forget. After a pause during a step, the page says
   "Pause requested" until the step ends. Change opens a form for every field of `tasks.change`.
 - The page splits its open actions into queued and begun with
   `kernel.activity({ about, state: 'open' })`. Before a stop, it lists what the stop cancels and
   what runs to its end.
 - A task at a limit shows what it used, with a field for the new limit.
-- The settings page has the default and the most for turns and dollars. Empty is no limit, which is
-  how nixie starts.
+- `/tasks` also has the default and the most for turns and dollars, since the web client has no
+  settings page. Empty is no limit, which is how nixie starts.
 - `describeTaskFile` links to the task's page in place of the list. A forget of the task names what
   goes, through `describeForget`: its brief, its transcripts and its reports.
 - The pages, the card and the notices show a trigger in words, through the trigger's optional
@@ -551,13 +554,15 @@ cleanup of old transcripts and a list page with a stop button. The steps left:
 7. Add `tasks.change`, `tasks.read` and `tasks.runs`, with the new columns, and keep a message for a
    one-off's next start.
 8. Add `tasks.notices` and `tasks.undo`, and the line in the conversation.
-9. Build the three pages, with the region for other work, then the limits on the settings page.
+9. Build the three pages and the limits. Coding draws its region from `otherWork` once it is built.
 10. Add the list of tasks to check after a restore.
 11. Pass `renderCompaction` on.
 12. Let the [import from v1](import-from-v1.md) carry a task's caps, skills, accounts, model, own
     notes and how it reports, each through its field of `tasks.create`. A task that you keep open,
     or that only a message wakes, comes over as an ongoing task with no `when`. It arrives resting,
-    and your first message starts it.
+    and your first message starts it. nixie refuses a model, a skill or an account that it doesn't
+    know, so the import leaves those out until it can match their v1 names to what nixie has. Its
+    report names each one.
 
 These v1 tests on `main` hold behaviour to carry over:
 
