@@ -44,6 +44,7 @@ export function serveControl(
         routes.updateSandboxHost,
         handlers.updateSandboxHost,
       ),
+      [routes.toolServer.path]: makeRouteHandler(routes.toolServer, handlers.toolServer),
       [routes.modelReceived.path]: makeRouteHandler(routes.modelReceived, handlers.modelReceived),
       [routes.modelInput.path]: makeRouteHandler(routes.modelInput, handlers.modelInput),
       [routes.tasks.path]: makeRouteHandler(routes.tasks, handlers.tasks),

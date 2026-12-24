@@ -23,6 +23,7 @@
 - [tasks](feature-tasks.md): Create a task, read its report, and stop it
 - [triggers](feature-triggers.md): Start a task at a time, on a schedule or when it is quiet
 - [models](feature-models.md): Connect a model provider, and choose a model
+- [servers](feature-servers.md): Connect an outside tool server, and use its tools
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
 - [failures](feature-failures.md): See what keeps failing, and that it recovered
 - [code](feature-code.md): Run a program in a sandbox, and see its card

@@ -102,7 +102,7 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'script-reply',
       summary:
-        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's newest message, with --reminder it first sets that reminder, due in that many minutes, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --task it first creates that task, whose first turn saves the JSON's memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON's send is true, with --skill-read it first reads each of those skills, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that ID, and with --forget-note it first asks to forget the note with that ID",
+        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's newest message, with --reminder it first sets that reminder, due in that many minutes, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --task it first creates that task, whose first turn saves the JSON's memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON's send is true, with --server-tool it first finds and calls that tool of a connected server, with --skill-read it first reads each of those skills, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that ID, and with --forget-note it first asks to forget the note with that ID",
       effect: 'write',
       input: controlRoutes.addReply.input,
       data: controlRoutes.addReply.output,
@@ -134,6 +134,15 @@ export function createVerifyRegistry(): Wringer {
       input: controlRoutes.updateSandboxHost.input,
       data: controlRoutes.updateSandboxHost.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSandboxHost, input),
+    })
+    .action({
+      name: 'tool-server',
+      summary:
+        'Give the address and the key of a stand-in tool server, to connect on the Servers page. --state off makes it refuse every request, --state changed lists other tools, and --state on brings back the first ones. nixie lists the tools again within an hour, so move the clock with `advance-clock`',
+      effect: 'write',
+      input: controlRoutes.toolServer.input,
+      data: controlRoutes.toolServer.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.toolServer, input),
     })
     .command({
       path: ['conversation', 'turn'],

@@ -9,6 +9,7 @@ import { readLastModelInput, readLastSystemPrompt } from './read-last-model-inpu
 import { runDatabaseClient } from './run-database-client.ts';
 import type { ControlHandlers } from './serve-control.ts';
 import type { ModelAPI } from './start-model-api.ts';
+import type { ToolServer } from './start-tool-server.ts';
 import type { ModelKind } from './types.ts';
 import type { SeenRecords } from './write-record-lines.ts';
 
@@ -21,6 +22,7 @@ export interface AppSession {
 export interface ControlParts {
   readonly nixie: NixieRunner;
   readonly model: ModelAPI;
+  readonly toolServer: ToolServer;
   readonly log: Log;
   readonly commit: string | null;
   readonly isNixieRunning: () => boolean;
@@ -82,6 +84,15 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
       nixie.advanceClock(60_000);
 
       return host;
+    },
+    toolServer: (asked) => {
+      const server = parts.toolServer;
+
+      if (asked.state !== undefined) {
+        server.update(asked.state);
+      }
+
+      return { url: server.url, key: server.key, state: server.readState() };
     },
     modelReceived: async (received) => ({
       requests: await countModelRequests(model, received.text),

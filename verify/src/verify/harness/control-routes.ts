@@ -41,6 +41,7 @@ const maxReminderMinutes = 52_560_000;
 const actionProposalSchema = z.strictObject({ proposalID: z.string(), tool: z.string() });
 const deviceSchema = z.strictObject({ name: z.string() });
 const modelSchema = z.enum(['real', 'scripted']);
+const toolServerStateSchema = z.enum(['on', 'off', 'changed']);
 
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
@@ -125,6 +126,15 @@ export const controlRoutes = {
         })
         .optional(),
 
+      // a tool of a connected server that the model finds and calls before its reply
+      serverTool: z
+        .strictObject({
+          server: z.string().min(1),
+          tool: z.string().min(1),
+          input: toolInputSchema.optional(),
+        })
+        .optional(),
+
       // 2 notes the model writes with the notebook tool before its reply, and the link between them
       notebook: writtenNotesSchema.optional(),
 
@@ -148,6 +158,13 @@ export const controlRoutes = {
     path: '/control/update-sandbox-host',
     input: z.strictObject({ state: z.enum(['on', 'off']) }),
     output: z.strictObject({ state: z.enum(['on', 'off']) }),
+  },
+  toolServer: {
+    path: '/control/tool-server',
+
+    // absent, the state stays as it is
+    input: z.strictObject({ state: toolServerStateSchema.optional() }),
+    output: z.strictObject({ url: z.string(), key: z.string(), state: toolServerStateSchema }),
   },
   modelReceived: {
     path: '/control/model-received',
