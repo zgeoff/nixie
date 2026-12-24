@@ -35,6 +35,9 @@ export async function sendRequest(line: GeminiLine, request: GeminiRequest): Pro
 }
 
 async function readReply(line: GeminiLine, request: GeminiRequest) {
+  // Set once Gemini began to answer, because removing the key then cuts off an answer that it bills.
+  const progress = { hasReply: false };
+
   try {
     const response = await line.fetch(request.url, {
       method: request.method,
@@ -44,14 +47,16 @@ async function readReply(line: GeminiLine, request: GeminiRequest) {
       ...(request.body === undefined ? {} : { body: request.body }),
     });
 
+    progress.hasReply = true;
+
     return { status: response.status, headers: response.headers, text: await response.text() };
   } catch (error) {
     if (line.signal.aborted) {
       throw error;
     }
 
-    // A refusal means that nothing left nixie. Anything else broke off on the way.
-    throw request.isBilled && !(error instanceof SendRefusedError)
+    // Before a reply, a refusal means that nothing left nixie. Anything else broke off on the way.
+    throw request.isBilled && (progress.hasReply || !(error instanceof SendRefusedError))
       ? failures.brokeOff()
       : failures.notTaken();
   }

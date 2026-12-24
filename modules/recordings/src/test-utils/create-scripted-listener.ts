@@ -21,10 +21,12 @@ export function createScriptedListener() {
       placement: { kind: 'header', header: 'x-fern-key' },
     },
     defaults: { model: 'fern-ear-1', dollarsPerSecond: 0.001, dollarsPerQuestion: 0.01 },
-    ask: (question, context) => {
+    ask: async (question, context) => {
       asked.push(question);
 
-      return script.answer(question, context);
+      const answer = await script.answer(question, context);
+
+      return { answer, isCutOff: false };
     },
   };
 

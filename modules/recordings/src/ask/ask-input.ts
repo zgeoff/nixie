@@ -1,10 +1,9 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { MOST_QUESTION_CHARS, MOST_RECORDING_BYTES } from '../constants.ts';
+import { CLOCK_TIME } from '../range/parse-clock-time.ts';
 
-const clockTime = z
-  .string()
-  .regex(/^(?:\d{1,2}:[0-5]\d:[0-5]\d|\d{1,3}:[0-5]\d)$/u, 'write the time as M:SS or H:MM:SS');
+const clockTime = z.string().regex(CLOCK_TIME, 'write the time as M:SS or H:MM:SS');
 
 export const ASK_INPUT = z.strictObject({
   fileID: field

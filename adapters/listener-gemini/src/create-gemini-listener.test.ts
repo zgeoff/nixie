@@ -21,7 +21,7 @@ function setupTest() {
     mediaType: 'audio/ogg',
     question: 'What creaks?',
     fromMs: null,
-    toMs: null,
+    toMs: 95_000,
   };
 
   // Puts the key in its header, as nixie's network does for a sealed one.
@@ -66,13 +66,13 @@ test('it asks about the whole file in one request, and stores nothing at Gemini'
 
   const sent: unknown = JSON.parse(new TextDecoder().decode(ctx.gemini.requests[0]?.bytes));
 
-  expect([answer, ctx.listPaths(), sent]).toStrictEqual([
+  expect([answer.answer, ctx.listPaths(), sent]).toStrictEqual([
     'A door creaks twice.',
     ['POST /v1beta/interactions'],
     {
       model: 'fern-ear-1',
       store: false,
-      generation_config: { max_output_tokens: 500 },
+      generation_config: { max_output_tokens: 500, thinking_level: 'low' },
       input: [
         {
           type: 'text',
@@ -85,7 +85,12 @@ test('it asks about the whole file in one request, and stores nothing at Gemini'
             'Question: What creaks?',
           ].join('\n'),
         },
-        { type: 'audio', mime_type: 'audio/ogg', data: 'AQIDBA==' },
+        {
+          type: 'audio',
+          mime_type: 'audio/ogg',
+          data: 'AQIDBA==',
+          processing: { type: 'static', end_offset: '95s' },
+        },
       ],
     },
   ]);
@@ -100,14 +105,6 @@ test('it asks about a part, and says where the part starts', async () => {
 
   expect(question?.part).toStrictEqual({ from: '70s', to: '125s' });
   expect(question?.prompt).toContain('the audio you hear starts 70 seconds into that file');
-});
-
-test('it leaves out the end of a part that has none', async () => {
-  const ctx = setupTest();
-
-  await ctx.ask({ fromMs: 70_000 });
-
-  expect(ctx.gemini.questions[0]?.part).toStrictEqual({ from: '70s', to: null });
 });
 
 test('it names an MP4 sound file as Gemini does', async () => {
@@ -134,7 +131,7 @@ test('it uploads a file too large for one request, asks once it is ready, and de
 
   const answer = await asking;
 
-  expect([answer, ctx.listPaths(), ctx.gemini.listFiles()]).toStrictEqual([
+  expect([answer.answer, ctx.listPaths(), ctx.gemini.listFiles()]).toStrictEqual([
     'A door creaks twice.',
     [
       'POST /upload/v1beta/files',
@@ -218,7 +215,7 @@ test('it gives the answer though the upload could not be deleted', async () => {
 
   const answer = await ctx.ask(ctx.large);
 
-  expect(answer).toBe('A door creaks twice.');
+  expect(answer.answer).toBe('A door creaks twice.');
 });
 
 test('it waits no more than 10 seconds for the delete', async () => {
@@ -236,7 +233,7 @@ test('it waits no more than 10 seconds for the delete', async () => {
 
   const answer = await asking;
 
-  expect(answer).toBe('A door creaks twice.');
+  expect(answer.answer).toBe('A door creaks twice.');
 });
 
 test('it says that the key was refused, and bills nothing', async () => {
@@ -382,4 +379,67 @@ test('it deletes the upload when the time runs out while Gemini still reads it',
   await expect(asking).rejects.toMatchObject({ message: 'the listener took too long to answer' });
 
   expect(ctx.gemini.listFiles()).toStrictEqual([]);
+});
+
+test.each([
+  ['completed', false],
+  ['incomplete', true],
+])('it tells of an answer with the status %s whether it was cut off', async (status, isCutOff) => {
+  const ctx = setupTest();
+
+  ctx.gemini.replyTo('POST /v1beta/interactions', () =>
+    Response.json({
+      status,
+      steps: [{ type: 'model_output', content: [{ type: 'text', text: 'Water the beans, but' }] }],
+    }),
+  );
+
+  const heard = await ctx.ask();
+
+  expect(heard).toStrictEqual({ answer: 'Water the beans, but', isCutOff });
+});
+
+test('it keeps the charge when the key is removed while the answer arrives', async () => {
+  const ctx = setupTest();
+
+  const cut = new ReadableStream({
+    start: (controller) => {
+      controller.error(new SendRefusedError('the key was removed'));
+    },
+  });
+
+  ctx.line.fetch = () => Promise.resolve(new Response(cut));
+
+  await expect(ctx.ask()).rejects.toMatchObject({
+    message: 'the listener broke off, so no answer came',
+    mayHaveChanged: true,
+  });
+});
+
+test('it bills nothing for a refusal whose delete runs past the 240 seconds', async () => {
+  const ctx = setupTest();
+  const refusal = Promise.withResolvers<Response>();
+
+  ctx.gemini.replyTo('POST /v1beta/interactions', () => refusal.promise);
+  ctx.gemini.replyTo('DELETE ', () => new Promise<Response>(() => {}));
+
+  const asking = ctx.ask(ctx.large);
+
+  await waitFor(() => {
+    expect(ctx.listPaths().at(-1)).toBe('POST /v1beta/interactions');
+  });
+
+  ctx.clock.advance(235_000);
+  refusal.resolve(new Response('busy', { status: 429 }));
+
+  await waitFor(() => {
+    expect(ctx.listPaths().at(-1)).toBe('DELETE /v1beta/files/fern-1');
+  });
+
+  ctx.clock.advance(10_000);
+
+  await expect(asking).rejects.toMatchObject({
+    message: "the listener couldn't take the recording",
+    mayHaveChanged: false,
+  });
 });

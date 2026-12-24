@@ -2,17 +2,26 @@ import type { FeatureNetwork, SealedSecret, WiredPort, WiredReadPort } from '@he
 import type { SecretHandle, Sites } from '@heynixie/secrets';
 import type { Settings, SettingsTables } from '@heynixie/settings';
 
+export interface Heard {
+  readonly answer: string;
+
+  // Whether the answer stops before its end.
+  readonly isCutOff: boolean;
+}
+
 // What the listener is asked: a whole file, and the part that the question is about.
 export interface Asked {
   readonly model: string;
   readonly bytes: Uint8Array<ArrayBuffer>;
   readonly mediaType: string;
-  readonly durationMs: number;
   readonly question: string;
 
-  // null for the start and for the end of the file.
+  // null for the start of the file.
   readonly fromMs: number | null;
-  readonly toMs: number | null;
+
+  // Always set. A file can hold more sound than its header says, and the price counts what the header
+  // says, so the listener must hear no more than that.
+  readonly toMs: number;
 }
 
 export interface ListenerContext {
@@ -38,7 +47,7 @@ export interface Listener {
 
   // Gives the answer, or throws SendRefusedError with a sentence of nixie's own, with mayHaveChanged
   // when the service may have billed. Any other error keeps its charge too.
-  readonly ask: (asked: Asked, context: ListenerContext) => Promise<string>;
+  readonly ask: (asked: Asked, context: ListenerContext) => Promise<Heard>;
 }
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- settings take a type with an index signature

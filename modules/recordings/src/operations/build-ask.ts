@@ -22,7 +22,7 @@ const askIntent = z.object({
   fileID: z.string(),
   question: z.string(),
   fromMs: z.int().nullable(),
-  toMs: z.int().nullable(),
+  toMs: z.int(),
   keyRef: z.string(),
   model: z.string(),
 
@@ -34,6 +34,7 @@ type AskIntent = z.infer<typeof askIntent>;
 
 const askOutput = z.object({
   answer: field.outsideText(),
+  isCutOff: z.boolean(),
   durationMs: z.int(),
   mediaType: z.string(),
 });
@@ -109,8 +110,8 @@ export function buildAsk(
       return tx.send({
         fileID: input.fileID,
         question: input.question,
-        fromMs: toMs(asked.part.fromSeconds),
-        toMs: toMs(asked.part.toSeconds),
+        fromMs: asked.fromMs,
+        toMs: asked.toMs,
         keyRef: asked.keyRef,
         model: asked.model,
         chargeKey,
@@ -131,12 +132,11 @@ export function buildAsk(
         const durationMs = read.file.durationMs;
         const mediaType = read.file.mediaType;
 
-        const answer = await listener.ask(
+        const heard = await listener.ask(
           {
             model: intent.model,
             bytes: read.bytes,
             mediaType,
-            durationMs,
             question: intent.question,
             fromMs: intent.fromMs,
             toMs: intent.toMs,
@@ -148,7 +148,7 @@ export function buildAsk(
           },
         );
 
-        return { answer, durationMs, mediaType };
+        return { ...heard, durationMs, mediaType };
       },
       record: async (tx, intent, outcome) => {
         const mayBeBilled = outcome.kind === 'done' || outcome.mayHaveGone === true;
@@ -159,8 +159,4 @@ export function buildAsk(
       },
     },
   };
-}
-
-function toMs(seconds: number | null): number | null {
-  return seconds === null ? null : seconds * 1000;
 }

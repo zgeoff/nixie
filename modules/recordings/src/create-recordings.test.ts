@@ -135,14 +135,18 @@ test('it answers from the recording, and the listener gets the file, the part an
   expect([asked, ctx.scripted.asked]).toMatchObject([
     {
       kind: 'done',
-      value: { answer: 'Someone counts to four.', durationMs: 95_000, mediaType: 'audio/ogg' },
+      value: {
+        answer: 'Someone counts to four.',
+        isCutOff: false,
+        durationMs: 95_000,
+        mediaType: 'audio/ogg',
+      },
     },
     [
       {
         model: 'fern-ear-1',
         bytes,
         mediaType: 'audio/ogg',
-        durationMs: 95_000,
         question: 'What does the voice do?',
         fromMs: 70_000,
         toMs: 90_000,
@@ -167,6 +171,26 @@ test('it charges for each second of the whole file and once for the question, al
 
   expect(ctx.paid.listCharges()).toStrictEqual([
     { dollars: expect.closeTo(0.03, 9), isGivenBack: false },
+  ]);
+});
+
+test('it names the length that the price counts as the end, so a file with a false one is heard no further', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  // It holds 20 seconds of sound, and its header says 1.
+  const bytes = buildWAVBytes(20);
+
+  new DataView(bytes.buffer).setUint32(28, bytes.length - 44, true);
+
+  const fileID = await ctx.writeFile('garden', bytes, 'audio/wav');
+
+  await ctx.act('garden').act('recordings.ask', { fileID, question: 'What drips?' });
+
+  expect([ctx.scripted.asked, ctx.paid.listCharges()]).toMatchObject([
+    [{ fromMs: null, toMs: 1000 }],
+    [{ dollars: expect.closeTo(0.011, 9) }],
   ]);
 });
 
@@ -468,6 +492,27 @@ test('it erases the answer with the recording', async () => {
   });
 
   expect(answer.after).toStrictEqual([]);
+});
+
+test('it asks nobody and gives the money back when the recording is forgotten before the question leaves', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const fileID = await ctx.writeFile('garden', buildMP3Bytes(5));
+
+  await ctx.you.act('kernel.pause', {});
+
+  // A pause holds the question before it leaves, after its charge.
+  await ctx.act('garden').act('recordings.ask', { fileID, question: 'What rings?' });
+  await ctx.forgetFile(fileID);
+  await ctx.you.act('kernel.resume', {});
+
+  await waitFor(() => {
+    expect(ctx.paid.listCharges()).toMatchObject([{ isGivenBack: true }]);
+  });
+
+  expect(ctx.scripted.asked).toStrictEqual([]);
 });
 
 test('it keeps no answer when the recording is forgotten while the listener works, and settles the charge', async () => {

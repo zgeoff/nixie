@@ -1,17 +1,10 @@
-const CLOCK_TIME =
-  /^(?:(?<hours>\d{1,2}):(?<hourMinutes>[0-5]\d):(?<hourSeconds>[0-5]\d)|(?<minutes>\d{1,3}):(?<seconds>[0-5]\d))$/u;
+// M:SS or H:MM:SS. The tool's input has the same pattern, so a time that it takes is one that this
+// reads.
+export const CLOCK_TIME = /^(?:\d{1,2}:[0-5]\d:[0-5]\d|\d{1,3}:[0-5]\d)$/u;
 
 // A position in a file written as M:SS or H:MM:SS, in seconds, or null for any other text.
 export function parseClockTime(text: string): number | null {
-  const parts = CLOCK_TIME.exec(text)?.groups;
-
-  if (parts === undefined) {
-    return null;
-  }
-
-  return parts['hours'] === undefined
-    ? Number(parts['minutes']) * 60 + Number(parts['seconds'])
-    : Number(parts['hours']) * 3600 +
-        Number(parts['hourMinutes']) * 60 +
-        Number(parts['hourSeconds']);
+  return CLOCK_TIME.test(text)
+    ? text.split(':').reduce((seconds, part) => seconds * 60 + Number(part), 0)
+    : null;
 }

@@ -3,7 +3,6 @@ import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
 import { MOST_RECORDING_SECONDS } from '../constants.ts';
 import { readConnection } from '../listener/read-connection.ts';
 import { findRangeRefusal } from '../range/find-range-refusal.ts';
-import type { Part } from '../range/find-range-refusal.ts';
 import { parseClockTime } from '../range/parse-clock-time.ts';
 import type { RecordingsScope, RecordingsSettings } from '../types.ts';
 import type { AskInput } from './ask-input.ts';
@@ -18,7 +17,10 @@ export interface AskableQuestion {
   readonly kind: 'askable';
   readonly keyRef: string;
   readonly model: string;
-  readonly part: Part;
+  readonly fromMs: number | null;
+
+  // The end of the part, or the length that the price counts.
+  readonly toMs: number;
 
   // For the seconds of the whole file, also when the question is about a part of it.
   readonly dollars: number;
@@ -71,7 +73,8 @@ export async function readAsked(
     kind: 'askable',
     keyRef: connection.keyRef,
     model: kept.values.model,
-    part,
+    fromMs: part.fromSeconds === null ? null : part.fromSeconds * 1000,
+    toMs: part.toSeconds === null ? file.durationMs : part.toSeconds * 1000,
     dollars: kept.values.dollarsPerQuestion + seconds * kept.values.dollarsPerSecond,
   };
 }

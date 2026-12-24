@@ -13,7 +13,7 @@ import { buildPrompt } from './question/build-prompt.ts';
 import { isInline } from './question/is-inline.ts';
 import { parseAnswer } from './reply/parse-answer.ts';
 import { sendRequest } from './reply/send-request.ts';
-import type { Asked, GeminiLine, ListenerContext, SoundSource } from './types.ts';
+import type { Asked, GeminiLine, Heard, ListenerContext, SoundSource } from './types.ts';
 import { removeRecording } from './upload/remove-recording.ts';
 import { uploadRecording } from './upload/upload-recording.ts';
 import { waitUntilReady } from './upload/wait-until-ready.ts';
@@ -41,7 +41,7 @@ export function createGeminiListener(options: GeminiListenerOptions) {
       placement: { kind: 'header', header: KEY_HEADER },
     } as const,
     defaults: GEMINI_DEFAULTS,
-    ask: async (asked: Asked, context: ListenerContext): Promise<string> => {
+    ask: async (asked: Asked, context: ListenerContext): Promise<Heard> => {
       // The price of a question covers no longer prompt.
       if (Buffer.byteLength(buildPrompt(asked)) > MOST_PROMPT_BYTES) {
         throw failures.questionTooLong();
@@ -65,7 +65,12 @@ export function createGeminiListener(options: GeminiListenerOptions) {
         return await askWithin(
           { ...line, signal: AbortSignal.any([context.signal, limit.signal]) },
           asked,
-          (name) => removeRecording(line, name),
+          (name) => {
+            // The question is over, so a slow delete makes it no later.
+            settled.abort();
+
+            return removeRecording(line, name);
+          },
         );
       } catch (error) {
         throw limit.signal.aborted ? failures.tookTooLong() : error;
@@ -80,7 +85,7 @@ async function askWithin(
   line: GeminiLine,
   asked: Asked,
   remove: (name: string) => Promise<void>,
-): Promise<string> {
+): Promise<Heard> {
   const { bytes, ...question } = asked;
   const otherBytes = Buffer.byteLength(JSON.stringify(buildInteraction(question, { data: '' })));
 
