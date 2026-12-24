@@ -1,13 +1,20 @@
 # files
 
 A file that a code run made stays in nixie, and the assistant sends it into the conversation. The
-user opens an image there, and downloads any other file. The Files page lists the files.
+user opens an image there, and downloads any other file. The Files page lists every file nixie
+keeps, the user's own uploads included.
 
 ## Sub-features
 
 - download: a file that is no image shows as a button with its name and size, which downloads it.
 - image: a PNG, JPEG, GIF or WebP image shows inline. A click opens it full size, in the middle of
   the page under a "Close" button.
+- list: the Files page shows each file as a tile, the last saved first, with "Sent to you" on a file
+  that the assistant sent. An image shows its thumbnail, and a press on it opens the full size.
+- filter: "All", "Images" and "Other files" set the kind in the address, such as
+  `/files?kind=image`.
+- older-files: the page holds 30 files, and loads 30 more when its end scrolls into view or the user
+  presses "Show older files".
 - forget: the user forgets a file on the Files page. For a file that a code run wrote, nixie names
   what goes with it, and forgets the whole code run.
 
@@ -15,8 +22,8 @@ user opens an image there, and downloads any other file. The Files page lists th
 
 - Ask in the conversation for a file, such as a table or a chart. It comes in a message of its own,
   above the reply.
-- Open the "Files" page, at `/files`. Press "Open" on a file to see an image, or a button that
-  downloads any other file. Press "Forget", then "Forget for good", to forget it.
+- Open the "Files" page, at `/files`. Press an image's thumbnail to see it full size, or "Download"
+  to save any file. Press "Forget", then "Forget for good", to forget it.
 
 ## How to drive it
 
@@ -38,6 +45,26 @@ bun verify action script-reply --code-run '{"language":"bash","program":"mkdir -
 bun verify browser snapshot --until-text 'dot.png'
 bun verify browser click --role button --name 'Open dot.png full size'
 bun verify browser snapshot
+```
+
+On the Files page, filter the list and open the image:
+
+```wringer
+bun verify browser goto /files
+bun verify browser click --role button --name Images
+bun verify browser snapshot --until-url 'kind=image'
+bun verify browser click --role button --name 'Open dot.png full size'
+```
+
+To list a file that the user sent, queue a reply and send any PNG, JPEG, GIF or WebP on this machine
+with `bun verify action send-upload --path <path> --text 'Look at this bed.'`.
+
+To load older files, queue a program that writes more than 30, open the page and press End:
+
+```wringer
+bun verify action script-reply --code-run '{"language":"bash","program":"mkdir -p out && for i in $(seq -w 1 34); do echo $i > out/row-$i.csv; done"}' --text 'The rows are ready.'
+bun verify browser press End
+bun verify browser snapshot --until-text 'row-34.csv'
 ```
 
 To forget the code run that wrote a file, find the file's "Forget" on the Files page. Read the code
@@ -71,4 +98,4 @@ Read the short ID of each file with
   why in the `scripted-model.refused` record.
 - `browser click` shows that the download started with no error on the page. `bun verify` can't open
   the downloaded file, so say so in `--not-reached`.
-- A user can't attach a file to a message in the web client.
+- The web client has no way to attach a file to a message, so use `action send-upload`.

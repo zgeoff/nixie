@@ -134,6 +134,18 @@ export const controlRoutes = {
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },
+  sendUpload: {
+    path: '/control/send-upload',
+
+    // a file the user sends with a message, as its bytes in base64
+    input: z.strictObject({
+      name: z.string().min(1),
+      mediaType: z.string().min(1),
+      bytes: z.base64(),
+      text: z.string().min(1),
+    }),
+    output: z.strictObject({ file: z.string() }),
+  },
   advanceClock: {
     path: '/control/advance-clock',
     input: z.strictObject({ minutes: z.int().min(1).max(1440) }),

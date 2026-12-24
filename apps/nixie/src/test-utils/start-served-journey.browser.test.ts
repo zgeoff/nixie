@@ -723,6 +723,100 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
   expect(conversation).not.toInclude('The sowing plan');
 });
 
+test('it loads the older files as you scroll, marks the one it sent you, and downloads one from a blob', async () => {
+  const ctx = await setupTest();
+
+  const rows = Array.from({ length: 32 }, (_, index) => String(index + 1).padStart(2, '0'));
+
+  const model = await ctx.writeCodeModel([
+    buildSearchTurn(['code_run', 'files_send']),
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_run',
+          name: 'code_run',
+          input: {
+            language: 'bash',
+            program: rows.map((row) => `write out/row-${row}.csv seeds,${row}`).join('\n'),
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    (body) => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_send',
+          name: 'files_send',
+          input: {
+            fileID: /"file":"(?<id>\w+)"/u.exec(ctx.readTexts(body).join(''))?.groups?.['id'],
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({
+      blocks: [{ type: 'text', text: 'I sent you the first row.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.send('Make me a file for each row.');
+  await page.waitForText('I sent you the first row.');
+  await page.view.click('a[href="/files"]');
+
+  const first = await page.waitForText('row-30.csv');
+
+  await page.view.evaluate("document.querySelector('main').scrollIntoView({ block: 'end' })");
+  await page.waitForText('row-32.csv');
+
+  // Holds back the save, so the test leaves no file on the disk, and keeps what it would save. The
+  // page's policy lets no script fetch a blob URL, so it keeps the blob itself.
+  await page.view.evaluate(`(() => {
+    const createURL = URL.createObjectURL.bind(URL);
+    const blobs = new Map();
+    URL.createObjectURL = (blob) => {
+      const url = createURL(blob);
+      blobs.set(url, blob);
+      return url;
+    };
+    HTMLAnchorElement.prototype.click = function () {
+      globalThis.saved = blobs.get(this.href).text().then((text) => [this.download, text]);
+    };
+  })()`);
+
+  await page.view.click('button[aria-label="Download row-32.csv"]');
+  await page.waitForPaint();
+
+  const saved: unknown = await waitFor(
+    async () => {
+      const read: unknown = await page.view.evaluate('globalThis.saved');
+
+      expect(read).toBeArray();
+
+      return read;
+    },
+    { label: 'the saved file' },
+  );
+
+  const sent: unknown = await page.view.evaluate(
+    "[...document.querySelectorAll('li')].filter((tile) => tile.innerText.includes('Sent to you')).map((tile) => tile.ariaLabel)",
+  );
+
+  expect(first).not.toInclude('row-31.csv');
+
+  expect({ saved, sent }).toStrictEqual({
+    saved: ['row-32.csv', 'seeds,32'],
+    sent: ['row-01.csv'],
+  });
+});
+
 test('it says that a turn waits for its model, after a reload too, and tries at once when you press Retry', async () => {
   const ctx = await setupTest();
 
