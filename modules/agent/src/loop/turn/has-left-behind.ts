@@ -1,29 +1,18 @@
+import { EVENTS_TYPE } from '../constants.ts';
 import type { UnreadMessage } from './types.ts';
 
-export interface LeftFacts {
-  readonly nowMs: number;
-
-  // The place in the log before which a message that is still unread had no room in a full request.
-  readonly leftBeforeSeq: number;
-}
-
-// Whether a full request left behind messages that wake nobody, though it took the one that woke the
-// thread. The next turn opens for them. One that is due wakes the thread itself, and a brief that wakes
-// nobody waits for its task's time.
-export function hasLeftBehind(unread: readonly UnreadMessage[], facts: LeftFacts): boolean {
+// Whether a full request left behind a message that wakes nobody. The next turn opens for it, whatever
+// else waits. One with a time starts a turn itself, a brief and what is behind it wait for the brief's
+// time, and news opens no turn.
+export function hasLeftBehind(unread: readonly UnreadMessage[], leftBeforeSeq: number): boolean {
   const readable = unread.filter((message) => message.text !== null);
+  const briefIndex = readable.findIndex((message) => message.endsBatch);
+  const ahead = briefIndex === -1 ? readable : readable.slice(0, briefIndex);
 
-  const isWoken = readable.some(
-    (message) => message.wakesAtMs !== null && message.wakesAtMs <= facts.nowMs,
-  );
-
-  const [oldest] = readable;
-
-  return (
-    !isWoken &&
-    oldest !== undefined &&
-    oldest.wakesAtMs === null &&
-    !oldest.endsBatch &&
-    oldest.seq < facts.leftBeforeSeq
+  return ahead.some(
+    (message) =>
+      message.wakesAtMs === null &&
+      message.messageType !== EVENTS_TYPE &&
+      message.seq < leftBeforeSeq,
   );
 }

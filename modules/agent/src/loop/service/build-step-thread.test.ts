@@ -53,6 +53,7 @@ async function setupTest(forStep: (step: ToolStep) => ToolSurface) {
     network: { fetch: refuse, connect: refuse },
     stopped: never,
     interrupted: never,
+    isForUser: false,
     forgotten: () => never,
   };
 

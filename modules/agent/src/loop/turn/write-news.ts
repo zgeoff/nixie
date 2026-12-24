@@ -19,6 +19,10 @@ import type { Definitions, StepRun, UnreadMessage } from './types.ts';
 export interface NewTurn {
   readonly turnID: string;
   readonly messages: readonly UnreadMessage[];
+
+  // Every message that waited as the turn took its own, those too. A hold is told once, at the first
+  // turn after it, so it counts one that it kept back and that the turn had no room for.
+  readonly unread: readonly UnreadMessage[];
 }
 
 // Tells the turn what happened outside the conversation, in the transaction that keeps its messages,
@@ -65,7 +69,7 @@ export async function writeNews(
       holds: pastHolds,
       records: run.records,
       turnID: turn.turnID,
-      messages: turn.messages,
+      messages: turn.unread,
       runsWhileHeld: step.runsWhileHeld,
     }),
     restore,
@@ -140,7 +144,7 @@ async function readRetried(tx: WriteTx<LoopScope>, records: readonly LoopRecord[
 
 // When each message that wakes the thread was due, and when the turn took each it already holds.
 function collectDueTimes(records: readonly LoopRecord[], turn: NewTurn): readonly number[] {
-  const due = turn.messages.flatMap((message) =>
+  const due = turn.unread.flatMap((message) =>
     message.wakesAtMs === null || message.text === null
       ? []
       : [message.dueAtMs ?? message.wakesAtMs],

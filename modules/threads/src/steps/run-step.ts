@@ -144,8 +144,8 @@ export async function runStep(
   // Calls whose answer is still to come, until a commit keeps that the step knows so.
   const waiting = new Set<string>();
 
-  // Set once a commit has kept that the step took a message that was due to wake it, or heard what
-  // one tells of from a repeated call.
+  // Set once a commit has kept that the step took a message, or heard what one tells of from a repeated
+  // call.
   let hasTaken = false;
   const watches: (() => void)[] = [];
 
@@ -159,11 +159,7 @@ export async function runStep(
         take: async (messages) => {
           await deps.take(ftx.wired, { threadID, messages });
 
-          const hasDue = messages.some(
-            (message) => message.wakesAtMs !== null && message.wakesAtMs <= ftx.nowMs,
-          );
-
-          if (hasDue) {
+          if (messages.length > 0) {
             ftx.afterCommit(() => {
               hasTaken = true;
             });
@@ -308,6 +304,7 @@ export async function runStep(
     },
     stopped,
     interrupted: AbortSignal.any([running.interrupt.signal, roundOver.signal]),
+    isForUser: stepping.scope === 'user',
   };
 
   const unreadBefore = await readWakingIDs(ctx, threadID, stepping.scope);
@@ -326,7 +323,7 @@ export async function runStep(
 
     isTurnFull = isTurnOpen && next.isTurnFull === true;
 
-    const endedAtMs = await commit(async (tx) => {
+    await commit(async (tx) => {
       // The user may have asked for a try since the step last looked, and then the next step starts now.
       const isWaiting = isTurnFull && !(await readHasUserWake(tx, threadID, readToSeq));
 
@@ -336,15 +333,10 @@ export async function runStep(
         isTurnFull: isWaiting,
         heardInterrupt,
       });
-
-      return tx.nowMs;
     });
 
-    // The step went on with what an earlier one left, and asks for no time that is due already.
-    hasFinishedTurn =
-      (thread.is_stepping === 1 || thread.is_turn_open === 1) &&
-      !isTurnOpen &&
-      (nextAtMs === null || nextAtMs > endedAtMs);
+    // The step went on with what an earlier one left. The next one has nothing of the kind to finish.
+    hasFinishedTurn = (thread.is_stepping === 1 || thread.is_turn_open === 1) && !isTurnOpen;
   } catch (error) {
     // The thread finished or its cause was stopped under the step, and whoever did it decided what
     // comes next.

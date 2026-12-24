@@ -69,7 +69,7 @@ export async function runUnreadJoin(run: StepRun, open: OpenTurn): Promise<Joine
     await step.take(tx.wired, messages);
 
     if (hasWords) {
-      await writeNews(tx, run, { turnID, messages }, definitions);
+      await writeNews(tx, run, { turnID, messages, unread: current }, definitions);
     }
 
     await writeInputs(tx, run.thread, { turnID, ...batch, zone: run.runtime.timeZone });

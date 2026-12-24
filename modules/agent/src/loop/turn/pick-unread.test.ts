@@ -34,7 +34,6 @@ test('it opens a turn with every unread message once one of them is due to wake 
   expect(pickUnread(unread, ctx.facts)).toStrictEqual({
     kind: 'open',
     batch: { messages: unread, isEnded: false },
-    owesTurn: false,
   });
 });
 
@@ -47,7 +46,7 @@ test('it leaves messages that wake nobody yet, and reads them on a turn that a w
     pickUnread(unread, { ...ctx.facts, hasPendingWake: true }),
   ]).toStrictEqual([
     { kind: 'leave' },
-    { kind: 'open', batch: { messages: unread, isEnded: false }, owesTurn: false },
+    { kind: 'open', batch: { messages: unread, isEnded: false } },
   ]);
 });
 

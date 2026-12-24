@@ -24,7 +24,7 @@ export async function writeWakeTurn(run: StepRun): Promise<Moved> {
 
     const id = tx.newID();
 
-    await writeNews(tx, run, { turnID: id, messages: [] }, definitions);
+    await writeNews(tx, run, { turnID: id, messages: [], unread: [] }, definitions);
 
     const opened = await tx.readPayloads(wakes.map((wake) => wake.eventID));
 

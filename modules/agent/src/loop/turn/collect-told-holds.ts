@@ -7,8 +7,9 @@ export interface HoldFacts extends Pick<ThreadStep, 'runsWhileHeld'> {
   readonly holds: readonly PastHold[];
   readonly records: readonly LoopRecord[];
 
-  // The turn that takes the messages.
   readonly turnID: string;
+
+  // Those that waited as the turn took its own, whether or not it had room for them.
   readonly messages: readonly UnreadMessage[];
 }
 

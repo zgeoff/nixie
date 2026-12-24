@@ -451,6 +451,12 @@ export async function startGarden(options: GardenOptions = {}) {
     },
     pause: () => testHost.capability().act('kernel.pause', {}),
     resume: () => testHost.capability().act('kernel.resume', {}),
+
+    // Holds the bed alone, whatever holds nixie.
+    pauseThread: () =>
+      testHost.capability().act('kernel.pause', { only: { type: 'threads.thread', id: 'bed' } }),
+    resumeThread: () =>
+      testHost.capability().act('kernel.resume', { only: { type: 'threads.thread', id: 'bed' } }),
     checkHealth: () => parts.running.healthCheck.check(new AbortController().signal),
 
     // Holds nixie as a start on a restored store does, until the user resumes.

@@ -61,7 +61,12 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
       (message) => message.text !== null && message.messageType !== EVENTS_TYPE,
     );
 
-    await writeNews(tx, run, { turnID: id, messages: batch.messages }, definitions);
+    await writeNews(
+      tx,
+      run,
+      { turnID: id, messages: batch.messages, unread: messages },
+      definitions,
+    );
 
     const gaps = step.isLasting ? pickTurnGaps(run.allRecords, opening, tx.nowMs) : {};
 
@@ -72,7 +77,7 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
       zone: run.runtime.timeZone,
     });
 
-    return { turnID: id, owesTurn: plan.owesTurn };
+    return id;
   });
 
   if (opened === null) {
@@ -82,8 +87,8 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
   sendUpdate(run.runtime, {
     kind: 'turn-started',
     threadID: run.thread.threadID,
-    turnID: opened.turnID,
+    turnID: opened,
   });
 
-  return opened.owesTurn ? 'owe-turn' : 'continue';
+  return 'continue';
 }

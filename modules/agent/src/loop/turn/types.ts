@@ -119,6 +119,9 @@ export interface ThreadStep {
   // turn: the next step does, and can be interrupted afresh.
   readonly isInterrupted: () => boolean;
 
+  // A pause leaves the thread to the user, so a turn opens only for a message of theirs that is due.
+  readonly isForUser: boolean;
+
   // Aborts at the first forget of anything after this place in the log.
   readonly forgotten: (sinceSeq: number) => AbortSignal;
   readonly readUnread: () => Promise<readonly UnreadMessage[]>;
@@ -261,9 +264,6 @@ export type Moved =
   | 'continue'
   | 'wait'
   | 'recheck'
-
-  // Go on, and run another turn in this step: the one that opened took no message that was due.
-  | 'owe-turn'
 
   // The rules refuse the place of the step's model, so nothing was sent.
   | { readonly blockedBy: ModelWait };
