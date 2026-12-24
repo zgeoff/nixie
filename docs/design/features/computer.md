@@ -121,6 +121,8 @@ neverStanding: ['computer.browser-click', 'computer.browser-fill'],
   waits for the move, or is refused. v1 refused before the card.
 - **A failed move runs again after the computer next sleeps, or when nixie starts.** v1 tried again
   at the next call and made the assistant wait for the copy.
+- **A rule names the sites that a task may act on,** as one of the task's own rules. v1 read them
+  from a list in the task's definition, named `@task`.
 
 Everything else stays as in v1. A builder could overlook these:
 
@@ -187,6 +189,7 @@ const click = kit.operation({
     retry: { kind: 'never' },
     whenUnknown: 'fail', // the assistant reads the page to see what happened
     timeLimitMs: 60_000,
+    waitMs: 60_000, // so the call answers with the new view
     attempt: async (intent, context) => {
       await using desktop = await openDesktop(context); // below
 
@@ -212,6 +215,8 @@ async function openDesktop(context): Promise<OpenSandbox> {
   });
 
   if (desktop === null) throw new SendRefusedError('the computer is moving to a new version');
+
+  await clearNotedSites(desktop, context.signal); // after a forget in the vault
 
   return desktop;
 }
@@ -287,8 +292,8 @@ attempt starts, and an act that never waited for you skips it.
 
 When a page asks for proof of a person, nixie sends the challenge to the solver before the result
 goes back. The attempt asks `context.checkDestination` for the solver's site, which the
-`allow-solving` rule covers, and its key is a secret bound to that site. The solver is an adapter
-behind this port:
+`allow-solving` rule covers, and an allow opens the network to that one site. The solver is an
+adapter behind this port. It reads its key from a secret that the deployment mounts:
 
 ```ts
 interface ChallengeSolver {
@@ -392,12 +397,12 @@ interface Landing {
 }
 
 computer.readView; // WiredReadPort<[viewID], BrowserView | null>
-computer.fillPage; // FillPage, which secrets calls. It opens the desktop as a click does
+// Each of the next three opens the desktop as a click does, with its caller's signal.
+computer.fillPage; // FillPage, which secrets calls
 computer.readLanding; // (tab, signal) => Promise<Landing>. Waits out a bank's check, 5 minutes at most
 computer.savePage; // (tab, signal) => Promise<Uint8Array>, scrubbed, for a fill that failed
-computer.clearSite; // (origins, signal) => Promise<void>, the cookies and storage
+computer.clearSite; // WiredPort<[origins], void>. Notes the sites, which the next opening of any kind clears
 computer.readIsActing; // for the places page, which takes no change while the assistant acts
-computer.desktop; // SubjectRef, for the lane of an act that names no view
 computer.waiting; // the open ask to take over, for notifications
 ```
 
@@ -414,8 +419,8 @@ caller nothing. The text of the page comes from the fill's report, which secrets
 | `computer.taken-over`, `computer.handed-back`, on the desktop | the connection, how it ended             | the sites and tabs                      |
 | `computer.asked`, `computer.ask-ended`, on the desktop        | the thread, when it lapses, how it ended | the reason                              |
 
-- The tables are `computer_views`, `computer_openings` and `computer_control`, which holds the
-  take-over and the open ask.
+- The tables are `computer_views`, `computer_openings`, `computer_sites_to_clear` and
+  `computer_control`, which holds the take-over and the open ask.
 - A view's text and picture are files that copy the view, so forgetting the view erases both. The
   desktop's own files stay: you delete those on the desktop.
 - nixie never stores a key press or a frame of the live view.

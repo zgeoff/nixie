@@ -107,8 +107,6 @@ createHealth({ checks: [texts.check, …] });
   Forgetting one then removes only that one. v1 joined the later ones into one text.
 - **You connect the number on a page.** v1 read it from the deployment's files, and in v2 only the
   secrets service holds a key.
-- **The tools are named `texts_…`**, by the area they work in. v1 called them `phone_…`, which reads
-  like calls.
 
 Everything else stays as in v1. These are easy to miss:
 
@@ -124,6 +122,11 @@ Everything else stays as in v1. These are easy to miss:
 - **The setting for how often to poll.** Nothing gains from another time than 20 seconds.
 - **The setting for the provider's address.** It served the tests, which bring a provider of their
   own.
+
+## Choices only you can make
+
+- **Are the assistant's tools called `texts_…` or `phone_…`?** v1 says `phone_send`. I'd say
+  `texts_send`, because `phone` reads like calls, which are another feature.
 
 ## The detail a builder needs
 
@@ -199,13 +202,16 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
   so.
 - `checkWait` refuses a wait while no number is connected. A wait names a sender and words, never a
   text, so forgetting a text ends none.
-- A task's list of tools doesn't narrow what its wait hears. A task without `texts.read` still gets
-  the text that woke it, because the message holds the words.
+- A task that was given only some tools hears a text when its list names `texts.arrived`. It needs
+  no other tool to read the text that woke it, because the message holds the words.
 - **The poll** is a worker with `everyMs: 20_000` and
   `backOffMs: { first: 60_000, longest: 3_600_000 }`, or as long as the provider asks. It uses
   `runsWhileHeld: 'paused'`, so it goes on in a pause and waits in a restored store. Its `reaches`
   is the provider, `coveredBy` the action that connected the number. New texts, their firings and
   the poll's place are one commit.
+- **For a sign-up code**, the tools' own words tell the assistant to set the wait first with a short
+  window, type the code, then forget the text. When a site refuses the number, it asks you to take
+  over.
 
 ### Events and tables
 
@@ -231,13 +237,6 @@ button to forget it.
 | a crash during a poll             | The place didn't move, so the next poll reads the same texts, and keeps each once        |
 | you disconnect while a text waits | It ends unsent, and whoever asked hears why. The texts and the waits stay                |
 | a wait ends while a poll is slow  | A text sent before the end still reaches it                                              |
-
-## Codes for a sign-up
-
-The assistant gives a site its number, sets a wait with a short window, types the code that arrives
-and forgets the text. When a site refuses the number, or no code comes, it asks you to take over.
-Some providers filter codes before nixie sees them, and then the provider's own log is the only
-place that says so.
 
 ## How it's built
 

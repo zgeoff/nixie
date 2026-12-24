@@ -32,7 +32,7 @@ const kit = defineFeature<WalletTables>()({
   name: 'wallet',
   subjects: {
     purchase: { shortIDPrefix: 'pur', neverForgotten: true }, // the amounts
-    item: {}, // what you bought, which a forget erases
+    item: { shortIDPrefix: 'itm' }, // what you bought, which a forget erases
   },
   migrations: WALLET_MIGRATIONS,
   uses: {
@@ -103,15 +103,14 @@ tapLevels: { 'wallet.open-locked': 'fresh' },
 - **A payment names a saved view of the checkout.** The rules, the card you approve and the fill all
   use the total the assistant read. The browser reads the total again just before it types and just
   before it presses pay, as in v1.
-- **The approval card names the site of each payment frame.** A shop often shows the card form of a
-  payment company inside its page. You see which one, and nixie types the card in no other.
 - **Exchange rates are fetched once a day, while you have a card.** The rules judge a payment from
   what nixie has stored, so they can't wait for a rates site. v1 fetched one for each payment.
-- **Forgetting a purchase erases what you bought and keeps the amounts.** The month's total then
-  stays right.
 
 Everything else stays as in v1. A builder could overlook these:
 
+- Forgetting a purchase erases what you bought and keeps the amounts, so the month's total stays
+  right.
+- The approval card names the site of each payment frame, and nixie types the card in no other.
 - From the first key that nixie types, a payment that stops for any reason is unconfirmed. nixie
   never tries it again.
 - A payment that matches an unconfirmed one asks you, whatever your rules say. It matches when the
@@ -132,11 +131,10 @@ Everything else stays as in v1. A builder could overlook these:
 
 ## Choices only you can make
 
-- **Does a rule that denies a site also stop a payment frame from that site?** Today it doesn't, and
-  v1 never showed the frames to its rules. My pick is that a deny or an ask on a site, and a place
-  you blocked, catches its payment frames too, because the card goes to that site. An allow for the
-  shop still covers the frame, so nothing new asks. The cost is that denying a payment company stops
-  the checkout of every shop that uses it.
+- **Does a rule that denies a site also stop a payment frame from that site?** Today it doesn't. My
+  pick is that a deny or an ask on a site, and a place you blocked, catches its payment frames too,
+  because the card goes to that site. An allow for the shop still covers the frame, so nothing new
+  asks. The cost is that denying a payment company stops the checkout of every shop that uses it.
 
 ## The detail
 
@@ -145,7 +143,8 @@ Everything else stays as in v1. A builder could overlook these:
 ```ts
 const pay = kit.operation({
   description: PAY_TEXT,
-  input: payInput, // item is up to 200 characters, and content that a forget of the purchase erases
+  input: payInput, // item is up to 200 characters
+  content: ['item'],
   output: payOutput,
   refusal: payRefusal,
   effects: ['wallet.pay', 'wallet.repeat-unconfirmed', 'wallet.open-locked'],
@@ -244,8 +243,7 @@ For a repeat it names the unconfirmed purchase and when it was made.
   tab gives no picture and takes no click.
 - When a payment that the assistant waited for ends unconfirmed, the result says to have you look at
   your bank. When nobody waits any more, `record` sends that as a message to the thread that paid.
-- A failed fill keeps a scrubbed copy of the page, in the vault's way. It copies the purchase, or
-  the thread's action when there is no purchase.
+- A failed fill keeps a scrubbed copy of the page, in the vault's way. It copies the item.
 
 ### The other operations
 
@@ -279,9 +277,10 @@ gone.
 | `wallet.cancelled`, `wallet.not-charged` | nothing                                                                       | nothing  |
 | `wallet.rates-read`                      | the rates and their date                                                      | nothing  |
 
-`wallet.forget` calls `tx.forget` on the item, whose results and page go with it, and leaves the
-purchase. The tables are `wallet_purchases` and `wallet_rates`. No event and no table holds a card's
-number, expiry or code.
+`wallet.pay` writes the item in `apply`. `wallet.forget` calls `tx.forget` on it, which also erases
+the record of that payment's action, the results that showed the item and the page of a failed fill.
+The purchase stays. The tables are `wallet_purchases` and `wallet_rates`. No event and no table
+holds a card's number, expiry or code.
 
 ### The Wallet page
 
@@ -328,11 +327,8 @@ These v1 tests come across under their titles:
 - `apps/web/src/wallet/wallet-page.test.tsx`
 - `apps/server/e2e/runtime-wallet-pay.test.ts`
 
-These are new:
-
-- nixie is killed right before the note and right after it, against a shop that counts its charges.
-  The first charges nothing, and the second is never tried again.
-- A checkout whose card form moves to another site after the approval gets no key.
+One is new. nixie is killed right before the note and right after it, against a shop that counts its
+charges. The first charges nothing, and the second is never tried again.
 
 `bun verify` proves it with `pay-with-card` on the test shop: a paid one, one behind a bank's check,
 and one that never answers, then the page.

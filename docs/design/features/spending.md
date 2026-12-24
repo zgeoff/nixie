@@ -101,11 +101,13 @@ dollar figure from this feature.
 
 ## Choices only you can make
 
-1. **Does a paid tool have a monthly allowance as well?** I'd keep only the day. It stops a runaway
-   the same day, and the provider's cap covers the month. v1 has both: 50 dollars a month for search
-   and calls, 20 for drawing and 10 for listening. With only the day, search could reach 150 dollars
-   in a month. Keeping the month adds a second amount to each tool here and on the page, and a call
-   then needs room in both.
+1. **Which allowance does a paid tool have: a day, a day and a month, or none?** I'd keep only the
+   day. It stops a runaway the same day, and the provider's cap covers the month. v1 has both: 50
+   dollars a month for search and calls, 20 for drawing and 10 for listening. With only the day,
+   search could reach 150 dollars in a month. Keeping the month adds a second amount to each tool
+   here and on the page, and a call then needs room in both. The third way is no allowance at all,
+   only the caps at each service. The feature is then the page of figures, and a runaway search
+   stops only at the provider's cap.
 2. **Does raising an allowance take a passkey tap?** I'd say no. Only you can do it, a task's limit
    takes none either, and your provider's cap still holds.
 
@@ -128,7 +130,8 @@ dollar figure from this feature.
 
 **`spending.set-allowance`** takes a tool and its dollars a day, 0 or more, or null for no limit.
 
-- 0 turns the tool's paid use off.
+- 0 turns the tool's paid use off. On the page, **No limit** is a box of its own, so nobody types 0
+  to mean no limit.
 - A lower allowance than today's use stops the next call, and takes back nothing.
 - A tool that isn't in the app's list is refused, with the names that are.
 - It changes data and doesn't widen access. It is your own action, so it raises no card.
@@ -198,8 +201,8 @@ with its date. A rate changes only what the page shows, and every limit is in do
 The page is `/spending`.
 
 - **Paid tools** come first. Each has its name, a bar of today's use against the allowance, this
-  month's total, and the allowance in a field with **Save**. A tool with none left says when it
-  works again.
+  month's total, and the allowance in a field with **No limit** and **Save**. A tool with none left
+  says when it works again.
 - **Models** follow, by provider, each model with today and this month. A line says that these are
   list prices, and that a plan costs what you pay for the plan.
 - **Also show in** sets the currency. Each figure then reads "$14.10, about €12.97", with the date

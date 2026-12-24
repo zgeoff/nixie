@@ -43,7 +43,7 @@ const kit = defineFeature<VaultTables>()({
   subjects: {
     entry: { shortIDPrefix: 'acc' },
     group: { shortIDPrefix: 'grp' },
-    lock: { neverForgotten: true }, // the key pair, its copies and the key of each lock
+    lock: { shortIDPrefix: 'lck', neverForgotten: true }, // the key pair, its copies and the key of each lock
   },
   migrations: VAULT_MIGRATIONS,
   uses: {
@@ -61,8 +61,7 @@ export interface VaultOptions {
     readonly fill: (request: FillRequest) => Promise<FillReport>; // secrets checks it, the browser types
     readonly readLanding: (tab: BrowserTab, signal: AbortSignal) => Promise<Landing>;
     readonly savePage: (tab: BrowserTab, signal: AbortSignal) => Promise<Uint8Array>;
-    readonly desktop: SubjectRef; // for uses and the lane
-    readonly clearSite: (origins: readonly string[], signal: AbortSignal) => Promise<void>;
+    readonly clearSite: WiredPort<[origins: readonly string[]], void>;
   };
 
   // Whether a move from one group to another lets nixie do more without asking.
@@ -71,6 +70,7 @@ export interface VaultOptions {
   // Which secrets another feature's operation opens, for the key that a tap brings.
   readonly opens: Readonly<Record<string, WiredReadPort<[input: unknown], readonly string[]>>>;
 
+  readonly takesCards: boolean; // whether there is a wallet to use them
   readonly passkeys: PasskeyPorts; // isPasskeyLive, readAskedAction and readActionWork, as secrets takes them today
   readonly pendingNoticeAfterMs?: number; // 7 days
   readonly failedPagesKept?: number; // 50
@@ -87,10 +87,10 @@ const vault = createVault({
     readLanding: computer.readLanding,
     savePage: computer.savePage,
     clearSite: computer.clearSite,
-    desktop: computer.desktop,
   },
   isWider: rules.isWider,
   opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wired, input) },
+  takesCards: true,
   passkeys,
 });
 
@@ -120,7 +120,6 @@ tapLevels: {
   'vault.replace-recovery-copy': 'fresh',
   'secrets.reveal': 'fresh',
   'vault.forget': 'recent',
-  'vault.replace-password': 'recent',
   'vault.widen-group': 'recent',
 },
 
@@ -148,8 +147,10 @@ tapLevels: {
 - **Changing a password makes the new one before anything is typed.** nixie stores it sealed beside
   the old one for the length of the fill, because secrets makes the value and the vault never holds
   it. The entry has one password before the fill and one after.
-- **A forget erases the entry at once.** Only clearing the site's cookies stays open and tries
-  again. In v1 the whole forget waited for it.
+- **A forget erases the entry at once, and the site's cookies go before the computer's next act.**
+  In v1 the whole forget stayed open until a browser had cleared them.
+- **A rule names the sites that a task may sign up on,** as one of the task's own rules. v1 read
+  them from a list in the task's definition, named `@task`.
 - **A nixie without the vault has no locks.** v1 kept a passkey from being removed while the vault
   was switched off. Leaving the vault out now leaves nothing to guard.
 
@@ -157,9 +158,9 @@ Everything else stays as in v1. A builder could overlook these:
 
 - A sign-up saves its entry before it types. When nothing reached the page, the entry goes. When
   something may have, it stays as pending until a sign-in works.
-- A first sign-in with only a username field counts as `next-step`, and the same call then types the
-  password on the next page.
-- An entry the assistant made has no say over a rule about yours: the entry records who added it.
+- On a site that asks for the username first, `vault.sign-in` types it and answers `next-step`. The
+  assistant calls it again on the next page for the password.
+- An entry records who added it, so a rule about your passwords leaves the assistant's alone.
 - A password shorter than 8 characters is saved, and stays readable in results. The entry carries a
   warning that says so. A locked one says that its length is unknown.
 - Moving an entry into a group whose rules allow more takes a tap.
@@ -237,6 +238,7 @@ send: {
   retry: { kind: 'never' },
   whenUnknown: 'fail', // the assistant reads the page to see where it stands
   timeLimitMs: 60_000,
+  waitMs: 60_000, // so the call answers with the status
   attempt: async (intent, context) => {
     const ready = await readReadyFill(intent, context); // the entry and the view, as approved
 
@@ -278,16 +280,16 @@ send: {
 
 ### Your operations
 
-| Operation                                               | Input                                                                                                     | What to know                                                                                                                                                |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `read-entries`                                          | none                                                                                                      | Every entry and group for the page, cards included, and whether a backup is due after a change to a lock                                                    |
-| `add`                                                   | a password with 1 to 20 https sites, a username or none, and a value of up to 1,024 characters. Or a card | The value fields are secret input. `groupID` left out means the default group. No tap                                                                       |
-| `edit`                                                  | `entryID`, `groupID?`, `password?`                                                                        | A new password has the effect `replace-password`, or `end-locked` when the entry is locked. A move that widens has `widen-group`. A card takes only a group |
-| `forget`                                                | `entryID`                                                                                                 | Adds `end-locked` for a locked entry                                                                                                                        |
-| `lock`                                                  | `entryID`                                                                                                 | No tap. Refused with `no-lock` until `set-up-lock` has run, so the page runs that first                                                                     |
-| `unlock`                                                | `entryID`                                                                                                 | Uses the key of its own tap, in `apply`                                                                                                                     |
-| `set-up-lock`, `add-lock-copy`, `replace-recovery-copy` | as in [locked secrets](../core/locked-secrets.md)                                                         | Your browser makes the keys. nixie gets the public half and encrypted copies                                                                                |
-| `add-group`, `remove-group`, `set-default-group`        | a name of 1 to 32 lowercase letters, digits and hyphens, or a `groupID`                                   | A group that holds entries, or is the default, isn't removed                                                                                                |
+| Operation                                               | Input                                                                                                     | What to know                                                                                                                                           |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `read-entries`                                          | none                                                                                                      | Every entry and group for the page, cards included, and whether a backup is due after a change to a lock                                               |
+| `add`                                                   | a password with 1 to 20 https sites, a username or none, and a value of up to 1,024 characters. Or a card | The value fields are secret input. `groupID` left out means the default group. No tap                                                                  |
+| `edit`                                                  | `entryID`, `groupID?`, `password?`                                                                        | A new password takes no tap, and has the effect `end-locked` when the entry is locked. A move that widens has `widen-group`. A card takes only a group |
+| `forget`                                                | `entryID`                                                                                                 | Adds `end-locked` for a locked entry                                                                                                                   |
+| `lock`                                                  | `entryID`                                                                                                 | No tap. Refused with `no-lock` until `set-up-lock` has run, so the page runs that first                                                                |
+| `unlock`                                                | `entryID`                                                                                                 | Uses the key of its own tap, in `apply`                                                                                                                |
+| `set-up-lock`, `add-lock-copy`, `replace-recovery-copy` | as in [locked secrets](../core/locked-secrets.md)                                                         | Your browser makes the keys. nixie gets the public half and encrypted copies                                                                           |
+| `add-group`, `remove-group`, `set-default-group`        | a name of 1 to 32 lowercase letters, digits and hyphens, or a `groupID`                                   | A group that holds entries, or is the default, isn't removed                                                                                           |
 
 A label is up to 200 characters, and a username up to 320. A label, a username, the sites and a
 card's values never change after the add, as in v1. You forget the entry and add it again.
@@ -323,26 +325,18 @@ interface SecretsOptions {
 apply: async (tx, { entryID }) => {
   const entry = await readEntry(tx, entryID);
 
-  await kit.uses.passwords.remove(tx, entry.refs);
+  await removeSecrets(tx, entry); // and the key of its lock
   await tx.withdrawQuestions(entry.subject);
+  await browser.clearSite(tx.wired, entry.sites); // the computer notes them and clears them
   await tx.forget(entry.subject); // its words, its failed pages, the results that opened it
-
-  return tx.send({ origins: entry.origins }); // for a card, nothing is sent
-},
-send: {
-  lane: () => ({ name: browser.desktop, atOnce: 1 }), // after a fill in progress
-  retry: { kind: 'repeatable' },
-  tries: () => Number.POSITIVE_INFINITY,
-  timeLimitMs: 30_000,
-  attempt: (intent, context) => browser.clearSite(intent.origins, context.signal),
 },
 ```
 
-- Clearing signs the assistant out of the site. It goes ahead when another entry has the same site,
-  and the assistant signs in again with that one.
-- A card has no site, so its forget sends nothing.
-- The clear tries again for as long as it fails, such as while the computer moves or the sandbox
-  host is silent. Until then your activity shows it as open.
+- The computer clears the cookies and storage of those sites before its next act of any kind, so the
+  assistant is signed out by then. Until then the cookies can stay on a sleeping desktop, where
+  nothing uses them.
+- It clears a site that another entry also has. The assistant signs in again with that one.
+- A card has no site, so nothing is cleared for it.
 
 ### Events and tables
 
@@ -379,7 +373,7 @@ of its lock. No table and no event holds a value.
 
 | Arrives                     | A fill                                                                                                                        |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| a forget of its entry       | One that is out ends first, because the clear waits in the same lane. A queued one is refused with `unknown-entry`            |
+| a forget of its entry       | One that is out ends, and what it did at the site stays. A queued one is refused with `unknown-entry`                         |
 | a pause                     | One that is out ends. A queued one waits, and a locked one asks for your passkey again after the resume                       |
 | a crash after the first key | It ends as failed, and says that the site may have taken it. A sign-up stays pending, and a password change keeps the old one |
 | a restart while it waits    | The computer slept, which closed the page. The fill is refused with `page-changed`, and the assistant opens the page again    |
@@ -413,7 +407,6 @@ Secrets, page fills, locks and the tap keys are built. The feature isn't. The
 2. Entries, groups and the page, with add, edit, forget and reveal.
 3. Sign-in, inspect and the page of a failed fill.
 4. Sign-up, password change and add-site, with the pending timer.
-5. The clear after a forget.
 
 These v1 tests come across under their titles:
 

@@ -57,7 +57,8 @@ export function createGoogle(options: GoogleOptions) {
     },
   });
 
-  const feature = kit.feature({ about, operations, projections, workers: [pollMail] });
+  const workers = [pollMail, dropOldCopies];
+  const feature = kit.feature({ about, operations, projections, workers });
 
   return { feature, readOwnPlaces, readAccounts, check };
 }
@@ -70,6 +71,7 @@ interface GoogleOptions {
   pollEveryMs: number; // 2 minutes
   replyWakeMs: number; // 7 days
   sendWithinMs: number; // 24 hours
+  keepSeenMs: number; // 90 days
 }
 ```
 
@@ -81,8 +83,8 @@ interface GoogleOptions {
 | `threads`         | `calendar-list`, `calendar-list-events`, `calendar-read-event`, `calendar-create-event`, `calendar-change-event`, `calendar-cancel-event`, `calendar-respond`       |
 | `threads`         | `drive-search`, `drive-read`, `drive-create`, `drive-change`, `drive-trash`                                                                                         |
 
-`threads` is the conversation and tasks, as in the capabilities table. The distribution also writes
-the rules:
+`threads` is the conversation and tasks, as in the capabilities table. `NIXIE_TRIGGERS` lists the
+trigger too. The distribution also writes the rules:
 
 ```ts
 // apps/nixie, the starter rules. The existing allow-reads covers every search and read.
@@ -94,7 +96,7 @@ the rules:
     'google.calendar-create-event', 'google.calendar-change-event', 'google.calendar-cancel-event',
     'google.drive-create', 'google.drive-change',
   ],
-  impact: { destinations: 'none' }, // so an event with guests falls through, and asks
+  // An event with guests has another effect, google.calendar-invite, so it falls through and asks
   note: 'A change inside your own Google account that reaches nobody else never asks.',
 },
 // Mail, and events with guests, go unasked only to people you know. That one rule also covers texts
@@ -105,7 +107,7 @@ const google = createGoogle({
   news: { threadID: CONVERSATION_THREAD_ID },
   returnURL: origin === null ? null : buildSignInReturnURL(origin),
   tagLinks: web.tagLinks,
-  // …the image and the three times
+  // …the image and the four times
 });
 createPlaces({ own: [google.readOwnPlaces, …] }); // your Google addresses count as yours
 createHealth({ checks: [google.check, …] });
@@ -119,14 +121,10 @@ createHealth({ checks: [google.check, …] });
   when they differ.
 - **nixie keeps the facts of each item it showed.** That is what a card needs: the people, the
   subject or title, the times and the version, and never the body of a mail or a file. Only a draft
-  that nixie wrote keeps its words, for its card. v1 kept nothing, and asked Google before each
-  card.
-- **An event with guests uses the same tool as one without.** v1 needed two tools for each change,
-  because a tool's effect was fixed. In v2 each action says whom it reaches.
-- **A lost answer about a calendar event, a label or a file's content no longer asks you.** Each
-  change carries a mark of its action or leaves a state that nixie can read, so trying it again
-  never does it twice, and never emails a guest twice. Mail still asks you, because Gmail would take
-  the same mail twice.
+  that nixie wrote keeps its words, for its card. The words go 90 days after nixie last showed the
+  item. v1 kept nothing, and asked Google before each card.
+- **A lost answer about a move to the trash no longer asks you.** nixie reads the file again, and is
+  done when the file is in the trash.
 - **The passkey tap for a new account comes before you leave for Google.** The return from Google is
   no action of yours, so it can't take a tap. v1 opened a page to finish the connection.
 - **What has begun finishes when you turn an account off.** Nothing new starts. v1 stopped a job of
@@ -150,6 +148,8 @@ Everything else stays as in v1. These are easy to miss:
 
 ### What shouldn't come along
 
+- **Separate tools for an event with guests.** v1 needed two for each change, because a tool's
+  effect was fixed. In v2 each action says whom it reaches, so one tool does both.
 - **The daily check of each permission.** It made four requests for each account to see whether an
   API was switched on in your Google project. A call to an API that is off now says so, with
   Google's link, and works once you switch it on.
@@ -160,6 +160,13 @@ Everything else stays as in v1. These are easy to miss:
 - **Three wake tools of Gmail's own.** Every trigger shares one set.
 - **IDs with the account inside**, such as an account, a dot and Gmail's ID. A short ID already
   belongs to one account.
+
+## Choices only you can make
+
+- **When Google's answer about an invitation is lost, should nixie ask you or try again?** v1 asks,
+  because a second try could email the guests twice. I'd try again. Google refuses a second event
+  under the same ID, and each change leaves a mark on the event, so nixie can tell that the first
+  try worked, and the guests get one email. This covers changing, cancelling and answering too.
 
 ## The detail a builder needs
 
@@ -180,7 +187,7 @@ settles the account in this order, and `apply` does it again after a card:
 | `account-off`    | you turned it off                                                                         |
 | `sign-in-again`  | the grant ended                                                                           |
 | `not-granted`    | you left this permission out on Google's page                                             |
-| `unknown-item`   | nixie never showed it, or you forgot it. The assistant searches again                     |
+| `unknown-item`   | nixie never showed it, dropped its copy, or you forgot it. The assistant searches again   |
 | `mixed-accounts` | the items belong to two accounts                                                          |
 
 Each action names its account in `uses`, so an account outside a task's own is denied, and no
@@ -279,9 +286,9 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
   could fire it. The check happens again when you approve a card for the wait.
 - `readCopies` returns the account and the thread of the match, so forgetting either ends the wait.
 - A wait returns no list of recent mail, as in v1, because nixie has none. The assistant searches.
-- A wait hears only the accounts that its thread was held to when it was set. The task's list of
-  tools doesn't narrow it: a task with no Gmail tool still hears the sender and the subject, and
-  needs a tool to read more.
+- A wait hears only the accounts that its thread was held to when it was set. A task that was given
+  only some tools hears mail when its list names `google.mail-arrived`. It needs no Gmail tool to
+  hear the sender and the subject, and needs one to read more.
 - **The poll** has one place in Gmail's history for each account, reads all pages before it moves,
   and waits out a failing account alone, from 1 minute up to 1 hour or as long as Google asks. When
   Gmail has dropped that history, it takes a new place, then reads recent mail with a 10-minute
@@ -305,12 +312,15 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 
 - A time is RFC 3339 with an offset, or a date for a whole day.
 - The guests are destinations, both the saved ones and those added or removed. Your own address is
-  left out. With no guests, Google emails nobody, and the action has no destination.
+  left out. An action that emails somebody has the one effect `google.calendar-invite`. With no
+  guests, Google emails nobody, and the action keeps its own name as its effect.
 - `not-organizer`, `cancelled`, `not-invited` and `no-organizer` refuse before a card.
 - Each write uses `retry: { kind: 'with-key', windowMs: 604_800_000 }` and has no probe. An attempt
   reads the event first. It is done when the event holds the mark of this action, the answer or the
   cancellation. Otherwise it compares the guests with `context.destinations`, refuses when they
-  differ, and writes with `If-Match`. The mark is a private property that guests can't see.
+  differ, and writes with `If-Match`. When Google answers 412, the event changed since, so the
+  attempt reads it again from the start. The mark is a private property that guests can't see. When
+  its tries run out, nixie asks you.
 
 ### Drive
 
@@ -331,16 +341,34 @@ you have two private copies.
 
 - **Setting up.** `set-client` takes the client ID and the secret of an OAuth client that you make
   in your own Google project. The secret has the placement `client` and Google's token site as its
-  only origin. `remove-client` is refused while an account or an open sign-in uses the client.
-- **Connecting.** `connect` calls `accounts.begin` with the scopes `openid email`, `gmail.modify`,
-  `calendar.events`, `calendar.calendarlist.readonly` and `drive`, and the parameters
-  `access_type=offline`, `prompt=consent` and `include_granted_scopes=true`. It widens access unless
-  `accountID` names an account to sign in to again. `authorizeURL` is secret output. With no web
-  address, no client or a sign-in from outside a browser, it is refused.
+  only origin, so setting it widens access. `remove-client` is refused while an account or an open
+  sign-in uses the client.
+- **Connecting.** `connect` widens access unless `accountID` names an account to sign in to again.
+  `authorizeURL` is secret output. It is refused with no web address, with no client, and from
+  outside a browser. Its `contacts` are Google's token site and the two origins in the code below,
+  because the poll cites this action as `coveredBy`.
 - **Turning on** widens access. **Turning off** keeps the waits.
 - **Forgetting an account** removes the sign-in, which tells Google, and erases the account, the
   saved copies of its items, its waits and the messages of its wakes. Queued sends of it end. The
   page shows whether Google confirmed, from `accounts.list`.
+
+```ts
+// in the apply of google.connect
+await kit.uses.accounts.begin(tx, {
+  provider: GOOGLE, // its authorize, token and revoke addresses, and its issuer
+  client: { id: client.id, secret: kit.uses.clients.seal(client.ref) },
+  // openid, email, gmail.modify, calendar.events, calendar.calendarlist.readonly and drive
+  scopes: SCOPES,
+  params: { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' },
+  sites: {
+    origins: ['https://gmail.googleapis.com', 'https://www.googleapis.com'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+  },
+  returnTo: '/google',
+  ...(known === null ? {} : { replaces: known.ref }), // the account that accountID names
+});
+```
 
 | Event                                        | Subject | Clear                                                    | Sealed                              |
 | -------------------------------------------- | ------- | -------------------------------------------------------- | ----------------------------------- |
@@ -352,9 +380,14 @@ you have two private copies.
 | `google.polled`                              | account | the place in the history, when it moves                  |                                     |
 
 `google.seen` copies its account, and is appended only for an item that is new or has changed. A
-read is a send with `retry: { kind: 'repeatable' }` and `contacts` alone, and its `record` appends
-`google.seen`. The tables are `google_accounts`, `google_items` (looked up by the digest) and
-`google_sent` (the threads the poll has yet to read).
+read is a send with `retry: { kind: 'repeatable' }` and `contacts` alone. It lists `google.seen` in
+`recordsUse`, and its `record` appends it. The tables are `google_accounts`, `google_items` (looked
+up by the digest) and `google_sent` (the threads the poll has yet to read).
+
+Once a day, `dropOldCopies` calls `tx.dropWords` on each item that nixie last showed more than
+`keepSeenMs` ago. The results that quote it stay, and so does its row, so a wait on its thread still
+hears. An action that names it gets `unknown-item`. Showing an item again starts its time again, so
+`google.seen` is also appended for an unchanged item in the second half of that time.
 
 ### The page, and what the assistant hears
 

@@ -130,7 +130,7 @@ interface CodeText {
 }
 
 interface CodeSkill {
-  readonly subject: SubjectRef;
+  readonly subject: SubjectRef | null; // null for one that a feature brings, which has no record
   readonly files: ReadonlyMap<string, string>; // each path inside the skill's folder, SKILL.md too
 }
 ```
@@ -146,7 +146,8 @@ interface CodeSkill {
 - `check` reads each input through its port and refuses there, so no card shows for a code run that
   can't work. `prepare` reads them again, because a card can wait for days.
 - The program and all inputs together hold at most 64 MiB, skills included.
-- A call names each skill once, and at most 10.
+- A call names each skill once, and at most 10. A skill that a feature brings keeps the colon of its
+  name in the folder, such as `/skills/screens:widgets/`. `code.ran` quotes nothing for it.
 
 ## Operations
 

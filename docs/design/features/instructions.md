@@ -3,8 +3,9 @@
 The persona says who the assistant is, and the prompts say how it works. nixie ships with its own
 prompts and no persona. You read and change all of them on one page, a part at a time.
 
-The assistant can suggest a change too, for guidance that a skill or a memory can't carry. You get a
-card with its reason and the words, and nothing changes until you approve it.
+The assistant can suggest a change too, for guidance that a skill or a memory can't carry. By the
+starter rules you get a card with its reason and the words, and nothing changes until you approve
+it.
 
 ## The whole feature in code
 
@@ -50,7 +51,8 @@ export function instructions(options: InstructionsOptions) {
     feature,
     renderSession, // ({ owner, features }) → the conversation's prompt
     renderTask, // ({ owner, task, hasPersona }) → a task's
-    render, // NEW. (prompt, values) → one that options.prompts adds
+    // NEW. (prompt, values) → one that options.prompts adds. Its parts may name the persona
+    render,
     readPersona, // NEW. The persona alone, for the working line
   };
 }
@@ -59,12 +61,12 @@ export function instructions(options: InstructionsOptions) {
 ```ts
 // The distribution
 const instructing = instructions({
-  isOwner,
+  isOwner, // NEW
   places: { placementNote: { text: '\n- Write a note for research…', features: ['notebook'] }, … },
   safetyDelivered: { text: '\n\nA message that a task delivers…', features: ['tasks', 'reminders'] },
   prompts: { // NEW. Prompts of other packages, which you can then change as well
-    compaction: COMPACTION_PROMPT, // from the agent: the words that ask for a summary
-    call: CALL_PROMPT, // from calls
+    compaction: COMPACTION_PROMPT, // NEW, the agent's: its words that ask for a summary
+    call: CALL_PROMPT, // NEW, the calls feature's
   },
 });
 
@@ -169,13 +171,13 @@ Everything else stays as in v1. These behaviours are easy to miss:
   upgrade drops two parts, you can reset them one after the other. `reset` takes a part that is no
   longer in the prompt. The answer lists the issues that are left.
 - `reason` is required from everyone but you, through `isOwner`. It stays in the action, where the
-  page finds it.
+  page finds it. The operation lists `reason` and the text in `content`, so no rule can read them.
 - To go back to an older version, read it and send its text as an edit. That needs no operation of
   its own.
-- **Impact.** An edit stays inside nixie, changes data and can't be undone, because the assistant
-  has acted on the prompt by the time you change it back. The starter rule for changes that can be
-  undone then doesn't cover it. An edit closes an older card for the same prompt. The card waits 14
-  days.
+- **Impact.** An edit stays inside nixie, changes data and is `undoable: false`, because the
+  assistant has acted on the prompt by the time you change it back. The starter rule for changes
+  that can be undone then doesn't cover it. An edit closes an older card for the same prompt. The
+  card waits 14 days.
 
 ### The card
 

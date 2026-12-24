@@ -71,7 +71,7 @@ const skilling = skills({
 });
 
 agent.create({ gate: skilling.gate, listShownItems: skilling.listShownItems, … });
-createTasks({ pickSkills: skilling.pickNamed, … });
+createTasks({ pickSkills: skilling.pickNamed, … }); // tasked.readTaskSkills is NEW, tasks'
 code({ readSkill: skilling.readFolder, … });
 
 // Who may call what
@@ -96,15 +96,8 @@ code({ readSkill: skilling.readFolder, … });
 - **Your skills live in nixie, and a page replaces the repository.** v1 reads yours from files in a
   repository, and you change one by a commit. On the page you see what is in force and change it in
   one place.
-- **When you change a skill that the assistant wrote, it stays one skill with one history.** In v1
-  you would add your own under the same name, and the assistant's would still stand in front of it.
-- **An undo puts back the version before.** v1's undo takes away the assistant's whole skill, so one
-  bad edit loses every good one before it.
-- **A skill is on until you switch it off.** In v1 a list in the repository can name the skills that
-  the conversation gets, and a skill that comes with a feature stays off until it is on that list.
-  Here the feature's tools work from the first day, because the assistant reads their skill first.
-- **A task that names no skills gets the ones that are on.** In v1 it gets none, so a task does a
-  job without the instructions that the conversation would have followed.
+- **A switch for each skill replaces v1's list,** which names in the repository the skills that the
+  conversation gets.
 - **The card for an edit says what the edit does to the text.** Today one box holds the new text,
   and you can't tell whether it replaces the instructions or goes at the end.
 - **`skills.restore` is a tool of its own.** A retirement and its reverse need different words on a
@@ -141,6 +134,11 @@ Everything else stays as in v1. These behaviours are easy to miss:
 2. **Should a task that names no skills get the same ones as the conversation?** My pick is yes. The
    other way is v1's, where the assistant has to remember to pass each one. A task still gets fewer
    when it is made with a list.
+3. **When you change a skill that the assistant wrote, should it stay one skill?** My pick is yes,
+   with one history. In v1 you would add your own under the same name, and the assistant's would
+   still stand in front of it.
+4. **Should an undo put back the version before?** My pick is yes. v1's undo takes away the
+   assistant's whole skill, so one bad edit loses every good one before it.
 
 ## The detail a builder needs
 
@@ -178,6 +176,9 @@ with a name ask this one port. An operation finds its thread with
 - `pickNamed` takes the asking action and the names. It says that all of them are found, or gives
   the unknown ones beside those that the caller could have named. The assistant can give a task only
   a skill that is on.
+- `readFolder` takes the action of the code run and one name. It gives every file, `SKILL.md` among
+  them, and the skill to reference, which is `null` for one that a feature brings. For a name off
+  the thread's list it gives `null`.
 - A name on a task's list that is gone by the time it works shows in the catalog as missing, and the
   task is told to say so in its report.
 - A switch belongs to the name. When the assistant's version stands in for a skill you switched off,
@@ -228,16 +229,16 @@ with a name ask this one port. An operation finds its thread with
   twice. Today the last one wins and the other is lost. Its card names each file that the new set
   leaves out.
 - **`skills.retire`** from the assistant refuses a skill of yours, one that isn't in force, and one
-  whose words you chose. You chose them when you wrote any version since the skill last came into
-  force, or changed the text on its card.
+  whose words are yours. They are yours once you write a version of it, or change the text on its
+  card, until the skill is next retired.
 - **`skills.restore`** refuses when the last retirement was yours, an undo included, and when a
   skill of yours has the name.
 - **`skills.undo`** of a new skill retires it, of an edit puts back the version before, and of a
   retirement brings the skill back. It takes only the latest change. The page's "Bring back" is the
   undo of the retirement.
-- **Impact.** Every change stays inside nixie and closes an older card for the same skill. A write
-  and an edit say that they can't be undone, because the assistant has followed the text by the time
-  you undo it. A retirement and a restore say that they can.
+- **Impact.** Every change stays inside nixie and closes an older card for the same skill. For your
+  rules, a write and an edit are `undoable: false`: `skills.undo` brings the text back, and not what
+  the assistant did by it meanwhile. A retirement and a restore are `undoable: true`.
 - A card for any of them waits 14 days, and `skills.restore` joins that list.
 
 ### The card for an edit
@@ -288,10 +289,12 @@ assistant's.
 
 - **`/skills`** lists every skill with its layer, its description and a switch. A skill that another
   stands in for says which. Retired ones are behind a filter.
-- **`/skills/$skillID`** shows the files with an editor for each, and saves them with one
-  `skills.write`. When the skill changed meanwhile, it keeps your text and offers the new version
-  beside it.
-- Its history marks the changed words in each file. Its buttons retire, bring back and forget.
+- **`/skills/$skillID`** shows the files of any skill at any version. The skill in force has an
+  editor for each file, and saves them with one `skills.write`. When the skill changed meanwhile, it
+  keeps your text and offers the new version beside it.
+- Its history marks the changed words in each file. Its buttons retire the skill in force, bring
+  back a retired one, and forget. To edit a skill of yours that the assistant's stands in for,
+  retire the assistant's first.
 - An included skill opens without an editor.
 - **"Add a skill"** takes a folder or pasted files. It shows every problem that the checks find, and
   asks before it replaces a skill of the same name.
@@ -318,7 +321,7 @@ Built: read, write, edit with `body` or `append`, retire, the checks, the list, 
 conversation, and versions. The steps left:
 
 1. Split `skills.restore` off, keep `files` a list, and add the rest of `TextEdit` with the card.
-2. Record `isUserWorded` and add the two refusals that rest on who chose the words and who retired.
+2. Record `isUserWorded` and add the two refusals that rest on whose words they are and who retired.
 3. Take `readListed` in place of the conversation's thread, in the catalog, the operations and the
    gate. The gate has no way to read today, so this waits for the agent to give it one. Then add
    `pickNamed`, `readFolder` and the missing names.
