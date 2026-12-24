@@ -33,9 +33,14 @@ export async function runHostAction(
         kind: 'refused',
         detail: invalid.issues.map((issue) => issue.message).join('; '),
       }))
-      .with({ kind: 'stopped' }, () => ({
+      .with({ kind: 'stopped', hasBegun: false }, () => ({
         kind: 'refused',
-        detail: 'nixie stopped before it ran; run the command again once nixie serves',
+        detail: 'nixie stopped before it ran this command. Run it again once nixie has started.',
+      }))
+      .with({ kind: 'stopped' }, () => ({
+        kind: 'unfinished',
+        detail:
+          "nixie stopped partway through this command, so part of it may have run, and nixie won't finish it on its own. Once nixie has started, check what the command was meant to change before you run it again.",
       }))
 
       // none of these operations sends, waits for an answer or takes a caller's key

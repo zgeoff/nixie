@@ -9,7 +9,7 @@ export interface ActionCommand {
 }
 
 // Asks the running nixie to act, and prints what came of it: the operation's own answer as one JSON
-// line, or a refusal. Returns the exit code.
+// line, or why there is none. Returns the exit code, which is 0 only for an answer.
 export async function runActionCommand(command: ActionCommand): Promise<number> {
   const requested = await command.requestAction();
 
@@ -47,5 +47,6 @@ function formatAnswer(answer: ActAnswer): string {
       () => 'refused asked: your rules ask before this, so nixie asks you in the web app',
     )
     .with({ kind: 'refused' }, (refused) => `refused: ${refused.detail}`)
+    .with({ kind: 'unfinished' }, (unfinished) => `unfinished: ${unfinished.detail}`)
     .exhaustive();
 }
