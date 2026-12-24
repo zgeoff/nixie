@@ -51,7 +51,7 @@ export function createPasskeyProcedures(ports: HTTPTransportOptions, turns: Turn
 
       const read = await ports.locks?.readNeeds({
         operation: purpose.operation,
-        input: purpose.input,
+        input: digest.input,
       });
 
       const needs = read ?? null;

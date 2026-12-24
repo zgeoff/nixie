@@ -8,7 +8,7 @@ import { LockStepError } from './lock-step-error.ts';
 import { openPasskeyCopy } from './open-passkey-copy.ts';
 import { pickTapOptions } from './pick-tap-options.ts';
 import { readConfirmedCode } from './read-confirmed-code.ts';
-import type { LockView, WaitForPress } from './types.ts';
+import type { ConfirmedCode, LockView, WaitForPress } from './types.ts';
 import { writeLockChange } from './write-lock-change.ts';
 
 // Replaces the recovery code with one tap of a passkey that opens your locks, and returns the new one
@@ -17,7 +17,7 @@ export async function writeRecoveryCode(
   nixie: NixieClient,
   view: LockView,
   waitForPress: WaitForPress,
-): Promise<string> {
+): Promise<ConfirmedCode> {
   const input = {
     publicKeyDigest: view.publicKeyDigest,
     replaces: view.recoveryVersion,

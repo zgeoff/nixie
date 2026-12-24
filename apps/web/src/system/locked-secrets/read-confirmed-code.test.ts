@@ -32,7 +32,7 @@ test('it gives the recovery code as text once nixie holds the copy it sent', asy
 
   const code = await readConfirmedCode(ctx.stub.nixie, Promise.resolve(), ctx.made);
 
-  expect(code).toBe('AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA');
+  expect(code.text).toBe('AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA');
 });
 
 test('it shows no recovery code when the vault holds another recovery copy than the one it sent', async () => {

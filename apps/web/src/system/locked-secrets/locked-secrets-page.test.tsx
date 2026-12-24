@@ -235,3 +235,67 @@ test('it shows the recovery code of new locks until you leave the page', async (
 
   expect(again.queryByLabelText('Recovery code')).toBeNull();
 });
+
+test('it takes the recovery code off the page once another tab replaced it', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', [ctx.buildPasskey('passkey-1', 'Shed laptop')]);
+  ctx.stub.updateValue('secrets.set-up-lock', { publicKeyDigest: 'digest-1', recoveryVersion: 1 });
+
+  ctx.stub.updateAskedTap({
+    kind: 'asked',
+    options: {
+      challenge: 'challenge-1',
+      rpId: 'nixie.example',
+      timeout: 300_000,
+      allowCredentials: [{ id: 'fern', type: 'public-key' }],
+      userVerification: 'required',
+    },
+    passkeys: [{ passkeyID: 'passkey-1', credentialID: 'fern' }],
+    lock: { salt: 'c2FsdC1vZi10aGUtdmF1bHQ', copies: [], opens: null },
+  });
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: new Uint8Array(32).fill(7),
+  });
+
+  const gate = ctx.stub.hold('secrets.set-up-lock');
+  const rendered = ctx.show();
+
+  const setUp = await rendered.findByRole('button', { name: 'Set up locks' });
+
+  await userEvent.click(setUp);
+
+  const sent = await waitFor(
+    () => {
+      const call = ctx.stub.calls.find((made) => made.operation === 'secrets.set-up-lock');
+
+      expect(call).toBeDefined();
+
+      return call;
+    },
+    { timeout: 4000 },
+  );
+
+  // nixie now holds the copy that the page made for the code
+  ctx.stub.updateLockView({
+    ...ctx.buildView(['passkey-1']),
+    recoveryCopy: String(pickField(sent?.input, 'recoveryCopy')),
+  });
+
+  gate.resolve();
+
+  await rendered.findByLabelText('Recovery code');
+
+  ctx.stub.updateLockView({ ...ctx.buildView(['passkey-1']), recoveryVersion: 2 });
+
+  // the browser reads the locks again when you come back to the page
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText(/was replaced, so it opens nothing now/u);
+
+  expect(rendered.queryByLabelText('Recovery code')).toBeNull();
+});

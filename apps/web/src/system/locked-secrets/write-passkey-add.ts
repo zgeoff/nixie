@@ -10,7 +10,6 @@ import type { KeyBytes, LockView, WaitForPress } from './types.ts';
 // that passkey holds a copy, so the new one gets its own copy as nixie stores it.
 export async function writePasskeyAdd(
   nixie: NixieClient,
-  view: LockView | null,
   waitForPress: WaitForPress,
 ): Promise<void> {
   const session = nixie.client.session;
@@ -54,6 +53,9 @@ export async function writePasskeyAdd(
 
       throw new LockStepError(sentence);
     }
+
+    // Read now, because a page may be older than the locks that the first prompt opened.
+    const view = privateKey === null ? null : await session.readLock({});
 
     const copy = await createNewCopy(privateKey, view, made.credentialID, made.derived);
 

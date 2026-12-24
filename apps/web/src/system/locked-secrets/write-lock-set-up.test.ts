@@ -86,7 +86,9 @@ function setupTest() {
 
       gate.resolve();
 
-      return code;
+      const confirmed = await code;
+
+      return confirmed.text;
     },
   };
 }

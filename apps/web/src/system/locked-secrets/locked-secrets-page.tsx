@@ -9,7 +9,7 @@ import { buildLockViewQuery } from './build-lock-view-query.ts';
 import { describeLockError } from './describe-lock-error.ts';
 import { LockStepError } from './lock-step-error.ts';
 import { parseRecoveryCode } from './parse-recovery-code.ts';
-import type { LockOpener, LockView, WaitForPress } from './types.ts';
+import type { ConfirmedCode, LockOpener, LockView, WaitForPress } from './types.ts';
 import { writeLockSetUp } from './write-lock-set-up.ts';
 import { writePasskeyAdd } from './write-passkey-add.ts';
 import { writePasskeyCopy } from './write-passkey-copy.ts';
@@ -24,7 +24,7 @@ export function LockedSecretsPage(): ReactNode {
   const [openSheet, setOpenSheet] = useState<(() => void) | null>(null);
 
   // the code sits in this page alone, and goes when you leave it
-  const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
+  const [recoveryCode, setRecoveryCode] = useState<ConfirmedCode | null>(null);
 
   const waitForPress: WaitForPress = () =>
     new Promise((resolve) => {
@@ -37,10 +37,14 @@ export function LockedSecretsPage(): ReactNode {
 
   // One change at a time, because each one opens the browser's passkey sheet.
   const change = useMutation({
-    mutationFn: (run: () => Promise<string | null>) => run(),
+    mutationFn: (run: () => Promise<ConfirmedCode | null>) => run(),
     gcTime: 0,
     onSuccess: (code) => {
       setRecoveryCode(code);
+
+      if (code !== null) {
+        queryClient.setQueryData(buildLockViewQuery(nixie).queryKey, code.view);
+      }
     },
     onSettled: async () => {
       setOpenSheet(null);
@@ -66,9 +70,15 @@ export function LockedSecretsPage(): ReactNode {
       <h1 className={pageStyles.heading}>Locked secrets</h1>
       <p>
         nixie can’t open a locked secret without your passkey, and neither can anyone who holds its
-        disk or a backup.
+        disk. A backup made before you locked a secret can still open it, until nixie removes that
+        backup. Change the password too if someone else may hold one.
       </p>
-      {recoveryCode === null ? null : <RecoveryCode code={recoveryCode} />}
+      {recoveryCode === null ? null : (
+        <RecoveryCode
+          code={recoveryCode.text}
+          isReplaced={lock.data?.recoveryCopy !== recoveryCode.view.recoveryCopy}
+        />
+      )}
       {change.isError ? <p role="alert">{describeLockError(change.error)}</p> : null}
       {change.isPending && openSheet === null ? (
         <p role="status">Waiting for your passkey…</p>
@@ -128,7 +138,7 @@ export function LockedSecretsPage(): ReactNode {
                 change.mutate(async () => {
                   await (passkeys.length === 0
                     ? nixie.passkeys.request()
-                    : writePasskeyAdd(nixie, lock.data, waitForPress));
+                    : writePasskeyAdd(nixie, waitForPress));
 
                   return null;
                 });
@@ -146,9 +156,21 @@ export function LockedSecretsPage(): ReactNode {
 
 interface RecoveryCodeProps {
   readonly code: string;
+
+  // Whether another tab made a newer one, so that this one opens nothing.
+  readonly isReplaced: boolean;
 }
 
 function RecoveryCode(props: RecoveryCodeProps): ReactNode {
+  if (props.isReplaced) {
+    return (
+      <p role="alert">
+        The recovery code that this page showed was replaced, so it opens nothing now. Use the newer
+        one.
+      </p>
+    );
+  }
+
   return (
     <section>
       <h2 className={pageStyles.subheading}>Your recovery code</h2>

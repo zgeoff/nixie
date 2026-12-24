@@ -52,6 +52,7 @@ async function setupTest() {
   const stub = buildStubNixie({});
 
   stub.updateAskedTap(asked);
+  stub.updateLockView(view);
 
   // What the sheet of the passkey that allows it ends with, then the sheets that make the new one.
   const allowing: { end: PromptEnd } = {
@@ -93,8 +94,8 @@ async function setupTest() {
     allowing,
     making,
     prompts,
-    add: (held: typeof view | null = view) =>
-      writePasskeyAdd(nixie, held, () => {
+    add: () =>
+      writePasskeyAdd(nixie, () => {
         prompts.push('press');
 
         return Promise.resolve();
@@ -142,6 +143,26 @@ test('it gives a passkey added with a passkey that holds a copy its own copy, in
   expect(opened).toStrictEqual(ctx.pair.privateKey);
 });
 
+test('it reads the locks once the first prompt opened them, so a page that loaded earlier still gives the copy', async () => {
+  const ctx = await setupTest();
+
+  ctx.stub.updateLockView({ ...ctx.view, publicKeyDigest: 'digest-of-now' });
+
+  ctx.making.push({
+    kind: 'answered',
+    response: { id: 'cred-phone' },
+    credentialID: 'cred-phone',
+    derived: new Uint8Array(32).fill(8),
+  });
+
+  await ctx.add();
+
+  expect(pickField(ctx.stub.passkeyAdds.finished.at(0), 'lockCopy')).toStrictEqual({
+    publicKeyDigest: 'digest-of-now',
+    copy: expect.any(String),
+  });
+});
+
 test('it adds a passkey without a copy when the one that allows it holds none', async () => {
   const ctx = await setupTest();
 
@@ -182,6 +203,7 @@ test('it adds a passkey without a copy when no locks are set up', async () => {
   const ctx = await setupTest();
 
   ctx.stub.updateAskedTap({ ...ctx.asked, lock: null });
+  ctx.stub.updateLockView(null);
 
   ctx.making.push({
     kind: 'answered',
@@ -190,7 +212,7 @@ test('it adds a passkey without a copy when no locks are set up', async () => {
     derived: new Uint8Array(32).fill(8),
   });
 
-  await ctx.add(null);
+  await ctx.add();
 
   expect(ctx.stub.passkeyAdds.finished).toStrictEqual([
     { clientActionID: expect.any(String), response: { id: 'cred-phone' }, label: null },

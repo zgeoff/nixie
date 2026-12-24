@@ -219,6 +219,28 @@ test('it finds no key once the tap lifetime has passed', async () => {
   await expect(ctx.unlockAs(actionID, ref)).rejects.toThrow('that secret is locked');
 });
 
+test('it finds no key whose time runs out while nixie reads whether the work goes on', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const actionID = await ctx.askUnlock(ref);
+
+  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+
+  ctx.duringNextWorkRead(() => {
+    ctx.clock.advance(120_000);
+  });
+
+  await expect(ctx.unlockAs(actionID, ref)).rejects.toThrow('locked');
+});
+
 test('it still finds the key just before the tap lifetime has passed', async () => {
   const ctx = await setupTest();
 
@@ -347,14 +369,26 @@ test('it keeps one pair of two set-ups at once', async () => {
   ]);
 
   const won = results[0].kind === 'done' ? ctx.client : other;
+  const holder = won === other ? 'reed' : 'fern';
 
   const view = await ctx.readView();
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const revealed = await ctx.actWithTap(won, holder, 'secrets.reveal', { ref });
 
   expect({
     kinds: results.map((result) => result.kind).toSorted(),
     publicKey: view.publicKey,
-    copies: view.copies.length,
-  }).toStrictEqual({ kinds: ['done', 'refused'], publicKey: won.publicKey, copies: 1 });
+    holders: view.copies.map((copy) => copy.passkeyID),
+    revealed: revealed.result,
+  }).toStrictEqual({
+    kinds: ['done', 'refused'],
+    publicKey: won.publicKey,
+    holders: [holder],
+    revealed: expect.objectContaining({ kind: 'done', value: { value: 'sow-deep-at-dawn' } }),
+  });
 });
 
 test('it changes nothing for a passkey copy or a recovery copy of another pair', async () => {
@@ -381,9 +415,19 @@ test('it changes nothing for a passkey copy or a recovery copy of another pair',
     recoveryCopy: 'A'.repeat(64),
   });
 
-  expect({ added, replaced, view: await ctx.readView() }).toMatchObject({
-    added: { kind: 'refused', refusal: { kind: 'stale' } },
-    replaced: { kind: 'refused', refusal: { kind: 'stale' } },
+  expect({ added, replaced, view: await ctx.readView() }).toStrictEqual({
+    added: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: { kind: 'stale' },
+      sentence: 'The locks changed since that copy was made.',
+    },
+    replaced: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: { kind: 'stale' },
+      sentence: 'The recovery code changed since that copy was made.',
+    },
     view: before,
   });
 });

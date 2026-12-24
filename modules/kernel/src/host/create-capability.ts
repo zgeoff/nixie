@@ -185,6 +185,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       return {
         kind: 'parsed',
         inputDigest: buildInputDigest(entry.name, open, deps.env.fingerprint),
+        input: parsed.value,
       };
     },
     listOffered: async (wired) => {

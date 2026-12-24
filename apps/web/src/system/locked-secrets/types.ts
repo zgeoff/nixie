@@ -16,6 +16,12 @@ export interface LockClosed {
   readonly why: 'no-copy' | 'no-key' | 'bad-copy';
 }
 
+// A new recovery code as text, and the lock that it was found to open.
+export interface ConfirmedCode {
+  readonly text: string;
+  readonly view: LockView;
+}
+
 // What opens the private half in this browser: a passkey that holds a copy, or the recovery code.
 export type LockOpener =
   | { readonly kind: 'passkey' }

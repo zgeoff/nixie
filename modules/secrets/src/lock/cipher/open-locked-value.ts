@@ -22,7 +22,7 @@ export function openLockedValue(key: Uint8Array, locked: LockedValue): string | 
       decipher.final(),
     ]);
 
-    return new TextDecoder('utf-8', { fatal: true }).decode(opened);
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(opened);
   } catch {
     return null;
   }

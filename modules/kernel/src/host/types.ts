@@ -313,7 +313,13 @@ export interface UntypedCapability {
     name: string,
     input: unknown,
   ) =>
-    | { readonly kind: 'parsed'; readonly inputDigest: string }
+    | {
+        readonly kind: 'parsed';
+        readonly inputDigest: string;
+
+        // the input as the operation reads it, secret fields included
+        readonly input: unknown;
+      }
     | { readonly kind: 'invalid'; readonly issues: readonly Issue[] };
 
   // The operations to show the caller now, read in the caller's own transaction. One whose isOffered

@@ -1,5 +1,6 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { ActionID } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { lockInputs } from './lock-inputs.ts';
 import type { LocksKit, LocksReadTx } from './types.ts';
@@ -35,9 +36,10 @@ export function buildReveal(kit: LocksKit, readRevealed: ReadRevealed) {
     apply: async (tx, input) => {
       const revealed = await readRevealed(tx, input.ref, tx.action.id);
 
-      return revealed.kind === 'opened'
-        ? done({ value: revealed.value })
-        : refuse({ kind: revealed.kind });
+      return match(revealed)
+        .with({ kind: 'opened' }, (opened) => done({ value: opened.value }))
+        .with({ kind: 'not-found' }, { kind: 'locked' }, (closed) => refuse({ kind: closed.kind }))
+        .exhaustive();
     },
   });
 }

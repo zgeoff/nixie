@@ -165,6 +165,7 @@ async function setupTest() {
     label: (input: unknown) => owner.actByName('garden.label', input),
     labelOnce: (input: unknown, once: string) => owner.actByName('garden.label', input, { once }),
     readLabelListing: () => owner.findListing('garden.label'),
+    digest: (name: string, input: unknown) => owner.digest(name, input),
     digestRelock: (gate: string, code: string) => owner.digest('garden.relock', { gate, code }),
     hang: () => owner.actByName('shed.hang', {}),
     isResultKept: (name: string) => owner.isResultKept(name),
@@ -192,10 +193,25 @@ async function setupTest() {
 test('#digest changes with the input, and never with a secret field of it', async () => {
   const ctx = await setupTest();
 
-  const north = ctx.digestRelock('north', 'oak-elm');
+  const digests = [
+    ctx.digestRelock('north', 'oak-elm'),
+    ctx.digestRelock('north', 'ash-yew'),
+    ctx.digestRelock('south', 'oak-elm'),
+  ].map((read) => (read.kind === 'parsed' ? read.inputDigest : null));
 
-  expect(ctx.digestRelock('north', 'ash-yew')).toStrictEqual(north);
-  expect(ctx.digestRelock('south', 'oak-elm')).not.toStrictEqual(north);
+  expect([digests[1] === digests[0], digests[2] === digests[0]]).toStrictEqual([true, false]);
+});
+
+test('#digest gives the input as the operation reads it, without a field it does not know', async () => {
+  const ctx = await setupTest();
+
+  const read = ctx.digest('garden.relock', { gate: 'north', code: 'oak-elm', colour: 'green' });
+
+  expect(read).toStrictEqual({
+    kind: 'parsed',
+    inputDigest: expect.any(String),
+    input: { gate: 'north', code: 'oak-elm' },
+  });
 });
 
 test('#follow yields only the events of the features in its reach to a capability that is not the user view', async () => {

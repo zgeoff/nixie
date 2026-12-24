@@ -13,6 +13,9 @@ export interface StandInOperation {
   readonly listing: Omit<Listing, 'operation' | 'toolName' | 'effects'>;
   readonly run: (input: unknown, presence: Presence | null) => WireActionResult;
 
+  // How the operation reads its input. Left out for one that takes none.
+  readonly parse?: (input: unknown) => unknown;
+
   // Left out for an operation whose result is kept.
   readonly isResultKept?: false;
 }
@@ -106,7 +109,11 @@ export function createCapabilityStandIn(
     },
     isResultKept: (name) => operations[name]?.isResultKept !== false,
     findAction: (name, once) => Promise.resolve(kept.get(`${name} ${once}`) ?? null),
-    digest: (name): DigestResult => ({ kind: 'parsed', inputDigest: `digest-of-${name}` }),
+    digest: (name, input): DigestResult => ({
+      kind: 'parsed',
+      inputDigest: `digest-of-${name}`,
+      input: operations[name]?.parse?.(input) ?? {},
+    }),
     async *follow(afterSeq, signal) {
       let cursor = afterSeq;
 

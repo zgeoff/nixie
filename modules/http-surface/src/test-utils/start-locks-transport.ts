@@ -5,6 +5,7 @@ import { createORPCClient } from '@orpc/client';
 import { toTagged } from '@zgeoff/std';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { createHTTPTransport } from '../create-http-transport.ts';
 import { createLiveFeeds } from '../live/create-live-feeds.ts';
 import { createCapabilityStandIn } from './create-capability-stand-in.ts';
@@ -23,6 +24,9 @@ interface LocksTransportOptions {
   readonly hasLocks: boolean;
 }
 
+// A shelf's name, which the operation reads without the space around it.
+const SHELF = z.object({ shelf: z.string().trim().exactOptional() });
+
 // A transport over stand-ins, with one browser signed in. shed.open opens the lock lock-1,
 // shed.approve opens it for the action that waits on a card, shed.rekey changes the lock and opens
 // nothing, and shed.sweep has to do with no lock.
@@ -31,7 +35,7 @@ export function startLocksTransport(options: LocksTransportOptions) {
   const sessions = createSessionStandIn();
 
   const you = createCapabilityStandIn({
-    'shed.open': buildDone('action-open'),
+    'shed.open': { ...buildDone('action-open'), parse: (input) => SHELF.parse(input) },
     'shed.approve': buildDone('action-approve'),
     'shed.rekey': buildDone('action-rekey'),
     'shed.sweep': buildDone('action-sweep'),
@@ -87,9 +91,9 @@ export function startLocksTransport(options: LocksTransportOptions) {
     signIn,
 
     // The evidence of a tap that was asked for the act.
-    tapFor: async (operation: string): Promise<string> => {
+    tapFor: async (operation: string, input: object = {}): Promise<string> => {
       const asked = await laptop.client.session.askTap({
-        purpose: { kind: 'act', operation, input: {} },
+        purpose: { kind: 'act', operation, input },
       });
 
       invariant(asked.kind === 'asked', 'a passkey can answer');

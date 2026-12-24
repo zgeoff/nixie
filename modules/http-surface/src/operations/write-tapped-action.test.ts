@@ -33,6 +33,24 @@ test('it holds the key for the act with the passkey that tapped, and names the a
   });
 });
 
+test('it looks the lock up by the input as the operation reads it, for the tap and for the act', async () => {
+  const ctx = setupTest();
+  const input = { shelf: ' seeds ' };
+
+  const evidence = await ctx.tapFor('shed.open', input);
+
+  await ctx.laptop.client.operations.act({
+    operation: 'shed.open',
+    input,
+    tap: { evidence, key: { lockID: 'lock-1', key: 'key-1' } },
+  });
+
+  expect(ctx.locks.calls.slice(0, 2)).toStrictEqual([
+    { kind: 'read-needs', operation: 'shed.open', input: { shelf: 'seeds' } },
+    { kind: 'read-needs', operation: 'shed.open', input: { shelf: 'seeds' } },
+  ]);
+});
+
 test('it holds the key of an approval for the action that waits on the card', async () => {
   const ctx = setupTest();
 

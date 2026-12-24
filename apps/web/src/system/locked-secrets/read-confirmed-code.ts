@@ -3,7 +3,7 @@ import { NoAnswerError } from '../act/no-answer-error.ts';
 import type { NixieClient } from '../types.ts';
 import { formatRecoveryCode } from './format-recovery-code.ts';
 import { LockStepError } from './lock-step-error.ts';
-import type { KeyBytes } from './types.ts';
+import type { ConfirmedCode, KeyBytes } from './types.ts';
 
 interface MadeCode {
   readonly code: KeyBytes;
@@ -19,14 +19,14 @@ export async function readConfirmedCode(
   nixie: NixieClient,
   change: Promise<unknown>,
   made: MadeCode,
-): Promise<string> {
+): Promise<ConfirmedCode> {
   const changed = await toSettledResult(change);
   const view = await toSettledResult(nixie.client.session.readLock({}));
 
-  const held = view.status === 'fulfilled' ? view.value?.recoveryCopy : undefined;
+  const held = view.status === 'fulfilled' ? view.value : null;
 
-  if (changed.status === 'fulfilled' && held === made.recoveryCopy) {
-    return formatRecoveryCode(made.code);
+  if (changed.status === 'fulfilled' && held?.recoveryCopy === made.recoveryCopy) {
+    return { text: formatRecoveryCode(made.code), view: held };
   }
 
   // a refusal stored nothing, and says why itself

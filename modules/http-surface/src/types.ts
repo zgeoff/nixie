@@ -39,7 +39,13 @@ export interface EventEnvelope {
 }
 
 export type DigestResult =
-  | { readonly kind: 'parsed'; readonly inputDigest: string }
+  | {
+      readonly kind: 'parsed';
+      readonly inputDigest: string;
+
+      // the input as the operation reads it, which is what a lock is looked up by
+      readonly input: unknown;
+    }
   | {
       readonly kind: 'invalid';
       readonly issues: readonly {

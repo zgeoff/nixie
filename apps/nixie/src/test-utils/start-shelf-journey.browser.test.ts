@@ -64,6 +64,12 @@ test('it opens a locked password with the recovery code after every passkey was 
   await found.view.click('[role=dialog] input[type=checkbox]');
   await found.clickButton('Add a passkey');
   await found.waitForText('This passkey opens no locked secret yet.');
+
+  // the lost passkey is over, so nothing but the recovery code opens the lock
+  const left = await ctx.readPasskeysLeft();
+
+  expect(left).toStrictEqual({ live: 1, copies: 0 });
+
   await found.view.navigate(`${ctx.url}/locked-secrets`);
   await found.waitForSelector('input[name=recovery-code]');
   await found.writeField('input[name=recovery-code]', String(code));

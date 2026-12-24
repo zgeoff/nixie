@@ -24,6 +24,8 @@ export async function startLockHost() {
   const live = new Set<string>();
   const asks = new Set<string>();
 
+  // Runs once, as the service next reads the work behind an action.
+  const interruption: { run: (() => void) | null } = { run: null };
   const lines: string[] = [];
   const ports = createKernelPorts();
   const safe = buildSafe();
@@ -33,7 +35,14 @@ export async function startLockHost() {
     locks: {
       isPasskeyLive: (_wired, passkeyID) => Promise.resolve(live.has(passkeyID)),
       readAskedAction: ports.readAskedAction,
-      readActionWork: ports.readActionWork,
+      readActionWork: (wired, actionID) => {
+        const run = interruption.run;
+
+        interruption.run = null;
+        run?.();
+
+        return ports.readActionWork(wired, actionID);
+      },
       opens: {
         'safe.unlock': (_wired, input) => Promise.resolve([REF.parse(input).ref]),
         'safe.put': (_wired, input) => {
@@ -107,6 +116,9 @@ export async function startLockHost() {
     readView,
     readTap,
     clock: testHost.clock,
+    duringNextWorkRead: (run: () => void) => {
+      interruption.run = run;
+    },
     setUp: async (client: TestLockClient, passkeyID: string, code: string) => {
       const needs = await service.readLockNeeds({ operation: 'secrets.set-up-lock', input: {} });
 

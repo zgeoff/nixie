@@ -73,6 +73,20 @@ export async function startShelfJourney(plan: ShelfJourneyPlan) {
     return {
       url,
       nixie,
+
+      // How many passkeys still sign in, and how many copies of the lock's key they hold.
+      readPasskeysLeft: async () => {
+        const listed = await nixie.you.act('devices.list-passkeys', {});
+
+        invariant(listed.kind === 'done', `the list ended ${JSON.stringify(listed)}`);
+
+        const lock = await nixie.locks?.read();
+
+        return {
+          live: listed.value.filter((passkey) => passkey.endedAtMs === null).length,
+          copies: lock?.copies.length ?? 0,
+        };
+      },
       issueCode: async (): Promise<string> => {
         const issued = await commands.issueCode();
 

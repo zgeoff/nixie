@@ -141,7 +141,11 @@ async function readTap(scope: TappedScope, request: TappedRequest): Promise<TapR
     run:
       given === undefined
         ? (act) => act(null)
-        : makeRunWithKey(scope, request, { ...given, passkeyID: tap.passkeyID }),
+        : makeRunWithKey(
+            scope,
+            { operation: request.operation, input: digest.input },
+            { ...given, passkeyID: tap.passkeyID },
+          ),
     settle: tap.settle,
   };
 }
@@ -152,7 +156,11 @@ interface GivenKey {
   readonly passkeyID: string;
 }
 
-function makeRunWithKey(scope: TappedScope, request: TappedRequest, given: GivenKey): RunAct {
+function makeRunWithKey(
+  scope: TappedScope,
+  request: Pick<TappedRequest, 'input' | 'operation'>,
+  given: GivenKey,
+): RunAct {
   return async (act) => {
     const locks = scope.ports.locks;
 

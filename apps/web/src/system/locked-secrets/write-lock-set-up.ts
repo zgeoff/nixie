@@ -8,7 +8,7 @@ import { describeLockClosed } from './describe-lock-closed.ts';
 import { LockStepError } from './lock-step-error.ts';
 import { pickTapOptions } from './pick-tap-options.ts';
 import { readConfirmedCode } from './read-confirmed-code.ts';
-import type { WaitForPress } from './types.ts';
+import type { ConfirmedCode, WaitForPress } from './types.ts';
 import { writeLockChange } from './write-lock-change.ts';
 
 // Sets up locks with one tap of the passkey, and returns the recovery code to show once.
@@ -16,7 +16,7 @@ export async function writeLockSetUp(
   nixie: NixieClient,
   passkeyID: string,
   waitForPress: WaitForPress,
-): Promise<string> {
+): Promise<ConfirmedCode> {
   const pair = await createLockKeyPair();
 
   const code = crypto.getRandomValues(new Uint8Array(RECOVERY_CODE_BYTES));
