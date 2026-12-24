@@ -2,30 +2,15 @@ import { expect, test } from 'bun:test';
 import { isOwnMessage } from './is-own-message.ts';
 
 test.each([
-  ['typed', [], true],
-  ['pasted in full', [{ start: 0, end: 33, source: 'pasted' }], false],
-  ['dropped in full', [{ start: 0, end: 33, source: 'dropped' }], false],
-  ['typed in part', [{ start: 11, end: 33, source: 'pasted' }], true],
-  [
-    'pasted in two parts with only a mark typed between them',
-    [
-      { start: 0, end: 9, source: 'pasted' },
-      { start: 10, end: 33, source: 'pasted' },
-    ],
-    false,
-  ],
-  [
-    'pasted in full, with its parts out of order',
-    [
-      { start: 5, end: 33, source: 'pasted' },
-      { start: 0, end: 5, source: 'pasted' },
-    ],
-    false,
-  ],
-])('it judges a message that the user %s', (_title, pasted, expected) => {
+  ['typed in full', {}, true],
+  ['pasted in full', { pasted: [{ start: 0, end: 33, source: 'pasted' }] }, false],
+  ['typed around a pasted part', { pasted: [{ start: 11, end: 33, source: 'pasted' }] }, false],
+  ['typed around a dropped part', { pasted: [{ start: 11, end: 33, source: 'dropped' }] }, false],
+  ['typed beside a dropped file', { fileIDs: ['file-leaflet'] }, false],
+])('it judges a message that the user %s', (_title, parts, expected) => {
   const isOwn = isOwnMessage({
     from: { kind: 'user', actorID: 'actor-owner', actionID: 'act-1' },
-    value: { text: 'Keep this: the gate code changed.', pasted },
+    value: { text: 'Keep this: the gate code changed.', ...parts },
   });
 
   expect(isOwn).toBe(expected);

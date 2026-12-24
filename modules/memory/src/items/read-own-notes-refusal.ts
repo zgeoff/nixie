@@ -17,9 +17,9 @@ export async function readOwnNotesRefusal(
     return null;
   }
 
-  const isGranted = await parts.readOwnNotesGrant(tx.wired, threadID);
+  const isGranted = await parts.readOwnNotesGrant?.(tx.wired, threadID);
 
-  return isGranted
+  return isGranted === true
     ? null
     : {
         kind: 'own-notes-not-allowed',

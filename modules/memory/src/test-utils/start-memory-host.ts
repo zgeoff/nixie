@@ -44,6 +44,9 @@ export interface MemoryHostOptions {
   // whether tasks may write the assistant's notes about itself. Left out: every thread may.
   readonly allowsOwnNotes?: boolean;
 
+  // memory gets no port that says which tasks may write those notes
+  readonly omitsOwnNotesPort?: true;
+
   // where the transcript of every thread opened
   readonly readOpenedSeq?: () => number;
 
@@ -179,7 +182,9 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
     readTranscript: () => Promise.resolve({ openedSeq: options.readOpenedSeq?.() ?? 0 }),
     describeRecord: (_wired, _action, subject) => Promise.resolve(`the ${subject.type}`),
     probeOwnMessage: () => Promise.resolve(false),
-    readOwnNotesGrant: () => Promise.resolve(options.allowsOwnNotes ?? true),
+    ...(options.omitsOwnNotesPort === true
+      ? {}
+      : { readOwnNotesGrant: () => Promise.resolve(options.allowsOwnNotes ?? true) }),
   });
 
   const letters = buildLetters();
