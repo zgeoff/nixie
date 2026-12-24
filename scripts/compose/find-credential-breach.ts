@@ -40,8 +40,13 @@ function toNames(environment: unknown): readonly string[] {
 }
 
 function formatMount(mount: unknown): string {
-  const subpath = findField(findField(mount, 'volume'), 'subpath') ?? '';
+  const source = findField(mount, 'source');
+  const subpath = findField(findField(mount, 'volume'), 'subpath');
   const access = findField(mount, 'read_only') === true ? 'reads' : 'writes';
 
-  return `${String(findField(mount, 'source'))}/${String(subpath)} ${access}`;
+  return `${toText(source)}/${toText(subpath)} ${access}`;
+}
+
+function toText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
 }
