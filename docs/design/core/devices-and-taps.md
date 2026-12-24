@@ -92,7 +92,8 @@ interface DevicesOptions {
   // Each of these runs in devices' own write, and gets it first.
   onSessionEnd?: readonly WiredPort<[sessionID: string, how: SessionEnd], void>[];
   onLockByHand?: readonly WiredPort<[sessionID: string], void>[]; // never for an idle lock
-  // For whatever only a passkey opens, such as the vault's locks. Left out, nothing needs a passkey.
+  // For whatever only a passkey opens, such as the vault's locks. Left out, nothing needs a passkey,
+  // and createDevices gives neither isPasskeyLive nor hasPasskeyEnded.
   passkeyHooks?: PasskeyHooks;
 }
 
@@ -143,6 +144,7 @@ signedIn.sessionKinds; // as declared, the first kind first
 
 // These run in the caller's transaction.
 isSessionLive: WiredReadPort<[sessionID: string], boolean>;
+// The next two are in its type only with passkeyHooks, so whatever needs them hears of each passkey.
 isPasskeyLive: WiredReadPort<[passkeyID: string], boolean>;
 hasPasskeyEnded: WiredReadPort<[passkeyID: string], boolean>; // no for one that nixie holds no record of
 isSessionOpen: WiredReadPort<[sessionID: string], boolean>; // live, and not locked now
