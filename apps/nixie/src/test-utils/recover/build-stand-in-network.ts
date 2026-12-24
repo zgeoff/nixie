@@ -38,6 +38,9 @@ export function buildStandInNetwork(
           ...init,
           signal: AbortSignal.any(signals),
           redirect: 'manual',
+
+          // On a kept connection, one that the stand-in received can end as a refused connection.
+          keepalive: false,
         });
 
         checked.noteHeard();
