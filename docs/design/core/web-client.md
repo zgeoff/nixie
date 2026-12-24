@@ -111,6 +111,14 @@ type ForgetCall = {
 }[OperationName];
 ```
 
+### What a page shows
+
+```ts
+// In the component that shows the thread. nixie counts you as watching it for as long as the component
+// is on the page and the page is on screen. A page without it shows no thread.
+useShownThread('conversation');
+```
+
 ### Calls and their types
 
 ```ts
@@ -198,7 +206,10 @@ type UnsentState =
 - A new open card shows above whatever page you are on, and closes when another device answers it.
 - A module that throws while it draws leaves the rest of the page working.
 - A page opens a feed when it comes on screen and closes it when hidden. While on screen it calls
-  `live.show` on each change of thread and every 60 seconds.
+  `live.show` once each feed has opened, on each change of thread and every 60 seconds.
+- A page under the lock's cover sends no `live.show`, and sends one at once when the cover lifts.
+- Each `live.show` waits for the last one to end, for at most 10 seconds, so nixie never hears of an
+  old thread last. After a failure the page tries again with growing pauses.
 - `/sign-in/finish` clears the address's fragment, waits for an unlock, and then calls
   `session.finishSignIn`. It opens `to` when the sign-in finished. A refusal shows its reason and
   the way on.

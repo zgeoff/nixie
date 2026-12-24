@@ -123,7 +123,8 @@ interface SessionKind {
 // Each opens a write of its own, so never call one inside a transaction.
 const caller = await signedIn.sessions.check(token, { for: 'call' });
 // → { kind: 'live', sessionID, sessionKind: 'app', lock: 'open' }
-// for: 'open' rechecks a feed or connection, and counts as use only for a kind that staysWhileOpen
+// for: 'open' rechecks a feed or connection, or checks a live.show. It counts as use only for a kind
+// that staysWhileOpen
 await signedIn.recordRefusedToken(sessionID); // null for an unknown token
 
 type CheckedSession =

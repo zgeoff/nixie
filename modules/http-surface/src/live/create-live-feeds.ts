@@ -51,16 +51,16 @@ interface Entry {
 interface LastShown {
   readonly atMs: number;
 
-  // Answers at once, where the wait below hears of a lock a moment later.
-  readonly isLocked: () => boolean;
+  // Answers at once, where the wait below hears of a lock or an end a moment later.
+  readonly isClosed: () => boolean;
 
-  // Ends the wait for the session's lock.
+  // Ends the wait for the session's lock or end.
   readonly wait: AbortController;
 }
 
 // Every open feed, and what each page shows. Of a feed that closed, only the time its session last
-// showed nixie stays, until a lock: the durable record is the event log, which a feed follows on its
-// own. A distribution makes this before its features, so a feature can send to pages that open later.
+// showed nixie stays, until the session locks or ends: the durable record is the event log.
+// A distribution makes this before its features, so a feature can send to pages that open later.
 export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
   const clock = options.clock;
 
@@ -112,7 +112,8 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
     }
   };
 
-  // A locked browser shows its cover, so nobody looks at what its pages showed.
+  // A locked browser shows its cover and a signed-out one its sign-in, so nobody looks at what its
+  // pages showed.
   const clearSession = (sessionID: string) => {
     lastShown.get(sessionID)?.wait.abort();
     lastShown.delete(sessionID);
@@ -124,7 +125,7 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
     }
   };
 
-  // Waits for the lock apart from any feed, because a page closes its feed when it is hidden.
+  // Waits for the lock or the end apart from any feed, because a page closes its feed when it is hidden.
   const recordShown = (sessionID: string, atMs: number, ports: ShowPorts) => {
     const before = lastShown.get(sessionID);
 
@@ -138,14 +139,12 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
 
     lastShown.set(sessionID, {
       atMs,
-      isLocked: () => ports.signedIn.findClose(sessionID) === 'locked',
+      isClosed: () => ports.signedIn.findClose(sessionID) !== null,
       wait,
     });
 
-    const onEnd = (end: FeedEnd) => {
-      if (end === 'locked') {
-        clearSession(sessionID);
-      }
+    const onEnd = () => {
+      clearSession(sessionID);
     };
 
     void waitForEnd(ports, { sessionID, until: 'locked', onEnd }, wait.signal);
@@ -181,7 +180,7 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
     },
     readLastShownAtMs: () => {
       const times = [...lastShown.values()]
-        .filter((shown) => !shown.isLocked())
+        .filter((shown) => !shown.isClosed())
         .map((shown) => shown.atMs);
 
       return times.length === 0 ? null : Math.max(...times);
@@ -284,7 +283,7 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
           end: (end) => {
             endEntry(entry, end);
 
-            if (end === 'locked') {
+            if (end !== 'stopped') {
               clearSession(sessionID);
             }
           },

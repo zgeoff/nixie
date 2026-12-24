@@ -91,6 +91,9 @@ export interface StubNixie {
   // How often the page asked which operations it may run. nixie answers none.
   readonly lists: { readonly count: number };
 
+  // Each time the page said that it is on screen, with its feed and its thread.
+  readonly shows: readonly unknown[];
+
   // Loses the next answer of the operation, once nixie has done it.
   readonly loseAnswer: (name: OperationName) => void;
 
@@ -175,6 +178,7 @@ export function buildStubNixie(
   const inputs: unknown[] = [];
   const signOuts = { count: 0 };
   const lists = { count: 0 };
+  const shows: unknown[] = [];
 
   const client = buildNixieClient({
     baseURL: 'http://127.0.0.1',
@@ -222,6 +226,12 @@ export function buildStubNixie(
         await gates.get('operations.find');
 
         return Response.json({ json: found });
+      }
+
+      if (new URL(url).pathname.endsWith('/live/show')) {
+        shows.push(body);
+
+        return Response.json({ json: {} });
       }
 
       if (new URL(url).pathname.endsWith('/session/finishSignIn')) {
@@ -362,6 +372,7 @@ export function buildStubNixie(
     inputs,
     signOuts,
     lists,
+    shows,
     updateAskedTap: (answer) => {
       tapAnswer.current = answer;
     },

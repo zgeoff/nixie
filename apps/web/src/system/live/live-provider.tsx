@@ -1,9 +1,10 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { readAgain } from '../act/read-again.ts';
+import { BrowserLockContext } from '../lock/browser-lock-context.ts';
 import { collectWatchedOperations } from '../modules/collect-watched-operations.ts';
 import { collectWatchedSubjectTypes } from '../modules/collect-watched-subject-types.ts';
 import type { LiveWatch } from '../modules/types.ts';
@@ -58,6 +59,7 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const modules = useWebModules();
+  const lock = use(BrowserLockContext);
 
   const [batcher] = useState(() =>
     createReadBatcher({
@@ -92,6 +94,8 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
 
     return createLiveFeed({
       follow: (input, signal) => nixie.client.follow(input, { signal }),
+      show: (page, signal) => nixie.client.show(page, { signal }),
+      lock,
       startTimer: nixie.startTimer,
       page: nixie.page,
       onRefused: props.onRefused,

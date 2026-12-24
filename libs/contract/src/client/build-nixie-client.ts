@@ -55,6 +55,9 @@ export interface NixieClient {
   readonly uploadFile: (file: File, options?: UploadOptions) => Promise<UploadedFile>;
   readonly list: ContractClient['operations']['list'];
   readonly follow: ContractClient['live']['follow'];
+
+  // Says that the page holding this feed is on screen, and which thread it shows.
+  readonly show: ContractClient['live']['show'];
   readonly session: ContractClient['session'];
 }
 
@@ -69,6 +72,7 @@ export function buildNixieClient(options: NixieLinkOptions): NixieClient {
     uploadFile: (file, uploadOptions) => uploadFile(options, file, uploadOptions),
     list: client.operations.list,
     follow: client.live.follow,
+    show: client.live.show,
     session: client.session,
   };
 }

@@ -29,7 +29,7 @@ interface ShowRequest {
   readonly threadID: string | null;
 }
 
-// Where the hub hears of the lock of a session that showed nixie.
+// Where the hub hears of the lock or the end of a session that showed nixie.
 export type ShowPorts = Pick<HTTPTransportOptions, 'log' | 'signedIn'>;
 
 export interface LiveHub {

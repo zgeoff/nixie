@@ -8,7 +8,13 @@ import {
   clientHeaderName,
   readErrorStatus,
 } from '@heynixie/contract';
-import type { ContractClient, InputOf, NixieClient, OperationName } from '@heynixie/contract';
+import type {
+  ContractClient,
+  InputOf,
+  NixieClient,
+  OperationName,
+  WireLiveEvent,
+} from '@heynixie/contract';
 import { digestFixedToken } from '@heynixie/devices';
 import { createTestAuthenticator } from '@heynixie/devices/test-utils';
 import type { TestAuthenticator } from '@heynixie/devices/test-utils';
@@ -169,7 +175,7 @@ async function setupTest() {
 
       const stream = await page.client.follow({ previews: true }, { signal: controller.signal });
 
-      const seen: unknown[] = [];
+      const seen: WireLiveEvent[] = [];
 
       const reading = toSettledResult(
         (async () => {
@@ -189,7 +195,11 @@ async function setupTest() {
         expect(seen).toHaveLength(1);
       });
 
-      return { sessionID: page.sessionID, reading };
+      const [opened] = seen;
+
+      invariant(opened?.kind === 'opened', 'the feed did not open');
+
+      return { ...page, feedID: opened.feedID, reading };
     },
 
     // Signs a browser in with a passkey and a lock after one idle minute, and has its page say that it
@@ -920,3 +930,49 @@ test.each([
     }).toStrictEqual({ shownAtMs: Date.UTC(2031, 2, 3), isLocked: true, lastShownAtMs: null });
   },
 );
+
+test('it counts you as gone once your browser signs out, also when its feed closed first', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const page = await ctx.openShownPage(nixie);
+
+  await page.leave();
+
+  const shownAtMs = ctx.live.readLastShownAtMs();
+
+  await page.client.session.signOut({});
+
+  expect({ shownAtMs, lastShownAtMs: ctx.live.readLastShownAtMs() }).toStrictEqual({
+    shownAtMs: Date.UTC(2031, 2, 3),
+    lastShownAtMs: null,
+  });
+});
+
+test('it records no use of the session of a page that only stays on screen', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const page = await ctx.openIdlePage(nixie);
+
+  // a use is recorded at most once an hour
+  ctx.clock.advance(2 * 60 * 60 * 1000);
+
+  await page.client.show({ feedID: page.feedID, threadID: 'thread-1' });
+
+  const listed = await nixie.you.act('devices.list', {});
+
+  invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+  expect({
+    lastShownAtMs: ctx.live.readLastShownAtMs(),
+    lastUsedAtMs: listed.value.find((device) => device.sessionID === page.sessionID)?.lastUsedAtMs,
+  }).toStrictEqual({
+    lastShownAtMs: Date.UTC(2031, 2, 3, 2),
+    lastUsedAtMs: Date.UTC(2031, 2, 3),
+  });
+});

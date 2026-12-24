@@ -7,6 +7,7 @@ import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import type { LiveEvent } from '../types.ts';
 import { createLiveFeed, liveFallbackMs } from './create-live-feed.ts';
+import type { ShownPage } from './create-show-sender.ts';
 import { streamOpenLimitMs } from './run-live-connection.ts';
 
 function setupTest(isShownFirst = true) {
@@ -20,10 +21,17 @@ function setupTest(isShownFirst = true) {
   const page = buildStubPage(isShownFirst);
   const onRefused = mock<() => void>();
   const onLocked = mock<() => void>();
+  const shows: ShownPage[] = [];
   const wake = { listeners: new Set<() => void>() };
 
   const feed = createLiveFeed({
     follow: streams.follow,
+    show: (shown) => {
+      shows.push(shown);
+
+      return Promise.resolve({});
+    },
+    lock: null,
     startTimer: timer.startTimer,
     readers: [
       {
@@ -50,6 +58,7 @@ function setupTest(isShownFirst = true) {
     onRefused,
     onLocked,
     page,
+    shows,
     streams,
     timer,
     wake: () => {
@@ -362,9 +371,9 @@ test('it follows from the head when the log has no event at its cursor', async (
   ctx.streams.refuseNext(new ORPCError('NOT_FOUND'), 1);
   ctx.wake();
 
-  await ctx.timer.advanceToNext();
-
   await waitFor(() => {
+    ctx.timer.advance(1000);
+
     expect(ctx.streams.opened).toHaveLength(2);
   });
 
@@ -641,10 +650,15 @@ test('it stops trying a failed read again once the page hides', async () => {
 
   ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
 
+  // the next try of the read, and the next call that says what the page shows
+  await waitFor(() => {
+    expect(ctx.timer.countPending()).toBe(2);
+  });
+
   await ctx.timer.advanceToNext();
 
   await waitFor(() => {
-    expect(ctx.timer.countPending()).toBe(1);
+    expect(ctx.timer.countPending()).toBe(2);
   });
 
   const tries = ctx.invalidate.mock.calls.length;
@@ -656,4 +670,90 @@ test('it stops trying a failed read again once the page hides', async () => {
     timers: ctx.timer.countPending(),
     late: ctx.feed.collectLateOperations(),
   }).toStrictEqual({ tries: 2, timers: 0, late: 'all' });
+});
+
+test('it tells nixie what the page shows on each feed it opens, and nothing while the page is hidden', async () => {
+  const ctx = setupTest();
+
+  ctx.holdOpen();
+  ctx.feed.showThread('beds');
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  const beforeOpened = ctx.shows.length;
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
+
+  await waitFor(() => {
+    expect(ctx.shows).toHaveLength(1);
+  });
+
+  ctx.page.hide();
+  ctx.timer.advance(180_000);
+
+  const whileHidden = ctx.shows.length;
+
+  ctx.page.show();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(2);
+  });
+
+  ctx.streams.opened[1]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-2' });
+
+  await waitFor(() => {
+    expect(ctx.shows).toHaveLength(2);
+  });
+
+  expect({ beforeOpened, whileHidden, shows: ctx.shows }).toStrictEqual({
+    beforeOpened: 0,
+    whileHidden: 1,
+    shows: [
+      { feedID: 'feed-1', threadID: 'beds' },
+      { feedID: 'feed-2', threadID: 'beds' },
+    ],
+  });
+});
+
+test('it tells nixie nothing more once its stream breaks, until the next one opens', async () => {
+  const ctx = setupTest();
+
+  ctx.holdOpen();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
+
+  await waitFor(() => {
+    expect(ctx.shows).toHaveLength(1);
+  });
+
+  ctx.streams.opened[0]?.fail(new TypeError('Failed to fetch'));
+
+  await waitFor(() => {
+    expect(ctx.streams.countOpen()).toBe(0);
+  });
+
+  await waitFor(() => {
+    ctx.timer.advance(60_000);
+
+    expect(ctx.streams.opened).toHaveLength(2);
+  });
+
+  const whileAway = ctx.shows.length;
+
+  ctx.streams.opened[1]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-2' });
+
+  await waitFor(() => {
+    expect(ctx.shows).toHaveLength(2);
+  });
+
+  expect({ whileAway, feeds: ctx.shows.map((shown) => shown.feedID) }).toStrictEqual({
+    whileAway: 1,
+    feeds: ['feed-1', 'feed-2'],
+  });
 });
