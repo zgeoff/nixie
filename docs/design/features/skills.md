@@ -208,6 +208,7 @@ every skill in force.
 // refuses: not-listed, stale { version }, unchanged, refused { problems }, and
 { kind: 'no-match'; change: number }
 { kind: 'many-matches'; change: number; count: number } // how many times it matched
+{ kind: 'too-long' } // the edit passes 1,048,576 characters, the most that one file can hold
 
 // skills.retire and skills.restore
 { name } // → { kind: 'retired' | 'restored', name }

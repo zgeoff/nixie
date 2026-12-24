@@ -106,8 +106,8 @@ type EditRefusal =
 - A path uses `/`, and is refused when it starts with `/` or a drive letter, or holds a backslash, a
   null character, or an empty, `.` or `..` part. One path is never both a file and a folder.
 - `buildEditedFiles(files, changes)` holds the path rules. It is a pure function from a file list to
-  a new list or a refusal. `stageEdit` reads the bytes that a `replace` needs and turns it into a
-  `put`.
+  a new list or a refusal. A `replace` that the text edit finds `too-long` is refused as
+  `too-large`. `stageEdit` reads the bytes that a `replace` needs and turns it into a `put`.
 
 ### Storing a file once
 

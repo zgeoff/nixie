@@ -202,17 +202,22 @@ interface TextEdit {
   append?: string; // added at the end, after the changes
 }
 
-function applyTextEdit(text: string, edit: TextEdit): TextEditResult;
+// maxLength counts characters
+function applyTextEdit(text: string, edit: TextEdit, maxLength: number): TextEditResult;
 
 type TextEditResult =
   | { kind: 'edited'; text: string }
   | { kind: 'refused'; refusal: { kind: 'body-and-changes' } }
   | { kind: 'refused'; refusal: { kind: 'no-match'; change: number } }
-  | { kind: 'refused'; refusal: { kind: 'many-matches'; change: number; count: number } };
+  | { kind: 'refused'; refusal: { kind: 'many-matches'; change: number; count: number } }
+  | { kind: 'refused'; refusal: { kind: 'too-long' } };
 ```
 
-Each change applies to the result of the one before it. When one fails, nothing is written.
-`body-and-changes` covers a `body` beside `changes` or `append`.
+Each change applies to the result of the one before it. When one fails, nothing is written. `change`
+is the place of the one that failed, from 0. An edit that passes `maxLength` at any point is refused
+as `too-long`, also when a later change would shorten the text again. nixie checks that before it
+builds the longer text, because 50 changes that each double a text would fill its memory. A note
+passes 50,000. `body-and-changes` covers a `body` beside `changes` or `append`.
 
 ### Checklists
 

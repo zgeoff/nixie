@@ -157,6 +157,7 @@ renderCompaction: async (_tx, _threadID, { words }) =>
 { kind: 'unchanged' }
 { kind: 'no-match'; change: number }
 { kind: 'many-matches'; change: number; count: number } // how many times it matched
+{ kind: 'too-long' } // the edit passes 1,048,576 characters, v1's limit for a file of prompts
 { kind: 'damaged'; detail: string }
 
 // instructions.versions
