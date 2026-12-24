@@ -211,7 +211,9 @@ async function removeKeys(
   // With no snapshot to remove, a removal that was cut short may still have left the bytes of its keys.
   await (snapshotIDs.length === 0 ? keys.prune() : keys.removeSnapshots(snapshotIDs));
 
-  const [left, hasLeftovers] = await Promise.all([keys.listSnapshots(), keys.readHasLeftovers()]);
+  // One after the other, because restic can stall for 5 seconds on two locks at once.
+  const left = await keys.listSnapshots();
+  const hasLeftovers = await keys.readHasLeftovers();
 
   if (hasLeftovers || left.some((snapshot) => snapshotIDs.includes(snapshot.snapshotID))) {
     throw new RepositoryError(

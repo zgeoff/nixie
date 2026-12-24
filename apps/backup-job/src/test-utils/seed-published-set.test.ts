@@ -7,6 +7,9 @@ test('it leaves finished data and its keys under the publish number and position
   const folder = createTempDir('nixie-backup-job').path;
   const repositories = { data: createTestRepository('data'), keys: createTestRepository('keys') };
 
+  await repositories.data.create();
+  await repositories.keys.create();
+
   await seedPublishedSet(repositories, { publish: 3, logSeq: 100, folder });
 
   const [data, keys] = await Promise.all([

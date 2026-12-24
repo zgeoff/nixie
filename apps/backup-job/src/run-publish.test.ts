@@ -909,6 +909,31 @@ test('it fails the withdraw of a set whose key snapshot storage kept', async () 
   await expect(running).rejects.toThrow('storage still holds keys that the job removed');
 });
 
+test('it runs one command at a time on the key repository', async () => {
+  const ctx = setupTest();
+  const running = { now: 0, most: 0 };
+
+  ctx.stage(1, 100);
+
+  ctx.keys.setHook(async () => {
+    running.now += 1;
+    running.most = Math.max(running.most, running.now);
+
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+
+    running.now -= 1;
+  });
+
+  await ctx.run();
+
+  expect({ receipt: ctx.readReceipt(1), most: running.most }).toStrictEqual({
+    receipt: { format: 1, set: 1, outcome: 'published', publish: 1 },
+    most: 1,
+  });
+});
+
 test('it fails a first set whose key repository could not be pruned', async () => {
   const ctx = setupTest();
 
