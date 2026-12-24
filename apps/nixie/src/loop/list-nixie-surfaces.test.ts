@@ -11,7 +11,7 @@ function setupTest() {
       toolName: 'notebook_find',
       input: { text: 'marrow' },
     }),
-    regular: createToolSurface({ startsLoaded: ['notebook.find'] }),
+    regular: createToolSurface(),
     start: startScriptJourney,
   };
 }
@@ -67,14 +67,17 @@ test('it gives the assistant execute alone', async () => {
   await journey.act('conversation.post', { text: 'What of the marrows?' });
   await journey.waitForReply('No marrows.');
 
+  const tools = journey.readTools();
   const [refused, ran] = journey.readResults();
 
   expect({
-    tools: journey.readTools().map((tool) => tool.name),
+    tools: tools.map((tool) => tool.name),
+    execute: tools[0]?.description,
     refused,
     ran,
   }).toStrictEqual({
     tools: ['execute', 'execute_result', 'execute_stop'],
+    execute: expect.stringContaining('\nnixie.notebook.find({ '),
     refused: 'You have no tool named notebook_find. Call it from a script, with execute.',
     ran: expect.stringContaining('"operation":"notebook.find","became":"done"'),
   });

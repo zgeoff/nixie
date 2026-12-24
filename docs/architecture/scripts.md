@@ -29,6 +29,56 @@ and stop a script are one, the regular tools are another, and neither knows of t
 [choice of tool sets](../decisions/0070-a-distribution-chooses-the-model-tools.md) belongs to a
 distribution.
 
+## What the model can call
+
+The description of `execute` ends with a list of what a script can call. The distribution says once
+which operations start loaded, and the regular tools and `execute` both follow that. The regular
+tools send a definition for each operation that starts loaded, and `tool_search` finds the rest.
+`execute` lists each one that starts loaded as a function, with a sketch of its input, a rougher one
+of its result and the first sentence of its description, and `nixie.scripts.help({ area })` gives
+the rest:
+
+```text
+reminders: set and change reminders for anything owed by a time.
+nixie.reminders.set({ text: string; dueAt: string }): { kind: "set"; reminderID: string; occurrenceID: string; dueAt: string } — Sets a one-time reminder, and returns its reminderID.
+Help has more: nixie.reminders.cancel, nixie.reminders.reschedule.
+
+These areas have functions too. Call nixie.scripts.help for an area before you call one of its functions:
+backups: take a backup now, and read how the backups are.
+```
+
+The list lets a model act in its first script, where it would otherwise spend one or more scripts on
+finding out what there is. When the list shows some functions of an area, it names the others too,
+because a model would otherwise take the ones it sees for all there are. nixie builds the list from
+what each operation already has, so a feature author writes nothing for it. The code that picks the
+functions for the list also picks them for the check of a script's calls, so the two agree on which
+operations are functions.
+
+Help gives every field of an area with its description, and what each function returns. For a word
+that names no area, help also gives the functions that match it, by the search behind `tool_search`.
+
+The list shows each result because a model otherwise guesses its fields, and a script that reads
+`body` where the function returns `note.body` loses the text without an error. The sketch of a
+result goes two objects deep, which reaches the fields of a record in a wrapper and those of each
+item in a page. An object further down shows as `object`, and a field that takes one of a few fixed
+texts shows as `string`. A result whose sketch still passes 500 characters shows as `see help`. The
+limit is just above the longest result in the standard app's list.
+
+An input whose sketch passes 400 characters shows as `see help`. The limit is about twice the
+longest sketch of an ordinary operation, and it holds back the few that would take a page. A
+sentence is cut at the same length, because a connected server's description can be any length.
+
+A transcript keeps the list it opened with. A change to the list opens no new transcript, because
+the model would lose what it read. When functions come or go, such as when a server connects, the
+turn's news names them, and the next transcript opens with the new list. Help and each new script go
+by the functions that are there now. A function whose input or result changed in an upgrade keeps
+its old sketch until the next transcript.
+
+A connected server writes the names of its fields as well as its descriptions. The list and help put
+both in quotes on the line of their area or function, with each quote and line break escaped, so no
+server can write a line that passes for one of nixie's. A line of nixie's own says that the words
+come from outside.
+
 ## The same path each time
 
 A replay hears its answers in the order that the script first heard them, so nixie stores an answer
@@ -79,6 +129,8 @@ crashes its parser.
 
 Two operations can read as one function, because names go to camel case. A script gets neither,
 since either guess could act in the wrong place. The regular tools offer both under their own names.
+A script doesn't get a connected server's tool whose name can't stand after a dot in JavaScript,
+such as `2fa`, and the regular tools offer that one too.
 
 ## Answers
 

@@ -38,7 +38,7 @@ import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import { pickTaskTools } from '../tasks/pick-task-tools.ts';
 import { collectFeatureNames } from './collect-feature-names.ts';
-import { IDLE_WAKE_SENTENCE } from './constants.ts';
+import { IDLE_WAKE_SENTENCE, STARTS_LOADED } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
 import { makeContextReader } from './make-context-reader.ts';
 import { makeThreadNames } from './make-thread-names.ts';
@@ -249,6 +249,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     words,
     ownerName,
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
+    startsLoaded: STARTS_LOADED,
     surfaces,
     toolWording: TOOL_WORDING,
     gate: skilling.gate,
