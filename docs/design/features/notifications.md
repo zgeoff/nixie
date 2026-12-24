@@ -8,12 +8,12 @@ hours. Once nothing waits, it says so without a sound. The assistant has no part
 ## The feature in code
 
 ```ts
-// NEW: modules/notifications. It knows no other feature: the app passes it each source of waiting things.
+// NEW: modules/notifications. It knows no other feature. The app passes it what can wait for you.
 const notifications = createNotifications({
   sources: [
     { label: 'Approvals', page: '/approvals', wakesOn: ['kernel.question'], read: readWaitingCards },
     { label: 'Models', page: '/models', ...modelChoice.readWaiting }, // built
-    { label: 'Backups', page: '/backups', ...backups.waiting }, // built. Its page is NEW, from backups
+    { label: 'Backups', page: '/backups', ...backups.waiting }, // built. NEW: its page, from backups
     // later ports add the computer's open ask to take over, and unfinished vault entries
   ],
   origin, // what each notification links to, and what signs in to the push service
@@ -21,7 +21,7 @@ const notifications = createNotifications({
   pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
   isSessionLive: signedIn.isSessionLive,
   hasLock: signedIn.hasLock, // locked now, or locks by itself
-  readLastShownAtMs: parts.readLastShownAtMs, // NEW on NixieParts: the web server's live.readLastShownAtMs
+  readLastShownAtMs: parts.readLastShownAtMs, // NEW on NixieParts, from the web server's live feeds
   // calls: { isLive, isRinging, onRung }, which the calls port adds
 });
 
@@ -107,10 +107,15 @@ Everything else stays as in v1. These are easy to overlook:
   until morning. The card should be there at the time you chose, and only the phone should stay
   quiet.
 - **The text for a spending stop.** nixie has no overall spending stop any more, so nothing raises
-  it.
+  it. The first choice below covers what took its place: a cap at the provider.
 
 ## Choices only you can make
 
+- **Should your phone alert when the conversation stops at your model provider's cap?** In v1 the
+  spending stop did. Today a provider counts as waiting for you only when its sign-in ended, its key
+  was refused or its key is about to run out. At a cap, the assistant would go silent and your phone
+  would say nothing. The pick is yes: the models feature adds the provider to what waits, from a
+  request refused for no credit or a used-up plan until one succeeds.
 - **Should the page also turn notifications off?** v1 can't: you sign out, or block nixie in the
   browser's settings. The pick is yes, with one button, because anything you can turn on should turn
   off in the same place.
@@ -129,8 +134,8 @@ Each acts for the browser whose session asks. All but `push` run from the page.
 | `set-quiet-hours` | keeps both times, as `HH:MM` in your zone, or none for `null`                              | a start that equals the end                                |
 | `push`            | sends one notification to one browser                                                      | a browser that is no longer on                             |
 
-- The first four change data inside nixie and widen no access. `read` changes nothing. `turn-off`
-  and `set-quiet-hours` can be undone, and so can `turn-on`, so the starter rules let them run.
+- `read` changes nothing. The next three change only what nixie keeps, can be undone and widen no
+  access, so the starter rules let them run.
 - A `turn-on` that brings the same endpoint and keys for the same session appends nothing.
 - When `turn-on` adds the first browser, it records what already waits as covered. Your phone then
   doesn't buzz for old cards.
@@ -154,7 +159,7 @@ const push = kit.operation({
     contacts: [await readPushOrigin(tx, input.browserID)],
   }),
   describe: describePush,
-  apply: (tx, input) => tx.send(input),
+  apply: async (tx, input) => tx.send(await readPushIntent(tx, input)),
   send: {
     intent: pushIntent, // the two IDs, the kind, and when a ring ends
     retry: { kind: 'never' }, // a push that may have arrived never buzzes twice
@@ -217,8 +222,9 @@ feature's own events. Each round does this, in order:
    | a page was on screen within 2 minutes               | an alert, and a silent one to a browser that shows none | 2 minutes after the page was last on screen    |
    | it is within quiet hours, and no new item is urgent | an alert                                                | when they end, or as soon as something changes |
 
-7. When this is the first round that found something due, wait 30 seconds for others to join. Then
-   append the notice with the items it covers and its browsers, and go back to step 2.
+7. Go on only once 30 seconds have passed since the first round that found something due, held or
+   not, so others can join. Then append the notice, with the items it covers and its browsers, and
+   go back to step 2.
 8. Return the earliest of the times above and every source's `nextAtMs`.
 
 - A held round appends nothing, so the next one starts from what waits then.
@@ -239,7 +245,9 @@ it because the kernel doesn't know which cards are routine.
 - `why: 'unknown-send'` is `urgent`. A ruling whose `detail.answerTakes` is `'none'`, which the
   approvals page shows as routine, is `silent`. Any other card is an `alert`.
 
-In v1, an open ask to take over the computer alerts, and an unfinished vault entry is silent.
+The ports of the computer and the vault add two more. As in v1, an open ask to take over the
+computer is an `alert`, and an unfinished vault entry is `silent`. Until the backups page exists,
+the backups source names `/notifications` as its page.
 
 ### What is stored
 
@@ -252,10 +260,12 @@ In v1, an open ask to take over the computer alerts, and an unfinished vault ent
 | `notifications.ring-asked` | the link, when the ring ends, its cause and the browsers it goes to        |                                     |
 | `notifications.pushed`     | the browser, what came of it, and the count it now shows                   |                                     |
 
-- The subjects are `notifications.browser` and `notifications.notice`, which is one decision or one
-  ring. Quiet hours are kept with the settings package, as the models feature keeps its choices.
-- Three tables come from these events: `notifications_browsers` with the count each one shows,
-  `notifications_notices`, and `notifications_pushes` with one row for each notice and browser.
+- The subjects are `notifications.keys`, `notifications.browser` and `notifications.notice`, which
+  is one decision or one ring. Quiet hours are kept with the settings package, as the models feature
+  keeps its choices.
+- Four tables come from these events: `notifications_keys`, `notifications_browsers` with the count
+  each one shows, `notifications_notices`, and `notifications_pushes` with one row for each notice
+  and browser.
 - Every `turn-on` that keeps something makes a new browser subject. A late "gone" about an old
   registration then can't remove the new one.
 - Whatever turns a browser off calls `tx.forget` on it, which erases the endpoint and the keys, in
@@ -353,7 +363,7 @@ Bring these v1 tests across:
 - `modules/api/src/push/create-push-procedures.heavy.test.ts`
 - `apps/web/src/routes/notices.browser.test.ts`, and `apps/web/src/push/`
 
-Add these, which v1 can't pass:
+Add these:
 
 - A card raised in quiet hours still alerts at their end after a restart in between.
 - A card answered in quiet hours sends nothing at their end.

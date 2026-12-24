@@ -1,171 +1,264 @@
 # Rules, mandates and approvals
 
-Rules are your standing consent: each allows, asks about or refuses the actions that match it. The
-assistant works inside them without asking. A mandate is a set of allow rules that ends at a time.
-An approval card asks you about one action, and can turn your answer into a rule. nixie also notices
-when you keep approving the same thing, and offers a rule for it.
+## What you get
 
-The rules feature owns the rules and the policy built from them. The kernel owns questions and
-answers, and the distribution owns every default. Two decisions hold the reasons:
-[the rules are the consent](../../decisions/0059-the-rules-are-the-consent.md) and
-[a task's yes is a rule change](../../decisions/0061-a-jobs-yes-is-a-rule-change.md).
+You write rules that say what nixie may do. Each rule allows an action, asks you about it or refuses
+it, and the assistant works inside the rules without asking. When nothing covers an action, you get
+a card. You answer it once, or press "Always allow" and never see that question again.
 
-## Behaviours
+For a short while you can give more freedom with a mandate, a set of allow rules that ends at a
+time. When you keep approving the same thing, nixie offers you the rule. You can read every rule in
+plain words, see when it last decided something, and test a change before you save it. The assistant
+can propose a rule change too, and you approve it on a card.
 
-| v1                                                                                                                                                                                       | v2                                                                                                                                           |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| A refusal beats an ask, and an ask beats an allow                                                                                                                                        | Kept, built                                                                                                                                  |
-| Match on action, effect, actor, task, place, plain arguments, price and a written condition, with exceptions                                                                             | Kept, built. A price is in the distribution's one currency                                                                                   |
-| A condition that fails skips an allow and holds for an ask or a refusal                                                                                                                  | Kept, built                                                                                                                                  |
-| Read a rule in the app, narrow or remove an allow rule there, and write rules in a repo                                                                                                  | Changed: write, edit, retire, restore and test any rule in the app. Built                                                                    |
-| "Always allow" on a card writes the rule and approves the action                                                                                                                         | Kept, built                                                                                                                                  |
-| No "always allow" for a click or a form fill on a web page                                                                                                                               | Kept, open, as a list in the distribution's configuration                                                                                    |
-| Suggest a rule after 3 single approvals of the same kind in 30 days                                                                                                                      | Kept, open                                                                                                                                   |
-| Stay quiet for 30 days after you decline a suggestion or let it lapse. Withdraw one when you decline such an action, and suggest none while a decline is among the last 30 days' answers | Kept, open                                                                                                                                   |
-| Offer a new task the rules it would keep asking about, on one card                                                                                                                       | Kept, built. nixie takes them back when the task ends                                                                                        |
-| A mandate holds 1 to 10 rules, ends at the next midnight unless set, and lasts 24 hours at most. A refusal names the latest end                                                          | Kept, built                                                                                                                                  |
-| A rule can name places by a list: the ones you marked known, your own, the assistant's own and a job's. A card can mark a place known, and you can block one                             | Kept, open. [Places](places.md) keeps the lists, and the distribution hands them to rules. A task's own places go, as [tasks](tasks.md) says |
-| The assistant proposes a mandate with an end, and you approve it                                                                                                                         | Kept, built                                                                                                                                  |
-| Propose a mandate yourself from a page                                                                                                                                                   | Kept, open. It starts at once, because your own change needs no card                                                                         |
-| List mandates, and end a whole one at once                                                                                                                                               | Kept, open                                                                                                                                   |
-| Tell the assistant when a mandate starts, ends early or expires                                                                                                                          | Kept, open                                                                                                                                   |
-| Widening access, raising a budget and a new site on a saved password always ask, whatever a rule allows                                                                                  | Kept, open, as a list in the distribution's configuration. Only you can raise an allowance, so it needs no entry                             |
-| Edit a mail, a memory's text or a suggested rule before you approve it. A suggested rule shows the approvals it came from                                                                | Changed: you can edit any field that its feature marks. Built, and a suggested rule keeps its examples                                       |
-| Approve, reject with a note, or put off until a time, which quiet hours can delay                                                                                                        | Changed: a card comes back at its time even in quiet hours, and only the phone stays quiet. Built                                            |
-| An action's card lapses after 3 days, and a rule, skill or prompt card after 14. A card you put off lapses one interval after it returns                                                 | Kept, open                                                                                                                                   |
-| One list holds every card, also for an unknown outcome and a locked entry. It shows which task asks, and an answer from another device closes the card                                   | Kept, open                                                                                                                                   |
-| Approve the selected cards, or all routine ones, at once                                                                                                                                 | Kept, open. A batch takes routine cards alone, so you look at each of the others                                                             |
-| A pop-up for a new card, and marked changes in a card's words                                                                                                                            | Kept, open                                                                                                                                   |
-| An approval that widens access, or that always asks, takes a passkey. One tap covers 10 minutes, except for a locked entry, which needs a new one                                        | Kept, open. The distribution sets the tap for each effect                                                                                    |
-| A card whose subject changed refuses the old answer and refreshes                                                                                                                        | Changed: the card closes, and the assistant asks again if it still wants to. Built                                                           |
-| nixie tells the assistant what you edited on a mail card                                                                                                                                 | Changed: on any card. Open                                                                                                                   |
-| The rules page shows when each rule last decided an action                                                                                                                               | Kept, open                                                                                                                                   |
-| A rule can depend on whether outside content was read                                                                                                                                    | Dropped by the owner                                                                                                                         |
-| Rule files in a repo, their conflicts, and undo on a rule change                                                                                                                         | Dropped by the owner                                                                                                                         |
-| Mark a card that always asks, and show the bounds of a rule that lifts such an ask before you can approve it                                                                             | Open. A card shows every line at once, with no mark                                                                                          |
-| Show each picture that an action would send on its card                                                                                                                                  | Open. The card names the file                                                                                                                |
-| Open the approvals page at one card from a link                                                                                                                                          | Open                                                                                                                                         |
-| Set the times that a card offers for putting it off                                                                                                                                      | Open. A card offers an hour, 18:00 and 08:00 in your zone, or a time you pick                                                                |
-| List each step that led to a card, from the first message to the task                                                                                                                    | Open. One sentence says what it came from                                                                                                    |
-| Group the cards under headings, and fold each card, its long lists and those you put off                                                                                                 | Changed: one list of whole cards, in the same order. Built                                                                                   |
-| Say in a fixed sentence why a card asks, and count down to when it lapses                                                                                                                | Changed: a card shows the words of the rule that asks, and the date and time to answer by. Built                                             |
-| Take a second press to decline, and offer "Not now" with no note on a suggested rule                                                                                                     | Changed: Reject takes one press on every card, with the note beside it. Built                                                                |
-| Hide the buttons of a card whose details are gone                                                                                                                                        | Changed: you can still reject it, and nixie refuses an approval. Built                                                                       |
-
-## In code
-
-The contracts are in two core designs: [rules](../core/rules.md) and
-[suggested rules and mandates](../core/suggested-rules-and-mandates.md). This sketch shows how the
-distribution, the cards and the pages use them.
-
-### What the distribution wires
+## The whole feature in code
 
 ```ts
+// modules/rules, built. It imports no other feature.
 const rules = createRules({
-  consent: {
-    ...CONSENT, // alwaysAsk, neverStanding, tapLevels and the rest
-    you: actors.owner.id,
-    isPresent: signedIn.isPresent,
-  },
-  placeLists,
-  cardOffers,
-  readZone: threading.readZone,
-  readTask,
+  consent, // every default below
   maxMandateHours: 24,
   suggest: { approvals: 3, windowDays: 30, quietDays: 30 },
-  news: { threadID: CONVERSATION_THREAD_ID },
+  news: { threadID: CONVERSATION_THREAD_ID }, // where a mandate's start and end are told
+  readZone,
+  readTask, // what a task may do, so a new task's rules come on one card
+  placeLists, // built, wired by the places port: '@known', '@blocked', …
+  cardOffers, // the same: "Mark shop.example known"
 });
 
 const plan = { policy: signedIn.guard(rules.policy), onAnswered: rules.recordAnswer /* … */ };
+
+// The standard choices, in the app
+const consent = {
+  you: actors.owner.id,
+  widensAccess: 'ask', // whatever lets nixie do more asks, whatever a rule allows
+  alwaysAsk: [], // each port adds its entries, listed under "Choices"
+  neverStanding: [], // no "Always allow". The computer port adds its clicks and form fills
+  neverAsk: ['memory.context'],
+  neverNamed: ['tasks.run'],
+  tapLevels: TAP_LEVELS, // which actions need no passkey tap, or a new one each time
+  isPresent: signedIn.isPresent,
+  latestWordWins: true,
+  questionLimitMs: 72 * HOUR_MS,
+  questionLimitByOperationMs, // 14 days for a skill, an instruction, a rule. NEW: 'rules.suggest'
+};
+
+// NEW, from rules. The app calls it at start, where it calls its own check of one list today.
+const issue = rules.findNameIssue({ features: plan.features, services: plan.services });
+// → "alwaysAsk names vault.add-sites, which vault doesn't have", and nixie refuses to start
 ```
-
-Rules words its own rulings. The distribution passes `renderHeld` to the assistant's tools, so the
-model reads which rule held an action.
-
-### A suggestion
-
-Rules hears each answer in the commit that takes it, as the kernel's `AnsweredAsk`. The worker
-`rules.suggest-round` finds three alike, and acts once for each suggestion:
 
 ```ts
-await context.act('rules.suggest', { suggestionID, body, approvals }, { once: suggestionID });
+await you.act('rules.change', { kind: 'write', body });
+await you.act('rules.change', { kind: 'edit', rule: 'rul_3k9a', base: 4, body });
+await you.act('rules.change', { kind: 'retire', rule: 'rul_3k9a', base: 4 }); // or 'restore'
+await you.act('rules.test', { draft: { rule: 'rul_3k9a', body }, action });
+await assistant.act('rules.propose-mandate', { title: 'Sort the calendar', expires, rules });
+
+// The capabilities table
+'rules.list': ['you', 'conversation'], // NEW: 'conversation'
+'rules.change': ['you', 'conversation'], // NEW: 'conversation'. No starter rule allows it
+'rules.history': ['you'],
+'rules.test': ['you'],
+'rules.list-standing': ['you', 'conversation'],
+'rules.propose-mandate': ['you', 'conversation'],
+'rules.end-mandate': ['you'],
+'rules.grant-task': ['you', 'conversation'],
+'rules.suggest': [], // only the feature's own worker
 ```
 
-The rule widens access, so the policy asks you. The card shows the rule in words, a form to edit it,
-and the approvals it came from. The action uses `{ type: 'rules.suggestion', id }`, so a later
-rejection of an alike action finds the open card and withdraws it.
+## What changes from v1, and why
 
-### Mandates
+- **You write any rule in the client.** v1 lets you narrow or remove an allow rule there, and the
+  rest live in files. With one place to change a rule, no two copies can disagree.
+- **The assistant can propose any rule change.** In v1 it proposes only a mandate, so you do the
+  typing for a lasting rule. The card shows the rule in words, and one that allows more takes a tap.
+- **A mandate that you start yourself starts at once.** v1 makes you approve your own proposal.
+- **A card closes when what it was about has changed.** v1 refuses your answer and redraws the card.
+  The assistant asks again if it still wants to.
+- **A card that you put off returns at the time you chose, even in quiet hours.** Only the phone
+  stays quiet, so the card is never late.
+- **You can edit any field that its feature marks, and the assistant hears what you changed.** v1
+  does this for a mail alone.
+- **The list of what always asks is configuration.** v1 fixes it in the code.
+- **nixie refuses to start when one of those lists has a wrong name.** Otherwise a renamed action
+  would stop asking, and nobody would notice.
+- **"Approve all routine" takes only cards that need no tap,** so you look at each of the others.
+
+Everything else stays as in v1. Four things are easy to miss: a condition that fails skips an allow
+but holds for an ask or a deny, one rejection stops a suggestion for 30 days, ending a mandate takes
+no tap, and a mandate's rules stop on time even while nixie is off.
+
+## What shouldn't come along
+
+- **Rule files, and the page that settles their conflicts.** The client and the assistant replace
+  them.
+- **Undo on a task's approved rules.** You can retire the rule, and nixie takes a task's rules back
+  when the task ends.
+- **Rules that depend on whether nixie read outside content.** They need every feature to track
+  where each word came from. You write a rule about the place or the action in their place.
+- **"Approve selected".** Routine cards go in one press, and each other card deserves a look.
+- **Your own list of times to put a card off to.** An hour, this evening, tomorrow morning and a
+  time you pick cover it.
+- **The warning about a rule that lifts an "always ask".** No rule can lift one in v2.
+- **Headings, folded cards, a countdown and a second press to reject.** The built page has one
+  sorted list, and each card gives the date to answer by.
+
+## Choices only you can make
+
+1. **What asks you every time, even when a rule allows it?** I'd keep the list short, for actions
+   that a broad rule would allow by accident:
+   - adding a site to a saved password
+   - opening a locked password or card
+   - a payment that repeats an unconfirmed one
+   - a task that may write the assistant's own notes, or use a model that you marked to ask first
+
+   The other way is an empty list, where a rule can allow anything except more access.
+
+2. **How do you edit a rule?** I'd use a form with the usual fields, and one box for the rest as
+   JSON, as v1's mandate form does. The built page has only the JSON box, which costs nothing more
+   but makes you learn the format.
+
+## The rules page
+
+The page is `/rules`, built as a list, a rule's page, an editor for an existing rule, a tester and a
+history. The rest of this section is new.
+
+**The list** shows each rule in words, with its name and whether it allows, asks or refuses. Under
+that come its problems, its end and when it last decided an action. An ask or a deny that reached
+its end says so, because nixie may do more from then on. The rules of a mandate sit under the
+mandate.
+
+`rules.list` returns three more fields for each rule:
 
 ```ts
-await you.act('rules.end-mandate', { mandate: 'man_4k2' }); // → { retired: [...], kept: [...] }
-await you.act('rules.list-standing', {}); // each rule, under its mandate when it has one
+words: RuleWords | null, // the words the cards use. null when the rule can't be read
+lastDecidedAtMs: number | null, // from tx.readLastCredited
+mandate: string | null, // 'man_4k2' while a mandate holds the rule
 ```
 
-A mandate that you propose from the page starts at once. The rules carry their own end, so they stop
-on time even when nixie is off. The assistant reads on its next turn that a mandate started or
-ended, and nothing wakes it for that.
+**The form** makes a new rule at `/rules/new`, and edits one that is in force:
 
-### A card
+| Field           | Rule body             | How you fill it                                          |
+| --------------- | --------------------- | -------------------------------------------------------- |
+| Name            | `name`                | one line                                                 |
+| Ruling          | `ruling`              | allow, ask or refuse                                     |
+| Actions         | `effects`             | one a line, such as `mail.send` or `mail.*`              |
+| Places          | `impact.destinations` | one a line, as its kind and its ID, or nowhere           |
+| Asked by        | `cause`, `subjects`   | one a line, such as a task                               |
+| Price           | `impact.price`        | at most, in dollars                                      |
+| Ends            | `expiresAtMs`         | a date and time, or never                                |
+| Note            | `note`                | your own words. A condition needs one                    |
+| Everything else | the other fields      | a JSON box, for checks, exceptions, a condition and more |
 
-A card draws what the kernel's question holds, and the detail that rules put in its reason:
+The form keeps a field that it can't show in the JSON box, so saving never drops one.
 
-| The card shows                               | From                                                                 |
-| -------------------------------------------- | -------------------------------------------------------------------- |
-| what the action does, and lines you can edit | `description`                                                        |
-| what changed in a text                       | an `html` line that the feature draws, with old and new words marked |
-| "Always allow", with the rule in words       | `detail.always` and `detail.alwaysWords`                             |
-| "Mark shop.example known"                    | `detail.offers`. The page runs the offer as you, then approves       |
-| whether approving takes a tap                | `detail.answerTakes`: `'none'`, `'recent'` or `'fresh'`              |
-| the task or thread that waits                | the question's `cause`                                               |
+- Saving an edit sends the version you started from. When the rule changed since, the page shows the
+  new one and offers "Save over version 5". This is built.
+- **Retire** and **Restore** each take one press. Either takes a tap when nixie may do more after
+  it, such as when you retire a deny.
+- **Forget** uses the client's shared forget. A deny or an ask takes a tap.
 
-The pop-up for a new card belongs to the system half of the web client.
+**The tester** answers "what would happen if". You describe one action, and it shows the ruling with
+the rules as they stand and with your draft. It gives the same answer as the real check, price
+included. It works for a new rule too, and gains three fields that `rules.test` already takes:
+`effects`, `contacts` and `cause`. Without them it can't answer for an action that names one effect
+of several, or for a rule about a task. The result gains `draft.words`, so you can read what you
+wrote.
 
-For several cards, the page sends one `kernel.answer` for each, with the version it drew. A stale
-card fails without undoing the others. "Approve all routine" takes the cards whose `answerTakes` is
-`'none'`.
+**Mandates** sit at the top of the page, the ones in force first, each with its title, its rules in
+words, its end and **End now**. **Start a mandate** takes a title, an end and 1 to 10 rules in the
+same form. With no end it stops at the next midnight, and 24 hours is the most. It takes a tap.
 
-The assistant reads what you edited in `edits` on the action's result, late or not:
-`{ path, label, value?, isPrivate? }`. An approval that you edited never counts toward a suggestion.
+The page reads mandates from `rules.list-standing`. That operation returns only the caller's own
+mandates today, so you'd miss the assistant's and it would miss yours. It returns everyone's, as in
+v1.
 
-### The rules page
+## The approvals page
 
-The page lists the rules in force and the mandates, and lets you write, edit, test, retire and
-restore a rule. Each rule shows when it last decided an action, from `tx.readLastCredited`. An edit
-that widens takes a tap, and one that narrows takes none.
+The page is `/approvals`, in the system half of the client, and the core owns what
+[a card holds](../../architecture/cards-and-answers.md). Reading, answering, editing text, putting
+off, "Always allow", taps and "Approve all routine" are built. These five are left:
 
-## A suggestion, with everything in the middle
+- **Offers.** Each entry of `detail.offers` is a button, such as "Mark shop.example known". It runs
+  the offered operation as you, then approves the card. When the operation is refused, the card
+  stays open and shows why.
+- **Editing a suggested rule.** The card's `Rule` field has `edit.kind: 'schema'`. The page opens
+  the form above, filled from the action's input, and sends the whole body as one edit.
+- **Pictures.** A field with a file that is a picture shows it, scaled to the card. A `point` draws
+  a ring at that spot, such as where nixie wants to click. A file that was forgotten or can't load
+  shows as its name, as today.
+- **One card by itself.** `/approvals/$question` shows one card, whatever became of it.
+- **A new card pops up.** It shows whole, above any page but this one, with a link that counts the
+  others. The card in front stays until you answer or dismiss it, so a newer one never lands under
+  your finger. Dismissing hides it in this tab, and it still waits on the page. It closes when you
+  answer it on another device. A card that you put off pops up when it returns.
 
-You approved two mails to a library, and a third card is open.
+## What the assistant is told
 
-1. **You approve during a pause.** nixie holds the answer. When you resume, the claim commits, and
-   `recordAnswer` keeps the answer with the time you gave it. The round then finds three alike.
-2. **A crash after `rules.suggestion-made`.** The next round acts the same suggestion under the same
-   ID, so there is one card.
-3. **You forget one of the three mails.** Its kept answer goes with it, and the round withdraws the
-   suggestion.
-4. **You answer the same card on two devices.** The first answer counts. The second gets `closed`,
-   and rules hears one answer.
-5. **You reject a fourth mail while the suggestion is open.** The same commit withdraws the
-   suggestion, and rules suggests nothing alike while that rejection is inside the window.
-6. **`recordAnswer` throws.** Your answer stands, it counts toward nothing, and nixie's health shows
-   the fault.
+- A held action says which rule holds it, and a refused one gives the rule's note. This is built.
+- An approval says what you edited, by field. A private field says only that it changed.
+- A mandate that starts or ends is a message that wakes nothing. This is built.
+- `rules.list` gives it each rule's body and version, so it can propose an edit. A proposal made
+  from an old version is refused with the current one.
 
-Rules reaches no outside service, so a silent one can't stop it.
+## Names in the consent lists
 
-## Core designs it uses
+`rules.findNameIssue` reads every name in the consent options against the features that the app
+installs:
 
-- [Rules](../core/rules.md), and
-  [suggested rules and mandates](../core/suggested-rules-and-mandates.md).
-- [Cards and answers](../../architecture/cards-and-answers.md): `onAnswered`, edits, and which cards
-  wait. The assistant's tools word your edits, and a held action through `renderHeld`.
-- [Devices and taps](../core/devices-and-taps.md): the guard, the window after a tap, and
-  `isPresent`.
-- [Threads and triggers](../core/threads-and-triggers.md): the news of a mandate, and `readZone`.
-- [The web client](../core/web-client.md): the pages.
+| List                                                                      | Must name                               |
+| ------------------------------------------------------------------------- | --------------------------------------- |
+| `alwaysAsk`, `neverStanding`                                              | an effect                               |
+| `tapLevels`                                                               | an effect or an operation               |
+| `neverAsk`, `questionLimitByOperationMs`, the operations of `widenByRule` | an operation                            |
+| `neverNamed`                                                              | a type of thing that a feature declares |
 
-## Open choices
+- It returns one sentence with each wrong name and its list, or null. nixie then refuses to start,
+  with the reason `consent`, as it does today for the 14-day list.
+- A name whose feature isn't installed is no issue, so an app can leave a feature out.
+- It lives in rules, because rules defines the lists, and every app with rules needs the check. It
+  replaces the app's `find-consent-issue.ts`.
+- It comes before the first port that fills `alwaysAsk`.
 
-- **Which actions always ask.** Beyond widening access, the standard list names a new site on a
-  saved password, a locked entry, and a task that may write the assistant's own notes. Each feature
-  that reaches outside nixie proposes its entries, and the owner picks.
+## When something arrives in the middle
+
+The engine's cases are built, and [rules](../core/rules.md) and
+[suggested rules and mandates](../core/suggested-rules-and-mandates.md) hold them. The pages add
+three:
+
+- **You edit a rule while a card waits.** Your answer still counts, unless a deny came after it.
+- **You forget a rule on another device while its page is open.** The page says that it's gone, and
+  your draft stays until you leave.
+- **The same press arrives twice.** The second returns what the first did, so one press never writes
+  two rules.
+
+Each action today also works out the problems that only the rules page shows. The policy stops doing
+that and reads the rules alone.
+
+## How it's built
+
+The engine, its tables, events and workers are built. Six steps are left:
+
+1. `findNameIssue`, and `rules.suggest` on the 14-day list.
+2. The new fields of `rules.list` and `rules.test`, everyone's mandates in `rules.list-standing`,
+   and a policy that works out no problems.
+3. `rules.list` and `rules.change` for the conversation.
+4. The rules page: words, the form, new, retire, restore and forget, the tester's fields, mandates.
+5. The approvals page: one card, pictures, the rule form, offers.
+6. The pop-up.
+
+Carry these v1 tests across:
+
+- `apps/web/src/mandate/`: `mandate-form.test.tsx` and `to-mandate-expiry.test.ts`
+- `apps/web/src/routes/`: `mandates.test.tsx` and `mandates.browser.test.ts`
+- `apps/web/src/rule/`: `rule-condition.test.tsx` and `rule-draft.test.ts`
+- `apps/web/src/approval/`: `approval-card.test.tsx`, `collect-toast-approvals.test.ts` and
+  `use-thread-approvals.test.tsx`
+
+New tests cover a wrong name in each consent list, a name whose feature is left out, a tester that
+agrees with the real check for one named effect, and a mandate of the assistant's that you can see.
+
+With `bun verify`, extend the maps for rules and approvals. Write a rule in the form, test it, save
+it and see the assistant act without a card. Start a mandate, then end it. Ask the assistant for a
+rule, and approve its card. Edit a suggested rule on its card. Answer a card from the pop-up.

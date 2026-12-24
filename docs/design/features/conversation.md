@@ -73,6 +73,7 @@ const chatting = createConversation({
   readDeviceName,
   idleWake,
   readCalls: (wired, query) => agent.readCalls(wired, query), // NEW, an option of this feature
+  tellsForgets: true, // NEW, an option of this feature
 });
 
 // Who may call what
@@ -104,7 +105,10 @@ Everything else stays as in v1. These behaviours are easy to miss:
   press Send or Discard.
 - Your messages, the replies and the tools stand in the order they happened, during a turn and after
   a reload.
-- A new message while the assistant works joins the turn that is open.
+- A new message while the assistant works joins the turn that is open, once the model's current
+  answer ends.
+- A line tells the assistant when you forget a message, and a setting turns that line off.
+- Blank space that you typed at either end of a message goes before it sends.
 - The page follows new messages only while you are at its end, and a link opens at its message.
 - The page says how full the context is, where a summary replaced older messages, and when a summary
   failed.
@@ -120,6 +124,16 @@ Everything else stays as in v1. These behaviours are easy to miss:
   offers the forget.
 - **Unsent messages that outlive a sign-out.** They sit in plain browser storage. The page says how
   many there are, and signing out removes them.
+
+## Choices only you can make
+
+**Does a new message cut off the answer that the assistant is writing?** I'd say yes. You could then
+correct the assistant mid-sentence, without pressing Stop. Its next answer would start from your
+message, and a tool that is already at work would finish. The model provider may charge for the part
+that was cut.
+
+Today a message waits until the answer ends, in v1 too, although the session prompt tells the
+assistant that a message cuts it off. If you say no, that sentence leaves the prompt.
 
 ## The detail a builder needs
 
@@ -169,7 +183,8 @@ apply: async (tx, input) => {
 ### What the assistant is told
 
 - When you forget a message, the assistant reads one line that names you and the message's ID, such
-  as "Robin forgot message 7d20…". It wakes for nothing.
+  as "Robin forgot message 7d20…". It wakes for nothing. With `tellsForgets` off, nixie sends no
+  such line.
 - When the assistant forgets one, it reads the tool's result and no such line, because the line
   would credit you with what the assistant did. The operation delivers the line only when the forget
   came from outside the thread.
@@ -185,6 +200,8 @@ apply: async (tx, input) => {
 - It reads from the browser's input events what you pasted and what you dropped, and moves each span
   as you edit around it. When an edit arrives with no such event, the spans no longer fit, so the
   whole message counts as typed.
+- Sending trims the blank space you typed at either end, and moves the spans to match. It leaves the
+  space inside a pasted or dropped part alone.
 - An unsent message keeps its spans beside its text and files, so a paste is still marked when it
   goes out later. The [web client](../core/web-client.md) owns that record.
 
@@ -196,8 +213,8 @@ await nixie.act('agent.turns', { threadID, sinceMs }); // since the oldest messa
 await nixie.act('agent.transcript', { threadID }); // the newest 200 records, in order
 ```
 
-- The page folds each run of tools into one line, such as "Used 3 tools", between the messages it
-  happened between. The transcript gives that order.
+- The page folds tools that follow each other into one line, such as "Used 3 tools", and puts it
+  between the messages where they happened. The transcript gives that order.
 - A turn older than the transcript's 200 records has one line, above its reply. `agent.turns` holds
   the newest 200 turns, and a message before those shows no tools.
 - A tool opens in place with its input, its result and a control to forget them, from the same
@@ -249,8 +266,8 @@ trigger, search, unsent messages, Stop and the failure notice are built. These s
 1. Add `pasted` and the length limit to `conversation.post`, and spans to the unsent message.
 2. Finish the composer: the picker, the camera, paste, drop, recordings and the notices.
 3. Draw turns from `agent.turns` and the transcript, with tools that open in place.
-4. Add `actionID` and the assistant to `conversation.forget`, and hold back the line about you when
-   the assistant forgets.
+4. Add `actionID` and the assistant to `conversation.forget`. Add `tellsForgets`, and hold back the
+   line about you when the assistant forgets.
 5. Add the link to a message, the line about backups and the switch.
 6. Update the chat journey of `bun verify`, which today says that tools go after a reload and that
    only you can forget.
@@ -259,7 +276,9 @@ These v1 tests say what must still hold:
 
 - `apps/web/src/components/composer.test.tsx`, `outbox-item.test.tsx`, `step-group.test.tsx`,
   `summary-marker.test.tsx`, `transcript-switch.test.tsx` and `forget-control.test.tsx`
-- `apps/web/src/components/conversation-scroller.browser.test.ts`
+- `apps/web/src/components/conversation-scroller.browser.test.ts` and
+  `build-trimmed-message.test.ts`
+- `apps/server/src/config/forget-notices-config-schema.test.ts`
 - `apps/web/src/conversation/parse-linked-message.test.ts` and `format-compaction.test.ts`
 - `libs/contract/src/span/build-span-state.test.ts` and `pick-span-source.test.ts`
 - `apps/server/src/forget/build-log-forget-tool.heavy.test.ts`

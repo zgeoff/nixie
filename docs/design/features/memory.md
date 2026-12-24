@@ -1,145 +1,365 @@
 # Memory
 
-Memory holds the facts the assistant knows about you, about the two of you and about itself. Each
-fact is one item with a gist, a topic and the records it came from, so you can check it. Pinned
-items open every conversation. Others come up when a message mentions them.
+## What you get
 
-## Behaviours
+nixie remembers facts about you, about the two of you and about itself, and each fact says where it
+came from. The few facts you pin are in front of the assistant all the time. It also sees a short
+index of the rest, and a fact comes up by itself when your message mentions it. The assistant
+writes, corrects, sorts and retires facts without asking, and each change shows under the turn with
+an undo. On the memory page you find a fact among hundreds, correct it, retire it, or forget it for
+good.
 
-| v1                                                                                                                                           | v2      | Why                                                                           |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------- |
-| Remember a fact with a subject, a gist, a topic, trigger phrases and an end date                                                             | kept    | The gist, the topic and at least one source are required                      |
-| Cite 1 to 20 events that the fact came from                                                                                                  | changed | `from` cites any record nixie keeps, such as a note or a photo                |
-| An edit keeps its sources and adds new ones. A merge brings the sources of each merged item, and the assistant retires those items after it  | kept    |                                                                               |
-| Recall by words or meaning, by ID, by topic, or page through everything                                                                      | kept    |                                                                               |
-| An index of topics and gists as a conversation opens, folded to fit 3,000 tokens. You can change that size, or turn the index off            | kept    |                                                                               |
-| Pinned items open the conversation in full, inside a token budget that you can change. Changes to them reach the next turn                   | kept    |                                                                               |
-| Trigger phrases bring up an item in a turn, except one that the thread already holds or has just written                                     | kept    |                                                                               |
-| Move a topic with its sub-topics, or up to 200 items, to another topic and subject. A move of nothing, or to where the items are, is refused | kept    |                                                                               |
-| Usage of each item, and a list of items that nothing surfaced lately                                                                         | kept    |                                                                               |
-| Up to 3 related memories after a reminder is set, a task, a scheduled task or a coding job starts, or a skill changes                        | changed | They arrive as context after the step, so no other feature knows about memory |
-| News in the next turn of items that changed outside the conversation                                                                         | kept    |                                                                               |
-| You pin, retire, restore and forget on a page, with lists by state and a history                                                             | kept    |                                                                               |
-| Forget up to 100 retired items together, with one confirmation. The whole set is refused when one was restored, and a crash half way resumes | kept    |                                                                               |
-| Export every item with its versions and sources                                                                                              | kept    |                                                                               |
-| A notice of each change under the turn, with undo                                                                                            | kept    |                                                                               |
-| Provenance reads `owner` only when every source is your own message, and the step read nothing else                                          | changed | v2 records who wrote the version, and each source shows its own kind          |
-| Two spellings of a topic that differ in case are one topic, in its first spelling                                                            | kept    |                                                                               |
-| Restoring a retired item was yours alone                                                                                                     | changed | The assistant may restore one too                                             |
-| Choosing what a folded topic shows, the Keep button, and the setting for the index's order                                                   | dropped | You chose to leave out all three                                              |
-| Limits: a gist of 80 characters, a topic of 40, 5 trigger phrases of 60, and a recall of 100 items                                           | kept    | The built limits differ, and the assistant sees them                          |
-| Recall falls back to words, and says so, while search by meaning isn't ready                                                                 | kept    |                                                                               |
-| A write with an invisible character is refused                                                                                               | kept    |                                                                               |
-| Settings for how readily a trigger phrase matches, and for the pages of the index                                                            | kept    | They become options of the feature                                            |
-| An export stops when the browser locks                                                                                                       | kept    |                                                                               |
+## The whole feature in code
+
+```ts
+// The assistant saves a fact.
+await act('memory.remember', {
+  subject: 'owner', // 'owner' is about you, 'shared' about you both, 'self' about the assistant
+  text: 'The library opens at ten on Sundays.',
+  gist: 'library Sunday hours',
+  topic: 'Places/Library',
+  triggers: ['library opening hours'], // optional phrases that bring the fact up in a turn
+  from: [{ type: 'threads.message', id: messageID }], // the model writes msg_ad3a
+});
+// => { kind: 'written', itemID, shortID: 'mem_7k2p', version: 1 }
+
+// modules/memory
+export function memory(options: MemoryOptions) {
+  const kit = defineFeature<MemoryTables>()({
+    name: 'memory',
+    subjects: { item: { shortIDPrefix: 'mem' } },
+    migrations: [...items.migrations, ...MEMORY_MIGRATIONS],
+    uses: { search: search.use(MEMORY_TEXTS), phrases: search.use(MEMORY_PHRASES) },
+  });
+
+  return kit.feature({
+    about: 'store, change and retire the facts you keep in memory.',
+    operations: {
+      'memory.remember': …, 'memory.edit': …, 'memory.retire': …, 'memory.restore': …,
+      'memory.pin': …, 'memory.recall': …, 'memory.context': …, 'memory.forget': …,
+      'memory.notices': …, 'memory.undo': …,
+      'memory.move-topic': …, // NEW, memory
+      'memory.list-unused': …, // NEW, memory
+      'memory.list': …, // NEW, memory: the lists of the page, and its export
+      'memory.list-citing': …, // NEW, memory: the facts that cite what you are about to forget
+    },
+    projections: [items, facts, usage /* NEW, memory */],
+    inMemory: [labels /* NEW, memory: each gist and topic, for the index */],
+    workers: [lapse],
+  });
+}
+
+// apps/nixie: the wiring
+const remembering = memory({
+  isOwner,
+  ownerName,
+  pinnedCoreTokens: 2000,
+  indexTokens: 3000, // NEW, memory. 0 turns the index off, and any other size is at least 3,000
+  triggers: { items: 3, minScore: 6.4, minSimilarity: 0.57 }, // NEW as an option, memory
+  tellsForgets: true, // NEW, memory
+  readLinksTo: notes.readLinksTo, // NEW, the notebook's read port
+});
+
+const remember = makeMemoryContext({
+  includesThread: () => true,
+  includesStatus: (threadID) => threadID === CONVERSATION_THREAD_ID,
+  includesNews: (threadID) => threadID === CONVERSATION_THREAD_ID, // NEW, memory
+  // NEW, memory: the actions worth a look for related facts. coding.start is NEW too, coding's
+  relatedAfter: ['reminders.set', 'tasks.create', 'coding.start', 'skills.write', 'skills.edit'],
+  nowMs,
+  ownerName,
+});
+
+// apps/nixie: who may call what
+const threads = ['conversation', 'tasks'];
+({
+  'memory.remember': ['you', ...threads], // the same for edit, retire, restore, pin and recall
+  'memory.move-topic': ['you', ...threads], // NEW
+  'memory.list-unused': ['you', ...threads], // NEW
+  'memory.context': ['you', 'context'], // each turn's own read, which no model sees as a tool
+  'memory.forget': ['you'], // the same for notices and undo
+  'memory.list': ['you'], // NEW
+  'memory.list-citing': ['you'], // NEW
+});
+
+// Memory needs no starter rule of its own. allow-reads covers its reads, and allow-undoable-changes
+// covers its writes. consent.neverAsk holds memory.context, so only a deny keeps it from a turn.
+```
+
+## What changes from v1, and why
+
+- **A fact cites any record nixie keeps, not only an event of the log.** `from` takes a message, a
+  note, a photo or an action. Forgetting one version of a cited note leaves the citation whole.
+- **The assistant may restore a fact.** It could already retire one, and you can undo either.
+- **A new task reads memory and gets its tools, unless whoever starts it leaves them out.** In v1 a
+  task had neither until it was given them.
+- **Related facts come as context after the step, not inside another tool's result.** Reminders,
+  tasks, coding jobs and skills then never know that memory exists, and a forget leaves no copy in
+  their results.
+- **You can correct a fact on the page.** v1 let you only pin, retire, restore and forget, so you
+  had to ask the assistant to fix a word. The page is built to hold hundreds of facts, with search
+  first.
+- **One forget takes one fact or up to 100.** The set goes in one transaction, so no forget stops
+  half way, and the "Finish the forget" button goes.
+- **The page builds the export file from the lists it can already read.** No copy of your memory is
+  then stored in nixie for a later forget to chase.
+- **An unpinned fact is told apart from an ended one by its end time.** The assistant now hears
+  "ended" for a pinned fact whose time ran out, also after nixie has retired it.
+- **Three controls go:** which 3 facts a folded topic shows, the order of the index, and the "Keep"
+  button of a notice. A folded topic always shows its 3 newest facts, the order had one value, and
+  "Keep" left the fact as it was.
+
+Everything else stays as in v1. These are easy to miss:
+
+- A new fact needs a gist, a topic and at least one source.
+- Two spellings of a topic that differ in case are one topic, in its first spelling. v2 stores lower
+  case today.
+- The limits the assistant sees are v1's, because the index is sized for them: a gist of 80
+  characters, a topic of 40, 5 triggers of 60, and 100 facts in one recall. v2 has 200, 100, 10 of
+  100, and 50 today.
+- Restoring a fact whose end time has passed drops the end time. v2 refuses it today, and the page
+  offers no way out.
+- You can unpin a retired fact. v2 refuses it today, although the page shows the button.
+- An edit keeps every source, and a merge keeps the sources of each merged fact.
+- A trigger never brings up a pinned fact, a fact the thread still holds at that version, or one the
+  thread has just written. Your name and the assistant's match nothing.
+
+### What shouldn't come along
+
+- **The permission for a task to write notes about the assistant and nothing else.** It existed
+  because a task had no memory tools. Now a task has them, and a rule or its list of actions narrows
+  them.
+- **The old proposals, the quotes stored in place of sources, and the versions a purge wrote.** They
+  are formats of earlier releases, and nothing in v2 writes them.
+
+## Choices only you can make
+
+- **What a fact says about trust.** v1 marks a fact as yours only when every source is your own
+  message and the step read nothing from outside. v2 marks it as yours only when you wrote it.
+  **Pick:** keep v2's mark, which says who wrote the fact, and name its first 3 sources beside it
+  each time the assistant reads it. The assistant then sees that a fact came from an email, and no
+  code judges what a whole step had read.
 
 ## Operations
 
+A change to a fact takes its `version`, and refuses with `STALE_VERSION` when an edit came first.
+The inputs called `item` today become `itemID`.
+
 ```ts
-// memory.remember
-{
-  subject: 'owner',
-  text: 'The library opens at ten on Sundays.',
-  gist: 'library Sunday hours',
-  topic: 'places/library',
-  triggers: ['library'],
-  from: ['msg_ad3a'],
+interface NewFact {
+  subject: 'owner' | 'shared' | 'self';
+  text: string; // 2,000 characters, or 6,000 for 'self'
+  gist: string; // one line of 1 to 80 characters, shown in the index
+  topic: string; // one line of 1 to 40 characters. The first slash starts a sub-topic
+  from: SubjectRef[]; // 1 to 20
+  triggers?: string[]; // 5 at most, of 60 characters each
+  until?: Time; // the fact ends then, and leaves search and turns
+  isPinned?: boolean;
 }
-// => { kind: 'written', itemID, shortID: 'mem_7k2p', version: 1 }
 
-// memory.edit adds mergedItemIDs; the merged items stay active until memory.retire.
-// memory.move-topic takes { from, to } or { items, to }, where each side is
-// { topic: 'places', subject: 'owner' }.
-// memory.forget-retired takes the items the page showed.
-// memory.recall adds { topic }, { topics: true } and { after }.
-// memory.list-unused takes { days }.
-// memory.export and memory.list-citing are yours alone.
+// memory.edit: the fields left out stay as they are, and from adds sources
+type Edit = { itemID: string; version: number } & Partial<Omit<NewFact, 'isPinned'>> & {
+  mergedItemIDs?: string[]; // NEW. 1 to 20, whose sources this fact takes over
+};
+
+// memory.recall: at most one of query, itemIDs, topic and topics. With none, the newest facts
+interface Recall {
+  query?: string;
+  itemIDs?: string[];
+  topic?: string; // NEW. Its gists, with its sub-topics, 200 a page
+  topics?: true; // NEW. Every topic with its count
+  subjects?: Subject[];
+  includeRetired?: boolean;
+  includeHistory?: boolean;
+  limit?: number; // 100 at most, 20 when left out
+  after?: string; // NEW. The next page of a list
+}
+
+// memory.move-topic, NEW
+{ from: { topic: 'Places', subject: 'owner' }, to: { topic: 'Town', subject: 'owner' } }
+{ items: ['mem_7k2p', 'mem_9f3c'], to: { topic: 'Town', subject: 'shared' } } // 200 at most
+// => { kind: 'moved', active: 12, retired: 3 }
+
+// memory.list-unused, NEW
+{ days: 60 } // 1 to 3,650, with after for the next page
+// => { items, sinceMs, after }, each item with its gist, lastSurfacedAtMs and hasSilentTriggers
+//    hasSilentTriggers: no trigger ever brought it up. sinceMs: when the counts start
+
+// memory.list, NEW
+// 50 a page. A forgotten fact is a short ID and its times
+{ state: 'active' | 'pinned' | 'ending' | 'retired' | 'forgotten', includeHistory?, after? }
+// => { items, after, core: { items, tokens, budgetTokens } }
+
+// memory.forget
+// NEW as a list of 1 to 100, each as the page showed it
+{ items: [{ itemID, version, state: 'retired' }] }
+// => { kind: 'forgotten', itemIDs, mayLeaveQuotes? }
+
+// memory.list-citing, NEW
+{ subject: { type: 'threads.message', id } } // => { items: [{ itemID, shortID, gist }], count }
 ```
 
-- A move that waits on a card moves only the items that the card showed.
-- A merge keeps every source, also past 20. The limit of 20 is on what one call may cite.
-- `memory.export` stages one file in `prepare` and saves it with each item in `copies`, so
-  forgetting an item erases the export too. A forgotten item is an ID and a time.
+| Operation                            | Impact                | Its card                                                          | Refuses                                                                                                 |
+| ------------------------------------ | --------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `memory.remember`                    | a change you can undo | the text, which you can edit, the gist, the topic and the sources | `UNKNOWN_SOURCE`, `TEXT_TOO_LONG`, `INVISIBLE_CHARACTER`, `UNTIL_PASSED`, `PINNED_CORE_FULL`            |
+| `memory.edit`                        | a change you can undo | the new text, which you can edit, and each label that changes     | the same, and `NOT_FOUND`, `UNCHANGED`, `DAMAGED`                                                       |
+| `memory.retire`, `memory.restore`    | a change you can undo | the fact's text                                                   | `NOT_ACTIVE` or `NOT_RETIRED`. A restored pinned fact must fit: `PINNED_CORE_FULL`                      |
+| `memory.pin`                         | a change you can undo | the fact's text                                                   | `PINNED_CORE_FULL`, and `NOT_ACTIVE` for a pin alone                                                    |
+| `memory.move-topic`                  | a change you can undo | both topics, how many facts move, and the gist of each            | `EMPTY_MOVE`, `SAME_TOPIC`, `TOPIC_TOO_LONG`, `NOT_FOUND`, `PINNED_SUBJECT_MOVE`, `INVISIBLE_CHARACTER` |
+| `memory.forget`                      | can't be undone       | the page's own confirmation                                       | `STALE_ITEMS`, with the facts that changed, and nothing is forgotten                                    |
+| the reads: recall, context and lists | none                  | none                                                              | recall names what it can't find in `missing`                                                            |
 
-## Usage
+- A refusal for length says by how much the text is over.
+- Each write names its fact and its new sources in `uses`. A later change to the fact withdraws the
+  waiting card, and so does the fact's end.
+- `memory.edit` leaves merged facts active. The assistant retires them after it.
+- A move is one transaction and takes sub-topics and retired facts along. When it waited on a card,
+  it leaves a fact that joined the topic after the card was made. Order the two by the fact's
+  `changedSeq` and `tx.action.startedSeq`.
+- A pinned fact can't change its subject. Unpin it first.
+- A restore that drops a passed end time writes a version without it, then restores it, in one
+  apply.
+- `memory.recall` adds up to 25 linked notes to a fact, with how many dispute or replace it. It asks
+  `readLinksTo` only when `tx.action.holds('notebook.read')`.
+- Each recalled fact has its usage: "came up 14 times (9 in searches, 5 by itself), last 3 days
+  ago".
 
-`memory.context` and `memory.recall` append `memory.surfaced`, whose clear fields hold item IDs and
-the reason: a trigger, a search, the index or a related lookup. Both stay reads, because they
-declare the event with `recordsUse: ['memory.surfaced']`. A projection counts the events. The event
-holds no words, so nothing needs erasing from it when a source is forgotten.
+## What the assistant is told, and when
 
-## What a turn reads
+One context source reads `memory.context` for the thread, and its blocks come in this order:
 
-One context source gives all of it, in this order: the pinned items, the index, news, and the items
-that the text brought up. The index comes only when `opening` is set. `shownItems` says what the
-thread already holds:
+1. **As a transcript opens:** every pinned fact in full, then the index.
+2. **At a later turn:** the pins that changed, and the news.
+3. **At any turn with text:** up to 3 facts whose triggers match it.
+4. **After a step that changed something:** up to 3 related facts.
+
+- **The index** groups unpinned active facts by subject, then topic, newest first. A topic with more
+  than 25 facts opens folded. To fit `indexTokens`, fold the biggest open sub-topic, then the
+  biggest topic, and then drop the smallest topics into a last line, "and 6 more topics with 11
+  items".
+- **News** is what changed since the thread was last told, in any other thread, on the page or by an
+  end time. Two changes to one fact give one line. A forgotten fact gives its short ID alone, unless
+  `tellsForgets` is off. Pins are left out, because their own block tells of them.
+- **A related lookup** happens when `query.changed` holds an operation in `relatedAfter`. It
+  searches by that action's content, with the floors of the triggers. It gives nothing to a thread
+  without memory. When it fails, or takes over the 3 seconds that the agent allows, the model hears
+  nothing and the operator's log gets one line.
+- **A new task** gets the pinned facts, the index and the facts whose triggers match its brief.
+  nixie never searches memory with the brief, because the task can search when it wants to.
+- **An ended pin** still has its pin, and its current version has an `until_ms` at or before now.
+  Read both for each pin the thread was told of, never from the list of active pins, because the
+  lapse worker has often retired the fact by then. Any other lost pin reads as unpinned.
+
+The thread remembers what it was told as shown items, so nothing needs a table:
 
 ```ts
-shownItems: ['memory:5c1e…@4', 'memory-index:all@0', 'memory-news:k9@0'];
+shownItems: [
+  'memory:5c1e…@4', // a fact, at the version it was shown
+  'memory-pinned:all@0', // as today, with one per pin
+  'memory-news:all@48213', // NEW. Told of every change up to this place in the log
+];
+
+// The distribution passes this to the tool surface beside the one of skills, so a fact that the
+// thread recalled or has just written counts as shown.
+listShownItems: remembering.listShownItems, // NEW, memory
 ```
 
-- The distribution puts `memory.context` on the `neverAsk` list of the [rules](../core/rules.md), so
-  a turn keeps its memory under a rule that asks before reads. A deny stops the read, and nixie
-  tells the model. What an earlier turn read stays in the transcript.
-- News is what changed after the newest `memory-news` item, read from memory's own events. An item
-  made and lapsed between two turns gives one line.
-- An item that this thread wrote counts as shown by the write itself, so the next turn doesn't
-  repeat it.
+News finds a forgotten fact with `tx.readIsErased(item, toldSeq)`, and asks only when
+`tx.readLastForgetSeq()` is past `toldSeq`.
 
-## Related memories
-
-Memory looks for related items after a step that changed something. It learns what changed from the
-loop, so no other feature knows that memory exists:
+## Events and tables
 
 ```ts
-// The agent asks each source again once the calls of an answer have ended:
-// { text: '', changed: [{ operation: 'reminders.set', text: 'Return the library books' }], … }
+// memory.item-written, -edited, -retired, -restored and -flagged, as today
+payload: { text, gist, topic, triggers, subject, untilMs, sources }, // sealed
+clear: { memory: { subject, provenance, untilMs, byOwner, lapse, threadID /* NEW, for news */ } },
+references: [{ role: 'cites', target: source }], // forgetting a source leaves the fact
 
-// The distribution says which changes are worth a lookup.
-makeMemoryContext({
-  relatedAfter: ['reminders.set', 'tasks.create', 'coding.start', 'skills.write', 'skills.edit'],
-});
+// memory.surfaced, NEW: one event for each fact shown, and it holds no words
+subject: item,
+clear: { reason: 'search' | 'trigger' | 'related' | 'named' }, // named: recalled by its ID
+
+interface MemoryUsageRow { // memory_usage, NEW
+  item_id: string;
+  searches: number;
+  triggers: number;
+  related: number;
+  named: number;
+  last_at_ms: number | null; // by any reason but named
+}
 ```
 
-- `text` joins the input fields that the operation declares as `content`. A private action gives no
-  text.
-- The lookup shares 3 seconds with the other sources, and gives at most 3 active items that the
-  thread doesn't hold. When it fails or runs out of time, the source returns nothing, the model
-  reads nothing about it, and the operator log gets one line.
-- A block names its items in `sources`, so a forget takes it out of the transcript.
-- An action that waits for an answer gives its related items when its late result arrives.
+- `memory.recall` and `memory.context` declare `recordsUse: ['memory.surfaced']`, so they stay
+  reads. The index, a topic's page and `memory.list` record nothing.
+- `memory.list-unused` leaves out pinned facts. It gives those that never came up first, then those
+  that last came up longest ago.
+- The gists and topics stay out of the tables. The in-memory projection reads them from the sealed
+  events at the start, and drops a fact when it is forgotten.
 
-## Sources that are notes and photos
+## The page
 
-- A cited photo is a `files.file` subject. Recall names it, and the assistant opens it with
-  `files.look`.
-- Recall shows up to 25 linked notes on an item, through a read port that the distribution wires to
-  the notebook. Only a caller that may read notes sees them.
+The page opens with the pinned facts and how full the pinned space is, a search box, what is new
+this week, and the topics with their counts. It keeps its size as memory grows.
 
-```ts
-memory({
-  readLinksTo: (wired, asker, items) =>
-    asker.holds('notebook.read') ? notes.readLinksTo(wired, items) : [],
-});
-```
+- A search finds facts by words or meaning. Notes about the assistant have a list of their own, and
+  so do the facts ending this month, the unused, the retired and the forgotten.
+- An open fact shows its text to type over, its sources opened to their words, who wrote it, and
+  each version with what changed. You can also set its end, pin it, retire it or forget it.
+- When you tick several facts, you can move, retire, restore or forget them. Retiring and restoring
+  send one action for each fact, so one that fails leaves the rest done. Moving and forgetting are
+  all or nothing.
+- **Export** reads every state page by page, with its history, and saves one JSON file from the
+  browser. Locking the browser stops it, and a half-read export saves nothing.
+- Under a turn, a notice says what was remembered or changed, with "Undo". Undoing a new fact
+  retires it.
+- When you forget something that facts cite, `describeForget` says "2 memories cite it, and stay:"
+  and gives their gists.
 
-## Tasks
+## When something interrupts
 
-The distribution says which threads get memory. A thread limited to notes about the assistant itself
-is refused any write whose subject isn't `self`, before and after the change, also when you approve
-it on a card.
+| What happens                  | What memory does                                                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| You forget a fact             | Its versions and usage go, its cards are withdrawn, and the results and blocks that showed it are erased. Text the model wrote stays |
+| You forget a source           | The fact stays, and shows that source as forgotten                                                                                   |
+| All of nixie is paused        | Facts still end on time, because the lapse worker has `runsWhileHeld`                                                                |
+| nixie stops half way          | Each write is one transaction, and nothing leaves nixie, so there is nothing to resume                                               |
+| Search by meaning isn't ready | Search uses words alone, and the result says so                                                                                      |
+| The same request comes twice  | It writes once, under the action's key                                                                                               |
+| A pinned fact can't be read   | The assistant hears its short ID and that its words can't be read. You can still forget it                                           |
 
-## Core designs it uses
+## How it's built
 
-- [The agent](../core/agent.md): context sources, asked again with `changed`.
-- [Actions](../../architecture/actions.md): `recordsUse`, and `holds` for a caller of a port.
-- [Files](../core/files.md): `files.look`, and the export as a file.
-- [Events and forgetting](../core/events-and-forgetting.md): `copies`, and a forget of many items.
-- [The web client](../core/web-client.md): `describeForget`, for the memories that cite a message.
-- [Settings and versions](../../architecture/settings-and-versions.md) and
-  [search](../../architecture/search.md): versions and search.
+Built today: the first ten operations, the pinned block with its changes, triggers, the lapse
+worker, search by words and meaning, undo, and a page that only searches.
 
-## Open choices
+1. Fix what is wrong today: the ended pin, the restore, the unpin, the limits, the required fields
+   and the spelling of topics.
+2. Add merges, `memory.move-topic`, and the topics and pages of `memory.recall`.
+3. Add the index, news, shown items and sources on each line.
+4. Add usage, `memory.list-unused` and related facts.
+5. Add `memory.list`, `memory.list-citing`, the forget of many, and the page.
+6. Wire `readLinksTo` once the notebook exports it.
 
-- **What provenance means.** v1 looked at the sources, and v2 as built looks at who wrote the
-  version. The sketch keeps v2's meaning, because the page lists every source beside the fact.
+These v1 tests, all under `modules/memory/src/`, hold the behaviour to carry over:
+
+- `index-block/`: `pick-shrink`, `read-index` and `render-index-block`
+- `retopic/`: `build-retopic-plan` and `write-retopic`
+- `usage/`: `collect-memory-usage`, `collect-usage-list` and `format-usage-line`
+- `turn/`: `read-turn-memory` and `build-push-exclusions`
+- `related/read-related-items`, `recall/build-recall-tool`, `tool/build-edit-tool`,
+  `memory/build-memory-change-kind`, `memory/write-restoration`, `memory/read-memory-export` and
+  `forget/run-forget-retired`
+
+Two journeys have v1 tests in `apps/server/e2e/`: `runtime-memory-consolidation-example.test.ts` and
+`journey-memory-approval.browser.test.ts`.
+
+For the ended pin, extend the ended-pin test in `make-memory-context.test.ts`: let the lapse worker
+retire the fact before the second read, and expect "Ended".
+
+Check these in a running nixie with `bun verify`, and add each to the memory map of the `verify`
+skill:
+
+- The assistant saves a fact, you correct it on the page, and the next turn hears of the correction.
+- You move, retire and forget several facts, and the export holds what is left.
+- A pinned fact runs out, and the next turn hears that it ended.
+- You set a reminder, and the next request holds a related fact.

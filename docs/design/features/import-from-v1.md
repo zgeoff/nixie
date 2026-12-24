@@ -8,8 +8,8 @@ that knows v1 is deleted.
 
 ## The whole feature in code
 
-It has no operations, no page and no cards. It is a command, two entries in the list of things that
-fill a new installation, and one importer for each area of v1.
+It has no operations, no page and no cards of its own. It is a command, two entries in the list of
+things that fill a new installation, and one importer for each area of v1.
 
 ```ts
 // import-from-v1.ts, beside your own distribution. You delete the file after the move.
@@ -70,6 +70,7 @@ comes over as it was, including what you forgot, which stays forgotten.
 | Persona, prompts and skills in a repository | They are items in nixie, which you change in the app or through the assistant. nixie no longer reads the repository                                             |
 | Model profiles and roles                    | Each role keeps its model when v2 has the provider. You connect each provider again, because the import brings no model key                                     |
 | Signed-in browsers and passkeys             | You sign in with a code from the host and add your passkeys again, because the old ones belong to the old server                                                |
+| Locked passwords and cards                  | They stay locked. You open them once with your recovery code, and then with a passkey that you added in v2                                                      |
 | Browsers that get notifications             | Each one asks you again                                                                                                                                         |
 | Backups                                     | v2 backs up to a new place. v1's backups stay where they are                                                                                                    |
 
@@ -115,7 +116,7 @@ You run it from a checkout, because no published image holds `migration/`.
 
 ### What it refuses
 
-Each refusal says what to do next, and nothing is written.
+Each refusal says what to do next, and nothing is left behind.
 
 - v1 is still running, is paused, or was stopped part-way through a restore or a forget.
 - A task is part-way through its work, a card is open, or an action hasn't settled. Settle it in v1.
@@ -148,7 +149,8 @@ doesn't know stays in the history, and the report lists it too.
 | Tasks without a schedule                                   | history alone, because their work is over                                                                            | built                 |
 | Model profiles and roles                                   | `models.choose`, as you                                                                                              | built                 |
 | Rules                                                      | history alone. The report lists the ID and last change of each rule in force                                         | to change             |
-| Kept keys, sign-ins, the vault's entries                   | `importKept` of the secrets service, with a locked entry still locked                                                | with their features   |
+| Kept keys and sign-ins                                     | `secrets.importKept`, which is built, called for the feature that uses each one                                      | with their features   |
+| The vault's entries                                        | the same, through the vault's `./import`. A locked entry stays locked, and the import never sees its value           | with the vault        |
 | Mail and its wake rules, texts, calls, Google, MCP servers | old events of the v2 feature                                                                                         | with their features   |
 | Images, moments, projects, coding sessions                 | the same, with bytes in the files folder                                                                             | with their features   |
 | Places, wallet, spending, wall screens                     | the same                                                                                                             | with their features   |
@@ -176,8 +178,8 @@ import.
 
 ### Files
 
-- The importer writes each file's sealed bytes through the same `FileStorage` that nixie runs with,
-  and only then commits the event that names the file.
+- Write each file's sealed bytes through the same `FileStorage` that nixie runs with, and only then
+  commit the event that names the file.
 - `verify` reads the bytes back through it and compares them with v1's.
 - The import writes no bytes into the store. Both deployment recipes set a files folder, and a nixie
   that has one never looks in the store.
@@ -185,8 +187,8 @@ import.
 ### What the report holds
 
 Every v1 table with its rows and what became of them, the records that are lost, what v2 couldn't
-hold, what waits for your yes, and what to do by hand. It names things by ID and shows no value and
-no content. What to do by hand is:
+hold, what waits for your yes, and what to do by hand. You see things by ID, with no value and no
+content. What to do by hand is:
 
 - set your name, your zone and the addresses nixie must not reach, each under its v2 setting;
 - connect each model provider, sign in on each device, and allow notifications there;

@@ -1,206 +1,397 @@
 # Coding sessions
 
-Ask the assistant to have a coding agent work on a repository, or to follow a session that is
-already running. nixie relays messages to it, passes on what it says, and tells the conversation
-when it waits, gets stuck or ends. The coding agent runs in an outside service that keeps its
-workspace and transcript. No model of nixie's own runs the thread.
+## What you get
 
-## Behaviours
+Ask the assistant to have a coding agent work on a repository, and it starts a session in an outside
+coding service. Or point it at a session that already runs. nixie follows the session, tells the
+assistant when it waits, gets stuck or ends, and passes on what you or the assistant want to say.
+You see each session on a page of its own, with its state and its history, and you can stop it
+there.
 
-| What v1 does                                                                                                                                                    | v2                                                                                                                   |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Starts a session from a repository, a ref and a brief, on a target the operator listed                                                                          | kept                                                                                                                 |
-| Joins a running session by its short ID, one binding at a time, and refuses a target, agent or model beside it                                                  | kept                                                                                                                 |
-| Lists sessions in reach, and says so when only some machines answered                                                                                           | kept                                                                                                                 |
-| Gives the assistant an ID before the session exists, and shows `starting` or `awaiting approval`                                                                | kept                                                                                                                 |
-| Checks for another binding again when the start lands                                                                                                           | kept                                                                                                                 |
-| Asks before a join, or a start on a host you don't know. Input to a bound session, and a stop of one nixie started, need no question                            | kept, in the starter rules that come with this feature                                                               |
-| Steers with typed input of up to 32,000 characters, and refuses when the session is waiting for something else                                                  | kept                                                                                                                 |
-| Says so when a message comes before the session has started                                                                                                     | kept                                                                                                                 |
-| Asks a side question without interrupting the work, and routes the answer to whoever asked. The answer to a message of yours goes to the conversation too       | kept                                                                                                                 |
-| Repeats a start or a question under its key for up to 23 hours, and never a steer, which takes none                                                             | kept                                                                                                                 |
-| Reads state, last reply, waiting input and the last 1 to 5 turns, within set lengths                                                                            | kept                                                                                                                 |
-| Pages through saved notes, newest first, even offline or after the end                                                                                          | kept                                                                                                                 |
-| Sends the conversation only the events it watches, answers and the end. The rest stay as notes on the work, and an end it doesn't watch waits for the next turn | kept                                                                                                                 |
-| Watches waiting, idle, blocked, decision, ended and gone for a session it started, and waiting, ended and gone for one it joined                                | kept, as the distribution's options                                                                                  |
-| Keeps the work open when it only loses reach of the session, and ends it when the service says the session is gone                                              | kept                                                                                                                 |
-| Delivers each event once across a restart, and misses none from before the first attempt                                                                        | kept                                                                                                                 |
-| Asks for a session's state now and then, because a quiet trail may hide an end                                                                                  | kept                                                                                                                 |
-| On a stop, a close or a failure, stops a session it started and leaves one it joined                                                                            | kept                                                                                                                 |
-| Retries an unfinished stop at start and every 10 minutes, and says when a started session is lost                                                               | kept                                                                                                                 |
-| Keeps the session working through a pause of nixie or of this work alone, and holds new input                                                                   | kept                                                                                                                 |
-| Leaves its tools out when no coding service is set                                                                                                              | changed: you connect the service in the app, and `isOffered` leaves the tools out until then                         |
-| Is a kind of task, in `task.list`, with the task's pause and stop                                                                                               | changed: features don't know each other, so it has its own list, pause and stop. The web page can show both together |
+The agent, its workspace and its transcript stay in the coding service. nixie runs no model for a
+session, and any agent that the service offers will do.
 
-## The feature in code
+## The whole feature in code
 
 ```ts
-await act('coding.connect', { origin: 'https://coding.example', key: '…' }); // yours only
-await act('coding.start', { name: 'Seed calculator', brief: '…', repo: { url, ref: 'main' } });
-// { kind: 'done', value: { coding: 'cod_3k9a', state: 'starting' } }
-await act('coding.steer', { coding: 'cod_3k9a', text: 'Add a test for an empty tray.' });
-// { kind: 'sent', outcome: { kind: 'done', … } }
+// You, once, on the coding page.
+await you.act('coding.connect', {
+  url: 'https://coding.example',
+  key: '…',
+  targets: ['studio/default', 'cloud/default'], // the machines nixie may use, the usual one first
+});
+
+// The assistant.
+await assistant.act('coding.start', {
+  name: 'Seed calculator',
+  brief: 'Add a calculator that says how many seeds a tray needs.',
+  repo: { url: 'https://code.example/garden/tools.git', ref: 'main' },
+});
+// → { sessionID: 'cse_3k9a', state: 'running' }
+await assistant.act('coding.steer', { sessionID, text: 'Add a test for an empty tray.' });
+await assistant.act('coding.message', { sessionID, text: 'Which file holds the tray sizes?' });
+// The answer arrives later, as a message on the thread that asked.
+await assistant.act('coding.read', { sessionID }); // its state, what it waits for, its last reply
+await assistant.act('coding.stop', { sessionID });
+
+// A session that nixie didn't start.
+await assistant.act('coding.find-sessions', {}); // → each session in reach, with its sessionID
+await assistant.act('coding.join', { sessionID });
 ```
 
 ```ts
-// The coding module. An adapter fits it. Each call takes the network and key of the work it is for.
-interface CodingService {
-  start: (way: Way, brief: SessionBrief, key: string) => Promise<StartedSession>;
-  findStarted: (way: Way, key: string) => Promise<StartedSession | null>;
-  list: (way: Way) => Promise<SessionList>; // with the machines that didn't answer
-  read: (way: Way, session: string, options: ReadOptions) => Promise<SessionRead>;
-  steer: (way: Way, session: string, text: string) => Promise<void>;
-  ask: (way: Way, session: string, text: string, key: string) => Promise<{ messageRef: string }>;
-  stop: (way: Way, session: string) => Promise<void>;
-  readEvents: (way: Way, cursor: string | null) => Promise<EventPage>;
-}
-
-type Way = { network: FeatureNetwork; origin: string; secret: SealedSecret };
-
+// modules/coding. All of it is NEW, on kernel, threads and secrets as they are today.
 const kit = defineFeature<CodingTables>()({
   name: 'coding',
   subjects: {
-    coding: { shortIDPrefix: 'cod' }, // one piece of work, and its thread
-    session: { shortIDPrefix: 'cse', neverForgotten: true }, // one outside session. It must be ended
+    session: { shortIDPrefix: 'cse' }, // one outside session: started, joined or only found
+    service: { shortIDPrefix: 'csv', neverForgotten: true }, // coding.disconnect ends it
   },
   migrations,
   uses: {
-    keys: secrets.use({ type: 'service-key' }),
-    threads: threads.messages.use({ opened, happened, answered, ended }),
-    work: threads.runners.use<CodingScope>({ slots: 4, runStep }),
+    keys: secrets.use({ type: 'service-key' }), // the key, bound to the service's own origin
+    threads: threads.messages.use({ happened }), // the one message a session causes
+  },
+});
+
+return kit.feature({
+  projections: [service, sessions, history, questions],
+  workers: [follow, letGo],
+  operations: {
+    connect,
+    disconnect, // the service
+    start,
+    join,
+    steer,
+    message,
+    stop,
+    forget, // one session
+    read,
+    'find-sessions': findSessions, // ask the service
+    list,
+    history,
+    watch, // stay inside nixie
   },
 });
 ```
 
-| Operation                                     | Impact and send                                                                                                                 |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `coding.connect`                              | widens access, with the service's origin as its contact and no send                                                             |
-| `coding.start`                                | stays inside nixie: it opens the work and its thread, so the ID exists at once                                                  |
-| `coding.spawn`                                | the thread's first step. Its destination is the target, or the session it joins. `with-key` for 23 hours, with a probe          |
-| `coding.steer`                                | reaches the session. `never` repeated, so nixie asks you about an unknown outcome                                               |
-| `coding.ask`                                  | reaches the session. `with-key`                                                                                                 |
-| `coding.stop`                                 | stays inside nixie: it ends the work, lifts its pause and marks the session to be released                                      |
-| `coding.release`                              | stops a session nixie started, or unbinds one it joined. Its send sets `runsWhileHeld: true`, so it goes out during a pause too |
-| `coding.pause`, `coding.resume`               | hold and release the session's subject, so new input waits                                                                      |
-| `coding.sessions`, `coding.read`              | reads that reach the service. `recordsUse` lets them give each session its short ID                                             |
-| `coding.notes`, `coding.list`, `coding.watch` | stay inside nixie                                                                                                               |
-
-Each send names the service's origin in `contacts`, and names the session in `uses`, so a hold on
-the session holds it. The rule for reads covers `coding.read` and `coding.sessions`. Input to a
-bound session, and `coding.release`, each need a starter rule of their own.
-
-- **Events:** `coding.connected`, `coding.opened`, `coding.start-began`, `coding.bound`,
-  `coding.happened`, `coding.watch-set`, `coding.release-due`, `coding.released`, `coding.lost` and
-  `coding.trail-read` with the cursor.
-- **Tables:** each piece of work with its thread, session and watch set; each session with the
-  service's ID for it, its start key, and whether it was started or joined; the saved notes; the
-  trail's cursor.
-
-The runner relays, and calls no model:
-
 ```ts
-const runStep = async (step: Step<CodingScope>) => {
-  const unread = await step.unread();
-  const { session } = await readBinding(step);
+// The distribution.
+const coding = createCoding({
+  service: createCodingServiceAdapter(), // NEW, an adapter package of its own
+  watches: {
+    started: ['waiting', 'idle', 'blocked', 'decision', 'ended', 'gone'],
+    joined: ['waiting', 'ended', 'gone'],
+  },
+});
 
-  for (const message of unread) {
-    if (opened.is(message)) {
-      await step.act('spawn', 'coding.spawn', { coding: step.thread.id });
-    } else if (text.is(message) && session === null) {
-      await step.commit((tx) => sayNotStarted(tx, message)); // "it did not get your message"
-    } else if (text.is(message) && message.value !== null) {
-      await step.act(message.id, 'coding.ask', {
-        coding: step.thread.id,
-        text: message.value.text,
-      });
-    }
-  }
-
-  await step.commit((tx) => tx.take(unread));
+// Who may call what. isOffered hides all but coding.connect until a service is connected.
+const capabilities = {
+  'coding.connect': ['you'],
+  'coding.disconnect': ['you'],
+  'coding.forget': ['you'],
+  'coding.start': ['you', ...threads], // threads is ['conversation', 'tasks']
+  // …and the same for join, steer, message, stop, read, find-sessions, list, history and watch
 };
+
+// The starter rules it brings. A join, and a start from any other host, asks you.
+const starterRules = [
+  {
+    name: 'allow-coding-starts',
+    ruling: 'allow',
+    effects: ['coding.start'],
+    destinations: ['@known', '@owner'], // the host of the repository. NEW lists, from places
+    note: 'Starting a coding session never asks when you know the host of its repository.',
+  },
+  {
+    name: 'allow-coding-sessions',
+    ruling: 'allow',
+    effects: ['coding.steer', 'coding.message', 'coding.stop'],
+    note: 'Working with a session that nixie follows never asks.',
+  },
+];
 ```
 
-One worker follows the trail for every bound session, and keeps the cursor in the commit that
-delivers what it read:
+## What changes from v1, and why
+
+- **A session is no longer a task.** It has its own list, page, pause and stop. A task has a budget,
+  tools and a model of nixie's own, and a session has none of them. Features don't import each other
+  either.
+- **A start is one action with one card.** v1 judges `coding.start` and then a hidden
+  `coding.spawn`, so one start can ask you twice.
+- **A join is an operation of its own.** v1 takes either a repository or a session in
+  `coding.start`, and refuses half of the fields beside the other. A join also sends the session
+  nothing, so its card has something else to say.
+- **You connect the service on a page.** v1 reads its address, key and machines from the config file
+  and needs a restart. A connected service is a contact you allowed, so the background reads are
+  covered by that one action.
+- **Each session has its own place in the service's event trail.** v1 keeps one place for all of
+  them, and needs extra records for a session it met late and for an answer that came before its
+  question was recorded.
+- **Saved notes have their own operation.** They come from nixie's store and work when the service
+  is silent, while `coding.read` asks the service.
+
+Everything else stays as in v1. A builder could overlook these:
+
+- The brief is the session's first input, and a steer is typed into the session, with no words of
+  nixie's own around either. An agent follows only what arrives as input. A message goes beside the
+  input, so it asks something without changing the work.
+- An idle session isn't done, because an agent often stops to wait for a command. The assistant
+  decides when the work is done.
+- A steer never goes to a session that waits for an answer, because the text could pick an option in
+  a menu. nixie never repeats a steer, because the text would be typed twice.
+- A session that is out of reach stays followed. Only the service's word that a session has ended
+  ends it.
+- Stopping a joined session only lets go of it. Stopping a started one ends it in the service.
+- A session keeps working while nixie is paused. New input waits.
+- A list says which machines didn't answer, and fails when none did.
+
+### What shouldn't come along
+
+- **A name and a brief on a join.** v1 requires both and never sends them to the session. The
+  session has a name already, and the thread that joined it knows why.
+- **The setting for the name nixie signs in with** (`principal`). The key already says who nixie is.
+- **The setting for how long a tool waits** (`toolWaitMs`). A start waits 30 seconds, and a later
+  result reaches the thread by itself.
+- **The choice of adapter in the list of sessions.** One service is connected, so there is nothing
+  to choose.
+
+## Choices only you can make
+
+1. **Does a session leave the list of tasks?** v1 shows a session in the tasks page and in
+   `tasks.list`. My pick is a page of its own, because a session shares almost nothing with a task,
+   and a joint list would need the app to join two features. You then look in two places for work in
+   progress.
+2. **May a start skip the question when you know the host?** v1 allows it. A known host can hold
+   other people's repositories too, and a start can cost money. My pick is v1's rule, because
+   marking a host is your choice and a stop is one tap away. The other way is to leave
+   `allow-coding-starts` out, and allow starts from the first card.
+3. **Should a session and the assistant be able to wake each other without end?** v1 stops after 20
+   wakes in a row with no word from you. Nothing in the parts this feature builds on counts them for
+   a session. My pick is to keep the limit.
+
+## The detail a builder needs
+
+### Operations
+
+Every ID below is a `sessionID`. Each outside operation has the service's origin in `contacts`.
+
+| Operation              | Input                                                                                                  | Output                                                                                                  | Refused when                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `coding.connect`       | `url`, `key`, `targets` (1 or more), `within?` (a private range), `agent?` (the usual one)             | `{ serviceID }`                                                                                         | another service is connected, or the key is inside the address                            |
+| `coding.disconnect`    | nothing                                                                                                | `{ letGo }`, how many sessions                                                                          | no service is connected                                                                   |
+| `coding.start`         | `name` (80 characters), `brief` (8,000), `repo: { url, ref }`, `target?`, `agent?`, `model?`, `watch?` | `{ sessionID, state }`                                                                                  | the target isn't listed, or the address isn't https, ssh or `user@host:path`              |
+| `coding.join`          | `sessionID`, `watch?`                                                                                  | `{ sessionID, name, state }`                                                                            | it has ended, is out of reach, runs on a target that isn't listed, or is followed already |
+| `coding.steer`         | `sessionID`, `text` (32,000)                                                                           | `{ sessionID }`                                                                                         | it isn't followed, is still starting, has ended, or waits for an answer                   |
+| `coding.message`       | `sessionID`, `text` (32,000)                                                                           | `{ sessionID, messageID }`                                                                              | it isn't followed, is still starting, or has ended                                        |
+| `coding.stop`          | `sessionID`                                                                                            | `{ sessionID, state: 'ended' \| 'let-go' }`                                                             | it isn't followed                                                                         |
+| `coding.forget`        | `sessionID`                                                                                            | `{ sessionID }`                                                                                         | its start is still out                                                                    |
+| `coding.read`          | `sessionID`, `prompt?`, `turns?` (1 to 5)                                                              | state, what it waits for, the end of its last reply, and on request the first prompt and the last turns | the service doesn't know it                                                               |
+| `coding.find-sessions` | nothing                                                                                                | `sessions` with ID, name, target, state and whether it is followed, and `notAnswering`                  | no machine answered                                                                       |
+| `coding.list`          | `ended?`                                                                                               | each followed session, with name, state, last event, and started or joined                              |                                                                                           |
+| `coding.history`       | `sessionID`, `before?`                                                                                 | saved notes, states and answers, newest first, 20 or 8,000 characters at a time                         |                                                                                           |
+| `coding.watch`         | `sessionID`, `events`                                                                                  | `{ sessionID, events }`                                                                                 | it isn't followed                                                                         |
+
+- `coding.connect` on the same origin replaces the key, the targets or the agent. It keeps the
+  sessions.
+- `coding.read` gives the last 2,000 characters of the reply and of the prompt, and at most 8,000
+  characters of turns. It says when it cut something. The prompt comes only on request, because a
+  long one fills the assistant's context.
+- `coding.find-sessions` gives each session a short ID that lasts, through `recordsUse`. It lists
+  only the targets you connected.
+- `coding.list` shows a start as `starting` until it lands. A start that waits for your answer is an
+  open question like any other.
+
+### Impact, cards and sends
+
+| Operation                             | Impact                                                             | Retry                                                            | Card                                         |
+| ------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------- | -------------------------------------------- |
+| `coding.connect`                      | widens access, no send                                             |                                                                  | Address, machines                            |
+| `coding.start`                        | not undoable. Destination `{ kind: 'host', id }` of the repository | `with-key`, 23 hours, because the service forgets a key after 24 | Name, repository, ref, machine, agent, brief |
+| `coding.join`                         | changes data. Destination `{ kind: 'coding.session', id }`         | `repeatable`, because it only reads the session                  | The session's name, machine and state        |
+| `coding.steer`                        | not undoable. The session as destination                           | `never`, `whenUnknown: 'ask'`                                    | The session's name, the text                 |
+| `coding.message`                      | not undoable. The session as destination                           | `with-key`, 23 hours                                             | The session's name, the text                 |
+| `coding.stop`                         | not undoable. The session as destination                           | `repeatable`, `whenUnknown: 'fail'`, `runsWhileHeld: true`       | The session's name                           |
+| `coding.read`, `coding.find-sessions` | reads, so `allow-reads` covers them                                | `repeatable`                                                     |                                              |
+| `coding.disconnect`, `coding.forget`  | not undoable, inside nixie                                         |                                                                  | How many sessions keep running               |
+| `coding.list`, `history`, `watch`     | inside nixie                                                       |                                                                  |                                              |
+
+- Steer, message and join name the session in `uses`, so pausing one session is
+  `kernel.pause({ only: { type: 'coding.session', id } })`. The feature has no pause of its own.
+- `coding.stop` is a send only for a started session. A joined one is let go in `apply`.
+- A start waits 30 seconds for its result. After that the thread hears it as a late result.
+
+### A start, step by step
 
 ```ts
-followTrail: {
-  reaches: (tx) => readService(tx), // → [{ origin, within, coveredBy: connectedBy }]
-  runsWhileHeld: true, // the session works through a pause, and its notes still come in
-  work: async (context) => {
-    const page = await service.readEvents(buildWay(context.network), cursor);
+apply: async (tx, input) => {
+  const session = tx.newSubject('coding.session');
+  await tx.append({ kind: 'coding.start-began', subject: session, payload: { … } });
+  return tx.send({ sessionID: session.id, ...input }); // the action's own key is the service's key
+},
+send: {
+  intent,
+  retry: { kind: 'with-key', windowMs: 23 * HOUR_MS },
+  waitMs: 30_000,
+  attempt: async (intent, context) => {
+    const kept = await context.read((tx) => readStart(tx, intent.sessionID));
 
-    await context.write(async (tx) => {
-      // each event becomes a note. A watched one, an answer or the end goes to the starter too
-      await kit.uses.threads.deliver(tx.wired, starterThreadID, 'happened', {
-        key: event.id,
-        value: { coding, state: 'waiting', words }, // words marked field.outsideText()
-        copies: [codingSubject],
-        wake: watched.includes(event.kind),
-      });
-      …
-    });
+    if (kept.isStopWanted && kept.cursor === null) {
+      throw new SendRefusedError('The session was stopped before it began.');
+    }
+
+    if (kept.cursor === null) {
+      const cursor = await service.readCursor(context.network); // so no early event is missed
+      await context.write((tx) => writeStartCursor(tx, intent.sessionID, cursor));
+    }
+
+    return await service.start(context.network, intent, context.key); // the service's own ID
+  },
+  record, // binds the service's ID, or marks the session as failed to start
+},
+```
+
+A kept cursor means that an earlier attempt may have reached the service. The next attempt then goes
+out even after a stop, because repeating the key is how nixie learns which session to stop. When the
+service refuses a start, the attempt removes the cursor. When `record` finds that nixie already
+follows the session, it keeps the first and fails the second.
+
+### Following a session
+
+```ts
+follow: {
+  everyMs: 5_000, // and no request while nothing is followed
+  backOffMs: { first: 5_000, longest: 300_000 },
+  runsWhileHeld: 'paused', // the session works on, so its notes still come in
+  wakesOn: { kinds: ['coding.bound', 'coding.answer-due'] },
+  reaches: (tx) => readServiceReach(tx), // → [{ origin, within, coveredBy: connectedBy }]
+  work: async (context) => {
+    for (const session of await context.read(readFollowed)) {
+      const page = await service.readEvents(context.network, session.outsideID, session.cursor);
+      const state = isStateDue(session, page) ? await service.readState(…) : null;
+      await context.write((tx) => writePage(tx, session, page, state)); // history, cursor, state
+    }
+    await context.write(tellThreads); // what is saved and not told yet
   },
 },
 ```
 
-`starterThreadID` is the thread in the cause of `coding.start`. An answer goes to the thread that
-asked the question, which the send's own row names, and an answer to your own message goes to the
-starter as well.
+- The state is due when the page names the session, on the first round after a start of nixie, and
+  after 60 seconds. A quiet trail can hide an end.
+- `tellThreads` calls
+  `threads.deliver(tx.wired, threadID, 'happened', { key: event.id, value, copies, wake })` and
+  marks the event as told in the same commit. So a crash tells nothing twice.
+- One session's failure leaves the others alone. The worker returns it in `failures`.
 
-### Letting a session go
+| What happened                                   | Who hears it                                             | Wakes             |
+| ----------------------------------------------- | -------------------------------------------------------- | ----------------- |
+| a watched event                                 | the thread that started or joined the session            | yes               |
+| an event nobody watches                         | nobody. It is in the history                             |                   |
+| an answer to a message                          | the thread that sent it. For yours, the session's thread | yes               |
+| a message the session ended without answering   | the same                                                 | yes               |
+| the end, with the last reply (8,000 characters) | the session's thread                                     | only when watched |
+| a started session that is lost                  | the session's thread                                     | yes               |
 
-A second worker, `release`, ends sessions. It wakes on `coding.release-due` and on any forget, runs
-every 10 minutes while one is due, and goes on during a pause:
+- The events to watch are `waiting`, `idle`, `blocked`, `decision`, `progress`, `ended` and `gone`.
+- A session's thread is the one whose step called `coding.start` or `coding.join`. For a session you
+  started on the page, it is the conversation.
+- When that thread has ended, the message goes to the thread that started it.
+- While one session is paused, its events are saved. The thread hears them when you resume it.
+- An answer whose message isn't recorded yet waits for the next round.
+- Everything a session says is `field.outsideText()`. nixie writes the words around it.
 
-```ts
-// started by nixie, and its work was stopped, closed, failed or forgotten
-for (const session of await context.read(readDueSessions)) {
-  await context.act('coding.release', { session: session.id }, { once: toTryKey(session) });
-}
-```
+### Events and tables
 
-It gives no cause, because an action whose cause was stopped is refused. A failed try makes the next
-one due under a new key.
+| Event                                                                | Clear                                                               | Sealed                |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------- | --------------------- |
+| `coding.connected`, `coding.disconnected`                            | origin, targets, agent, `connectedBy`, the key's reference          |                       |
+| `coding.found`                                                       | the service's ID                                                    | name                  |
+| `coding.start-began`, `coding.start-failed`                          | target, agent, model, watched events, thread                        | name, repository, ref |
+| `coding.start-tried`                                                 | the cursor                                                          |                       |
+| `coding.bound`                                                       | the service's ID, started or joined, watched events, thread, cursor | name                  |
+| `coding.happened`                                                    | kind, time, the message it answers, the new cursor                  | the words             |
+| `coding.told`, `coding.watch-set`                                    | the event, or the list                                              |                       |
+| `coding.message-sent`, `coding.answer-due`                           | the service's ID for the message, the thread that asked             |                       |
+| `coding.stop-wanted`, `coding.ended`, `coding.let-go`, `coding.lost` | the reason                                                          |                       |
 
-The question before a stop reads `kernel.activity({ about, state: 'open' })`. It says which sends
-the stop cancels, and which run to their end. On a session's page, an unsent message names the
-`operation` that posts it, and is `about` that piece of work.
+| Table              | Holds                                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `coding_service`   | the one service, its key's reference, and why its key was last refused                                          |
+| `coding_sessions`  | the service's ID (unique while followed), started or joined, state, cursor, watched events, thread, stop wanted |
+| `coding_history`   | each saved event by session and time, with whether it was told. The words stay in the log                       |
+| `coding_questions` | each message that waits for an answer, with its thread                                                          |
 
-**Prompt words.** `coding.steer` says to use it to change course or to answer a session that waits,
-and `coding.ask` to ask something without changing the work, with the answer to come as an event.
-Everything a session says is outside text.
+A round that finds nothing and moves no cursor writes nothing.
 
-## A start, interrupted
+### When something arrives in the middle
 
-Before `coding.spawn` calls the service, its attempt keeps the send's key and the trail's place with
-`context.write`. After the call it keeps the service's ID the same way. Both are in clear, because
-neither holds words of yours.
+| What arrives                                                                   | What happens                                                                                                                         |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| a stop while the start is out                                                  | The start ends as above. When a session exists, `letGo` stops it                                                                     |
+| a stop that the service doesn't answer                                         | It fails, the session stays on the page, and `letGo` tries again                                                                     |
+| a stop of the thread that started it                                           | The session goes on. You or the thread above can stop it                                                                             |
+| the start's action is stopped or forgotten after an attempt that may have gone | The session becomes `lost`. The page says to look for it in the service, because nixie has no ID to stop                             |
+| a forget                                                                       | A started session is stopped first. Then its name, notes and answers go. The service's ID stays in clear, so a late stop still works |
+| a pause of nixie                                                               | New input waits, a stop goes out, and events are saved                                                                               |
+| a refused key                                                                  | The page asks for a new key. Sends wait, and nothing is marked as ended                                                              |
+| a message in a session's first minute that the service can't take yet          | It is tried again, because the agent may still be loading                                                                            |
+| a copy of the store that was put back                                          | Both workers wait until you resume nixie. The state is then read before any event is told                                            |
 
-| Arrives while the start is out | What happens                                                                                                                                                         |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a forget of the work           | The attempt runs to its end and keeps the session's ID. The session's subject isn't forgotten with the work, so `release` finds a session with no work, and stops it |
-| a stop                         | The same. `release` acts once the session's ID is there                                                                                                              |
-| a pause                        | The attempt runs to its end. New input waits                                                                                                                         |
-| a crash                        | The probe looks the key up with `findStarted`, and binds what it finds. When the work was forgotten too, no probe follows, so `release` looks the key up itself      |
-| a silent service               | The attempt ends after 60 seconds, and the probe looks. The start goes again under the same key                                                                      |
-| the same request twice         | One action and one key, so the service starts one session                                                                                                            |
+`letGo` runs at start, every 10 minutes and on a `coding.stop-wanted`, a `coding.bound` or a forget.
+For each started session with a stop wanted and an ID, it calls
+`context.act('coding.stop', { sessionID }, { once })`, with a new key for each try.
 
-## The core designs it uses
+### The page
 
-- [Sends](../core/sends.md): keys, probes, a pause, and a read that gets no answer.
-- [Outside access](../core/outside-access.md) and
-  [background network](../core/background-network.md): contacts, and the trail that asks the rules.
-- [Kernel actions](../../architecture/actions.md): `isOffered`, `recordsUse` and a worker's `once`.
-- [Thread steps](../core/thread-steps.md): a runner with no model.
-- [Events and forgetting](../core/events-and-forgetting.md): `neverForgotten`, and the wake on a
-  forget.
-- [Secrets](../core/secrets.md) and [rules](../core/rules.md): the service's key, and the starter
-  rules.
-- [The web client](../core/web-client.md): the module that shows one thread, so you can write to a
-  session.
+The coding page lists the sessions nixie follows, the ones that wait for you first. Each row has the
+name, the machine, "started by nixie" or "joined", the state (Starting, Running, Waiting for you,
+Idle, Out of reach, Ended) and the last event with its time. Ended sessions fold away below.
 
-## Open choices
+A session's own page shows its history and what it waits for. You can send a message, steer, change
+what it watches, pause, stop and forget. The question before a stop says that this ends the session
+in the coding service, or for a joined one that nixie only lets go. A paused one says that the
+session keeps working.
 
-- **A session that nixie started when you forget the work.** nixie stops it, because nobody could
-  find it again.
+With no service connected, the page is the form for `coding.connect`. After that, the form moves to
+the page's settings, beside the service's state.
+
+### What the assistant is told
+
+The operations load when the assistant looks for them, through `createToolSurface`, and none starts
+loaded. Between turns it hears only the messages in the table above. Each names the session and its
+`sessionID`, so the next call needs no lookup.
+
+## How it's built
+
+None of it is built. Kernel, threads and secrets hold all it needs, except a count for choice 3.
+
+1. Build the adapter for the coding service on v1's client. Give the client the network's own
+   `fetch`, so the key never reaches the adapter. Prove that the event trail can be read for one
+   session.
+2. Build the module: the service, then start, follow and stop, then steer, message, join and the
+   reads, then forget.
+3. Wire it: the features list, the capabilities table, the two starter rules. Until places gives
+   `@known` and `@owner`, leave `allow-coding-starts` out, and every start asks.
+4. Build the page.
+5. Add a stand-in for the coding service to the verify harness, and a coding page to the verify
+   skill's references.
+
+These v1 tests say what must still hold:
+
+- `modules/coding/src/{tool,start,step,source,end,connector}/*.test.ts`
+- `adapters/coding-atc/src/**/*.test.ts`, with the reply, state, transcript and
+  machines-not-answering cases
+- `apps/server/src/coding/create-server-coding.heavy.test.ts`
+- `apps/server/e2e/runtime-coding-on.test.ts` and `runtime-coding-off.test.ts`
+- `apps/web/src/coding/*.test.ts`
+
+Add tests for what is new: one card for each start, a stop that arrives while a start is out, an
+answer read before its message is recorded, and two sessions of which one fails.
+
+In `bun verify`, drive these journeys against the stand-in:
+
+1. Connect the service, start a session, and see it wait, answer and end, with the assistant told.
+2. Start from a host you don't know, approve the one card, and see one session in the service.
+3. Join a session, steer it, then stop it, and see it still running in the service.
+4. Pause nixie, see new input wait and a note arrive, stop the session, then resume.
+5. Restart nixie while a start is out, and see one session.

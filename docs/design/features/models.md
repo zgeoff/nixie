@@ -1,33 +1,47 @@
-# Models page
+# Models
+
+## What you get
 
 You connect a model provider once, then pick which model answers in the conversation and which does
-the work in tasks. You type no address and edit no file. When a sign-in ends, the page and the
-conversation both say so, and you can fix it from a phone.
+the work in tasks. You do it all on one page, with no address to type and no file to edit. A choice
+counts from the next turn.
 
-## Behaviours
+When a sign-in ends or a key is refused, the page and the conversation both say so, and you can fix
+it from a phone. Work that was waiting for the model then goes on.
 
-| What v1 does                                                                                      | v2      | Reason for a change                                                                           |
-| ------------------------------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------- |
-| Runs on a Claude plan, a ChatGPT plan, Anthropic, OpenAI, OpenRouter or a model at home           | kept    |                                                                                               |
-| Has different models for the conversation and for tasks                                           | kept    |                                                                                               |
-| Lets a task run on a model of its own, from a list where each has a description and may ask first | kept    | One that asks first is on the list too, and starting a task on it asks you                    |
-| Names each model, its address and its prices in the config                                        | changed | Each provider lists its own models and prices, so you pick from a list                        |
-| Takes a model key on a page, and shows only its fingerprint                                       | kept    |                                                                                               |
-| Signs in to a ChatGPT plan with a command on the host                                             | changed | It is a button, so nobody needs to reach the machine                                          |
-| Takes a tap to set a model key                                                                    | kept    |                                                                                               |
-| Makes the choice only by editing the config                                                       | changed | The page does it, and it counts from the next turn                                            |
-| Refuses to start when a model that tasks may use has no price                                     | changed | A model at home has no price. nixie refuses a dollar limit on such a model, and not the model |
-| Keeps a copy of each model request when that is turned on, for 7 days and 2 GiB by default        | kept    |                                                                                               |
-| Holds and renews plan sign-ins in the gateway                                                     | changed | nixie renews them itself                                                                      |
-| Fails a task after three tries when the model's sign-in has ended                                 | changed | The task waits, and goes on after you sign in                                                 |
-| Warns before a key's last day, when the deployment names one                                      | kept    | You give the day when you paste the key                                                       |
-| Runs on a key that the deployment gives                                                           | kept    | nixie takes it once, and again when its file changes. It never replaces one you pasted        |
-| Sets effort, cache time, image limits and a pinned upstream provider for each model               | kept    |                                                                                               |
-| Uses a cheaper model of its own for the activity line                                             | kept    | One choice for every small request, off until you pick it                                     |
-| Stops a turn after 3 requests in a row with no answer, and a task turn after 100 requests         | kept    |                                                                                               |
-| Limits turns for each day and month                                                               | dropped | Overall use is capped outside nixie                                                           |
+## The feature in code
 
-## In code
+The server half (`modules/models`) is built, and so is most of the page.
+
+```ts
+// Your page, at /models
+// Connecting takes a tap, or a recent one.
+await act('models.connect', { provider: 'openrouter', key, lastDay: '2027-09-01' });
+await act('models.connect', { provider: 'chatgpt-plan' }); // starts a sign-in with a code
+await act('models.read-sign-in', { provider: 'chatgpt-plan' }); // → { address, code, endsAtMs }
+
+await act('models.choose', {
+  conversation: { provider: 'claude-plan', model: 'fern-4', effort: 'high', cacheFor: 'hour' },
+  task: null, // the same as the conversation
+  small: { provider: 'openrouter', model: 'garden/moss-mini', effort: 'low', upstream },
+  taskModels: {
+    careful: { choice, about: 'Slow and thorough. For a plan or a review.', asksFirst: true },
+  },
+  contextWindows: { conversation: 300_000, task: 150_000 }, // NEW, in models. In tokens
+});
+
+await act('models.read', {});
+// → { providers: [{ id: 'claude-plan', name, state: 'ended', connect: 'paste', signIn: null,
+//       account, fingerprint, lastDay, asks, pricesFrom,
+//       models: [{ id, name, contextWindow, efforts, prices, canPinUpstream }] }, …],
+//     conversation: { choice, waiting: 'Your Claude plan ended its sign-in.' },
+//     task: { choice: null, waiting: null }, small: null, taskModels: {}, issues: [],
+//     contextWindows: { conversation: 300_000, task: null }, // NEW
+//     copies: { isOn: true, untilMs } } // NEW. null when the distribution offers none
+
+await act('models.disconnect', { provider: 'openrouter' });
+await act('models.keep-copies', { forHours: 24 });
+```
 
 ```ts
 // The distribution. Each provider is an adapter, and the feature names none.
@@ -37,60 +51,177 @@ const models = createModels({
     createChatgptPlan(),
     createAnthropicKey(),
     createOpenaiKey(),
-    createOpenRouter(),
-    createDeploymentProvider({ profile, contextWindow, within: '192.168.1.20/32', readKey }), // at home
+    createOpenRouter({
+      adjust: { 'garden/moss-mini': { pictures: { count: 4, bytes: 8 * MiB } } },
+    }),
+    createDeploymentProvider({ profile, contextWindow, within, readKey }), // a model at home
   ],
-  first: { choice: { provider: 'anthropic-key', model: 'fern-4', effort: 'high' }, readKey }, // optional
+  first: { choice, readKey }, // optional: a key and a model that the deployment gives
+  copies: createRequestCopies({ storage, days: 7, bytes: 2 * GiB, scrubText }), // optional
 });
-const copies = createRequestCopies({ storage, days: 7, bytes: 2 * GiB }); // optional
 ```
 
 ```ts
-// Your page
-await act('models.read', {});
-// → { providers: [{ id: 'claude-plan', name, state: 'ended', signIn: null, fingerprint, lastDay, asks, models }],
-//     conversation: { choice, waiting: 'Your Claude plan ended its sign-in.' },
-//     task: { choice: null, waiting: null }, small: null, taskModels: {} }
-
-await act('models.connect', { provider: 'openrouter', key, lastDay: '2027-09-01' }); // a tap, or a recent one
-await act('models.connect', { provider: 'chatgpt-plan' });
-await act('models.read-sign-in', { provider: 'chatgpt-plan' }); // → { address, code, endsAtMs }
-await act('models.choose', {
-  conversation: { provider: 'claude-plan', model: 'fern-4', effort: 'high', cacheFor: 'hour' },
-  small: { provider: 'openrouter', model: 'garden/moss-mini', effort: 'low' },
-  taskModels: { careful: { choice, about: 'Slow and thorough.', asksFirst: true } },
-});
-await act('models.disconnect', { provider: 'openrouter' });
-await act('models.keep-copies', { forHours: 24 }); // only when the distribution offers copies
+// What others take from it, wired in the distribution
+models.readModel; // the agent: the model a request goes to, or why it waits
+models.listTaskModels; // tasks: the names, what each is for, and which ask first
+models.readWaiting; // notifications: one notice when a provider needs you
+models.findPrice; // spending
+models.noteRequestEnded; // the agent: a request that the provider refused for its key
+models.check; // health: a key file that is missing or empty
 ```
 
-- Each provider shows its state, what to paste or press, and its models with their prices for a
-  million tokens. The page dates the price list.
-- A provider that ended is at the top, with the button that fixes it. The same words stand in the
-  conversation and in the notice.
-- Before the page saves a key for a place on plain http, it says: "Anyone on your network can read
-  this key."
-- The distribution adds `models.check` to its health checks. It names a key file that is missing or
-  empty.
-- A Claude plan takes a token that you paste. The page says which command prints it.
-- The page says before you switch the conversation to another provider that it starts a new
-  transcript with a summary, and that the summary goes to that company.
-- A task model that has no price says that a dollar limit can't hold it.
-- After you disconnect a provider that nixie can't tell, the page says to end the key there.
+Only you, in the app, may call the operations. The assistant and its tasks may call none, so this
+feature has no tools and puts up no card. `models.connect` widens what nixie can reach, so the rules
+ask for a tap, and a recent one counts.
 
-**Your plan ends in the night, during a task.** The request ends as `auth`. The task waits, no try
-is counted, and one notice comes. nixie restarts, reads the model again and waits again. In the
-morning you press "Connect" and get a code. nixie restarts once more before you type it, and still
-takes the sign-in. You press "Connect" twice, and see the same code. The task goes on in the same
-transcript. If you had forgotten the task's request meanwhile, there would be nothing to go on with,
-and the sign-in would stay.
+## What changes from v1, and why
 
-## Core designs it uses
+- **You choose models on a page.** v1 reads them from its config, so each change needs an edit and a
+  restart.
+- **Each provider brings its own list of models, windows and prices.** v1 has you type each model's
+  address, window and prices, which are the same for everyone.
+- **You sign in to a ChatGPT plan with a button and a code.** v1 needs a command on the host.
+- **A task waits when the model's sign-in has ended, and goes on after you fix it.** v1 fails it
+  after three tries, though nothing is wrong with the task.
+- **One cheap model does every small request.** v1 has one for the activity line alone. It stays off
+  until you pick it.
+- **You set the window for the conversation and for tasks apart from the model.** In v1 the window
+  is part of a model's entry, so a smaller one for tasks takes a second entry for the same model.
+- **The warning before a key's last day comes 14 days ahead.** v1 gives three, which is short when
+  you are away.
+- **A model with no price may do a task that has no dollar limit.** v1 refuses to start with one on
+  the task list. A model at home costs nothing for a request, so there is no price to give.
 
-- [Model providers](../core/model-providers.md): the providers, the choices, the waits and prices.
-  This feature adds the page.
-- [Signing in with a code](../core/model-code-sign-in.md): the address and the code of a plan.
-- [Request copies](../../architecture/request-copies.md): what you can keep, and for how long.
-- [Agent](../core/agent.md): the turn that waits, and its limits on tries.
-- [Outside access](../core/outside-access.md): plain http, for the model at home alone.
-- [Rules](../core/rules.md): the tap that a new connection takes.
+Everything else stays as in v1. These are easy to overlook:
+
+- You can give each named task model a description that the assistant reads, and mark one to ask you
+  first.
+- You can pin a model to one provider behind OpenRouter, for its price or its speed.
+- You can set how long the provider keeps the prompt cache.
+- The page shows a key's fingerprint and never the key.
+- The deployment can give a key in a file. nixie takes it again when the file changes, and never
+  puts it in place of one you pasted.
+- Each model has a limit on the pictures in one request, and the distribution can lower it for tasks
+  alone.
+- A turn stops after 3 requests in a row with no answer, and a task's turn after 100 requests.
+- Copies of model requests are off until you turn them on.
+
+### What shouldn't come along
+
+- **The model gateway.** nixie holds the plan sign-ins and renews them itself, so there is no second
+  program to install, back up and sign in to.
+- **The gateway's spending caps, and the limits on turns for each day and month.** The provider's
+  own account has a cap that holds even when nixie is wrong. A task keeps its own limits in nixie.
+- **The `model.list` tool.** The tool that starts a task names the task models and says what each is
+  for, so the assistant needs no second call. Image models belong to the images feature.
+- **Named profiles.** You pick a model by its own name, so there is nothing to name twice. A task
+  model has a name of yours because the assistant picks it by that name.
+
+## The detail a builder needs
+
+### Operations
+
+| Operation             | Input                                                                            | Output                                       | Refuses                                               |
+| --------------------- | -------------------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------- |
+| `models.read`         | none                                                                             | as above                                     |                                                       |
+| `models.connect`      | `provider`, `key?`, `lastDay?`                                                   | `null`                                       | `no-provider`, `takes-no-key`, `needs-key`            |
+| `models.read-sign-in` | `provider`                                                                       | `address`, `code` and `endsAtMs`, or `null`  |                                                       |
+| `models.disconnect`   | `provider`                                                                       | whether it was connected                     |                                                       |
+| `models.choose`       | any of `conversation`, `task`, `small`, `taskModels`, and `contextWindows` (NEW) | `null`                                       | `no-provider`, `no-model`, `no-effort`, `no-upstream` |
+| `models.keep-copies`  | `forHours`: hours, cut to 24, `'always'`, or `null` to stop                      | `isOn`, `untilMs`                            | `not-offered`                                         |
+| `models.read-copies`  | `threadID`, `untilMs?`                                                           | up to 200 of `requestID`, `atMs` and `bytes` |                                                       |
+| `models.read-copy`    | `requestID`                                                                      | `bytes`, and a route serves the copy         | `no-copy`, `damaged`                                  |
+
+In `models.choose`, what you leave out stays as it is, and `null` for a name in `taskModels` removes
+it. A name is a lowercase word, such as `careful` or `deep-work`. You may choose a model whose
+provider isn't connected yet, and the role then waits for it.
+
+### The context window (NEW, in models)
+
+- `contextWindows` has a number or `null` for `conversation` and for `task`. `null` is the model's
+  whole window, and is what you start with. A named task model uses the one for `task`.
+- The lowest number is 50,000, so that the instructions and tools leave room for the work.
+- `readModel` returns the smaller of your number and the model's window as `contextWindow`. The
+  agent already plans its summaries by that value, so nothing in the agent changes.
+- The number is kept with the choices in the `models` settings. A turn that has begun reads it again
+  at its next request.
+
+### The page
+
+These parts are built: the providers with the broken ones first, the key form, the sign-in with a
+code, disconnecting, the prices with their date, and the model and effort of the three roles. These
+are NEW:
+
+- **Task models.** Add, change and remove each one, with its name, its model and effort, what it is
+  for, and "Ask me before a task uses it". Removing one says that a task already on it waits.
+- **More settings, folded away under each choice.** The prompt cache is kept for minutes or for an
+  hour. "Only from" pins the one provider behind OpenRouter, and shows only where `canPinUpstream`
+  is set. Both go when you change the model, because they belong to it.
+- **The window** for the conversation and for tasks, beside the choice. It shows the model's own
+  window as the most you can set.
+- **Copies of requests.** A switch for a day, for always or off, with when it ends. It says that a
+  copy holds everything the model was sent. It shows only when `copies` isn't `null`. You open the
+  copies themselves from the conversation, so this page lists none.
+- **A key's last day**, as a warning from 14 days ahead, in the words that the notice uses.
+
+A model with no price already says that a dollar limit can't hold it. The page says before you move
+the conversation to another provider that a summary of it goes to that company.
+
+### What nixie keeps
+
+- Keys, plan sign-ins and the code are secrets. The events hold in clear which provider it is, its
+  state, the fingerprint and the last day.
+- The tables are `models_providers`, `models_sign_ins` and `models_copies`. The choices are in the
+  settings of `models`. The page needs no new table. The settings schema gains `contextWindows`, and
+  reads as `null` where it is missing.
+- Each copy has a key of its own in its event, so forgetting the event makes the copy unreadable.
+  Copies go after 7 days, or sooner when they pass 2 GiB.
+
+### When something fails or arrives in the middle
+
+- **The provider refuses the key during a task.** The task waits, and no try is counted. You get one
+  notice, which comes with the notifications feature. nixie tries a refused key again after an hour,
+  and a new key goes on at once.
+- **nixie restarts while a sign-in with a code waits.** It goes on asking the provider, and the page
+  shows the same code. Pressing "Connect" twice also shows the same code.
+- **You remove a task model, or a provider drops the model, while a task is on it.** The task waits,
+  and says which name or model is gone.
+- **You change the model during a turn.** The turn ends on the model it began with, unless that one
+  can no longer answer. Then it goes on with the new one.
+- **You disconnect a provider that nixie can't tell.** The page says to end the key there too.
+- **A new window is smaller than the transcript.** The next turn opens with a summary, as it does at
+  any full window.
+
+## How it's built
+
+The server half, the five providers, the model at home, the sign-ins, the copies and the page's main
+parts are built. These steps are left:
+
+1. Add `copies` to what `models.read` returns, and the switch to the page.
+2. Add `contextWindows` to `models.choose`, `models.read` and `readModel`, and to the page.
+3. Add the form for task models.
+4. Add the cache time and the pinned provider to each choice.
+5. Show the coming last day as a warning.
+
+`listTaskModels`, `readWaiting`, the small role and `findPrice` are built and wait for tasks,
+notifications, activity and spending to use them.
+
+Tests:
+
+- Port what these v1 tests prove, where `modules/models/src` doesn't already:
+  `modules/models/src/model/models-config-schema.test.ts`,
+  `apps/server/src/admin/build-model-keys-port.test.ts`,
+  `apps/server/src/connection/pick-model-credential-expiry.test.ts`,
+  `apps/server/src/conversation/build-model-list-tool.test.ts`, for the descriptions and the entries
+  that ask, and `apps/model-gateway/src/login/run-chatgpt-login.test.ts`.
+- Add tests that a window above the model's gives the model's own, that a named task model takes the
+  one for tasks, and that stored choices from before the setting still open.
+- Add page tests to `apps/web/src/features/models/models-page.test.tsx` for each new part.
+
+Extend the `feature-models` journey of `bun verify`: add a task model that asks first, set a window,
+and turn copies on and off. A sign-in with a code needs a real account, so no journey covers it.
+
+The core pages own the rest: [model providers](../core/model-providers.md),
+[signing in with a code](../core/model-code-sign-in.md), [the agent](../core/agent.md) and
+[request copies](../../architecture/request-copies.md).

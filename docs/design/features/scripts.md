@@ -1,138 +1,270 @@
 # Scripts and code
 
-Two things a model writes run as code. A **script** is one way to use nixie: the model gets a single
-tool, `execute`, and writes JavaScript against nixie's actions. **Running code** is one action,
-`code.run`, which runs a program in a sealed sandbox to calculate, convert or draw. A script can
-call `nixie.code.run`, and a program in the sandbox can never call nixie.
+Two things that the assistant writes run as code. With a **script**, it combines many of nixie's
+actions in one program, such as reading ten notes and watering only the dry beds. With a **code
+run**, it works out a number, converts a file or draws a chart, in a sealed sandbox that knows
+nothing of nixie. You see each action of a script and each code run on the activity page, and your
+rules decide each one.
 
-A distribution offers the regular tools, scripts or both
-([decision 0070](../../decisions/0070-a-distribution-chooses-the-model-tools.md)). No feature needs
-a line of its own for either. [Scripts](../../architecture/scripts.md) are part of the core. Below
-is how a distribution offers them, with a sketch of what `code.run` still lacks.
+Nothing of scripts is left to port, because v1 has none. [Scripts](../../architecture/scripts.md)
+says how they work. Code runs come from v1 and are built, apart from a few parts that this page
+adds:
 
-## Behaviours
+- A program takes a note, a fetched page or a skill as its input, beside files.
+- The assistant sees the pictures that a program drew, and the folder of each file.
+- A task or the conversation can send you a file in a nixie that has no code image.
 
-v1 has no scripts, and gives the model regular tools only. Scripts are new, and one distribution
-that offers both ways is the test of the whole architecture.
-
-| What v1 does                                                                                    | v2                                                                                          |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Runs Python, Bun or shell in a new sandbox, with no network and no credentials, and destroys it | kept, built                                                                                 |
-| Copies chosen files in, and keeps each file the program wrote                                   | kept, built                                                                                 |
-| Copies in a note, a fetched page, and up to 10 skills' files, read-only                         | kept, through a port of this feature                                                        |
-| Shows the model up to 4 pictures the program made                                               | kept, as pictures in the result                                                             |
-| Stops at 60 s, and says which limit was reached with the output so far                          | kept, built                                                                                 |
-| Shows the first 32 KiB of each stream, with the rest as a file                                  | kept, built                                                                                 |
-| Saves a stream kept as a file with `isListed: false`, and `code.send-file` refuses it           | kept                                                                                        |
-| Runs two programs at once, and refuses a third                                                  | kept, built                                                                                 |
-| Shows the sandbox, its network and its credentials on the approval card                         | kept, built                                                                                 |
-| Sends you a file the program made                                                               | kept, built, as `code.send-file`                                                            |
-| Forgets one code run with its files                                                             | kept, built                                                                                 |
-| Destroys sandboxes that a crash left behind                                                     | kept, built, by the sandboxes service                                                       |
-| Tells a task nothing about naming a file that it sends you                                      | changed, built: the task also names the file in its report, so the conversation can open it |
-
-## Scripts
+## The feature in code
 
 ```ts
-// what the model writes in execute
-const { note } = await nixie.notebook.read({ noteID: 'nte_4f2k' });
+// What the assistant asks for: a regular tool, or nixie.code.run inside a script.
+code.run({
+  language: 'python',
+  program: "import pandas as pd\n…\nplt.savefig('out/charts/harvest.png')",
+  files: [
+    { path: 'harvest.csv', fileID: 'fle_3k9a' },
+    { path: 'plan.md', noteID: 'nte_4f2k' }, // NEW
+    { path: 'frost.txt', pageID: 'pag_8d1c' }, // NEW
+  ],
+  skills: ['garden-charts'], // NEW. Read-only at /skills/garden-charts/
+});
+// => {
+//   kind: 'ran', run: 'exe_22af', exitCode: 0, signal: null, limit: null,
+//   stdout: '41 rows', stderr: '',
+//   files: [{ fileID: 'fle_9c2e', path: 'out/charts/harvest.png' }], // NEW: the path
+//   pictures: ['fle_9c2e'], // NEW: the assistant sees these
+//   isPrivate: false, // NEW
+// }
 
-if (note.body.includes('dry')) {
-  await nixie.garden.water({ bed: 'roses' });
-}
-
-const chart = await nixie.code.run({ language: 'python', program, files: [{ note: 'nte_4f2k' }] });
-await nixie.scripts.show({ file: chart.files[0] });
-
-return note.title;
+code.sendFile({ fileID: 'fle_9c2e', caption: 'The harvest so far' });
 ```
 
 ```ts
-// the distribution
-const scripts = createScripts({
-  process: createScriptProcess({ image, guestScript, clock }),
-  words,
-  ownerName: config.ownerName,
-  readZone: threading.readZone,
+// The app
+const coding = code({
+  image, // null in a nixie with no code image: every code run then refuses, and files still send
   clock,
-  listHiddenOperations: () => contextOperations,
-  triggers: threading.readTriggers,
-  log,
+  threadID: CONVERSATION_THREAD_ID, // shows you each file that is sent
+  onFailure,
+  readNote: notes.readText, // NEW, from the notebook
+  readSkill: skilling.readFolder, // NEW, from skills
+  readPage: web.readPageText, // NEW, from web search and fetch
 });
 
-agent.create({
-  …
-  buildSurface: (host) =>
-    scripts.addTo(createToolSurface(host, toolOptions), { host, gate: skills.gate }),
-  // { host, gate: skills.gate, isAlone: true } offers execute and no regular tool
-});
+// Who may ask
+'code.run': ['you', ...coders], // the conversation and tasks, when there is a code image
+'code.send-file': ['you', 'conversation', 'tasks'], // NEW: with or without a code image
+'code.forget': ['you'],
 ```
 
-No feature adds anything for this. A connected server's tool is there as soon as the thread may use
-it, and each action meets the same rules as a tool call. When 2 names read the same after a dot, a
-script gets neither, and both stay regular tools. In the descriptions of nixie's own tools, the help
-that a script asks for calls you by `ownerName`, and names each tool that the script can call by its
-function, such as `nixie.tasks.create`.
+No starter rule names this feature. `allow-undoable-changes` lets a code run and a sent file go
+without asking, because both stay inside nixie and you can forget them. v1 has a rule for each.
 
-## Running code
-
-`code.run` takes notes, fetched pages and skills beside files. Each belongs to another feature, so
-`code` declares a port, and the distribution fits it from what it has:
+The execute tool set is a separate line of the app, which step 40c of the
+[build issue](https://github.com/zgeoff/nixie/issues/2338) brings:
 
 ```ts
-// the code module
+const execute = createExecuteSurface({ process, words, ownerName, readZone, clock, … });
+
+agent.create({ surfaces: [createToolSurface({ startsLoaded }), execute.surface], … });
+
+const features = [execute.feature, coding, …];
+
+'scripts.run': ['conversation', 'tasks'], // execute. execute_result and execute_stop come with it
+'scripts.result': ['you'],
+'scripts.stop': ['you'],
+```
+
+## What changes from v1, and why
+
+- **A picture is a file.** v1 has an input for a file and another for a picture. nixie keeps both in
+  one place, so `fileID` names either.
+- **The card shows the program,** in a part that you open. v1's card leaves the program out, so you
+  approve code that you can't read. Built.
+- **One refusal covers a note that is unknown, forgotten or not the asker's to read.** v1 has a
+  refusal of its own for a task that may not read notes. The notebook answers all three the same
+  way, so the code feature needs to know nothing of who may read a note.
+- **What a program printed from a private note stays private.** The activity page shows such a code
+  run without its output, as it shows a read of that note.
+- **A forget during a code run lets the program end, and then keeps nothing of it,** when the
+  forgotten thing was an input. v1 destroys the sandbox when you forget the conversation. nixie
+  still does that when you forget or stop the thread that asked.
+
+Everything else stays as in v1. A builder could overlook these:
+
+- The program runs as a user with no rights over `/skills`, so it can't change a skill's files.
+- An input is refused before a sandbox opens. The refusal names the first input that failed.
+- A program past a limit still returns the output it had, with a sentence that names the limit.
+- A file that a task made opens in the conversation only after the task sends it.
+
+### What shouldn't come along
+
+- **The refusal to send you a program's full output.** When a program prints more than 32 KiB, nixie
+  keeps the whole text as a file. v1 refuses to send you that file, though you may ask for exactly
+  that. The Files page still leaves it out.
+- **The run time in seconds, the byte count of each stream and the code beside a limit's sentence.**
+  The assistant acts on none of them. The text already says when it was cut, and the sentence says
+  which limit was reached.
+
+## The inputs that belong to other features
+
+The code feature declares one port for each kind of input and imports none of the features behind
+them. The feature that owns the words decides whether this action may read them.
+
+```ts
+// NEW, in the code module
 interface CodeOptions {
-  // …existing: image, clock, threadID, onFailure
-  readSources: readonly CodeSource[]; // the distribution passes one for notes, one for pages, one for skills
+  // …image, clock, threadID, onFailure
+  readonly readNote?: ReadCodeText;
+  readonly readPage?: ReadCodeText;
+  readonly readSkill?: WiredReadPort<[action: ActionOrigin, name: string], CodeSkill | null>;
 }
 
-interface CodeSource {
-  name: 'note' | 'page' | 'skill'; // the key of the input: { note: 'nte_4f2k' }
-  operation: string; // 'notebook.read'. What the caller must hold to copy it in
-  read: (
-    wired: WiredRead,
-    id: string,
-  ) => Promise<{ files: readonly CodeFile[]; subject: SubjectRef } | null>;
+// null when it is unknown, forgotten, or not for this action
+type ReadCodeText = WiredReadPort<[action: ActionOrigin, id: string], CodeText | null>;
+
+interface CodeText {
+  readonly subject: SubjectRef; // the note or the page
+  readonly text: string;
+  readonly isPrivate: boolean;
 }
 
-// In prepare, before the sandbox opens.
-const isHeld = tx.action.holds(source.operation, [found.subject]);
-// false → "this thread may not read that note"
+interface CodeSkill {
+  readonly subject: SubjectRef;
+  readonly files: ReadonlyMap<string, string>; // each path inside the skill's folder, SKILL.md too
+}
 ```
+
+| Port        | Who may read, as its own feature decides                                       | What the program gets                         |
+| ----------- | ------------------------------------------------------------------------------ | --------------------------------------------- |
+| `readNote`  | an action for which `action.holds('notebook.read', [note])` is true            | the body of the current version, as Markdown  |
+| `readPage`  | the thread that fetched the page, while the page is stored                     | the stored text of the page, all parts joined |
+| `readSkill` | a thread that has the skill on its own list. A task has only what it was given | every file of the skill, at its path          |
+
+- When the app leaves a port out, the input's schema leaves out its field, so the assistant never
+  reads of it.
+- `check` reads each input through its port and refuses there, so no card shows for a code run that
+  can't work. `prepare` reads them again, because a card can wait for days.
+- The program and all inputs together hold at most 64 MiB, skills included.
+- A call names each skill once, and at most 10.
+
+## Operations
+
+| Operation        | Tool         | Changes  | Refuses when                                                                                                           |
+| ---------------- | ------------ | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `code.run`       | `code_run`   | to build | an input can't be read, the inputs pass 64 MiB, two code runs are under way, or the sandbox can't open or passes 120 s |
+| `code.send-file` | `files_send` | built    | the file is damaged, gone or not the asker's to open, or the conversation has ended                                    |
+| `code.forget`    | none         | built    | no code run has the ID, or nothing of it is left                                                                       |
+
+`code.run` and `code.send-file` change data, can be undone and contact nobody. `code.forget` can't
+be undone.
+
+### The result of a code run
 
 ```ts
-output: z.object({
-  code: z.string(),
-  text: field.outsideText(),
-  files: z.array(z.object({ file: field.file({ isShown: true }), name: field.outsideText() })),
-}),
+const codeRunOutput = z.object({
+  // …kind, run, exitCode, signal, stdout, stderr and limit, as built
+  files: z.array(z.object({ fileID: field.file(), path: field.outsideText() })),
+  pictures: z.array(field.file({ isShown: true })).max(4),
+  isPrivate: z.boolean(),
+});
+
+isPrivate: (_input, output) => output.isPrivate,
 ```
 
-The model sees at most 4 of the pictures, and reads the ID of every file. Inside a script the same
-result is data, and `nixie.scripts.show` puts a picture in front of the model.
+- `path` starts at the work folder, because the files service keeps only the bare name, and a
+  program can write `out/north/beds.csv` and `out/south/beds.csv`.
+- `pictures` holds the first 4 files, in the order of their paths, that are a PNG, JPEG, GIF or WebP
+  by their bytes. It is a field of its own because the agent shows the first 4 files of a field
+  marked `isShown`, whatever their type, so 4 tables would hide a chart.
+- Inside a script the result is data. The script calls `nixie.scripts.show` to put a picture in
+  front of the assistant.
+- `isPrivate` is true when any note among the inputs is private.
 
-The [files page](files.md#forgetting-from-the-page) says when a code run wrote a file. When you
-forget the file there, everything else the program made goes with it.
+### The card
 
-## A program over a note, interrupted
+The card is built, and gains a line for each new input. It names the kind of input and its path, and
+never the title of a note:
 
-A script asks `code.run` for a chart of a note. The sandbox is open when something arrives:
+```text
+Run a python program in a sandbox with no network
+  Runs in                 a new code sandbox … that nixie destroys when the call returns
+  Network                 none
+  Credentials             none
+  Input file harvest.csv  harvest.csv
+  Input file plan.md      a note
+  Input file frost.txt    a page it fetched
+  Skill                   garden-charts, read-only
+  ▸ What nixie will run
+                                                     [ Run program ]
+```
 
-| Arrives                | What happens                                                                                                            |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| a forget of the note   | `prepare` read the note, so the action is cut off and its sandbox destroyed. The script heard the note, so it stops too |
-| a pause                | The program finishes, because nothing leaves nixie. The script's next send waits                                        |
-| a crash                | The action ends as failed and never runs again. The replay hears that, and the script can catch it                      |
-| a silent sandbox host  | The program ends at its limit, or the action fails with the host's own reason                                           |
-| the same request twice | Each replay asks for the first `code.run` again under the same key, and hears the record                                |
+## What is stored
 
-## The core designs it uses
+| Event      | In clear                      | Sealed                   | References                                       |
+| ---------- | ----------------------------- | ------------------------ | ------------------------------------------------ |
+| `code.ran` | the IDs of the files it wrote | what the program printed | `quotes` each file, note, page and skill it read |
 
-- [Scripts](../../architecture/scripts.md): the replay, the waits and what the model hears.
-- The `tool-surface` design: what `scripts.addTo` adds to.
-- [Kernel actions](../../architecture/actions.md): `holds`, and an action cut off in `prepare`.
-- [Files](../core/files.md) and [pictures](../core/agent-pictures.md): staged files, and pictures in
-  a result.
-- [Sandboxes](../../architecture/sandboxes.md) and
-  [sandbox network](../../architecture/sandbox-network.md): the sealed sandbox.
-- [The web client](../core/web-client.md): `describeFile` and `describeForget`.
+The files service keeps each file as a copy of the code run. The tables `code_runs` and
+`code_outputs` hold IDs alone. The feature needs no new table and no new kind of event.
+
+There is no page for code runs. The activity page shows the program and its output, the
+[Files page](files.md) lists what it wrote, and a sent file shows in the conversation. Forgetting a
+file that a code run wrote forgets the whole code run, and the page says so first.
+
+## When something goes wrong
+
+| What happens                                      | What you and the assistant get                                                                |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| You forget an input while the program works       | The action fails, says that a forget came, and keeps nothing                                  |
+| You forget an input later                         | What the program printed goes. The files it wrote stay, and may still hold the words          |
+| You pause nixie                                   | A program under way finishes, because nothing leaves nixie                                    |
+| nixie crashes                                     | The action fails and never runs again by itself. The next start destroys the sandbox          |
+| The same request comes twice                      | The second gets the result of the first                                                       |
+| The sandbox is slow to go after the program ended | The result still comes. Waiting for the sandbox never uses up the 120 s of the call. To build |
+| The program names a file in a broken encoding     | That file is left out, and `limit` says so. The output and the other files stay. To build     |
+
+The last two are faults today: each loses the whole output of a program that did its work.
+
+## What a script finds of the conversation
+
+A script runs on a thread of its own, but works for the thread that started it. When a script asks
+for "this conversation" or for the proposals that wait, nixie answers for that thread. A script of
+the conversation therefore finds what you said, the conversation's own proposals and those of its
+tasks. Step 40c brings this for every operation that asks, through `findAskingThread` of the threads
+module, so no feature handles scripts by itself.
+
+## How it's built
+
+Built: the sandbox, its limits and its clean-up, files in and out, sending, forgetting, the card and
+the import of v1's code runs. Step 40c finishes scripts. What is left needs no change to the core:
+
+1. **The result and the sending.** Add `path` and `pictures`, fix the two faults above, and let
+   threads send files without a code image. This waits for nothing.
+2. **Notes and skills.** Add `readNote`, `readSkill`, `isPrivate` and the card's lines, once the
+   notebook and skills ports give their halves.
+3. **Pages.** Add `readPage` with web search and fetch.
+
+Bring these v1 tests across, from `modules/connectors/src/code/`:
+
+- From `run-code-run.test.ts`:
+  - `it previews the first four image files and stores all five`
+  - `it copies each input file to the work folder and each skill to /skills`
+  - `it copies the current body of a note into the work folder as markdown`
+  - `it refuses a note file for a caller that does not hold notebook.read`
+  - `it refuses an unknown or forgotten note, before it creates a sandbox`
+  - `it refuses a skill that the calling task has not pinned, before it creates a sandbox`
+  - `it copies the stored text of a page of the session into the work folder`
+  - `it refuses a page that the session does not hold, before it creates a sandbox`
+- From `build-code-run-body-fields.test.ts`, the skills by name on the card.
+
+Write new tests for a private note, for 4 tables beside a chart, for a forget of a note during and
+after a code run, for each of the two faults, and for a sent file in a nixie with no code image.
+
+Extend the `code` map of `bun verify` with these journeys:
+
+- Ask for a chart of a note. The assistant describes the chart, sends it, and you open it.
+- Put a rule on code runs, ask again with a skill, and read the note and the skill on the card.
+- Forget the note, and find the code run on the activity page without its output, and the chart
+  still on the Files page.
+- Ask for the same chart through `execute`.

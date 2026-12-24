@@ -1,154 +1,302 @@
 # Places
 
-A place is somewhere nixie can reach: a site, an email address, a mail domain, a phone number or a
-chat handle. You mark the ones you know, and block the ones nixie must never reach. Your rules then
-name them together, as `@known` or `@blocked`, so you never list every person in a rule. A mark
-allows nothing by itself.
+## What you get
 
-Places is a feature of its own, with its own page. Through the distribution, it gives the
-[rules](../core/rules.md) three lists, and it never learns who reads them. Mail needs it first.
+You keep one list of the sites, email addresses, mail domains and phone numbers that nixie deals
+with. You mark the ones you know, and you block the ones nixie must never reach. A mark allows
+nothing by itself: your rules name the whole list as `@known` or `@blocked`, so one rule covers
+everyone you know and you never write a rule for each person.
 
-This is an early sketch. It tests the core contracts, and the feature gets its full design before it
-is built.
+You change the list on its own page, or press "Mark known" on a card. The assistant can block a
+place at once, and can propose up to 20 places to know on one card.
 
-## Behaviours
-
-| Behaviour in v1                                                                                                                                   | In v2   | Why, when changed                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------- |
-| `@known` covers what you marked, and `@owner` your own addresses and numbers. A mark grants nothing by itself                                     | kept    |                                                                                          |
-| A blocked place is refused for every action, reads included, whatever an allow says                                                               | kept    |                                                                                          |
-| nixie rewrites a deny rule with each place you block                                                                                              | changed | One starter rule denies `@blocked`, and places keeps the list. Places never edits a rule |
-| A site covers itself. `*.shop.example` adds its subdomains, and `@shop.example` is every address at a mail domain. A lookalike never matches      | kept    |                                                                                          |
-| A block on a site also catches its subdomains                                                                                                     | kept    |                                                                                          |
-| `www.`, capitals, a port and a trailing dot don't make another place                                                                              | kept    |                                                                                          |
-| A key that covers subdomains can't name a whole public suffix, such as `co.uk`                                                                    | kept    |                                                                                          |
-| One entry for each place. Marking a place you already hold changes nothing and gives its ID                                                       | kept    |                                                                                          |
-| When two entries cover a place, the most specific one counts, and your own beats a known one                                                      | kept    | A block still wins, because a deny does                                                  |
-| Marking a place known or blocking it takes no tap. Lifting a block, or removing a blocked place, does                                             | kept    |                                                                                          |
-| "Mark known" on a card, when everything the action reaches is one place. It never lifts a block                                                   | kept    |                                                                                          |
-| The assistant proposes 1 to 20 places, known or blocked, each with a reason. You tick which. This always asks and takes a tap                     | kept    |                                                                                          |
-| One bad place refuses the whole proposal before a card is made                                                                                    | kept    |                                                                                          |
-| A second tool asks for one contact, with a name                                                                                                   | changed | A proposal of one place, with a name, is the same request                                |
-| The assistant blocks a place, or takes one off the known list, at once, and you see a notice                                                      | kept    | The notice is the action's own row in the conversation                                   |
-| The assistant can't lift or remove a block that way, or touch your own places                                                                     | kept    |                                                                                          |
-| The assistant lists places by level, kind or words, or asks which entry covers one place, 50 at a time                                            | kept    |                                                                                          |
-| The page lists your own first, then the known, then the rest, with the kind, the name and who added each. You add, rename, block and remove there | kept    |                                                                                          |
-| No place changes from the page while the assistant acts in a browser                                                                              | kept    |                                                                                          |
-| Your own places come from connected accounts and from nixie's phone number, and nothing on the page changes them                                  | kept    |                                                                                          |
-| nixie's phone number is stored as an entry                                                                                                        | changed | Places reads it from the feature that has it, so it leaves when the number does          |
-| Judges a redirect by the blocks                                                                                                                   | changed | It reads the blocks as they stand at that moment                                         |
-| An address, a number or a handle stays out of the open part of the log                                                                            | kept    |                                                                                          |
-| The host's commands list, mark and unmark places                                                                                                  | kept    | They act as you                                                                          |
-| A file in a repo seeds places, and blocked addresses stay out of its export                                                                       | dropped | The owner dropped definition files                                                       |
-
-## In code
+## The whole feature
 
 ```ts
-// You, on the page, on a card or from the host.
-await you.act('places.mark', { place: 'sam@shop.example', name: 'Sam' });
-// → { kind: 'marked', placeID: 'plc_7k3m', isNew: true }
-// or { kind: 'is-blocked', placeID }: lift the block first
-// or { kind: 'refused', reason: 'unreadable' | 'public-suffix' | 'yours' }
-await you.act('places.block', { place: '*.ads.example' });
-await you.act('places.rename', { placeID, name: null });
-await you.act('places.remove', { placeID }); // refuses a blocked place
-await you.act('places.lift-block', { placeID, then: 'known' }); // or 'remove'
+// modules/places. Everything here is new, unless a comment says who has built it.
+export function createPlaces(options: PlacesOptions) {
+  const kit = defineFeature<PlacesTables>()({
+    name: 'places',
+    subjects: { place: { shortIDPrefix: 'plc' } },
+    migrations: PLACES_MIGRATIONS,
+    uses: {}, // no network, no secret, no timer
+  });
 
-// The assistant.
-await assistant.act('places.propose', {
-  places: [
-    { place: '@library.example', level: 'known', name: null, why: 'Renewals come from here' },
-  ],
-});
-await assistant.act('places.list', { covers: 'forms.library.example' });
+  const feature = kit.feature({
+    about: 'keep the places you know and the ones nixie must never reach.',
+    operations: {
+      'places.list': kit.operation(buildListPlaces(options)),
+      'places.block': kit.operation(buildBlockPlace(options)), // at once
+      'places.remove': kit.operation(buildRemovePlace(options)), // at once, never a blocked place
+      'places.propose': kit.operation(buildProposePlaces(options)), // always asks you
+      'places.mark': kit.operation(buildMarkPlace(options)),
+      'places.rename': kit.operation(buildRenamePlace(options)),
+      'places.lift-block': kit.operation(buildLiftBlock(options)), // takes a passkey tap
+    },
+    projections: [kit.projection(placesProjection)],
+    forgetWidens: readIsBlockedEntry, // forgetting a blocked place lifts the block, so it takes a tap
+  });
+
+  return {
+    feature,
+    isKnown: buildListKeeper(kit, 'known'), // ListKeeper, from @heynixie/rules
+    isBlocked: buildListKeeper(kit, 'blocked'),
+    isOwn: buildOwnKeeper(options.own),
+    readOffers: buildMarkKnownOffer(kit, options), // the "Mark known" choice on a card
+  };
+}
 ```
 
-The proposal's card draws one line with `edit: { kind: 'schema', path: ['places'], schema }`, so you
-untick a place by taking it out of the list. The assistant reads in `edits` which ones stayed.
+The app wires it. Rules already has `placeLists`, `cardOffers` and `tapLevels`, and nothing fills
+the first two yet.
+
+```ts
+const places = createPlaces({
+  own: [google.readOwnPlaces, texts.readOwnPlaces], // each joins when its feature is built
+  readIsActing: computer.readIsActing, // left out until the computer is built
+});
+
+createRules({
+  // …existing options
+  placeLists: { '@known': places.isKnown, '@blocked': places.isBlocked, '@owner': places.isOwn },
+  cardOffers: places.readOffers,
+});
+
+// in TAP_LEVELS. places.lift-block keeps the usual level, a tap in the last ten minutes
+{ 'places.mark': 'none', 'places.propose': 'none' }
+
+// in buildNixieCapabilities
+'places.list': ['you', ...threads],
+'places.block': ['you', ...threads],
+'places.remove': ['you', ...threads],
+'places.propose': threads,
+'places.mark': ['you'],
+'places.rename': ['you'],
+'places.lift-block': ['you'],
+
+// in buildNixieBaseRules, so every installation has it. It is the only rule that places needs
+{
+  name: 'deny-blocked',
+  ruling: 'deny',
+  impact: {
+    destinations: [
+      { kind: 'host', in: ['@blocked'] }, // every way to reach the site, a page read included
+      { kind: 'address', in: ['@blocked'] },
+      { kind: 'phone-number', in: ['@blocked'] },
+    ],
+  },
+  note: 'nixie never reaches a place you blocked. Without this rule, a block does nothing.',
+}
+```
+
+The starter rule `allow-undoable-changes` already lets the assistant block a place or take one off
+the known list. The rules that use `@known` come with the features that send, such as
+[mail](mail.md).
+
+## What changes from v1, and why
+
+- **A block is an entry in the list.** v1 rewrites a generated deny rule each time you block a
+  place. Here one rule you can read denies `@blocked`, and places never edits a rule.
+- **The assistant blocks any place at once.** In v1 it blocks at once only a place that already has
+  an entry, and proposes the rest. Blocking only takes freedom away, so it needs no card.
+- **One tool proposes a place, with or without a name.** v1 has a second tool for one contact.
+- **Approving a proposal takes no passkey tap.** Marking the same place known on the page takes none
+  either, and you can take a mark back at once.
+- **nixie's own phone number stays with the feature that has it.** v1 stores a copy in places, which
+  can outlive the number.
+- **You can forget an entry for good**, as with every other record in nixie.
+
+Everything else stays as in v1. A builder could overlook these:
+
+- A site covers itself alone when it is known, and its subdomains too when it is blocked.
+- `www.shop.example` and `shop.example` are one place.
+- An address matches in any capitals, in the list and in a rule you write by hand.
+- A key that covers subdomains can't name a public suffix, such as `*.co.uk`.
+- One bad place refuses a whole proposal before you see a card.
+- "Mark known" on a card never lifts a block.
+
+### What shouldn't come along
+
+- **Chat handles.** v1 has a kind for them, and no chat channel exists that could use one.
+- **Entries in a form that nixie can't read.** v1 keeps them only for contacts it moved from an
+  older release.
+- **The host commands that list, mark and unmark places.** The page and the assistant do all three.
+  The commands would need rows and rules of their own for the host.
+- **The seed file in a repo.** The list lives in nixie, and a second copy can disagree with it.
+- **The `detail` switch on the assistant's list.** An entry is one short line, so the list always
+  gives all of it.
+
+## Choices only you can make
+
+1. **May the assistant block a place that isn't on your list without asking?** My pick is yes. You
+   see it in the conversation, and lifting it takes you one tap.
+2. **Should approving a proposal take a passkey tap, as in v1?** My pick is no, because marking a
+   place known takes none.
+
+## The detail a builder needs
+
+### What counts as one place
+
+You or the assistant give a place as text. One function, `parsePlace`, reads it, and every operation
+and list uses that function.
+
+| You write                            | Kind                     | Kept as              | Covers                                         |
+| ------------------------------------ | ------------------------ | -------------------- | ---------------------------------------------- |
+| `https://www.Shop.example:8443/cart` | site                     | `shop.example`       | the site. A block also covers its subdomains   |
+| `*.shop.example`                     | site, with subdomains    | `*.shop.example`     | the site and every subdomain                   |
+| `Robin@Shop.example`                 | address                  | `robin@shop.example` | that address                                   |
+| `@shop.example`                      | mail domain              | `@shop.example`      | every address there                            |
+| `@*.shop.example`                    | mail domain, with others | `@*.shop.example`    | every address there and at its subdomains      |
+| `+44 7700 900123`                    | number                   | `+447700900123`      | that number, from 6 to 15 digits after the `+` |
+
+- Host names are read as a browser reads them, so a lookalike in another alphabet is another place.
+  A URL whose host holds a backslash is unreadable.
+- `www.` stays when the rest is a public suffix. v1's package for public suffixes, `tldts`, comes
+  along.
+
+### Operations
+
+```ts
+type Refused =
+  | { kind: 'unreadable'; place: string }
+  | { kind: 'public-suffix'; place: string }
+  | { kind: 'yours'; place: string } // one of your own places, which nothing here changes
+  | { kind: 'blocked'; placeID: PlaceID } // lift the block first
+  | { kind: 'missing' }
+  | { kind: 'assistant-acting' }; // only for you, on the page
+
+'places.mark':       { place: string; name?: string }  → { placeID, isNew }
+'places.block':      { place: string }                 → { placeID, isNew } // a known place turns blocked
+'places.rename':     { placeID; name: string | null }  → null
+'places.remove':     { placeID }                       → null
+'places.lift-block': { placeID; then: 'known' | 'remove' } → null // refuses one that isn't blocked
+
+'places.propose': { places: { place: string; name?: string; why: string }[] } // 1 to 20
+  → { marked: { placeID, place }[]; leftOut: { place, reason: 'blocked' | 'yours' }[] }
+
+'places.list': {
+  level?: 'known' | 'blocked' | 'yours';
+  kind?: 'site' | 'address' | 'mail-domain' | 'number';
+  query?: string; // in the place or its name, in any capitals
+  covers?: string; // the entries that cover this one place, the most specific first
+  limit?: number; // 1 to 200, 50 when left out
+  after?: string;
+} → { places: { placeID: PlaceID | null; place; kind; level; name; addedBy; addedAtMs }[]; total; nextAfter }
+```
+
+| Operation                          | `widensAccess` | Undoable | Card                                                              |
+| ---------------------------------- | -------------- | -------- | ----------------------------------------------------------------- |
+| `places.mark`                      | yes            | yes      | none, because only you call it                                    |
+| `places.propose`                   | yes            | yes      | always, with one line for each place: the place, its name and why |
+| `places.lift-block`                | yes            | yes      | none. It takes a tap                                              |
+| `places.block`, `remove`, `rename` | no             | yes      | none under the starter rules                                      |
+
+- None of them reaches a place outside nixie, so each has no destination.
+- A place you hold already keeps its entry, its name and its time. `isNew` is then false.
+- `places.propose` refuses the whole call when one place is unreadable, a public suffix, yours or
+  blocked. The refusal names each bad place. A place that you block while the card waits is left
+  out, and the result says so.
+- The proposal's card has one field over `['places']`, so you can take a place out before you
+  approve. The assistant reads in its result which ones you marked.
+- Your own places have no `placeID`, because nothing stores them.
+- While the assistant acts in a browser, each change you make on the page is refused, because the
+  browser it drives could be showing this page. Without `readIsActing`, nothing is refused.
+
+### The lists that rules read
 
 ```ts
 export interface PlacesOptions {
-  // Your own places, read from each feature that has some. Nothing here is stored.
+  // Your own places, read live from each feature that has some.
   readonly own: readonly WiredReadPort<[], readonly OwnPlace[]>[];
-
-  // Whether the assistant is acting in a browser, where it could reach this page.
-  readonly readIsActing: WiredReadPort<[], boolean>;
+  readonly readIsActing?: WiredReadPort<[], boolean>;
 }
 
 interface OwnPlace {
   readonly place: string; // 'robin@home.example', '+15550100003'
-  readonly sinceSeq: number; // the log's place of the event that made it yours
+  readonly sinceSeq: number; // the seq of the event that made it yours
 }
 
-// The distribution gives the lists to rules. Each answers { sinceSeq }, or null.
-const places = createPlaces({ own: [google.readOwnPlaces, texts.readOwnPlaces], readIsActing });
-
-createRules({
-  // …existing options
-  consent: {
-    // …existing choices
-    tapLevels: { 'places.mark': 'none', 'places.propose': 'recent', 'places.lift-block': 'recent' },
-  },
-  placeLists: {
-    '@known': places.isKnown,
-    '@blocked': places.isBlocked,
-    '@owner': places.isOwn,
-    '@assistant': mail.isOwnAddress,
-  },
-  cardOffers: places.readOffers,
-});
-
-// The starter rules it brings, beside allow-reads, which names no place.
-const starterRules = [
-  { name: 'deny-blocked', ruling: 'deny', destinations: ['@blocked'] },
-  { name: 'allow-narrowing-places', ruling: 'allow', effects: ['places.block', 'places.remove'] },
-];
+// ListKeeper, built in rules: called for each destination and each contact of an action
+await places.isBlocked(wired, { kind: 'host', id: 'cdn.ads.example' }); // → { sinceSeq: 4181 } or null
 ```
 
-- `places.propose`, `places.mark` and `places.lift-block` widen access. The capabilities table gives
-  the assistant and tasks no row for the last two.
-- `isBlocked` also covers the subdomains of a site with no `*`. `isKnown` covers the site alone.
-- Each list reads a contact by its host, whatever its port or range. So blocking a provider's site
-  stops the actions and polls that go through it.
+- A keeper works out each key that could cover the place, such as `cdn.ads.example`,
+  `*.cdn.ads.example` and `*.ads.example`, and looks them all up. `isBlocked` also looks up each
+  parent with no `*`. It opens no sealed text.
+- It answers for the kinds `host`, `address` and `phone-number`, and gives null for any other. Rules
+  asks about the host of an origin by itself, so a block holds on any port.
+- The list is read as it stands at each ruling, attempts and redirects included. Nothing caches it.
+- `sinceSeq` is the seq of the event that set the entry's level. Rules compares it with your answer
+  on a card, so a block that you made after you approved stops the action.
+- A site can be known and blocked by two entries. Both lists then hold it, and the deny wins.
 - `readOffers` gives `{ label: 'Mark shop.example known', operation: 'places.mark', input }` when
-  all destinations are one place that isn't blocked, known or yours.
+  all destinations of the action are one place, and that place isn't known, blocked or yours. It
+  counts destinations and not contacts, so a mail offers the person and never the mail service.
 
-| Event, on `places.place` | Clear                     | Sealed              |
-| ------------------------ | ------------------------- | ------------------- |
-| `places.added`           | kind, level, who added it | the place, its name |
-| `places.changed`         | level                     | the name            |
-| `places.removed`         | nothing                   | nothing             |
+### What is stored
 
-A place is `neverForgotten`, so `kernel.forget` refuses it and names places. Otherwise a forget
-would lift a block with no tap. The module's `forgets` runs `places.remove`, which erases the entry
-with `tx.forget`. For a blocked place, the module describes `places.lift-block` with
-`then: 'remove'`, and its lines say that nixie can reach the place again.
+| Event, on `places.place` | In clear               | Sealed                    |
+| ------------------------ | ---------------------- | ------------------------- |
+| `places.added`           | kind, level, key       | the place, its name       |
+| `places.changed`         | level, when it changed | the name, when it changed |
+| `places.removed`         | nothing                | nothing                   |
 
-Prompt words, on `places.propose`: "Use it when work keeps needing a place that isn't known yet, or
-a send was held because of who it goes to."
+The key is `tx.fingerprint` of the kept form, so the log shows no address and no number.
 
-## A block, with everything in the middle
+`places_places` has one row for each entry: `place_id`, `kind`, `level`, `key` (unique),
+`level_seq`, `added_event_id`, `name_event_id`, `added_by` and `added_at_ms`. The page and
+`places.list` open the sealed words of the rows they show. `query` opens each entry, because the
+list is short.
 
-You approve a mail to `sam@shop.example`, then block that address.
+### The page
 
-1. **Before the mail's first attempt.** The kernel asks the rules again. The block is newer than
-   your answer, so the deny stops the mail, and the send ends as abandoned.
-2. **While an attempt is out.** The attempt runs to its end, and no other follows.
-3. **During a pause.** The block is your own action, so it runs. The mail meets it when you resume.
-4. **After a crash.** The block is one commit, and the next ruling reads it.
-5. **A silent mail service.** The probe reaches the service's own site, which isn't blocked, so
-   nixie still finds out whether the mail went.
-6. **You block it twice.** The second changes nothing, and gives the same ID and the same time.
-7. **You lift the block and mark the address known.** The mail stays ended. The assistant can ask
-   again.
+"Places" is in the menu, at `/places`.
 
-## Core designs it uses
+- A form adds a place: the place, Known or Blocked, and a name.
+- The list shows your own places first, then the known ones, then the blocked ones. Each row shows
+  the kind, the name and who added it. You switch it between Known and Blocked, edit its name, or
+  remove it. Your own rows say "Your own" and have no controls.
+- Switching a blocked place to Known, or removing it, runs `places.lift-block` and asks for a tap.
+- Forget is on each row. It runs `kernel.forget`, which erases the words as well. For a blocked
+  place the page says that nixie can reach the place again, and the forget takes a tap.
+- While the assistant acts in a browser, an alert says so and the controls are off.
 
-- [Rules](../core/rules.md): `ListKeeper`, `CardOffer`, `tapLevels`, and how a deny reads a contact.
-- [Outside access](../core/outside-access.md): the places an action names, and those found on the
-  way.
-- [Background network](../core/background-network.md): a poll of a blocked place stops.
-- [Cards and answers](../../architecture/cards-and-answers.md): the edit of a proposal.
-- [Events and forgetting](../core/events-and-forgetting.md): `neverForgotten` and `tx.forget`.
-- [Devices and taps](../core/devices-and-taps.md): the tap that lifting a block takes.
-- [The web client](../core/web-client.md): the module, its page and its `forgets`.
+The module also names a place for other pages, such as the place "Sam" on the activity page.
+
+### When something comes in the middle
+
+- **You block a person while a mail to them waits.** The mail's next attempt asks the rules again
+  and ends without going. An attempt that is already out finishes, and no other follows.
+- **You block the site of a service**, such as your mail service. nixie's polls and sends through it
+  stop too, and the health page names the refused place. The same holds for a model provider.
+- **You lift the block later.** What it stopped stays ended. The assistant can ask again.
+- **You act yourself.** Rules never judge your own actions, so a block holds the assistant and its
+  tasks, and not you.
+
+The assistant isn't told when you change the list. It reads the list when it needs it, and a denied
+action names the rule.
+
+## How it's built
+
+Rules has the lists, the card offers and the tap levels built, with tests. Three steps are left:
+
+1. `parsePlace`, the table, the seven operations and the four ports, with the wiring, the grants and
+   `deny-blocked`.
+2. A change in rules: `is-places-match.ts` compares an entry of the kind `address` in any capitals.
+3. The page, and a change in the web client: a card's field that edits a list shows a tick beside
+   each item. Today the client can't edit a list on a card.
+
+Port these v1 tests to prove it:
+
+- `modules/policy/src/place/*.test.ts`, for the forms, what covers what, and lookalikes.
+- `apps/server/src/place/*.test.ts`, for the tools and what each refuses.
+- `modules/api/src/place/create-place-procedures.heavy.test.ts`, for the page's operations and taps.
+- `modules/policy/src/action/write-approval-places.test.ts`, for "Mark known".
+- `apps/web/src/routes/places.test.tsx` and `apps/web/src/place/*.test.ts`, for the page.
+
+Add tests for a block between approval and attempt, an address in other capitals in the list and in
+a hand-written deny, and a forget of a blocked place, which is refused without a tap.
+
+In `bun verify`, bring back the journeys of v1's places map: the page, the two levels, one mark that
+lets both a fetch and a browser open a site, and "Mark known" on a card. Add one that blocks a site
+and then has the assistant fetch it.

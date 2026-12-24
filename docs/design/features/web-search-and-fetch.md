@@ -1,250 +1,299 @@
 # Web search and fetch
 
-The assistant searches the web and reads public pages, so it can answer from what a page says today.
-You see which site each read goes to, and your rules decide on it. nixie parses every page in a
-sandbox that is used once, so a hostile page never reaches the host.
+## What you get
 
-This early sketch checks the core's contracts against a real feature, and a builder needs a full
-design before starting.
+The assistant can search the web and read public pages, so it answers from what a page says today.
+Neither asks you first: your rules can deny a site or make nixie ask about it. Long pages come in
+parts, and links come as short IDs, so reading costs few tokens. nixie reads each page in a sandbox
+that is used once and reaches nothing.
 
-## Behaviours
+You paste the key for web search once, in the client. The assistant has no search tool until you do.
+Reading pages needs no key.
 
-| What v1 does                                                                                                                                                      | In v2                                                                                                                                                    |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Takes one of a URL, a link ID such as `L12`, or a stored page's ID                                                                                                | Kept                                                                                                                                                     |
-| Returns text in parts, with links as IDs, and finds text in a stored page with up to 10 matches                                                                   | Kept                                                                                                                                                     |
-| Shares one sequence of link IDs between search and fetch, for one conversation session                                                                            | Kept: the sequence belongs to a thread's transcript                                                                                                      |
-| Reopens a page fetched in the last 5 minutes from its stored copy, unless the call asks for a fresh one                                                           | Kept                                                                                                                                                     |
-| Drops the oldest stored pages of a session past 20 MiB, never the newest one, while their links still resolve                                                     | Kept                                                                                                                                                     |
-| Deletes the pages of a session that ended                                                                                                                         | Kept, when the thread opens a new transcript                                                                                                             |
-| Keys the links and pages of a call outside any conversation session by its run                                                                                    | Kept: they belong to the thread that asked, such as a script                                                                                             |
-| Stores nothing when you forget the conversation during a fetch                                                                                                    | Kept: a queued fetch is dropped. One already out runs to its end, and `record` keeps nothing                                                             |
-| Names the host of the URL as the destination, before any rewrite. Also checks the final address of a stored page                                                  | Changed: names every site known before the call, the rewritten one and the stored page's final one too, because a send may go only where its action said |
-| Rewrites GitHub, npm, PyPI and Wikipedia addresses to their raw or JSON form. Falls back to the URL as given on a 404, a rate limit or a paused host              | Kept                                                                                                                                                     |
-| Refuses a site that a deny rule covers, on each redirect too                                                                                                      | Changed: a redirect continues only when the rules allow its host. The result names the host, so the assistant can start a new call there                 |
-| Fetches and searches without asking, at any site that no deny rule covers                                                                                         | Kept: the starter rules allow both effects with no limit on destinations                                                                                 |
-| Refuses a URL that holds a secret, in a link and on each redirect too, unless you typed the first URL. By default the exemption covers its redirects              | Kept, as a feature option                                                                                                                                |
-| Cuts known secrets from a page's text, address and links before it stores them                                                                                    | Kept                                                                                                                                                     |
-| Tries https before http, caps the body at 2 MiB, 15 seconds and 5 redirects, and refuses private addresses                                                        | Kept                                                                                                                                                     |
-| Uses a new sandbox for each fetch, one at a time. Answers before the sandbox is destroyed, and removes any that a crash left                                      | Kept, by [decision 0021](../../decisions/0021-a-fresh-sandbox-per-fetch.md)                                                                              |
-| Waits up to 5 seconds for a host that asked for a pause, outside the sandbox queue, and ends the call for a longer pause                                          | Kept                                                                                                                                                     |
-| Keeps a host's pause for the time it named, or 30 seconds, and at most 5 minutes. A later reply never shortens it, and a restart or a forgotten session clears it | Kept                                                                                                                                                     |
-| Answers from a stored page while its host is paused                                                                                                               | Kept                                                                                                                                                     |
-| Tries a rate limit or a server error again within the call, up to 3 attempts in all                                                                               | Kept, inside one attempt of the send                                                                                                                     |
-| Says which bot protection answered in place of the page, and never serves that page from the store                                                                | Kept                                                                                                                                                     |
-| Shows a fetched picture to the model, scaled to 1568 pixels on its long side, and refuses one past 25 million pixels                                              | Kept. The picture is a file, so it can be sent, edited or looked at again                                                                                |
-| Reports a page that never answers as failed                                                                                                                       | Kept. The attempt has its own limit of 15 seconds, and reports the silence as its answer                                                                 |
-| Starts nothing while you pause nixie                                                                                                                              | Kept: the call hears at once that a pause holds it, and the page comes once you resume                                                                   |
-| Searches with a limit, a list of sites and a freshness. A hit has a date when the provider gives one                                                              | Kept                                                                                                                                                     |
-| Caps searches at 200 a day, from local midnight, counted before the call, so a failed one counts                                                                  | Kept, as a feature option                                                                                                                                |
-| Hides the price of a search from the model and counts it toward the task's limit, even when a forget ends the session first                                       | Kept: the price is charged through a port, and no result holds it                                                                                        |
-| Counts a dollar limit a day and a month for search                                                                                                                | Kept, by [spending](spending.md)                                                                                                                         |
-| Takes the search key from the deployment's configuration                                                                                                          | Changed: you add it in the app, and the secrets service keeps it, by [decision 0076](../../decisions/0076-settings-and-secrets-are-two-stores.md)        |
-
-A fetch sandbox reads other documents too: the HTML of a mail, the packages a wall screen's page
-needs, a skill's file at a public address. Each of those features declares its own sandbox kind on
-the same guest image, so no feature calls this one. Pages drawn to a picture work the same way, on
-the render image.
-
-## The feature in code
+## The whole feature
 
 ```ts
+// modules/web (NEW)
 const kit = defineFeature<WebTables>()({
   name: 'web',
-  subjects: { page: { shortIDPrefix: 'pag' } },
-  migrations: WEB_MIGRATIONS, // web_links, web_pages, web_ended, web_search_days: no words
+  subjects: {
+    page: { shortIDPrefix: 'pag' }, // one fetched page, which you can forget
+    links: { shortIDPrefix: 'lnk' }, // the numbered links of one transcript
+  },
+  migrations,
   uses: {
-    files: files.use(),
+    files: files.use(), // a fetched picture is a file
     keys: secrets.use({ type: 'search-key' }),
-    fetchers: sandboxes.disposable({
-      name: 'fetch',
-      image: options.fetchImage,
-      limits: FETCH_SANDBOX_LIMITS,
-      slots: 1,
-      network: 'none',
-      // The guest's one request comes back here, and leaves through the attempt's network.
-      answer: (_key, request, opened) =>
-        fetchForGuest(request, opened.network, { maxBytes: 2 * MIB }),
-    }),
+    readers: sandboxes.disposable({ name: 'page', image, limits, network: 'none', slots: 1 }),
   },
 });
 
-// Ports the feature declares. The distribution fits them to threads, the agent, secrets and spending.
-interface WebPorts {
-  wasTyped: WiredReadPort<[action: ActionOrigin, text: string], boolean>;
-  readTranscript: WiredReadPort<[action: ActionOrigin], TranscriptRef | null>;
-  scanText: (
-    text: string,
-    options: { shapes: boolean; isAddress: boolean },
-  ) => { rule: string } | null;
-  paid: PaidPort;
+export const web = kit.feature({
+  operations: {
+    'web.fetch': fetchPage, // web_fetch
+    'web.search': search, // web_search, offered once a key is set
+    'web.search-key': readSearchKey, // whether one is set, and its fingerprint
+    'web.set-search-key': setSearchKey,
+    'web.remove-search-key': removeSearchKey,
+  },
+  projections: [pagesProjection, linksProjection],
+});
+
+// For the distribution to wire.
+export const tagLinks: WiredPort<[action: ActionOrigin, text: string], string>; // for mail
+export const endTranscript: WiredPort<[transcriptID: string], void>;
+
+// For the code feature: a stored page as an input of a code run. Null when it is unknown, removed or
+// from another transcript.
+export const readPageText: WiredReadPort<
+  [action: ActionOrigin, pageID: string],
+  { subject: SubjectRef; text: string; isPrivate: false } | null
+>;
+```
+
+The host sends each request and follows each redirect. A fresh sandbox then reads the page.
+
+```ts
+attempt: async (intent, context) => {
+  let url = intent.url;
+
+  for (let hops = 0; hops <= MOST_REDIRECTS; hops += 1) {
+    const reply = await context.network.fetch(url, { maxBytes: PAGE_BYTES });
+    const next = findRedirect(reply, url);
+
+    if (next === null) {
+      return readPage(reply, url, context); // text in a fresh sandbox; a picture goes to files
+    }
+
+    const refusal = await findHopRefusal(intent, next, context); // a secret in it, then your rules
+
+    if (refusal !== null) {
+      return refusal;
+    }
+
+    url = next;
+  }
+
+  return { kind: 'failed', reason: 'too-many-redirects' };
+},
+```
+
+The app wires it and says who may call what:
+
+```ts
+// apps/nixie
+const web = createWeb({
+  search: kagiSearch, // adapters/search-kagi (NEW), the one provider
+  wasTyped, // threads
+  readTranscript, // agent
+  scanText: vault.scanText,
+  scrubText: vault.scrubText,
+  paid, // NEW, from spending
+});
+
+// capabilities
+'web.fetch': threads, // the conversation and tasks
+'web.search': threads,
+'web.search-key': ['you'],
+'web.set-search-key': ['you'],
+'web.remove-search-key': ['you'],
+
+// STARTS_LOADED gains web_fetch and web_search
+// agent.onTranscriptOpened calls web.endTranscript with the transcript that ended
+// the code feature takes readPage: web.readPageText
+```
+
+The starter rule `allow-reads` already covers both tools at any site, so the feature adds no rule.
+
+## What changes from v1, and why
+
+- **The host sends each request, and the sandbox only reads what came back.** In v1 a program in the
+  sandbox sends the request. A v2 sandbox has no network of its own, so each request would come back
+  to the host anyway. This removes the HTTP client in the sandbox and the messages between the two
+  for each redirect. Each page still gets a fresh sandbox, as
+  [the decision on fetch sandboxes](../../decisions/0021-a-fresh-sandbox-per-fetch.md) says. A
+  picture skips it, because the host decodes pictures in v1 too.
+- **A fetch names every site that nixie knows before the call:** the one asked for, the one that
+  nixie rewrites it to, and the one where a stored copy came from. The rules judge a redirect's site
+  when the fetch meets it. If a rule would ask you about that site, the fetch stops and names it, so
+  the assistant can fetch it directly, and then you get the question.
+- **You set the search key in the client.** v1 reads it from the config file.
+- **A fetched picture is a file,** so the assistant can look at it again, edit it or send it.
+- **A script shares the links and pages of the thread that started it.** In v1 a call from outside a
+  conversation has its own.
+
+Everything else stays as in v1. A builder could overlook these behaviours:
+
+- GitHub, npm, PyPI and Wikipedia addresses are rewritten to their raw or JSON form. nixie goes back
+  to the URL as given on a 404, a rate limit or a paused host.
+- An `http` URL with no port is tried over https first.
+- One URL has one link ID in a transcript, whether a search, a page or a mail showed it.
+- A page that bot protection answered says so, and is never served from the stored copies.
+- The assistant never sees what a search costs.
+
+### What shouldn't come along
+
+- **The cap of 200 searches a day.** It guards about 2.40 dollars. A task has its own limit, and
+  caps at the provider cover the rest, as
+  [the decision on limits](../../decisions/0012-spending-stop.md) says. The table that counts the
+  day's searches goes too.
+- **The 16 settings for limits and timeouts.** They become constants, until a distribution needs a
+  different value.
+- **The setting that makes a URL you typed cover only itself.** The default stays: a URL that you
+  typed may hold a secret, and so may its redirects.
+- **An import of v1's stored pages and links.** A page is good for 5 minutes, and an imported
+  conversation can search or fetch again.
+
+## The detail a builder needs
+
+### web.fetch
+
+```ts
+type FetchInput = (
+  | { url: string; fresh?: boolean }
+  | { link: string; fresh?: boolean } // L12, or the whole tag as a page showed it
+  | { page: string } // a page ID, with part or find
+) & { part?: number; find?: string }; // part from 1; never both
+
+interface Fetched {
+  url: string; // where the fetch ended
+  status: number;
+  contentType: string | null;
+  page: string;
+  part: number;
+  parts: number;
+  text: string;
+  isTruncated: boolean;
+  isCached: boolean;
+  blocked: string | null; // which bot protection answered
+  matches?: { part: number; snippet: string }[]; // up to 10, and text is the first one's part
+  picture?: FileID; // field.file({ types: ['image/*'], isShown: true })
+}
+
+type FetchRefusal =
+  | { kind: 'refused'; reason: string; host?: string } // a secret, a rule or a private address
+  | { kind: 'unknown-id'; reason: string } // from another transcript, removed, or the wrong kind
+  | { kind: 'no-part'; parts: number }
+  | { kind: 'no-match'; parts: number }
+  | { kind: 'paused'; host: string; untilMs: number }
+  | { kind: 'failed'; reason: string };
+```
+
+- **Impact:** changes nothing, and names the hosts as destinations. The contacts are the https
+  origin of each, and the http one too when the URL says `http`. Reading by page ID names no site.
+- **Outside text:** every output field except the numbers, the flags and the page ID, and every
+  refusal's `reason` and `host`, is marked `field.outsideText()`.
+- **Send:** `repeatable`, `waitMs` 30 seconds, in a lane `pages` with 3 at once. A slow page answers
+  later, as any send does.
+- **Tries:** up to 3 inside one attempt, for a rate limit, a server error or no answer, because the
+  kernel's first retry comes after 30 seconds. The attempt returns each failure as a value, so
+  `record` can word it.
+- **Pauses:** a host that answers 429 or 503, or sends `retry-after`, is paused for the time it
+  names, or 30 seconds, and at most 5 minutes. A later answer never shortens a pause. A call waits
+  up to 5 seconds for one. Pauses live in memory.
+- **Stored copy:** `apply` answers from a page fetched in the last 5 minutes, by its first or final
+  URL, without a send, even while its host is paused. Only a 2xx page counts.
+- **Secrets:** `apply` refuses a URL that `scanText` finds a secret in, unless `wasTyped` says that
+  you typed it. The refusal names the rule and never the URL. `scrubText` cuts known secrets from
+  the text, the URL and the links before nixie splits the page into parts.
+- **Limits:** 2 MiB for a body, 15 seconds, 5 redirects, 20,000 bytes of text in a part, and 20 MiB
+  of pages in a transcript.
+
+### web.search
+
+```ts
+interface SearchInput {
+  query: string;
+  limit?: number; // 1 to 25, or 10
+  sites?: string[];
+  freshness?: 'day' | 'week' | 'month';
+}
+
+interface Hit {
+  link: string; // L40, which web_fetch opens
+  title: string;
+  url: string;
+  snippet: string | null;
+  date?: string;
+}
+
+// The port that adapters/search-kagi fills.
+interface SearchProvider {
+  host: string;
+  dollars: number;
+  readHits: (input: SearchInput, reach: SearchReach) => Promise<Hits>; // network, sealed key, signal
 }
 ```
 
-```ts
-const fetchPage = kit.operation({
-  toolName: 'web_fetch',
-  description: 'Fetches one public web page and returns its text, with the final URL, …',
-  input: webFetchInput, // { url } | { link } | { page }, with part, find and fresh
-  output: webFetched, // url, status, page, part, parts, text, isTruncated, isCached, blocked,
-  // matches, and picture: field.file({ types: ['image/*'], isShown: true })
-  refusal: webRefused, // { kind: 'refused' | 'failed' | 'paused', message }
-  effects: ['web.read'],
-  recordsUse: ['web.fetched'],
+- **Impact:** changes nothing, names the provider's host, and carries the price. The query is
+  `content`, so a rule can read it.
+- **Refusals:** no key, no room in the allowance, and the provider's `rate-limited`, `refused`,
+  `failed` and `no-answer`. The provider's own words are marked as outside text.
+- **Charge:** `check` calls `paid.readRoom`, `apply` charges once under the action's ID, and
+  `record` settles. The charge stays when nixie can't tell whether the provider billed.
+- **Send:** `waitMs` 15 seconds, and up to 3 tries under the one charge.
 
-  // The URL is a place, and the rules judge it as one. Reading a stored page by its ID names none.
-  content: [],
-  impact: async (input, tx) => {
-    const address = await readAddress(tx, input); // a link or a page as its URLs
+### The search key
 
-    return {
-      changesData: false,
-      undoable: true,
-      widensAccess: false,
-      destinations: address.hosts.map((id) => ({ kind: 'host', id })),
-      contacts: address.origins, // the https origin of each, and the http one when the URL says http
-    };
-  },
-  describe: describeFetch,
-  apply: async (tx, input) => {
-    const address = await readAddress(tx, input);
+`web.set-search-key` takes `{ key }` as a secret input, and `secrets.put` binds it to the provider's
+origin. It widens access. A second call replaces the key. `web.remove-search-key` takes the tool
+away. A small **Web search** page in the client shows the key's fingerprint, with a form to set or
+replace it and a button to remove it.
 
-    // whether you typed the URL yourself, outside any pasted text
-    const isTyped = await ports.wasTyped(tx.wired, tx.action, address.url);
+### What nixie keeps
 
-    const scan = { shapes: true, isAddress: true };
+| Event         | Subject     | Clear                                                | Sealed                           |
+| ------------- | ----------- | ---------------------------------------------------- | -------------------------------- |
+| `web.fetched` | `web.page`  | transcript, status, bytes, fingerprints of both URLs | final URL, parts, bot protection |
+| `web.linked`  | `web.links` | transcript, first number, a fingerprint for each URL | the URLs, in order               |
 
-    if (!isTyped && address.all.some((url) => ports.scanText(url, scan) !== null)) {
-      return refuse({
-        kind: 'refused',
-        message: 'The URL holds a secret, so nixie did not send it.',
-      });
-    }
+Two tables, `web_pages` and `web_links`, hold the clear fields and the event that has the words.
+Links have a subject of their own, so dropping a page's words for room leaves its links working.
 
-    // the transcript that asked, or else the last thread in the cause
-    const owner = await readLinkOwner(tx, ports);
-    const stored = await readFreshPage(tx, owner, input);
+`readPageText` joins all parts of a page, with the link tags left in. Only the thread whose
+transcript fetched the page gets it. The [code feature](scripts.md) passes the text to a program.
 
-    return stored === null ? tx.send(toIntent(address, owner, isTyped)) : done(stored);
-  },
-  send: {
-    intent: fetchIntent,
-    retry: { kind: 'repeatable' },
-    waitMs: 30_000,
-    timeLimitMs: 180_000, // it may wait for the one sandbox
-    lane: () => ({ name: 'pages', atOnce: 3 }),
-    attempt: async (intent, context) => {
-      await waitOutPause(intent, context.signal);
+### When something ends or fails
 
-      // No await using: the service destroys it once the attempt has answered.
-      const fetcher = await kit.uses.fetchers.open({ attempt: context });
-      let reply = await runFetchGuest(fetcher, intent.url);
+- **You forget the conversation, or it opens a new transcript.** `endTranscript` drops that
+  transcript's pages and links. A fetch that is still out finds in `record` that `readTranscript` no
+  longer gives the transcript it started for. It stores nothing, and says to fetch the page again by
+  its URL.
+- **A transcript passes 20 MiB of pages.** `record` calls `tx.dropWords` on the oldest, and never on
+  the newest. The page ID then answers that the page was removed for room.
+- **You pause nixie.** A stored page still answers. A new fetch or search waits until you resume.
+- **nixie crashes during a fetch.** The kernel sends it again. A search goes again too, under the
+  same charge.
+- **A site or the provider never answers.** The call fails and says so.
 
-      // The network follows no redirect, so the attempt rules on each one, up to 5.
-      while (reply.kind === 'moved') {
-        const refusal = await findHopRefusal(intent, reply, context.checkDestination);
+## How it's built
 
-        if (refusal !== null) {
-          return refusal;
-        }
+Nothing is built. The branch that makes surfaces stand by themselves comes first, because it makes a
+script count as the thread that started it.
 
-        reply = await runFetchGuest(fetcher, reply.location);
-      }
+1. **Read a page:** port v1's `guests/fetch` as a program that takes a body, its type and its URL,
+   and returns text and links. [Mail](mail.md) needs the same program for HTML.
+2. **Fetch:** the loop, the rules on redirects, secrets, pauses, rewrites, pictures, and stored
+   pages with `part` and `find`. Add `readPageText`.
+3. **Link IDs:** the numbering, the tags, and `tagLinks`.
+4. **Search:** the adapter, the key and its page. The charge needs the port from
+   [spending](spending.md).
 
-      return reply.kind === 'image'
-        ? { ...reply, picture: await kit.uses.files.stage(toPictureFile(reply), context) }
-        : reply;
-    },
-    record: writeFetched,
-  },
-});
-```
+Port the cases of these v1 tests:
 
-`findHopRefusal` scans the new address, unless you typed the first one, and then calls
-`checkDestination`. An attempt turns a site's refusal, its silence and a place that the network
-refuses into a value, and `record` returns the refusal for it. An attempt cut off by a restart runs
-again. A fetch that waits for the one sandbox can pass `waitMs`, and the assistant hears the result
-later.
+- `modules/connectors/src/web/`: `build-web-fetch-tool`, `read-cached-web-fetch-page`,
+  `read-link-target`, `write-web-fetch-page`, `write-link-numbers`, `write-link-tags`,
+  `build-cache-url`, `remove-web-fetch-thread`
+- `modules/connectors/src/page/`: `collect-page-matches`, `collect-page-parts`, `gate-page-hops`,
+  `make-hop-scan`, `make-typed-exemption`, `refuse-fetch-url`, `run-page-fetch`
+- `modules/connectors/src/fetch/`: `rewrite-fetch-url`, `make-fetch-backoff`
+- `modules/connectors/src/search/build-search-tool` and `adapters/search-kagi/src/build-kagi-search`
+- `guests/fetch/src/page/read-html` and `guests/fetch/src/utils/build-readable-text`
 
-`record` appends `web.fetched` on a new `web.page`, with the parts and the links in the sealed
-payload. It saves a picture as a file that copies the page. When a transcript's pages pass 20 MiB,
-it calls `tx.dropWords(page)` on the oldest, which leaves the results that quote the page alone. The
-page keeps its row, and says that its words were removed for room.
+`bun verify` gets a `web` feature, with a scripted site and a scripted search provider:
 
-The distribution calls the feature's `endTranscript` port from the agent's `onTranscriptOpened`. It
-drops the ended transcript's pages and links, and notes its ID in `web_ended`. `record` looks there
-first, so a fetch that was out when you forgot the conversation stores nothing.
-
-```ts
-const search = kit.operation({
-  toolName: 'web_search',
-  description:
-    'Searches the web and returns hits, each with its link ID, title, url and snippet, …',
-  input: webSearchInput, // { query, limit, sites, freshness }
-  content: ['query'],
-  output: z.object({ hits: z.array(searchHit) }),
-  refusal: webRefused,
-  effects: ['web.search'],
-  recordsUse: ['web.searched', 'web.linked'], // the day's count, and the links of the hits
-  check: checkRoom, // the day's cap, then paid.readRoom, so a call with no room is never made
-  impact: () => ({
-    changesData: false,
-    undoable: true,
-    widensAccess: false,
-    destinations: [{ kind: 'host', id: options.search.host }],
-    price: options.search.price,
-  }),
-  describe: describeSearch,
-
-  // Counts the call, then charges it under the action's ID, and refuses when either has no room.
-  apply: writeSearchQueued,
-  send: {
-    intent: searchIntent,
-    retry: { kind: 'repeatable' },
-    waitMs: 15_000,
-    attempt: (intent, context) =>
-      options.search.readHits(intent, {
-        network: context.network,
-        secret: kit.uses.keys.seal(intent.keyRef),
-        signal: context.signal,
-      }),
-    record: async (tx, intent, outcome) => {
-      await ports.paid.settle(tx.wired, intent.chargeKey, toBilled(outcome));
-
-      return done(await writeHits(tx, intent, outcome));
-    },
-  },
-});
-```
-
-`apply` makes the charge through `paid`. The action stays a read, because `paid` names the events
-that it writes.
-
-Mail and other features turn the links in their own texts into the same link IDs, through a port:
-
-```ts
-// The text with each link as an ID that web_fetch opens, from the sequence of the thread that asked.
-export const tagLinks = kit.port(
-  (tx, action: ActionOrigin, text: string): Promise<string> => writeLinks(tx, action, text),
-  { recordsUse: ['web.linked'] }, // so a read, such as mail.read, may call it
-);
-```
-
-A search that may have been answered keeps its charge, even when the transcript ended before nixie
-kept the hits. The other operations are `web.set-search-key`, whose impact widens access, and
-`web.forget-page`. The feature offers no trigger. The starter rule that lets every read go covers
-both tools at any place, so neither asks until you write a deny.
-
-## The core designs it uses
-
-- [Sends](../core/sends.md) and [outside access](../core/outside-access.md): the attempt, its lane
-  and its network, and `checkDestination` for a redirect.
-- [A sandbox's network](../../architecture/sandbox-network.md): `open` for an attempt, and `answer`.
-- [Kernel actions](../../architecture/actions.md): a read that records its own use.
-- [Events and forgetting](../core/events-and-forgetting.md): `dropWords`.
-- [Asks and reads](../../architecture/asks-and-reads.md): `readTranscript` and `onTranscriptOpened`.
-- [Thread steps](../core/thread-steps.md): `wasTyped`.
-- [Secrets](../core/secrets.md): the search key and `scanText`.
-- [Files](../core/files.md) and [pictures for the model](../core/agent-pictures.md): the fetched
-  picture.
-- [Rules](../core/rules.md): the starter rule for reads.
+- [ ] Set a key, search, and open a hit by its link ID.
+- [ ] Fetch a long page, find a word in it, and open the part that holds it.
+- [ ] Deny a site, then fetch a page that redirects there. The result names the site, and nothing
+      reaches it.
+- [ ] Forget the conversation during a fetch. No page is kept.
