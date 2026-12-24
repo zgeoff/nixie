@@ -20,17 +20,17 @@ async function setupTest() {
 
   invariant(copy !== null);
 
-  const lock = {
+  const tapKey = {
     salt,
     copies: [{ passkeyID: 'passkey-desk', copy }],
     opens: {
-      lockID: 'lock-1',
+      keyID: 'lock-1',
       sealedKey: await sealLockKey(new Uint8Array(32).fill(251), pair.publicKey),
     },
   };
 
   return {
-    lock,
+    tapKey,
     asked: {
       kind: 'asked' as const,
       options: {
@@ -44,7 +44,7 @@ async function setupTest() {
         { credentialID: 'cred-desk', passkeyID: 'passkey-desk' },
         { credentialID: 'cred-phone', passkeyID: 'passkey-phone' },
       ],
-      lock,
+      tapKey,
     },
     answered: {
       kind: 'answered' as const,
@@ -61,13 +61,13 @@ test('it opens the key of the lock with the copy of the passkey that answered', 
 
   expect(ended).toStrictEqual({
     kind: 'opened',
-    key: { lockID: 'lock-1', key: '-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_s' },
+    key: { keyID: 'lock-1', key: '-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_s' },
   });
 });
 
 test('it gives no key for an act that has nothing to do with locks', async () => {
   const ctx = await setupTest();
-  const ended = await openTapKey({ ...ctx.asked, lock: null }, ctx.answered);
+  const ended = await openTapKey({ ...ctx.asked, tapKey: undefined }, ctx.answered);
 
   expect(ended).toStrictEqual({ kind: 'none' });
 });
@@ -75,9 +75,9 @@ test('it gives no key for an act that has nothing to do with locks', async () =>
 test('it gives no key for an act that changes the lock and opens nothing', async () => {
   const ctx = await setupTest();
 
-  const lock = { ...ctx.lock, opens: null };
+  const tapKey = { salt: ctx.tapKey.salt, copies: ctx.tapKey.copies };
 
-  const ended = await openTapKey({ ...ctx.asked, lock }, ctx.answered);
+  const ended = await openTapKey({ ...ctx.asked, tapKey }, ctx.answered);
 
   expect(ended).toStrictEqual({ kind: 'none' });
 });
@@ -109,9 +109,9 @@ test('it says bad-copy when the copy opens with another key', async () => {
 test('it says bad-copy when the private half does not open the sealed key', async () => {
   const ctx = await setupTest();
 
-  const lock = { ...ctx.lock, opens: { lockID: 'lock-1', sealedKey: 'AAAA' } };
+  const tapKey = { ...ctx.tapKey, opens: { keyID: 'lock-1', sealedKey: 'AAAA' } };
 
-  const ended = await openTapKey({ ...ctx.asked, lock }, ctx.answered);
+  const ended = await openTapKey({ ...ctx.asked, tapKey }, ctx.answered);
 
   expect(ended).toStrictEqual({ kind: 'closed', why: 'bad-copy' });
 });

@@ -170,7 +170,7 @@ export async function startGateHost() {
 
       await vault.runWithTapKey(
         host.host.readPorts,
-        { lockID: opening.opens.lockID, key, passkeyID: 'fern' },
+        { keyID: opening.opens.keyID, key, passkeyID: 'fern' },
         opening.for,
         async (noteAction) => {
           const result = await you.act(operation, { ref }, { onStarted: noteAction });

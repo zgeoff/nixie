@@ -92,11 +92,11 @@ test('it offers only passkeys with a copy of the key, and sends no tap when what
       { passkeyID: 'passkey-1', credentialID: 'moss' },
       { passkeyID: 'passkey-2', credentialID: 'fern' },
     ],
-    lock: {
+    tapKey: {
       salt,
       copies: [{ passkeyID: 'passkey-2', copy: String(copy) }],
       opens: {
-        lockID: 'lock-1',
+        keyID: 'lock-1',
         sealedKey: 'c2VhbGVk',
       },
     },
@@ -158,11 +158,11 @@ test('it sends the opened key of the lock beside the tap', async () => {
       { passkeyID: 'passkey-1', credentialID: 'moss' },
       { passkeyID: 'passkey-2', credentialID: 'fern' },
     ],
-    lock: {
+    tapKey: {
       salt,
       copies: [{ passkeyID: 'passkey-2', copy: String(copy) }],
       opens: {
-        lockID: 'lock-1',
+        keyID: 'lock-1',
         sealedKey,
       },
     },
@@ -190,7 +190,7 @@ test('it sends the opened key of the lock beside the tap', async () => {
       tap: {
         evidence: { id: 'fern' },
         key: {
-          lockID: 'lock-1',
+          keyID: 'lock-1',
           key: lockKey.toBase64({ alphabet: 'base64url', omitPadding: true }),
         },
       },
@@ -211,10 +211,10 @@ test('it opens no sheet when no passkey here holds a copy of the key', async () 
       userVerification: 'required',
     },
     passkeys: [{ passkeyID: 'passkey-1', credentialID: 'moss' }],
-    lock: {
+    tapKey: {
       salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
       copies: [],
-      opens: { lockID: 'lock-1', sealedKey: 'c2VhbGVk' },
+      opens: { keyID: 'lock-1', sealedKey: 'c2VhbGVk' },
     },
   });
 

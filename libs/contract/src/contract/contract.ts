@@ -1,13 +1,12 @@
 import { eventIterator } from '@orpc/contract';
 import { z } from 'zod';
 import { invalidResult } from './invalid-result.ts';
-import { lockCopy } from './lock-copy.ts';
-import { lockNeeds } from './lock-needs.ts';
-import { lockView } from './lock-view.ts';
+import { keyCopy } from './key-copy.ts';
 import { passkeyOptions } from './passkey-options.ts';
 import { sessionLock } from './session-lock.ts';
 import { forbidden, open, sessionLocked, signedIn } from './signed-in.ts';
 import { tapAnswer } from './tap-answer.ts';
+import { tapKeyNeeds } from './tap-key-needs.ts';
 import { tapOptions } from './tap-options.ts';
 import { tapRefusedWhy } from './tap-refused-why.ts';
 import { wireActionResult } from './wire-action-result.ts';
@@ -26,10 +25,10 @@ const clientActionIDReused = {
 const operationSchema = z.string().min(1).max(200);
 
 // What a passkey answered, as the browser gives it.
-// key opens the one lock that session.askTap named, and nixie reads it only once the tap counts.
+// key is the one that session.askTap named, opened, and nixie reads it only once the tap counts.
 const tapSchema = z.object({
   evidence: z.json(),
-  key: z.object({ lockID: z.string().max(200), key: z.string().max(200) }).optional(),
+  key: z.object({ keyID: z.string().max(200), key: z.string().max(200) }).optional(),
 });
 
 const tapPurposeSchema = z.discriminatedUnion('kind', [
@@ -48,8 +47,8 @@ const askedTapSchema = z.discriminatedUnion('kind', [
     // Which passkey each credential in the options is.
     passkeys: z.array(askedPasskeySchema).readonly(),
 
-    // null for an act that opens nothing locked.
-    lock: lockNeeds.nullable(),
+    // Left out for a tap that no key goes with.
+    tapKey: tapKeyNeeds.optional(),
   }),
   z.object({ kind: z.literal('no-passkey') }),
   invalidResult,
@@ -208,15 +207,11 @@ export const contract = {
           response: z.json(),
           label: z.string().trim().min(1).max(64).nullable(),
 
-          // The new passkey's copy of the key that opens your locks, when the passkey that allowed it
-          // holds one.
-          lockCopy: lockCopy.optional(),
+          // The new passkey's copy of a key, when the passkey that allowed it holds one.
+          keyCopy: keyCopy.optional(),
         }),
       )
       .output(addedPasskeySchema),
-
-    // What nixie keeps of your locks, or null when none are set up.
-    readLock: signedIn.input(z.object({})).output(lockView.nullable()),
 
     // Finishes a sign-in to an outside service that this session started, with what the service sent
     // the browser back with. issuer is the return's iss.

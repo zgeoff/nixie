@@ -85,6 +85,7 @@ export const LOCKED_SECRETS_STORY: StoryPart = {
   reads: [
     { operation: 'shed.list', input: {} },
     { operation: 'devices.list-passkeys', input: {} },
+    { operation: 'vault.read-lock', input: {} },
   ],
 };
 

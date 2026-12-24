@@ -173,10 +173,12 @@ type VerifiedTap =
 type AskedTap = Extract<SessionOutputs['askTap'], { kind: 'asked' }>;
 
 interface TapPort {
-  // salt is what the passkey derives a key from, for an act that opens something locked.
+  // salt is what the passkey derives a key from, for an act that a key goes with.
   readonly ask: (
-    request: TapRequest & { readonly salt?: string | null },
-  ) => Promise<Omit<AskedTap, 'lock'> | Extract<SessionOutputs['askTap'], { kind: 'no-passkey' }>>;
+    request: TapRequest & { readonly salt?: string },
+  ) => Promise<
+    Omit<AskedTap, 'tapKey'> | Extract<SessionOutputs['askTap'], { kind: 'no-passkey' }>
+  >;
 
   // One try uses up what was asked, passed or failed.
   readonly verify: (request: GivenTap) => Promise<VerifiedTap>;
@@ -192,17 +194,17 @@ type FinishInput = ContractInputs['session']['finishPasskey'];
 
 interface PasskeyPort {
   readonly begin: (
-    request: BeginInput & { readonly sessionID: string; readonly salt: string | null },
+    request: BeginInput & { readonly sessionID: string; readonly salt?: string },
   ) => Promise<SessionOutputs['beginPasskey']>;
   readonly finish: (
-    request: Omit<FinishInput, 'lockCopy'> & {
+    request: Omit<FinishInput, 'keyCopy'> & {
       readonly sessionID: string;
-      readonly lockCopy: NonNullable<FinishInput['lockCopy']> | null;
+      readonly keyCopy?: NonNullable<FinishInput['keyCopy']>;
     },
   ) => Promise<SessionOutputs['finishPasskey']>;
 }
 
-type LockNeeds = NonNullable<AskedTap['lock']>;
+type TapKeyNeeds = NonNullable<AskedTap['tapKey']>;
 
 // The action that a tap's key is for: one that waits on a card, or the one that this call starts.
 type KeyFor = { readonly actionID: ActionID } | 'this-call';
@@ -213,17 +215,17 @@ interface NamedAct {
 }
 
 interface GivenKey {
-  readonly lockID: string;
+  readonly keyID: string;
   readonly key: string;
 
   // The passkey whose tap came with the key.
   readonly passkeyID: string;
 }
 
-// What the transport needs of whoever holds what is locked with a passkey.
-export interface LocksPort {
-  // null for an act that opens nothing locked.
-  readonly readNeeds: (act: NamedAct) => Promise<(LockNeeds & { readonly for: KeyFor }) | null>;
+// What the transport needs of whoever keeps values sealed under a key that only a passkey opens.
+export interface TapKeysPort {
+  // null for an act that no key goes with.
+  readonly readNeeds: (act: NamedAct) => Promise<(TapKeyNeeds & { readonly for: KeyFor }) | null>;
 
   // Holds the key for its one action while the work runs, and until that action ends. The work's
   // answer says whether the call newly did what was asked. Refused, the work never ran.
@@ -233,8 +235,9 @@ export interface LocksPort {
     work: (noteAction: (actionID: ActionID) => void) => Promise<boolean>,
   ) => Promise<{ readonly kind: 'ran' | 'refused' }>;
 
-  // null while no locks are set up.
-  readonly read: () => Promise<SessionOutputs['readLock']>;
+  // What a new passkey needs to get a copy of the key that the others hold, or null while none holds
+  // one.
+  readonly readCopies: () => Promise<Pick<TapKeyNeeds, 'copies' | 'salt'> | null>;
 }
 
 // What the transport needs of the devices service. A check records no action, so a client that calls
@@ -470,8 +473,8 @@ export interface HTTPTransportOptions {
   readonly live: LiveFeeds;
   readonly signedIn: SessionPort;
 
-  // Left out by a distribution where nothing is locked with a passkey.
-  readonly locks?: LocksPort;
+  // Left out by a distribution where no key goes with a tap.
+  readonly tapKeys?: TapKeysPort;
   readonly readHeadSeq: () => Promise<number>;
 
   // The previews that hold as a client connects, such as the running turn, in the order it hears them.

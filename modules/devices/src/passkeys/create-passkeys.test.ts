@@ -470,7 +470,7 @@ test('it asks a new passkey for the key it derives from the salt, or whether it 
   const asking = { sessionID: laptop, by: { kind: 'sign-in-code' }, endsOthers: false } as const;
 
   const salted = await ctx.device().passkeys.begin({ ...asking, salt: 'c2FsdA' });
-  const plain = await ctx.device().passkeys.begin({ ...asking, salt: null });
+  const plain = await ctx.device().passkeys.begin(asking);
 
   expect([salted, plain]).toStrictEqual([
     {
@@ -491,25 +491,25 @@ test('it tells of a passkey in the write that stores it, with what allowed it an
   const options = await ctx.beginNew(laptop, { kind: 'tap', evidence });
   const response = await second.register(options);
 
-  const lockCopy = { publicKeyDigest: 'digest-1', copy: 'copy-2' };
+  const keyCopy = { publicKeyDigest: 'digest-1', copy: 'copy-2' };
 
   const added = await ctx.device().passkeys.finish({
     sessionID: laptop,
     clientActionID: 'add-second',
     response,
     label: null,
-    lockCopy,
+    keyCopy,
   });
 
   invariant(added.kind === 'added', 'the tap allows a second passkey');
 
   expect(ctx.heard).toStrictEqual([
-    { kind: 'added', passkeyID: first.passkeyID, allowedBy: null, lockCopy: null, isLive: true },
+    { kind: 'added', passkeyID: first.passkeyID, allowedBy: null, isLive: true },
     {
       kind: 'added',
       passkeyID: added.passkeyID,
       allowedBy: first.passkeyID,
-      lockCopy,
+      keyCopy,
       isLive: true,
     },
   ]);
@@ -529,7 +529,7 @@ test('#register keeps one copy and one key when the same registration is sent tw
     clientActionID: 'add-second',
     response: await second.register(options),
     label: null,
-    lockCopy: { publicKeyDigest: 'digest-1', copy: 'copy-2' },
+    keyCopy: { publicKeyDigest: 'digest-1', copy: 'copy-2' },
   };
 
   const added = await ctx.device().passkeys.finish(press);
@@ -542,7 +542,7 @@ test('#register keeps one copy and one key when the same registration is sent tw
         kind: 'added',
         passkeyID: expect.any(String),
         allowedBy: first.passkeyID,
-        lockCopy: press.lockCopy,
+        keyCopy: press.keyCopy,
         isLive: true,
       },
     ],
@@ -556,7 +556,7 @@ test('it tells of the end of each passkey that a new one replaces before it tell
   const firstCode = await ctx.issueHostCode();
   const second = await ctx.addPasskey(laptop, { kind: 'host-code', code: firstCode });
 
-  ctx.needs.set(first.passkeyID, ['2 locked secrets']);
+  ctx.needs.set(first.passkeyID, ['2 sealed notes']);
 
   const code = await ctx.issueHostCode();
   const authenticator = await createTestAuthenticator();
@@ -580,9 +580,7 @@ test('it tells of the end of each passkey that a new one replaces before it tell
       { kind: 'ended', passkeyID: first.passkeyID, isLive: false },
       { kind: 'ended', passkeyID: second.passkeyID, isLive: false },
     ]),
-    added: [
-      { kind: 'added', passkeyID: added.passkeyID, allowedBy: null, lockCopy: null, isLive: true },
-    ],
+    added: [{ kind: 'added', passkeyID: added.passkeyID, allowedBy: null, isLive: true }],
     askedNeeds: [],
   });
 });

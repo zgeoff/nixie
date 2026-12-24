@@ -22,6 +22,19 @@ import { seedSkippedLock } from './seed-skipped-lock.ts';
 import { seedSkippedPair } from './seed-skipped-pair.ts';
 
 const VERSION = z.object({ secret: REF });
+const COPY = z.object({ passkeyID: z.string(), copy: z.string() });
+
+const LOCK = z.object({
+  salt: z.string(),
+  publicKey: z.string(),
+  publicKeyDigest: z.string(),
+  copies: z.array(COPY),
+  recoveryCopy: z.string(),
+  recoveryVersion: z.number(),
+  locked: z.number(),
+});
+
+const SHOWN = z.object({ lock: LOCK.nullable() });
 const task = { type: 'safe.task', id: 'task-1' } as const;
 
 interface AskedAct {
@@ -161,8 +174,16 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
   const you = testHost.capability();
 
+  const readLock = async () => {
+    const shown = await running.testHost.capability().actByName('vault.read-lock', {});
+
+    invariant(shown.kind === 'done', () => `the read ended ${JSON.stringify(shown)}`);
+
+    return SHOWN.parse(shown.value).lock;
+  };
+
   const readView = async () => {
-    const view = await read(vault.readLock);
+    const view = await readLock();
 
     invariant(view, 'there is a key pair');
 
@@ -185,7 +206,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
     invariant(key !== null, 'the private half opens the key of the lock');
 
-    return { given: { lockID: needs.opens.lockID, key, passkeyID }, for: needs.for };
+    return { given: { keyID: needs.opens.keyID, key, passkeyID }, for: needs.for };
   };
 
   return {
@@ -199,7 +220,8 @@ export async function startLockHost(options: LockHostOptions = {}) {
     service,
     vault,
     testHost,
-    readLock: () => read(vault.readLock),
+    readLock,
+    readLockCopies: () => read(vault.readLockCopies),
     runWithTapKey: (
       given: Parameters<Vault['runWithTapKey']>[1],
       keyFor: Parameters<Vault['runWithTapKey']>[2],

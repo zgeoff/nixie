@@ -17,7 +17,7 @@ interface TappedRequest extends ActRequest {
   readonly tap?:
     | {
         readonly evidence: unknown;
-        readonly key?: { readonly lockID: string; readonly key: string } | undefined;
+        readonly key?: { readonly keyID: string; readonly key: string } | undefined;
       }
     | undefined;
 }
@@ -151,7 +151,7 @@ async function readTap(scope: TappedScope, request: TappedRequest): Promise<TapR
 }
 
 interface GivenKey {
-  readonly lockID: string;
+  readonly keyID: string;
   readonly key: string;
   readonly passkeyID: string;
 }
@@ -162,20 +162,20 @@ function makeRunWithKey(
   given: GivenKey,
 ): RunAct {
   return async (act) => {
-    const locks = scope.ports.locks;
+    const tapKeys = scope.ports.tapKeys;
 
-    const needs = await locks?.readNeeds({
+    const needs = await tapKeys?.readNeeds({
       operation: request.operation,
       input: request.input,
     });
 
-    if (locks === undefined || needs?.opens?.lockID !== given.lockID) {
+    if (tapKeys === undefined || needs?.opens?.keyID !== given.keyID) {
       return { kind: 'tap-refused', why: 'wrong-key' };
     }
 
     const acted: { result: Acted | null } = { result: null };
 
-    const held = await locks.run(given, needs.for, async (noteAction) => {
+    const held = await tapKeys.run(given, needs.for, async (noteAction) => {
       const result = await act(noteAction);
 
       acted.result = result;

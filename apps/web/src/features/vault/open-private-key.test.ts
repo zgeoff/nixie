@@ -72,7 +72,7 @@ function setupTest() {
           userVerification: 'required' as const,
         },
         passkeys: [],
-        lock: { salt, copies: [], opens: null },
+        tapKey: { salt, copies: [] },
       },
       waitForPress: () => Promise.resolve(),
     },

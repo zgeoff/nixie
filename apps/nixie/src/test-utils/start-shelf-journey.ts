@@ -91,7 +91,7 @@ export async function startShelfJourney(plan: ShelfJourneyPlan) {
 
         invariant(listed.kind === 'done', `the list ended ${JSON.stringify(listed)}`);
 
-        const lock = await nixie.locks.read();
+        const lock = await nixie.tapKeys.readCopies();
 
         return {
           live: listed.value.filter((passkey) => passkey.endedAtMs === null).length,

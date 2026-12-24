@@ -18,7 +18,7 @@ const passkeyView = z.object({
   lastUsedAtMs: field.time().nullable(),
   endedAtMs: field.time().nullable(),
 
-  // What only this passkey opens, in words, such as 2 locked secrets. While it names anything, the
+  // What only this passkey opens, in words, such as 2 sealed notes. While it names anything, the
   // passkey can't be removed.
   neededFor: z.array(z.string()),
 });

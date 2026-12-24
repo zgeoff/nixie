@@ -1,5 +1,6 @@
 import { toSettledResult } from '@zgeoff/std';
 import { NoAnswerError } from '../../system/act/no-answer-error.ts';
+import { runRead } from '../../system/act/run-read.ts';
 import type { NixieClient } from '../../system/types.ts';
 import { formatRecoveryCode } from './format-recovery-code.ts';
 import { LockStepError } from './lock-step-error.ts';
@@ -21,9 +22,9 @@ export async function readConfirmedCode(
   made: MadeCode,
 ): Promise<ConfirmedCode> {
   const changed = await toSettledResult(change);
-  const view = await toSettledResult(nixie.client.session.readLock({}));
+  const view = await toSettledResult(runRead(nixie, 'vault.read-lock', {}));
 
-  const held = view.status === 'fulfilled' ? view.value : null;
+  const held = view.status === 'fulfilled' ? view.value.lock : null;
 
   // Also when the answer was lost: nixie holds this copy, so no older code opens anything.
   if (held?.recoveryCopy === made.recoveryCopy) {

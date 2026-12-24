@@ -820,6 +820,62 @@ test('it keeps a revealed value and the key of its tap in no row, event or log l
   });
 });
 
+test('it reads the public half and the encrypted copies of your locks with no tap, and the log keeps nothing of them from the read', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const read = await ctx.you.act('vault.read-lock', {});
+  const settled = await ctx.testHost.readKindPayloads('kernel.action-settled');
+
+  expect({ read, kept: settled.at(-1) }).toStrictEqual({
+    read: {
+      kind: 'done',
+      actionID: expect.any(String),
+
+      // the parts of the lock that it read, which the web server leaves out
+      sources: expect.any(Array),
+      value: {
+        lock: {
+          salt: expect.any(String),
+          publicKey: ctx.client.publicKey,
+          publicKeyDigest: expect.any(String),
+          copies: [{ passkeyID: 'fern', copy: expect.any(String) }],
+          recoveryCopy: expect.any(String),
+          recoveryVersion: 1,
+          locked: 1,
+        },
+      },
+    },
+    kept: expect.objectContaining({
+      payload: {
+        result: { kind: 'done', value: { lock: expect.stringMatching(/^nixie-keeps-no-copy/u) } },
+      },
+    }),
+  });
+});
+
+test('it gives the web server the salt and the copies alone, and nothing while no locks are set up', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  const before = await ctx.readLockCopies();
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const after = await ctx.readLockCopies();
+  const view = await ctx.readView();
+
+  expect([before, after]).toStrictEqual([null, { salt: view.salt, copies: view.copies }]);
+});
+
 test('it takes a locked value off the scrub', async () => {
   const ctx = await setupTest();
 
