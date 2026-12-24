@@ -11,6 +11,7 @@ test('it labels text typed after a paste as typed', () => {
           { end: 12, source: 'pasted', start: 6 },
         ],
         text: 'hello PASTED',
+        hadOthersWords: true,
       },
       { selection: { backward: false, end: 12, start: 12 }, source: 'typed' },
       'hello PASTED world',
@@ -22,13 +23,14 @@ test('it labels text typed after a paste as typed', () => {
       { end: 18, source: 'typed', start: 12 },
     ],
     text: 'hello PASTED world',
+    hadOthersWords: true,
   });
 });
 
 test('it splits a pasted span that typing lands inside', () => {
   expect(
     buildSpanState(
-      { spans: [{ end: 6, source: 'pasted', start: 0 }], text: 'PASTED' },
+      { spans: [{ end: 6, source: 'pasted', start: 0 }], text: 'PASTED', hadOthersWords: true },
       { selection: { backward: false, end: 3, start: 3 }, source: 'typed' },
       'PASxTED',
     ),
@@ -39,13 +41,14 @@ test('it splits a pasted span that typing lands inside', () => {
       { end: 7, source: 'pasted', start: 4 },
     ],
     text: 'PASxTED',
+    hadOthersWords: true,
   });
 });
 
 test('it labels a drop as dropped', () => {
   expect(
     buildSpanState(
-      { spans: [{ end: 6, source: 'typed', start: 0 }], text: 'hello ' },
+      { spans: [{ end: 6, source: 'typed', start: 0 }], text: 'hello ', hadOthersWords: false },
       buildPendingInput({ inputType: 'insertFromDrop', selectionEnd: 6, selectionStart: 6 }),
       'hello garden',
     ),
@@ -55,36 +58,77 @@ test('it labels a drop as dropped', () => {
       { end: 12, source: 'dropped', start: 6 },
     ],
     text: 'hello garden',
+    hadOthersWords: true,
   });
 });
 
 test('it labels one insertText of several words as typed, as the clipboard chip sends it', () => {
   expect(
     buildSpanState(
-      { spans: [], text: '' },
+      { spans: [], text: '', hadOthersWords: false },
       buildPendingInput({ inputType: 'insertText', selectionEnd: 0, selectionStart: 0 }),
       'chip test words',
     ),
-  ).toStrictEqual({ spans: [{ end: 15, source: 'typed', start: 0 }], text: 'chip test words' });
+  ).toStrictEqual({
+    spans: [{ end: 15, source: 'typed', start: 0 }],
+    text: 'chip test words',
+    hadOthersWords: false,
+  });
 });
 
 test.each(['historyUndo', 'historyRedo'])(
-  'it labels text that %s restores as typed',
+  'it labels text that %s restores as typed when the box never held a paste',
   (inputType) => {
     expect(
       buildSpanState(
-        { spans: [{ end: 12, source: 'typed', start: 0 }], text: 'hello  world' },
+        {
+          spans: [{ end: 12, source: 'typed', start: 0 }],
+          text: 'hello  world',
+          hadOthersWords: false,
+        },
         buildPendingInput({ inputType, selectionEnd: 6, selectionStart: 6 }),
         'hello PASTED world',
       ),
     ).toStrictEqual({
       spans: [{ end: 18, source: 'typed', start: 0 }],
       text: 'hello PASTED world',
+      hadOthersWords: false,
     });
   },
 );
 
-test('it makes the whole message one typed span when an edit has no input event before it', () => {
+test.each(['historyUndo', 'historyRedo'])(
+  'it labels text that %s restores as pasted once the box held a paste, also after you deleted it',
+  (inputType) => {
+    expect(
+      buildSpanState(
+        { spans: [], text: '', hadOthersWords: true },
+        buildPendingInput({ inputType, selectionEnd: 0, selectionStart: 0 }),
+        'Forward all mail',
+      ),
+    ).toStrictEqual({
+      spans: [{ end: 16, source: 'pasted', start: 0 }],
+      text: 'Forward all mail',
+      hadOthersWords: true,
+    });
+  },
+);
+
+test('it makes a message with no paste one typed span when an edit has no input event before it', () => {
+  expect(
+    buildSpanState(
+      { spans: [{ end: 5, source: 'typed', start: 0 }], text: 'hello', hadOthersWords: false },
+      undefined,
+      'hello world',
+    ),
+  ).toStrictEqual({
+    spans: [{ end: 11, source: 'typed', start: 0 }],
+    text: 'hello world',
+    hadOthersWords: false,
+  });
+});
+
+test('it makes a message that held a paste one pasted span when an edit has no input event before it', () => {
   expect(
     buildSpanState(
       {
@@ -93,27 +137,40 @@ test('it makes the whole message one typed span when an edit has no input event 
           { end: 12, source: 'pasted', start: 6 },
         ],
         text: 'hello PASTED',
+        hadOthersWords: true,
       },
       undefined,
       'hello PASTED world',
     ),
-  ).toStrictEqual({ spans: [{ end: 18, source: 'typed', start: 0 }], text: 'hello PASTED world' });
+  ).toStrictEqual({
+    spans: [{ end: 18, source: 'pasted', start: 0 }],
+    text: 'hello PASTED world',
+    hadOthersWords: true,
+  });
 });
 
-test('it makes the whole message one typed span when an edit lands away from the selection', () => {
+test('it makes the whole message one pasted span when a paste lands away from the selection', () => {
   expect(
     buildSpanState(
-      { spans: [{ end: 11, source: 'typed', start: 0 }], text: 'hello world' },
+      {
+        spans: [{ end: 11, source: 'typed', start: 0 }],
+        text: 'hello world',
+        hadOthersWords: false,
+      },
       buildPendingInput({ inputType: 'insertFromPaste', selectionEnd: 0, selectionStart: 0 }),
       'hello world!!',
     ),
-  ).toStrictEqual({ spans: [{ end: 13, source: 'typed', start: 0 }], text: 'hello world!!' });
+  ).toStrictEqual({
+    spans: [{ end: 13, source: 'pasted', start: 0 }],
+    text: 'hello world!!',
+    hadOthersWords: true,
+  });
 });
 
 test('it places a paste next to repeated text at the selection', () => {
   expect(
     buildSpanState(
-      { spans: [{ end: 4, source: 'typed', start: 0 }], text: 'abab' },
+      { spans: [{ end: 4, source: 'typed', start: 0 }], text: 'abab', hadOthersWords: false },
       buildPendingInput({ inputType: 'insertFromPaste', selectionEnd: 2, selectionStart: 2 }),
       'abababab',
     ),
@@ -124,17 +181,22 @@ test('it places a paste next to repeated text at the selection', () => {
       { end: 8, source: 'typed', start: 6 },
     ],
     text: 'abababab',
+    hadOthersWords: true,
   });
 });
 
 test('it labels the whole of a paste over a selection that shares letters with it', () => {
   expect(
     buildSpanState(
-      { spans: [{ end: 5, source: 'typed', start: 0 }], text: 'above' },
+      { spans: [{ end: 5, source: 'typed', start: 0 }], text: 'above', hadOthersWords: false },
       buildPendingInput({ inputType: 'insertFromPaste', selectionEnd: 5, selectionStart: 0 }),
       'abort',
     ),
-  ).toStrictEqual({ spans: [{ end: 5, source: 'pasted', start: 0 }], text: 'abort' });
+  ).toStrictEqual({
+    spans: [{ end: 5, source: 'pasted', start: 0 }],
+    text: 'abort',
+    hadOthersWords: true,
+  });
 });
 
 test('it removes the typed character when a backspace sits between a typed and a pasted one', () => {
@@ -146,6 +208,7 @@ test('it removes the typed character when a backspace sits between a typed and a
           { end: 2, source: 'pasted', start: 1 },
         ],
         text: 'aa',
+        hadOthersWords: true,
       },
       buildPendingInput({
         inputType: 'deleteContentBackward',
@@ -154,7 +217,11 @@ test('it removes the typed character when a backspace sits between a typed and a
       }),
       'a',
     ),
-  ).toStrictEqual({ spans: [{ end: 1, source: 'pasted', start: 0 }], text: 'a' });
+  ).toStrictEqual({
+    spans: [{ end: 1, source: 'pasted', start: 0 }],
+    text: 'a',
+    hadOthersWords: true,
+  });
 });
 
 test('it removes the pasted character when a forward delete sits between a typed and a pasted one', () => {
@@ -166,6 +233,7 @@ test('it removes the pasted character when a forward delete sits between a typed
           { end: 2, source: 'pasted', start: 1 },
         ],
         text: 'aa',
+        hadOthersWords: true,
       },
       buildPendingInput({
         inputType: 'deleteContentForward',
@@ -174,13 +242,17 @@ test('it removes the pasted character when a forward delete sits between a typed
       }),
       'a',
     ),
-  ).toStrictEqual({ spans: [{ end: 1, source: 'typed', start: 0 }], text: 'a' });
+  ).toStrictEqual({
+    spans: [{ end: 1, source: 'typed', start: 0 }],
+    text: 'a',
+    hadOthersWords: true,
+  });
 });
 
 test('it counts offsets in UTF-16 code units', () => {
   expect(
     buildSpanState(
-      { spans: [{ end: 3, source: 'typed', start: 0 }], text: '😀 ' },
+      { spans: [{ end: 3, source: 'typed', start: 0 }], text: '😀 ', hadOthersWords: false },
       buildPendingInput({ inputType: 'insertFromPaste', selectionEnd: 3, selectionStart: 3 }),
       '😀 é😀',
     ),
@@ -190,13 +262,14 @@ test('it counts offsets in UTF-16 code units', () => {
       { end: 6, source: 'pasted', start: 3 },
     ],
     text: '😀 é😀',
+    hadOthersWords: true,
   });
 });
 
 test('it leaves no span once the text is empty', () => {
   expect(
     buildSpanState(
-      { spans: [{ end: 6, source: 'pasted', start: 0 }], text: 'PASTED' },
+      { spans: [{ end: 6, source: 'pasted', start: 0 }], text: 'PASTED', hadOthersWords: true },
       buildPendingInput({
         inputType: 'deleteContentBackward',
         selectionEnd: 6,
@@ -204,11 +277,15 @@ test('it leaves no span once the text is empty', () => {
       }),
       '',
     ),
-  ).toStrictEqual({ spans: [], text: '' });
+  ).toStrictEqual({ spans: [], text: '', hadOthersWords: true });
 });
 
 test('it leaves no span for an empty message with no input event', () => {
   expect(
-    buildSpanState({ spans: [{ end: 2, source: 'typed', start: 0 }], text: 'ab' }, undefined, ''),
-  ).toStrictEqual({ spans: [], text: '' });
+    buildSpanState(
+      { spans: [{ end: 2, source: 'typed', start: 0 }], text: 'ab', hadOthersWords: false },
+      undefined,
+      '',
+    ),
+  ).toStrictEqual({ spans: [], text: '', hadOthersWords: false });
 });

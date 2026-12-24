@@ -1,6 +1,6 @@
 import type { Draft } from './types.ts';
 
-export const EMPTY_DRAFT: Draft = { text: '', spans: [], files: [] };
+export const EMPTY_DRAFT: Draft = { text: '', spans: [], hadOthersWords: false, files: [] };
 const MIB = 1024 * 1024;
 
 // What nixie takes with one message.

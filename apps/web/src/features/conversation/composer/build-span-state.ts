@@ -1,36 +1,41 @@
 import type { PendingInput, Span, SpanSource, SpanState } from './types.ts';
 
 // Maps the edit that the text shows onto the spans. An edit that the browser's input event does not
-// place, such as one with no input event, makes the whole message one typed span.
+// place, such as one with no input event, makes the whole message one span. Pasted text must never read
+// as typed, so that span and what an undo brings back count as pasted once the box held such text.
 export function buildSpanState(
   state: SpanState,
   pending: PendingInput | undefined,
   text: string,
 ): SpanState {
+  const isOthers = pending?.source === 'pasted' || pending?.source === 'dropped';
+  const hadOthersWords = state.hadOthersWords || isOthers;
+  const unknownSource: SpanSource = hadOthersWords ? 'pasted' : 'typed';
+
+  const whole: SpanState = {
+    spans: text.length === 0 ? [] : [{ end: text.length, source: unknownSource, start: 0 }],
+    text,
+    hadOthersWords,
+  };
+
   if (pending === undefined) {
-    return buildTypedState(text);
+    return whole;
   }
 
   const edit = planEdit(state.text, text, pending.selection);
 
   if (!isEditAtSelection(edit, pending.selection)) {
-    return buildTypedState(text);
+    return whole;
   }
 
+  const source = pending.source === 'restored' ? unknownSource : pending.source;
   const spans = state.spans.flatMap((span) => splitSpan(span, edit));
 
   if (edit.inserted > 0) {
-    spans.push({ end: edit.at + edit.inserted, source: pending.source, start: edit.at });
+    spans.push({ end: edit.at + edit.inserted, source, start: edit.at });
   }
 
-  return { spans: mergeSpans(spans), text };
-}
-
-function buildTypedState(text: string): SpanState {
-  return {
-    spans: text.length === 0 ? [] : [{ end: text.length, source: 'typed', start: 0 }],
-    text,
-  };
+  return { spans: mergeSpans(spans), text, hadOthersWords };
 }
 
 interface Edit {

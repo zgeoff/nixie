@@ -9,15 +9,22 @@ export interface Span {
   readonly source: SpanSource;
 }
 
-// The text in the box, with how each part of it came in.
-export interface SpanState {
+// A text with how each part of it came in.
+export interface MarkedText {
   readonly text: string;
   readonly spans: readonly Span[];
 }
 
+// The text in the box.
+export interface SpanState extends MarkedText {
+  // Whether pasted or dropped text has been in the box since the last send. An undo can bring it back.
+  readonly hadOthersWords: boolean;
+}
+
 // What the browser said it is about to do, just before the text changed.
 export interface PendingInput {
-  readonly source: SpanSource;
+  // restored for an undo or a redo, which brings back typed and pasted text alike
+  readonly source: SpanSource | 'restored';
   readonly selection: {
     readonly start: number;
     readonly end: number;
