@@ -216,7 +216,9 @@ test('it rounds a retry time in part milliseconds up to the next whole one', () 
 test('it maps a throw, a dropped connection or an abort to unknown', () => {
   const ctx = setupTest();
 
-  expect(pickAttemptStep({ kind: 'unknown', reason: 'socket hang up' }, ctx.first)).toStrictEqual({
+  expect(
+    pickAttemptStep({ kind: 'unknown', thrown: { error: new Error('socket hang up') } }, ctx.first),
+  ).toStrictEqual({
     kind: 'unknown',
   });
 });

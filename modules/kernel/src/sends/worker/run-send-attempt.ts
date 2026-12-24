@@ -50,6 +50,6 @@ export async function runSendAttempt(
       };
     }
 
-    return { kind: 'unknown', reason: error instanceof Error ? error.message : String(error) };
+    return { kind: 'unknown', thrown: { error } };
   }
 }

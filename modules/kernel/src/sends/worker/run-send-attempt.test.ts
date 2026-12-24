@@ -154,9 +154,11 @@ test('it maps a needs-user error to held, with the sentence and the fields to as
 test('it maps any other throw to unknown, because the service may have acted', async () => {
   const ctx = setupTest();
 
+  const error = new Error('socket hang up');
+
   const send: Send = {
     intent: z.object({ to: z.string() }),
-    attempt: () => Promise.reject(new Error('socket hang up')),
+    attempt: () => Promise.reject(error),
     retry: { kind: 'never' },
     record: () => Promise.resolve(),
   };
@@ -186,7 +188,7 @@ test('it maps any other throw to unknown, because the service may have acted', a
     ctx.requests,
   );
 
-  expect(result).toStrictEqual({ kind: 'unknown', reason: 'socket hang up' });
+  expect(result).toStrictEqual({ kind: 'unknown', thrown: { error } });
 });
 
 test('it maps an attempt cut by an abort to unknown', async () => {
@@ -230,7 +232,7 @@ test('it maps an attempt cut by an abort to unknown', async () => {
     ctx.requests,
   );
 
-  expect(result).toStrictEqual({ kind: 'unknown', reason: expect.any(String) });
+  expect(result).toStrictEqual({ kind: 'unknown', thrown: { error: controller.signal.reason } });
 });
 
 test('it passes the key it is given to the service', async () => {

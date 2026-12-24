@@ -7,7 +7,7 @@ import { readSendHolds } from '../../holds/read-send-holds.ts';
 import { buildFeatureNetwork } from '../../network/build-feature-network.ts';
 import { createNetworkPass } from '../../network/create-network-pass.ts';
 import { toSiteHost } from '../../places/to-site-host.ts';
-import type { ActionID, ContactPlace, ProbeResult, SendID } from '../../types.ts';
+import type { ActionID, ContactPlace, ProbeContext, ProbeResult, SendID } from '../../types.ts';
 import { buildSendKey } from '../build-send-key.ts';
 import { readKeptPlaces } from '../steps/read-kept-places.ts';
 import { readSendApproval } from '../steps/read-send-approval.ts';
@@ -17,12 +17,13 @@ import { runSendProbe } from './run-send-probe.ts';
 import { runWithinLimit } from './run-within-limit.ts';
 
 // What the send's probe finds. Null for a send with no probe. One whose operation or intent is gone
-// cannot be probed either, and its outcome stays unknown. Held for one that something holds since it
-// fell due. A forget of the action cuts the probe off.
+// can't be probed, and stays unknown. Held for one that something holds since it fell due. A forget
+// of the action cuts the probe off, and noteBroken hears what a probe threw before any cut.
 export async function readProbeResult(
   deps: SendsDeps,
   due: SendRow,
   signal: AbortSignal,
+  noteBroken: (error: unknown) => void,
 ): Promise<ProbeResult<unknown> | 'held' | null> {
   const cut = new AbortController();
 
@@ -30,7 +31,7 @@ export async function readProbeResult(
   deps.probes.set(due.send_id, cut);
 
   try {
-    return await runProbe(deps, due, { signal, cut: cut.signal });
+    return await runProbe(deps, due, { signal, cut: cut.signal }, noteBroken);
   } finally {
     deps.probes.delete(due.send_id);
   }
@@ -46,6 +47,7 @@ async function runProbe(
   deps: SendsDeps,
   due: SendRow,
   signals: ProbeSignals,
+  noteBroken: (error: unknown) => void,
 ): Promise<ProbeResult<unknown> | 'held' | null> {
   const installed = deps.context.operations.get(due.operation);
   const send = installed?.operation.send;
@@ -98,7 +100,7 @@ async function runProbe(
       const pass = createNetworkPass(places, access.signal, access.noteHeard);
       const work = buildFeatureNetwork(deps.context.network, pass);
 
-      return runSendProbe(send, intent, {
+      const context: ProbeContext = {
         action,
         key: buildSendKey(due),
         attempt: due.attempts,
@@ -112,7 +114,9 @@ async function runProbe(
         log: nameLog(deps.context.writeLine, installed.feature),
         network: work.network,
         read: access.read,
-      });
+      };
+
+      return runSendProbe(send, intent, context, noteBroken);
     },
   );
 }
