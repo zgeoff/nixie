@@ -134,6 +134,29 @@ test.each([
   });
 });
 
+test('it says that a retired text cannot come back by an edit of the skill of yours that has the name', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
+  await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
+
+  const written = await ctx.writeWords('you', 'garden', 'Water at noon.');
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  const refused = await ctx.assistantIn('conversation').act('skills.edit', {
+    name: 'garden',
+    version: written.value.version,
+    changes: [{ find: 'noon', replace: 'dawn' }],
+  });
+
+  expect(refused).toMatchObject({
+    kind: 'refused',
+    sentence:
+      "A retired version of garden holds the same text. It can't come back while another skill of that name is in force.",
+  });
+});
+
 test('it closes the card and hears that the version is old once you change the skill', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeWords('conversation', 'garden', 'Water at dawn.');

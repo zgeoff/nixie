@@ -74,7 +74,7 @@ export function pickSkillWrite(
     const next =
       current === undefined
         ? 'Bring it back with skills_restore.'
-        : 'Read the skill in force, and edit that one.';
+        : "It can't come back while another skill of that name is in force.";
 
     return {
       kind: 'refused',

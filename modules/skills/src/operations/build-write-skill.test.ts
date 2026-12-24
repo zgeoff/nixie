@@ -46,7 +46,7 @@ test('it refuses the retired text when the assistant writes it with other line e
   });
 });
 
-test('it names the skill in force when the assistant writes its retired text over one of yours', async () => {
+test('it says that the retired text cannot come back while your skill has the name', async () => {
   const ctx = await setupTest();
 
   await ctx.writeWords('conversation', 'garden', 'Water.');
@@ -59,7 +59,7 @@ test('it names the skill in force when the assistant writes its retired text ove
     expect.objectContaining({
       kind: 'refused',
       sentence:
-        'A retired version of garden holds the same text. Read the skill in force, and edit that one.',
+        "A retired version of garden holds the same text. It can't come back while another skill of that name is in force.",
     }),
   );
 });
