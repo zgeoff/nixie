@@ -766,6 +766,25 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "modules/images": {
+      "name": "@heynixie/images",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/settings": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "modules/instructions": {
       "name": "@heynixie/instructions",
       "version": "0.0.0",
@@ -1431,6 +1450,8 @@
     "@heynixie/health": ["@heynixie/health@workspace:modules/health"],
 
     "@heynixie/http-surface": ["@heynixie/http-surface@workspace:modules/http-surface"],
+
+    "@heynixie/images": ["@heynixie/images@workspace:modules/images"],
 
     "@heynixie/instructions": ["@heynixie/instructions@workspace:modules/instructions"],
 
