@@ -13,7 +13,7 @@ itself, and none knows of another. A distribution lists the ones it wants, and a
 leaves out leaves nothing behind.
 
 The standard distribution lists both, because it shows everything that nixie can do. The small
-distribution lists `execute` alone. The regular tools alone stay as a test. Each of these three
+distribution lists `execute` alone. Only a test lists the regular tools alone. Each of these three
 choices passes the assistant journeys in both apps, and adding another tool set changes neither the
 regular tools nor `execute`.
 

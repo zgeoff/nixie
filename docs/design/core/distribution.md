@@ -211,10 +211,11 @@ refuses to start with only one of the two, and says which is missing.
 
 `execute` starts a script, `execute_result` reads one and `execute_stop` stops one. Only the execute
 tool set shows them, always loaded, so the search of the regular tools never finds them. To give a
-thread all three, add it to one row of the capabilities table, `scripts.run`. The two others come
-with it, because they declare `grantedWith: 'scripts.run'`. Rules, cards and the log keep the names
-`scripts.run`, `scripts.result` and `scripts.stop`. A script reaches what the thread that started it
-reaches. The `tool-surface` design and [scripts](../../architecture/scripts.md) own the tool sets.
+thread all three, add that thread to one row of the capabilities table, `scripts.run`. The two
+others come with it, because they declare `grantedWith: 'scripts.run'`. Rules, cards and the log
+keep the names `scripts.run`, `scripts.result` and `scripts.stop`. A script reaches what the thread
+that started it reaches. The `tool-surface` design and [scripts](../../architecture/scripts.md) own
+the tool sets.
 
 The standard distribution lists both, because it shows everything that nixie can do. The small one
 lists `execute` alone. A test starts each app with the regular tools alone, with `execute` alone,
