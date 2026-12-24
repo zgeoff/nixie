@@ -30,3 +30,19 @@ test('it shows a file by its short ID in a union whose file branch comes before 
     names: [],
   });
 });
+
+test('it shows a file that a key names by its short ID', async () => {
+  const ctx = setupTest();
+  const result = z.object({ captions: z.record(field.file(), z.string()) });
+
+  const shown = await resolveShownFiles(
+    z.toJSONSchema(result),
+    { captions: { 'file-1': 'the bed in June' } },
+    { readFile: () => Promise.resolve(null), shortIDs: ctx.shortIDs },
+  );
+
+  expect(shown).toStrictEqual({
+    replacements: [{ path: ['captions', 'file-1'], value: 'fle_7q3z', isName: true }],
+    names: [],
+  });
+});

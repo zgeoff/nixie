@@ -41,7 +41,8 @@ function findPart(root: SchemaNode, ref: string): SchemaNode {
   }
 
   const parts = isRecord(root['$defs']) ? root['$defs'] : {};
-  const part = ref.startsWith(PARTS_PREFIX) ? parts[ref.slice(PARTS_PREFIX.length)] : undefined;
+  const name = ref.startsWith(PARTS_PREFIX) ? ref.slice(PARTS_PREFIX.length) : null;
+  const part = name !== null && Object.hasOwn(parts, name) ? parts[name] : undefined;
 
   return isRecord(part) ? part : {};
 }

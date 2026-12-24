@@ -645,6 +645,7 @@
         "@heynixie/events": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/storage": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",

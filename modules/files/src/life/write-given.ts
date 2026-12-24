@@ -20,7 +20,9 @@ export async function writeGiven(
   giveRules: GiveRules,
   request: GivenFiles,
 ): Promise<GiveRefusal | null> {
-  const fileIDs = [...new Set(request.fileIDs)];
+  const sureIDs = new Set(request.fileIDs);
+  const fileIDs = new Set([...request.fileIDs, ...request.maybeFileIDs]);
+
   const from = request.from;
 
   const uploads = new Set<string>();
@@ -40,6 +42,11 @@ export async function writeGiven(
       .select(['state', 'rule_type'])
       .where('file_id', '=', fileID)
       .executeTakeFirst();
+
+    // A text in a field that takes a file or a text.
+    if (row?.state !== 'saved' && held === undefined && !sureIDs.has(fileID)) {
+      continue;
+    }
 
     if (row?.state !== 'saved' || !(await probeCanOpen(tx, giveRules, fileID, from))) {
       if (request.isPartial === true) {

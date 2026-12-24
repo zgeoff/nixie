@@ -271,6 +271,8 @@ holds the photo, so it uploads again and sends the same message.
   `opensUploads` names it, any file you uploaded. You open every file. `probeCanOpen` holds this one
   rule for every path.
 - An upload is a file whose saving feature is `files`.
+- An input that names a file which its asker may not open is refused. In a field that takes a file
+  or a text, that holds for each text that is a file's ID, and any other text passes.
 - `isShared` opens a file to threads alone. A worker reads its own feature's files with `readOwn`.
 - `readOwn` opens only a file that the calling feature saved. Any other reads as `missing`.
 - A file is looked up again once its bytes are read, so one forgotten meanwhile gives no bytes.

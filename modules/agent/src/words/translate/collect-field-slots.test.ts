@@ -149,18 +149,6 @@ test('it takes a value any matching union branch marks, when the walk asks for a
   expect(slots).toStrictEqual([{ path: ['body'], value: 'Water at dusk', subjectTypes: [] }]);
 });
 
-test.each([
-  ['the marked branch comes first', [{ type: 'string', field: 'file' }, { type: 'string' }], 1],
-  ['the unmarked branch comes first', [{ type: 'string' }, { type: 'string', field: 'file' }], 0],
-])(
-  'it walks only the first union branch the value fits, when the walk asks for it: %s',
-  (_, anyOf, count) => {
-    const slots = collectFieldSlots({ anyOf }, 'file-1', 'file', 'first-branch');
-
-    expect(slots).toHaveLength(count);
-  },
-);
-
 test('it leaves a value one matching union branch does not mark, when every branch must', () => {
   const text = { type: 'string' };
   const outside = { type: 'string', field: 'outside-text' };
@@ -212,5 +200,34 @@ test('it finds a marked value under a reference to the root', () => {
   expect(slots.map((slot) => [slot.path, slot.value])).toStrictEqual([
     [['plantID'], 'p1'],
     [['parent', 'plantID'], 'p2'],
+  ]);
+});
+
+test('it finds a marked value under a key that every object has', () => {
+  const plantID = { type: 'string', field: 'id', subjectType: 'garden.plant' };
+
+  const slots = collectFieldSlots(
+    { type: 'object', properties: {}, additionalProperties: plantID },
+    { constructor: 'p1' },
+    'id',
+  );
+
+  expect(slots.map((slot) => slot.path)).toStrictEqual([['constructor']]);
+});
+
+test('it walks a schema that reaches one part by many ways once', () => {
+  const parts = Array.from({ length: 40 }, (_, index) => {
+    const next = { $ref: `#/$defs/part${String(index + 1)}` };
+
+    return [`part${String(index)}`, { anyOf: [next, next], allOf: [next, next] }] as const;
+  });
+
+  const schema = {
+    $ref: '#/$defs/part0',
+    $defs: { ...Object.fromEntries(parts), part40: { type: 'string', field: 'outside-text' } },
+  };
+
+  expect(collectFieldSlots(schema, 'fern', 'outside-text', 'any-branch')).toStrictEqual([
+    { path: [], value: 'fern', subjectTypes: [] },
   ]);
 });

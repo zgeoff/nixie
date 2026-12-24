@@ -91,3 +91,13 @@ test('it leaves out a stored key the schema no longer names', () => {
     ]),
   ).toStrictEqual({ values: { zone: 'UTC', wakeAfterMs: null }, issues: [] });
 });
+
+test('it leaves out a stored key that every object has and the schema does not name', () => {
+  const ctx = setupTest();
+
+  expect(
+    collectSettingsValues(ctx.schema, { zone: 'UTC', wakeAfterMs: null }, [
+      { key: 'constructor', kind: 'present', value: 'soon' },
+    ]),
+  ).toStrictEqual({ values: { zone: 'UTC', wakeAfterMs: null }, issues: [] });
+});

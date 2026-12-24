@@ -1,14 +1,6 @@
 import { createContentKey, sealBytes, unsealBytes } from '@heynixie/events';
 import { declined, defineFeature } from '@heynixie/kernel';
-import type {
-  Feature,
-  InvalidInput,
-  Service,
-  ServiceContext,
-  SubjectRef,
-  WiredReadPort,
-} from '@heynixie/kernel';
-import { z } from 'zod';
+import type { Feature, Service, ServiceContext, SubjectRef, WiredReadPort } from '@heynixie/kernel';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { FilesPorts } from './attach-key.ts';
 import { findAudioInfo } from './audio/find-audio-info.ts';
@@ -22,12 +14,12 @@ import {
   STORED_PICTURE_MAX_BYTES,
 } from './constants.ts';
 import { collectFileFields } from './fields/collect-file-fields.ts';
-import { findFileIssue } from './fields/find-file-issue.ts';
+import { makeCheckInputFiles } from './fields/make-check-input-files.ts';
+import { pickInfo } from './fields/pick-info.ts';
 import { createHeldFiles } from './life/create-held-files.ts';
 import type { HeldFile } from './life/create-held-files.ts';
 import { fitFileName } from './life/fit-file-name.ts';
 import { fitUpload } from './life/fit-upload.ts';
-import { isOwnUpload } from './life/is-own-upload.ts';
 import { pickMediaType } from './life/pick-media-type.ts';
 import { runCleanUp } from './life/run-clean-up.ts';
 import { writeGiven } from './life/write-given.ts';
@@ -51,7 +43,6 @@ import { readOpenFile } from './state/read-open-file.ts';
 import { readSavedFile } from './state/read-saved-file.ts';
 import type { DamagedRecord, SavedFile } from './state/read-saved-file.ts';
 import type {
-  DamagedFile,
   FileAsker,
   FileInfo,
   FileRead,
@@ -376,16 +367,7 @@ export function createFilesService(options: FilesOptions): FilesService {
     },
   };
 
-  // By the schema of each operation's input, which never changes while nixie runs.
-  const marked = new WeakMap<z.ZodType, unknown>();
-
-  const readMarkedSchema = (schema: z.ZodType): unknown => {
-    const known = marked.get(schema) ?? z.toJSONSchema(schema, { unrepresentable: 'any' });
-
-    marked.set(schema, known);
-
-    return known;
-  };
+  const checkInputFiles = makeCheckInputFiles({ heldFiles, readForAsker, readSaved });
 
   const giveFiles = kit.port(async (tx, request: GivenFiles) => {
     const refused = await writeGiven(tx, heldFiles, options, request);
@@ -479,25 +461,7 @@ export function createFilesService(options: FilesOptions): FilesService {
     key: FILES_SERVICE,
 
     // Holds each field.file() of any input to its types and size, and to what the asker may open.
-    checkInput: async (input) => {
-      const tx = input.tx;
-      const issues: InvalidInput[] = [];
-
-      for (const found of collectFileFields(readMarkedSchema(input.schema), input.value)) {
-        const held = heldFiles.get(found.fileID);
-
-        const saved = await readForAsker(tx.wired, found.fileID, tx);
-
-        const info = held !== undefined && isOwnUpload(held, tx.action) ? held : pickInfo(saved);
-        const message = findFileIssue(found, info);
-
-        if (message !== null) {
-          issues.push({ kind: 'invalid', path: found.path, message });
-        }
-      }
-
-      return issues;
-    },
+    checkInput: checkInputFiles,
     owner: kit.feature({
       operations: {
         'files.upload': kit.operation(
@@ -515,7 +479,8 @@ export function createFilesService(options: FilesOptions): FilesService {
       return found.length === 0
         ? Promise.resolve(null)
         : giveFiles(wired, {
-            fileIDs: found.map((entry) => entry.fileID),
+            fileIDs: found.filter((entry) => entry.isSure).map((entry) => entry.fileID),
+            maybeFileIDs: found.filter((entry) => !entry.isSure).map((entry) => entry.fileID),
             threadID: request.threadID,
             message: request.message,
             from: request.from,
@@ -590,14 +555,6 @@ function unsealSaved(saved: SavedFile, sealed: Uint8Array): Uint8Array<ArrayBuff
   } catch {
     return null;
   }
-}
-
-function pickInfo(saved: SavedFile | DamagedRecord | null): FileInfo | DamagedFile | null {
-  if (saved === null) {
-    return null;
-  }
-
-  return saved.kind === 'saved' ? saved.info : { kind: 'damaged' };
 }
 
 function toFileRead(file: FileInfo, bytes: Uint8Array<ArrayBuffer>): FileRead {

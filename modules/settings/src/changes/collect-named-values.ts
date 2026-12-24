@@ -13,7 +13,8 @@ export function collectNamedValues(
 
   return Object.fromEntries(
     Object.entries(parsed).filter(
-      ([key, value]) => value !== undefined && patch[key] !== undefined,
+      ([key, value]) =>
+        value !== undefined && Object.hasOwn(patch, key) && patch[key] !== undefined,
     ),
   );
 }

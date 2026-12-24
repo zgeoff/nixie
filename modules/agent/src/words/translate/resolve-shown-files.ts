@@ -1,7 +1,7 @@
 import { FILE_SUBJECT_TYPE } from '../constants.ts';
 import type { BoundShortIDs, DamagedFile, OutsideWords, ThreadFileInfo } from '../types.ts';
 import type { Replacement } from './build-replaced-value.ts';
-import { collectFieldSlots } from './collect-field-slots.ts';
+import { collectFileSlots } from './collect-file-slots.ts';
 
 export interface ShownFilesRead {
   readonly shortIDs: BoundShortIDs;
@@ -27,16 +27,17 @@ export async function resolveShownFiles(
   const replacements: Replacement[] = [];
   const names: OutsideWords[] = [];
 
-  for (const slot of collectFieldSlots(schema, value, 'file', 'first-branch')) {
+  for (const slot of collectFileSlots(schema, value)) {
     const fileID = slot.value;
-
-    if (typeof fileID !== 'string') {
-      continue;
-    }
 
     const shortID = await read.shortIDs.readShortID({ type: FILE_SUBJECT_TYPE, id: fileID });
 
     if (shortID === null) {
+      continue;
+    }
+
+    if (slot.isName) {
+      replacements.push({ path: slot.path, value: shortID, isName: true });
       continue;
     }
 

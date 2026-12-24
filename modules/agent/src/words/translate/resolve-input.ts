@@ -1,9 +1,10 @@
-import { FILE_SUBJECT_TYPE } from '../constants.ts';
+import { FILE_SUBJECT_TYPE, TEXT_MARKS } from '../constants.ts';
 import { parseZonedTime } from '../time/parse-zoned-time.ts';
 import type { BoundShortIDs, TranslatedInput } from '../types.ts';
 import { buildReplacedValue } from './build-replaced-value.ts';
 import type { Replacement } from './build-replaced-value.ts';
 import { collectFieldSlots } from './collect-field-slots.ts';
+import { collectFileSlots } from './collect-file-slots.ts';
 
 export interface InputReads {
   readonly shortIDs: BoundShortIDs;
@@ -32,13 +33,17 @@ export async function resolveInput(
     }
   }
 
-  for (const slot of collectFieldSlots(schema, input, 'file', 'first-branch')) {
-    const subject = typeof slot.value === 'string' ? await shortIDs.resolve(slot.value) : null;
+  for (const slot of collectFileSlots(schema, input, TEXT_MARKS)) {
+    const subject = await shortIDs.resolve(slot.value);
+
+    if (subject?.type !== FILE_SUBJECT_TYPE && !slot.isSure) {
+      continue;
+    }
 
     if (subject === null) {
       issues.push({ path: slot.path, message: 'is no short ID nixie knows' });
     } else if (subject.type === FILE_SUBJECT_TYPE) {
-      replacements.push({ path: slot.path, value: subject.id });
+      replacements.push({ path: slot.path, value: subject.id, isName: slot.isName });
     } else {
       issues.push({ path: slot.path, message: 'is the ID of something else' });
     }

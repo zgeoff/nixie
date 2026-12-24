@@ -31,6 +31,7 @@ export type Checked =
 interface CheckRequest {
   readonly installed: InstalledOperation;
   readonly asker: ActionAsker;
+  readonly sent: unknown;
   readonly value: unknown;
 }
 
@@ -70,6 +71,7 @@ export async function runCheck(
     try {
       const issues = await inputCheck.check({
         schema: installed.operation.input,
+        sent: request.sent,
         value: request.value,
         tx: { wired: ftx.wired, action },
       });

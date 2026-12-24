@@ -181,6 +181,7 @@ async function runNew(
           runCheck(deps, ktx.tx, {
             installed,
             asker: request,
+            sent: keyed.plain,
             value: keyed.value,
           }),
         );

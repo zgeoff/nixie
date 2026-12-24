@@ -1,7 +1,7 @@
 import { buildReplacedValue, renderOutsideText } from '@heynixie/agent';
-import { collectMarkedValues } from '@heynixie/kernel';
+import { buildFieldSchema } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { findValueAt } from '../schema/find-value-at.ts';
 import type { PlacedReader, SurfaceParts } from '../types.ts';
 import type { MessageFile } from './types.ts';
@@ -21,15 +21,14 @@ export async function resolveShownValue(
   value: unknown,
   reader: PlacedReader,
 ): Promise<ShownValue> {
-  const schema = z.toJSONSchema(type, { io: 'output', unrepresentable: 'any' });
+  const schema = buildFieldSchema(type, 'output');
 
   const shown = await parts.host.words.resolveOutput(schema, value, reader);
 
-  const files = collectMarkedValues(schema, value).flatMap((marked) => {
-    const found =
-      marked.mark.kind === 'file' ? findValueAt(shown.value, marked.path.map(String)) : null;
+  const files = shown.files.flatMap((path) => {
+    const found = findValueAt(shown.value, path.map(String));
 
-    return isMessageFile(found) ? [{ path: marked.path, file: found }] : [];
+    return isMessageFile(found) ? [{ path, file: found }] : [];
   });
 
   const outside = shown.outside.filter((one) => one.value !== '');
