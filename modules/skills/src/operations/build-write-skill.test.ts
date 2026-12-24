@@ -24,6 +24,28 @@ test("it refuses the assistant's write that would only bring back the skill you 
   });
 });
 
+test('it refuses the retired text when the assistant writes it with other line ends', async () => {
+  const ctx = await setupTest();
+
+  const text = '---\nname: garden\ndescription: About garden.\n---\nWater.\n';
+  const assistant = ctx.assistantIn('conversation');
+
+  await assistant.act('skills.write', { name: 'garden', files: [{ path: 'SKILL.md', text }] });
+  await ctx.you().act('skills.retire', { name: 'garden' });
+
+  const written = await assistant.act('skills.write', {
+    name: 'garden',
+    files: [{ path: 'SKILL.md', text: text.replaceAll('\n', '\r\n') }],
+  });
+
+  const skills = await ctx.listSkills();
+
+  expect({ kind: written.kind, states: skills.map((skill) => skill.state) }).toStrictEqual({
+    kind: 'refused',
+    states: ['retired'],
+  });
+});
+
 test('it names the skill in force when the assistant writes its retired text over one of yours', async () => {
   const ctx = await setupTest();
 
