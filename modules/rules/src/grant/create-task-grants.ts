@@ -1,6 +1,7 @@
 import type { ReadTx, SubjectRef, WiredRead, WiredReadPort, WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import type { z } from 'zod';
 import type { RuleItems } from '../change/create-rule-items.ts';
 import { collectTaskRuleChanges } from '../propose/collect-task-rule-changes.ts';
 import type {
@@ -10,6 +11,7 @@ import type {
 } from '../propose/collect-task-rule-changes.ts';
 import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
 import type { RuleBody, StoredRule, WrittenRule } from '../types.ts';
+import type { takeBackTaskOutputSchema } from './constants.ts';
 import { pickTakenBack } from './pick-taken-back.ts';
 import { renderTaskChange } from './render-task-change.ts';
 import type { RuledTask, TaskProposal } from './types.ts';
@@ -23,11 +25,21 @@ export interface TaskGrantsDeps {
   readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
 }
 
+// Every card of a task, once it ended, or one card while the task goes on.
+type TakenFrom = { readonly task: SubjectRef } | { readonly actionID: string };
+
+type TakenBackRules = z.output<typeof takeBackTaskOutputSchema>;
+
 export interface TaskGrants {
   readonly readChanges: (tx: ReadTx<RulesScope>, task: RuledTask) => Promise<TaskRuleChanges>;
   readonly readProposal: (tx: ReadTx<RulesScope>, task: RuledTask) => Promise<TaskProposal>;
   readonly writeChange: (tx: WriteTx<RulesScope>, change: TaskRuleChange) => Promise<WrittenRule>;
-  readonly writeTakenBack: (tx: WriteTx<RulesScope>, task: SubjectRef) => Promise<void>;
+
+  // Null when the card or the task wrote no rule.
+  readonly writeTakenBack: (
+    tx: WriteTx<RulesScope>,
+    from: TakenFrom,
+  ) => Promise<TakenBackRules | null>;
 }
 
 // The rules a task's card writes, and what the end of the task takes back of them.
@@ -51,17 +63,19 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
     });
   };
 
-  // Takes back what the card changed in one rule, as the rule stands now.
+  // Takes back what the card changed in one rule, as the rule stands now, and says what became of it, or
+  // null when nothing of the card is in force there.
   const writeOneTakenBack = async (
     tx: WriteTx<RulesScope>,
     row: RulesTables['rules_task_rules'],
-  ): Promise<void> => {
+    isTaskOver: boolean,
+  ): Promise<{ readonly rule: string; readonly isTakenBack: boolean } | null> => {
     const heads = await items.list(tx, { state: 'active' });
 
     const head = heads.find((one) => one.item.id === row.item_id);
 
     if (head === undefined) {
-      return;
+      return null;
     }
 
     const granted = await items.read(tx, head.item, row.version);
@@ -72,17 +86,20 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
       granted: granted.kind === 'found' ? granted.item.body : null,
       current: current.kind === 'found' ? current.item.body : null,
       isUnchanged: head.version === row.version,
+      isTaskOver,
     });
 
-    await match(picked)
-      .with({ kind: 'leave' }, () => Promise.resolve())
-      .with({ kind: 'retire' }, async () => {
-        await items.retire(tx, head.item, head.version);
-      })
-      .with({ kind: 'edit' }, async (edit) => {
-        await items.edit(tx, head.item, { base: head.version, body: edit.body });
-      })
+    const result = await match(picked)
+      .with({ kind: 'gone' }, { kind: 'leave' }, () => Promise.resolve(null))
+      .with({ kind: 'retire' }, () => items.retire(tx, head.item, head.version))
+      .with({ kind: 'edit' }, (edit) =>
+        items.edit(tx, head.item, { base: head.version, body: edit.body }),
+      )
       .exhaustive();
+
+    return picked.kind === 'gone'
+      ? null
+      : { rule: head.shortID, isTakenBack: result?.kind === 'applied' };
   };
 
   return {
@@ -114,17 +131,33 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
 
       return edited.item;
     },
-    writeTakenBack: async (tx, task) => {
-      const rows = await tx.db
-        .selectFrom('rules_task_rules')
-        .selectAll()
-        .where('task_type', '=', task.type)
-        .where('task_id', '=', task.id)
-        .execute();
+    writeTakenBack: async (tx, from) => {
+      const written = tx.db.selectFrom('rules_task_rules').selectAll();
+
+      const rows = await (
+        'task' in from
+          ? written.where('task_type', '=', from.task.type).where('task_id', '=', from.task.id)
+          : written.where('action_id', '=', from.actionID)
+      ).execute();
+
+      if (rows.length === 0) {
+        return null;
+      }
+
+      const undone = [];
 
       for (const row of rows) {
-        await writeOneTakenBack(tx, row);
+        const one = await writeOneTakenBack(tx, row, 'task' in from);
+
+        undone.push(one);
       }
+
+      const told = undone.filter((one) => one !== null);
+
+      return {
+        takenBack: told.filter((one) => one.isTakenBack).map((one) => one.rule),
+        left: told.filter((one) => !one.isTakenBack).map((one) => one.rule),
+      };
     },
   };
 }

@@ -11,16 +11,21 @@ export interface GrantedRule {
 
   // whether nothing changed the rule since the card
   readonly isUnchanged: boolean;
+
+  // Whether the task has ended, so that nothing acts for it any more.
+  readonly isTaskOver: boolean;
 }
 
+// gone: nothing of the card is in the rule any more. leave: something of it is, and stays.
 export type TakenBack =
   | { readonly kind: 'retire' }
   | { readonly kind: 'edit'; readonly body: RuleBody }
+  | { readonly kind: 'gone' }
   | { readonly kind: 'leave' };
 
-// What the end of a task takes back of one rule: only what the card added. A rule the user has
-// changed since stays, and of the user's own rule only the added block goes, whatever the rule says by
-// now. The block meets only actions of that task's runs, so taking it out lets nothing more through.
+// What the end of a task, or an undo of its card, takes back of one rule: only what the card added, and
+// nothing of an added rule that changed since. The block stays in a rule that you made an allow until
+// the task is over, because the allow would then cover the task's actions.
 export function pickTakenBack(rule: GrantedRule): TakenBack {
   if (rule.change === 'added') {
     return { kind: rule.isUnchanged ? 'retire' : 'leave' };
@@ -37,6 +42,10 @@ export function pickTakenBack(rule: GrantedRule): TakenBack {
   const index = except.findIndex((block) => isDeepStrictEqual(block, added));
 
   if (index === -1) {
+    return { kind: 'gone' };
+  }
+
+  if (current.ruling === 'allow' && !rule.isTaskOver) {
     return { kind: 'leave' };
   }
 

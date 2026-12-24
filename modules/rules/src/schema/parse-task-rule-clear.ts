@@ -6,6 +6,9 @@ import { TASK_RULE_WRITTEN_KIND } from '../grant/constants.ts';
 const storedTaskRule = z.object({
   taskType: z.string(),
   taskID: z.string(),
+
+  // the approved card's action
+  actionID: z.string(),
   change: z.enum(['added', 'excepted']),
   version: z.int().positive(),
 });

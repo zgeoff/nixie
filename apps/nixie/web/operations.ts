@@ -4389,6 +4389,22 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Takes back the rules that one approved card gave a task, and returns the rules it changed. A rule that was changed since, so that taking it back is not safe, stays, and is returned as left.
+    // effects: rules.take-back-task
+    readonly 'rules.take-back-task': {
+      readonly input: {
+        // field: id of kernel.action
+        readonly grantActionID: string;
+      };
+      readonly output: {
+        readonly takenBack: readonly string[];
+        readonly left: readonly string[];
+      };
+      readonly refusal: {
+        readonly code: 'missing';
+      };
+    };
+
     // Shows how the rules in force, and the rules with a draft in place, would decide one action, without running it or changing a rule. An action that always asks reads as asking whatever the rules allow.
     // effects: rules.test
     readonly 'rules.test': {

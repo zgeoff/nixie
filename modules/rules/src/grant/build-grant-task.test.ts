@@ -93,6 +93,7 @@ async function setupTest() {
     'kernel.questions',
     'rules.change',
     'rules.list',
+    'rules.take-back-task',
   ]);
 
   const assistant = testHost.host.capability({ id: 'assistant', label: 'the assistant' }, [
@@ -140,6 +141,7 @@ async function setupTest() {
         seenDescriptionVersion: card.description.version,
       });
     },
+    undo: (grantActionID: string) => owner.actByName('rules.take-back-task', { grantActionID }),
     takeBack: (taskID: string) =>
       testHost.host.writePorts((wired) =>
         rules.takeBackTask(wired, { type: 'tasks.task', id: taskID }),
@@ -360,6 +362,85 @@ test('it leaves an added rule that you changed since', async () => {
   const left = await ctx.readRules();
 
   expect(left.map((one) => one.body?.name)).toStrictEqual(['sowing']);
+});
+
+test('it undoes one card of a task, and leaves the rule that another card gave it', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.grant('tidy');
+  const [firstCard] = await ctx.readCards();
+
+  await ctx.approve(firstCard);
+
+  ctx.open.set('tidy', ['garden.sow', 'garden.dig']);
+
+  await ctx.grant('tidy');
+
+  const [secondCard] = await ctx.readCards();
+
+  await ctx.approve(secondCard);
+
+  const [sowing] = await ctx
+    .readRules()
+    .then((rules) => rules.filter((rule) => rule.body?.effects?.includes('garden.sow') === true));
+
+  invariant(first.kind === 'asked', `the grant ended ${first.kind}`);
+
+  const undone = await ctx.undo(first.actionID);
+  const left = await ctx.readRules();
+
+  expect({ undone, left: left.map((rule) => rule.body?.effects) }).toMatchObject({
+    undone: { kind: 'done', value: { takenBack: [sowing?.rule], left: [] } },
+    left: [['garden.dig']],
+  });
+});
+
+test('it names a rule that you changed since the card, and leaves it', async () => {
+  const ctx = await setupTest();
+  const granted = await ctx.grant('tidy');
+  const [card] = await ctx.readCards();
+
+  await ctx.approve(card);
+
+  const [added] = await ctx.readRules();
+
+  invariant(added !== undefined && granted.kind === 'asked', 'the card added a rule');
+
+  await ctx.editRule(added.rule, 1, { name: 'sowing', ruling: 'allow', effects: ['garden.sow'] });
+
+  const undone = await ctx.undo(granted.actionID);
+
+  expect(undone).toMatchObject({
+    kind: 'done',
+    value: { takenBack: [], left: [added.rule] },
+  });
+});
+
+test('it keeps asking about the task under your own rule once you undo its card', async () => {
+  const ctx = await setupTest();
+  const rule = await ctx.writeRule({ name: 'ask', ruling: 'ask', cause: ['tasks.run'] });
+  const granted = await ctx.grant('tidy');
+  const [card] = await ctx.readCards();
+
+  await ctx.approve(card);
+
+  invariant(granted.kind === 'asked', `the grant ended ${granted.kind}`);
+
+  const before = await ctx.workIn('tidy', 'garden.sow');
+  const undone = await ctx.undo(granted.actionID);
+  const after = await ctx.workIn('tidy', 'garden.sow');
+
+  expect({ before, undone, after }).toMatchObject({
+    before: 'done',
+    undone: { kind: 'done', value: { takenBack: expect.arrayContaining([rule]), left: [] } },
+    after: 'asked',
+  });
+});
+
+test('it refuses to undo an action that gave no task its rules', async () => {
+  const ctx = await setupTest();
+  const undone = await ctx.undo('no-such-action');
+
+  expect(undone).toMatchObject({ kind: 'refused', refusal: { code: 'missing' } });
 });
 
 test('it opens no card for a task that has ended', async () => {

@@ -19,6 +19,7 @@ import { readForgetWidens } from './change/read-forget-widens.ts';
 import { READ_IMPACT } from './constants.ts';
 import { buildTestRules } from './draft/build-test-rules.ts';
 import { buildGrantTask } from './grant/build-grant-task.ts';
+import { buildTakeBackTask } from './grant/build-take-back-task.ts';
 import { createTaskGrants } from './grant/create-task-grants.ts';
 import type { RuledTask } from './grant/types.ts';
 import { buildLapseWorker } from './lapse/build-lapse-worker.ts';
@@ -58,6 +59,7 @@ import { buildMandatesMigration } from './schema/build-mandates-migration.ts';
 import { buildMandatesProjection } from './schema/build-mandates-projection.ts';
 import { buildSuggestionsMigration } from './schema/build-suggestions-migration.ts';
 import { buildSuggestionsProjection } from './schema/build-suggestions-projection.ts';
+import { buildTaskRuleCardsMigration } from './schema/build-task-rule-cards-migration.ts';
 import { buildTaskRulesMigration } from './schema/build-task-rules-migration.ts';
 import { buildTaskRulesProjection } from './schema/build-task-rules-projection.ts';
 import {
@@ -154,6 +156,7 @@ export function createRules(options: RulesOptions) {
       buildTaskRulesMigration(),
       buildSuggestionsMigration(),
       buildMandatesMigration(),
+      buildTaskRuleCardsMigration(),
     ],
     uses: news === null ? {} : { messages: threads.messages.use({ 'mandate-news': mandateNews }) },
   });
@@ -384,6 +387,10 @@ export function createRules(options: RulesOptions) {
       }),
     ),
 
+    'rules.take-back-task': kit.operation(
+      buildTakeBackTask({ writeTakenBack: grants.writeTakenBack }),
+    ),
+
     'rules.test': kit.operation(
       buildTestRules({
         consent,
@@ -521,6 +528,8 @@ export function createRules(options: RulesOptions) {
     readTaskProposal: kit.readPort(grants.readProposal),
 
     // Takes back what a yes to the task's card added, once the task has ended.
-    takeBackTask: kit.port(grants.writeTakenBack),
+    takeBackTask: kit.port(async (tx, task: SubjectRef) => {
+      await grants.writeTakenBack(tx, { task });
+    }),
   };
 }
