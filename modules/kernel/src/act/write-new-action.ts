@@ -186,9 +186,14 @@ async function writeAfterStart(
   if (before.kind === 'refused') {
     const { reads, ...refused } = before;
 
+    // No output says whether this result is private, so an operation that may keep one private keeps
+    // a refusal private too.
+    const privacy =
+      action.installed.operation.isPrivate === undefined ? {} : { isPrivate: true as const };
+
     return writeSettledAs(ktx, {
       actionID,
-      result: { ...refused, actionID },
+      result: { ...refused, actionID, ...privacy },
       reads,
       stored: { kind: 'whole' },
       sources: reads,

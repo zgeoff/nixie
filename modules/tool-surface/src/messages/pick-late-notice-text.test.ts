@@ -37,20 +37,29 @@ test.each([
   });
 });
 
-test('it words a call withdrawn because what it would use changed as withdrawn, with no reason', () => {
-  const ctx = setupTest();
+test.each([
+  [
+    'changed',
+    { kind: 'changed', subject: { type: 'garden.bed', id: 'b-1' } },
+    'Your call to garden.prune that waited for the owner no longer waits: what it acts on changed first, so it did not run. Look at it again, and call afresh if you still want to.',
+  ],
+  [
+    'was forgotten',
+    { kind: 'forget', subject: { type: 'garden.bed', id: 'b-1' } },
+    'Your call to garden.prune that waited for the owner no longer waits: something it was about was forgotten first, so it did not run.',
+  ],
+] as const)(
+  'it says why a held call was withdrawn when what it is about %s',
+  (_how, by, expected) => {
+    const ctx = setupTest();
 
-  const withdrawn = {
-    ...buildLateResult('withdrawn'),
-    by: { kind: 'changed', subject: { type: 'garden.bed', id: 'b-1' } },
-  } as const;
-
-  expect(ctx.pickText(withdrawn)).toStrictEqual({
-    kind: 'text',
-    text: 'Your call to garden.prune that waited for the owner no longer waits: it was withdrawn before the owner decided, so it did not run.',
-    type: 'outcome',
-  });
-});
+    expect(ctx.pickText({ ...buildLateResult('withdrawn'), by })).toStrictEqual({
+      kind: 'text',
+      text: expected,
+      type: 'outcome',
+    });
+  },
+);
 
 test.each([
   ['with no note', {}, 'Declined `q7`.'],

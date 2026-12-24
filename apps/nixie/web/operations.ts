@@ -165,23 +165,22 @@ declare module '@heynixie/contract' {
       readonly input: {
         readonly messageID: string;
       };
-      readonly output:
-        | {
-            readonly kind: 'forgotten';
-            readonly sources: readonly {
-              readonly sender: string;
-              readonly type: string;
-              readonly id: string;
-            }[];
-            readonly mayLeaveQuotes?: true;
-          }
+      readonly output: {
+        readonly kind: 'forgotten';
+        readonly sources: readonly {
+          readonly sender: string;
+          readonly type: string;
+          readonly id: string;
+        }[];
+        readonly mayLeaveQuotes?: true;
+      };
+      readonly refusal:
         | {
             readonly kind: 'already-forgotten';
           }
         | {
             readonly kind: 'not-found';
           };
-      readonly refusal: never;
     };
 
     // Posts a message in the conversation.
@@ -1341,7 +1340,6 @@ declare module '@heynixie/contract' {
                   }
               )[];
               readonly approveLabel?: string;
-              readonly approvingChangesNothing?: true;
             };
           }
         | {
@@ -1821,7 +1819,6 @@ declare module '@heynixie/contract' {
                     }
                 )[];
                 readonly approveLabel?: string;
-                readonly approvingChangesNothing?: true;
               };
               readonly version: string;
             }
@@ -2189,7 +2186,6 @@ declare module '@heynixie/contract' {
               }
           )[];
           readonly approveLabel?: string;
-          readonly approvingChangesNothing?: true;
         } | null;
       };
       readonly refusal: {
@@ -2966,7 +2962,8 @@ declare module '@heynixie/contract' {
             // field: id of notebook.note
             readonly noteID: string;
             readonly version: number;
-          }
+          };
+      readonly refusal:
         | {
             readonly kind: 'stale';
 
@@ -2983,7 +2980,6 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'not-found';
           };
-      readonly refusal: never;
     };
 
     // Finds notes whose title, body or tags hold the text, in any case, and returns each with its ID, title, tags and version, the most recently edited first. Use it to find a note before you read or edit it, and before you write one that may exist. To list notes without a search, use notebook_list.
@@ -3026,11 +3022,11 @@ declare module '@heynixie/contract' {
         readonly noteID: string;
         readonly version: number;
       };
-      readonly output:
-        | {
-            readonly kind: 'forgotten';
-            readonly mayLeaveQuotes?: true;
-          }
+      readonly output: {
+        readonly kind: 'forgotten';
+        readonly mayLeaveQuotes?: true;
+      };
+      readonly refusal:
         | {
             readonly kind: 'already-forgotten';
           }
@@ -3041,7 +3037,6 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'not-found';
           };
-      readonly refusal: never;
     };
 
     // Links a note to another note or to an event, and returns linked. Use it to record what a note rests on, replaces or disputes. An ID in the text makes no link. Linking the same two ends with the same type again returns already-linked.
@@ -3220,17 +3215,16 @@ declare module '@heynixie/contract' {
         // field: id of notebook.note
         readonly noteID: string;
       };
-      readonly output:
-        | {
-            readonly kind: 'retired';
-          }
+      readonly output: {
+        readonly kind: 'retired';
+      };
+      readonly refusal:
         | {
             readonly kind: 'already-retired';
           }
         | {
             readonly kind: 'not-found';
           };
-      readonly refusal: never;
     };
 
     // Lists every version of a note, oldest first, with the text you may read.

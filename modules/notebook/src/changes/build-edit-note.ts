@@ -1,6 +1,8 @@
-import type { ApplyTx } from '@heynixie/kernel';
-import { done } from '@heynixie/kernel';
+import type { ApplyTx, ReadTx, SubjectID } from '@heynixie/kernel';
+import { done, refuse } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { NOTE_SUBJECT_TYPE } from '../constants.ts';
 import { collectEditIssues } from '../inputs/checks/collect-edit-issues.ts';
 import type { EditNoteInput } from '../inputs/note-id-input.ts';
 import { editNoteInput } from '../inputs/note-id-input.ts';
@@ -8,7 +10,7 @@ import { NOTEBOOK_NOTES } from '../notes/notebook-notes.ts';
 import { readVersionContent } from '../reads/read-version-content.ts';
 import { readVersionSeq } from '../reads/read-version-seq.ts';
 import { readVisibleNote } from '../reads/read-visible-note.ts';
-import type { NotebookContext, NotebookScope } from '../types.ts';
+import type { NoteContent, NoteRow, NotebookContext, NotebookScope } from '../types.ts';
 import { noteIDSchema } from '../views/note-view-schema.ts';
 import { toNoteID } from '../views/to-note-id.ts';
 import { describeEdit } from './describe/describe-edit.ts';
@@ -17,6 +19,9 @@ import { toNoteContent } from './to-note-content.ts';
 const editOutput = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('edited'), noteID: noteIDSchema, version: z.int() }),
   z.strictObject({ kind: z.literal('unchanged'), noteID: noteIDSchema, version: z.int() }),
+]);
+
+const editRefusal = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('stale'), noteID: noteIDSchema, version: z.int() }),
   z.strictObject({ kind: z.literal('retired'), noteID: noteIDSchema }),
   z.strictObject({ kind: z.literal('not-found') }),
@@ -36,33 +41,64 @@ export function buildEditNote(context: NotebookContext) {
     input: editNoteInput,
     content: ['title', 'body', 'tags'],
     output: editOutput,
-    check: (input) => collectEditIssues(input),
-    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    refusal: editRefusal,
+    describeRefusal: (refusal) =>
+      match(refusal)
+        .with(
+          { kind: 'stale' },
+          (stale) =>
+            `The note changed to version ${stale.version} since it was read, so nothing was edited. Read it again before you edit it.`,
+        )
+        .with({ kind: 'retired' }, () => 'The note is retired, so it takes no edit.')
+        .with({ kind: 'not-found' }, () => 'There is no note with that ID.')
+        .exhaustive(),
+    check: async (input, tx) => {
+      const issues = collectEditIssues(input);
+
+      if (issues.length > 0) {
+        return issues;
+      }
+
+      const found = await readEditable(tx, input, context.isAssistant(tx.action.actor.id));
+
+      return found.kind === 'refused' ? found : undefined;
+    },
+    impact: (input) => ({
+      changesData: true,
+      undoable: true,
+      destinations: [],
+      widensAccess: false,
+      uses: [{ type: NOTE_SUBJECT_TYPE, id: input.noteID }],
+    }),
     describe: (input, tx) => describeEdit(tx, input),
 
-    // An edit never says whether its note is private, so it counts unless it makes the note public;
-    // a refused one counts too, so the owner can't tell a changed private note from a missing one.
-    isPrivate: (input, output) =>
-      input.isPrivate !== false || (output.kind !== 'edited' && output.kind !== 'unchanged'),
-    apply: async (tx, input) => {
-      const output = await writeEdit(tx, input, context.isAssistant(tx.action.actor.id));
-
-      return done(output);
-    },
+    // An edit never says whether its note is private, so it counts unless it makes the note public.
+    // The kernel counts a refused one too, so the owner can't tell a changed private note from a
+    // missing one.
+    isPrivate: (input) => input.isPrivate !== false,
+    apply: (tx, input) => writeEdit(tx, input, context.isAssistant(tx.action.actor.id)),
   });
 }
 
-type EditOutput = z.infer<typeof editOutput>;
+type Editable =
+  | {
+      readonly kind: 'found';
+      readonly row: NoteRow;
+      readonly noteID: SubjectID<'notebook.note'>;
+      readonly current: NoteContent;
+    }
+  | { readonly kind: 'refused'; readonly refusal: z.infer<typeof editRefusal> };
 
-async function writeEdit(
-  tx: ApplyTx<NotebookScope, never>,
+// The note as it stands, or why the edit can't change it.
+async function readEditable(
+  tx: ReadTx<NotebookScope>,
   input: EditNoteInput,
   isAssistant: boolean,
-): Promise<EditOutput> {
+): Promise<Editable> {
   const row = await readVisibleNote(tx, input.noteID, isAssistant);
 
   if (row === undefined || row.state === 'forgotten' || row.contentEvent === null) {
-    return { kind: 'not-found' };
+    return refuse({ kind: 'not-found' });
   }
 
   const noteID = toNoteID(row.noteID);
@@ -72,18 +108,36 @@ async function writeEdit(
   const current = await readVersionContent(tx, row.contentEvent);
 
   if (row.state === 'retired') {
-    return { kind: 'retired', noteID };
+    return refuse({ kind: 'retired', noteID });
   }
 
-  // An edit sent with no version applies to the version that stood when its call started, so an
-  // approval of a held edit never publishes words written while it waited.
-  const isMovedOn =
-    input.version === undefined
-      ? (await readVersionSeq(tx, row.noteID, row.version)) > tx.action.startedSeq
-      : input.version !== row.version;
+  return input.version === undefined || input.version === row.version
+    ? { kind: 'found', row, noteID, current }
+    : refuse({ kind: 'stale', noteID, version: row.version });
+}
 
-  if (isMovedOn) {
-    return { kind: 'stale', noteID, version: row.version };
+async function writeEdit(
+  tx: ApplyTx<NotebookScope, never>,
+  input: EditNoteInput,
+  isAssistant: boolean,
+) {
+  const found = await readEditable(tx, input, isAssistant);
+
+  if (found.kind === 'refused') {
+    return found;
+  }
+
+  const row = found.row;
+  const noteID = found.noteID;
+  const current = found.current;
+
+  // An edit sent with no version applies to the version that stood when its call started, so it
+  // never publishes words written since.
+  if (
+    input.version === undefined &&
+    (await readVersionSeq(tx, row.noteID, row.version)) > tx.action.startedSeq
+  ) {
+    return refuse({ kind: 'stale', noteID, version: row.version });
   }
 
   const normalised = toNoteContent({
@@ -103,20 +157,22 @@ async function writeEdit(
 
   const edited = await NOTEBOOK_NOTES.edit(
     tx,
-    { type: 'notebook.note', id: row.noteID },
+    { type: NOTE_SUBJECT_TYPE, id: row.noteID },
     { base: row.version, body: next },
   );
 
   if (edited.kind === 'applied') {
-    return { kind: 'edited', noteID, version: edited.item.version };
+    await tx.withdrawQuestions({ type: NOTE_SUBJECT_TYPE, id: row.noteID });
+
+    return done({ kind: 'edited', noteID, version: edited.item.version });
   }
 
   if (edited.kind === 'unchanged') {
-    return { kind: 'unchanged', noteID, version: edited.item.version };
+    return done({ kind: 'unchanged', noteID, version: edited.item.version });
   }
 
   if (edited.kind === 'stale') {
-    return { kind: 'stale', noteID, version: edited.current };
+    return refuse({ kind: 'stale', noteID, version: edited.current });
   }
 
   throw new Error(`the edit of note ${row.noteID} ended ${edited.kind}`);

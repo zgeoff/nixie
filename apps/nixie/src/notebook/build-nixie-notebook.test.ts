@@ -283,9 +283,9 @@ test("it answers not found to the owner's read, edit, retire and forget of the a
 
   expect(yours).toStrictEqual({
     read: expect.objectContaining({ kind: 'done', value: { kind: 'not-found' } }),
-    edit: expect.objectContaining({ kind: 'done', value: { kind: 'not-found' } }),
-    retire: expect.objectContaining({ kind: 'done', value: { kind: 'not-found' } }),
-    forget: expect.objectContaining({ kind: 'done', value: { kind: 'not-found' } }),
+    edit: expect.objectContaining({ kind: 'refused', refusal: { kind: 'not-found' } }),
+    retire: expect.objectContaining({ kind: 'refused', refusal: { kind: 'not-found' } }),
+    forget: expect.objectContaining({ kind: 'refused', refusal: { kind: 'not-found' } }),
   });
 });
 

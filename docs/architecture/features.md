@@ -75,7 +75,9 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
   an erased subject or its cause holds one. The action ends failed, the cause records no stop, and
   its next action runs. A forget never cuts off the action whose apply runs it.
 - Test whether an action can go ahead in the operation's one `check`, which reads the input and the
-  store before the rules: return `invalid(field, message)`, or a refusal, which asks nobody.
+  store before the rules: return `invalid(field, message)`, or a refusal, which asks nobody. When
+  something an action names in `uses` changes, call `tx.withdrawQuestions` for it, so
+  [no card outlives what it was about](./cards-and-answers.md#the-card-the-user-saw).
 - Show in `describe` every field the user's answer depends on. The kernel draws `describe` again
   when the user answers a question, and answers `stale` when the drawing changed, so the user never
   approves something they didn't see. Set `basis` for a change that no field shows. Return words for

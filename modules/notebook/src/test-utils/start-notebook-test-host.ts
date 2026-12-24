@@ -102,7 +102,29 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions) {
     asAssistant: <Name extends NotebookOperation>(name: Name, input: InputOf<Ops[Name]>) =>
       readDone(assistant().act(name, input), name),
 
+    // Calls an operation and returns its refusal, or throws when it ended any other way.
+    asOwnerRefused: <Name extends NotebookOperation>(name: Name, input: InputOf<Ops[Name]>) =>
+      readRefused(owner().act(name, input), name),
+    asAssistantRefused: <Name extends NotebookOperation>(name: Name, input: InputOf<Ops[Name]>) =>
+      readRefused(assistant().act(name, input), name),
+
     readHistory,
+
+    // How many cards wait for the owner.
+    countOpenCards: async () => {
+      const questions = await owner().act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', 'the questions read');
+
+      return questions.value.length;
+    },
+
+    // What each call that waited came to, as whoever asked for it hears.
+    readLateResults: async () => {
+      await testHost.runWorker('kernel.due');
+
+      return testHost.notices.map((notice) => notice.result);
+    },
 
     // The operation of each call the policy judged, and whether its change can be undone.
     readJudged: () => [...judged],
@@ -197,4 +219,14 @@ async function readDone<Name extends NotebookOperation>(
   }
 
   return result.value;
+}
+
+async function readRefused(acted: Promise<{ readonly kind: string }>, name: string) {
+  const result = await acted;
+
+  if (!('refusal' in result)) {
+    throw new Error(`${name} ended ${JSON.stringify(result)}`);
+  }
+
+  return result.refusal;
 }

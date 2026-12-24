@@ -84,6 +84,19 @@ async function setupTest() {
     apply: (_tx, input) => done({ sown: input.seeds }),
   });
 
+  // An operation whose result may be private.
+  const hide = kit.operation({
+    description: 'Hides a present in a bed.',
+    input: z.object({ bed: z.string() }),
+    output: z.null(),
+    refusal: z.object({ kind: z.literal('full') }),
+    check: () => refuse({ kind: 'full' as const }),
+    isPrivate: () => true,
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Hide a present', fields: [] }),
+    apply: () => done(null),
+  });
+
   const beds = kit.projection({
     name: 'beds',
     version: 1,
@@ -106,7 +119,10 @@ async function setupTest() {
 
   const testHost = await startTestHost({
     features: [
-      kit.feature({ operations: { 'garden.dig': dig, 'garden.sow': sow }, projections: [beds] }),
+      kit.feature({
+        operations: { 'garden.dig': dig, 'garden.sow': sow, 'garden.hide': hide },
+        projections: [beds],
+      }),
     ],
     policy: (_tx, input) => {
       asked.push(input);
@@ -181,6 +197,18 @@ test('it records the refusal of a check, raises no question and asks no rule, un
     payload: {
       result: { kind: 'refused', actionID: expect.any(String), refusal: { kind: 'full' } },
     },
+  });
+});
+
+test('it marks the refusal of a check private when the operation may keep a result private', async () => {
+  const ctx = await setupTest();
+  const refused = await ctx.capability.act('garden.hide', { bed: 'north' });
+
+  expect(refused).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: { kind: 'full' },
+    isPrivate: true,
   });
 });
 

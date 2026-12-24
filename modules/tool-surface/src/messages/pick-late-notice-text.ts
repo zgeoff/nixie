@@ -89,6 +89,16 @@ export function pickLateNoticeText(
     .with({ kind: 'invalid' }, () =>
       outcome(`${call} was approved, but its input was refused when it ran.`),
     )
+    .with({ kind: 'withdrawn', by: { kind: 'changed' } }, () =>
+      outcome(
+        `${call} no longer waits: what it acts on changed first, so it did not run. Look at it again, and call afresh if you still want to.`,
+      ),
+    )
+    .with({ kind: 'withdrawn', by: { kind: 'forget' } }, () =>
+      outcome(
+        `${call} no longer waits: something it was about was forgotten first, so it did not run.`,
+      ),
+    )
     .with({ kind: 'withdrawn' }, () =>
       outcome(
         `${call} no longer waits: it was withdrawn before the owner decided, so it did not run.`,

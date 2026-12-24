@@ -1,10 +1,9 @@
-import { done } from '@heynixie/kernel';
+import { done, refuse } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
-import { match } from 'ts-pattern';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
-import { forgetInput, forgetOutput } from '../schema/forget-input.ts';
-import type { Forgotten } from '../schema/forget-input.ts';
+import { forgetInput, forgetOutput, forgetRefusal } from '../schema/forget-input.ts';
+import type { ForgetRefusal } from '../schema/forget-input.ts';
 import type { ChatKit, ChatScope, CreateConversationOptions } from '../types.ts';
 import { readMessageWords } from './read-message-words.ts';
 import { toSentenceStart } from './to-sentence-start.ts';
@@ -20,33 +19,46 @@ export function buildChatForget(
   chat: ChatThread,
   options: Pick<CreateConversationOptions, 'ownerName' | 'wordForUser'>,
 ) {
-  const readShownText = async (
+  // Why there is nothing to forget, or undefined.
+  const readGone = async (
     tx: ReadTx<ChatScope>,
     messageID: string,
-  ): Promise<{ readonly text: string; readonly isSpent: boolean }> => {
+  ): Promise<ForgetRefusal | undefined> => {
     const [message] = await chat.readMessages(tx.wired, { messageID, limit: 1 });
 
-    if (
-      message === undefined ||
-      message.state === 'forgotten' ||
-      CHAT_MESSAGE_TYPES.startedFresh.is(message)
-    ) {
-      return { text: GONE, isSpent: true };
+    if (message === undefined || CHAT_MESSAGE_TYPES.startedFresh.is(message)) {
+      return { kind: 'not-found' };
     }
 
-    if (message.state === 'damaged') {
-      return { text: 'could not be opened', isSpent: false };
+    return message.state === 'forgotten' ? { kind: 'already-forgotten' } : undefined;
+  };
+
+  const readShownText = async (tx: ReadTx<ChatScope>, messageID: string): Promise<string> => {
+    const [message] = await chat.readMessages(tx.wired, { messageID, limit: 1 });
+
+    if (message === undefined || message.state === 'forgotten') {
+      return GONE;
     }
 
-    const words = await readMessageWords(tx.wired, message, options);
-
-    return { text: words, isSpent: false };
+    return message.state === 'damaged'
+      ? 'could not be opened'
+      : readMessageWords(tx.wired, message, options);
   };
 
   return kit.operation({
     description: 'Forgets a message: erases its words and the records that copied them.',
     input: forgetInput,
     output: forgetOutput,
+    refusal: forgetRefusal,
+    describeRefusal: (refusal) =>
+      refusal.kind === 'already-forgotten'
+        ? 'The message is forgotten already.'
+        : 'There is no message with that ID to forget.',
+    check: async (input, tx) => {
+      const gone = await readGone(tx, input.messageID);
+
+      return gone === undefined ? undefined : refuse(gone);
+    },
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
 
     // The answer holds no words, so no later forget may erase the record that the message went.
@@ -56,9 +68,8 @@ export function buildChatForget(
 
       return {
         sentence: 'Forget a message and the records it copied',
-        fields: [{ label: 'Message', value: shown.text }],
+        fields: [{ label: 'Message', value: shown }],
         approveLabel: 'Forget',
-        ...(shown.isSpent ? { approvingChangesNothing: true as const } : {}),
       };
     },
     apply: async (tx, input) => {
@@ -66,41 +77,37 @@ export function buildChatForget(
 
       await chat.open(tx.wired);
 
-      const [message] = await chat.readMessages(tx.wired, { messageID, limit: 1 });
+      const gone = await readGone(tx, messageID);
 
-      if (message !== undefined && CHAT_MESSAGE_TYPES.startedFresh.is(message)) {
-        return done({ kind: 'not-found' });
+      if (gone !== undefined) {
+        return refuse(gone);
       }
 
-      const gone = await chat.forgetMessage(tx.wired, messageID);
+      const forgotten = await chat.forgetMessage(tx.wired, messageID);
 
-      if (gone.kind === 'forgotten') {
-        await chat.deliver(tx.wired, CONVERSATION_THREAD_ID, 'forgotten', {
-          key: `forgotten/${messageID}`,
-          value: CHAT_MESSAGE_TYPES.forgotten.value.parse({
-            messageID,
-            ownerName: toSentenceStart(options.ownerName),
-          }),
-          copies: [],
-          wake: false,
-        });
+      if (forgotten.kind !== 'forgotten') {
+        return refuse(forgotten);
       }
 
-      return done(
-        match(gone)
-          .returnType<Forgotten>()
-          .with({ kind: 'forgotten' }, (one) => ({
-            kind: 'forgotten',
-            sources: one.copies.map((copy) => ({
-              sender: one.sender,
-              type: copy.type,
-              id: copy.id,
-            })),
-            ...(one.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
-          }))
-          .with({ kind: 'already-forgotten' }, { kind: 'not-found' }, (one) => one)
-          .exhaustive(),
-      );
+      await chat.deliver(tx.wired, CONVERSATION_THREAD_ID, 'forgotten', {
+        key: `forgotten/${messageID}`,
+        value: CHAT_MESSAGE_TYPES.forgotten.value.parse({
+          messageID,
+          ownerName: toSentenceStart(options.ownerName),
+        }),
+        copies: [],
+        wake: false,
+      });
+
+      return done({
+        kind: 'forgotten',
+        sources: forgotten.copies.map((copy) => ({
+          sender: forgotten.sender,
+          type: copy.type,
+          id: copy.id,
+        })),
+        ...(forgotten.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
+      });
     },
   });
 }

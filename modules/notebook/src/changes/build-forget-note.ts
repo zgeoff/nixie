@@ -1,19 +1,22 @@
-import type { ApplyTx } from '@heynixie/kernel';
-import { done } from '@heynixie/kernel';
+import type { ReadTx } from '@heynixie/kernel';
+import { done, refuse } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { NOTE_SUBJECT_TYPE } from '../constants.ts';
 import type { ForgetNoteInput } from '../inputs/note-id-input.ts';
 import { forgetNoteInput } from '../inputs/note-id-input.ts';
 import { readVisibleNote } from '../reads/read-visible-note.ts';
 import type { NotebookContext, NotebookScope } from '../types.ts';
 import { describeForget } from './describe/describe-forget.ts';
 
-const forgetOutput = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.literal('forgotten'),
+const forgetOutput = z.strictObject({
+  kind: z.literal('forgotten'),
 
-    // a damaged record hid what it links to, so something that quotes the note may stay
-    mayLeaveQuotes: z.literal(true).exactOptional(),
-  }),
+  // a damaged record hid what it links to, so something that quotes the note may stay
+  mayLeaveQuotes: z.literal(true).exactOptional(),
+});
+
+const forgetRefusal = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('already-forgotten') }),
   z.strictObject({ kind: z.literal('stale'), version: z.int() }),
   z.strictObject({ kind: z.literal('not-found') }),
@@ -33,42 +36,68 @@ export function buildForgetNote(context: NotebookContext) {
       'cannot be undone.',
     input: forgetNoteInput,
     output: forgetOutput,
-    impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
+    refusal: forgetRefusal,
+    describeRefusal: (refusal) =>
+      match(refusal)
+        .with({ kind: 'already-forgotten' }, () => 'The note is forgotten already.')
+        .with(
+          { kind: 'stale' },
+          (stale) =>
+            `The note changed to version ${stale.version} since it was read, so nothing was forgotten. Read it again before you forget it.`,
+        )
+        .with({ kind: 'not-found' }, () => 'There is no note with that ID.')
+        .exhaustive(),
+    check: async (input, tx) => {
+      const found = await readForgettable(tx, input, context.isAssistant(tx.action.actor.id));
+
+      return found.kind === 'refused' ? found : undefined;
+    },
+    impact: (input) => ({
+      changesData: true,
+      undoable: false,
+      destinations: [],
+      widensAccess: false,
+      uses: [{ type: NOTE_SUBJECT_TYPE, id: input.noteID }],
+    }),
     describe: (input, tx) => describeForget(tx, input),
     sources: () => [],
     apply: async (tx, input) => {
-      const output = await writeForget(tx, input, context.isAssistant(tx.action.actor.id));
+      const found = await readForgettable(tx, input, context.isAssistant(tx.action.actor.id));
 
-      return done(output);
+      if (found.kind === 'refused') {
+        return found;
+      }
+
+      const erased = await tx.forget({ type: NOTE_SUBJECT_TYPE, id: found.noteID });
+
+      return done({
+        kind: 'forgotten',
+        ...(erased.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
+      });
     },
   });
 }
 
-type ForgetOutput = z.infer<typeof forgetOutput>;
+type Forgettable =
+  | { readonly kind: 'found'; readonly noteID: string }
+  | { readonly kind: 'refused'; readonly refusal: z.infer<typeof forgetRefusal> };
 
-async function writeForget(
-  tx: ApplyTx<NotebookScope, never>,
+async function readForgettable(
+  tx: ReadTx<NotebookScope>,
   input: ForgetNoteInput,
   isAssistant: boolean,
-): Promise<ForgetOutput> {
+): Promise<Forgettable> {
   const row = await readVisibleNote(tx, input.noteID, isAssistant);
 
   if (row === undefined) {
-    return { kind: 'not-found' };
+    return refuse({ kind: 'not-found' });
   }
 
   if (row.state === 'forgotten') {
-    return { kind: 'already-forgotten' };
+    return refuse({ kind: 'already-forgotten' });
   }
 
-  if (input.version !== row.version) {
-    return { kind: 'stale', version: row.version };
-  }
-
-  const erased = await tx.forget({ type: 'notebook.note', id: row.noteID });
-
-  return {
-    kind: 'forgotten',
-    ...(erased.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
-  };
+  return input.version === row.version
+    ? { kind: 'found', noteID: row.noteID }
+    : refuse({ kind: 'stale', version: row.version });
 }

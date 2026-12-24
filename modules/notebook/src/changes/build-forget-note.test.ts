@@ -273,7 +273,7 @@ test('it refuses a forget at a version the note moved past, and keeps the note r
     body: 'Rake, twine and SYNTH-2210.',
   });
 
-  const stale = await ctx.asOwner('notebook.forget', { noteID: written.noteID, version: 1 });
+  const stale = await ctx.asOwnerRefused('notebook.forget', { noteID: written.noteID, version: 1 });
   const read = await ctx.asOwner('notebook.read', { noteID: written.noteID });
   const current = await ctx.asOwner('notebook.forget', { noteID: written.noteID, version: 2 });
 
@@ -314,17 +314,78 @@ test('it keeps no record that a forgotten note was private', async () => {
   ]);
 });
 
-test('it answers stale to an approval of a held forget once the note changed, though the card reads the same', async () => {
+test('it refuses a forget of a version that has moved on without asking the rules', async () => {
   const ctx = await setupTest();
   const written = await ctx.asOwner('notebook.write', { title: 'Shed', body: 'Rake.' });
-  const held = await ctx.holdForOwner('notebook.forget', { noteID: written.noteID, version: 1 });
 
-  await ctx.asOwner('notebook.retire', { noteID: written.noteID });
+  await ctx.asOwner('notebook.edit', { noteID: written.noteID, body: 'Hoe.' });
 
-  const answered = await ctx.approveAsOwner(held);
+  const before = ctx.readJudged().length;
 
-  expect(answered).toMatchObject({ kind: 'done', value: { kind: 'stale' } });
+  const refused = await ctx.asAssistantRefused('notebook.forget', {
+    noteID: written.noteID,
+    version: 1,
+  });
+
+  expect({ refused, judged: ctx.readJudged().length - before }).toStrictEqual({
+    refused: { kind: 'stale', version: 2 },
+    judged: 0,
+  });
 });
+
+test('it refuses a second forget of a note', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.asOwner('notebook.write', { title: 'Shed', body: 'Rake.' });
+
+  await ctx.asOwner('notebook.forget', { noteID: written.noteID, version: 1 });
+
+  const refused = await ctx.asAssistantRefused('notebook.forget', {
+    noteID: written.noteID,
+    version: 1,
+  });
+
+  expect(refused).toStrictEqual({ kind: 'already-forgotten' });
+});
+
+test('it closes the card of a held forget once the note is forgotten another way', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.asOwner('notebook.write', { title: 'Shed', body: 'Rake.' });
+
+  await ctx.holdForOwner('notebook.forget', { noteID: written.noteID, version: 1 });
+  await ctx.asOwner('notebook.forget', { noteID: written.noteID, version: 1 });
+
+  const cards = await ctx.countOpenCards();
+
+  expect(cards).toBe(0);
+});
+
+test.each([
+  ['edited', 'notebook.edit', { body: 'Hoe.' }],
+  ['retired', 'notebook.retire', {}],
+] as const)(
+  'it closes the card of a held forget once the note is %s, and tells the assistant so',
+  async (_how, name, change) => {
+    const ctx = await setupTest();
+    const written = await ctx.asOwner('notebook.write', { title: 'Shed', body: 'Rake.' });
+
+    await ctx.holdForOwner('notebook.forget', { noteID: written.noteID, version: 1 });
+    await ctx.asOwner(name, { noteID: written.noteID, ...change });
+
+    const cards = await ctx.countOpenCards();
+    const heard = await ctx.readLateResults();
+
+    expect({ cards, heard }).toStrictEqual({
+      cards: 0,
+      heard: [
+        {
+          kind: 'withdrawn',
+          actionID: expect.any(String),
+          by: { kind: 'changed', subject: { type: 'notebook.note', id: written.noteID } },
+        },
+      ],
+    });
+  },
+);
 
 test('it offers a forget to the rules as a change that cannot be undone', async () => {
   const ctx = await setupTest();
