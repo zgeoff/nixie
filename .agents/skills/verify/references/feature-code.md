@@ -9,12 +9,16 @@ each file that the model sends, as the [files map](feature-files.md) says.
 - run: the model's call returns the program's exit code, its output and its files.
 - failing-run: a program that fails returns its exit code and its error output, and the turn goes
   on.
+- picture: the model sees the first pictures that a program drew, with no call of its own to look.
+- names: a file whose name is in a broken encoding is left out and counted, and the rest of the
+  result stays.
 - card: when a rule asks before a code run, the card names its sandbox, network, credentials and
   input files. The closed part "What nixie will run" opens to show the program.
 - activity: the code run's row on the "Activity" page opens to show the program, then what it
   printed.
 - forget: the user forgets a code run that wrote a file on the Files page, as the
   [files map](feature-files.md) says.
+- note, page and skill inputs. Can't be driven: the app lends a program none of them yet.
 
 ## How a user reaches it
 
@@ -31,6 +35,13 @@ bun verify action script-reply --code-run '{"language":"bash","program":"echo $(
 bun verify browser snapshot --until-text 'I counted the herons.'
 bun verify conversation turn
 bun verify model received --text '42 herons'
+```
+
+To check that the model sees a picture, queue the image of the [files map](feature-files.md) without
+its `send`. The input of the turn's next model request holds the picture beside the result:
+
+```wringer
+bun verify model input
 ```
 
 To check a program that fails, end it with `exit 3`, and read the exit code with

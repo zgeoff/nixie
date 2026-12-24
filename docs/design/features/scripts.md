@@ -6,12 +6,9 @@ converts a file or draws a chart, in a sealed sandbox that knows nothing of nixi
 watering only the dry beds. You see each code run and each action of a script on the activity page,
 and your rules decide each one.
 
-This page is mostly about code runs, which are the feature `code`. They come from v1 and are built,
-apart from a few parts that this page adds:
-
-- A program takes a note, a fetched page or a skill as its input, beside files.
-- The assistant sees the pictures that a program drew, and the folder of each file.
-- A task or the conversation can send you a file in a nixie that has no code image.
+This page is mostly about code runs, which are the feature `code`. They come from v1 and are built.
+One part waits: the app gives a program no note, page or skill yet, because the features that own
+them don't lend their words yet. The `NEW` marks below show what this page added to code runs.
 
 Scripts are built, and nothing of them is left to port, because v1 has none.
 [Scripts](../../architecture/scripts.md) says how they work.
@@ -92,7 +89,7 @@ const codeRuns = code({
   readPage: { subjectType: 'web.page', read: web.readPageText }, // NEW, from web search and fetch
 });
 
-// NEW: code() returns { feature, isCodeFile }, where it returns the feature alone today
+// NEW: code() returns { feature, isCodeFile }
 createImages({ isCodeFile: codeRuns.isCodeFile, … });
 
 // Who may ask
@@ -176,12 +173,12 @@ interface CodeSkill {
 
 ## Operations
 
-| Operation        | Tool         | Changes  | Refuses when                                                                                                           |
-| ---------------- | ------------ | -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `code.run`       | `code_run`   | to build | an input can't be read, the inputs pass 64 MiB, two code runs are under way, or the sandbox can't open or passes 120 s |
-| `code.send-file` | `files_send` | to build | the file is damaged, gone, a kept stream or not the asker's to open, or the conversation has ended                     |
-| `code.read-sent` | none         | to build | never. A file that was not sent is left out of the answer                                                              |
-| `code.forget`    | none         | built    | no code run has the ID, or nothing of it is left                                                                       |
+| Operation        | Tool         | Changes | Refuses when                                                                                                           |
+| ---------------- | ------------ | ------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `code.run`       | `code_run`   | built   | an input can't be read, the inputs pass 64 MiB, two code runs are under way, or the sandbox can't open or passes 120 s |
+| `code.send-file` | `files_send` | built   | the file is damaged, gone, a kept stream or not the asker's to open, or the conversation has ended                     |
+| `code.read-sent` | none         | built   | never. A file that was not sent is left out of the answer                                                              |
+| `code.forget`    | none         | built   | no code run has the ID, or nothing of it is left                                                                       |
 
 `code.run` and `code.send-file` change data, can be undone and contact nobody. `code.read-sent` is a
 read. `code.forget` can't be undone.
@@ -291,17 +288,15 @@ file that a code run wrote forgets the whole code run, and the page says so firs
 
 ## When something goes wrong
 
-| What happens                                      | What you and the assistant get                                                                     |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| You forget an input while the program works       | The action fails, says that a forget came, and keeps nothing                                       |
-| You forget an input later                         | What the program printed goes, a kept stream too. The files it wrote stay, and may hold the words  |
-| You pause nixie                                   | A program under way finishes, because nothing leaves nixie                                         |
-| nixie crashes                                     | The action fails and never runs again by itself. The next start destroys the sandbox               |
-| The same request comes twice                      | The second gets the result of the first                                                            |
-| The sandbox is slow to go after the program ended | The result still comes. Waiting for the sandbox never uses up the 120 s of the call. To build      |
-| The program names a file in a broken encoding     | That file is left out, and `filesLeftOut` counts it. The output and the other files stay. To build |
-
-The last two are faults today: each loses the whole output of a program that did its work.
+| What happens                                      | What you and the assistant get                                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| You forget an input while the program works       | The action fails, says that a forget came, and keeps nothing                                      |
+| You forget an input later                         | What the program printed goes, a kept stream too. The files it wrote stay, and may hold the words |
+| You pause nixie                                   | A program under way finishes, because nothing leaves nixie                                        |
+| nixie crashes                                     | The action fails and never runs again by itself. The next start destroys the sandbox              |
+| The same request comes twice                      | The second gets the result of the first                                                           |
+| The sandbox is slow to go after the program ended | The result still comes. Waiting for the sandbox never uses up the 120 s of the call               |
+| The program names a file in a broken encoding     | That file is left out, and `filesLeftOut` counts it. The output and the other files stay          |
 
 ## What a script finds of the conversation
 
@@ -313,19 +308,17 @@ feature handles scripts by itself.
 
 ## How it's built
 
-Built: the sandbox, its limits and its clean-up, files in and out, sending, forgetting, the card and
-the import of v1's code runs. Scripts are built too. The
-[build issue](https://github.com/zgeoff/nixie/issues/2338) still has two steps for them: what
-`execute` shows the model of the actions it can call, and a check with models from other providers.
-The rest of this page asks nothing of the core:
+Built: the sandbox, its limits and its clean-up, files in and out, the result, sending and its mark,
+forgetting, the card, the import of v1's code runs, and the three ports with a stand-in feature in
+the tests. Scripts are built too. The [build issue](https://github.com/zgeoff/nixie/issues/2338)
+still has two steps for them: what `execute` shows the model of the actions it can call, and a check
+with models from other providers. Three lines of the app are left, and each waits for the feature
+that owns the words:
 
-1. **The result and the sending.** Give the result the fields above, refuse to send a kept stream,
-   record each sent file, add `code.read-sent`, save files from last to first, fix the two faults
-   above, let threads send files without a code image, and return `isCodeFile` beside the feature.
-   This waits for nothing, and images waits for `isCodeFile`.
-2. **Notes and skills.** Add `readNote`, `readSkill`, `isPrivate` and the card's lines, once the
-   notebook has `readText` and skills has `readFolder`.
-3. **Pages.** Add `readPage`, once web search and fetch has `readPageText`.
+- Pass `readNote`, once the notebook has `readText`. Refused and failed code runs then close on the
+  activity page.
+- Pass `readSkill`, once skills has `readFolder`.
+- Pass `readPage`, once web search and fetch has `readPageText`.
 
 Bring these v1 tests across, from `modules/connectors/src/code/`:
 
