@@ -29,6 +29,7 @@ import type { EngineParts, StepEngine } from './create-step-engine.ts';
 import { hasForgedCall } from './has-forged-call.ts';
 import { pickGone } from './pick-gone.ts';
 import { pickStopReason } from './pick-stop-reason.ts';
+import { readRestoredEnd } from './read-restored-end.ts';
 
 export interface StepParts extends EndParts {
   // Null where nixie runs no script, so a stored one ends.
@@ -214,7 +215,7 @@ async function goOn(
 
   let heard = opened.stored.heard;
   let forgotten = step.forgotten(opened.forgetSeq);
-  let gone = pickGone(opened.stored);
+  let gone = pickGone(opened.stored) ?? opened.restoredEnd;
 
   while (true) {
     if (forgotten.aborted) {
@@ -324,6 +325,9 @@ interface OpenedScript {
   readonly functions: PickedFunctions;
   readonly triggers: readonly TriggerListing[];
   readonly forgetSeq: number;
+
+  // Set when a restore cut the script, which the user may have resumed since.
+  readonly restoredEnd: ScriptEnd | null;
 }
 
 const functionList = z.array(z.string());
@@ -361,6 +365,7 @@ async function writeOpened(
     functions,
     triggers,
     forgetSeq,
+    restoredEnd: await readRestoredEnd(tx, row.started_at_ms),
     script: { code: stored.code ?? '', startedAtMs: row.started_at_ms, ...fixed },
   };
 }

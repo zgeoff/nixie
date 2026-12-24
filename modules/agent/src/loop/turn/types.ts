@@ -247,6 +247,9 @@ export interface KnownTurn {
   // A restart cut the turn, and the model has yet to read where its actions stand.
   isCut: boolean;
 
+  // Whether nixie has looked for a restore that cut the turn, which only a start can bring.
+  hasLookedForRestore: boolean;
+
   // The answer that a hook of the feature refused, so its next try commits it and asks for no other.
   unkept: AnsweredRequest | null;
 

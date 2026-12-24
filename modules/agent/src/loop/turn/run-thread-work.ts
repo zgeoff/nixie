@@ -29,6 +29,7 @@ import { runFreshUnread } from './run-fresh-unread.ts';
 import { runModelRequest } from './run-model-request.ts';
 import { runOpening } from './run-opening.ts';
 import { runRenewal } from './run-renewal.ts';
+import { runRestoreNews } from './run-restore-news.ts';
 import { runSkippedToolUse } from './run-skipped-tool-use.ts';
 import { runTaskState } from './run-task-state.ts';
 import { runTooLargeEnd } from './run-too-large-end.ts';
@@ -217,6 +218,16 @@ export async function runThreadWork(
       // model holds them all.
       if (step.kind === 'renew' && step.reason !== 'model') {
         known.isCut = false;
+      }
+
+      if (step.kind === 'request' && !known.hasLookedForRestore) {
+        known.hasLookedForRestore = true;
+
+        const hasTold = await runRestoreNews(run, turn);
+
+        if (hasTold) {
+          continue;
+        }
       }
 
       if (step.kind === 'request' && known.isCut) {

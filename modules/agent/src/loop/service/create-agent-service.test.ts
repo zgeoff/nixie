@@ -830,6 +830,43 @@ test('it orders once for an answer whose action an ordinary crash cut before it 
   expect(ctx.ordered).toStrictEqual(['north']);
 });
 
+test.each([
+  { title: 'the conversation', threadID: 'bed' },
+  { title: 'a thread that works for a run', threadID: 'plot' },
+])(
+  'it tells $title once of a restore that cut a request, before the turn asks again',
+  async (row) => {
+    const ctx = await setupTest({ runsWhileHeld: 'user' });
+
+    const cut = ctx.scriptHeld({ text: 'Lost.' });
+
+    ctx.script(
+      { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+      { text: 'Dug.' },
+      { text: 'Yes.' },
+    );
+
+    await ctx.plant('plot');
+    await ctx.sayTo(row.threadID, 'Dig the north bed.');
+
+    await cut.entered;
+
+    await ctx.writeRestored();
+    await ctx.crashNow();
+    await ctx.resume();
+    await ctx.settle();
+    await ctx.sayTo(row.threadID, 'Is it done?');
+    await ctx.settle();
+
+    const counts = ctx.requests.map(
+      (request) =>
+        JSON.stringify(request.messages).split('nixie was restored from a backup').length - 1,
+    );
+
+    expect(counts).toStrictEqual([0, 1, 1, 1]);
+  },
+);
+
 test('it orders what the model asks for after a restore', async () => {
   const ctx = await setupTest({ runsWhileHeld: 'user', hasOrdering: true });
 

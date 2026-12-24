@@ -5,6 +5,7 @@ import type { StoredScript } from '../state/read-script.ts';
 import { subjectList } from '../state/subject-list.ts';
 import type { ScriptsScope } from '../types.ts';
 import { pickGone } from './pick-gone.ts';
+import { readRestoredEnd } from './read-restored-end.ts';
 
 // Why a script ends though none of its steps ended it, or null while it may go on.
 export async function readOutsideEnd(
@@ -25,7 +26,9 @@ export async function readOutsideEnd(
     };
   }
 
-  const gone = pickGone(script);
+  const restored = await readRestoredEnd(tx, script.row.started_at_ms);
 
-  return gone === null ? null : { end: gone };
+  const end = pickGone(script) ?? restored;
+
+  return end === null ? null : { end };
 }
