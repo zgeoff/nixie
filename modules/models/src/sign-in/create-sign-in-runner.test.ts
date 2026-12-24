@@ -64,7 +64,9 @@ async function setupTest(policy: Policy = allowAll) {
       ...outside.network,
       fetch: (pass, url, init) => {
         if (new URL(url).pathname === '/token') {
-          renewals.push(String(init?.body));
+          const body = typeof init?.body === 'string' ? init.body : '';
+
+          renewals.push(body);
         }
 
         return outside.network.fetch(pass, url, init);
