@@ -27,6 +27,14 @@ const startedTaskSchema = z.strictObject({
   when: toolInputSchema.optional(),
 });
 
+const effectsSchema = z.array(z.string().min(1)).min(1);
+
+const writtenRuleSchema = z.strictObject({
+  name: z.string().min(1),
+  ruling: z.enum(['allow', 'ask', 'deny']),
+  effects: effectsSchema,
+});
+
 const writtenNotesSchema = z.strictObject({
   title: z.string().min(1),
   body: z.string().min(1),
@@ -105,6 +113,9 @@ export const controlRoutes = {
       ruleCondition: z
         .strictObject({ title: z.string().min(1), cel: z.string().min(1), note: z.string().min(1) })
         .optional(),
+
+      // a lasting rule that the model proposes with the rule tool before its reply
+      ruleWrite: writtenRuleSchema.optional(),
 
       // a task the model creates with the task tool before its reply, and the task's first reply
       task: startedTaskSchema.optional(),

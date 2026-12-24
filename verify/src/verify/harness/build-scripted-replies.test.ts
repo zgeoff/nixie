@@ -97,6 +97,21 @@ test('it queues the mandate call with its condition and note before the reply', 
   ]);
 });
 
+test('it queues the call that proposes a lasting rule before the reply', () => {
+  const rule = { name: 'forget notes', ruling: 'allow' as const, effects: ['notebook.forget'] };
+
+  const replies = buildScriptedReplies(
+    { text: 'The rule waits for you.', ruleWrite: rule },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
+    { toolUse: { name: 'tool_search', input: { query: 'rules_change', limit: 1 } } },
+    { toolUse: { name: 'rules_change', input: { kind: 'write', body: rule } } },
+    { text: 'The rule waits for you.' },
+  ]);
+});
+
 test("it queues the task start and the reply for the conversation, and the task's reply for the task", () => {
   const replies = buildScriptedReplies(
     {

@@ -33,12 +33,12 @@ requests:
 ```wringer
 bun verify browser goto /rules
 bun verify browser click --role link --name 'allow-reads'
-bun verify browser type --role textbox --name Draft --value '{ "name": "allow-reads", "ruling": "allow", "impact": { "changesData": false, "destinations": "none" }, "note": "Reading inside nixie never asks." }'
+bun verify browser type --role textbox --name 'Places, one a line, such as email sam@shop.example, or nowhere' --value nowhere
 bun verify browser click --role button --name Save
 ```
 
 Queue a reply, and send a message as the [chat map](feature-chat.md) says. Then wait for "Refused
-places" on `/failures`. To clear it, save the rule again without `"destinations"`.
+places" on `/failures`. To clear it, empty "Places" and save the rule again.
 
 ## Gotchas
 
