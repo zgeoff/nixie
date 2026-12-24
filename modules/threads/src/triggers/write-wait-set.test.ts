@@ -162,16 +162,19 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
     // Starts nixie again without the post, as a release that leaves it out does.
     restartWithoutPost: async () => {
       const next = buildAll();
+      const allowed = columns.get('chores') ?? [];
 
       columns.set(
         'chores',
-        (columns.get('chores') ?? []).filter((name) => !name.startsWith('post.')),
+        allowed.filter((name) => !name.startsWith('post.')),
       );
 
       const restarted = await host.restart([next.chores.feature], next.services);
 
       const restartBack = async () => {
         const last = buildAll();
+
+        columns.set('chores', allowed);
 
         return {
           ...last,
@@ -192,6 +195,12 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
           const back = await restartBack();
 
           return {
+            act: (operation: string, input: unknown) =>
+              back.host.capability().actByName(operation, input),
+            countWaits: (threadID: string) =>
+              back.host.read(back.chores.feature, (tx) =>
+                back.chores.work.countWaits(tx.wired, threadID),
+              ),
             takeIn: (letter: PostedLetter) =>
               back.host.write(back.post.feature, (tx) => back.post.takeIn(tx, letter)),
             readHeard: async () => {
@@ -1103,21 +1112,27 @@ test('it tells the source that a wait is over once the source is back, when the 
   expect({ before: before.length, after }).toStrictEqual({ before: 1, after: [] });
 });
 
-test('it leaves a wait that was stopped while its source was away out of the list, the count and what may be stopped', async () => {
+test('it leaves a wait that was stopped while its source was away out of the list, the count and what may be stopped, once the source is back', async () => {
   const ctx = await setupTest();
 
   await ctx.open('chores/a');
 
   const set = await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} } });
   const away = await ctx.restartWithoutPost();
-  const first = await away.act('threads.stop-wait', { wait: set.waitID });
-  const listed = await away.act('threads.list-waits', {});
-  const count = await away.countWaits('chores/a');
-  const again = await away.act('threads.stop-wait', { wait: set.waitID });
 
-  expect({ first: first.kind, listed, count, again: again.kind }).toMatchObject({
-    first: 'done',
-    listed: { kind: 'done', value: [] },
+  await away.act('threads.stop-wait', { wait: set.waitID });
+
+  const back = await away.restartWithPostUnchecked();
+  const listed = await back.act('threads.list-waits', {});
+  const count = await back.countWaits('chores/a');
+  const again = await back.act('threads.stop-wait', { wait: set.waitID });
+
+  expect({
+    waits: listed,
+    count,
+    again: again.kind,
+  }).toStrictEqual({
+    waits: { kind: 'done', value: [], actionID: expect.any(String), sources: [] },
     count: 0,
     again: 'refused',
   });

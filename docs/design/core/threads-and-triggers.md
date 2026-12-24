@@ -262,7 +262,7 @@ Setting and ending:
   Whoever may call `threads.stop-wait` may stop, skip or move any wait it lists. One that a feature
   set with `waits.set` is unknown to both, and that feature lists and stops it.
 - A wait that ends while its source is left out of nixie hears nothing more, and no list, count or
-  question includes it. Its source hears `onWaitStopped` within a minute of its return.
+  question includes it. Once the source is back, it hears `onWaitStopped` within a minute.
 - A wait set by `setForAsker` has no end until `endForAsker` gives it one. `stopForAsker` also ends
   a wait that is past its end.
 - A trigger that nothing offers for 1 hour marks its waits broken, and whoever hears them is told

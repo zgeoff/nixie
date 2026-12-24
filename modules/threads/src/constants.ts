@@ -25,8 +25,8 @@ export const RECORD_PAGE_BYTES = 20_000;
 export const ENDED_WAIT_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 
 // The end of a wait that is over and stays only until its source is back to hear so. No news is from
-// before it.
-export const OVER_UNTIL_MS = 0;
+// before it, and nobody gives a wait this end.
+export const OVER_UNTIL_MS = Number.MIN_SAFE_INTEGER;
 
 export const WAIT_KINDS = {
   set: 'threads.wait-set',
