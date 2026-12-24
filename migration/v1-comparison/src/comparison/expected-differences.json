@@ -111,8 +111,8 @@
     {
       "what": "v2 offers conversation_forget, which forgets a message or one of the assistant's own tool calls. The recording ran without v1's log_forget",
       "why": {
-        "kind": "decision",
-        "decision": "The assistant may ask to forget a message or its own tool call, and the rules decide"
+        "kind": "choice",
+        "choice": "The assistant may ask to forget a message or its own tool call, and the rules decide"
       },
       "parts": [
         {
