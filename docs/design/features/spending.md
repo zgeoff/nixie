@@ -198,8 +198,8 @@ it, the page shows dollars alone and says why. An app with no wallet refuses it.
   than a month. One with no limit doesn't wait, so choose **No limit** for the month to use it
   sooner.
 - Once you have gone on past a damaged record of the charges or the allowances, nixie doesn't notice
-  a second one of the same kind. When a start reads them all again, the next charge ends this, and a
-  new loss stops the tools again.
+  a second one of the same kind. Once a start reads them all again, the next charge or save ends
+  this, and a new loss stops the tools again.
 - The day is the date in your zone when the charge is made. When the zone can't be read, it is the
   date in UTC, so a fault never lets a call go free. A week starts on Monday.
 - A tool's day never goes back past its newest charge. When you fly west, or write from a device in
