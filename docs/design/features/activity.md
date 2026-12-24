@@ -26,42 +26,44 @@ The working line is a small feature that a distribution can leave out. All of it
 
 ```ts
 export function createWorkingLine(options: WorkingLineOptions) {
-  const kit = defineFeature()({
-    name: 'workingline',
-    uses: { asks: agent.asks.use() },
-  });
+  const asks = agent.asks.use();
+  const kit = defineFeature()({ name: 'workingline', uses: { asks } });
+  const turns = createOpenTurns(options); // in memory: the open turns, each with its line
 
-  const threads = createOpenThreads(); // in memory: open turns, and what each was last asked about
-
-  const write = kit.worker({
+  const write = {
     name: 'write',
-    everyMs: 3000, // reads nothing while nobody watches a thread that has an open turn
+    everyMs: 3000, // reads nothing while nobody watches a turn that used a tool
     runsWhileHeld: true, // your own turn goes on in a pause
+    wakesOn: { forgets: true },
     work: async (ctx) => {
-      for (const threadID of threads.list().filter((id) => options.watchers.read(id) > 0)) {
-        const seen = await ctx.read((tx) => readWork(tx, options, threadID));
-
-        if (!threads.isDue(threadID, seen)) {
-          continue;
-        }
-
-        const answer = await kit.uses.asks.ask({
-          role: 'small',
-          system: `${seen.persona}\n\n${INSTRUCTIONS}`,
-          prompt: formatCalls(seen.calls),
-          maxTokens: 256,
-          signal, // ends after 10 seconds, with the turn, and when the last watcher leaves
-        });
-
-        // Reads the turn again first, and drops a line for a turn that has ended.
-        await showLine(ctx, threadID, answer);
+      for (const turn of turns.listWatched()) {
+        // Where the turn began, the last forget, and whether a card of the thread waits.
+        match(await readStep(ctx, turn))
+          .with({ kind: 'stay-quiet' }, () => turns.end(turn)) // for the rest of the turn
+          .with({ kind: 'clear' }, () => turns.clear(turn))
+          .with({ kind: 'ask' }, () => void runAsk(ctx, turn)) // the round never waits for it
+          .with({ kind: 'wait' }, () => turns.sendAgain(turn)) // to a page that came since
+          .exhaustive();
       }
     },
-  });
+  };
+
+  const runAsk = async (ctx, turn) => {
+    const answered = await asks.ask({
+      role: 'small',
+      system: `${options.readPersona()}\n\n${INSTRUCTIONS}`,
+      prompt: formatCalls(await readNewestCalls(ctx, turn)),
+      maxTokens: 256,
+      signal, // ends after 10 seconds, with the turn, and when the last watcher leaves
+    });
+
+    // Reads the turn again first, and drops a line for a turn that has ended.
+    await showLine(ctx, turn, answered);
+  };
 
   return {
-    feature: kit.feature({ workers: [write] }),
-    noteUpdate: threads.noteUpdate, // a turn began, used a tool or ended
+    feature: kit.feature({ operations: {}, workers: [write] }),
+    noteUpdate: turns.noteUpdate, // a turn began, used a tool or ended
   };
 }
 ```
@@ -99,6 +101,7 @@ Everything else stays as in v1. These behaviours are easy to miss:
 ```ts
 // The distribution
 const workingLine = createWorkingLine({
+  clock,
   readCalls: agent.readCalls,
   readWaitingQuestions: ports.readWaitingQuestions, // the kernel's, for the open cards
   readPersona: instructing.readPersona, // NEW, the instructions feature's
@@ -154,16 +157,23 @@ await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
 - The prompt holds the turn's last 4 calls, oldest first, each cut to 510 bytes of input and 510 of
   result. `readCalls` has already taken out known secrets and private words, so cut after it.
 - It asks nothing before the turn's first call.
+- A request runs beside the worker's rounds. A round that waited for it would leave an old line up
+  for as long as 10 seconds after a card or a forget, on every thread.
+- `readCalls` reads every record of the thread, so nixie calls it once to learn when the turn began,
+  and once for each request.
 - A card is open for the thread when the cause of a waiting question names the thread.
 - The turn is quiet when `tx.readLastForgetSeq()` is past the turn's `startedSeq`. The hourly expiry
   of results isn't a forget.
 - It drops an answer that is over 100 characters or on two lines. The ask itself drops one that was
   cut short or holds a known secret.
-- `writeLine({ threadID, value: null })` clears the line when a card opens or something is
-  forgotten. The page clears it when the turn ends.
-- Two tabs on one thread show the same line, from one request.
-- The conversation and each task's page draw it beside their spinner, and draw the spinner alone
-  when no line comes.
+- `writeLine({ threadID, value: null })` clears the line when a card opens, something is forgotten
+  or the turn ends. The page can't clear a task's line by itself, because the live feed tells it of
+  the conversation's turns alone.
+- Two tabs on one thread show the same line, from one request. nixie sends the line again to a tab
+  that opens later, because the live feed replays nothing.
+- The conversation draws it beside its spinner, in place of words such as "Thinking…", and draws the
+  spinner alone when no line comes. A task's page draws it with the same hook,
+  `useWorkingLine(threadID)`, once the [tasks](./tasks.md) feature builds that page.
 
 The instructions to the model:
 
