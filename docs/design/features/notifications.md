@@ -181,9 +181,11 @@ const push = kit.operation({
 ```
 
 `postWebPush` encrypts the payload with `node:crypto`, as RFC 8291 says, with a new key pair and a
-new salt for each push. A test holds it to the RFC's own example. v1 uses the `web-push` package,
-which also wants the private key to sign the token with, and secrets never gives one out. nixie
-would take one function from it, so v2 doesn't add the package. It builds the signed token itself.
+new salt for each push. A test holds it to the RFC's own example. It pads each payload to 1 KiB,
+because the length of a push would tell the push service which page the notice links to. v1 uses the
+`web-push` package, which also wants the private key to sign the token with, and secrets never gives
+one out. nixie would take one function from it, so v2 doesn't add the package. It builds the signed
+token itself.
 
 | The push service answers  | The attempt                                                                                                          |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -237,7 +239,12 @@ feature's own events. Each round does this, in order:
   notice: a push can wait for a busy service, or for the next start after a crash. When one of them
   holds it, the push ends as `held`. A notice that reached no browser, and had a push held, covers
   nothing, so its items are new again.
-- An alert ends as `nothing` when its attempt counts zero.
+- An alert ends as `nothing` when its attempt counts zero, and so does a push when there is a later
+  count for the same browser.
+- When something else changes while an alert still waits for a busy push service, and no browser has
+  got it, the next notice is an alert again and brings the same items. A silent count would take the
+  alert's place, and your phone would never sound.
+- A push that nixie's stop cut short before it went records no outcome, so the next start sends it.
 - Quiet hours hold while the next `until` comes before the next `from`. `pickNextFire` of the timers
   package gives both, clock changes included.
 
@@ -313,7 +320,7 @@ is an `alert`, and an unfinished vault entry is `silent`.
 - Every `turn-on` that keeps something makes a new browser subject. A late "gone" about an old
   registration then can't remove the new one.
 - Whatever turns a browser off calls `tx.forget` on it, which erases the endpoint and the keys, in
-  the action that brought them too.
+  the action that brought them too. An export of the log leaves both out while the browser is on.
 
 ### In your browser
 
@@ -329,13 +336,16 @@ The page is **Notifications**, at `/notifications`. It shows one of these:
 - Above that, it says when nixie sends a notification, that automatic locking hides the count, and
   what a tap opens. When turning on fails, it says "Notifications did not turn on. Try again."
 - Below, it shows your quiet hours as two times, with **Save** and **Clear**, the two waits in
-  seconds, and what waits: each source's label and count, linked to its page.
+  seconds, and what waits: each source's label and count, linked to its page. When nothing waits, it
+  says "Nothing waits for you now."
 - On each visit, the page sends nixie the registration that the browser holds. It says "on" only
   once nixie has taken it, so a write that failed never leaves you without notifications.
 - A registration works only with the key it was made with. When its `applicationServerKey` differs
   from `publicKey`, as in a browser that used v1 at the same address, the page ends it and shows
   **Turn on**.
-- **Turn off** ends the browser's own registration first, then nixie's.
+- **Turn off** ends the browser's own registration first, then nixie's. When nixie doesn't answer,
+  the page says that nixie doesn't know yet that this browser is off. The next push to it finds no
+  registration, and nixie forgets the browser.
 
 The service worker is v1's file, in `apps/web/public`. It shows each push under one tag, so a new
 count replaces the last. A ring has a tag of its own. A tap closes the notification, then brings the
@@ -368,6 +378,8 @@ calls: {
   onRung: calls.noteRung, // WiredPort<[{ cause, reached }], void>. Once, when every push has ended
 }
 ```
+
+A link that leads outside nixie fails the commit that starts the call, because a tap opens it.
 
 A ring goes out through quiet hours and while you look at nixie. The calls feature decides whether
 to ring at all.
