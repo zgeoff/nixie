@@ -104,6 +104,36 @@ test('it checks the words of the card before it writes them, so a hidden charact
   expect(words).toBe('Water at dawn.\n');
 });
 
+test.each([
+  ['a hidden character', 0xdb_40, 0xdc_48],
+  ['a character that no box shows', 0xd8_3c, 0xdf_3b],
+])('it opens no card for two changes whose halves join into %s', async (_case, first, second) => {
+  const ctx = await setupTest();
+  const written = await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  const refused = await ctx.assistantIn('conversation').act('skills.edit', {
+    name: 'garden',
+    version: written.value.version,
+    changes: [
+      { find: 'dawn', replace: `dusk${String.fromCodePoint(first)}#` },
+      { find: '#', replace: String.fromCodePoint(second) },
+    ],
+  });
+
+  const open = await ctx.you().act('kernel.questions', { state: 'open' });
+
+  expect({ refused, open }).toMatchObject({
+    refused: {
+      kind: 'refused',
+      sentence:
+        'replace of change 1: the text holds half of a character. Write the whole character.\nreplace of change 2: the text holds half of a character. Write the whole character.',
+    },
+    open: { kind: 'done', value: [] },
+  });
+});
+
 test('it closes the card and hears that the version is old once you change the skill', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
