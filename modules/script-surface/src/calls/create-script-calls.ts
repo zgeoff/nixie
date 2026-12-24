@@ -258,7 +258,10 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
 
         const free = Math.max(0, CALLS_AT_ONCE - flying.size - waiting.size - landed.length);
 
-        startCalls(queue.splice(0, free), read.forgetSeq);
+        // What came is kept first, because one that was forgotten ends the script.
+        if (landed.length === 0) {
+          startCalls(queue.splice(0, free), read.forgetSeq);
+        }
 
         if (flying.size > 0) {
           await gather();

@@ -130,8 +130,8 @@ whole outcome is, and the message gives the state and no words.
 
 The code copies the action that started the script, so a forget of that action takes the code, and
 the script ends. A forget of an answer that a script heard ends it as well, because no replay could
-reach the same place without it. So does a forget that comes before the script hears the answer, and
-nixie then stores none of it. The outcome goes with the action that started the script, with each
-action it heard and with each source of those answers. A forget of the message that asked for a
+reach the same place without it. So does a forget of an answer that the script has not heard yet,
+and nixie then stores none of it. The outcome goes with the action that started the script, with
+each action it heard and with each source of those answers. A forget of the message that asked for a
 script leaves the script, as it leaves any other action, because
 [a forget is narrow](../decisions/0072-forget-is-narrow.md).

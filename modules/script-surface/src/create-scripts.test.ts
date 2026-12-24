@@ -414,6 +414,13 @@ async function setupTest() {
 
       return crashed.promise;
     },
+    crash: async () => {
+      current.parts = createParts();
+
+      running.host = await running.host.crash(current.parts.features, current.parts.services);
+
+      bindWords();
+    },
     restart: async () => {
       current.parts = createParts();
 
@@ -955,11 +962,12 @@ test('it keeps no word of an answer that is forgotten while the script gathers i
 });
 
 test.each([
-  ['returned', { kind: 'returned', value: 'the page diary' }],
-  ['threw', { kind: 'threw', reason: 'Error: the page diary' }],
+  ['returns', { kind: 'ended', end: { kind: 'returned', value: 'the page diary' } }],
+  ['throws', { kind: 'ended', end: { kind: 'threw', reason: 'Error: the page diary' } }],
+  ['passes a limit', { kind: 'limit', limit: 'result' }],
 ] as const)(
-  'it keeps no word that a script %s once the answer behind it is forgotten',
-  async (_how, end) => {
+  'it says that something was forgotten when a script %s on a forgotten answer',
+  async (_how, next) => {
     const ctx = await setupTest();
 
     const held = ctx.holdAt('replay', 3);
@@ -972,7 +980,7 @@ test.each([
 
     await held.reached;
 
-    ctx.nexts.push({ kind: 'ended', end });
+    ctx.nexts.push(next);
 
     await ctx.act('yard.forget', { page: 'diary' });
 
@@ -1027,6 +1035,59 @@ test('it makes no new call from an answer that is forgotten while the script rep
   expect(ctx.planted).toStrictEqual([]);
 });
 
+test('it makes no new call after a kill when an answer it never heard is forgotten', async () => {
+  const ctx = await setupTest();
+
+  const held = ctx.holdAt('replay', 2);
+  const slow = Promise.withResolvers<string>();
+
+  ctx.outside.fetch = (page) =>
+    page === 'diary' ? slow.promise : Promise.resolve(`the page ${page}`);
+
+  await ctx.run([
+    `const page = await Promise.race(['news', 'diary'].map((page) => nixie.yard.fetch({ page })));
+     return nixie.yard.plant({ seed: page });`,
+  ]);
+
+  await waitFor(() => {
+    expect(ctx.fetched).toHaveLength(2);
+  });
+
+  // The first answer waits 200 ms for the other one.
+  await ctx.settle();
+
+  ctx.advance(200);
+
+  await held.reached;
+
+  slow.resolve('the page diary');
+
+  await ctx.settle();
+
+  // The pause keeps the next nixie from going on until the answer is forgotten.
+  await ctx.act('kernel.pause', {});
+  await ctx.crash();
+  await ctx.act('yard.forget', { page: 'diary' });
+  await ctx.act('kernel.resume', {});
+  await ctx.waitForOutcome();
+
+  const reported = await ctx.readPayloads('scripts.reported');
+
+  expect({ planted: ctx.planted, reported }).toStrictEqual({
+    planted: [],
+    reported: [
+      {
+        kind: 'present',
+        payload: {
+          why: 'something it relied on was forgotten',
+          actions: [{ operation: 'yard.fetch', became: 'done', times: 1 }],
+          pictures: [],
+        },
+      },
+    ],
+  });
+});
+
 test('it goes on when something else is forgotten while the script replays', async () => {
   const ctx = await setupTest();
 
@@ -1044,9 +1105,23 @@ test('it goes on when something else is forgotten while the script replays', asy
 
   held.goOn();
 
-  const outcome = await ctx.waitForOutcome();
+  await ctx.waitForOutcome();
 
-  expect(outcome.text).toContain('planted the page diary');
+  const reported = await ctx.readPayloads('scripts.reported');
+
+  expect(reported).toStrictEqual([
+    {
+      kind: 'present',
+      payload: {
+        result: 'planted the page diary',
+        actions: [
+          { operation: 'yard.fetch', became: 'done', times: 1 },
+          { operation: 'yard.plant', became: 'done', times: 1 },
+        ],
+        pictures: [],
+      },
+    },
+  ]);
 });
 
 test('it goes on after a call of its own that forgets', async () => {
@@ -1058,9 +1133,23 @@ test('it goes on after a call of its own that forgets', async () => {
     "await nixie.yard.forget({ page: 'news' }); return nixie.yard.plant({ seed: 'peas' });",
   ]);
 
-  const outcome = await ctx.waitForOutcome();
+  await ctx.waitForOutcome();
 
-  expect(outcome.text).toContain('planted peas');
+  const reported = await ctx.readPayloads('scripts.reported');
+
+  expect(reported).toStrictEqual([
+    {
+      kind: 'present',
+      payload: {
+        result: 'planted peas',
+        actions: [
+          { operation: 'yard.forget', became: 'done', times: 1 },
+          { operation: 'yard.plant', became: 'done', times: 1 },
+        ],
+        pictures: [],
+      },
+    },
+  ]);
 });
 
 test('it stops when an answer to a card is forgotten before the script hears it', async () => {
@@ -1108,9 +1197,12 @@ test('it stops when a call that waits for the user is forgotten', async () => {
 
   const message = await ctx.waitForMessage();
 
-  expect(message.value).toMatchObject({
+  expect(message.value).toStrictEqual({
     state: 'stopped',
     why: 'something it relied on was forgotten',
+    actions: [],
+    pictures: [],
+    isPrivate: false,
   });
 });
 
@@ -1163,14 +1255,12 @@ test('it tells nobody how a call settled once that call is forgotten', async () 
   const opening = Promise.withResolvers<void>();
   const goOn = Promise.withResolvers<void>();
 
-  ctx.runtime.at = async (moment) => {
-    if (moment === 'open') {
-      opening.resolve();
+  ctx.runtime.at = async () => {
+    opening.resolve();
 
-      await goOn.promise;
+    await goOn.promise;
 
-      throw new Error('the sandbox does not open');
-    }
+    throw new Error('the sandbox does not open');
   };
 
   // The first question is about the letter. The step reads how it settled, then opens its sandbox.
@@ -1204,9 +1294,16 @@ test('it names each call whose words it gives while the script still waits', asy
   const outcome = await ctx.waitForOutcome();
   const actionID = await ctx.readActionID('shed.open-door');
 
-  expect(outcome).toMatchObject({
+  expect(outcome).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    isPrivate: false,
+    isError: false,
     text: expect.stringContaining('a bolt'),
-    sources: [{ type: 'scripts.script' }, { type: 'kernel.action', id: actionID }],
+    sources: [
+      { type: 'scripts.script', id: expect.any(String) },
+      { type: 'kernel.action', id: actionID },
+    ],
   });
 });
 

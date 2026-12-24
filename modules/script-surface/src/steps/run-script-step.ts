@@ -93,8 +93,9 @@ async function runEnd(
 
     const stored = await readOwnScript(tx, step.thread.id);
 
-    // What the program gave can repeat an answer that was forgotten since the replay heard it.
-    const gone = end.state === 'stopped' ? null : pickGone(stored);
+    // An end can come from an answer that was forgotten since the replay heard it. The user's own stop
+    // stays theirs.
+    const gone = knows === 'starter' ? null : pickGone(stored);
 
     await writeScriptEnd(tx, parts, {
       script: stored,
