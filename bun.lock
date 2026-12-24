@@ -136,6 +136,18 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "adapters/solver-capsolver": {
+      "name": "@heynixie/solver-capsolver",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "adapters/store-sqlite": {
       "name": "@heynixie/store-sqlite",
       "version": "0.0.0",
@@ -1489,6 +1501,8 @@
     "@heynixie/skills": ["@heynixie/skills@workspace:modules/skills"],
 
     "@heynixie/small": ["@heynixie/small@workspace:apps/small"],
+
+    "@heynixie/solver-capsolver": ["@heynixie/solver-capsolver@workspace:adapters/solver-capsolver"],
 
     "@heynixie/storage": ["@heynixie/storage@workspace:modules/storage"],
 
