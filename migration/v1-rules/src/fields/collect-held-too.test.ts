@@ -26,7 +26,7 @@ test.each([
     expected: {
       operations: ['memory.restore'],
       attention: [
-        'v2 can restore a retired memory, which writes memory, though no v1 tool could, so the rule holds memory.restore too',
+        'v2 can restore a retired memory and unlink a memory from a moment, though no v1 tool could, so the rule holds memory.restore too',
       ],
     },
   },

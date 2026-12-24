@@ -9,6 +9,14 @@ export interface HeldToo {
 // by the v2 operation a v1 tool became, once the rule's tools and effects matched it
 export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
   [
+    'moments.edit',
+    { operations: ['moments.reflect'], reason: "v1's moment.edit wrote a reflection too" },
+  ],
+  [
+    'moments.retire',
+    { operations: ['moments.restore'], reason: "v1's moment.retire restored a retired moment too" },
+  ],
+  [
     'notebook.find',
     { operations: ['notebook.list'], reason: "v1's notebook.find listed notes without a query" },
   ],
@@ -23,8 +31,9 @@ export const V1_EFFECT_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
   [
     'memory_write',
     {
-      operations: ['memory.restore'],
-      reason: 'v2 can restore a retired memory, which writes memory, though no v1 tool could',
+      operations: ['memory.restore', 'moments.unlink'],
+      reason:
+        'v2 can restore a retired memory and unlink a memory from a moment, though no v1 tool could',
     },
   ],
   [
