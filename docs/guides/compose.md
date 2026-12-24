@@ -26,8 +26,8 @@ After you unpack the recipe, run every command from its folder, which holds `com
    the store or a backup.
 
 3. In `config.yaml`, set `origin` to the address your browser opens. Keep the default to open nixie
-   on this host alone. To open it from another machine, put a proxy that ends HTTPS in front, as
-   [Put a proxy in front](#put-a-proxy-in-front) says.
+   on this host alone. To open it from another machine,
+   [put a proxy that ends HTTPS in front](#put-a-proxy-in-front).
 4. To let the assistant run, set `impd_url` and `impd_token_path` in `config.yaml`, and put the
    sandbox host's token in `secrets/impd-token`. Only your own user can open that folder and
    `backup.env`. Keep it so, because both hold secrets.
@@ -48,15 +48,15 @@ After you unpack the recipe, run every command from its folder, which holds `com
 ## Change a setting or a secret
 
 1. Edit `config.yaml`, or the file in `secrets/`. Your editor lists every setting when it reads the
-   schema that the file's first line names.
+   schema at the address on the file's first line.
 2. Start again with the change:
 
    ```bash
    docker compose up --detach --force-recreate --wait
    ```
 
-   Expect: nixie healthy. A plain `up` misses a change inside a file. When nixie doesn't start, run
-   `docker compose logs nixie`, which names the setting to fix.
+   Expect: nixie healthy. A plain `up` misses a change inside a file. When nixie doesn't start, find
+   the setting to fix in `docker compose logs nixie`.
 
 To change the port or the address on this host, edit `.env`, and change `origin` with it.
 
@@ -91,9 +91,8 @@ from `https://github.com/zgeoff/nixie/releases/download/v<version>/compose.yaml`
 
 ## Restore a backup
 
-A restore replaces the store, and loses what nixie wrote since the backup. On a new host, do steps 1
-to 5 of [Install](#install) first, with the root key and both passwords you kept, and leave out the
-install itself.
+A restore replaces the store, and loses what nixie wrote since the backup. On a new host, do only
+steps 1 to 5 of [Install](#install) first, with the root key and both passwords you kept.
 
 1. Fetch the newest backup, then stop both services:
 

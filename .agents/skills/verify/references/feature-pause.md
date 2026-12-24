@@ -38,8 +38,8 @@ bun verify db query "select reason, since_ms from kernel_holds where subject_id 
 ```
 
 To pause nixie from its host while a page is open, take `data.endpoints` from `bun verify status`,
-and run `NIXIE_DATA_PATH=<db> bun <cli> pause` with its `db` and `cli`. `resume` and the `task-`
-commands run the same way.
+and run `NIXIE_DATA_PATH=<db> bun <cli> pause` with its `db` and `cli`. Run `resume` and the `task-`
+commands the same way.
 
 ## Gotchas
 

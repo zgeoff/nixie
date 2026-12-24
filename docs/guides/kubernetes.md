@@ -56,8 +56,10 @@ because one process writes the store. To run nixie on one host without a cluster
    });
    ```
 
-   `settings` takes each key of nixie's `config.yaml`, which `config.schema.json` in the release
-   describes. Give a key that names a secret file in `secretFiles`, with the text of the file.
+   Set the keys of nixie's `config.yaml` in `settings`. Each key is described in the release's
+   `config.schema.json`. When a key holds the path of a secret file, put it in `secretFiles`
+   instead, with the text of the file. The component refuses the few keys that it sets itself, such
+   as `port`.
 
 4. Point your ingress at `nixie.service`, port 8080. Turn on WebSocket upgrades, and HTTP/2 to the
    browser.
