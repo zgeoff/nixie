@@ -285,12 +285,12 @@ page.
 - nixie keeps the words of a server's latest listing alone. The commit that appends `mcp.listed`
   drops those of the one before with `dropWords`, and disconnecting the server drops the last. Each
   listing is a subject of its own for this. It also holds the names of the dropped tools and the
-  times that the limit below counts, so a start reads one listing for each server.
-- nixie records 10 listings of a server in any 24 hours, its first among them. It then asks the
-  server for its tools no more until the oldest of the 10 is a day old. The tools that nixie knows
-  keep working, and the page says when nixie looks again. When you save a change to the server,
-  nixie looks at once and counts from zero. Without this limit, each change would still add a line
-  to the conversation and a small record to the log.
+  times that the limit below counts, so a start opens one listing for each server.
+- nixie records 10 listings of a server in any 24 hours, its first among them. It then stops asking
+  until the oldest of the 10 is a day old. The tools that nixie knows keep working, and the page
+  says when nixie looks again. When you save a change to the server, nixie looks at once and counts
+  from zero. Without this limit, each change would still add a line to the conversation and a small
+  record to the log.
 
 **When a listing fails,** the next one waits a minute, then twice as long each time, up to an hour,
 as built. Until one works, `check` refuses each call of the server's tools as `unreachable` with the
