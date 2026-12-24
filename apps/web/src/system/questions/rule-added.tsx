@@ -8,6 +8,7 @@ import { PressWait } from '../act/press-wait.tsx';
 import { readRefusalCode } from '../act/read-refusal-code.ts';
 import { runForValue } from '../act/run-for-value.ts';
 import { usePress } from '../act/use-press.ts';
+import { useActors } from '../actors/use-actors.ts';
 import { describePressError } from '../errors/describe-press-error.ts';
 import type { RuleBody } from '../rule-form/types.ts';
 import { pageStyles } from '../shell/page-styles.ts';
@@ -43,6 +44,7 @@ const box = css({
 export function RuleAdded(props: RuleAddedProps): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
+  const actors = useActors();
   const [held, setHeld] = useState<SavedRule>(props.saved);
   const [isUndone, setUndone] = useState(false);
   const [unticked, setUnticked] = useState<ReadonlySet<string> | null>(null);
@@ -100,7 +102,8 @@ export function RuleAdded(props: RuleAddedProps): ReactNode {
       <p role="status">
         {held.version === props.saved.version || current?.words?.words !== undefined ? (
           <>
-            Rule added: <RuleSentence sentence={current?.words?.words ?? held.words} />
+            Rule added:{' '}
+            <RuleSentence names={actors.labels} sentence={current?.words?.words ?? held.words} />
           </>
         ) : (
           'Rule changed. It covers only the places you kept.'

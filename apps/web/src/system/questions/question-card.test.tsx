@@ -889,8 +889,23 @@ test('it opens the form on a suggested rule, and sends the whole rule as one edi
   });
 });
 
-test('it says the rule it added after Always allow, and takes it back on Undo', async () => {
+test('it says the rule it added after Always allow, with each actor by name, and takes it back on Undo', async () => {
   const ctx = setupTest();
+
+  ctx.updateValue('rules.list', [
+    {
+      rule: 'rule-1',
+      item: 'item-1',
+      version: 1,
+      state: 'active',
+      atMs: 1_800_000_000_000,
+      body: { name: 'always garden.water', ruling: 'allow' },
+      issues: [],
+      words: { words: '**Allow** `garden.water` when the actor is `actor-assistant`.' },
+      lastDecidedAtMs: null,
+      mandateID: null,
+    },
+  ]);
 
   const rendered = render(
     <QuestionCard
@@ -920,13 +935,15 @@ test('it says the rule it added after Always allow, and takes it back on Undo', 
 
   const added = await rendered.findByRole('group', { name: 'Rule added' });
 
+  await within(added).findByText('the assistant');
+
   const words = added.textContent;
 
   await ctx.user.click(within(added).getByRole('button', { name: 'Undo' }));
   await rendered.findByText('The rule is gone. nixie asks you again.');
 
   expect({ words, change: ctx.readChanges().at(-1) }).toStrictEqual({
-    words: 'Rule added: Allow garden.water.Undo',
+    words: 'Rule added: Allow garden.water when the actor is the assistant.Undo',
     change: { kind: 'retire', rule: 'rule-1', base: 1 },
   });
 });
