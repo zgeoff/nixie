@@ -163,9 +163,14 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
 | `moments.forget`             | nothing                                                                                             | `mayLeaveQuotes?`                     |                                                                      |
 
 - A title takes 120 characters. A note and a reflection take 4,000 each. A query takes 500.
-- `first` and `last` are `field.subject(['threads.message', 'kernel.action'])`, so the model gives
-  the short ID it already sees. A tool use's place comes from
-  `readCalls({ threadID, limit: 1, actionID })`.
+- `first` and `last` are `field.subject(['threads.message', 'kernel.action'])`, so the model gives a
+  short ID. It sees the ID of each message sent to it, and never the ID of its own reply or of a
+  tool use. The tool's description points it at `log_read` for a message and at `actions_list` for a
+  tool use. A tool use's place comes from `readCalls({ threadID, limit: 1, actionID })`.
+- `itemID`, and each of `items` in a read, is a `field.subject`, because `linksTo` can name more
+  than one type.
+- Memory's `damaged` refusal is here too, for a moment whose words no longer open. It can still be
+  forgotten.
 - The thread is always the one that asks, found from the action's cause with `findAskingThread`. A
   thread keeps, or moves the edges of, a stretch of its own alone. You may move the edges of any
   moment, within the thread it is from.
@@ -193,12 +198,12 @@ interface MomentPage {
   threadID: string;
   keptAtMs: number;
   editedAtMs: number | null;
-  first: { subject: SubjectRef; atMs: number }; // the two edges
-  last: { subject: SubjectRef; atMs: number };
+  first: { subject: SubjectRef | null; atMs: number | null }; // the two edges
+  last: { subject: SubjectRef | null; atMs: number | null };
   recordCount: number; // the messages and tool uses in the stretch, for the forget's preview
   note: { text: string; atMs: number } | null; // on the first page
   reflections: { reflectionID: string; model: string; text: string; atMs: number }[];
-  itemIDs: string[]; // the linked memories
+  items: SubjectRef[]; // the linked memories
   entries: (Said | PassedOn | ToolUse)[];
   next: string | null;
 }
