@@ -11,5 +11,3 @@ export type MandateInput = InputOf<'rules.propose-mandate'>;
 export type TestInput = InputOf<'rules.test'>;
 
 export type Tested = OutputOf<'rules.test'>['current'];
-
-export type TestedDraft = OutputOf<'rules.test'>['draft'];

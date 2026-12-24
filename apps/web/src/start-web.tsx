@@ -5,6 +5,7 @@ import { buildBrowserClient } from './system/client/build-browser-client.ts';
 import { createBrowserLock } from './system/lock/create-browser-lock.ts';
 import { subscribeToBrowserEvents } from './system/lock/subscribe-to-browser-events.ts';
 import type { WebModule } from './system/modules/types.ts';
+import type { LaterSettings } from './system/questions/build-later-times.ts';
 import { documentBody } from './system/shell/document-body.ts';
 import { WebApp } from './system/shell/web-app.tsx';
 import { takeSignInReturn } from './system/sign-in/take-sign-in-return.ts';
@@ -16,6 +17,9 @@ import { startPlatformTimer } from './system/utils/start-platform-timer.ts';
 export interface WebOptions {
   // the pages of this distribution's features, in the order the bar lists them
   readonly modules: readonly WebModule[];
+
+  // The times to put a card off to. Left out for 60 minutes, 18:00 and 08:00.
+  readonly laterTimes?: LaterSettings;
 }
 
 // Starts the web client in the page that the build made. A distribution's web entry calls it once.
@@ -53,6 +57,7 @@ export function startWeb(options: WebOptions): void {
       <WebApp
         client={client}
         lock={lock}
+        {...(options.laterTimes === undefined ? {} : { laterTimes: options.laterTimes })}
         modules={options.modules}
         now={readNow}
         signInReturn={signInReturn}

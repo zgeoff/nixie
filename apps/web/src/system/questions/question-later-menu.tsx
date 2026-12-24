@@ -17,6 +17,9 @@ export interface QuestionLaterMenuProps {
   // the action's own deadline, after which no time is offered
   readonly deadlineMs: number | null;
   readonly onLater: (untilMs: number) => void;
+
+  // what the open menu shows under its times, such as a note
+  readonly children?: ReactNode;
 }
 
 const menu = css({ display: 'flex', flexBasis: '100%', flexDirection: 'column', gap: '2' });
@@ -53,7 +56,7 @@ export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
     );
   }
 
-  const offered = buildLaterTimes(nowMs, zone).filter((later) =>
+  const offered = buildLaterTimes(nowMs, zone, nixie.laterTimes).filter((later) =>
     isLaterAllowed(nowMs, later.atMs, props.deadlineMs),
   );
 
@@ -109,6 +112,7 @@ export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
           Cancel
         </button>
       </div>
+      {props.children}
       {custom !== '' && !isCustomAllowed ? (
         <p role="alert">Pick a time from 1 minute to 30 days ahead, before any deadline.</p>
       ) : null}

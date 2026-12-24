@@ -1,40 +1,22 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
-import { useWebModules } from '../modules/use-web-modules.ts';
-import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { pageStyles } from '../shell/page-styles.ts';
 import { ApproveRoutine } from './approve-routine.tsx';
 import { isPutOff } from './is-put-off.ts';
-import type { PageAnswer, TrackedQuestion } from './pick-question-cards.ts';
-import { pickQuestionCards } from './pick-question-cards.ts';
-import { pickQuestionGroup } from './pick-question-group.ts';
+import { isSettledAnswer } from './is-settled-answer.ts';
+import type { CardPart } from './pick-card-part.ts';
+import type { PageAnswer } from './pick-question-cards.ts';
 import { pickRoutineCards } from './pick-routine-cards.ts';
 import { QuestionCard } from './question-card.tsx';
-import { sortQuestions } from './sort-questions.ts';
+import { RoutineGroups } from './routine-groups.tsx';
 import type { Question } from './types.ts';
-import { usePutOffClock } from './use-put-off-clock.ts';
-import { useSettledCardCount } from './use-settled-card-count.ts';
+import type { PageCard } from './use-question-cards.ts';
+import { useQuestionCards } from './use-question-cards.ts';
 
-const page = css({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '4',
-  marginInline: 'auto',
-  maxWidth: '3xl',
-  padding: '4',
-});
-
-interface PageTrackedQuestion extends TrackedQuestion {
-  // when the page last read the list before this answer ended
-  readonly listReadAtMs: number;
-}
-
-// The heading's row keeps room for the button, which comes and goes, so no card moves under your
-// finger.
+// The heading's row keeps room for the buttons, which come and go, so no card moves under your finger.
 const top = css({
   alignItems: 'center',
   display: 'flex',
@@ -44,106 +26,143 @@ const top = css({
   minHeight: '9',
 });
 
-const heading = css({ fontSize: 'xl', fontWeight: 'bold' });
-const muted = css({ color: 'textMuted' });
+const parted = css({ display: 'flex', flexDirection: 'column', gap: '3' });
+const summary = css({ cursor: 'pointer', fontSize: 'lg', fontWeight: 'semibold' });
 
+// Everything that waits for you: what nixie can't tell the outcome of, what always asks, what is routine
+// under its task, and what you put off. Each card is one line that opens, but for the first part.
 export function QuestionsPage(): ReactNode {
-  const nixie = useNixieClient();
-  const queryClient = useQueryClient();
-  const modules = useWebModules();
   const isCatchingUp = useCatchingUp('kernel.questions');
-  const query = buildOperationQuery(nixie, 'kernel.questions', { state: 'open' });
-  const questions = useQuery(query);
-
-  // The list of an earlier visit can hold a question that ended since, or its old words, so the page
-  // waits for a read of its own.
-  const readAtMs = questions.dataUpdatedAt;
-  const [openedReadAtMs] = useState(readAtMs);
-  const isRead = questions.isFetchedAfterMount && readAtMs !== openedReadAtMs;
-
-  // Each question this page showed keeps its card and its place, with how it ended, until the owner
-  // leaves.
-  const [seen, setSeen] = useState<readonly Question[]>([]);
-  const [tracked, setTracked] = useState<readonly PageTrackedQuestion[]>([]);
-  const [busyIDs, setBusyIDs] = useState<ReadonlySet<string>>(new Set());
+  const page = useQuestionCards({ state: 'open' });
   const [answeringIDs, setAnsweringIDs] = useState<ReadonlySet<string>>(new Set());
-  const waiting = isRead ? (questions.data ?? []) : [];
-  const nowMs = usePutOffClock(waiting);
-  const open = sortQuestions(waiting, (question) => pickQuestionGroup(modules, question), nowMs);
-  const cards = pickQuestionCards(open, seen, tracked, nowMs);
-  const routine = pickRoutineCards(cards, busyIDs, nowMs);
-  const shown = cards.map((card) => card.question);
-  const settledCount = useSettledCardCount(shown);
+  const [openIDs, setOpenIDs] = useState<ReadonlySet<string>>(new Set());
+  const [selectedIDs, setSelectedIDs] = useState<ReadonlySet<string>>(new Set());
+  const cards = page.cards;
+  const routine = pickRoutineCards(cards, page.busyIDs, page.nowMs);
 
-  if (shown.some((question, index) => question !== seen[index])) {
-    setSeen(shown);
-  }
+  const routineIDs = new Set(routine.map((question) => question.id));
 
+  // Folding the answered card moves up each card below it, so it stays open while one of them is open.
   const onSettled = (question: Question, answer: PageAnswer): void => {
-    const listReadAtMs = queryClient.getQueryState(query.queryKey)?.dataUpdatedAt ?? 0;
+    const at = cards.findIndex((card) => card.question.id === question.id);
+    const isLastOpen = !cards.slice(at + 1).some((card) => openIDs.has(card.question.id));
 
-    setTracked((current) => [...current, { question, answer, listReadAtMs }]);
+    page.onSettled(question, answer);
+
+    if (answer.kind === 'answered' && isSettledAnswer(answer.answer) && isLastOpen) {
+      setOpenIDs(toggle(openIDs, question.id, false));
+    }
   };
 
-  const onBusy = (question: Question, isBusy: boolean): void => {
-    setBusyIDs(
-      (current) =>
-        new Set([
-          ...[...current].filter((questionID) => questionID !== question.id),
-          ...(isBusy ? [question.id] : []),
-        ]),
+  const renderCard = (card: PageCard): ReactNode => {
+    const id = card.question.id;
+    const isOpen = openIDs.has(id);
+
+    const selection = {
+      isSelected: selectedIDs.has(id),
+      isDisabled: !routineIDs.has(id),
+      onSelect: (isSelected: boolean) => {
+        setSelectedIDs(toggle(selectedIDs, id, isSelected));
+      },
+    };
+
+    const fold = {
+      isOpen,
+      onToggle: () => {
+        setOpenIDs(toggle(openIDs, id, !isOpen));
+      },
+      ...(card.part === 'routine' ? { selection } : {}),
+    };
+
+    return (
+      <QuestionCard
+        areNamesSettled={card.areNamesSettled}
+        isBeingAnswered={answeringIDs.has(id)}
+        isPutOff={isPutOff(card.question, page.nowMs)}
+        isRedrawDue={card.isRedrawAwaited}
+        key={id}
+        onBusy={page.onBusy}
+        onSettled={onSettled}
+        outcome={card.outcome}
+        question={card.question}
+        {...(card.part === 'unknown' ? {} : { fold })}
+      />
     );
   };
 
-  // Only a read after the answer says whether nixie drew the question again, or changed it back.
-  const isListOlderThanAnswer = (question: Question): boolean =>
-    tracked.findLast((entry) => entry.question.id === question.id)?.listReadAtMs === readAtMs;
+  const pickPart = (part: CardPart): readonly PageCard[] =>
+    cards.filter((card) => card.part === part);
+
+  const later = pickPart('later');
 
   return (
-    <main className={page}>
+    <main className={pageStyles.page}>
       <div className={top}>
-        <h1 className={heading}>Approvals</h1>
-        {routine.length > 1 || answeringIDs.size > 0 ? (
-          <ApproveRoutine
-            isDisabled={isCatchingUp || settledCount < cards.length}
-            onAnswering={(questionsAnswered) => {
-              setAnsweringIDs(new Set(questionsAnswered.map((question) => question.id)));
-            }}
-            onSettled={onSettled}
-            questions={routine}
-          />
-        ) : null}
+        <h1 className={pageStyles.heading}>Approvals</h1>
+        <ApproveRoutine
+          isDisabled={isCatchingUp || cards.some((card) => !card.areNamesSettled)}
+          onAnswering={(questions) => {
+            setAnsweringIDs(new Set(questions.map((question) => question.id)));
+          }}
+          onSettled={(question, answer) => {
+            page.onSettled(question, answer);
+
+            setSelectedIDs((current) => toggle(current, question.id, false));
+          }}
+          questions={routine}
+          selectedIDs={selectedIDs}
+        />
       </div>
-      {!isRead && !questions.isError ? <p className={muted}>Loading what waits for you…</p> : null}
-      {questions.isError ? (
+      {!page.isRead && page.error === null ? (
+        <p className={pageStyles.muted}>Loading what waits for you…</p>
+      ) : null}
+      {page.error === null ? null : (
         <p role="alert">
-          What waits for you did not load. {describeCallError(questions.error)}{' '}
-          <button
-            onClick={() => {
-              void questions.refetch();
-            }}
-            type="button"
-          >
+          What waits for you did not load. {describeCallError(page.error)}{' '}
+          <button className={pageStyles.button} onClick={page.readAgain} type="button">
             Load it again
           </button>
         </p>
+      )}
+      {page.isRead && page.error === null && cards.length === 0 ? (
+        <p className={pageStyles.muted}>Nothing waits for your approval.</p>
       ) : null}
-      {isRead && questions.isSuccess && cards.length === 0 ? (
-        <p className={muted}>Nothing waits for your approval.</p>
-      ) : null}
-      {cards.map((card, index) => (
-        <QuestionCard
-          areNamesSettled={index < settledCount}
-          isBeingAnswered={answeringIDs.has(card.question.id)}
-          isPutOff={isPutOff(card.question, nowMs)}
-          isRedrawDue={card.isRedrawDue === true && isListOlderThanAnswer(card.question)}
-          key={card.question.id}
-          onBusy={onBusy}
-          onSettled={onSettled}
-          outcome={card.outcome}
-          question={card.question}
-        />
-      ))}
+      <CardsPart cards={pickPart('unknown')} renderCard={renderCard} title="Did it happen?" />
+      <CardsPart cards={pickPart('always')} renderCard={renderCard} title="Always asks" />
+      <RoutineGroups cards={pickPart('routine')} renderCard={renderCard} />
+      {later.length === 0 ? null : (
+        <details aria-label="Put off">
+          <summary className={summary}>Put off ({later.length})</summary>
+          <div className={parted}>{later.map((card) => renderCard(card))}</div>
+        </details>
+      )}
+      <CardsPart
+        cards={pickPart('new')}
+        renderCard={renderCard}
+        title="New since you opened this page"
+      />
     </main>
+  );
+}
+
+function toggle(ids: ReadonlySet<string>, id: string, isIn: boolean): ReadonlySet<string> {
+  const others = [...ids].filter((held) => held !== id);
+  const next = isIn ? [...others, id] : others;
+
+  return new Set(next);
+}
+
+interface CardsPartProps {
+  readonly title: string;
+  readonly cards: readonly PageCard[];
+  readonly renderCard: (card: PageCard) => ReactNode;
+}
+
+function CardsPart(props: CardsPartProps): ReactNode {
+  return props.cards.length === 0 ? null : (
+    <div aria-label={props.title} className={parted} role="group">
+      <h2 className={pageStyles.subheading}>{props.title}</h2>
+      {props.cards.map((card) => props.renderCard(card))}
+    </div>
   );
 }

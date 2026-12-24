@@ -109,8 +109,9 @@ test.each<[string, RuleBody, unknown]>([
   ],
 ])('it keeps %s in the JSON box, and saves it as it was', (_name, body, rest) => {
   const draft = buildRuleDraft(body, 'UTC');
+  const shown: unknown = JSON.parse(draft.rest);
 
-  expect({ rest: JSON.parse(draft.rest), back: buildRuleBody(draft, 'UTC') }).toStrictEqual({
+  expect({ rest: shown, back: buildRuleBody(draft, 'UTC') }).toStrictEqual({
     rest,
     back: { kind: 'built', body },
   });
