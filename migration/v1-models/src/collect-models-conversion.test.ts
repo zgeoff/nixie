@@ -91,7 +91,15 @@ test('it turns the roles, each selectable model and a profile that nothing names
         provider: 'openai-key',
       },
     ],
-    unrepresentable: [ctx.limits],
+    unrepresentable: [
+      {
+        what: 'models.selectable.deepest.ask',
+        detail:
+          'v1 started no task by this name. v2 lets the assistant ask for it, and asks you before a task starts on it: remove it in the app to keep every task off it',
+      },
+      expect.objectContaining({ what: 'models.profiles.spare' }),
+      ctx.limits,
+    ],
   });
 });
 
@@ -299,10 +307,17 @@ test('it leaves out a price that the profiles of a model disagree on, and says s
 
   expect({
     model: conversion.changes[0]?.input['model'],
-    unrepresentable: conversion.unrepresentable.map((item) => item.what),
+    unrepresentable: conversion.unrepresentable,
   }).toStrictEqual({
     model: expect.not.objectContaining({ prices: expect.anything() }),
-    unrepresentable: ['models.profiles.cheap.prices', 'models.limits'],
+    unrepresentable: [
+      {
+        what: 'models.profiles.cheap.prices',
+        detail:
+          "v1's profiles of garden/thistle-2 don't share one price, and v2 keeps one for a model. For a million tokens, v1 had cheap (only from plot-a): $0.1 in, $0.4 out; dear (only from plot-b): $3 in, $15 out. Set one in the app, because until then no task with a dollar limit runs on it",
+      },
+      ctx.limits,
+    ],
   });
 });
 
@@ -362,7 +377,7 @@ test('it takes no price for a pinned profile that has none from one pinned elsew
     unrepresentable: conversion.unrepresentable.map((item) => item.what),
   }).toStrictEqual({
     model: expect.not.objectContaining({ prices: expect.anything() }),
-    unrepresentable: ['models.profiles.cheap.prices', 'models.limits'],
+    unrepresentable: ['models.profiles.dear', 'models.profiles.cheap.prices', 'models.limits'],
   });
 });
 
@@ -380,4 +395,36 @@ test('it reports a window too small to keep for each model that had it', () => {
     'models.selectable.short.context_window',
     'models.limits',
   ]);
+});
+
+test('it lets a task start freely only on the models that v1 ran tasks on, and reports each other one', () => {
+  const ctx = setupTest();
+
+  const conversion = collectModelsConversion({
+    profiles: { daily: ctx.daily, quick: ctx.quick, spare: ctx.quick },
+    roles: { conversation: 'daily' },
+    selectable: {
+      unmarked: { profile: 'daily', description: 'For a plan.' },
+      open: { profile: 'quick', description: 'For a list.', ask: false },
+      marked: { profile: 'quick', description: 'For a book.', ask: true },
+      misspelt: { profile: 'quick', description: 'For a map.', ask: 'yes' },
+    },
+  });
+
+  const written = conversion.changes.map((change) => JSON.stringify(change.input));
+
+  expect({
+    freeNames: written
+      .filter((input) => input.includes('"asksFirst":false'))
+      .map((input) => /"taskModels":\{"(?<name>\w+)"/u.exec(input)?.groups?.['name']),
+    reported: conversion.unrepresentable.map((item) => item.what),
+  }).toStrictEqual({
+    freeNames: ['unmarked', 'open'],
+    reported: [
+      'models.selectable.marked.ask',
+      'models.selectable.misspelt.ask',
+      'models.profiles.spare',
+      'models.limits',
+    ],
+  });
 });

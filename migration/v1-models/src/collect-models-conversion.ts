@@ -12,9 +12,13 @@ const V1_LIMITS: ConversionItem = {
     "v1's day and month turn limits, unanswered request limit and model calls per turn, written or default, don't come over: v2 has no setting for them. Its task run limits convert through the tasks importer",
 };
 
+// v1 kept every task off such an entry. v2 can start one there once the user says yes, so it tells them.
+const NOW_ASKS =
+  'v1 started no task by this name. v2 lets the assistant ask for it, and asks you before a task starts on it: remove it in the app to keep every task off it';
+
 // What of v1's models section v2 can hold, as the owner's own changes, and what it can't, each named
-// by its v1 key and never by its value. No credential reference is read, so the user connects each
-// provider again.
+// by its v1 key and never by its value, but for a model whose price the user has to pick. No
+// credential reference is read, so the user connects each provider again.
 export function collectModelsConversion(models: unknown): ModelsConversion {
   if (!isRecord(models)) {
     return {
@@ -39,6 +43,7 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
     what: string,
     profileID: unknown,
     buildInput: (choice: Readonly<Record<string, string>>) => ModelChange['input'],
+    askedAs: string | null = null,
   ): void => {
     named.add(profileID);
 
@@ -66,6 +71,10 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
       input: buildInput(picked.choice),
       provider: picked.provider,
     });
+
+    if (askedAs !== null) {
+      unrepresentable.push({ what: askedAs, detail: NOW_ASKS });
+    }
   };
 
   // v1's activity line is one of the small requests.
@@ -86,22 +95,37 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
     const description = selected['description'];
     const about = typeof description === 'string' ? description : '';
 
-    addUse(`models.selectable.${name}`, selected['profile'], (choice) => ({
-      taskModels: { [name]: { choice, about, asksFirst: selected['ask'] === true } },
-    }));
+    // An ask that isn't plainly off keeps the entry from starting a task by itself.
+    const asksFirst = selected['ask'] !== undefined && selected['ask'] !== false;
+    const what = `models.selectable.${name}`;
+    const askedAs = asksFirst ? `${what}.ask` : null;
+
+    addUse(
+      what,
+      selected['profile'],
+      (choice) => ({ taskModels: { [name]: { choice, about, asksFirst } } }),
+      askedAs,
+    );
   }
 
   // No task could use a profile that nothing names, so it asks first.
   for (const profileID of Object.keys(profiles).filter((id) => !named.has(id))) {
-    addUse(`models.profiles.${profileID}`, profileID, (choice) => ({
-      taskModels: {
-        [profileID]: {
-          choice,
-          about: 'A model that v1 had, and that nothing there named.',
-          asksFirst: true,
+    const what = `models.profiles.${profileID}`;
+
+    addUse(
+      what,
+      profileID,
+      (choice) => ({
+        taskModels: {
+          [profileID]: {
+            choice,
+            about: 'A model that v1 had, and that nothing there named.',
+            asksFirst: true,
+          },
         },
-      },
-    }));
+      }),
+      what,
+    );
   }
 
   for (const [profileID, detail] of refused) {

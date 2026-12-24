@@ -4,6 +4,7 @@ import { pickProfileChoice } from '../pick-profile-choice.ts';
 import type { ModelsConversion } from '../types.ts';
 import { hasOnePrice } from './has-one-price.ts';
 import { pickOwnModel } from './pick-own-model.ts';
+import { renderProfilePrices } from './render-profile-prices.ts';
 
 type V1Profile = Readonly<Record<string, unknown>>;
 
@@ -12,6 +13,9 @@ interface OwnModel {
   readonly id: string;
   readonly what: string;
   readonly profiles: readonly [V1Profile, ...V1Profile[]];
+
+  // What each of those profiles asked, as the report says it.
+  readonly prices: readonly string[];
 }
 
 // The models of v1's profiles that the shipped list lacks, each as one that the user typed in. They
@@ -36,6 +40,7 @@ export function collectOwnModels(profiles: V1Profile): ModelsConversion {
         id,
         what: known?.what ?? `models.profiles.${profileID}.model`,
         profiles: known === undefined ? [profile] : [...known.profiles, profile],
+        prices: [...(known?.prices ?? []), renderProfilePrices(profileID, profile)],
       });
     }
   }
@@ -53,8 +58,7 @@ export function collectOwnModels(profiles: V1Profile): ModelsConversion {
       .filter((model) => !hasOnePrice(model.profiles))
       .map((model) => ({
         what: model.what.replace(/model$/u, 'prices'),
-        detail:
-          "v1's profiles of this model don't share one price, and v2 keeps one for a model: set it in the app, because until then no task with a dollar limit runs on it",
+        detail: `v1's profiles of ${model.id} don't share one price, and v2 keeps one for a model. For a million tokens, v1 had ${model.prices.join('; ')}. Set one in the app, because until then no task with a dollar limit runs on it`,
       })),
   };
 }
