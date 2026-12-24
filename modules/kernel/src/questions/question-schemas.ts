@@ -76,7 +76,6 @@ export const QUESTION_SCHEMAS = {
   description: z.object({
     sentence: z.string(),
     fields: z.array(field),
-    approvingChangesNothing: z.literal(true).exactOptional(),
   }),
   presence: z.object({ transport: z.string(), evidence: z.json() }).nullable(),
   withdrawnBy: z.discriminatedUnion('kind', [

@@ -116,6 +116,9 @@ export interface GardenModel {
   // connects it.
   readonly refused: Set<string>;
 
+  // The log's place of the last connect of each provider that the test connected.
+  readonly connectedSeqs: Map<string, number>;
+
   // Whether the rules let a request go to the greenhouse. They allow every other provider.
   isAllowed: boolean;
 }

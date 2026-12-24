@@ -68,10 +68,11 @@ export function pickLateNoticeText(
       showsResult: true,
     }))
     .with({ kind: 'denied' }, () => buildFailed('a rule denied it', 'rule_denied'))
-    .with({ kind: 'failed' }, (failed) => ({
-      ...buildFailed(NOT_COMPLETED),
-      detail: failed.reason,
-    }))
+    .with({ kind: 'failed' }, (failed) =>
+      settled.question?.withdrawnBy === undefined
+        ? { ...buildFailed(NOT_COMPLETED), detail: failed.reason }
+        : pickWithdrawnText(call, settled.question.withdrawnBy),
+    )
     .with({ kind: 'rejected' }, (rejected) =>
       shortID === undefined
         ? outcome(withNote(`${call} was rejected by the owner, so it did not run.`, rejected.note))
@@ -89,11 +90,7 @@ export function pickLateNoticeText(
     .with({ kind: 'invalid' }, () =>
       outcome(`${call} was approved, but its input was refused when it ran.`),
     )
-    .with({ kind: 'withdrawn' }, () =>
-      outcome(
-        `${call} no longer waits: it was withdrawn before the owner decided, so it did not run.`,
-      ),
-    )
+    .with({ kind: 'withdrawn' }, (withdrawn) => pickWithdrawnText(call, withdrawn.by))
     .with({ kind: 'stopped' }, () => WAIT)
     .with({ kind: 'unreachable' }, { kind: 'revoked' }, { kind: 'diverged' }, () => ({
       kind: 'result',
@@ -148,6 +145,28 @@ function pickAbandonedText(by: AbandonedBy): LateSettledText {
     .with('owner', () => buildFailed('the user dropped it', 'dropped'))
     .with('ruling', () => buildFailed('a rule denied it', 'rule_denied'))
     .with('stop', 'forget', () => ({ ...buildFailed(NOT_COMPLETED), showsResult: true }))
+    .exhaustive();
+}
+
+type WithdrawnBy = Extract<ActionResult, { readonly kind: 'withdrawn' }>['by'];
+
+function pickWithdrawnText(call: string, by: WithdrawnBy): LateNoticeText {
+  return match(by)
+    .with({ kind: 'changed' }, () =>
+      outcome(
+        `${call} no longer waits: what it acts on changed first, so it did not run. Look at it again, and call afresh if you still want to.`,
+      ),
+    )
+    .with({ kind: 'forget' }, () =>
+      outcome(
+        `${call} no longer waits: something it was about was forgotten first, so it did not run.`,
+      ),
+    )
+    .with({ kind: 'stop' }, { kind: 'asker' }, () =>
+      outcome(
+        `${call} no longer waits: it was withdrawn before the owner decided, so it did not run.`,
+      ),
+    )
     .exhaustive();
 }
 

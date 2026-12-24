@@ -97,27 +97,6 @@ test('it says nothing of backups on the card that retires a note', () => {
   expect(rendered.queryByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).not.toBeInTheDocument();
 });
 
-test('it says nothing of backups when approving a forget changes nothing', () => {
-  const rendered = render(
-    <QuestionCard
-      areNamesSettled
-      onSettled={() => {}}
-      outcome={null}
-      question={buildMockQuestion({
-        operation: 'notebook.forget',
-        description: {
-          kind: 'drawn',
-          value: { sentence: 'Forget a note', fields: [], approvingChangesNothing: true },
-          version: 'version-1',
-        },
-      })}
-    />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [notebookModule] },
-  );
-
-  expect(rendered.queryByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).not.toBeInTheDocument();
-});
-
 test('it keeps the program off the card that asks to run code until you open it, and shows each edit of the input, and never the result', async () => {
   const streams = buildLiveStreams();
 

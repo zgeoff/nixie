@@ -137,6 +137,7 @@ export async function runThreadWork(
     const facts: StepFacts = {
       model: model?.model ?? null,
       provider: model?.provider ?? null,
+      connectedSeq: model?.connectedSeq ?? null,
       digest:
         turn === null
           ? null

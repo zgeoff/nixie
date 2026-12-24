@@ -150,6 +150,7 @@ test('it runs every role on the first choice of the deployment, once its key is 
       choice,
       model: 'pear-1',
       contextWindow: 100_000,
+      connectedSeq: expect.any(Number),
       profile: { provider: 'orchard', model: 'pear-1', effort: 'high' },
       isPriced: true,
       owner: 'models',
@@ -473,6 +474,29 @@ test('it sends a replaced key with the next request, also from a step that read 
   expect(ctx.sent.map((request) => request.authorization)).toStrictEqual([
     'Bearer key-1',
     'Bearer key-2',
+  ]);
+});
+
+test('it tells where in the log the provider was last connected', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
+  await ctx.act('models.choose', { conversation: { provider: 'orchard', model: 'pear-1' } });
+
+  const first = await ctx.readModel({ role: 'conversation' });
+  const betweenSeq = await ctx.readHeadSeq();
+
+  await ctx.act('models.connect', { provider: 'orchard', key: 'key-2' });
+
+  const second = await ctx.readModel({ role: 'conversation' });
+
+  const seqs = [first, second].map((model) =>
+    model?.kind === 'ready' ? model.connectedSeq : undefined,
+  );
+
+  expect(seqs).toStrictEqual([
+    expect.toBeWithin(1, betweenSeq),
+    expect.toBeWithin(betweenSeq + 1, Infinity),
   ]);
 });
 

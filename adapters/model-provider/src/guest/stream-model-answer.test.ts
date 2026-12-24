@@ -992,6 +992,84 @@ test('it answers a failed response.done with usage null with no usage, on a Chat
   });
 });
 
+test.each([
+  { name: 'free when it holds no output', output: [], free: { isFree: true as const } },
+  {
+    name: 'not free when it holds a part of an answer',
+    output: [
+      {
+        type: 'message',
+        id: 'msg-1',
+        role: 'assistant',
+        status: 'incomplete',
+        content: [{ type: 'output_text', text: 'The peas', annotations: [] }],
+      },
+    ],
+    free: {},
+  },
+])('it reads a rate limit in a failed response as $name', async (row) => {
+  const response = {
+    id: 'resp_loop_1',
+    status: 'failed',
+    error: { code: 'rate_limit_exceeded', message: 'slow down' },
+    output: row.output,
+    usage: null,
+  };
+
+  const ctx = setupTest([
+    { kind: 'stream', events: [{ type: 'response.failed', response }] },
+    { kind: 'stream', events: [{ type: 'response.done', response }] },
+  ]);
+
+  const profile = {
+    ...ctx.responsesProfile({ kind: 'chatgpt_plan', accountID: 'acct-garden-1', planType: 'plus' }),
+    model: 'gpt-6.2-sol',
+  };
+
+  const failed = await ctx.readEvents(profile);
+  const done = await ctx.readEvents(profile);
+
+  const refused = {
+    kind: 'failed' as const,
+    error: 'rate_limit' as const,
+    detail: 'the model API ended its answer with a failure (rate_limit)',
+    ...row.free,
+  };
+
+  expect([failed.at(-1), done.at(-1)]).toStrictEqual([refused, refused]);
+});
+
+test('it never calls a request free once a failure held a part of an answer, whatever comes after it', async () => {
+  const error = { code: 'rate_limit_exceeded', message: 'slow down' };
+
+  const output = [
+    {
+      type: 'message',
+      id: 'msg-1',
+      role: 'assistant',
+      status: 'incomplete',
+      content: [{ type: 'output_text', text: 'The peas', annotations: [] }],
+    },
+  ];
+
+  const ctx = setupTest([
+    {
+      kind: 'stream',
+      events: [
+        { type: 'response.failed', response: { status: 'failed', error, output, usage: null } },
+        { type: 'error', ...error },
+      ],
+    },
+  ]);
+
+  const events = await ctx.readEvents({
+    ...ctx.responsesProfile({ kind: 'api_key' }),
+    model: 'gpt-6.2-sol',
+  });
+
+  expect(events.at(-1)).not.toHaveProperty('isFree');
+});
+
 test('it answers a failed response.done with the usage it holds, on a ChatGPT plan', async () => {
   const ctx = setupTest([
     {

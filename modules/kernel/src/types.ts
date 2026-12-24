@@ -384,8 +384,8 @@ interface OperationFields<
   readonly describeRefusal?: DescribeRefusal<Refusal>;
 
   // Says whether this call can work, from its input and the store, before the policy is asked, so
-  // nobody is asked to approve a call that can't. It runs once when the call is made, and again only
-  // on an input the user edited. Apply still refuses for what changed while a question waited.
+  // nobody is asked to approve a call that can't. It runs when the call is made, again in the write
+  // that would raise a card, and then only on an input the user edited. Apply still refuses for what changed while a question waited.
   readonly check?: (
     input: Input,
     tx: CheckTx<S>,

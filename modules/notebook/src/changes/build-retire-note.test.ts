@@ -22,7 +22,7 @@ test('it keeps a retired note readable, out of the default list, and closed to e
   const after = {
     current: await ctx.asOwner('notebook.list', {}),
     all: await ctx.asOwner('notebook.list', { include: 'all' }),
-    edit: await ctx.asOwner('notebook.edit', { noteID: written.noteID, body: 'New text.' }),
+    edit: await ctx.asOwnerRefused('notebook.edit', { noteID: written.noteID, body: 'New text.' }),
     read: await ctx.asOwner('notebook.read', { noteID: written.noteID }),
   };
 
@@ -54,16 +54,55 @@ test('it names the retired note as the source of a retire', async () => {
   });
 });
 
-test('it answers stale to an approval of a held retire once the note changed, though the card reads the same', async () => {
+test('it closes the card of a held retire once the note changed', async () => {
   const ctx = await setupTest();
   const written = await ctx.asOwner('notebook.write', { title: 'Shed', body: 'Rake.' });
-  const held = await ctx.holdForOwner('notebook.retire', { noteID: written.noteID });
 
+  await ctx.holdForOwner('notebook.retire', { noteID: written.noteID });
   await ctx.asOwner('notebook.edit', { noteID: written.noteID, body: 'Hoe.' });
 
-  const answered = await ctx.approveAsOwner(held);
+  const cards = await ctx.countOpenCards();
 
-  expect(answered).toMatchObject({ kind: 'done', value: { kind: 'stale' } });
+  expect(cards).toBe(0);
+});
+
+test('it refuses a retire of a retired note without asking the rules', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.asOwner('notebook.write', { title: 'Shed', body: 'Rake.' });
+
+  await ctx.asOwner('notebook.retire', { noteID: written.noteID });
+
+  const before = ctx.readJudged().length;
+
+  const refused = await ctx.asAssistantRefused('notebook.retire', { noteID: written.noteID });
+
+  expect({ refused, judged: ctx.readJudged().length - before }).toStrictEqual({
+    refused: { kind: 'already-retired' },
+    judged: 0,
+  });
+});
+
+test('it asks nobody about a retire of a note whose words cannot be opened', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.asOwner('notebook.write', { title: 'Shed', body: 'Rake.' });
+  const events = await ctx.readNotebookEvents();
+
+  const eventID = events[0]?.eventID ?? 'missing';
+
+  await ctx.damagePayload(eventID);
+
+  const before = ctx.readJudged().length;
+
+  const result = await ctx.assistant().act('notebook.retire', { noteID: written.noteID });
+
+  expect({ result, judged: ctx.readJudged().length - before }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason: expect.stringContaining(`notebook event ${eventID} is damaged`),
+    },
+    judged: 0,
+  });
 });
 
 test('it offers a retire to the rules as a change that cannot be undone', async () => {

@@ -1,4 +1,3 @@
-import { canApproveQuestion } from './can-approve-question.ts';
 import { isRoutineQuestion } from './is-routine-question.ts';
 import type { QuestionCardView } from './pick-question-cards.ts';
 import type { Question } from './types.ts';
@@ -17,7 +16,6 @@ export function pickRoutineCards(
         card.question.laterUntilMs === null &&
         card.question.description.kind === 'drawn' &&
         card.question.choices.some((choice) => choice.choice === 'approve') &&
-        canApproveQuestion(card.question) &&
         isRoutineQuestion(card.question) &&
         !busyIDs.has(card.question.id),
     )

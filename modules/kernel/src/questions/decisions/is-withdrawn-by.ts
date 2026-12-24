@@ -6,6 +6,9 @@ export interface WithdrawalCandidate {
   readonly questionID: string;
   readonly reason: 'ruling' | 'unknown-send';
   readonly cause: readonly SubjectRef[];
+
+  // What the action acts on, as its impact names it.
+  readonly uses: readonly SubjectRef[];
   readonly inputErased: boolean;
   readonly raisedEventErased: boolean;
 
@@ -13,8 +16,8 @@ export interface WithdrawalCandidate {
   readonly isSendOver: boolean;
 }
 
-// A stop or a forget of a subject in the cause, or a forget that erased the input, takes a question,
-// except one about an unknown send: it may have happened, and every read draws it again. A forget
+// A stop or a forget of a subject in the cause, or a forget of what the action uses or that erased the
+// input, takes a question, except one about an unknown send: it may have happened, and every read draws it again. A forget
 // also takes questions it names, or whose event it erased.
 export function isWithdrawnBy(by: WithdrawnBy, candidate: WithdrawalCandidate): boolean {
   // A change names its questions by what their actions use, and an asker names its own question,
@@ -37,9 +40,17 @@ export function isWithdrawnBy(by: WithdrawnBy, candidate: WithdrawalCandidate): 
 
   const isUnknownSend = candidate.reason === 'unknown-send';
   const fromCause = !isUnknownSend && hasSubject(candidate.cause, by.subject);
+  const fromUses = !isUnknownSend && hasSubject(candidate.uses, by.subject);
   const fromInput = !isUnknownSend && candidate.inputErased;
 
-  return named || fromCause || fromInput || candidate.raisedEventErased || candidate.isSendOver;
+  return (
+    named ||
+    fromCause ||
+    fromUses ||
+    fromInput ||
+    candidate.raisedEventErased ||
+    candidate.isSendOver
+  );
 }
 
 function hasSubject(subjects: readonly SubjectRef[], target: SubjectRef): boolean {

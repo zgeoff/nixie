@@ -50,6 +50,54 @@ test('it says that older backups keep the text when you ask to forget a note, be
   expect(stub.calls.map((call) => call.operation)).not.toContain('notebook.forget');
 });
 
+test('it says why a note that changed was not forgotten, and reads it again', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'notebook.read': {
+      kind: 'found',
+      note: {
+        noteID: 'note-1',
+        shortID: 'n1',
+        title: 'Spare key',
+        body: 'It is under the blue pot.',
+        tags: [],
+        state: 'active',
+        version: 1,
+        isPrivate: false,
+        createdAtMs: 1_800_000_000_000,
+        editedAtMs: 1_800_000_000_000,
+        retiredAtMs: null,
+        links: [],
+        linkedFrom: [],
+      },
+    },
+    'notebook.versions': { kind: 'found', versions: [] },
+  });
+
+  stub.updateResult('notebook.forget', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'stale', version: 2 },
+    sentence: 'The note changed to version 2 since it was read, so nothing was forgotten.',
+  });
+
+  const rendered = renderWithRouter(<NotePage noteID="note-1" />, { nixie: stub.nixie });
+
+  const forget = await rendered.findByRole('button', { name: 'Forget this note' });
+
+  await user.click(forget);
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  const reads = stub.calls.filter((call) => call.operation === 'notebook.read');
+
+  expect(alert).toHaveTextContent(/The note changed to version 2/u);
+  expect(reads.length).toBeGreaterThan(1);
+});
+
 test('it says a message that quotes the forgotten note may stay when a record of it was damaged', async () => {
   const user = userEvent.setup();
 

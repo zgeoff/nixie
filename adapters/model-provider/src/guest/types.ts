@@ -5,4 +5,11 @@ import type { APIError, ModelUsage } from '../types.ts';
 export type StreamEvent =
   | { readonly kind: 'usage' }
   | { readonly kind: 'refusal' }
-  | { readonly kind: 'failed'; readonly error: APIError; readonly usage: ModelUsage | null };
+  | {
+      readonly kind: 'failed';
+      readonly error: APIError;
+      readonly usage: ModelUsage | null;
+
+      // Whether the event itself holds a part of an answer.
+      readonly hasOutput: boolean;
+    };

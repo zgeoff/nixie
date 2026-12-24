@@ -6,10 +6,9 @@ function setupTest() {
 }
 
 test.each([
-  ['notebook.edit', { body: 'Changed.' }, { sources: [], isPrivate: true }],
-  ['notebook.retire', {}, { sources: [] }],
-  ['notebook.forget', { version: 1 }, { sources: [] }],
-  ['notebook.versions', {}, { sources: [] }],
+  ['notebook.edit', { body: 'Changed.' }, { isPrivate: true }],
+  ['notebook.retire', {}, {}],
+  ['notebook.forget', { version: 1 }, {}],
 ] as const)(
   'it answers %s on a private note to the owner as not found, and changes nothing',
   async (name, extra, recorded) => {
@@ -28,9 +27,10 @@ test.each([
 
     expect({ result, after }).toStrictEqual({
       result: {
-        kind: 'done',
+        kind: 'refused',
         actionID: expect.any(String),
-        value: { kind: 'not-found' },
+        refusal: { kind: 'not-found' },
+        sentence: 'There is no note with that ID.',
         ...recorded,
       },
       after: before,

@@ -6,7 +6,7 @@ function setupTest() {
   return startNotebookTestHost({ startMs: Date.parse('2031-05-02T08:00:00.000Z') });
 }
 
-test('it makes no version for an edit that changes nothing', async () => {
+test('it refuses an edit that changes nothing without asking the rules', async () => {
   const ctx = await setupTest();
 
   const written = await ctx.asOwner('notebook.write', {
@@ -16,13 +16,18 @@ test('it makes no version for an edit that changes nothing', async () => {
     isPrivate: false,
   });
 
-  const edited = await ctx.asOwner('notebook.edit', {
+  const before = ctx.readJudged().length;
+
+  const refused = await ctx.asOwnerRefused('notebook.edit', {
     noteID: written.noteID,
     body: 'Beans.',
     tags: ['Seeds'],
   });
 
-  expect(edited).toStrictEqual({ kind: 'unchanged', noteID: written.noteID, version: 1 });
+  expect({ refused, judged: ctx.readJudged().length - before }).toStrictEqual({
+    refused: { kind: 'unchanged', noteID: written.noteID, version: 1 },
+    judged: 0,
+  });
 });
 
 test('it refuses an edit made from an older version and names the current one', async () => {
@@ -37,7 +42,7 @@ test('it refuses an edit made from an older version and names the current one', 
 
   await ctx.asAssistant('notebook.edit', { noteID: written.noteID, version: 1, body: 'Ten.' });
 
-  const stale = await ctx.asOwner('notebook.edit', {
+  const stale = await ctx.asOwnerRefused('notebook.edit', {
     noteID: written.noteID,
     version: 1,
     body: 'Fourteen.',
@@ -59,7 +64,12 @@ test('it makes no version for a stale edit', async () => {
   });
 
   await ctx.asAssistant('notebook.edit', { noteID: written.noteID, version: 1, body: 'Ten.' });
-  await ctx.asOwner('notebook.edit', { noteID: written.noteID, version: 1, body: 'Fourteen.' });
+
+  await ctx.asOwnerRefused('notebook.edit', {
+    noteID: written.noteID,
+    version: 1,
+    body: 'Fourteen.',
+  });
 
   const versions = await ctx.asOwner('notebook.versions', { noteID: written.noteID });
 
@@ -110,21 +120,11 @@ test('it applies an edit made from the current version', async () => {
 });
 
 test.each([
-  [
-    'an edit that keeps the note as it was',
-    { body: 'Oats and rye.' },
-    { kind: 'edited', version: 2 },
-    { isPrivate: true },
-  ],
-  [
-    'an edit that makes the note public',
-    { isPrivate: false },
-    { kind: 'unchanged', version: 1 },
-    {},
-  ],
+  ['an edit that keeps the note as it was', { body: 'Oats and rye.' }, { isPrivate: true }],
+  ['an edit that makes the note public', { isPrivate: false, body: 'Oats and rye.' }, {}],
 ] as const)(
   'it names the note as the source of %s, marked private unless it makes the note public',
-  async (_name, change, outcome, marked) => {
+  async (_name, change, marked) => {
     const ctx = await setupTest();
     const written = await ctx.asAssistant('notebook.write', { title: 'Shop', body: 'Oats.' });
 
@@ -135,14 +135,14 @@ test.each([
     expect(result).toStrictEqual({
       kind: 'done',
       actionID: expect.any(String),
-      value: { ...outcome, noteID: written.noteID },
+      value: { kind: 'edited', noteID: written.noteID, version: 2 },
       sources: [{ type: 'notebook.note', id: written.noteID }],
       ...marked,
     });
   },
 );
 
-test('it names the note as the source of a stale edit, whose input holds new words', async () => {
+test('it refuses a stale edit to the assistant with no word of the note', async () => {
   const ctx = await setupTest();
   const written = await ctx.asAssistant('notebook.write', { title: 'Shed', body: 'Rake.' });
 
@@ -155,15 +155,16 @@ test('it names the note as the source of a stale edit, whose input holds new wor
   });
 
   expect(result).toStrictEqual({
-    kind: 'done',
+    kind: 'refused',
     actionID: expect.any(String),
-    value: { kind: 'stale', noteID: written.noteID, version: 2 },
-    sources: [{ type: 'notebook.note', id: written.noteID }],
+    refusal: { kind: 'stale', noteID: written.noteID, version: 2 },
+    sentence:
+      'The note changed to version 2 since it was read, so nothing was edited. Read it again before you edit it.',
     isPrivate: true,
   });
 });
 
-test('it names the note as the source of an edit refused because the note is retired', async () => {
+test('it refuses an edit of a retired note', async () => {
   const ctx = await setupTest();
   const written = await ctx.asAssistant('notebook.write', { title: 'Shed', body: 'Rake.' });
 
@@ -175,10 +176,10 @@ test('it names the note as the source of an edit refused because the note is ret
   });
 
   expect(result).toStrictEqual({
-    kind: 'done',
+    kind: 'refused',
     actionID: expect.any(String),
-    value: { kind: 'retired', noteID: written.noteID },
-    sources: [{ type: 'notebook.note', id: written.noteID }],
+    refusal: { kind: 'retired', noteID: written.noteID },
+    sentence: 'The note is retired, so it takes no edit.',
     isPrivate: true,
   });
 });
@@ -195,7 +196,7 @@ test('it erases the record of a stale edit, with the words it carried, when the 
     body: 'Spade SYNTH-4410.',
   });
 
-  invariant(stale.kind === 'done', 'the stale edit ran');
+  invariant(stale.kind === 'refused', 'the stale edit was refused');
 
   await ctx.asAssistant('notebook.forget', { noteID: written.noteID, version: 2 });
 
@@ -207,24 +208,31 @@ test('it erases the record of a stale edit, with the words it carried, when the 
       .map((event) => [event.kind, event.isErased]),
   ).toStrictEqual([
     ['kernel.action-started', true],
-    ['kernel.action-ruled', true],
-    ['kernel.action-ruled', true],
-    ['kernel.action-described', true],
     ['kernel.action-settled', true],
     ['events.erased', false],
   ]);
 });
 
-test('it answers stale to an approval of a held edit once the note changed, though the card reads the same', async () => {
+test('it closes the card of a held edit once the note changed, and tells the assistant so', async () => {
   const ctx = await setupTest();
   const written = await ctx.asOwner('notebook.write', { title: 'Shed', body: 'Rake.' });
-  const held = await ctx.holdForOwner('notebook.edit', { noteID: written.noteID, body: 'Spade.' });
 
+  await ctx.holdForOwner('notebook.edit', { noteID: written.noteID, body: 'Spade.' });
   await ctx.asOwner('notebook.edit', { noteID: written.noteID, body: 'Hoe.' });
 
-  const answered = await ctx.approveAsOwner(held);
+  const cards = await ctx.countOpenCards();
+  const heard = await ctx.readLateResults();
 
-  expect(answered).toMatchObject({ kind: 'done', value: { kind: 'stale' } });
+  expect({ cards, heard }).toStrictEqual({
+    cards: 0,
+    heard: [
+      {
+        kind: 'withdrawn',
+        actionID: expect.any(String),
+        by: { kind: 'changed', subject: { type: 'notebook.note', id: written.noteID } },
+      },
+    ],
+  });
 });
 
 test('it runs a held edit the owner approves while the note is unchanged', async () => {
@@ -290,7 +298,7 @@ test('it leaves a private note private and unchanged when a held edit to it is a
   expect(read).toMatchObject({ note: { version: 2, isPrivate: true, body: 'A kite and a bike.' } });
 });
 
-test('it shows the owner the same answer for a held edit of a changed private note as of a missing one', async () => {
+test('it gives the owner no word of an edit of a private note that was refused to the assistant', async () => {
   const ctx = await setupTest();
 
   const written = await ctx.asAssistant('notebook.write', {
@@ -299,28 +307,27 @@ test('it shows the owner the same answer for a held edit of a changed private no
     isPrivate: true,
   });
 
-  const gone = await ctx.asAssistant('notebook.write', { title: 'Old plan', body: 'Gone.' });
-
-  await ctx.asAssistant('notebook.forget', { noteID: gone.noteID, version: 1 });
-
-  const changed = await ctx.holdForOwner('notebook.edit', {
+  const refused = await ctx.assistant().act('notebook.edit', {
     noteID: written.noteID,
-    isPrivate: false,
+    version: 4,
+    body: 'A kite and a bike.',
   });
 
-  const missing = await ctx.holdForOwner('notebook.edit', {
-    noteID: gone.noteID,
-    isPrivate: false,
+  invariant(refused.kind === 'refused', 'the stale edit was refused');
+
+  const read = await ctx.owner().act('kernel.result', { actionID: refused.actionID });
+
+  invariant(read.kind === 'done', 'the owner read the record');
+
+  expect({ result: read.value.result, input: read.value.input }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID: refused.actionID,
+      reason: 'only whoever asked for this may read it',
+      isPrivate: true,
+    },
+    input: { kind: 'private' },
   });
-
-  await ctx.asAssistant('notebook.edit', { noteID: written.noteID, body: 'A kite and a bike.' });
-
-  const answers = [await ctx.approveAsOwner(changed), await ctx.approveAsOwner(missing)];
-
-  expect(answers.map((answer) => answer.kind === 'done' && answer.value)).toStrictEqual([
-    { kind: 'answered', result: expect.objectContaining({ kind: 'done', value: null }) },
-    { kind: 'answered', result: expect.objectContaining({ kind: 'done', value: null }) },
-  ]);
 });
 
 test('it makes a private note public with its words as they stood when the owner approves a held edit of the unchanged note', async () => {
@@ -370,7 +377,11 @@ test("it hides a note from the owner, and answers not found to the owner's edit 
   await ctx.asOwner('notebook.edit', { noteID: written.noteID, isPrivate: true });
 
   const read = await ctx.asOwner('notebook.read', { noteID: written.noteID });
-  const editBack = await ctx.asOwner('notebook.edit', { noteID: written.noteID, isPrivate: false });
+
+  const editBack = await ctx.asOwnerRefused('notebook.edit', {
+    noteID: written.noteID,
+    isPrivate: false,
+  });
 
   expect({ read, editBack }).toStrictEqual({
     read: { kind: 'not-found' },
@@ -384,7 +395,7 @@ test('it lets only the assistant make public again a note the assistant made pri
 
   await ctx.asAssistant('notebook.edit', { noteID: written.noteID, isPrivate: true });
 
-  const ownerBack = await ctx.asOwner('notebook.edit', {
+  const ownerBack = await ctx.asOwnerRefused('notebook.edit', {
     noteID: written.noteID,
     isPrivate: false,
   });
