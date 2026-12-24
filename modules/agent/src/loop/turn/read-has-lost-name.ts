@@ -1,6 +1,7 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { ThreadMessage } from '../../types.ts';
 import type { LoopScope } from '../types.ts';
+import { collectNamedFiles } from './collect-named-files.ts';
 import { readHasForgotten } from './read-has-forgotten.ts';
 import type { StepRun } from './types.ts';
 
@@ -12,9 +13,5 @@ export function readHasLostName(
   run: Pick<StepRun, 'forgetSeq'>,
   messages: readonly ThreadMessage[],
 ): Promise<boolean> {
-  return readHasForgotten(
-    tx,
-    messages.flatMap((message) => message.namedFiles ?? []),
-    run.forgetSeq,
-  );
+  return readHasForgotten(tx, collectNamedFiles(messages), run.forgetSeq);
 }

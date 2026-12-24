@@ -8,6 +8,7 @@ import type { KeptFiles, RenewalReason } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectEarlierMessageIDs } from './collect-earlier-message-ids.ts';
+import { collectNamedFiles } from './collect-named-files.ts';
 import { collectOpenTurnStart } from './collect-open-turn-start.ts';
 import { collectReplayedNews } from './collect-replayed-news.ts';
 import { pickCacheKey } from './pick-cache-key.ts';
@@ -48,9 +49,7 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
     ),
   );
 
-  const recent = pickRecentMessages(messages, end, run.runtime.settings.rebuildTokens).filter(
-    (message) => !heldIDs.has(message.messageID),
-  );
+  const recent = pickRecentMessages(messages, end, run.runtime.settings.rebuildTokens, heldIDs);
 
   const replayed = await readReplayedNews(run, recent[0]?.messageID);
 
@@ -75,7 +74,7 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
 
     const kept = current.filter((message) => message.text !== null);
     const sources = kept.map((message) => ({ type: message.source.type, id: message.source.id }));
-    const namedFiles = kept.flatMap((message) => message.namedFiles ?? []);
+    const namedFiles = collectNamedFiles(kept);
 
     const items = kept.map((message) =>
       toHistoryItem(message, files.get(message.messageID) ?? {}, () => tx.newID()),
