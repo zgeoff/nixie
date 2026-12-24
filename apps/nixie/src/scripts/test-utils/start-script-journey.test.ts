@@ -436,3 +436,51 @@ test('it shows the model no word of a note that a script read once you forget th
     after: false,
   });
 });
+
+test.each([
+  [
+    'a wait',
+    `await nixie.threads.wait({
+      when: { on: 'time.at', match: { at: '2027-01-04T14:00' } },
+    });`,
+    'time.at',
+  ],
+  [
+    'the schedule of a task',
+    `await nixie.tasks.create({
+      name: 'Water',
+      brief: 'Water the marrows.',
+      when: {
+        on: 'time.repeats',
+        match: { schedule: { repeat: { frequency: 'daily', at: ['14:00'] } } },
+      },
+    });`,
+    'Water the marrows.',
+  ],
+])('it keeps %s that a script set before nixie stopped the script', async (_what, set, woken) => {
+  const code = `${set}
+    // nothing settles this, so nixie stops the script
+    await new Promise(() => {});`;
+
+  const ctx = await setupTest([
+    { toolUses: [{ name: 'execute', input: { code } }] },
+    { text: 'It is set.' },
+    { text: 'It is time.' },
+    { text: 'Noted.' },
+  ]);
+
+  await ctx.act('conversation.post', { text: 'Do it at two.' });
+  await ctx.waitForReply('It is set.');
+
+  const script = await ctx.readScript();
+
+  // to an hour after the time
+  ctx.clock.advance(4 * 3_600_000);
+
+  const heard = await ctx.waitForRequest(3);
+
+  expect({ script, heard }).toStrictEqual({
+    script: expect.objectContaining({ state: 'stopped' }),
+    heard: expect.stringContaining(woken),
+  });
+});

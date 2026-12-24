@@ -56,7 +56,8 @@ the starter's limits, and it ends with the starter's work, so a task gets no way
 writing a program. The operations of scripts themselves, and those that only fill the model's
 context, are never functions, so no script starts another. Neither is the one that reads back what a
 thread's tools returned, because a script's thread keeps no such record. Only the user and the
-starter may read or stop a script.
+starter may read or stop a script. When a script is stopped while its starter goes on, what the
+script set stays, such as a wait or the schedule of a task.
 
 nixie reads the program's syntax before it stores a script. It refuses a function that isn't there
 and any use of `nixie` that hides which function is called, so the operations a script names are
