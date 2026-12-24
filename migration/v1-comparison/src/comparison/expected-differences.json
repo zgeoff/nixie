@@ -1306,7 +1306,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool log_read",
-          "digest": "807c2616a9f0",
+          "digest": "323f3c3a460f",
           "steps": [6]
         }
       ]
@@ -1515,7 +1515,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool log_read",
-          "digest": "807c2616a9f0",
+          "digest": "323f3c3a460f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
