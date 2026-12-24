@@ -4,7 +4,7 @@ import { TEXT_MARKS } from '../constants.ts';
 import type { FieldSlot, SchemaNode, ValuePath } from '../types.ts';
 
 // How a union's matching branches combine: every branch for an ID or a time, so nothing is translated
-// by a guess; any branch for outside text, so nothing shows as nixie's own by a guess.
+// by a guess; any branch for text nixie didn't write, so nothing shows as nixie's own by a guess.
 export type UnionRule = 'every-branch' | 'any-branch';
 
 // The values that the schema marks with the field mark, each with its path, found by walking the value
@@ -90,7 +90,7 @@ function collectNodeSlots(
     return [{ path, value, subjectTypes: pickSubjectTypes(node) }];
   }
 
-  // A part that may not apply counts only for outside text, as any branch does.
+  // A part that may not apply counts only for text nixie didn't write, as any branch does.
   const parts = collectValueParts(node, value).filter(
     (part) => !part.isName && (part.isSure || walk.union === 'any-branch'),
   );

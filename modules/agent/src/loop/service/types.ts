@@ -68,7 +68,7 @@ export interface SurfaceHost extends Pick<ServiceContext, 'shortIDs' | 'findOper
   readonly clock: Pick<ServiceContext['clock'], 'now'>;
   readonly words: ModelWords;
 
-  // 12 random hex characters, which close a block of text from outside nixie.
+  // 12 random hex characters, which close a block of text that nixie didn't write.
   readonly newFence: () => string;
 
   // A transaction of its own, for a tool use, which runs outside any.
@@ -216,7 +216,7 @@ export interface AgentOptions<Profile> {
   // How IDs, times and files reach the model, which each other surface shares.
   readonly words: ModelWords;
 
-  // 12 random hex characters, for the fence of text from outside nixie.
+  // 12 random hex characters, for the fence of text that nixie didn't write.
   readonly newFence: () => string;
 
   // The name the user's messages show as their sender.

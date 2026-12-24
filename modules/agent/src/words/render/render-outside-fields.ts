@@ -1,5 +1,5 @@
 import { buildReplacedValue } from '../translate/build-replaced-value.ts';
-import type { OutsideWords } from '../types.ts';
+import type { MarkedWords } from '../types.ts';
 import { renderFenced } from './render-fenced.ts';
 
 // Each outside field reads as a reference in the JSON, and its text follows in a fenced block of its
@@ -7,7 +7,7 @@ import { renderFenced } from './render-fenced.ts';
 // pass as nixie's. An empty string holds nothing to fence, so it stays inline.
 export function renderOutsideFields(
   value: unknown,
-  outside: readonly OutsideWords[],
+  outside: readonly MarkedWords[],
   fence: string,
 ): string {
   const blocks = outside

@@ -341,10 +341,13 @@ already began with input that reads differently, it answers what became of the f
 
 - The package words a late result, a message and a trigger's news, as `wordMessage`. The agent
   service gives the same words to threads.
-- `wordMessage` works inside the caller's transaction, so your own view and the model read the same.
+- `wordMessage` works inside the caller's transaction, so your own view and the model read the same
+  words.
 - Words that a model wrote, such as a reminder's note, are in a `field.modelText()` of the message's
   value. The package puts each in a `model-text` block with a random ID, so no note can end its
-  block and pass for nixie's own words. They never count as yours.
+  block and pass for nixie's own words. They never count as yours. Your own view leaves the block
+  out. A task's report or message needs no block: after its first line the text is all the task's,
+  and the prompts say that none of it is yours.
 - The agent writes the marker of an attached file, as [its design](./agent-pictures.md) shows. Each
   marker gives the file's short ID. A recording's marker adds its name and length. A picture's
   marker adds no name, type or size, and any other file's marker adds all three.

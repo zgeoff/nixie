@@ -1,5 +1,5 @@
 import { renderOutsideFields, renderOutsideText } from '@heynixie/agent';
-import type { OutsideWords, SchemaNode } from '@heynixie/agent';
+import type { MarkedWords, SchemaNode } from '@heynixie/agent';
 import type { ActionResult } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -30,7 +30,7 @@ export interface ResultView {
   readonly isOutside: boolean;
 
   // The fields of the value that hold text from outside nixie, when the rest is nixie's own.
-  readonly outside: readonly OutsideWords[];
+  readonly outside: readonly MarkedWords[];
 
   readonly wordRuling: NonNullable<ToolSurfaceOptions['wordRuling']>;
 }

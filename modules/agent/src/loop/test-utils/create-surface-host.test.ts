@@ -18,6 +18,7 @@ test('it words a time in the zone it is given, over a read of the host', async (
     value: { plantedAtMs: '1970-01-01T10:00:00+10:00 (Thursday)' },
     files: [],
     outside: [],
+    modelTexts: [],
   });
 });
 
