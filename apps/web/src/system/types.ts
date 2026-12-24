@@ -3,6 +3,7 @@ import type {
   WireActionResult,
   WireLiveEvent,
 } from '@heynixie/contract';
+import type { OpenSocket } from './connections/types.ts';
 import type { PasskeyAnswer } from './passkeys/create-passkey-desk.ts';
 import type { PasskeyPrompts, TapOpener } from './passkeys/types.ts';
 import type { TabStorage } from './unsent/types.ts';
@@ -24,6 +25,7 @@ export interface NixieClient {
   readonly now: () => number;
   readonly page: PageView;
   readonly startTimer: StartTimer;
+  readonly openSocket: OpenSocket;
   readonly storage: TabStorage;
   readonly passkeys: {
     readonly prompts: PasskeyPrompts;
