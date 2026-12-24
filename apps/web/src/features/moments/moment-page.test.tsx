@@ -811,3 +811,22 @@ test('it still offers to forget a moment that nixie cannot read', async () => {
     rendered.findByRole('button', { name: 'Forget this moment' }),
   ).resolves.toBeInTheDocument();
 });
+
+test('it reads the memories of a moment with more links than memory looks up at once', async () => {
+  const ctx = setupTest();
+  const ids = Array.from({ length: 130 }, (_, index) => `item-${String(index)}`);
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({ itemIDs: ids.map((id) => ({ type: 'memory.item', id })) }),
+  );
+
+  ctx.open();
+
+  await waitFor(() => {
+    expect(ctx.listInputs('memory.recall')).toMatchObject([
+      { itemIDs: ids.slice(0, 100) },
+      { itemIDs: ids.slice(100) },
+    ]);
+  });
+});

@@ -68,9 +68,6 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
           ) : (
             <ReplyText text={formatOutsideText(text)} />
           )}
-          {entry.isCut ? (
-            <p className={pageStyles.muted}>This message is too long to show whole.</p>
-          ) : null}
           {(entry.fileIDs ?? []).map((file) =>
             FileView === undefined ? (
               <span className={pageStyles.muted} key={file}>
@@ -175,9 +172,6 @@ function ToolUseEntry(props: ToolUseEntryProps): ReactNode {
             text={entry.result === null ? null : formatOutsideText(entry.result)}
             title="Result"
           />
-          {entry.isCut ? (
-            <p className={pageStyles.muted}>This tool use is too long to show whole.</p>
-          ) : null}
           {entry.actionID === null ? null : (
             <Link className={pageStyles.link} search={{ action: entry.actionID }} to="/activity">
               See it in the activity

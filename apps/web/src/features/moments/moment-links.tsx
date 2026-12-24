@@ -1,5 +1,5 @@
 import type { OutputOf } from '@heynixie/contract';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -22,6 +22,9 @@ export function MomentLinks(props: MomentPartProps): ReactNode {
   return hasMemory ? <LinkedMemories moment={props.moment} /> : null;
 }
 
+// The most that memory looks up by ID in one read.
+const RECALLED_AT_ONCE = 100;
+
 function LinkedMemories(props: MomentPartProps): ReactNode {
   const nixie = useNixieClient();
   const moment = props.moment;
@@ -32,12 +35,22 @@ function LinkedMemories(props: MomentPartProps): ReactNode {
     .filter((item) => item.type === MEMORY_SUBJECT_TYPE)
     .map((item) => item.id);
 
-  const linked = useQuery({
-    ...buildOperationQuery(nixie, 'memory.recall', { itemIDs, includeRetired: true }),
-    enabled: itemIDs.length > 0,
+  const batchCount = Math.ceil(itemIDs.length / RECALLED_AT_ONCE);
+
+  const linked = useQueries({
+    queries: Array.from({ length: batchCount }, (_, batch) =>
+      buildOperationQuery(nixie, 'memory.recall', {
+        itemIDs: itemIDs.slice(batch * RECALLED_AT_ONCE, (batch + 1) * RECALLED_AT_ONCE),
+        includeRetired: true,
+      }),
+    ),
+    combine: (batches) => ({
+      items: batches.flatMap((batch) => batch.data?.items ?? []),
+      error: batches.find((batch) => batch.isError)?.error ?? null,
+    }),
   });
 
-  const items = itemIDs.length === 0 ? [] : (linked.data?.items ?? []);
+  const items = linked.items;
 
   return (
     <section aria-label="Linked memories" className={pageStyles.stack}>
@@ -45,9 +58,9 @@ function LinkedMemories(props: MomentPartProps): ReactNode {
       {itemIDs.length === 0 ? (
         <p className={pageStyles.muted}>No memory links to this moment.</p>
       ) : null}
-      {linked.isError ? (
+      {linked.error === null ? null : (
         <p role="alert">The memories did not load. {describeCallError(linked.error)}</p>
-      ) : null}
+      )}
       {items.length === 0 ? null : (
         <ul className={pageStyles.list}>
           {items.map((item) => (
