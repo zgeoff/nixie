@@ -256,10 +256,16 @@ listOffered(tx, provider); // → OfferedModel[]. An entry takes the place of a 
   with the day and the page that fixes it. Otherwise it gives nothing. It says to tell you once,
   unprompted. Only the conversation gets it, as in v1.
 - `noteRequestEnded` hears of each request that ends. One refused as `billing` or `quota` records
-  `models.cap-reached` for the provider, once. The next that succeeds records `models.cap-ended`,
-  and so does a new key. A `rate_limit` counts for nothing, because it passes by itself.
+  `models.cap-reached` for the provider, with the model and which of the two it was, once. The next
+  that succeeds on that model records `models.cap-ended`. A new key ends the cap too. A `rate_limit`
+  counts for nothing, because it passes by itself.
+- Another model's success ends no cap. A plan can be used up for one model and still answer on a
+  smaller one, so each small request would end the cap and the next turn would alert you again.
+- A request that something cut off, or that went out before the cap or before the last key, changes
+  nothing.
 - `readWaiting` gives an `urgent` item between the two, and the page says "No credit left" or "Your
-  plan is used up" at that provider. `models_providers` gains `capped_at_ms`, in a migration.
+  plan is used up" at that provider. Both stop once no choice of yours names that model there.
+  `models_providers` gains `capped_at_ms`, `capped_model` and `capped_by`, in a migration.
 
 ### The context window (NEW, in models)
 
