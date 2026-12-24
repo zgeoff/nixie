@@ -74,7 +74,6 @@ export function buildReadModels<Profile extends RouteProfile, Prices>(
     describe: () => ({
       sentence: 'Read the model settings',
       fields: [],
-      approvingChangesNothing: true,
     }),
     sources: () => [],
     apply: async (tx) => {

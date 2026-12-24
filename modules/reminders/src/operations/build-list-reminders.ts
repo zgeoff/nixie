@@ -40,7 +40,6 @@ export function buildListReminders(
     describe: (input) => ({
       sentence: input.include === 'all' ? 'List every reminder' : 'List upcoming reminders',
       fields: [],
-      approvingChangesNothing: true,
     }),
     apply: async (tx, input) => {
       let query = tx.db.selectFrom('reminders_items').selectAll();
