@@ -134,6 +134,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
           return { copyID: 'copy', logSeq, lines: [{ lineID: LINE_ID, fromSeq: 0 }] };
         },
+        probeLacksFiles: () => Promise.resolve(false),
         readLineID: () => Promise.resolve(LINE_ID),
         openCopy: () => Promise.resolve({ kind: 'opens', takenAtMs: plan.clock.now() }),
       },

@@ -10,7 +10,7 @@ export interface BackupsMemory {
 
 export interface RoundDeps extends Pick<
   BackupsOptions,
-  'everyMs' | 'copyStore' | 'readLineID' | 'openCopy' | 'listKeptFiles'
+  'everyMs' | 'copyStore' | 'probeLacksFiles' | 'readLineID' | 'openCopy' | 'listKeptFiles'
 > {
   readonly staging: BackupStaging;
   readonly startedAtMs: number;

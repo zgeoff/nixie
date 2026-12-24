@@ -17,6 +17,7 @@ async function setupTest(options: BackupsHostOptions = {}) {
         set,
         why: 'schedule',
         hasFilesFolder: true,
+        lacksFiles: false,
         stagedAtMs: host.startMs,
         copyID: `copy-${String(set)}`,
         logSeq: 1000,
@@ -71,6 +72,19 @@ test('it stages a scheduled set at once while no set waits', async () => {
     forget: 'complete',
   });
 });
+
+test.each([true, false])(
+  'it says in the manifest whether files that nixie keeps are missing: %j',
+  async (lacksFiles) => {
+    const ctx = await setupTest();
+
+    ctx.folder.lacksFiles = lacksFiles;
+
+    await ctx.round();
+
+    expect(ctx.staging.sets.get(1)?.manifest?.lacksFiles).toBe(lacksFiles);
+  },
+);
 
 test('it stages no second set while one waits, however long the job is down', async () => {
   const ctx = await setupTest();

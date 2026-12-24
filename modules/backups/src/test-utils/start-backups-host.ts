@@ -29,6 +29,9 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
     readHeadSeq: () => Promise.resolve(0),
   };
 
+  // Whether the files folder lacks files that nixie keeps.
+  const folder = { lacksFiles: false };
+
   // What the newest pair in storage opens as, and which files nixie keeps.
   const pair: { opened: OpenedCopy; keptFiles: readonly string[] } = {
     opened: { kind: 'opens', takenAtMs: START_MS },
@@ -48,6 +51,7 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
 
         return { copyID: 'copy', logSeq, lines: [{ lineID: store.lineID, fromSeq: 0 }] };
       },
+      probeLacksFiles: () => Promise.resolve(folder.lacksFiles),
       readLineID: () => Promise.resolve(store.lineID),
       openCopy: () => Promise.resolve(pair.opened),
       listKeptFiles: () => Promise.resolve(pair.keptFiles),
@@ -85,6 +89,7 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
     staging,
     store,
     pair,
+    folder,
     logged,
     startMs: START_MS,
     restart: () => startNext('restart'),

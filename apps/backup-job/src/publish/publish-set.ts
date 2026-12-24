@@ -96,7 +96,10 @@ export async function publishSet(
       : readFailure(async () => {
           await removeUnfinishedData(data, mark);
 
-          await data.removeOldSnapshots(request.retention, mark);
+          // An older snapshot may hold the last copy of a file that this one lacks.
+          if (!request.manifest.lacksFiles) {
+            await data.removeOldSnapshots(request.retention, mark);
+          }
         }),
     readFailure(() => removeOlderKeys(repositories, keysID)),
   ]);

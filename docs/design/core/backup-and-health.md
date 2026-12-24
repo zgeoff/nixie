@@ -72,6 +72,7 @@ const backups = createBackups({
   // for the 30-day check, which joins the pair in storePath and removes it
   openCopy: (folder) => checkStoreCopy(folder, { storePath, keyRing, sample: 20, ids, log }),
   listKeptFiles: files.listKept, // null when the files live in the store
+  probeLacksFiles, // whether files that nixie keeps are gone from their folder
 });
 // backups.feature, backups.check for health, and backups.waiting for the notifier
 
@@ -95,6 +96,7 @@ interface BackupsOptions {
     folder: string,
   ) => Promise<{ kind: 'opens'; takenAtMs: number } | { kind: 'broken'; reason: string }>;
   listKeptFiles: WiredReadPort<[{ savedBeforeMs: number }], readonly string[]> | null;
+  probeLacksFiles: () => Promise<boolean>; // asked right after each copy
 }
 
 // Each event's subject is `backups.set`, by a random ID. An ask makes the subject that the next staged
@@ -148,6 +150,7 @@ interface Manifest extends CopyMark {
   why: 'schedule' | 'forget' | 'asked';
   stagedAtMs: number;
   hasFilesFolder: boolean; // the job then ships that folder too
+  lacksFiles: boolean; // the job then removes no older data
   copies: readonly { name: 'nixie.db' | 'keys.db'; bytes: number; sha256: string }[];
 }
 
@@ -291,7 +294,10 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - The health part `files` is a `dependency`. It isn't ready while a file that nixie keeps isn't in
   the files folder. Its reason gives the count and how to put the files back.
 - A scheduled set is staged even when files are missing, so the job can take a forget to the backups
-  once it finds the folder.
+  once it finds the folder. The manifest then says `lacksFiles`. The job still publishes the set and
+  removes the older keys, but it thins out no older data, because an older snapshot may hold the
+  last copy of a file. Thinning out starts again with the first set staged after the files are back
+  or forgotten.
 
 ### Restoring
 
@@ -406,8 +412,12 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - **The job ships whatever folder `NIXIE_FILES_DIR` names for it.** It can't tell that the folder
   isn't nixie's own. When files are missing there, the 30-day check says so.
 - **The job publishes a set whose files are missing from a folder that is there.** The receipt says
-  `published`. Health is `degraded` meanwhile. The files stay in older snapshots until the job thins
-  those out.
+  `published`. Health is `degraded` meanwhile. Storage grows while each new set says `lacksFiles`.
+- **The job thins out the data once when files go missing after nixie looked for them.** nixie looks
+  right after it copies the store. The retention keeps its share of the older data, and the next set
+  says `lacksFiles`.
+- **The job removes unfinished data even when files are missing.** No fetch takes that data, though
+  it may hold the only stored copy of a file.
 - **A backup folder on the same disk is lost with the disk.** Only the job's repositories survive
   it.
 

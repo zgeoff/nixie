@@ -14,6 +14,7 @@ import {
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
+import { parseManifest } from '@heynixie/backup-set';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { seedRecordedVersion } from '@heynixie/events/test-utils';
 import { createFolderStorage } from '@heynixie/files';
@@ -1535,7 +1536,8 @@ test('it starts without making an empty files folder in place of one that is gon
     NIXIE_FILES_DIR: filesDir,
   });
 
-  const health = await waitFor(async () => {
+  // Health says degraded too before its first look at the files.
+  await waitFor(async () => {
     const printed: string[] = [];
 
     await ctx.run(
@@ -1548,31 +1550,47 @@ test('it starts without making an empty files folder in place of one that is gon
       },
     );
 
-    const read: unknown = JSON.parse(printed.at(-1) ?? '');
-
-    expect(read).toHaveProperty('status', 'degraded');
-
-    return read;
-  });
-
-  expect({ health, hasFolder: existsSync(filesDir) }).toStrictEqual({
-    health: {
+    expect(JSON.parse(printed.at(-1) ?? '')).toStrictEqual({
       status: 'degraded',
-      parts: [
-        { part: 'store', isReady: true },
-        { part: 'disk', isReady: true },
+      parts: expect.arrayContaining([
         {
           part: 'files',
           isReady: false,
           reason:
             "nixie can't find 1 of the 1 files it keeps in the folder that NIXIE_FILES_DIR names; put that folder back, or fix the setting and start nixie again, or copy the files back from the files folder of a backup",
         },
-        { part: 'backups', isReady: true },
-        { part: 'work', isReady: true },
-      ],
-    },
-    hasFolder: false,
+      ]),
+    });
   });
+
+  expect(existsSync(filesDir)).toBeFalse();
+});
+
+test('it stages a set that says files are missing while the files folder lacks a file that nixie keeps', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = join(ctx.folder, 'kept-files');
+
+  const kept = await ctx.writeKeptFile(filesDir);
+
+  rmSync(join(filesDir, kept.fileID));
+
+  await ctx.startRunning({
+    NIXIE_BACKUP_DIR: join(ctx.folder, 'shared'),
+    NIXIE_FILES_DIR: filesDir,
+  });
+
+  const manifest = await waitFor(() => {
+    const folder = join(ctx.folder, 'shared', '000000000001');
+
+    invariant(existsSync(join(folder, 'complete')), 'the set is not staged yet');
+
+    return parseManifest(readFileSync(join(folder, 'manifest.json'), 'utf8'));
+  });
+
+  expect(manifest).toMatchObject({ hasFilesFolder: true, lacksFiles: true });
 });
 
 test('it refuses a live backup while the files folder lacks a file that nixie keeps, and leaves no backup', async () => {

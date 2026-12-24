@@ -206,6 +206,7 @@ async function stageSet(context: Context, deps: RoundDeps, why: StagedFacts['why
 
   await staging.writeSet(set, async (folder) => {
     const mark = await deps.copyStore(folder);
+    const lacksFiles = await deps.probeLacksFiles();
 
     copied.logSeq = mark.logSeq;
 
@@ -215,6 +216,7 @@ async function stageSet(context: Context, deps: RoundDeps, why: StagedFacts['why
       why,
       stagedAtMs: context.atMs,
       hasFilesFolder: deps.listKeptFiles !== null,
+      lacksFiles,
       ...mark,
     };
   });

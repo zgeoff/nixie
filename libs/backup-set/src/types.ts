@@ -23,6 +23,10 @@ export interface Manifest extends CopyMark {
 
   // Whether nixie keeps its files in a folder, which the job must then ship too.
   readonly hasFilesFolder: boolean;
+
+  // Whether files that nixie keeps were gone from their folder. The job then keeps every older
+  // snapshot of the data, because one of them may hold the last copy.
+  readonly lacksFiles: boolean;
   readonly copies: readonly {
     readonly name: 'nixie.db' | 'keys.db';
     readonly bytes: number;

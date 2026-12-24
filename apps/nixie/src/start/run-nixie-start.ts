@@ -8,8 +8,8 @@ import { toErrorFields } from '@heynixie/logger';
 import {
   checkDataFile,
   createDiskCheck,
-  createFilesFolder,
   createFilesCheck,
+  createFilesFolder,
   createStoreCheck,
   openInstalledStore,
   openNodeFolder,
@@ -227,6 +227,11 @@ async function openHost(
 
   const encoder = pickNixieEncoder(settings.encoderDir);
 
+  const keptFolder = {
+    filesDir: settings.filesDir,
+    listKept: () => listKeptInFolder(opened.store),
+  };
+
   // Closes the store itself when it refuses or throws.
   const hosted = await openCopiedHost(opened.store, opened.keyRing, settings, {
     ...deps,
@@ -242,10 +247,7 @@ async function openHost(
         ),
         fullPercent: DISK_FULL_PERCENT,
       }),
-      createFilesCheck({
-        filesDir: settings.filesDir,
-        listKept: () => listKeptInFolder(opened.store),
-      }),
+      createFilesCheck(keptFolder),
     ],
     ...started.model,
     ...(settings.backup === null
@@ -254,7 +256,7 @@ async function openHost(
           backups: openNixieBackups(
             opened.store,
             opened.keyRing,
-            { dataPath: settings.dataPath, backup: settings.backup },
+            { dataPath: settings.dataPath, backup: settings.backup, keptFolder },
             deps,
           ),
         }),
