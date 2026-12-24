@@ -1,4 +1,4 @@
-import type { Files } from '@heynixie/files';
+import type { Files, SaveOptions } from '@heynixie/files';
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { done, field, refuse } from '@heynixie/kernel';
 import type { DescriptionField, Operation } from '@heynixie/kernel';
@@ -150,12 +150,16 @@ export function buildRunCode(
         payload: { stdout: prepared.stdout.text, stderr: prepared.stderr.text },
       });
 
-      // The list of files puts the last saved first, so the first path is saved last.
+      // The list of files puts the last saved first, so the first path is saved last. A kept stream
+      // repeats the inputs as the output does, and a forget never goes on from the run to it, so it
+      // copies them itself.
       for (const file of prepared.staged.toReversed()) {
-        await plan.files.save(tx.wired, file, {
-          copies: [run],
-          ...(file.stream === null ? {} : { isListed: false }),
-        });
+        const kept: SaveOptions =
+          file.stream === null
+            ? { copies: [run] }
+            : { copies: [run, ...prepared.inputs], isListed: false };
+
+        await plan.files.save(tx.wired, file, kept);
       }
 
       const files = prepared.staged.filter((file) => file.stream === null);
