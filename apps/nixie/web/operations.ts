@@ -219,11 +219,15 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Forgets a message: erases its words and the records that copied them.
+    // Forgets one message of this conversation, or one tool call of yours with its input and its result. It erases the words for good, and what was copied from them. Use it when {{ owner.name }} asks you to forget something that was said or read here. It can't be undone, and a memory or a note that quotes the words keeps its own text.
     // effects: conversation.forget
     readonly 'conversation.forget': {
       readonly input: {
-        readonly messageID: string;
+        // field: id of threads.message
+        readonly messageID?: string;
+
+        // field: id of kernel.action
+        readonly actionID?: string;
       };
       readonly output: {
         readonly kind: 'forgotten';
@@ -248,6 +252,11 @@ declare module '@heynixie/contract' {
     readonly 'conversation.post': {
       readonly input: {
         readonly text: string;
+        readonly pasted?: readonly {
+          readonly start: number;
+          readonly end: number;
+          readonly source: 'pasted' | 'dropped';
+        }[];
         readonly files?: readonly string[];
         readonly zone?: string;
 
@@ -372,6 +381,26 @@ declare module '@heynixie/contract' {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
         readonly kind: 'started';
+      };
+      readonly refusal: never;
+    };
+
+    // Stops the running turn of the conversation, and the queued sends of the conversation that it names. One that has begun finishes.
+    // effects: conversation.stop
+    readonly 'conversation.stop': {
+      readonly input: {
+        readonly sends: readonly {
+          // field: id of kernel.action
+          readonly actionID: string;
+          readonly sendID: string;
+          readonly sentence?: string;
+        }[];
+      };
+      readonly output: {
+        readonly stopped: readonly {
+          readonly actionID: string;
+          readonly sendID: string;
+        }[];
       };
       readonly refusal: never;
     };

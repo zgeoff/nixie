@@ -45,9 +45,10 @@ export const SESSION_RECHECK_MS = 30_000;
 export const CALLERS = {
   'conversation.post': ['you'],
   'conversation.read': ['you'],
-  'conversation.forget': ['you'],
+  'conversation.forget': ['you', 'conversation'],
   'conversation.retry': ['you'],
   'conversation.start-fresh': ['you'],
+  'conversation.stop': ['you'],
   'conversation.quiet': ['conversation'],
   'reminders.set': ['you', 'conversation'],
   'reminders.list': ['you', 'conversation'],
