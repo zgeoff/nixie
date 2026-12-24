@@ -1,0 +1,60 @@
+# images
+
+The assistant draws a picture, or changes one, at a provider that the user connected. nixie keeps
+each picture in one library, which the user browses on the Images page.
+
+## Sub-features
+
+- list: the Images page shows the pinned pictures, and every picture once the user ticks "Show all".
+  Each tile says how the picture came, such as "Edit" or "Imported photo".
+- open: a press on a tile shows the picture in full size, with its name, its prompt and an "Edited
+  from" link to the picture that an edit started from.
+- forget: "Forget", then "Forget for good", takes the picture and its words. An edit of it stays,
+  and its link then says "Forgotten".
+- settings: "Drawing settings" takes a key for each provider. It also sets the model and the prices
+  of each profile, and which profile is the default. It stands open while no provider is connected.
+- photo: the assistant asks before a photo of the user's goes to a provider. The approval card shows
+  the photo.
+
+## How a user reaches it
+
+- Ask in the conversation for a picture, or for a change to one.
+- Open "Images" in the main navigation.
+
+## How to drive it
+
+A stand-in draws every picture on `local`, so any key works. Open the page, and take the refs of the
+field "API key" and the button "Save" under "OpenAI" from the snapshot. Type a key and save it. The
+assistant has no tool for drawing until then:
+
+```wringer
+bun verify browser goto /images
+bun verify browser snapshot --until-text 'Drawing settings'
+```
+
+Then have the assistant draw a picture, edit it, and pin the edit:
+
+```wringer
+bun verify action script-reply --draw '{"prompt":"A heron in a pond","edit":"Make the sky stormy","pinAs":"Storm"}' --text 'The heron is on your page.'
+bun verify browser goto /
+bun verify browser type --role textbox --name Message --value 'Draw me a heron, then a storm.'
+bun verify browser click --role button --name Send
+bun verify browser snapshot --until-text 'The heron is on your page.'
+bun verify browser goto '/images?all=true'
+bun verify browser click --role link --name 'Open Storm'
+```
+
+To draw at Google, connect it on the page, and add `"profile":"google"` to the JSON of `--draw`.
+
+To see a photo wait for the user, send one with
+`action send-upload --path <path> --text 'My fence.'`, after you queue a reply to it. Read its short
+ID with `db query "select short_id from events_short_ids where subject_type = 'files.file'"`. Queue
+`--draw '{"file":"<short ID>","edit":"Make it a cartoon"}'`, send a message, and answer the card as
+the [approvals map](feature-approvals.md) says.
+
+## Gotchas
+
+- The stand-in draws one plain colour for a new picture, and another for an edit.
+- The user can't draw, name, pin or unpin on the page. Only the assistant does.
+- A forgotten picture keeps its row in `images_images`, with `is_forgotten` set.
+- A preview has no stand-in, so a drawing there needs a real key and costs money.

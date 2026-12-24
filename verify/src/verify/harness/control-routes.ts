@@ -46,6 +46,15 @@ const modelSchema = z.enum(['real', 'scripted']);
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
 
+const drawSteps = {
+  edit: z.string().min(1).optional(),
+  pinAs: z.string().min(1).optional(),
+  profile: z.string().min(1).optional(),
+};
+
+const drawnSchema = z.strictObject({ prompt: z.string().min(1), ...drawSteps });
+const importedSchema = z.strictObject({ file: z.string().min(1), ...drawSteps });
+
 export const controlRoutes = {
   health: {
     path: '/control/health',
@@ -124,6 +133,10 @@ export const controlRoutes = {
           send: z.boolean().optional(),
         })
         .optional(),
+
+      // a picture the model draws, or brings in from a file, before its reply; it then edits, names and
+      // pins it as asked, with the default profile unless the script names one
+      draw: z.union([drawnSchema, importedSchema]).optional(),
 
       // 2 notes the model writes with the notebook tool before its reply, and the link between them
       notebook: writtenNotesSchema.optional(),

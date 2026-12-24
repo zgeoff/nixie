@@ -4,6 +4,10 @@ import type { ScriptedReply } from './types.ts';
 const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'code_run',
   'files_send',
+  'images_draw',
+  'images_import',
+  'images_name',
+  'images_pin',
   'notebook_forget',
   'notebook_link',
   'notebook_retire',

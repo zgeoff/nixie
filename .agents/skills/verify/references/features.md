@@ -28,3 +28,4 @@
 - [failures](feature-failures.md): See what keeps failing, and that it recovered
 - [code](feature-code.md): Run a program in a sandbox, and see its card
 - [files](feature-files.md): Find, open, save and forget the files nixie keeps
+- [images](feature-images.md): Have a picture drawn or edited, and browse and forget the pictures
