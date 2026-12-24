@@ -320,8 +320,8 @@ Both messages set `isForThread: true`, so your own chat never shows them.
 
 - When a task keeps a moment, the conversation gets a message with `wake: false`: "Another of your
   tasks (Garden plan) kept a moment: How the garden gets watered. Moment mom_7q3n. Moments kept this
-  week: 3." The title is marked as a model's words. It copies the moment, so it goes when the moment
-  does.
+  week: 3." The title and the task's name are each marked as a model's words. It copies the moment,
+  so it goes when the moment does.
 - When you forget a moment, the conversation gets "Alex forgot moment mom_7q3n" with `wake: false`,
   in the shape of the conversation's own message about a forgotten message:
   `{ momentID, ownerName }`, shown as `events`. `moments.forget` delivers it in the same
