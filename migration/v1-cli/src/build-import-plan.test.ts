@@ -1353,16 +1353,10 @@ test.each([
     ['reminders.cancel', 'reminders.set', 'reminders.skip', 'reminders.snooze', 'reminders.edit'],
   ],
   [
-    'a deny on policy_widen holds tasks.create',
-    'deny' as const,
-    'policy_widen',
-    ['tasks.create', 'tasks.change'],
-  ],
-  [
     'a deny on policy_widen holds a proposal of places and tasks.create',
     'deny' as const,
     'policy_widen',
-    ['places.propose', 'places.lift-block', 'tasks.create'],
+    ['places.propose', 'tasks.create', 'tasks.change'],
   ],
   [
     'a deny on memory writes holds every memory change, the gone ones through their successors',
@@ -1834,6 +1828,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'notifications.read',
     'notifications.turn-off',
     'notifications.turn-on',
+    'places.lift-block',
     'places.mark',
     'places.rename',
     'reminders.forget',
