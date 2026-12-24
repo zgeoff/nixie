@@ -53,8 +53,9 @@ await act('code.read-sent', { fileIDs: ['fle_9c2e', 'fle_3k9a'] }); // => { sent
   one place, so `fileID` names either.
 - **A forgotten file gets the same answer as an unknown one.** The assistant hears that the file
   isn't open to it and may have been forgotten. The files service gives one answer for an unknown
-  file, a forgotten one and one that isn't the asker's, so an ID tells nothing about another
-  thread's files.
+  file, a forgotten one and one that isn't the asker's. A short ID that names nothing at all gets a
+  different answer before that, so a thread that guesses one can learn that it exists, and never
+  what it names or whose it is.
 - **A forget during a code run lets the program end, and then keeps nothing of it,** when the
   forgotten thing was an input. v1 destroys the sandbox when you forget the conversation. nixie
   still does that when you forget or stop the thread that asked.
