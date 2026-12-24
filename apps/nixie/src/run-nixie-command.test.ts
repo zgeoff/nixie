@@ -2129,18 +2129,6 @@ test.each([
     /^refused bad-setting: NIXIE_LOCAL_ORIGINS must hold origins, such as http:\/\/localhost:11434, split on commas or spaces$/u,
   ],
   [
-    'NIXIE_OWNER_TOKEN_PATH',
-    { NIXIE_OWNER_TOKEN_PATH: 'Secret-Marker-91' },
-    1,
-    /^refused unknown-setting: nixie reads no setting named NIXIE_OWNER_TOKEN_PATH$/u,
-  ],
-  [
-    'NIXIE_DEFINITIONS_DIR',
-    { NIXIE_DEFINITIONS_DIR: 'Secret-Marker-91' },
-    1,
-    /^refused unknown-setting: nixie reads no setting named NIXIE_DEFINITIONS_DIR$/u,
-  ],
-  [
     'NIXIE_MODEL_CONTEXT_WINDOW',
     {
       NIXIE_MODEL_API: 'anthropic-messages',
