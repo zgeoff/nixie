@@ -1,5 +1,5 @@
 import type { WriteTx } from '@heynixie/kernel';
-import { ENDED_WAIT_KEPT_MS, WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
+import { ENDED_WAIT_KEPT_MS, OVER_UNTIL_MS, WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
 import type { ThreadsScope } from '../types.ts';
 import { readWaitMatch } from './read-wait-match.ts';
 import type { TriggerDeps } from './types.ts';
@@ -7,9 +7,9 @@ import { writeWaitBroken } from './write-wait-broken.ts';
 import { writeWaitMended } from './write-wait-mended.ts';
 import { writeWaitStopped } from './write-wait-stopped.ts';
 
-// Ends a wait that was forgotten, and one past its end by so long that no late news is expected. One
-// that stands breaks once nothing has offered its trigger for sourceGoneMs, or once what it asks for
-// no longer fits, and mends once it fits again.
+// Ends a wait that was forgotten, one that ended while its source was gone, and one past its end by so
+// long that no late news is expected. One that stands breaks once nothing has offered its trigger for
+// sourceGoneMs, or once what it asks for no longer fits, and mends once it fits again.
 export async function writeWaitChecked(
   tx: WriteTx<ThreadsScope>,
   deps: TriggerDeps,
@@ -28,7 +28,7 @@ export async function writeWaitChecked(
 
   const offer = deps.getKnown().offers.get(row.trigger_name);
 
-  if (row.is_forgotten === 1) {
+  if (row.is_forgotten === 1 || row.until_ms === OVER_UNTIL_MS) {
     await writeWaitStopped(tx, deps, row);
 
     return;

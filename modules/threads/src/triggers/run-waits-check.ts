@@ -1,4 +1,5 @@
 import type { NextWake, WorkerContext } from '@heynixie/kernel';
+import { OVER_UNTIL_MS } from '../constants.ts';
 import type { ThreadsScope } from '../types.ts';
 import { pickNextCheck } from './pick-next-check.ts';
 import type { TriggerDeps } from './types.ts';
@@ -33,8 +34,10 @@ export async function runWaitsCheck(
       .selectFrom('threads_waits')
       .select(['until_ms', 'gone_since_ms', 'broken'])
 
-      // One left forgotten waits for its source to come back, which a start brings and no time does.
+      // One left forgotten or over waits for its source to come back, which a start brings and no time
+      // does.
       .where('is_forgotten', '=', 0)
+      .where((eb) => eb.or([eb('until_ms', 'is', null), eb('until_ms', '!=', OVER_UNTIL_MS)]))
       .execute(),
   );
 
