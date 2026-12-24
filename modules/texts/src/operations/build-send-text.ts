@@ -1,5 +1,5 @@
 import { SendRefusedError, done, field, refuse } from '@heynixie/kernel';
-import type { Operation, ProbeResult, ReadTx } from '@heynixie/kernel';
+import type { Operation, ProbeResult, ReadTx, WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { TEXT_KINDS, TEXT_SUBJECT_TYPE } from '../constants.ts';
 import { phoneNumber } from '../numbers/phone-number.ts';
@@ -151,24 +151,10 @@ export function buildSendText(
           : { kind: 'landed', sent: { providerID: sent.providerID } };
       },
       foundID: (sent) => sent.providerID,
-      record: async (tx, intent, outcome) => {
-        if (outcome.kind !== 'done') {
-          return;
-        }
-
-        const subject = tx.newSubject(TEXT_SUBJECT_TYPE);
-
-        await tx.append({
-          kind: TEXT_KINDS.sent,
-          subject,
-
-          // Nobody can name a text that you said went.
-          clear: { providerID: outcome.sent?.providerID ?? null, sentAtMs: tx.nowMs },
-          payload: { to: intent.to, body: intent.body },
-        });
-
-        return done({ textID: subject.id });
-      },
+      record: (tx, intent, outcome) =>
+        outcome.kind === 'done'
+          ? writeSentText(tx, intent, outcome.sent?.providerID ?? null)
+          : Promise.resolve(),
     },
   };
 }
@@ -181,4 +167,23 @@ async function readSendingNumber(
   const number = await readNumber(tx);
 
   return number?.numberID === intent.numberID ? number : null;
+}
+
+async function writeSentText(
+  tx: WriteTx<TextsScope>,
+  intent: SendIntent,
+
+  // null for a text that you said went, which nobody can name.
+  providerID: string | null,
+) {
+  const subject = tx.newSubject(TEXT_SUBJECT_TYPE);
+
+  await tx.append({
+    kind: TEXT_KINDS.sent,
+    subject,
+    clear: { providerID, sentAtMs: tx.nowMs },
+    payload: { to: intent.to, body: intent.body },
+  });
+
+  return done({ textID: subject.id });
 }

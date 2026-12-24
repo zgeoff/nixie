@@ -31,9 +31,8 @@ async function setupTest() {
 
   const nowhere = {
     localOrigins: new Set<string>(),
-    fetch: (_pass: unknown, url: string) =>
-      Promise.reject<Response>(new Error(`a request went to ${url}`)),
-    connect: () => Promise.reject<never>(new Error('a socket opened')),
+    fetch: (_pass: unknown, url: string) => Promise.reject(new Error(`a request went to ${url}`)),
+    connect: () => Promise.reject(new Error('a socket opened')),
   };
 
   const scripted = buildScriptedProvider([{ text: 'The gate code is 5521.' }]);
