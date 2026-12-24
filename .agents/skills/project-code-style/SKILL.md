@@ -44,14 +44,16 @@ once, on the operation. The assistant reads them in two places: on a regular too
 that code asks for inside `execute`. That help writes each regular tool's name in your text as the
 function it stands for, such as `nixie.notebook.read` for `notebook_read`.
 
-Apply these rules to regular tools. `execute` is a separate surface, whose purpose is to let an
-agent compose many tool calls in code.
+Write the text for the regular tool, and nixie adapts it for that help. `execute` itself is a
+separate surface, whose purpose is to let an agent compose many tool calls in code. Leave its own
+name and description out of these rules.
 
 ### Names
 
-- Start a tool's name with its area, in one plural form for the whole area, such as `tasks_create`
-  and `tasks_list`. The assistant then finds an area's tools by one prefix. Keep the singular for a
-  word with no plural here, such as `memory` or `notebook`.
+- Start a tool's name with its area, spelled the same way in every tool of the area, so the
+  assistant finds them all by one prefix. Use the plural for an area that holds many things of one
+  kind, such as `tasks` in `tasks_create` and `tasks_list`. Use the singular for an area that is one
+  thing, such as `memory`, `notebook` or `log`.
 - Give the same kind of field the same name in every tool. End the name of a field that takes an ID
   in `ID`, after the thing it names, such as `reminderID`.
 - Leave `Ms` out of the name the assistant reads for a time, such as `dueAt`, because the assistant
@@ -70,9 +72,8 @@ agent compose many tool calls in code.
   shelves_return. A book the shelf already shows as lent can't be marked again.
   ```
 
-- Say each thing once, in the text of the field it is about. Keep the description for what the whole
-  tool does and when to use it. Two copies drift apart, and the assistant can't tell which one
-  holds:
+- Say each thing once. Put what is true of one field in that field's text, and keep it out of the
+  description. Two copies drift apart, and the assistant can't tell which one holds:
 
   ```diff
   - Marks a book as lent. With no dueBack, the loan has no end. dueBack must be later than today.
