@@ -4,8 +4,6 @@ type ReadInstructions = OutputOf<'instructions.read'>;
 
 export type PromptRead = Extract<ReadInstructions, { readonly parts: unknown }>;
 
-export type PromptVersion = OutputOf<'instructions.versions'>['versions'][number];
-
 // One text of a prompt as the page shows it: a part, the layout, or the persona.
 export interface ShownText {
   // null for the persona, which has no parts
