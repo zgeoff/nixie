@@ -86,7 +86,7 @@ keys, so no backup in storage opens what you forgot.
 | `NIXIE_BACKUP_KEY_REPOSITORY`                                  | The restic address of the key repository                     |
 | `NIXIE_BACKUP_KEY_PASSWORD`                                    | Its password                                                 |
 | `NIXIE_BACKUP_RESTIC`                                          | The path of restic, when it isn't on the `PATH`              |
-| `NIXIE_BACKUP_POLL_SECONDS`                                    | How many seconds the loop waits between two looks: 60        |
+| `NIXIE_BACKUP_POLL_SECONDS`                                    | Seconds the loop waits between passes: 60 by default         |
 | `NIXIE_BACKUP_KEEP_HOURLY`, `_DAILY`, `_WEEKLY` and `_MONTHLY` | How many backups of the data stay: 24, 7, 4 and 6 by default |
 
 To move to other storage, give both repositories new addresses, then delete the old ones, because

@@ -73,4 +73,4 @@ nixie".
 - The first copy holds no message, because nixie stages it before you write one.
 - `ship-backup` moves nixie's clock a minute, so nixie can stage the next copy right after it.
 - Only `local` makes backups. A preview shows that backups are off.
-- Storage is a folder on this disk, so a check shows nothing of a real storage provider.
+- Storage is a folder on this disk, so you learn nothing here about a real storage provider.

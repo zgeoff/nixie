@@ -153,9 +153,9 @@ From top to bottom, the page shows:
 - With backups off, the page says so, and that copies you made by hand may still hold what you
   forgot.
 - A restored nixie sets aside a failed backup or check from before its copy was taken, because it
-  can't know what storage received since. When storage still fails, the first backup after you
-  resume shows it again. While the restore waits, the page doesn't say when storage last received a
-  backup.
+  can't know what storage received since. When storage still fails, you see the failure again at the
+  first backup after you resume. While the restore waits, the page doesn't say when storage last
+  received a backup.
 - While a restore waits for you, the page says that nothing is backed up until you resume, and so
   does the notice once a backup is late. The backup job isn't at fault then.
 - A backup turns late with no event, so the page and the notice read again each minute while the tab
@@ -172,9 +172,9 @@ From top to bottom, the page shows:
 - You hear once a copy has waited one interval. Health turns `degraded` two intervals after the last
   backup that storage received.
 - Every confirmation of a forget asks each web module what the forget will leave, through the built
-  `describeForget`. This module answers from `backups.read`, so no other page reads it for that. It
-  says that backups in storage hold it until the next one goes out, and adds when the newest one
-  failed or when nothing is backed up until you resume.
+  `describeForget`. This module answers from `backups.read`, and no other page reads that operation
+  for a forget. It says that backups in storage hold what you forget until the next one goes out,
+  and adds when the newest one failed or when nothing is backed up until you resume.
 - With backups off it adds nothing. The confirmation's own sentence, that backups you've already
   made keep it until you delete them, covers the copies you made by hand.
 - An app without this feature shows that sentence alone. So does the card on which the assistant
@@ -182,21 +182,21 @@ From top to bottom, the page shows:
 
 ### The job
 
-- `loop` makes a pass every minute, or as often as `NIXIE_BACKUP_POLL_SECONDS` says (NEW in v2's
-  job). It goes on after a failed pass, and ends between passes when it is told to stop. When the
-  stop reaches restic too, the copy goes out later, and nixie hears of no failure. Compose uses the
-  loop, because Compose has no schedule. The Pulumi component uses `run`.
+- `loop` makes a pass every minute, or at the interval you set in `NIXIE_BACKUP_POLL_SECONDS` (NEW
+  in v2's job). It goes on after a failed pass, and ends between passes when it is told to stop.
+  When the stop reaches restic too, the copy goes out later, and nixie hears of no failure. Compose
+  uses the loop, because Compose has no schedule. The Pulumi component uses `run`.
 - `snapshots` prints one line of JSON for each backup in both repositories, the data first and the
-  oldest first: its ID, its time, its copy's number and why it was made. You give the ID of a data
-  snapshot to `fetch`. It leaves out each snapshot that `fetch` would refuse: one the job never
-  finished, one that another program wrote, and one that the newest keys don't open.
+  oldest first: its ID, its time, its copy's number and why it was made. Give the ID of a data
+  snapshot to `fetch`. `snapshots` leaves out each snapshot that `fetch` would refuse: one the job
+  never finished, one that another program wrote, and one that the newest keys don't open.
 - After a restore, the later backups you left behind stay in the list until the next backup goes
   out, because its keys replace theirs. To go forward again, restore a later one before you resume.
-- The time of a snapshot is when nixie took the copy, so you pick the hour to go back to by it. The
-  job gives restic that time, because a copy can wait for hours while storage is down. The job adds
-  the copy's number and why it was made as tags (NEW).
-- The job can't tell two copies of one nixie apart, so each needs its own two repositories, as the
-  [runbook](../../runbooks/backup-and-restore.md) says.
+- Pick the hour to go back to by a snapshot's time, which is when nixie took the copy. The job gives
+  restic that time, because a copy can wait for hours while storage is down. The job adds the copy's
+  number and why it was made as tags (NEW).
+- Give each nixie its own two repositories, as the [runbook](../../runbooks/backup-and-restore.md)
+  says, because the job can't tell two copies of one nixie apart.
 - `loop` and `snapshots` start from the settings that `run` reads, and `snapshots` needs only read
   access.
 
