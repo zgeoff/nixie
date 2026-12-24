@@ -201,7 +201,7 @@ test.each([
   {
     title: 'no key that a function inside a schema gives',
     source:
-      'export const field = z.preprocess(() => ({ hidden: 1 }), z.object({ on: z.string() }));',
+      'export const field = z.preprocess(() => { return { hidden: 1 }; }, z.object({ on: z.string() }));',
     members: ['field.on'],
   },
   {
@@ -230,6 +230,11 @@ test.each([
     title: 'the signature of a function that a function returns',
     source: 'export function field() { return (parts: { readonly about: string }) => parts; }',
     members: ['field.about'],
+  },
+  {
+    title: 'the keys of the object that an arrow function returns',
+    source: 'export const field = () => ({ depthCm: 1 });',
+    members: ['field.depthCm'],
   },
   {
     title: 'the members of a class that others can read',

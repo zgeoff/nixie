@@ -291,6 +291,7 @@ function pickParts(node: SyntaxNode, kind: string): readonly unknown[] {
     kind === 'TemplateLiteral' ||
     (kind.endsWith('Expression') &&
       kind !== 'ObjectExpression' &&
+      kind !== 'ParenthesizedExpression' &&
       kind !== 'TSAsExpression' &&
       kind !== 'TSSatisfiesExpression');
 
