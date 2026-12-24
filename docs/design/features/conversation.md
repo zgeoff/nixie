@@ -325,10 +325,10 @@ outbox: chatting.guardOutbox(threads.outbox), // NEW: drops the late notice of a
 - What a Mac's Control-Y brings back always counts as pasted, because you may have cut it in another
   box.
 - When an edit arrives with no event, or lands away from the cursor, the page finds it by the
-  letters that changed. It does the same for an autocorrect and an input method, which take a whole
-  word and give it back changed. The marks around the changed letters stay. After a paste or a drop,
-  those letters count as pasted when no event came, and when they take the place of a marked part.
-  So a fault can mark your word as pasted, and never pasted text as yours.
+  letters that changed. It does the same when an autocorrect or an input method takes a pasted word
+  and gives it back changed. The marks around those letters stay. After a paste or a drop, the
+  letters themselves count as pasted when no event came, and when they take the place of a marked
+  part. So a fault can mark your word as pasted, and never pasted text as yours.
 - The page can't tell a phone keyboard's clipboard button from typing, because the browser reports
   both as typed text. What you put in with that button counts as typed, as in v1.
 - Sending trims the blank space you typed at either end, and moves the spans to match. It leaves the
