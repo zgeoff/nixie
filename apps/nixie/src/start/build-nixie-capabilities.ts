@@ -100,6 +100,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
 
     // What the assistant changed, and the way back, which the conversation shows you.
     'tasks.notices': ['you'],
+    'tasks.read-unwoken': ['you'],
     'tasks.undo': ['you'],
 
     // Only an ongoing task ends itself. Anyone else stops it.

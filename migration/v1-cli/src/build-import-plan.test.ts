@@ -1807,6 +1807,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'tasks.notices',
     'tasks.post',
     'tasks.raise-limits',
+    'tasks.read-unwoken',
     'tasks.set-limits',
     'tasks.undo',
     'threads.list-waits',

@@ -6971,6 +6971,18 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Reads which of these messages between tasks did not wake their reader.
+    // effects: tasks.read-unwoken
+    readonly 'tasks.read-unwoken': {
+      readonly input: {
+        readonly messageIDs: readonly string[];
+      };
+      readonly output: {
+        readonly unwoken: readonly string[];
+      };
+      readonly refusal: never;
+    };
+
     // Lists the past runs of the tasks, newest first, 50 at a time, each with how it ended, what it used, what started it and the first line of its report. passed lists the times that came late or were skipped, and why, from since on, or from the last 7 days. Use it to answer what a task did, or why it didn't run. Give a runID to read that run's whole report.
     // effects: tasks.runs
     readonly 'tasks.runs': {

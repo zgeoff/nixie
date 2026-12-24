@@ -13,6 +13,7 @@ import type { ChangedField } from '../definition/types.ts';
 import type { ChangeTaskInput } from '../inputs/change-task-input.ts';
 import { parseDefinitionWords } from '../state/parse-definition-words.ts';
 import type { DefinitionWords } from '../state/parse-definition-words.ts';
+import { parseDefinition } from '../state/parse-definition.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskDefinition } from '../state/stored-definition.ts';
@@ -106,7 +107,19 @@ export async function readChangePlan(
   const wait = await parts.waits.read(tx.wired, task.task_id);
 
   const isWaiting = isWhenChanged || isMended ? when !== null : wait !== null;
-  const isForNextStart = fields.some((one) => one !== 'when' && one !== 'report');
+
+  // A run whose model is gone takes the new one at once.
+  const open = await readOpenRuns(tx, task.task_id);
+
+  const names = new Set(facts.models.map((one) => one.name));
+
+  const isModelGone = open
+    .map((run) => parseDefinition(run.definition).model)
+    .some((model) => model !== null && !names.has(model));
+
+  const isForNextStart = fields.some(
+    (one) => one !== 'when' && one !== 'report' && !(one === 'model' && isModelGone),
+  );
 
   if (task.is_ongoing === 0 && !isWaiting && isForNextStart && task.wait_break === null) {
     return { kind: 'refused', refusal: { kind: 'no-next-start' } };

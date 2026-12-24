@@ -1,6 +1,7 @@
 import type { Refusal } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
 import { collectDisabledNames } from './definition/collect-disabled-names';
+import { collectLostHolds } from './definition/collect-lost-holds';
 import { collectRestingVersions } from './definition/collect-resting-versions';
 import { parseForm } from './definition/parse-form';
 import type { Form } from './definition/parse-form';
@@ -8,6 +9,7 @@ import { parseJson } from './definition/parse-json';
 import { pickMemoryTools } from './tools/pick-memory-tools';
 import { pickTool } from './tools/pick-tool';
 import { pickTools } from './tools/pick-tools';
+import { toToolName } from './tools/to-tool-name';
 import type {
   Excluded,
   PlannedCap,
@@ -323,10 +325,11 @@ function buildPick(source: V1TaskSource, found: Found, options: PlanOptions): Ta
         ...(memoryTools.canWriteOwnNotes && !hasOwnNotes
           ? ["writing the assistant's own notes, which v2 gives only to a task with a trigger"]
           : []),
-        ...(caps.lost.length === 0
-          ? []
-          : [`the caps on ${caps.lost.join(', ')}, which v2 has no such cap for`]),
         ...form.dropped,
+      ],
+      lostHolds: [
+        ...collectLostHolds(form.stored, operations),
+        ...(caps.lost.length === 0 ? [] : [`its caps on ${caps.lost.join(', ')}`]),
       ],
       ...starts,
       definedBy: pickDefinedBy(change?.caller),
@@ -340,6 +343,9 @@ interface Caps {
   // The v1 names of the tools whose cap has no place in v2, such as the one that every task writes with.
   readonly lost: readonly string[];
 }
+
+// A v2 task reports once, with its last answer, so a cap on its reports holds it to nothing more.
+const REPORT_TOOL = 'task_report';
 
 function collectCaps(
   calls: Form['calls'],
@@ -360,7 +366,9 @@ function collectCaps(
 
   return {
     kept,
-    lost: caps.filter((cap) => cap.tool === null).map((cap) => cap.v1Name),
+    lost: caps
+      .filter((cap) => cap.tool === null && toToolName(cap.v1Name) !== REPORT_TOOL)
+      .map((cap) => cap.v1Name),
   };
 }
 

@@ -32,6 +32,7 @@ import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
 import { RESULTS_KEPT_MS } from '../../start/constants.ts';
 import type { Actors } from '../../start/types.ts';
 import { buildDevices } from './build-devices.ts';
+import { buildScriptedModel } from './build-scripted-model.ts';
 import { listTestTaskTools } from './list-test-task-tools.ts';
 import { pickLastInput } from './pick-last-input.ts';
 
@@ -229,7 +230,13 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       ownerName: 'your human',
       isOwner: (actor) => actor.id === USER.id,
       findPrice: () => Promise.resolve(prices.dollarsEach),
-      hasPrices: () => Promise.resolve(prices.dollarsEach !== null),
+
+      // A model that is gone has no price.
+      hasPrices: (_wired, taskModel) =>
+        Promise.resolve(
+          prices.dollarsEach !== null &&
+            (taskModel === null || taskModels.some((one) => one.name === taskModel)),
+        ),
       wakeLimit,
       rules: {
         readProposal: (wired, grant) =>
@@ -254,19 +261,15 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       files: filing.readThreadFile,
       scrubber: { scrubText: (text) => text, scanText: () => null },
       model: {
-        readModel: () =>
-          Promise.resolve({
-            kind: 'ready',
-            provider: 'orchard',
-            choice: { provider: 'orchard', model: 'orchard-large', effort: 'medium' },
-            isPriced: true,
-            profile: null,
-            model: 'orchard-large',
-            contextWindow: model.contextWindow,
-            canLoadTools: options.startsLoaded !== undefined,
-            reaches: [{ origin: 'https://models.orchard.test' }],
-            send: () => Promise.reject(new Error('the scripted model sends nothing')),
-          }),
+        readModel: async (wired, asked) => {
+          const named =
+            asked.feature === 'tasks' ? await tasks.readTaskModel(wired, asked.threadID) : null;
+
+          // The turn of a task waits while the model that the task names is gone.
+          return named === null || taskModels.some((one) => one.name === named)
+            ? buildScriptedModel({ ...model, canLoadTools: options.startsLoaded !== undefined })
+            : { kind: 'model', provider: 'orchard', text: `${named} is gone.` };
+        },
       },
       startsLoaded: options.startsLoaded ?? 'all',
       surfaces: [createToolSurface()],

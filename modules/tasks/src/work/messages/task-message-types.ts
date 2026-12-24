@@ -120,6 +120,14 @@ const said = threads.messages.type({
   formatWords: (shown) => `Message from the task "${shown.name}":\n\n${shown.text}`,
 });
 
+// The same between two tasks. It holds words, so the record of the thread that got it shows it.
+const told = threads.messages.type({
+  hasWords: true,
+  pickShownAs,
+  value: named,
+  formatWords: (shown) => `Message from the task "${shown.name}":\n\n${shown.text}`,
+});
+
 const ended = threads.messages.type({
   pickShownAs,
   value: z.object({ name: z.string(), reason: z.string() }),
@@ -152,6 +160,7 @@ export const TASK_MESSAGE_TYPES = {
   raised,
   toolGone,
   said,
+  told,
   ended,
   waitBroken,
   startMissed,

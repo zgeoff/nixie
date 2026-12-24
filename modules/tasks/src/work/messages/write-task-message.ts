@@ -1,7 +1,8 @@
 import type { ApplyTx, ReadTx, SubjectRef } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { CONVERSATION_ID, MESSAGE_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
 import { readAnsweredAsks } from '../asks/read-answered-asks.ts';
 import { writeAsksAnswered } from '../asks/write-asks-answered.ts';
@@ -123,6 +124,8 @@ async function writeDelivered(
     from: threadID === null ? { action: tx.action } : { thread: threadID },
   };
 
+  const type = task === null ? 'said' : 'told';
+
   const delivered =
     message.from === null
       ? await parts.messages.deliver(tx.wired, receiver.threadID, 'text', {
@@ -132,7 +135,7 @@ async function writeDelivered(
             ...(message.zone === undefined ? {} : { zone: message.zone }),
           },
         })
-      : await parts.messages.deliver(tx.wired, receiver.threadID, 'said', {
+      : await parts.messages.deliver(tx.wired, receiver.threadID, type, {
           ...delivery,
           value: { name: await readTaskName(tx, message.from), text: message.text },
         });
@@ -141,6 +144,10 @@ async function writeDelivered(
     const reason = delivered.kind === 'ended' ? 'ended' : 'not-found';
 
     return buildMessageRefusal(reason);
+  }
+
+  if (threadID !== null && !delivered.wakes) {
+    await writeMessageUnwoken(tx, task ?? message.from, delivered.messageID);
   }
 
   if (task !== null) {
@@ -167,6 +174,22 @@ async function writeDelivered(
           })
         : null,
   };
+}
+
+// Keeps that a message woke nobody, which the thread's own record of it doesn't say.
+async function writeMessageUnwoken(
+  tx: ApplyTx<TasksScope, never>,
+  task: TaskItem | null,
+  messageID: string,
+): Promise<void> {
+  invariant(task !== null, 'a message between threads has a task at one end');
+
+  await tx.append({
+    kind: TASK_KINDS.messageUnwoken,
+    subject: { type: TASK_SUBJECT_TYPE, id: task.task_id },
+    references: [{ role: 'copies', target: { type: MESSAGE_SUBJECT_TYPE, id: messageID } }],
+    clear: { messageID },
+  });
 }
 
 async function readReceiverName(tx: ReadTx<TasksScope>, task: TaskItem | null): Promise<string> {

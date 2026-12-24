@@ -11,6 +11,7 @@ import type { TaskDefinition } from './stored-definition.ts';
 import { toTaskThreadID } from './to-task-thread-id.ts';
 
 const TABLES = [
+  'tasks_unwoken',
   'tasks_changes',
   'tasks_kept',
   'tasks_asks',
@@ -183,6 +184,13 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
           actor_id: event.actorID,
           action_id: kept.clear.actionID,
         })
+        .execute();
+    })
+    .with({ kind: TASK_KINDS.modelTaken }, (taken) => applyModelTaken(db, id, taken.clear.model))
+    .with({ kind: TASK_KINDS.messageUnwoken }, async (unwoken) => {
+      await db
+        .insertInto('tasks_unwoken')
+        .values({ message_id: unwoken.clear.messageID, event_id: event.eventID, task_id: id })
         .execute();
     })
     .exhaustive();
@@ -394,7 +402,25 @@ async function applyEnded(
   }
 }
 
+async function applyModelTaken(db: TasksDb, runID: string, model: string | null): Promise<void> {
+  const run = await db
+    .selectFrom('tasks_runs')
+    .select('definition')
+    .where('run_id', '=', runID)
+    .executeTakeFirst();
+
+  if (run !== undefined) {
+    const definition = { ...parseDefinition(run.definition), model };
+
+    await setRun(db, runID, { definition: JSON.stringify(definition) });
+  }
+}
+
 async function forgetWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> {
+  if (event.kind === TASK_KINDS.messageUnwoken) {
+    await db.deleteFrom('tasks_unwoken').where('event_id', '=', event.eventID).execute();
+  }
+
   if (event.kind !== TASK_KINDS.created) {
     return;
   }

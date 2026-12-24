@@ -6,6 +6,7 @@ import type {
   FeatureImporter,
   ImportReport,
   Mismatch,
+  Refusal,
   StagedStore,
   TableAccount,
   V1Source,
@@ -16,6 +17,7 @@ import type { ConvertedTask } from './check/collect-task-mismatches';
 import { readStagedTasks } from './check/read-staged-tasks';
 import { collectTaskPlan } from './collect-task-plan';
 import type { PlanOptions } from './collect-task-plan';
+import { formatHeldDetail } from './format-held-detail';
 import { pickLimitChange } from './pick-limit-change';
 import type { SetMeter } from './pick-limit-change';
 import { pickTextRangeIssue } from './pick-text-range-issue';
@@ -26,7 +28,8 @@ import type { MissedTimes } from './schedule/pick-missed-times';
 import { pickWaitInput } from './schedule/pick-wait-input';
 import type { TaskWait } from './schedule/pick-wait-input';
 import { readEpochOffsetMinutes } from './schedule/read-epoch-offset-minutes';
-import type { Excluded, PlannedTask, TaskPlan, V1TaskSource } from './types';
+import type { ConversionOutcome, Excluded, PlannedTask, TaskPlan, V1TaskSource } from './types';
+import { writeTaskHeld } from './write-task-held';
 
 export interface CarriedTask {
   readonly afterMs: number;
@@ -175,11 +178,15 @@ function collectRunAccounts(excluded: readonly Excluded[]): Record<string, Table
   );
 }
 
-interface ConversionOutcome {
-  readonly list: 'applied' | 'pending' | 'unrepresentable';
-  readonly detail: string;
-  readonly taskID: string | null;
-}
+const HELD = { kind: 'held' } as const;
+
+// The card for a task that has to arrive paused, which the import declined for the owner.
+const DECLINED: ConversionOutcome = {
+  list: 'unrepresentable',
+  detail:
+    'one of your rules asks before it is created, and a task made from that card would not arrive paused, so the import declined the card. Create the task again in v2',
+  taskID: null,
+};
 
 const NO_WAIT = { kind: 'input', input: null } as const;
 
@@ -203,6 +210,7 @@ async function runConversion(
   const keptTaskIDs = new Set<string>();
   const names = new Set<string>();
 
+  const refusals: Refusal[] = [];
   const soleTaskIDs = collectSoleTaskIDs(plan.tasks);
   const userZone = options.ownerZone ?? 'UTC';
 
@@ -249,7 +257,17 @@ async function runConversion(
       input: buildCreateInput(task, wait),
     });
 
-    const outcome = pickConversionOutcome(result);
+    const isHeld = task.lostHolds.length > 0;
+    const held = isHeld ? await writeTaskHeld(session, result) : HELD;
+
+    if (held.kind === 'loose') {
+      refusals.push({
+        code: 'task-not-paused',
+        detail: `${what} could do more in v2 than v1 let it, and the import couldn't pause it: ${held.detail}. Take ${task.lostHolds.join(' and ')} out of its definition in v1, or withdraw it, stop v1, and import again.`,
+      });
+    }
+
+    const outcome = isHeld && result.kind === 'asked' ? DECLINED : pickConversionOutcome(result);
 
     if (outcome.list !== 'unrepresentable') {
       names.add(task.name.trim());
@@ -276,12 +294,14 @@ async function runConversion(
       });
     }
 
-    const detail = formatOutcomeDetail(outcome, {
-      wait,
-      afterMs: task.afterMs,
-      nowMs: options.readNowMs(),
-      userZone,
-    });
+    const detail = isHeld
+      ? formatHeldDetail(outcome, task, options.readNowMs())
+      : formatOutcomeDetail(outcome, {
+          wait,
+          afterMs: task.afterMs,
+          nowMs: options.readNowMs(),
+          userZone,
+        });
 
     lists[outcome.list].push({ what, detail: `${detail}${formatDropped(outcome, task)}` });
 
@@ -295,6 +315,7 @@ async function runConversion(
 
   return {
     ...lists,
+    ...(refusals.length === 0 ? {} : { refusals }),
     accounted: {
       trigger_definitions: {
         kind: 'rows',

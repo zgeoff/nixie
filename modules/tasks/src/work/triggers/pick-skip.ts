@@ -5,6 +5,10 @@ export interface FiringFacts {
   // nixie, which makes the firing wait and skips nothing.
   readonly heldBy: 'all' | 'cause' | null;
   readonly isRunning: boolean;
+
+  // Whether its run waits for nothing but what it set itself to wait for. What happens may be that very
+  // thing, so the run hears it.
+  readonly isIdle: boolean;
   readonly whileRunning: Fired['whileRunning'];
 }
 
@@ -19,5 +23,9 @@ export function pickSkip(facts: FiringFacts): 'held' | 'working' | 'busy' | null
     return null;
   }
 
-  return facts.whileRunning === 'wait' ? 'busy' : 'working';
+  if (facts.whileRunning === 'wait') {
+    return 'busy';
+  }
+
+  return facts.isIdle ? null : 'working';
 }

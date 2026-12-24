@@ -2,8 +2,7 @@ import type { WriteTx } from '@heynixie/kernel';
 import type { Fired } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
-import type { TasksScope } from '../../types.ts';
-import { readOwnAsks } from '../asks/read-own-asks.ts';
+import type { TaskRunRow, TasksScope } from '../../types.ts';
 import { writeAskedEnded } from '../asks/write-asked-ended.ts';
 import { LATE_MS, TASK_KINDS } from '../constants.ts';
 import { readEarlierStartMs } from '../runs/read-earlier-start-ms.ts';
@@ -13,6 +12,7 @@ import { writeRunClosed } from '../runs/write-run-closed.ts';
 import { writeRunOpened } from '../runs/write-run-opened.ts';
 import { writeStartedMessage } from '../runs/write-started-message.ts';
 import { probeAtWork } from '../state/probe-at-work.ts';
+import { readIdleRun } from '../state/read-idle-run.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
 import { readTask } from '../state/read-task.ts';
 import type { StartedBy, TaskItem, TaskParts } from '../types.ts';
@@ -43,9 +43,11 @@ export async function writeFired(
     ...open.map((run) => ({ type: RUN_SUBJECT_TYPE, id: run.run_id })),
   ]);
 
+  const idle = state.held === null ? await readIdleRun(tx, parts, task) : null;
+
   // What happens, such as a mail, may be what the run waits for, so only a time closes it.
-  if (state.held === null && fired.whileRunning === 'wait') {
-    await writeIdleRunEnded(tx, parts, task);
+  if (idle !== null && fired.whileRunning === 'wait') {
+    await writeIdleRunEnded(tx, parts, task, idle);
   }
 
   const runs = await readOpenRuns(tx, taskID);
@@ -53,6 +55,7 @@ export async function writeFired(
   const reason = pickSkip({
     heldBy: state.held?.scope ?? null,
     isRunning: await probeAtWork(tx, parts, runs),
+    isIdle: idle !== null,
     whileRunning: fired.whileRunning,
   });
 
@@ -90,27 +93,8 @@ async function writeIdleRunEnded(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
   task: TaskItem,
+  run: TaskRunRow,
 ): Promise<void> {
-  const [run] = await readOpenRuns(tx, task.task_id);
-
-  if (task.is_ongoing === 1 || run === undefined || run.limit_meter !== null) {
-    return;
-  }
-
-  const turn = await parts.work.readTurnState(tx.wired, run.thread_id);
-
-  if (turn !== 'over') {
-    return;
-  }
-
-  const asks = await readOwnAsks(tx, task.task_id);
-  const questions = await tx.readOpenQuestions({ type: RUN_SUBJECT_TYPE, id: run.run_id });
-  const waiting = await parts.work.readWaiting(tx.wired, run.thread_id);
-
-  if (asks.length + questions.length + waiting > 0) {
-    return;
-  }
-
   await writeReport(tx, parts, task, run);
   await writeRunClosed(tx, parts, run, { outcome: 'done', failure: null, isThreadOver: true });
   await writeAskedEnded(tx, parts, task.task_id, 'finished');

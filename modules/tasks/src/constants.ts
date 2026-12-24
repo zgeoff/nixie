@@ -4,6 +4,9 @@ export const TASK_SUBJECT_TYPE = 'tasks.task';
 // next run of an ongoing task acts with a fresh capability.
 export const RUN_SUBJECT_TYPE = 'tasks.run';
 
+// A message of any thread, which the threads service keeps.
+export const MESSAGE_SUBJECT_TYPE = 'threads.message';
+
 // The ID a message names the main thread by, beside the IDs of tasks.
 export const CONVERSATION_ID = 'conversation';
 export const MAX_MESSAGE_CHARACTERS = 8000;

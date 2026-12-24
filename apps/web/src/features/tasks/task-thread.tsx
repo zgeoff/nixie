@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Fragment } from 'react';
@@ -22,6 +22,7 @@ export interface TaskThreadProps {
 }
 
 const PAGE_MESSAGES = 50;
+const MOST_MARKED = 200;
 const FIRST_PAGE: string | null = null;
 const timeline = css({ display: 'flex', flexDirection: 'column', gap: '3' });
 
@@ -37,6 +38,7 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
     queryFn: (context) =>
       runRead(nixie, 'threads.read', {
         threadID,
+        include: ['user', 'assistant', 'others'],
         newestFirst: true,
         limit: PAGE_MESSAGES,
         ...(context.pageParam === null ? {} : { after: context.pageParam }),
@@ -47,6 +49,20 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
 
   const turns = useQuery(buildOperationQuery(nixie, 'agent.turns', { threadID, sinceMs: 0 }));
   const entries = (pages.data?.pages ?? []).flatMap((page) => page.entries).toReversed();
+
+  // Only the newest, as many as one read takes.
+  const sentIDs = entries
+    .filter((entry) => 'sentBy' in entry)
+    .map((entry) => entry.messageID)
+    .slice(-MOST_MARKED);
+
+  const marks = useQuery({
+    ...buildOperationQuery(nixie, 'tasks.read-unwoken', { messageIDs: sentIDs }),
+    enabled: sentIDs.length > 0,
+    placeholderData: keepPreviousData,
+  });
+
+  const unwoken = new Set<string>(marks.data?.unwoken);
 
   const notes = useThreadNotes(
     threadID,
@@ -66,6 +82,11 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
       ) : null}
       {turns.isError ? (
         <p role="alert">What its turns did, did not load. {describeCallError(turns.error)}</p>
+      ) : null}
+      {marks.isError ? (
+        <p role="alert">
+          Which messages woke nobody did not load. {describeCallError(marks.error)}
+        </p>
       ) : null}
       {notes.isFailed ? (
         <p role="alert">
@@ -93,7 +114,11 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
             <TurnLine key={`turn/${item.turn.turnID}`} turn={item.turn} />
           ) : (
             <Fragment key={item.entry.messageID}>
-              <EntryItem entry={item.entry} ownTaskID={props.taskID} />
+              <EntryItem
+                entry={item.entry}
+                isUnwoken={unwoken.has(item.entry.messageID)}
+                ownTaskID={props.taskID}
+              />
               {notes.renderAfter(item.entry.messageID)}
             </Fragment>
           ),
@@ -137,9 +162,13 @@ function TurnLine(props: TurnLineProps): ReactNode {
   );
 }
 
-interface EntryItemProps {
+interface EntrySpeakerProps {
   readonly entry: ThreadEntry;
   readonly ownTaskID: string;
+}
+
+interface EntryItemProps extends EntrySpeakerProps {
+  readonly isUnwoken: boolean;
 }
 
 const speaker = css({ display: 'block', fontWeight: 'semibold' });
@@ -163,6 +192,7 @@ function EntryItem(props: EntryItemProps): ReactNode {
       <strong className={speaker}>
         <EntrySpeaker entry={entry} ownTaskID={props.ownTaskID} />
       </strong>
+      {props.isUnwoken ? <p className={pageStyles.muted}>This did not wake its reader.</p> : null}
       {text === null ? (
         <span className={pageStyles.muted}>— forgotten</span>
       ) : (
@@ -176,7 +206,7 @@ function EntryItem(props: EntryItemProps): ReactNode {
   );
 }
 
-function EntrySpeaker(props: EntryItemProps): ReactNode {
+function EntrySpeaker(props: EntrySpeakerProps): ReactNode {
   const entry = props.entry;
 
   if (!('sentBy' in entry)) {

@@ -28,9 +28,11 @@ import { buildMessageTask } from './operations/build-message-task.ts';
 import { buildPostToTask } from './operations/build-post-to-task.ts';
 import { buildRaiseLimits } from './operations/build-raise-limits.ts';
 import { buildReadTask } from './operations/build-read-task.ts';
+import { buildReadUnwoken } from './operations/build-read-unwoken.ts';
 import { buildSendTaskMessage } from './operations/build-send-task-message.ts';
 import { buildStopTask } from './operations/build-stop-task.ts';
 import { buildUndoChange } from './operations/build-undo-change.ts';
+import { writeModelsTaken } from './runs/write-models-taken.ts';
 import { writePricesFound } from './runs/write-prices-found.ts';
 import { writeRequestMetered } from './runs/write-request-metered.ts';
 import { writeRunOpened } from './runs/write-run-opened.ts';
@@ -128,6 +130,7 @@ export function createTasks(options: CreateTasksOptions) {
       'tasks.runs': kit.operation(buildListRuns(parts)),
       'tasks.notices': kit.operation(buildListNotices(parts)),
       'tasks.undo': kit.operation(buildUndoChange(parts)),
+      'tasks.read-unwoken': kit.operation(buildReadUnwoken()),
       'tasks.message': kit.operation(buildMessageTask(parts)),
       'tasks.post': kit.operation(buildPostToTask(parts)),
       'tasks.send': kit.operation(buildSendTaskMessage(parts)),
@@ -153,7 +156,11 @@ export function createTasks(options: CreateTasksOptions) {
       kit.worker({
         name: 'prices',
         everyMs: PRICES_EVERY_MS,
-        work: (context) => context.write((tx) => writePricesFound(tx, parts)),
+        work: (context) =>
+          context.write(async (tx) => {
+            await writeModelsTaken(tx, parts);
+            await writePricesFound(tx, parts);
+          }),
       }),
     ],
   });

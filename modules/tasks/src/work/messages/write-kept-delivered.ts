@@ -39,7 +39,7 @@ export async function writeKeptDelivered(
     };
 
     if (sender !== null) {
-      await parts.messages.deliver(tx.wired, delivery.threadID, 'said', {
+      await parts.messages.deliver(tx.wired, delivery.threadID, 'told', {
         ...shared,
         value: { name: await readTaskName(tx, sender), text: words.text },
       });

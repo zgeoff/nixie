@@ -58,7 +58,9 @@ what.
 - **A task that asks waits for the next message from whoever it asked.** v1 matches a reply to the
   question by an ID.
 - **A time that comes while the task works waits, then is checked against the schedule again.** v1
-  skips it.
+  skips it. When a one-off no longer works and only waits for something it set itself to wait for,
+  the next time of its schedule ends that wait. The task reports first, and then starts fresh. A
+  mail, or anything else that starts it, goes to the waiting task run.
 - **An interrupted task waits for the next message.** v1 goes on by itself.
 - **The assistant may stop a task that works.** v1 leaves that to you, and the assistant can close
   one that rests.
@@ -153,6 +155,7 @@ await act('tasks.set-limits', { default: { turns: 30 }, max: { dollars: 5 } });
 await act('tasks.forget', { taskID });
 await act('tasks.notices', { limit: 50 }); // NEW. The assistant's changes, for the conversation
 await act('tasks.undo', { changeID }); // NEW
+await act('tasks.read-unwoken', { messageIDs }); // NEW. → { unwoken }, those that woke no reader
 await act('kernel.pause', { only: { type: 'tasks.task', id: taskID } }); // and kernel.resume
 await act('agent.interrupt', { threadID }); // ends the turn that works now
 ```
@@ -212,6 +215,7 @@ const tasked = createTasks({
 'tasks.forget': ['you'],
 'tasks.notices': ['you'], // NEW
 'tasks.undo': ['you'], // NEW
+'tasks.read-unwoken': ['you'], // NEW
 
 // The starter rule. What the task then does meets your rules by itself.
 { name: 'allow-tasks', ruling: 'allow', impact: { destinations: 'none' },
@@ -351,8 +355,8 @@ type Passed = Omit<PassedTime, 'reason'> & { reason: PassedTime['reason'] | 'hel
   the next task run. A new `when` replaces the wait in the same commit, and `null` takes it away.
 - A one-off that isn't working and gets `when: null` would never start again, so `tasks.change`
   refuses that and names `tasks.stop`. A one-off that nothing starts again, such as one whose only
-  time has come, ends with the work it does now. A change of anything but its `report` or its `when`
-  is then refused as `no-next-start`.
+  time has come, ends with the work it does now. A change of anything but its `report`, its `when`
+  or a model that is gone is then refused as `no-next-start`.
 - When the only time of an ongoing task has come, a change of its tools doesn't set the wait again,
   and an undo that would bring that time back leaves it without one.
 - When `tasks.create` meets the same name and brief with other settings, its sentence now names
@@ -382,24 +386,36 @@ A turn that finishes ends the task run, unless one of these holds:
 - a card of its own is open;
 - an ask of its own is open;
 - a message that wakes it hasn't been read;
-- It is a one-off, and `countWaits` on its thread is above 0. That counts what the task set with
-  `threads.wait`, and leaves out the trigger that starts the task. Today a one-off ends here, and
-  its wait is lost.
+- the task is a one-off, and `countWaits` on its thread is above 0. That counts what the task set
+  with `threads.wait`, and leaves out the trigger that starts the task. Today a one-off ends here,
+  and its wait is lost.
 
 An ongoing task keeps its thread, so what it set itself to wait for wakes its next task run. Its
 task run ends and reports, because a wait can have no end, and a task run that stayed open for it
 would never report and would miss each start.
 
-A wait of a one-off can have no end too. When its next time finds a task run that waits for nothing
-else, tasks ends that run, sends its report and starts clean. Something that happens, such as a
-mail, closes no run, because it can be what the run waits for. Tasks lets that start go, as it does
-while the run works.
+A wait of a one-off can have no end too. When the next time of its schedule finds a task run that
+waits for nothing else, tasks ends that run with its waits, sends its report and starts clean. A
+task run with an open card or ask goes on, and the start waits for it.
+
+Something that happens, such as a mail, never ends a waiting task run, because it can be the very
+thing that the run waits for. The run hears it and goes on, whatever the trigger's `whileRunning`
+says. Without that, a task that starts when the conversation goes quiet would never start again
+after a wait with no end.
 
 A task run that waits holds no slot, and the task shows as waiting from the end of its turn until
-the next turn opens. The agent service says whether a turn is open.
+the next turn opens. The agent service says whether a turn is open:
 
-What a task says as it starts to wait isn't its report. Until its task run ends, the list and the
-page show the report of the task run before.
+```ts
+// NEW, in place of probeInterrupted, which answers only whether the last turn was interrupted. asking is
+// an open turn with a request to the model out, so a pause shows as requested until that ends.
+work.readTurnState(wired, threadID); // 'asking' | 'open' | 'over' | 'interrupted' | null
+work.isStepping(wired, threadID); // NEW. Whether a step is under way
+```
+
+What a task says as it starts to wait isn't its report. Until that task run ends, the list and the
+task's page show the report of the task run before it. The thread on the task's page still shows
+what the task said.
 
 A task run that finishes at its limit reports first, and then holds. `pickRunEnd` calls it done
 today. The assistant hears of the limit in a message of its own, because the report doesn't mention
@@ -419,8 +435,8 @@ alone.
 2. The next message from the one asked closes the ask and wakes the task. So does any message from
    you. When the message isn't the answer, the task can ask again.
 3. When the task that was asked ends, is stopped or is forgotten, the ask closes, and the task that
-   asked hears why and wakes. The same happens when the task run of a one-off that was asked ends,
-   because the next start opens a thread that never heard the question.
+   asked hears why and wakes. So it does when the task run of a one-off that was asked ends, because
+   the next start opens a thread that never heard the question.
 
 - A task that asks the same one twice has one ask open. After asking two, it waits for both, and
   still wakes for each.
@@ -487,6 +503,12 @@ await parts.work.begin(tx.wired, threadID, {
 - `tasks_skipped` has a row for each `tasks.skipped` event, with its time and reason. Nothing reads
   that event today. `tasks_waits` keeps the ID of each wait a task has had, so its late times still
   show after the wait is replaced or ends.
+- When a message between tasks doesn't wake its reader, `tasks.message-unwoken` holds the ID of the
+  delivered message alone, in the same transaction. `tasks_unwoken` has a row for each, which goes
+  when a forget takes the message. A thread's own record of a message doesn't say whether it woke
+  anyone, so the page asks `tasks.read-unwoken` for the messages that it shows.
+- `tasks.model-taken` holds the name of the model that a run took once its own was gone, so the run
+  keeps that one from then on.
 - `tasks_asks` has a row for each open ask: the task run, whoever was asked, and since when.
 - The name, the brief and a report's words stay in sealed events, and the tables keep only their
   event IDs.
@@ -504,25 +526,27 @@ await parts.work.begin(tx.wired, threadID, {
   came late or were skipped, for every task, with why.
 - **`/tasks/$taskID`** shows the same facts with the whole brief, then the task's thread, drawn as
   the conversation is, with its steps and what it used. The tasks web module also draws the
-  conversation's line for a message, which links here. A message box sends `tasks.post`. When a
-  message between tasks doesn't wake its reader, the result that the sender gets says so.
+  conversation's line for a message, which links here. A message box sends `tasks.post`. A message
+  between tasks says when it didn't wake its reader.
 - Its buttons pause, resume, interrupt, stop and forget. After a pause during a step, the page says
   "Pause requested" until the step ends. Change opens a form for every field of `tasks.change`.
 - The page splits its open actions into queued and begun with
   `kernel.activity({ about, state: 'open' })`. Before a stop, it lists what the stop cancels and
   what runs to its end.
 - A task at a limit shows what it used, with a field for the new limit.
-- `/tasks` also has the default and the most for turns and dollars, since the web client has no
+- `/tasks` also has the default and the most for turns and dollars, because the web client has no
   settings page. Empty is no limit, which is how nixie starts.
 - `describeTaskFile` links to the task's page in place of the list. A forget of the task names what
   goes, through `describeForget`: its brief, its transcripts and its reports.
+- A task's page draws the [working line](./activity.md) beside its spinner while the task works,
+  with `useWorkingLine(threadID)`. In an app with no working line, it draws the spinner alone.
 - The pages, the card and the notices show a trigger in words, through the trigger's optional
   `formatMatch: (match, zone) => string` (NEW, the threads service's). A trigger without it shows
   its description.
 - **After a restore**, the module lists above every page the tasks that were in the middle of
   something, from `threads.read-restored`, which is built. Each links to its page, and says whether
-  a step was open and how many actions wait for an outcome. The list goes when you resume nixie.
-  [Backups](backups.md) has the rest of a restore.
+  a step was open and how many actions wait for an outcome. The list goes when you resume nixie. It
+  stands below the warning of [Backups](backups.md), which has the rest of a restore.
 
 ### When something happens in the middle
 
@@ -532,8 +556,9 @@ await parts.work.begin(tx.wired, threadID, {
   dollar limit holds, because the request may have cost something. After too many tries the task run
   fails, and the assistant hears why.
 - **You remove the task's model.** The task waits, and says which name is gone. It goes on once the
-  name is back. An ongoing task also goes on once you give it another model, and a one-off takes
-  that at its next start.
+  name is back or you give the task another model. The waiting task run takes that model at once, in
+  a one-off too, because it could otherwise block each later start. No other change reaches a
+  one-off that works.
 - **Your stored limits can't be read.** `tasks.create`, `tasks.change` and `tasks.raise-limits` are
   refused. A start from a trigger opens held, as at a limit, and says why. It goes on as soon as you
   set the limits, so no start is lost.
@@ -561,16 +586,14 @@ cleanup of old transcripts and a list page with a stop button. The steps left:
    hold a task run that reports at its limit.
 7. Add `tasks.change`, `tasks.read` and `tasks.runs`, with the new columns, and keep a message for a
    one-off's next start.
-8. Add `tasks.notices` and `tasks.undo`, and the line in the conversation.
-9. Build the three pages and the limits. Once coding is built, it draws its region from `otherWork`.
+8. Add `tasks.notices`, `tasks.undo` and `tasks.read-unwoken`, and the line in the conversation.
+9. Build the three pages, with the region for other work, then the limits on `/tasks`.
 10. Add the list of tasks to check after a restore.
 11. Pass `renderCompaction` on.
 12. Let the [import from v1](import-from-v1.md) carry a task's caps, skills, accounts, model, own
     notes and how it reports, each through its field of `tasks.create`. A task that you keep open,
     or that only a message wakes, comes over as an ongoing task with no `when`. It arrives resting,
-    and your first message starts it. nixie refuses a model, a skill or an account that it doesn't
-    know, so the import leaves those out until it can match their v1 names to what nixie has. Its
-    report names each one.
+    and your first message starts it.
 
 These v1 tests on `main` hold behaviour to carry over:
 
@@ -591,6 +614,12 @@ Extend the `feature-tasks` journeys of `bun verify`:
 - You message, pause, resume and stop a task from its page, after reading what the stop cancels.
 - A task reaches its limit on turns, and you raise it from the page.
 - A one-off waits for something by itself, and goes on when it comes.
+- A one-off waits for something that never comes. The next time of its schedule ends the wait, and
+  you get the report of the first task run before the second begins.
+- A one-off that starts on a mail waits for a mail that never comes. The next mail that would start
+  it goes to the task run that waits, which goes on.
+- An ongoing task waits for something that never comes. It still reports, and still starts at its
+  next time.
 - The assistant changes a schedule. The conversation shows the new next time, and Undo brings the
   old schedule back.
 - You message a one-off between its starts, and its next start answers.
