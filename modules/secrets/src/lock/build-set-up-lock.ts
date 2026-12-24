@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { parseLockPublicKey } from './cipher/parse-lock-public-key.ts';
 import { LOCK_IMPACT } from './constants.ts';
 import { lockInputs } from './lock-inputs.ts';
+import { LOCKS_PROJECTION } from './locks-projection.ts';
 import { readLockSalt } from './read-lock-salt.ts';
 import type { LockOptions, LocksKit } from './types.ts';
 import { writeIdlePairEnd } from './write-idle-pair-end.ts';
@@ -12,7 +13,7 @@ import { writeLockSetUp } from './write-lock-set-up.ts';
 const SENTENCES = {
   'has-lock': 'Locks are set up already.',
   'missing-record':
-    'nixie couldn’t read one of its own records, so it can’t tell whether locks are set up. Status shows the fault. Restart nixie, then try again.',
+    'nixie can’t read one of its records of your locks, so it can’t tell whether they are set up. Restart nixie to read it again. If that doesn’t help, Status shows the fault.',
   'bad-key': 'That is no RSA public key of 3072 bits or more.',
   'no-passkey': 'No passkey of yours has that ID.',
 } as const;
@@ -49,9 +50,9 @@ export function buildSetUpLock(kit: LocksKit, options: LockOptions | null) {
         .select('event_id')
         .executeTakeFirst();
 
-      const isWhole = await tx.readIsWhole();
+      const isWhole = await tx.readIsWhole([LOCKS_PROJECTION.name]);
 
-      // While a projection lacks an event, a pair that seems gone may come back beside a new one.
+      // While the projection lacks an event, a pair that seems gone may come back beside a new one.
       if (pair === undefined && !isWhole) {
         return refuse({ kind: 'missing-record' as const });
       }

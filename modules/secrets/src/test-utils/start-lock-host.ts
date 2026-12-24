@@ -13,6 +13,7 @@ import type { FillPage } from '../use/types.ts';
 import { createStandInBrowser } from './create-stand-in-browser.ts';
 import type { StandInFill } from './create-stand-in-browser.ts';
 import { readStoreRows } from './read-store-rows.ts';
+import { seedMarkedProjection } from './seed-marked-projection.ts';
 import { seedSkippedLock } from './seed-skipped-lock.ts';
 import { seedSkippedPair } from './seed-skipped-pair.ts';
 
@@ -377,6 +378,8 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
     // Leaves the store as a rebuild that skipped the locked secret does, until a start rebuilds it.
     skipLockedSecret: (ref: string) => seedSkippedLock(testHost.store, ref),
+
+    markProjection: (name: string) => seedMarkedProjection(testHost.store, name),
 
     skipPair: () => seedSkippedPair(testHost.store),
 

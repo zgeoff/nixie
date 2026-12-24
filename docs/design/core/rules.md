@@ -310,7 +310,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
   socket's scheme. The rule then matches the [one form](outside-access.md#judging-places) that an
   action writes. nixie reads a stored rule the same way. A name that holds more, such as a path, a
   user name or a port on a host, matches no place, and the rule shows an issue. The same goes for a
-  name with a `*` in the same label as a letter outside ASCII.
+  name with a `*` in the same label as a letter outside ASCII, or in an IP address with a part in
+  octal or hex.
 - `rules.test` gives the ruling that a real action would get, with what the distribution adds:
   widening, `alwaysAsk`, `neverAsk` and an unknown price. It takes `contacts`, `uses` and `price`,
   where null means no known rate. With no `contacts`, the action has none. With no `effects`, it has

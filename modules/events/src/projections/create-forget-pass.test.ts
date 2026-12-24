@@ -101,18 +101,20 @@ test('it reads an owner as whole again once a start rebuilt the projection that 
     forget: () => Promise.reject(new Error('no row for the note')),
   });
 
-  const before = await ctx.store.withReadTransaction((tx) => log.readIsWhole(tx, 'notes'));
+  const before = await ctx.store.withReadTransaction((tx) =>
+    log.readIsWhole(tx, 'notes', ['items']),
+  );
 
   const during = await ctx.store.withWriteTransaction(async (tx) => {
     await log.erase(tx, { eventID: 'e-1' }, ctx.by);
 
-    return log.readIsWhole(tx, 'notes');
+    return log.readIsWhole(tx, 'notes', ['items']);
   });
 
   const after = await ctx.store.withWriteTransaction(async (tx) => {
     await ctx.log.syncProjections(tx);
 
-    return ctx.log.readIsWhole(tx, 'notes');
+    return ctx.log.readIsWhole(tx, 'notes', ['items']);
   });
 
   expect({ before, during, after }).toStrictEqual({ before: true, during: false, after: true });

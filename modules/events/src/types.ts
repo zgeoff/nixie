@@ -318,9 +318,10 @@ export interface EventLog {
   // The seq of the log's record of the last forget, or 0 when nothing was ever forgotten.
   readLastForgetSeq: (tx: ReadTransaction) => Promise<number>;
 
-  // Whether each table projection of the owner holds every event of its kinds. false from the write in
-  // which one skipped an event, until a start rebuilds it whole.
-  readIsWhole: (tx: ReadTransaction, owner: string) => Promise<boolean>;
+  // Whether each named table projection of the owner holds every event of its kinds. false from the
+  // write in which one skipped an event, until a start rebuilds it whole. Throws for a name that the
+  // owner has no projection of.
+  readIsWhole: (tx: ReadTransaction, owner: string, names: readonly string[]) => Promise<boolean>;
 
   // Marks as forgotten each event whose key is gone, as in an old copy joined with newer keys, and
   // drops each key no event uses. Returns how many it erased.

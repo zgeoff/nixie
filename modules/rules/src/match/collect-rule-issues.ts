@@ -110,15 +110,32 @@ const HOST_TEXTS = ['x', '1', '1.1', '1.1.1', ':1', '::1'];
 function isHostName(name: string): boolean {
   return (
     PLACE_LIST_NAME.test(name) ||
-    HOST_TEXTS.some((text) => {
-      const host = normalizeHost(name).replaceAll('*', text);
+    (!isOtherNotation(name) &&
+      HOST_TEXTS.some((text) => {
+        const host = normalizeHost(name).replaceAll('*', text);
 
-      return URL.parse(`https://${host}`)?.hostname === host;
-    })
+        return URL.parse(`https://${host}`)?.hostname === host;
+      }))
+  );
+}
+
+// Whether an IP address with a * writes a part in octal or hex. A request carries plain numbers, so it
+// meets none, and with a letter for the * it would pass as the name of a site.
+function isOtherNotation(host: string): boolean {
+  const parts = host.toLowerCase().split('.');
+
+  return (
+    host.includes('*') &&
+    parts.every((part) => /^(?:[\d*]+|0x[\da-f]*)$/u.test(part)) &&
+    parts.some((part) => /^0[\dx]/u.test(part))
   );
 }
 
 function pickNameFault(name: string, usual: string): string {
+  if (isOtherNotation(name.replace(/^\w+:\/\//u, '').replace(/:[\d*]+$/u, ''))) {
+    return 'an IP address with a * takes each part as a plain number, such as 192.168.1.*';
+  }
+
   const isMixed = name.split('.').some((label) => label.includes('*') && /[^ -~]/u.test(label));
 
   return isMixed ? 'a * can’t share a part of a name with a letter outside ASCII' : usual;

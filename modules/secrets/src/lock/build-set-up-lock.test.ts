@@ -16,10 +16,20 @@ test('it makes no second key pair while the store lacks the row of the first, wh
 
   const rows = await host.readPairRows();
 
-  const refusal = again.kind === 'refused' ? again.refusal : null;
-
-  expect({ refusal, rows }).toStrictEqual({
-    refusal: { kind: 'missing-record' },
+  expect({ again, rows }).toMatchObject({
+    again: { kind: 'refused', refusal: { kind: 'missing-record' } },
     rows: { pairs: 1, recovery: 1, copies: 1 },
   });
+});
+
+test('it sets up locks while only a projection that tells nothing of them lacks an event', async () => {
+  const host = await startLockHost();
+
+  host.live.add('fern');
+
+  await host.markProjection('sites');
+
+  const setUp = await host.setUp(createTestLockClient(), 'fern', 'code-moss');
+
+  expect(setUp.kind).toBe('done');
 });

@@ -218,12 +218,12 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
   wakes a worker, which checks both conditions and ends the pair and its copy in one write. The
   worker waits in a pause and in a restored store. `set-up-lock` itself ends a pair that nothing
   needs, so you can set up locks again without waiting for the worker.
-- While a projection of secrets lacks an event, nixie keeps each lock's key and the key pair,
-  because a secret that seems gone may still be locked. After a start that rebuilds the projection
-  and skips nothing, the worker ends a pair that nothing needs.
-- `set-up-lock` is refused while a projection of secrets lacks an event and shows no pair, because a
-  pair may come back beside the new one. The refusal says that a record is missing, never that locks
-  are set up.
+- While the projection of the secrets or of the locks lacks an event, nixie keeps each lock's key
+  and the key pair, because a secret that seems gone may still be locked. After a start that
+  rebuilds the projection and skips nothing, the worker ends a pair that nothing needs.
+- `set-up-lock` is refused while the projection of the locks lacks an event and shows no pair,
+  because a pair may come back beside the new one. The refusal says that a record is missing, never
+  that locks are set up.
 - A forget of a locked secret can leave the key of its lock, sealed and with nothing to open.
 - `add-lock-copy` takes a copy only for a live passkey. It and `replace-recovery-copy` name the
   public key's digest, and the second also names the version it replaces. A stale one changes

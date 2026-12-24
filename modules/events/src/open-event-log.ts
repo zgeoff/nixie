@@ -278,7 +278,15 @@ export function openEventLog(options: EventLogOptions): EventLog {
     probeHeld: (tx, subject) => probeHeld(tx, subject),
 
     readLastForgetSeq: (tx) => readLastForgetSeq(tx),
-    readIsWhole: (tx, owner) => readIsWhole(tx, owner),
+    readIsWhole: (tx, owner, names) => {
+      const missing = names.find(
+        (name) => !projections.some((held) => held.owner === owner && held.name === name),
+      );
+
+      invariant(missing === undefined, () => `${owner} has no projection named ${missing}`);
+
+      return readIsWhole(tx, owner, names);
+    },
 
     eraseKeyless: async (tx, by) => {
       await refuseUnboundKeyRing(tx, 'erase');
