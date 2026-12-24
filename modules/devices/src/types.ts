@@ -385,7 +385,7 @@ interface TapRequest {
 }
 
 interface TapAsk extends TapRequest {
-  // What the passkey derives a key from, in base64url, for an act that a key goes with.
+  // What the passkey derives a key from, in base64url, for an act that has to do with a key.
   readonly salt?: string;
 }
 

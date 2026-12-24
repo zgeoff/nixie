@@ -173,7 +173,7 @@ type VerifiedTap =
 type AskedTap = Extract<SessionOutputs['askTap'], { kind: 'asked' }>;
 
 interface TapPort {
-  // salt is what the passkey derives a key from, for an act that a key goes with.
+  // salt is what the passkey derives a key from, for an act that has to do with a key.
   readonly ask: (
     request: TapRequest & { readonly salt?: string },
   ) => Promise<
