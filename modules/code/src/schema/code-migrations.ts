@@ -61,13 +61,9 @@ export const CODE_MIGRATIONS: readonly Migration[] = [
     },
   },
   {
-    name: 'mark-kept-streams-and-imported-runs',
+    name: 'mark-kept-streams',
     up: async (db) => {
       await sql`ALTER TABLE code_outputs ADD COLUMN is_stream INTEGER NOT NULL DEFAULT 0`.execute(
-        db,
-      );
-
-      await sql`ALTER TABLE code_runs ADD COLUMN is_imported INTEGER NOT NULL DEFAULT 0`.execute(
         db,
       );
     },

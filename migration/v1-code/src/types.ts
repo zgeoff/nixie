@@ -87,6 +87,10 @@ interface CodeImportCounts {
 
   // kept streams of a program whose call no record describes, so a forget of what it read leaves them
   readonly streamsWithoutInputs: number;
+
+  // code runs that nixie can't link to what they read, so a forget of it leaves what they printed in
+  // v1's own record. A code run is linked only through its kept stream.
+  readonly runsWithoutInputs: number;
   readonly filesForgotten: number;
   readonly filesDiscarded: number;
   readonly filesLost: number;

@@ -60,6 +60,7 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
   let bytesCopied = 0;
   let filesWithoutPath = 0;
   let streamsWithoutInputs = 0;
+  let runsWithoutInputs = 0;
 
   for (const [sequence, files] of groupBySequence(inputs.source.files)) {
     const record = inputs.source.records.get(sequence);
@@ -128,6 +129,12 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
         return file === undefined ? [] : [{ type: FILE_SUBJECT_TYPE, id: file.fileID }];
       });
 
+      const references = [...readFiles, ...read.subjects];
+      const hasStream = runFiles.some((file) => file.isStream);
+      const isLeftBehind = staged === undefined || (references.length > 0 && !hasStream);
+
+      runsWithoutInputs += isLeftBehind ? 1 : 0;
+
       runs.push({
         runID,
         shortID: inputs.newRunShortID(),
@@ -135,7 +142,7 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
         atMs: record.recordedAtMs,
         actorID: inputs.assistantID,
         sourceEventID: inputs.eventIDOf(sequence),
-        inputs: [...readFiles, ...read.subjects],
+        inputs: references,
         files: runFiles,
       });
     }
@@ -210,6 +217,7 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
       bytesCopied,
       filesWithoutPath,
       streamsWithoutInputs,
+      runsWithoutInputs,
       filesForgotten: left.forgotten,
       filesDiscarded: left.discarded,
       filesLost: left.lost,

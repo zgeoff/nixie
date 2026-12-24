@@ -115,7 +115,6 @@ async function setupTest(image: string | null = 'code-test') {
     testHost.host.capability(user, [
       'code.forget',
       'code.read-sent',
-      'code.read-imported',
       'files.open',
       'files.list',
       'files.upload',
@@ -1205,16 +1204,6 @@ test('it shows the first four pictures by path, past the tables beside them, and
     },
     listed: { value: { files: written.map((file) => ({ file })) } },
   });
-});
-
-test('it says that no code run came from version 1 when each one ran here', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeRun('out/leek.txt', 'leek');
-
-  const read = await ctx.user.actByName('code.read-imported', {});
-
-  expect(read).toMatchObject({ kind: 'done', value: { hasImported: false } });
 });
 
 test('it knows a file that a code run wrote, after a forget too, from one that you uploaded', async () => {

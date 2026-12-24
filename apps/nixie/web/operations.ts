@@ -161,16 +161,6 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Returns whether nixie holds code runs brought over from version 1.
-    // effects: code.read-imported
-    readonly 'code.read-imported': {
-      readonly input: Readonly<Record<string, never>>;
-      readonly output: {
-        readonly hasImported: boolean;
-      };
-      readonly refusal: never;
-    };
-
     // Returns which of the files named were sent to {{ owner.name }}, in the order you name them. A file that was never sent, or that nixie forgot, is left out.
     // effects: code.read-sent
     readonly 'code.read-sent': {
