@@ -2175,7 +2175,7 @@ test('it runs a task and a reminder due at the same moment on the timers service
 
     expect({
       tasks,
-      posted: posted.some((text) => text?.includes('Call the plumber')),
+      posted: posted.some((text) => text?.includes('Call the plumber') === true),
     }).toStrictEqual({
       tasks: [{ name: 'Check the gutters', state: 'done' }],
       posted: true,
@@ -2197,7 +2197,7 @@ test('it runs a task and a reminder due at the same moment on the timers service
   expect({
     tasks,
     reminders,
-    texts: texts.filter((text) => text?.includes('Call the plumber')).length,
+    texts: texts.filter((text) => text?.includes('Call the plumber') === true).length,
   }).toStrictEqual({
     tasks: [{ name: 'Check the gutters', state: 'done' }],
     reminders: [
