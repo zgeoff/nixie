@@ -113,7 +113,10 @@ export function QuestionsPage(): ReactNode {
   };
 
   // a card that came back leaves its place empty here, so the lines below it stay where they are
-  const later = cards.filter((card) => card.part === 'later' || card.part === 'back');
+  const later = cards
+    .filter((card) => card.part === 'later' || card.part === 'back')
+    .toSorted((one, other) => one.place - other.place);
+
   const laterCount = pickPart('later').length;
 
   return (

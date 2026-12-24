@@ -49,7 +49,21 @@ test.each([
   [
     'a rule left empty beside a filled one',
     { rules: [{ ...buildEmptyRuleDraft(), effects: 'wallet.pay' }, buildEmptyRuleDraft()] },
-    'Rule 2: say what it allows. An empty rule allows everything.',
+    'Rule 2: say what it allows, such as an action or a place. Without that it allows everything.',
+  ],
+  [
+    'a rule that holds only a price, an end and an exception',
+    {
+      rules: [
+        {
+          ...buildEmptyRuleDraft(),
+          price: '10',
+          ends: '2031-06-04T18:30',
+          rest: '{"except":[{"effects":["wallet.pay"]}]}',
+        },
+      ],
+    },
+    'Rule 1: say what it allows, such as an action or a place. Without that it allows everything.',
   ],
 ])('it refuses %s', (_name, changed, message) => {
   const built = buildMandateInput(

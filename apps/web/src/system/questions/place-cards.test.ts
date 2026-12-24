@@ -68,3 +68,28 @@ test.each([
 
   expect([...placed]).toStrictEqual([['off', part]]);
 });
+
+test('it keeps the cards that came or came back in the order they came', () => {
+  const cards = ['off', 'came', 'asks'].map((id) => ({
+    question: buildMockQuestion({ id, laterUntilMs: id === 'off' ? 2000 : null }),
+    outcome: null,
+  }));
+
+  const earlier = placeCards(
+    cards,
+    new Map([
+      ['off', 'later'],
+      ['asks', 'always'],
+    ]),
+    new Set(),
+    1000,
+  );
+
+  const placed = placeCards(cards, earlier, new Set(), 2000);
+
+  expect([...placed]).toStrictEqual([
+    ['asks', 'always'],
+    ['came', 'new'],
+    ['off', 'back'],
+  ]);
+});

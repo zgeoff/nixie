@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { changeInputSchema } from './constants.ts';
 
 test('it shows a model every field of a change at the root', () => {
-  expect(z.toJSONSchema(changeInputSchema)).toMatchObject({
+  expect(z.toJSONSchema(changeInputSchema, { io: 'input' })).toMatchObject({
     type: 'object',
     properties: { kind: {}, rule: {}, base: {}, body: {} },
     required: ['kind'],

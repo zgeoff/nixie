@@ -5,15 +5,15 @@ import type { QuestionCardView } from './pick-question-cards.ts';
 
 // The part each card stands in. A card keeps its part from when the page first showed it, and one that
 // comes later stands after all the others, so no card moves under your finger. A card that you put off
-// joins those once its time comes.
+// joins those once its time comes. The cards that came or came back are in the order they came.
 export function placeCards(
   cards: readonly QuestionCardView[],
   placed: ReadonlyMap<string, CardPart>,
   busyIDs: ReadonlySet<string>,
   nowMs: number,
 ): ReadonlyMap<string, CardPart> {
-  return new Map(
-    cards.map((card) => {
+  const next = new Map(
+    cards.map((card): [string, CardPart] => {
       const question = card.question;
       const held = placed.get(question.id);
 
@@ -34,4 +34,8 @@ export function placeCards(
       return [question.id, part];
     }),
   );
+
+  const kept = [...placed].filter(([id, part]) => next.get(id) === part);
+
+  return new Map([...kept, ...next]);
 }

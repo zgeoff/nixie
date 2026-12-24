@@ -1185,12 +1185,10 @@ test('it keeps the place of a card that came back, so no line below it moves', a
   const lines = [...(putOff.querySelector('summary + div')?.children ?? [])];
 
   expect({
-    lines: lines.length,
-    kept: lines.filter((line) => line.textContent.startsWith('This came back.')).length,
+    lines: lines.map((line) => line.textContent.startsWith('This came back.')),
     count: rendered.getByText(/^Put off/u).textContent,
   }).toStrictEqual({
-    lines: 2,
-    kept: 1,
+    lines: [true, false],
     count: 'Put off (1)',
   });
 });

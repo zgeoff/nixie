@@ -5,12 +5,7 @@ import type { z } from 'zod';
 import { checkCondition } from '../condition/check-condition.ts';
 import type { Mandates } from '../mandate/create-mandates.ts';
 import { readWordsZone } from '../policy/read-words-zone.ts';
-import {
-  changeInputSchema,
-  changeOutputSchema,
-  changeRefusalSchema,
-  ruleChangeSchema,
-} from '../schema/constants.ts';
+import { changeInputSchema, changeOutputSchema, changeRefusalSchema } from '../schema/constants.ts';
 import type { ChangeInput } from '../schema/constants.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import { readRuleRef } from '../tables/read-rule-ref.ts';
@@ -30,12 +25,7 @@ type ChangeRefusal = z.output<typeof changeRefusalSchema>;
 // Writes, edits, retires or restores a rule. A change that could let more through widens access.
 export function buildChangeRule(
   deps: ChangeRuleDeps,
-): Operation<
-  RulesScope,
-  z.output<typeof changeInputSchema>,
-  z.output<typeof changeOutputSchema>,
-  ChangeRefusal
-> {
+): Operation<RulesScope, ChangeInput, z.output<typeof changeOutputSchema>, ChangeRefusal> {
   const items = deps.items;
 
   const readChange = async (
@@ -109,16 +99,12 @@ export function buildChangeRule(
     output: changeOutputSchema,
     refusal: changeRefusalSchema,
     describeRefusal,
-    check: async (given, tx) => {
-      const input = ruleChangeSchema.parse(given);
-
+    check: async (input, tx) => {
       const refusal = await readRefusal(tx, input);
 
       return refusal === null ? collectConditionIssues(input) : { kind: 'refused', refusal };
     },
-    impact: async (given, tx) => {
-      const input = ruleChangeSchema.parse(given);
-
+    impact: async (input, tx) => {
       const change = await readChange(tx, input);
 
       const item = input.kind === 'write' ? null : await readRuleRef(tx, input.rule);
@@ -133,17 +119,13 @@ export function buildChangeRule(
         ...(item === null ? {} : { uses: [item] }),
       };
     },
-    describe: async (given, tx) => {
-      const input = ruleChangeSchema.parse(given);
-
+    describe: async (input, tx) => {
       const change = await readChange(tx, input);
       const zone = await readWordsZone(deps.readZone, tx.wired);
 
       return renderChange(input, change, zone);
     },
-    apply: async (tx, given) => {
-      const input = ruleChangeSchema.parse(given);
-
+    apply: async (tx, input) => {
       const result = await writeChange(tx, input);
 
       // A mandate ends with the last rule that is still as it wrote it.

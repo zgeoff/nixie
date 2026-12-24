@@ -61,7 +61,7 @@ export const ruleChangeSchema = z.discriminatedUnion('kind', [
 
 export type ChangeInput = z.output<typeof ruleChangeSchema>;
 
-// The same change in one flat object, because a model API shows no fields of a tool whose input is a
+// The same change from one flat object, because a model API shows no fields of a tool whose input is a
 // choice of objects.
 export const changeInputSchema = z
   .strictObject({
@@ -80,13 +80,7 @@ export const changeInputSchema = z
         'The whole rule as it should be. To edit one, repeat what stays the same. Leave it out to retire or restore one.',
       ),
   })
-  .superRefine((input, context) => {
-    const parsed = ruleChangeSchema.safeParse(input);
-
-    for (const issue of parsed.error?.issues ?? []) {
-      context.addIssue({ code: 'custom', path: issue.path, message: issue.message });
-    }
-  });
+  .pipe(ruleChangeSchema);
 
 export const changeOutputSchema = z.object({ rule: z.string(), version: z.int() });
 

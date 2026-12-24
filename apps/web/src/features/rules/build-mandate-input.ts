@@ -1,6 +1,6 @@
 import { parseLocalTime } from '../../system/questions/parse-local-time.ts';
 import { buildRuleBody } from '../../system/rule-form/build-rule-body.ts';
-import type { RuleDraft } from '../../system/rule-form/types.ts';
+import type { RuleBody, RuleDraft } from '../../system/rule-form/types.ts';
 import type { MandateInput } from './types.ts';
 
 export interface MandateDraft {
@@ -38,10 +38,10 @@ export function buildMandateInput(draft: MandateDraft, zone: string): BuiltManda
 
     const { name: _name, ...body } = built.body;
 
-    if (Object.keys(body).every((key) => key === 'ruling' || key === 'note')) {
+    if (!isNarrow(body)) {
       return {
         kind: 'invalid',
-        message: `Rule ${String(index + 1)}: say what it allows. An empty rule allows everything.`,
+        message: `Rule ${String(index + 1)}: say what it allows, such as an action or a place. Without that it allows everything.`,
       };
     }
 
@@ -52,4 +52,17 @@ export function buildMandateInput(draft: MandateDraft, zone: string): BuiltManda
     kind: 'built',
     input: { title: draft.title.trim(), rules, ...(until === null ? {} : { until }) },
   };
+}
+
+// Whether the rule says which actions it allows. A price, an end, a note or an exception alone still
+// leaves every kind of action in.
+function isNarrow(body: Omit<RuleBody, 'name'>): boolean {
+  const { price: _price, ...impact } = body.impact ?? {};
+
+  return (
+    Object.keys(impact).length > 0 ||
+    [body.effects, body.cause, body.subjects, body.uses, body.checks, body.condition].some(
+      (part) => part !== undefined,
+    )
+  );
 }

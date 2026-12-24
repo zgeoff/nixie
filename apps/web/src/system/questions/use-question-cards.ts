@@ -17,6 +17,9 @@ import { useSettledCardCount } from './use-settled-card-count.ts';
 export interface PageCard extends QuestionCardView {
   readonly part: CardPart;
 
+  // where the card stands among all that this page showed, in the order it first showed them
+  readonly place: number;
+
   // whether each name on this card and the cards above it has loaded or failed
   readonly areNamesSettled: boolean;
 
@@ -45,7 +48,7 @@ interface PageTrackedQuestion extends TrackedQuestion {
   readonly listReadAtMs: number;
 }
 
-const PARTS: readonly CardPart[] = ['unknown', 'always', 'routine', 'later', 'new', 'back'];
+const PARTS: readonly CardPart[] = ['unknown', 'always', 'routine', 'later'];
 
 // The cards of one page, or of the pop-up. Each question keeps its card and its place, with how it
 // ended, until you leave.
@@ -72,9 +75,15 @@ export function useQuestionCards(input: InputOf<'kernel.questions'>): QuestionCa
   const views = pickQuestionCards(open, seen, tracked, nowMs);
   const parts = placeCards(views, placed, busyIDs, nowMs);
 
-  const shown = PARTS.flatMap((part) =>
-    views.filter((view) => parts.get(view.question.id) === part),
-  );
+  const byID = new Map(views.map((view) => [view.question.id, view]));
+
+  // The cards that came or came back stand last, in the order they came.
+  const arrived = [...parts].filter((entry) => entry[1] === 'new' || entry[1] === 'back');
+
+  const shown = [
+    ...PARTS.flatMap((part) => views.filter((view) => parts.get(view.question.id) === part)),
+    ...arrived.flatMap(([id]) => byID.get(id) ?? []),
+  ];
 
   const settledCount = useSettledCardCount(shown.map((view) => view.question));
 
@@ -94,6 +103,7 @@ export function useQuestionCards(input: InputOf<'kernel.questions'>): QuestionCa
     cards: shown.map((view, index) =>
       buildPageCard(view, {
         part: parts.get(view.question.id) ?? 'new',
+        place: views.indexOf(view),
         areNamesSettled: index < settledCount,
         isRedrawAwaited: view.isRedrawDue === true && isListOlderThanAnswer(view.question),
       }),
@@ -124,7 +134,7 @@ export function useQuestionCards(input: InputOf<'kernel.questions'>): QuestionCa
 
 function buildPageCard(
   view: QuestionCardView,
-  place: Pick<PageCard, 'part' | 'areNamesSettled' | 'isRedrawAwaited'>,
+  place: Pick<PageCard, 'part' | 'place' | 'areNamesSettled' | 'isRedrawAwaited'>,
 ): PageCard {
   return { ...view, ...place };
 }

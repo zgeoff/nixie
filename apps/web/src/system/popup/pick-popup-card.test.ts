@@ -3,7 +3,12 @@ import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { buildDismissKey, pickPopupCard } from './pick-popup-card.ts';
 
 function setupTest() {
-  const place = { part: 'always', areNamesSettled: true, isRedrawAwaited: false } as const;
+  const place = {
+    part: 'always',
+    place: 0,
+    areNamesSettled: true,
+    isRedrawAwaited: false,
+  } as const;
 
   const older = {
     ...place,
