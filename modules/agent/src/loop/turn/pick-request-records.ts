@@ -1,5 +1,5 @@
 import type { LoopRecord } from '../state/types.ts';
-import { collectOpenTurnStart } from './collect-open-turn-start.ts';
+import { collectRebuiltTurn } from './collect-rebuilt-turn.ts';
 import { dropOmittedTurns } from './drop-omitted-turns.ts';
 import { isKeptInCompaction } from './is-kept-in-compaction.ts';
 
@@ -37,7 +37,7 @@ export function pickRequestRecords(allRecords: readonly LoopRecord[]): RequestRe
       shown: [
         ...(compacted === undefined ? [] : [compacted]),
         ...inputs,
-        ...collectOpenTurnStart(before),
+        ...collectRebuiltTurn(before, opening.reason),
         opening,
         ...after,
       ],

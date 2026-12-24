@@ -2176,6 +2176,154 @@ test('it lets a waiting turn go on with another provider that the user chooses, 
   });
 });
 
+test('it gives the model that a turn moves to the calls and results of the turn so far, without the reasoning', async () => {
+  const ctx = await setupTest({ tools: [buildNoteTool()] });
+
+  ctx.script(
+    {
+      reasoning: [{ type: 'reasoning', text: 'A note is best.', signature: 'sig-note' }],
+      toolUses: [{ name: 'notes_write', input: { text: 'Water the ferns.' } }],
+    },
+    { fail: { error: 'auth', detail: 'the reply was a 401' } },
+    { text: 'It is saved.' },
+  );
+
+  await ctx.say('Save a note about the ferns.');
+  await ctx.settle();
+
+  ctx.model.provider = 'orchard';
+
+  await ctx.connect('orchard');
+  await ctx.settle();
+
+  expect({
+    messages: ctx.requests[2]?.messages,
+    uses: ctx.uses.length,
+    log: await ctx.readLog(),
+  }).toStrictEqual({
+    messages: [
+      { role: 'user', text: expect.stringContaining('Save a note about the ferns.') },
+      {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool-use',
+            id: expect.any(String),
+            name: 'notes_write',
+            input: { text: 'Water the ferns.' },
+          },
+        ],
+        source: expect.any(Object),
+      },
+      {
+        role: 'result',
+        toolUseID: expect.any(String),
+        name: 'notes_write',
+        isError: false,
+        text: 'Saved note n1: {"text":"Water the ferns."}',
+      },
+    ],
+    uses: 1,
+    log: ['said: It is saved.', 'turn finished'],
+  });
+});
+
+test('it takes a forgotten result from the model that a turn moved to, and says that the calls are gone', async () => {
+  const ctx = await setupTest({
+    tools: [
+      {
+        ...buildNoteTool(),
+        answer: () => ({
+          kind: 'done',
+          text: 'The gate code is 4417.',
+          isError: false,
+          sources: [{ type: 'threads.message', id: codeID.value }],
+          isPrivate: false,
+        }),
+      },
+    ],
+  });
+
+  const codeID = { value: '' };
+
+  ctx.script(
+    { text: 'Noted.' },
+    { toolUses: [{ name: 'notes_write', input: { text: 'Look up the gate.' } }] },
+    { fail: { error: 'auth', detail: 'the reply was a 401' } },
+  );
+
+  codeID.value = await ctx.say('Remember the gate.');
+
+  await ctx.settle();
+  await ctx.say('Is the gate open?');
+  await ctx.settle();
+
+  const held = ctx.scriptHeld({ text: 'The code is 4417.' });
+
+  ctx.script({ text: 'I will look again.' });
+
+  ctx.model.provider = 'orchard';
+
+  await ctx.connect('orchard');
+
+  await held.entered;
+
+  await ctx.forget(codeID.value);
+
+  held.release();
+
+  await ctx.settle();
+
+  const renewals = await ctx.readRenewals();
+
+  expect({
+    renewals,
+    moved: ctx.requests[3]?.messages.at(-1),
+    rebuilt: ctx.requests[4]?.messages,
+    hasCode: JSON.stringify(ctx.requests[4]?.messages).includes('4417'),
+  }).toStrictEqual({
+    renewals: ['model', 'forget'],
+    moved: {
+      role: 'result',
+      toolUseID: expect.any(String),
+      name: 'notes_write',
+      isError: false,
+      text: 'The gate code is 4417.',
+    },
+    rebuilt: [
+      { role: 'user', text: expect.stringContaining('Noted.') },
+      { role: 'user', text: expect.stringContaining('Is the gate open?') },
+    ],
+    hasCode: false,
+  });
+});
+
+test('it says that calls are gone to the model that a turn moves to after a rebuild took them out', async () => {
+  const ctx = await setupTest({ tools: [buildNoteTool()] });
+
+  ctx.script(
+    { toolUses: [{ name: 'notes_write', input: { text: 'Water the ferns.' } }] },
+    { fail: { error: 'overflow', detail: 'prompt is too long' } },
+    { fail: { error: 'auth', detail: 'the reply was a 401' } },
+    { text: 'I will check first.' },
+  );
+
+  await ctx.say('Save a note about the ferns.');
+  await ctx.settle();
+
+  ctx.model.provider = 'orchard';
+
+  await ctx.connect('orchard');
+  await ctx.settle();
+
+  const renewals = await ctx.readRenewals();
+
+  expect({ renewals, messages: ctx.requests[3]?.messages }).toStrictEqual({
+    renewals: ['overflow', 'definitions'],
+    messages: [{ role: 'user', text: expect.stringContaining('Save a note about the ferns.') }],
+  });
+});
+
 test('it ends a request whose model says nothing for too long, and tries again', async () => {
   const ctx = await setupTest({ silentAfterMs: 60_000 });
 

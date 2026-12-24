@@ -1,9 +1,9 @@
 import type { LoopRecord } from '../state/types.ts';
-import { collectOpenTurnStart } from './collect-open-turn-start.ts';
+import { collectRebuiltTurn } from './collect-rebuilt-turn.ts';
 import { isKeptInCompaction } from './is-kept-in-compaction.ts';
 
 // The records that the next request shows whole, pictures included, in the log's order. What came before
-// a summary or a rebuild shows as words alone, apart from the messages of the turn that goes on.
+// a summary or a rebuild shows as words alone, apart from what the turn that goes on keeps.
 export function pickSentRecords(records: readonly LoopRecord[]): readonly LoopRecord[] {
   const openingIndex = records.findLastIndex(
     (record) => record.kind === 'compacted' || record.kind === 'renewed',
@@ -14,7 +14,7 @@ export function pickSentRecords(records: readonly LoopRecord[]): readonly LoopRe
   const after = records.slice(openingIndex + 1);
 
   if (opening?.kind === 'renewed') {
-    return [...collectOpenTurnStart(before), ...after];
+    return [...collectRebuiltTurn(before, opening.reason), ...after];
   }
 
   if (opening?.kind === 'compacted') {

@@ -293,6 +293,9 @@ function collectMessages(
 ): ModelMessage[] {
   const messages: ModelMessage[] = [];
 
+  // An answer from before the transcript opened came from the model that the turn moved from.
+  const openedSeq = findOpened(records)?.seq ?? 0;
+
   const toolUseNames = new Map<string, string>();
   const sentTools = new Set(plan.tools.map((tool) => tool.name));
 
@@ -363,9 +366,9 @@ function collectMessages(
         toolUseNames.set(ref.id, ref.name);
       }
 
-      messages.push(
-        restoreToolUseInputs(message, (toolUseID) => findInput(record.eventID, toolUseID)),
-      );
+      const own = record.seq < openedSeq ? dropReasoning(message) : message;
+
+      messages.push(restoreToolUseInputs(own, (toolUseID) => findInput(record.eventID, toolUseID)));
     }
 
     if (record.kind === 'tool-use-ended' && record.outcome !== 'stopped') {
@@ -427,6 +430,23 @@ function buildTextAnswer(text: string): AnswerMessage {
     role: 'assistant',
     content: [{ type: 'text', text }],
     source: { provider: 'nixie', api: 'transcript', model: 'transcript' },
+  };
+}
+
+// Reasoning and signatures go back only to the provider and model that wrote them. The same model may
+// answer at two providers, so its name can't tell them apart.
+function dropReasoning(message: AnswerMessage): AnswerMessage {
+  return {
+    ...message,
+    content: message.content.flatMap((block) => {
+      if (block.type === 'reasoning') {
+        return [];
+      }
+
+      const { signature: _, ...unsigned } = block;
+
+      return [unsigned];
+    }),
   };
 }
 

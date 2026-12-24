@@ -332,6 +332,11 @@ sent with.
   tries at once.
 - That wait holds up only requests to the provider that failed, with the key it failed with. When
   the turn moves to another provider, or you connect a new key, the wait no longer counts.
+- When a turn moves to another model, the new transcript keeps the turn's answers, calls and
+  results, without the reasoning of the old model. The provider adapter gives them the shape that
+  the new model takes. When one of them is forgotten or expires, the transcript is rebuilt without
+  any of them, and says that they are gone. When an earlier rebuild of the turn already took calls
+  out, the new transcript holds none of the turn's calls and says so.
 - Only `cutBy: 'restart'` counts toward the 3.
 - A forget wakes the loop through `step.forgotten`. The loop looks for a record the request was
   built from that lost its words, and for a picture it carries that is gone. When it finds either,
