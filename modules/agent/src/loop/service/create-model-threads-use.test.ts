@@ -339,7 +339,7 @@ test('#readTurnState tells an open turn from one that is over or interrupted, an
 
   await reply.entered;
 
-  const open = await ctx.readTurnState('bed');
+  const asking = await ctx.readTurnState('bed');
 
   await ctx.interrupt();
   await ctx.settle();
@@ -351,9 +351,9 @@ test('#readTurnState tells an open turn from one that is over or interrupted, an
   await ctx.say('Dig again.');
   await ctx.settle();
 
-  expect([none, open, interrupted, await ctx.readTurnState('bed')]).toStrictEqual([
+  expect([none, asking, interrupted, await ctx.readTurnState('bed')]).toStrictEqual([
     null,
-    'open',
+    'asking',
     'interrupted',
     'over',
   ]);
