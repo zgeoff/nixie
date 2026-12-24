@@ -143,6 +143,9 @@ async function writeLinks(nixie: StoryNixie, momentID: string): Promise<void> {
   const remembered = await nixie.act('memory.remember', {
     text: 'The beans like shade.',
     subject: 'shared',
+    gist: 'shade for the beans',
+    topic: 'Garden',
+    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
   });
 
   const itemID = { type: 'memory.item', id: memoryItem.parse(remembered).itemID };
