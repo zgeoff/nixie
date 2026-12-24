@@ -94,8 +94,9 @@ function isListed(entry: Entry, id: string, lists: readonly HeldList[] | undefin
   );
 }
 
+// A payment frame is named by its origin, so a rule may write one in the same ways.
 function toPattern(entry: Entry, name: string): string {
-  if (entry.kind === 'origin') {
+  if (entry.kind === 'origin' || entry.kind === PAYMENT_FRAME) {
     return normalizeOrigin({ name, within: undefined }).origin;
   }
 

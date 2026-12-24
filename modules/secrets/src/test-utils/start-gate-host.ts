@@ -31,7 +31,10 @@ export async function startGateHost() {
       isPasskeyLive: () => Promise.resolve(true),
       readAskedAction: ports.readAskedAction,
       readActionWork: ports.readActionWork,
-      opens: { 'shed.keep-gate-key': (_wired, input) => Promise.resolve([REF.parse(input).ref]) },
+      opens: {
+        'shed.keep-gate-key': (_wired, input) => Promise.resolve([REF.parse(input).ref]),
+        'shed.make-gate-key': (_wired, input) => Promise.resolve([REF.parse(input).ref]),
+      },
     },
   });
 
@@ -81,6 +84,35 @@ export async function startGateHost() {
           return done({ ref: kept.ref });
         },
       }),
+      'shed.make-gate-key': kit.operation({
+        description: 'Makes a gate key and keeps it under the lock of the door password.',
+        input: REF,
+        output: REF,
+        impact: () => widening,
+        describe: () => ({ sentence: 'Make a gate key', fields: [] }),
+        apply: async (tx, input) => {
+          const kept = await keys.put(tx, {
+            make: {},
+            label: 'gate',
+            sites: SENT,
+            lockWith: input.ref,
+          });
+
+          return done({ ref: kept.ref });
+        },
+      }),
+      'shed.send-door': kit.operation({
+        description: 'Lets a request carry the door password.',
+        input: REF,
+        output: REF,
+        impact: () => widening,
+        describe: () => ({ sentence: 'Send the door password', fields: [] }),
+        apply: async (tx, input) => {
+          await keys.put(tx, { ref: input.ref, sites: SENT });
+
+          return done(input);
+        },
+      }),
     },
   });
 
@@ -114,12 +146,12 @@ export async function startGateHost() {
       return locked.value.ref;
     },
 
-    // Keeps the gate key with the key of the door's lock, as a tap brings it.
-    keepGateKey: async (ref: string) => {
-      const opening = await service.readLockNeeds({
-        operation: 'shed.keep-gate-key',
-        input: { ref },
-      });
+    // Keeps a gate key with the key of the door's lock, as a tap brings it.
+    keepGateKey: async (
+      ref: string,
+      operation: 'shed.keep-gate-key' | 'shed.make-gate-key' = 'shed.keep-gate-key',
+    ) => {
+      const opening = await service.readLockNeeds({ operation, input: { ref } });
 
       const copy = opening?.copies[0]?.copy;
 
@@ -137,16 +169,21 @@ export async function startGateHost() {
         { lockID: opening.opens.lockID, key, passkeyID: 'fern' },
         opening.for,
         async (noteAction) => {
-          const result = await you.act('shed.keep-gate-key', { ref }, { onStarted: noteAction });
+          const result = await you.act(operation, { ref }, { onStarted: noteAction });
 
           return result.kind === 'done';
         },
       );
     },
+    sendDoor: (ref: string) => you.act('shed.send-door', { ref }),
     readKept: async () => {
       const list = await host.read(feature, (tx) => keys.list(tx));
 
-      return list.kept.map((kept) => ({ label: kept.label, isLocked: kept.lockID !== null }));
+      return list.kept.map((kept) => ({
+        label: kept.label,
+        isLocked: kept.lockID !== null,
+        sites: kept.sites,
+      }));
     },
   };
 }

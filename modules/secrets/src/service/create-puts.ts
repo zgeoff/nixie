@@ -6,7 +6,9 @@ import type { SecretRef } from '../stored/types.ts';
 import type { ChangedSecret, NewSecret, PutResult, PutSecret, PutTx } from './attach-use.ts';
 import type { createValueWrites } from './create-value-writes.ts';
 import { findCardPart } from './find-card-part.ts';
+import { findLockRefusal } from './find-lock-refusal.ts';
 import { isNarrower } from './is-narrower.ts';
+import { mergeOwnSites } from './merge-own-sites.ts';
 import type { OwnSites, SitesRead } from './own-sites.ts';
 import { parseOwnRef } from './parse-own-ref.ts';
 import { pickSites } from './pick-sites.ts';
@@ -53,6 +55,23 @@ export function createPuts(plan: PutsPlan): Puts {
     return before !== null && isNarrower(given.sites, before);
   };
 
+  // Throws, before anything is written, when the lock of the named secret would hold one that goes to
+  // these sites and can't be locked.
+  const checkLock = async (
+    holder: Holder,
+    tx: PutTx,
+    lockedRef: SecretRef,
+    own: SitesRead,
+  ): Promise<void> => {
+    const lockID = await plan.values.readLockID(tx.wired, lockedRef);
+
+    const refusal = lockID === null ? null : findLockRefusal(own, holder.options);
+
+    if (refusal !== null) {
+      throw new SecretRefusedError(refusal);
+    }
+  };
+
   // A card's code is scrubbed at any length.
   const readIsTooShort = async (
     holder: Holder,
@@ -95,12 +114,17 @@ export function createPuts(plan: PutsPlan): Puts {
 
     const value = asked.make === undefined ? asked.value : createPassword(asked.make);
     const sites = toOwnSites(asked);
+    const lockWith = asked.lockWith === undefined ? undefined : parseOwnRef(holder, asked.lockWith);
+
+    if (lockWith !== undefined) {
+      await checkLock(holder, tx, lockWith, { kind: 'own', ...sites });
+    }
 
     const ref = await plan.values.add(tx.wired, holder.prefix, {
       value,
       label: asked.label,
       shortID: asked.shortID,
-      lockWith: asked.lockWith === undefined ? undefined : parseOwnRef(holder, asked.lockWith),
+      lockWith,
       actionID: tx.action?.id,
     });
 
@@ -138,6 +162,12 @@ export function createPuts(plan: PutsPlan): Puts {
           `an action that changes where a ${holder.options.type} may go says that it widens access`,
         );
       }
+    }
+
+    if (sites !== null) {
+      const kept = await plan.readSites(tx.wired, ref);
+
+      await checkLock(holder, tx, ref, { kind: 'own', ...mergeOwnSites(kept, sites) });
     }
 
     await plan.values.write(tx.wired, ref, value, tx.action?.id);

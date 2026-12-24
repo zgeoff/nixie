@@ -27,11 +27,13 @@ import type {
   PasskeyAddition,
   Stored,
 } from './types.ts';
+import { writeIdleLocksEnd } from './write-idle-locks-end.ts';
 import { writeIdlePairEnd } from './write-idle-pair-end.ts';
 import { writeLockCopy } from './write-lock-copy.ts';
 import { writeLockPartEnd } from './write-lock-part-end.ts';
 
 const DROP_EVERY_MS = 30_000;
+const END_IDLE_EVERY_MS = 60 * 60_000;
 const KEY_BYTES = 32;
 
 export interface LocksPlan {
@@ -151,6 +153,15 @@ export function createLocks(plan: LocksPlan) {
       'secrets.replace-recovery-copy': buildReplaceRecoveryCopy(kit),
       'secrets.reveal': buildReveal(kit, readRevealed),
     },
+
+    // Ends what a forget of a locked secret left without a use. It waits while nixie is held, so it
+    // takes nothing from a store that was restored until you say that it goes on.
+    idleWorker: kit.worker({
+      name: 'end-idle-locks',
+      everyMs: END_IDLE_EVERY_MS,
+      wakesOn: { forgets: true },
+      work: (context) => context.write((tx) => writeIdleLocksEnd(tx)),
+    }),
 
     // Drops a key at once on a pause or a stop, and when nobody asks for it in time.
     worker: kit.worker({

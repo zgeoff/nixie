@@ -16,6 +16,7 @@ import type { StandInFill } from './create-stand-in-browser.ts';
 const REF = z.object({ ref: z.string() });
 const NEW = z.object({ value: z.string(), label: z.string(), lockWith: z.string().optional() });
 const REFS = z.object({ refs: z.array(z.string()) });
+const VERSION = z.object({ secret: REF });
 const TABLES = z.array(z.object({ name: z.string() }));
 const ROWS = z.array(z.record(z.string(), z.unknown()));
 const task = { type: 'safe.task', id: 'task-1' } as const;
@@ -28,6 +29,9 @@ interface AskedAct {
 interface LockHostOptions {
   // The browser that fills a page; a stand-in by default.
   readonly fillPage?: FillPage;
+
+  // running starts the worker loops; none by default.
+  readonly workers?: 'running';
 }
 
 // A host with a safe, whose passwords can be locked, and with the browser's calls to nixie.
@@ -114,6 +118,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
     features: [safe.feature],
     services: [service],
     ports,
+    workers: options.workers ?? 'manual',
     scrubText: service.scrubText,
     log: (...line) => {
       lines.push(JSON.stringify(line));
@@ -214,6 +219,23 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
       return added.value.ref;
     },
+
+    // Forgets a locked secret as you do from outside secrets, by the subject of its locked version.
+    forget: async (ref: string) => {
+      const events = await testHost.readOpenedLog();
+
+      const subject = events.findLast(
+        (event) => VERSION.safeParse(event.envelope.clear).data?.secret.ref === ref,
+      )?.envelope.subject;
+
+      invariant(subject, 'the log holds a version of the secret');
+
+      return you.act('kernel.forget', { subject });
+    },
+
+    // Removes a secret as its feature does.
+    remove: (ref: string) =>
+      testHost.host.writePorts((wired) => safe.passwords.remove({ wired }, ref)),
     lock: async (refs: readonly string[]) => {
       const locked = await you.act('safe.lock', { refs: [...refs] });
 
@@ -351,6 +373,27 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
     // The last forget in the log, which makes a backup due when it moves.
     readLastForgetSeq: () => testHost.read(safe.feature, (tx) => tx.readLastForgetSeq()),
+
+    // How many parts of the locks the store holds.
+    readLockRows: async () => {
+      const [pairs, recovery, copies, locks] = await testHost.store.withReadTransaction((tx) => {
+        const db = EVENTS_OWNER.toTables(tx);
+
+        return Promise.all([
+          sql`select * from secrets_lock_pair`.execute(db),
+          sql`select * from secrets_recovery_copy`.execute(db),
+          sql`select * from secrets_lock_copies`.execute(db),
+          sql`select * from secrets_locks`.execute(db),
+        ]);
+      });
+
+      return {
+        pairs: pairs.rows.length,
+        recovery: recovery.rows.length,
+        copies: copies.rows.length,
+        locks: locks.rows.length,
+      };
+    },
 
     // Every row of the store, and every payload that nixie can open.
     readEverything: async () => {

@@ -7,8 +7,10 @@ import { readLockView } from './read-lock-view.ts';
 import { readRefsToOpen } from './read-refs-to-open.ts';
 import type { AskedAct, KeyFor, LockNeeds, LockOptions } from './types.ts';
 
+const SET_UP = 'secrets.set-up-lock';
+
 const CHANGES_LOCK: ReadonlySet<string> = new Set([
-  'secrets.set-up-lock',
+  SET_UP,
   'secrets.add-lock-copy',
   'secrets.replace-recovery-copy',
 ]);
@@ -33,7 +35,9 @@ export async function readLockNeeds(
 
   const view = await readLockView(tx);
 
-  const salt = view?.salt ?? readLockSalt(tx);
+  // A set-up keeps the salt that every new pair gets, also in place of an idle pair from an earlier
+  // nixie, whose salt is another.
+  const salt = view === null || target.act.operation === SET_UP ? readLockSalt(tx) : view.salt;
   const copies = view?.copies ?? [];
 
   if (CHANGES_LOCK.has(target.act.operation)) {

@@ -11,7 +11,9 @@ import {
 } from '@heynixie/kernel/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { toSettledResult } from '@zgeoff/std';
+import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { createTestLockClient } from '../lock/cipher/test-utils/create-test-lock-client.ts';
 import { withSecrets } from '../sealed/with-secrets.ts';
 import { secrets } from '../service/secrets.ts';
@@ -92,6 +94,17 @@ async function setupTest() {
   return {
     sent,
     store,
+
+    // The subject that holds the present version of a secret.
+    readSubjectID: async (ref: string) => {
+      const read = await store.withReadTransaction((tx) =>
+        sql`select subject_id from secrets_secret_current where ref = ${ref}`.execute(
+          EVENTS_OWNER.toTables(tx),
+        ),
+      );
+
+      return z.tuple([z.object({ subject_id: z.string() })]).parse(read.rows)[0].subject_id;
+    },
 
     // Fills the installation, and gives the refs that the import brought in.
     bringIn: async (given: Given) => {
@@ -411,4 +424,58 @@ test('it refuses an import once the installation is made', async () => {
   const tried = await toSettledResult(ctx.bringInLate({ kept: [], lock: null }));
 
   expect(tried.status).toBe('rejected');
+});
+
+test('it sets up locks that open, in place of the pair that an earlier nixie left with nothing locked', async () => {
+  const ctx = await setupTest();
+
+  const earlier = buildEarlierLock();
+  const client = createTestLockClient();
+
+  const [ref] = await ctx.bringIn({
+    kept: [
+      {
+        feature: 'mail',
+        type: 'account',
+        label: 'Tide shop',
+        sites: { origins: ['https://shop.test'], methods: [], placement: { kind: 'typed' } },
+        sealed: earlier.sealed,
+      },
+    ],
+    lock: earlier.lock,
+  });
+
+  invariant(ref !== undefined, 'the import brought the password in');
+
+  const opened = await ctx.open();
+  const row = await ctx.readSubjectID(ref);
+
+  // The worker that ends an idle pair waits, so the pair of the earlier nixie is still there.
+  await opened.you.act('kernel.pause', {});
+  await opened.you.act('kernel.forget', { subject: { type: 'secrets.secret', id: row } });
+
+  const needs = await opened.service.readLockNeeds({
+    operation: 'secrets.set-up-lock',
+    input: {},
+  });
+
+  invariant(needs, 'a set-up needs the salt');
+
+  const passkey = { kind: 'passkey', passkeyID: 'fern' } as const;
+  const recovery = { kind: 'recovery', code: 'code-moss' } as const;
+
+  const setUp = await opened.you.act('secrets.set-up-lock', {
+    publicKey: client.publicKey,
+    passkeyID: 'fern',
+    copy: client.sealCopy(client.privateKey, passkey, needs.salt),
+    recoveryCopy: client.sealCopy(client.privateKey, recovery, needs.salt),
+  });
+
+  const view = await opened.service.readLock();
+
+  expect({
+    setUp: setUp.kind,
+    salt: view?.salt,
+    opens: client.openCopy(view?.recoveryCopy ?? '', recovery, view?.salt ?? '') !== null,
+  }).toStrictEqual({ setUp: 'done', salt: needs.salt, opens: true });
 });

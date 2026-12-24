@@ -213,6 +213,10 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - `set-up-lock` is refused while a key pair exists.
 - The key pair and its recovery copy stay while anything is locked, with or without a passkey copy.
   They go when nothing is locked and no passkey has a copy.
+- When a passkey ends, or a feature removes or unlocks a secret, they go in the same write. When you
+  forget the last locked secret, a worker that the forget wakes ends them, and checks both
+  conditions in the write that does. The worker waits in a pause and in a restored store. A
+  `set-up-lock` ends an idle pair itself, so you can set up locks again without waiting for it.
 - `add-lock-copy` takes a copy only for a live passkey. It and `replace-recovery-copy` name the
   public key's digest, and the second also names the version it replaces. A stale one changes
   nothing.
@@ -228,7 +232,8 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 ### Locking and opening
 
 - `lock` is refused with no key pair, and when no live passkey has a copy. Only a secret that is
-  typed into a page can be locked, and never one that a sign-in renews.
+  typed into a page can be locked, and never one that a sign-in renews. The same holds for a `put`
+  with `lockWith`, for new sites of a locked secret, and for the import from v1.
 - All refs under one lock belong to one feature. Removing one removes its value alone, and the
   lock's key goes with the last.
 - Locking forgets the value that nixie could open, and takes it off the scrub's list.
@@ -261,6 +266,8 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - The tab's top address is `https`. For a password, its origin and the origin of the field's frame
   are both in the binding. For a card, it has the host of the action's one `host` destination, on
   any port. A card with sites of its own must match those too.
+- The shop and the frames are compared as the action wrote them, which is the text that the rules
+  judged and the card showed.
 - A card field sits in the top page, or in an `https` frame directly under it whose origin the
   action names. A frame that changed since stops the fill with `changed`, and paying again asks you
   again.
@@ -278,17 +285,17 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 
 ### What arrives in the middle
 
-| Arrives                | A locked fill                                                                                   | A change to a lock                           |
-| ---------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| a forget               | The action's words go. A fill under way ends first                                              | One commit, so before it or after it         |
-| a pause                | The attempt under way ends. A queued one loses its key at once, and asks again after the resume | is your own action, so it runs               |
-| a stop of the work     | A queued one is dropped with its key                                                            | nothing to stop                              |
-| a restore              | asks for your passkey again                                                                     | The copy's locks and passkeys stand together |
-| a crash or restart     | asks for your passkey again, or ends as unknown after the first key was typed                   | One commit                                   |
-| a silent service       | The send's own limit ends it                                                                    | reaches nothing                              |
-| the same request twice | The key opens once, so a second fill asks again                                                 | A second lock of a locked secret is refused  |
-| an older store         | has none                                                                                        | `lockID` reads as null                       |
-| a rule that now denies | The kernel stops it before the attempt                                                          | The rules judge it as any action             |
+| Arrives                | A locked fill                                                                                   | A change to a lock                                                                           |
+| ---------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| a forget               | The action's words go. A fill under way ends first                                              | One commit, so before it or after it. A worker then ends a lock and a pair that nothing uses |
+| a pause                | The attempt under way ends. A queued one loses its key at once, and asks again after the resume | is your own action, so it runs                                                               |
+| a stop of the work     | A queued one is dropped with its key                                                            | nothing to stop                                                                              |
+| a restore              | asks for your passkey again                                                                     | The copy's locks and passkeys stand together                                                 |
+| a crash or restart     | asks for your passkey again, or ends as unknown after the first key was typed                   | One commit                                                                                   |
+| a silent service       | The send's own limit ends it                                                                    | reaches nothing                                                                              |
+| the same request twice | The key opens once, so a second fill asks again                                                 | A second lock of a locked secret is refused                                                  |
+| an older store         | has none                                                                                        | `lockID` reads as null                                                                       |
+| a rule that now denies | The kernel stops it before the attempt                                                          | The rules judge it as any action                                                             |
 
 ## Contracts shared with other pieces
 

@@ -84,3 +84,63 @@ test('it flags an origin with a path or no scheme, and never a pattern, a list o
     'it names the origin shop.example:8443, and an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, so that name matches no site that nixie can contact',
   ]);
 });
+
+test('it flags each name that no host can have, and never a pattern or another way to write a host', () => {
+  const issues = collectRuleIssues(
+    {
+      name: 'no trackers',
+      ruling: 'deny',
+      impact: {
+        destinations: [
+          {
+            kind: 'host',
+            in: [
+              'shop .example',
+              'good.example@shop.example',
+              '%73hop.example',
+              '*.shop.example',
+              '192.*.1.5',
+              'Bücher.example',
+              '2130706433',
+            ],
+          },
+        ],
+      },
+    },
+    { effects: new Set(), placeLists: new Set(), causeTypes: new Set() },
+  );
+
+  expect(issues).toStrictEqual([
+    'it names the host shop .example, and a host has no scheme, port or path, so that name matches no place',
+    'it names the host good.example@shop.example, and a host has no scheme, port or path, so that name matches no place',
+    'it names the host %73hop.example, and a host has no scheme, port or path, so that name matches no place',
+  ]);
+});
+
+test('it flags a payment frame that is no origin, and never one in capitals or a pattern', () => {
+  const issues = collectRuleIssues(
+    {
+      name: 'no card at the skimmer',
+      ruling: 'deny',
+      impact: {
+        destinations: [
+          {
+            kind: 'payment-frame',
+            in: [
+              'https://skim.example/',
+              'skim.example',
+              'https://SKIM.example',
+              'https://*.skim.example',
+            ],
+          },
+        ],
+      },
+    },
+    { effects: new Set(), placeLists: new Set(), causeTypes: new Set() },
+  );
+
+  expect(issues).toStrictEqual([
+    'it names the payment frame https://skim.example/, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+    'it names the payment frame skim.example, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+  ]);
+});

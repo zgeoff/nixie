@@ -1,5 +1,4 @@
 import type { ActionID, WiredRead, WriteTx } from '@heynixie/kernel';
-import { isTyped } from '../binding/is-typed.ts';
 import { sealLockedValue } from '../lock/cipher/seal-locked-value.ts';
 import type { Locks } from '../lock/create-locks.ts';
 import type { LocksKit, Stored } from '../lock/types.ts';
@@ -11,7 +10,7 @@ import { signBytes } from '../made/sign-bytes.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { ServiceScope } from '../sign-in/sign-ins-plan.ts';
 import type { SecretRef } from '../stored/types.ts';
-import type { SecretScrub, Sites } from '../types.ts';
+import type { SecretScrub } from '../types.ts';
 import { readAllOwnSites, readOwnSites } from './own-sites.ts';
 import type { SitesRead } from './own-sites.ts';
 import type { Running } from './service-parts.ts';
@@ -23,8 +22,8 @@ export interface ValueWritesPlan {
   readonly locks: Pick<Locks, 'dropLock' | 'readKey'>;
   readonly getRunning: () => Running;
 
-  // Where a secret may go, from its own sites or its holder's.
-  readonly findSites: (ref: SecretRef, own: SitesRead) => Sites | null;
+  // Why a secret with these sites of its own can't be locked, or null.
+  readonly findLockRefusal: (ref: SecretRef, own: SitesRead) => string | null;
 
   // Adds the kept value to the scrub as a start would.
   readonly readKeptIntoScrub: (wired: WiredRead, ref: SecretRef) => Promise<void>;
@@ -84,15 +83,10 @@ export function createValueWrites(plan: ValueWritesPlan) {
     for (const ref of refs) {
       const own = await readOwnSites(tx, ref);
 
-      const sites = plan.findSites(ref, own);
+      const refusal = plan.findLockRefusal(ref, own);
 
-      if (sites === null || !isTyped(sites)) {
-        throw new SecretRefusedError('only a secret that nixie types into a page can be locked');
-      }
-
-      // A lock opens for your own tap alone, and a sign-in renews with nobody there.
-      if (own.kind === 'own' && own.signIn !== undefined) {
-        throw new SecretRefusedError('a secret that comes from a sign-in can’t be locked');
+      if (refusal !== null) {
+        throw new SecretRefusedError(refusal);
       }
 
       const read = await stored.readValue(tx, ref);

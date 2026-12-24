@@ -3,6 +3,7 @@ import { checkCondition } from '../condition/check-condition.ts';
 import { PLACE_LIST_NAME } from '../constants.ts';
 import type { InstalledNames, MatchFields, RuleBody } from '../types.ts';
 import { isPatternMatch } from './is-pattern-match.ts';
+import { normalizeHost } from './normalize-host.ts';
 
 // What the client shows about a rule: each effect name no installed feature has, which matches no
 // action until one is installed, each cause type that nothing installed has, each list of places
@@ -45,40 +46,23 @@ export function collectRuleIssues(body: RuleBody, installed: InstalledNames): re
       (name) =>
         `nothing keeps the list ${name}, so that name matches no place until something does`,
     ),
-  );
-
-  const hosts = blocks.flatMap((fields) => {
-    const destinations = fields.impact?.destinations;
-
-    return destinations === undefined || destinations === 'none'
-      ? []
-      : destinations.filter((entry) => entry.kind === 'host').flatMap((entry) => entry.in ?? []);
-  });
-
-  // An IPv6 host is in brackets, which hold its colons.
-  issues.push(
-    ...[...new Set(hosts)]
-      .filter((host) => /[:/]/u.test(host.replace(/^\[.*\]$/u, '')))
+    ...collectPlaceNames(blocks, 'host')
+      .filter((host) => !isHostName(host))
       .map(
         (host) =>
           `it names the host ${host}, and a host has no scheme, port or path, so that name matches no place`,
       ),
-  );
-
-  const origins = blocks.flatMap((fields) => {
-    const destinations = fields.impact?.destinations;
-
-    return destinations === undefined || destinations === 'none'
-      ? []
-      : destinations.filter((entry) => entry.kind === 'origin').flatMap((entry) => entry.in ?? []);
-  });
-
-  issues.push(
-    ...[...new Set(origins)]
+    ...collectPlaceNames(blocks, 'origin')
       .filter((origin) => !isOriginName(origin))
       .map(
         (origin) =>
           `it names the origin ${origin}, and an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, so that name matches no site that nixie can contact`,
+      ),
+    ...collectPlaceNames(blocks, 'payment-frame')
+      .filter((frame) => !isOriginName(frame))
+      .map(
+        (frame) =>
+          `it names the payment frame ${frame}, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame`,
       ),
   );
 
@@ -104,6 +88,31 @@ function collectUnknownCauses(
   ]);
 
   return [...new Set(named)].filter((type) => !causeTypes.has(type));
+}
+
+// Each name once that the rule lists for places of the kind.
+function collectPlaceNames(blocks: readonly MatchFields[], kind: string): readonly string[] {
+  const names = blocks.flatMap((fields) => {
+    const destinations = fields.impact?.destinations;
+
+    return destinations === undefined || destinations === 'none'
+      ? []
+      : destinations.filter((entry) => entry.kind === kind).flatMap((entry) => entry.in ?? []);
+  });
+
+  return [...new Set(names)];
+}
+
+// A * stands for any text, so a pattern may name a host with a letter or a digit there.
+function isHostName(name: string): boolean {
+  return (
+    PLACE_LIST_NAME.test(name) ||
+    ['x', '1'].some((text) => {
+      const host = normalizeHost(name).replaceAll('*', text);
+
+      return URL.parse(`https://${host}`)?.hostname === host;
+    })
+  );
 }
 
 function isOriginName(name: string): boolean {

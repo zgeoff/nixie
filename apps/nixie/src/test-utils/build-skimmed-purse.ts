@@ -5,7 +5,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 
 const CARD = z.object({ card: z.string() });
-const PAY = CARD.extend({ frame: z.string() });
+const PAY = CARD.extend({ shop: z.string(), frame: z.string() });
 const PAID = z.object({ filled: z.boolean() });
 
 // A purse that pays at shop.example, whose checkout shows the payment frame of skim.example. The page
@@ -48,7 +48,7 @@ export function buildSkimmedPurse(vault: Pick<SecretsService, 'unsealing'>) {
         impact: (input) => ({
           ...inside,
           destinations: [
-            { kind: 'host', id: 'shop.example' },
+            { kind: 'host', id: input.shop },
             { kind: 'payment-frame', id: input.frame },
           ],
           contacts: [],

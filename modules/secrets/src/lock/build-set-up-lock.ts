@@ -5,6 +5,7 @@ import { LOCK_IMPACT } from './constants.ts';
 import { lockInputs } from './lock-inputs.ts';
 import { readLockSalt } from './read-lock-salt.ts';
 import type { LockOptions, LocksKit } from './types.ts';
+import { writeIdleLocksEnd } from './write-idle-locks-end.ts';
 import { writeLockCopy } from './write-lock-copy.ts';
 import { writeLockSetUp } from './write-lock-set-up.ts';
 
@@ -32,6 +33,15 @@ export function buildSetUpLock(kit: LocksKit, options: LockOptions | null) {
         return refuse({ kind: 'bad-key' as const });
       }
 
+      const isLive = await options?.isPasskeyLive(tx.wired, input.passkeyID);
+
+      if (isLive !== true) {
+        return refuse({ kind: 'no-passkey' as const });
+      }
+
+      // The worker that ends an idle pair waits while nixie is held.
+      await writeIdleLocksEnd(tx);
+
       const pair = await tx.db
         .selectFrom('secrets_lock_pair')
         .select('event_id')
@@ -39,12 +49,6 @@ export function buildSetUpLock(kit: LocksKit, options: LockOptions | null) {
 
       if (pair !== undefined) {
         return refuse({ kind: 'has-lock' as const });
-      }
-
-      const isLive = await options?.isPasskeyLive(tx.wired, input.passkeyID);
-
-      if (isLive !== true) {
-        return refuse({ kind: 'no-passkey' as const });
       }
 
       await writeLockSetUp(tx, {
