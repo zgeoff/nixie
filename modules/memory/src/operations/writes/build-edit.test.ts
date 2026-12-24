@@ -500,3 +500,63 @@ test('it refuses an edit whose sourceIDs name a forgotten record, and keeps the 
 
   expect(recalled.items.map((item) => item.version)).toStrictEqual([1]);
 });
+
+test('it takes over the sources of the items it merges, and leaves those items active', async () => {
+  const ctx = await setupTest();
+  const letter = await ctx.writeLetter();
+
+  const kept = await readDoneValue(
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+  );
+
+  const merged = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Likes heavy rain',
+      subject: 'owner',
+      sourceIDs: [letter],
+    }),
+  );
+
+  await readDoneValue(
+    ctx.owner.act('memory.edit', {
+      itemID: kept.itemID,
+      version: 1,
+      text: 'Likes rain, the heavier the better',
+      mergedItemIDs: [merged.itemID],
+    }),
+  );
+
+  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [kept.itemID, merged.itemID] });
+
+  expect(
+    readRecalled(recalled).items.map((item) => ({
+      state: item.state,
+      sources: item.sources.map((shown) => shown.source),
+    })),
+  ).toStrictEqual([
+    { state: 'active', sources: [...ctx.labels.sourceIDs, letter] },
+    { state: 'active', sources: [letter] },
+  ]);
+});
+
+test('it refuses to change the subject of a pinned item', async () => {
+  const ctx = await setupTest();
+
+  const pinned = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Name is Robin',
+      subject: 'owner',
+      isPinned: true,
+    }),
+  );
+
+  const edited = await ctx.owner.act('memory.edit', {
+    itemID: pinned.itemID,
+    version: 1,
+    subject: 'shared',
+  });
+
+  expect(edited).toMatchObject({ kind: 'refused', refusal: { kind: 'pinned-subject-move' } });
+});

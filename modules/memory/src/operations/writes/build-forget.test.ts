@@ -6,6 +6,7 @@ import {
   seedDamagedPayload,
   seedStaleProjections,
 } from '@heynixie/events/test-utils';
+import { forgetAndReadTraces } from '@heynixie/kernel/test-utils';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { readDone, readDoneValue } from '../../test-utils/read-done.ts';
 import { readRecalled } from '../../test-utils/read-recalled.ts';
@@ -219,4 +220,80 @@ test('it shows a forgotten item with damaged clear fields as missing, before and
     { kind: 'recalled', items: [], missing: [written.itemID], after: null },
     { kind: 'recalled', items: [], missing: [written.itemID], after: null },
   ]);
+});
+
+test('it forgets several items in one action, and none when one of them changed', async () => {
+  const ctx = await setupTest();
+
+  const first = await readDoneValue(
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+  );
+
+  const second = await readDoneValue(
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes snow', subject: 'owner' }),
+  );
+
+  await ctx.owner.act('memory.retire', { itemID: second.itemID, version: 1 });
+
+  const shown = { itemID: first.itemID, version: 1, state: 'active' as const };
+
+  const stale = await ctx.owner.act('memory.forget', {
+    items: [shown, { itemID: second.itemID, version: 1, state: 'active' }],
+  });
+
+  const kept = await ctx.owner.act('memory.recall', { itemIDs: [first.itemID, second.itemID] });
+
+  const forgotten = await ctx.owner.act('memory.forget', {
+    items: [shown, { itemID: second.itemID, version: 1, state: 'retired' }],
+  });
+
+  expect({
+    stale,
+    kept: readRecalled(kept).items.length,
+    forgotten: readDone(forgotten),
+  }).toStrictEqual({
+    stale: expect.objectContaining({
+      refusal: expect.objectContaining({ kind: 'stale-items', items: [second.itemID] }),
+    }),
+    kept: 2,
+    forgotten: { kind: 'forgotten', itemIDs: [first.itemID, second.itemID] },
+  });
+});
+
+test('it forgets everything in memory, and leaves no words of it anywhere', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.assistant.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Keeps a marmalade cat',
+      gist: 'marmalade cat',
+      subject: 'owner',
+      triggers: ['marmalade cat'],
+    }),
+  );
+
+  await ctx.assistant.act('memory.edit', {
+    itemID: written.itemID,
+    version: 1,
+    text: 'Keeps two cats, one a marmalade cat',
+  });
+
+  await ctx.assistant.act('memory.recall', { query: 'marmalade', includeHistory: true });
+
+  await ctx.assistant.act('memory.context', {
+    threadID: 'thread-1',
+    opens: true,
+    text: 'hello',
+    given: [],
+  });
+
+  await ctx.owner.act('memory.list', { state: 'active', includeHistory: true });
+
+  const traces = await forgetAndReadTraces(ctx, {
+    words: 'marmalade',
+    forget: () => ctx.owner.act('memory.forget', { all: true }),
+  });
+
+  expect(traces.after).toStrictEqual([]);
 });

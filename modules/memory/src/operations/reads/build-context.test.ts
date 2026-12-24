@@ -529,3 +529,90 @@ test('it gives the same context after a restart', async () => {
     ],
   });
 });
+
+test('it never brings an item that the thread wrote or recalled since its transcript opened', async () => {
+  const ctx = await setupTest();
+  const train = await ctx.remember('Takes the early train to Leeds', ['early train']);
+
+  await ctx.inThread('thread-1').act('memory.recall', { itemIDs: [train.itemID] });
+
+  const held = await ctx.readContext('Is the early train running?');
+
+  const other = await readDoneValue(
+    ctx.assistant.act('memory.context', {
+      threadID: 'thread-2',
+      opens: false,
+      text: 'Is the early train running?',
+      given: [],
+    }),
+  );
+
+  expect([held.triggered, other.triggered.map((item) => item.itemID)]).toStrictEqual([
+    [],
+    [train.itemID],
+  ]);
+});
+
+test('it names a forgotten item in the news by its short ID alone, and not when you turned that off', async () => {
+  const ctx = await setupTest();
+  const quiet = await setupTest({ tellsForgets: false });
+  const written = await ctx.remember('Likes rain', []);
+  const hidden = await quiet.remember('Likes rain', []);
+  const before = await ctx.readContext('');
+  const quietBefore = await quiet.readContext('');
+
+  await ctx.owner.act('memory.forget', {
+    items: [{ itemID: written.itemID, version: 1, state: 'active' }],
+  });
+
+  await quiet.owner.act('memory.forget', {
+    items: [{ itemID: hidden.itemID, version: 1, state: 'active' }],
+  });
+
+  const input = { threadID: 'thread-1', opens: false, text: '', given: [] };
+
+  const told = await readDoneValue(
+    ctx.assistant.act('memory.context', { ...input, toldSeq: before.seq }),
+  );
+
+  const untold = await readDoneValue(
+    quiet.assistant.act('memory.context', { ...input, toldSeq: quietBefore.seq }),
+  );
+
+  expect([told.news, untold.news]).toStrictEqual([
+    [
+      {
+        itemID: written.itemID,
+        shortID: written.shortID,
+        change: 'forgotten',
+        wordsVersion: null,
+        text: null,
+        by: 'owner',
+        threadID: null,
+      },
+    ],
+    [],
+  ]);
+});
+
+test('it gives no news of a change to labels alone', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.remember('Likes rain', []);
+  const before = await ctx.readContext('');
+
+  await readDoneValue(
+    ctx.owner.act('memory.edit', { itemID: written.itemID, version: 1, gist: 'likes wet days' }),
+  );
+
+  const after = await readDoneValue(
+    ctx.assistant.act('memory.context', {
+      threadID: 'thread-1',
+      opens: false,
+      text: '',
+      given: [],
+      toldSeq: before.seq,
+    }),
+  );
+
+  expect(after.news).toStrictEqual([]);
+});

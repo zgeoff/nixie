@@ -231,3 +231,67 @@ test('it names each recalled item as a source of the result', async () => {
     ],
   });
 });
+
+test('it opens a topic as one line for each item, its sub-topics too, and lists every topic with its count', async () => {
+  const ctx = await setupTest();
+
+  const cafe = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'The cafe opens at eight',
+      gist: 'cafe hours',
+      topic: 'Places/Cafe',
+      subject: 'owner',
+    }),
+  );
+
+  await ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'shared' });
+
+  const topic = await ctx.assistant.act('memory.recall', { topic: 'places' });
+  const topics = await ctx.assistant.act('memory.recall', { topics: true });
+
+  expect([readDone(topic), readDone(topics)]).toStrictEqual([
+    {
+      kind: 'topic',
+      lines: [
+        {
+          itemID: cafe.itemID,
+          shortID: cafe.shortID,
+          gist: 'cafe hours',
+          topic: 'Places/Cafe',
+          subject: 'owner',
+          isPinned: false,
+          version: 1,
+        },
+      ],
+      total: 1,
+      after: null,
+    },
+    {
+      kind: 'topics',
+      topics: [
+        { topic: 'Places/Cafe', subject: 'owner', count: 1 },
+        { topic: 'Misc', subject: 'shared', count: 1 },
+      ],
+      total: 2,
+      after: null,
+    },
+  ]);
+});
+
+test('it counts what the assistant found, and nothing that you read', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+  );
+
+  await ctx.owner.act('memory.recall', { query: 'rain' });
+  await ctx.assistant.act('memory.recall', { query: 'rain' });
+
+  const read = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
+
+  expect(readRecalled(read).items.map((item) => item.usage)).toStrictEqual([
+    'came up 1 time (1 in searches), last just now',
+  ]);
+});

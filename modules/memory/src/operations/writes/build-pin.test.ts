@@ -166,3 +166,26 @@ test('it names no source for a pin, whose result holds no item text', async () =
 
   expect(pinned).toMatchObject({ kind: 'done', sources: [] });
 });
+
+test('it unpins a retired item', async () => {
+  const ctx = await startMemoryHost();
+
+  const pinned = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Name is Robin',
+      subject: 'owner',
+      isPinned: true,
+    }),
+  );
+
+  await ctx.owner.act('memory.retire', { itemID: pinned.itemID, version: 1 });
+
+  const unpinned = await ctx.owner.act('memory.pin', {
+    itemID: pinned.itemID,
+    version: 1,
+    isPinned: false,
+  });
+
+  expect(unpinned).toMatchObject({ kind: 'done' });
+});

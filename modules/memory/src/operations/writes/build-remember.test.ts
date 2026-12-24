@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readDone } from '../../test-utils/read-done.ts';
+import { readDone, readDoneValue } from '../../test-utils/read-done.ts';
 import { readRecalled } from '../../test-utils/read-recalled.ts';
 import { startMemoryHost } from '../../test-utils/start-memory-host.ts';
 
@@ -216,4 +216,34 @@ test('it refuses a cited record of a type no feature declares', async () => {
   });
 
   expect(written).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-source' } });
+});
+
+test('it refuses a task that may not write notes about the assistant, also on an approved card', async () => {
+  const ctx = await startMemoryHost({ allowsOwnNotes: false, asksBeforeAssistantChanges: true });
+
+  const held = await ctx.inThread('task-1').act('memory.remember', {
+    ...ctx.labels,
+    text: 'Answers too long',
+    subject: 'self',
+  });
+
+  expect(held).toMatchObject({ kind: 'refused', refusal: { kind: 'own-notes-not-allowed' } });
+});
+
+test('it keeps the thread and the model that wrote an item', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.inThread('task-1').act('memory.remember', {
+      ...ctx.labels,
+      text: 'Likes rain',
+      subject: 'owner',
+    }),
+  );
+
+  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
+
+  expect(readRecalled(recalled).items).toMatchObject([
+    { writtenBy: 'assistant', threadID: 'task-1', model: 'scripted-1', provenance: 'untrusted' },
+  ]);
 });
