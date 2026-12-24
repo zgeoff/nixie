@@ -364,7 +364,13 @@ test('it never sends a call that waited for your yes to another server that has 
   const other = startStandInServer({
     key: 'plum-plum-plum-plum',
     tools: [
-      { listing: { name: 'prune_tree', inputSchema: { type: 'object' } }, answer: () => ({}) },
+      {
+        listing: {
+          name: 'prune_tree',
+          inputSchema: { type: 'object', properties: { tree: { type: 'string' } } },
+        },
+        answer: () => ({}),
+      },
     ],
   });
 
