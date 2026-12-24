@@ -217,6 +217,78 @@ test.each([
 });
 
 test.each([
+  { how: 'by passing Bun on', source: 'readBed(Bun);\n' },
+  {
+    how: 'through a default value',
+    source: 'export function openShed(url, Socket = WebSocket) {\n  return new Socket(url);\n}\n',
+  },
+  {
+    how: 'through a shared helper that reads a file',
+    source:
+      "import { readOptionalText } from '@zgeoff/std';\n\nexport const bed = await readOptionalText('/bed');\n",
+  },
+  { how: 'by passing Bun on in an object', source: 'export const shed = buildShed({ Bun });\n' },
+  {
+    how: 'through a default after ??',
+    source: 'export const buildShed = (given) => ({ request: given ?? fetch });\n',
+  },
+  {
+    how: 'through a default for a name taken out of an object',
+    source: 'export const openShed = ({ Socket = WebSocket }) => new Socket();\n',
+  },
+  {
+    how: 'through a default taken apart',
+    source: 'export const openShed = ({ fetch: request } = globalThis) => request();\n',
+  },
+  {
+    how: 'through a name set later',
+    source: 'let runtime;\n\nruntime = Bun;\n\nexport const read = () => runtime;\n',
+  },
+  {
+    how: 'by passing on a shared helper that reads a file',
+    source: "export { readOptionalText as readBed } from '@zgeoff/std';\n",
+  },
+  { how: 'by passing on every shared helper', source: "export * from '@zgeoff/std';\n" },
+  {
+    how: 'through a namespace of the shared helpers',
+    source: "import * as std from '@zgeoff/std';\n\nexport const read = std.readOptionalText;\n",
+  },
+  {
+    how: 'through the shared helpers named as nixie runs',
+    source: "export const read = (await import('@zgeoff/std')).readOptionalText;\n",
+  },
+  {
+    how: 'through a default with its type checked',
+    source:
+      'export const openShed = (Socket = WebSocket satisfies typeof WebSocket) => new Socket();\n',
+  },
+  {
+    how: 'through the shared helpers under one name',
+    source: "import std = require('@zgeoff/std');\n\nexport const read = std.readOptionalText;\n",
+  },
+  {
+    how: 'through a quoted name taken out of an object',
+    source:
+      "export const openShed = ({ ['fetch']: request } = globalThis satisfies object) => request();\n",
+  },
+  {
+    how: 'through the shared lock on a file',
+    source:
+      "import { withFileLock } from '@zgeoff/std/with-file-lock';\n\nexport const lock = withFileLock;\n",
+  },
+])('it refuses an app file outside the entry point that opens something $how', async (row) => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('open-in-entry', {
+    file: 'apps/nixie/src/alpha/alpha.ts',
+    source: row.source,
+    options: { allow: ['apps/nixie/src/main.ts'] },
+  });
+
+  expect(reports).toStrictEqual([{ messageId: 'opened', data: { what: expect.any(String) } }]);
+});
+
+test.each([
   {
     place: 'an entry point that opens a file',
     file: 'apps/nixie/src/main.ts',
@@ -253,6 +325,17 @@ test.each([
     place: 'a part of Bun that opens nothing',
     file: 'apps/nixie/src/alpha/alpha.ts',
     source: 'export const isSame = Bun.deepEquals([], []);\n',
+  },
+  {
+    place: 'a shared helper that opens nothing',
+    file: 'apps/nixie/src/alpha/alpha.ts',
+    source:
+      "import { type readOptionalText, isRecord } from '@zgeoff/std';\n\nexport const isBed = isRecord({});\nexport type Read = typeof readOptionalText;\n",
+  },
+  {
+    place: 'a default that opens nothing',
+    file: 'apps/nixie/src/alpha/alpha.ts',
+    source: 'export const readBed = ({ fetch = null }, name = Bun.version) => fetch ?? name;\n',
   },
 ])('it accepts $place', async (row) => {
   const ctx = await setupTest();

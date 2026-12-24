@@ -23,6 +23,7 @@ import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
 import {
   CONTEXT_CALLER,
   CONVERSATION_FEATURE,
+  MODEL_WAKES,
   TASKS_FEATURE,
   WAKE_LIMIT,
 } from '../start/constants.ts';
@@ -210,7 +211,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       needsPrice: tasked.needsPrice,
     }),
     watchedThreadID: CONVERSATION_THREAD_ID,
-    modelWakesOn: ['models.provider', 'models.settings', 'secrets.secret', 'rules.rule'],
+    modelWakesOn: MODEL_WAKES,
     onRequestPriced: needs.modelChoice.noteRequestEnded,
     ...(copies === null ? {} : { onRequestSent: copies.keepCopy }),
     asks: buildNixieAsks({

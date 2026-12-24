@@ -1,10 +1,11 @@
 import { defineCapabilities } from '@heynixie/kernel';
 import type { Feature } from '@heynixie/kernel';
 import type { NixieOperations } from './build-nixie-features.ts';
-import type { NIXIE_TRIGGERS } from './constants.ts';
+import type { NIXIE_TRIGGERS, NixieFeatureName } from './constants.ts';
 
-// A trigger's row names the conversation, which sets a wait, and the tasks that wait.
-type NixieTrigger = (typeof NIXIE_TRIGGERS)[number];
+// A trigger's row names the conversation, which sets a wait, and the tasks that wait. A feature that is
+// left out has no row for its triggers.
+type NixieTrigger = Extract<(typeof NIXIE_TRIGGERS)[number], `${NixieFeatureName}.${string}`>;
 
 export interface NixieCapabilitiesOptions {
   // Whether a code runner is set. Without one, no thread may ask for a code run.
