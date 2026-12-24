@@ -229,7 +229,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         {
           dataPath: join(testHost.folder, 'nixie.db'),
           rootKeyPath: join(testHost.folder, 'root.key'),
-          zone: 'UTC',
+          homeZone: 'UTC',
         },
         {
           clock: testHost.clock,

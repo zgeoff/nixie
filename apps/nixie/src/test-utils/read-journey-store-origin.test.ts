@@ -45,7 +45,7 @@ async function setupTest() {
       roles: NIXIE_ROLES,
       build: (actors) => {
         const plan = buildNixie(actors, {
-          zone: 'UTC',
+          homeZone: 'UTC',
           clock: systemClock,
           ids: systemIDs,
           log: () => {},

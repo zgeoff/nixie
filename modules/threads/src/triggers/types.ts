@@ -73,6 +73,12 @@ export interface Wait {
   readonly match: JsonValue;
 }
 
+// A wait as the feature that offers its trigger hears of it once it is set.
+export interface NewlySetWait extends Wait {
+  // What it serves, such as a task. Whatever the feature keeps for the wait copies them too.
+  readonly copies: readonly SubjectRef[];
+}
+
 // A wait that ended, as the feature that offers its trigger sees it. match is undefined once what the
 // wait asked for was forgotten.
 export interface StoppedWait extends Omit<Wait, 'match'> {
@@ -132,7 +138,7 @@ export interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
   // Somebody waits from now on, or asks for something else under the same wait. Runs in the
   // setter's commit, as the feature, such as to set a timer for the wait. Setting a wait again with
   // the same match calls it only for a wait that was broken.
-  readonly onWaitSet?: (tx: WriteTx<S>, wait: Wait) => Promise<void>;
+  readonly onWaitSet?: (tx: WriteTx<S>, wait: NewlySetWait) => Promise<void>;
 
   // When a wait may next fire, where the feature knows that ahead, or null.
   readonly readNextAtMs?: (tx: ReadTx<S>, wait: Wait) => Promise<number | null>;

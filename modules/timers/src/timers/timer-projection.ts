@@ -10,6 +10,8 @@ import type {
   TimerSetPayload,
   TimersTables,
 } from '../types.ts';
+import { formatCopies } from './format-copies.ts';
+import { parseFiredClear } from './parse-fired-clear.ts';
 import { parseTimerEvent } from './parse-timer-event.ts';
 import { readTimer } from './read-timer.ts';
 
@@ -18,11 +20,12 @@ import { readTimer } from './read-timer.ts';
 // that event at its place in the log, leaves the same rows as the live erasure.
 export const timerProjection: Projection<TimersTables> = {
   name: 'timers',
-  version: 4,
+  version: 5,
   kinds: Object.values(timerEventKinds),
 
   reset: async (db) => {
     await db.deleteFrom('timers_timers').execute();
+    await db.deleteFrom('timers_passed').execute();
   },
 
   apply: async (db, event) => {
@@ -32,7 +35,7 @@ export const timerProjection: Projection<TimersTables> = {
       .with({ kind: timerEventKinds.deferred }, { kind: timerEventKinds.failed }, (tried) =>
         applyRetry(db, tried.payload),
       )
-      .with({ kind: timerEventKinds.fired }, (ended) => applyFired(db, ended.payload))
+      .with({ kind: timerEventKinds.fired }, (ended) => applyFired(db, event, ended.payload))
       .exhaustive();
   },
 
@@ -42,6 +45,8 @@ export const timerProjection: Projection<TimersTables> = {
       .where('key', '=', event.subject.id)
       .where('set_seq', '<=', event.seq)
       .execute();
+
+    await db.deleteFrom('timers_passed').where('event_id', '=', event.eventID).execute();
   },
 };
 
@@ -58,8 +63,6 @@ async function applySet(db: TimerDb, event: ProjectedEvent, set: TimerSetPayload
     return;
   }
 
-  const copies = event.references.find((reference) => reference.role === 'copies')?.target;
-
   const row = {
     key,
     topic: set.topic,
@@ -69,8 +72,7 @@ async function applySet(db: TimerDb, event: ProjectedEvent, set: TimerSetPayload
     next_try_at_ms: set.dueAtMs,
     attempts: 0,
     state: 'pending' as const,
-    copies_type: copies?.type ?? null,
-    copies_id: copies?.id ?? null,
+    copies: formatCopies(event.references),
   };
 
   await db
@@ -102,7 +104,28 @@ async function applyRetry(
     .execute();
 }
 
-async function applyFired(db: TimerDb, fired: TimerFiredPayload): Promise<void> {
+async function applyFired(
+  db: TimerDb,
+  event: ProjectedEvent,
+  fired: TimerFiredPayload,
+): Promise<void> {
+  const passed = parseFiredClear(event.clear).passed;
+
+  if (passed !== null) {
+    await db
+      .insertInto('timers_passed')
+      .values({
+        event_id: event.eventID,
+        topic: passed.topic,
+        key: passed.key,
+        due_at_ms: passed.dueAtMs,
+        came_at_ms: passed.cameAtMs,
+        missed: passed.missed,
+        reason: passed.reason,
+      })
+      .execute();
+  }
+
   await db
     .updateTable('timers_timers')
     .set({ attempts: fired.attempt, state: 'fired' })

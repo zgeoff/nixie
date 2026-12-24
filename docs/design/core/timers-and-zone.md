@@ -5,9 +5,8 @@
 
 Timers hold each time that a feature sets, once or on a schedule, and hand it to the feature when it
 comes. A schedule in your zone follows the zone of your newest message, so 09:00 stays 09:00 where
-you are. The timers, the schedule rules and the time triggers are built. This design adds one shared
-schedule type with its words, the read of your zone, a zone change that no damaged schedule can
-block, and a limit on how late a repeat may come.
+you are. No damaged schedule can block a change of zone, and a repeat has a limit on how late it may
+come.
 
 ## Shape
 
@@ -27,24 +26,24 @@ flowchart LR
 
 "Built" means that the code does it today. The tests named are v1's, to carry across.
 
-| v1                                                                                                       | v2                                                                         | v1 test                                                                                                                                                                  |
-| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Reads your zone from your newest message that carries one, in any thread, else from the settings         | kept                                                                       | `it finds the zone of the newest owner message that carries one, in any thread`, `it finds no zone when no owner message carries one`                                    |
-| A schedule with a zone of its own keeps it                                                               | kept, built                                                                | `it gives a schedule its own IANA zone`                                                                                                                                  |
-| Fires once for each local date when the zone changes                                                     | kept, built                                                                | `it fires once per local date when the zone changes between fires`                                                                                                       |
-| Moves a skipped clock time to the first moment after the gap, and takes the first of a repeated one      | kept, built                                                                | `it fires once per local day across a spring gap that skips the slot`, `it fires once per local day across an autumn repeat, at the first of the 2 times`                |
-| Fires the newest missed time once, and counts the earlier ones                                           | kept, built                                                                | `it counts every missed slot of a day of downtime and keeps the newest 20`                                                                                               |
-| Skips a repeat more than half an interval late, one with catch-up off, and one outside its hours         | kept. The first is not built: today v2 catches up however late             | `it skips a slot beyond half the interval with too_late`, `it skips a late slot with catch_up_off when catch-up is off`                                                  |
-| Fires a single time however late it is                                                                   | kept, built                                                                | `it fires a one-shot first seeded after its time as a catch-up`                                                                                                          |
-| Keeps a task's time during a pause, and applies the same rules for lateness when you resume              | kept. The half interval is not built                                       | `it fires once as a catch-up when nixie resumes within half the interval of a slot that it held`, `it skips with too_late a slot that nixie held past half the interval` |
-| Lists the times that came late or were skipped, each with a reason                                       | kept, `readPassed` below                                                   | `it reports a catch-up as late, with how late it came`, `it reports a skip with the newest slot that it covers`, `it leaves out a fire on time`                          |
-| Holds a due reminder while all of nixie is paused, and delivers it when the conversation alone is paused | kept                                                                       | `it writes nothing for a conversation target while nixie is paused`, `it fires into a conversation that its owner paused`                                                |
-| Skips one time, or moves it to before the one after                                                      | kept, built                                                                | `it waits while a snooze holds the slot`, `it fires the held slot once its hold ends, however late it is`                                                                |
-| Refuses a schedule with no time in 400 days, or closer together than its caller allows                   | kept, built                                                                | `check-schedule.test.ts`                                                                                                                                                 |
-| Writes a schedule in words, such as "every weekday at 09:00 (Europe/Lisbon)"                             | kept. A single time names its zone too, because you may read it in another | `render-trigger.test.ts`                                                                                                                                                 |
-| Says whether the time it gives came from your message's zone or the settings'                            | kept                                                                       | `it answers in the zone of the newest message`, `it answers in the configured default zone when no message carries a zone`                                               |
-| Goes on after a failed round                                                                             | kept, and wider: one damaged schedule stops no other                       | `it keeps ticking after a failed tick`                                                                                                                                   |
-| An edit of a schedule's words alone keeps its skip and its moved time                                    | kept                                                                       | `it leaves the watermark where it was when only the hash changes`                                                                                                        |
+| v1                                                                                                          | v2                                                                                | v1 test                                                                                                                                                                  |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Reads your zone from your newest message that carries one, in any thread, else from the settings            | kept, built                                                                       | `it finds the zone of the newest owner message that carries one, in any thread`, `it finds no zone when no owner message carries one`                                    |
+| A schedule with a zone of its own keeps it                                                                  | kept, built                                                                       | `it gives a schedule its own IANA zone`                                                                                                                                  |
+| Fires once for each local date when the zone changes                                                        | kept, built                                                                       | `it fires once per local date when the zone changes between fires`                                                                                                       |
+| Moves a skipped clock time to the first moment after the gap, and takes the first of a repeated one         | kept, built                                                                       | `it fires once per local day across a spring gap that skips the slot`, `it fires once per local day across an autumn repeat, at the first of the 2 times`                |
+| Fires the newest missed time once, and counts the earlier ones                                              | kept, built                                                                       | `it counts every missed slot of a day of downtime and keeps the newest 20`                                                                                               |
+| Skips a repeat more than half an interval late, one with catch-up off, and one outside its hours            | kept, built                                                                       | `it skips a slot beyond half the interval with too_late`, `it skips a late slot with catch_up_off when catch-up is off`                                                  |
+| Fires a single time however late it is                                                                      | kept, built                                                                       | `it fires a one-shot first seeded after its time as a catch-up`                                                                                                          |
+| Keeps a task's time during a pause of all of nixie, and applies the same rules for lateness when you resume | kept, built                                                                       | `it fires once as a catch-up when nixie resumes within half the interval of a slot that it held`, `it skips with too_late a slot that nixie held past half the interval` |
+| Lists the times that came late or were skipped, each with a reason                                          | kept, built, `readPassed` below                                                   | `it reports a catch-up as late, with how late it came`, `it reports a skip with the newest slot that it covers`, `it leaves out a fire on time`                          |
+| Holds a due reminder while all of nixie is paused, and delivers it when the conversation alone is paused    | kept, built                                                                       | `it writes nothing for a conversation target while nixie is paused`, `it fires into a conversation that its owner paused`                                                |
+| Skips one time, or moves it to before the one after                                                         | kept, built                                                                       | `it waits while a snooze holds the slot`, `it fires the held slot once its hold ends, however late it is`                                                                |
+| Refuses a schedule with no time in 400 days, or closer together than its caller allows                      | kept, built                                                                       | `check-schedule.test.ts`                                                                                                                                                 |
+| Writes a schedule in words, such as "every weekday at 09:00 (Europe/Lisbon)"                                | kept, built. A single time names its zone too, because you may read it in another | `render-trigger.test.ts`                                                                                                                                                 |
+| Says whether the time it gives came from your message's zone or the settings'                               | kept, built                                                                       | `it answers in the zone of the newest message`, `it answers in the configured default zone when no message carries a zone`                                               |
+| Goes on after a failed round                                                                                | kept, built, and wider: one damaged schedule stops no other                       | `it keeps ticking after a failed tick`                                                                                                                                   |
+| An edit of a schedule's words alone keeps its skip and its moved time                                       | kept, built                                                                       | `it leaves the watermark where it was when only the hash changes`                                                                                                        |
 
 ## Contracts
 
@@ -56,11 +55,13 @@ const threadsService = threads.create({ /* …existing */ homeZone: settings.hom
 const readZone = threadsService.readZone;
 
 const timersService = timers.create({ readZone });
-createTime({ readZone });
+createTime({ readZone, readZoneSource: threadsService.readZoneSource });
 createReminders({ readZone });
 createConversation({ readZone });
 createRules({ readZone, /* … */ });
 createModelWords({ readZone, /* … */ }); // the agent's words for a model
+
+// A context source and an idle wake get the zone that the step read.
 
 await readZone(wired); // → 'Asia/Tokyo'
 
@@ -84,15 +85,18 @@ times: timers.use<RemindersScope>({
   onDue: (tx, due) => deliverReminder(tx, due),
 }),
 
-await kit.uses.times.repeat(tx.wired, { key: reminderID, schedule, payload: {}, copies: reminder });
+await kit.uses.times.repeat(tx.wired, { key: `${reminderID}/dawn`, schedule, payload: {}, copies: [reminder] });
+
+// copies: each subject the time serves. onDue gets the same list, to put on what it keeps.
 
 // The feature's own times that came late or were skipped, newest first, 200 at most.
-await kit.uses.times.readPassed(wired, { sinceMs });
-// → [{ key: reminderID, dueAtMs, cameAtMs: null, missed: 0, reason: 'too-late' }]
+// With keyPrefix, only the times whose key starts with it.
+await kit.uses.times.readPassed(wired, { sinceMs, keyPrefix: `${reminderID}/` });
+// → [{ key: `${reminderID}/dawn`, dueAtMs, cameAtMs: null, missed: 0, reason: 'too-late' }]
 // or, for one that came late, { …, cameAtMs: 1_790_000_000_000, reason: null }
 
 // The time feature's, for the feature whose thread waits, such as tasks.
-const time = createTime({ readZone });
+const time = createTime({ readZone, readZoneSource });
 await time.readPassed(wired, { waitID, sinceMs }); // → [{ dueAtMs, cameAtMs, missed, reason }]
 type PassReason = 'too-late' | 'catch-up-off' | 'outside-hours';
 
@@ -155,25 +159,29 @@ A change of zone:
 - Each schedule moves in a write of its own. One that fails is logged with its key and tried again
   with a back-off, and the others move and fire in the same round.
 - When `readZone` throws, a due time and the next one use the zone the schedule was last armed in.
-  Setting, skipping or moving a time in your zone then fails, and says so.
+  Setting a new time, skipping one or moving one in your zone then fails, and says so. The same
+  timing set again under its key reads no zone.
 - The worker delivers what is due even when the round of zone changes fails.
 
 Due times:
 
-- A feature's times come in the order they were due, and one that fails holds back no other.
+- A feature's times come in the order they were due, and one that fails holds back no other. A
+  repeat that missed several times keeps the place of the first, and names the newest as due.
 - In a pause of all of nixie, a time comes only when a subject in the timer's `copies` was let
-  through, such as a task that you resumed alone. The time feature names what a wait copies on the
-  wait's timer. A resume brings the waiting times at once, and a waiting time keeps no worker busy.
+  through, such as a task that you resumed alone. A feature that offers a trigger gets the wait's
+  `copies` in `onWaitSet`, and puts them on the timer it sets. A resume brings the waiting times at
+  once, and a waiting time keeps no worker busy.
 - A repeat that comes more than half its interval late passes, after downtime and after a pause. A
-  single time, and a time you moved, come however late.
+  single time comes however late. So does a time you moved, unless a later time of its repeat comes
+  in its place.
 - A repeat that comes while its last run still works waits for that run to end. nixie then applies
   the rules for a late time, so it starts, or passes with a reason. Several times that come
   meanwhile make one run.
-- A time that waits counts no failed try. The worker looks at it again each minute, and after a
-  restart.
+- A time that waits counts no failed try. The worker looks at it again each minute, a second before
+  it would be too late, and after a restart.
 - A time that passes keeps why, in clear. `readPassed` gives it to the feature that set it, and
-  gives those that came late too. A time is late when it came as a catch-up, after downtime or a
-  pause.
+  gives those that came late too. A time is late when it came more than 60 seconds after it was due.
+  nixie keeps no record of a time that its feature cancelled as it came.
 - The time feature fires a trigger with `fromMs` as the time that was due, so a time that came
   before a wait's end is heard however late nixie delivers it.
 - A hold on a subject in the timer's `copies` changes nothing. The feature decides in `onDue`.
@@ -198,7 +206,7 @@ Words:
 | a crash or restart     | In the setter's commit                             | The handler's writes and the mark are one commit, so it comes once                                                 | Each schedule moved or not. The next round does the rest                                                             |
 | a silent service       | nothing here calls out                             | `onDue` writes and never calls out                                                                                 | nothing here calls out                                                                                               |
 | the same request twice | The same timing under the same key changes nothing | A handled time never comes again, in any zone                                                                      | The zones match, so nothing is written                                                                               |
-| an older store         | Stored timers have no change of shape              | A pending time of any age comes by the same rules. One that passed before has no reason, and reads as null         | Schedules armed in the settings' zone move within a minute of the upgrade, to the zone of your newest stored message |
+| an older store         | No store is kept yet, so none holds an older shape | A pending time of any age comes by the same rules                                                                  | Schedules armed in the settings' zone move within a minute of the upgrade, to the zone of your newest stored message |
 
 ## Contracts shared with other pieces
 
@@ -217,11 +225,11 @@ Words:
   its own, so a message to a task would be missed, and a distribution with no conversation would
   have no zone.
 - **A schedule's words live in timers.** Tasks, reminders and the pages must read alike.
-- **`readZone` reads messages and keeps no index.** A measured search took about 2 ms over 10,000
-  messages and 39 ms over 100,000, and it stops at the first message with a zone.
-- **Assumes a schedule that can't be opened stops all the others today.** This rests on reading the
-  worker: it moves every schedule in one write before it delivers what is due. Check it with a
-  failing test first. The constraint holds whatever the test shows.
+- **Threads keeps the zone of each of your messages in a table of its own.** An action that opened
+  the message instead would name it as a source, and a forget of the message would erase the result
+  of every action that read a local time. A forget takes the message's row with it.
+- **`conversation.quiet` looks again within an hour.** Its timer comes at the next quiet moment, or
+  an hour from now when that is sooner, so its window follows you to another zone.
 
 ## Accepted risks
 
@@ -232,6 +240,8 @@ Words:
   leaves it.
 - **After you skip or move a time and change zone on the same day, an earlier time that day can be
   passed over,** and nothing reports it. v1 does the same.
+- **A repeat passes with `too-late` when its last run ends in the final second of half the
+  interval,** because the worker takes its last look a second before the limit.
 - **An import brings no zone.** The home zone holds until your first message.
 
 ## Builder decides

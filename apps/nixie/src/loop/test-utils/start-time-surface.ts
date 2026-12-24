@@ -23,7 +23,10 @@ export async function startTimeSurface() {
   });
 
   const testHost = await startTestHost({
-    features: [chores.feature, createTime({ readZone })],
+    features: [
+      chores.feature,
+      createTime({ readZone, readZoneSource: () => Promise.resolve('settings') }).feature,
+    ],
     services: [service, timers.create({ readZone })],
     actors: [user, { id: 'assistant', label: 'Assistant' }],
     startMs: Date.UTC(2027, 0, 1),

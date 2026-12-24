@@ -13,9 +13,6 @@ export interface MemoryContextOptions {
 
   // Whether the status lines of the thread's transcripts say how much is pinned.
   readonly includesStatus: (threadID: string) => boolean;
-
-  // The user's IANA zone, in which each memory shows its days.
-  readonly zone: () => string;
   readonly nowMs: () => number;
 }
 
@@ -47,7 +44,7 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
 
     const blocks = collectContextBlocks(output, {
       told,
-      formatDay: makeDayFormatter(options.zone(), options.nowMs()),
+      formatDay: makeDayFormatter(query.zone, options.nowMs()),
     });
 
     return query.opening !== null && options.includesStatus(query.threadID)

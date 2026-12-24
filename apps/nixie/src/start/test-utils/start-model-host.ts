@@ -96,7 +96,7 @@ export async function startModelHost(plan: ModelHostPlan) {
   const shed = plan.shedURL === undefined ? [] : [buildShedProvider(plan.shedURL)];
 
   const started = await startNixieHost(
-    { ...store, zone: 'UTC' },
+    { ...store, homeZone: 'UTC' },
     {
       ...opened,
       networkSettings: pickNetworkSettings({

@@ -20,7 +20,7 @@ async function setupTest() {
     otherFolder: await mkdtemp(join(root, 'second-')),
     start: async (store: InstalledStore) => {
       const started = await startNixieHost(
-        { ...store, zone: 'UTC' },
+        { ...store, homeZone: 'UTC' },
         {
           clock: systemClock,
           ids: systemIDs,

@@ -19,7 +19,7 @@ function setupTest() {
     readTaskToolNamesWith: (rows: Readonly<Record<string, readonly string[]>>) =>
       buildTestNixie(
         actors,
-        { zone: 'UTC', ids: systemIDs, clock: systemClock, log: () => {} },
+        { homeZone: 'UTC', ids: systemIDs, clock: systemClock, log: () => {} },
         () => ({
           features: [],
           rows,

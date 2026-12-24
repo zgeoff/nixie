@@ -73,8 +73,9 @@ export interface NixieHostDeps {
 }
 
 export interface NixiePlanOptions {
-  // The IANA zone a rule's local time reads in, such as Australia/Sydney.
-  readonly zone: string;
+  // The IANA zone each time is in until a message of the user's carries one, such as
+  // Australia/Sydney.
+  readonly homeZone: string;
 
   // The name the owner's messages show the model. Left out, it is v1's default.
   readonly ownerName?: string;
@@ -113,7 +114,7 @@ export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
 
 export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
   return {
-    zone: () => parts.zone,
+    homeZone: parts.homeZone,
     ownerName: parts.ownerName ?? null,
     model: parts.model ?? null,
     encoder: parts.encoder ?? null,

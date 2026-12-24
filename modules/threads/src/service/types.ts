@@ -46,6 +46,9 @@ export interface ThreadsOptions {
   // Opens the files a message names to the thread that gets it. Left out, a text that names a file
   // is refused, and start refuses a feature's message type that marks one.
   readonly giveFiles?: GiveFiles;
+
+  // The user's IANA zone while no message of theirs carries one. UTC when left out.
+  readonly homeZone?: string;
 }
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
@@ -86,4 +89,13 @@ export interface ThreadsService<Ops extends ThreadsOperations = ThreadsOperation
     action: Pick<ActionOrigin, 'cause'>,
     text: string,
   ) => Promise<boolean>;
+
+  // The user's IANA zone now: that of their newest message on any thread that carries one the runtime
+  // can format, or else homeZone. Hand it to whatever reads a local time.
+  readonly readZone: (wired: WiredRead) => Promise<string>;
+
+  // Whether readZone's answer comes from a message or from homeZone.
+  readonly readZoneSource: (wired: WiredRead) => Promise<ZoneSource>;
 }
+
+export type ZoneSource = 'message' | 'settings';

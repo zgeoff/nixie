@@ -41,7 +41,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
   let probe: ProbeFeature | null = null;
 
   const started = await startTestNixie({
-    config: { dataPath: plan.store.dataPath, rootKeyPath: plan.store.rootKeyPath, zone: 'UTC' },
+    config: { dataPath: plan.store.dataPath, rootKeyPath: plan.store.rootKeyPath, homeZone: 'UTC' },
     ...(plan.network === undefined ? {} : { network: plan.network }),
     add: () => {
       probe = buildProbeFeature(plan.origin);

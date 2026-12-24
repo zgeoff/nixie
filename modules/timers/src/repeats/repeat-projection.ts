@@ -2,6 +2,7 @@ import type { Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
 import { repeatEventKinds } from '../constants.ts';
+import { formatCopies } from '../timers/format-copies.ts';
 import type { TimersTables } from '../types.ts';
 import { parseRepeatClear } from './parse-repeat-clear.ts';
 import type { RepeatClear } from './parse-repeat-clear.ts';
@@ -9,7 +10,7 @@ import { parseRepeatContent } from './parse-repeat-content.ts';
 
 export const repeatProjection: Projection<TimersTables> = {
   name: 'repeats',
-  version: 2,
+  version: 3,
   kinds: Object.values(repeatEventKinds),
   reset: async (db) => {
     await db.deleteFrom('timers_repeats').execute();
@@ -58,8 +59,6 @@ async function applySet(db: RepeatDb, event: ProjectedEvent, set: SetClear): Pro
   // since each time of the repeat would fail later.
   parseRepeatContent(event.data);
 
-  const copies = event.references.find((reference) => reference.role === 'copies')?.target;
-
   const row = {
     key: event.subject.id,
     topic: set.topic,
@@ -70,8 +69,7 @@ async function applySet(db: RepeatDb, event: ProjectedEvent, set: SetClear): Pro
     timer_key: null,
     is_postponed: 0 as const,
     zone: null,
-    copies_type: copies?.type ?? null,
-    copies_id: copies?.id ?? null,
+    copies: formatCopies(event.references),
   };
 
   await db

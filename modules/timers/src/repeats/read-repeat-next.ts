@@ -4,6 +4,7 @@ import { toNormalizedSchedule } from '../schedule/to-normalized-schedule.ts';
 import { readTimer } from '../timers/read-timer.ts';
 import type { TimersScope } from '../types.ts';
 import { readRepeat, readRepeatContent } from './read-repeat.ts';
+import { readScheduleZone } from './read-schedule-zone.ts';
 import type { ReadZone } from './write-repeat-armed.ts';
 
 export interface NextTimesQuery {
@@ -25,9 +26,14 @@ export async function readRepeatNext(
     return [];
   }
 
-  const content = await readRepeatContent(tx, repeat);
+  // The next time alone needs neither the schedule nor the zone.
+  if (query.count <= 1) {
+    return [timer.dueAtMs];
+  }
 
-  const zone = content.schedule.zone === 'owner' ? await readZone(tx.wired) : content.schedule.zone;
+  const content = await readRepeatContent(tx, repeat);
+  const zone = await readScheduleZone(tx, readZone, content.schedule);
+
   const schedule = toNormalizedSchedule(content.schedule);
   const times = [timer.dueAtMs];
 

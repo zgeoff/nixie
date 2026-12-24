@@ -13,7 +13,6 @@ async function setupTest() {
   const readContext = makeMemoryContext({
     includesThread: (threadID) => threadID !== 'task-thread',
     includesStatus: (threadID) => threadID === 'thread-1',
-    zone: () => 'UTC',
     nowMs: () => ctx.clock.now(),
   });
 
@@ -34,6 +33,7 @@ async function setupTest() {
         {
           threadID: 'thread-1',
           text: 'hello',
+          zone: 'UTC',
           epoch: 'epoch-1',
           given: [],
           givenItems: carried.flatMap((block) => block.shownItems ?? []),

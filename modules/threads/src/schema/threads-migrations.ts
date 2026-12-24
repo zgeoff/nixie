@@ -159,4 +159,15 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       await sql`CREATE INDEX threads_waits_thread ON threads_waits (thread_id)`.execute(db);
     },
   },
+  {
+    // The new projection fills the table at the next start.
+    name: 'keep-message-zones',
+    up: async (db) => {
+      await sql`CREATE TABLE threads_zones (
+        seq INTEGER PRIMARY KEY,
+        event_id TEXT NOT NULL UNIQUE,
+        zone TEXT NOT NULL
+      ) STRICT`.execute(db);
+    },
+  },
 ];

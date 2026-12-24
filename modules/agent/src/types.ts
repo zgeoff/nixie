@@ -124,7 +124,9 @@ export type RequestVerdict = 'go-on' | 'limit';
 
 export interface IdleWake {
   readonly afterMs: number;
-  readonly renderText: (nowMs: number) => string;
+
+  // Gets the zone that the thread's step reads times in.
+  readonly renderText: (nowMs: number, zone: string) => string;
 }
 
 // What a tool surface needs of a thread's step. It acts through act, under a key that acts once.
@@ -135,6 +137,9 @@ export type ToolStep = Pick<Step, 'thread' | 'capability' | 'act' | 'findAction'
 export interface ContextQuery {
   readonly threadID: string;
   readonly text: string;
+
+  // The user's IANA zone as the thread's step read it, for each time a source writes.
+  readonly zone: string;
 
   // Changes whenever a compaction drops earlier context, so a source resends what it gave before.
   readonly epoch: string;

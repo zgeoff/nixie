@@ -130,6 +130,6 @@ test("it refuses idleMinutes on a repeat's schedule as an unknown key", () => {
 
   expect(parseTiming({ schedule })).toStrictEqual({
     kind: 'invalid',
-    issue: 'schedule takes repeat, hours, zone and catchUp, not idleMinutes',
+    issue: 'schedule takes repeat, hours, zone, catchUp, not idleMinutes',
   });
 });

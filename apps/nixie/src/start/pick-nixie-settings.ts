@@ -28,7 +28,7 @@ interface NixieServeSettings {
 export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wakeAfterMs'> {
   readonly dataPath: string;
   readonly rootKeyPath: string;
-  readonly zone: string;
+  readonly homeZone: string;
 
   // Null runs the host with no server, as when NIXIE_PORT is unset.
   readonly serve: NixieServeSettings | null;
@@ -77,7 +77,7 @@ export function pickNixieSettings(
     return { kind: 'usage', issue: null };
   }
 
-  const zone = settings.NIXIE_OWNER_ZONE;
+  const homeZone = settings.NIXIE_OWNER_ZONE;
   const wakeAfterMs = settings.NIXIE_WAKE_AFTER;
 
   if (command === 'install') {
@@ -86,7 +86,7 @@ export function pickNixieSettings(
       settings: {
         dataPath,
         rootKeyPath,
-        zone,
+        homeZone,
         serve: null,
         readerTokensPath: null,
         model: null,
@@ -149,7 +149,7 @@ export function pickNixieSettings(
     settings: {
       dataPath,
       rootKeyPath,
-      zone,
+      homeZone,
       serve,
       readerTokensPath: settings.NIXIE_READER_TOKENS ?? null,
       model: model.kind === 'set' ? model.settings : null,

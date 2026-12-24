@@ -39,7 +39,7 @@ async function setupTest() {
   const buildConfig = (folder: string, file = 'nixie.db') => ({
     dataPath: join(root, folder, file),
     rootKeyPath: join(root, folder, 'root.key'),
-    zone: 'UTC',
+    homeZone: 'UTC',
   });
 
   const deps = {

@@ -8,6 +8,6 @@ test('it keys the timer by the occurrence, carries only IDs and names the remind
     key: 'o-1',
     dueAtMs: 42,
     payload: { reminderID: 'r-1', occurrenceID: 'o-1' },
-    copies: { type: 'reminders.reminder', id: 'r-1' },
+    copies: [{ type: 'reminders.reminder', id: 'r-1' }],
   });
 });

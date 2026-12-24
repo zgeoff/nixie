@@ -59,18 +59,19 @@ async function setupTest(startAt: string) {
           topic: 'garden',
           schedule: { ...everyDayAtNine, ...more },
           payload: {},
-          copies: { type: 'garden.delivery', id: 'bed-1' },
+          copies: [{ type: 'garden.delivery', id: 'bed-1' }],
           ...(afterMs === undefined ? {} : { afterMs }),
         }),
       ),
 
     // What a feature may do to its own repeat while that repeat's time is with it.
-    repeatDuring: (tx: GardenTx, at: string) =>
+    repeatDuring: (tx: GardenTx, more: Partial<RepeatSchedule>, afterMs?: number) =>
       timers().repeat(tx.wired, {
         key,
         topic: 'garden',
-        schedule: { ...everyDayAtNine, repeat: { frequency: 'daily', at: [at] } },
+        schedule: { ...everyDayAtNine, ...more },
         payload: {},
+        ...(afterMs === undefined ? {} : { afterMs }),
       }),
     cancelDuring: (tx: GardenTx) => timers().cancel(tx.wired, key),
     postponeDuring: (tx: GardenTx, until: string) =>
@@ -110,6 +111,27 @@ async function setupTest(startAt: string) {
       );
 
       return rows.map((row) => new Date(row.dueAtMs).toISOString().slice(0, 16));
+    },
+    remind: (at: string) =>
+      running.host.write(current.parts.scheduled.feature, (tx) =>
+        timers().at(tx.wired, {
+          key: 'garden/prune',
+          topic: 'garden',
+          dueAtMs: Date.parse(at),
+          payload: {},
+        }),
+      ),
+    readPassed: async () => {
+      const passed = await running.host.read(current.parts.scheduled.feature, (tx) =>
+        timers().readPassed(tx.wired, { topic: 'garden', keyPrefix: 'garden/', sinceMs: 0 }),
+      );
+
+      return passed.map((time) => ({
+        key: time.key,
+        dueAt: new Date(time.dueAtMs).toISOString().slice(0, 16),
+        cameAt: time.cameAtMs === null ? null : new Date(time.cameAtMs).toISOString().slice(0, 16),
+        reason: time.reason,
+      }));
     },
     pause: () => running.host.capability().actByName('kernel.pause', {}),
     resume: () => running.host.capability().actByName('kernel.resume', {}),
@@ -267,7 +289,7 @@ test('it keeps only the schedule its feature set while a time was with it', asyn
   await ctx.repeat();
 
   ctx.script.answer = async (tx) => {
-    await ctx.repeatDuring(tx, '18:00');
+    await ctx.repeatDuring(tx, { repeat: { frequency: 'daily', at: ['18:00'] } });
 
     return { kind: 'done' };
   };
@@ -281,6 +303,29 @@ test('it keeps only the schedule its feature set while a time was with it', asyn
     pending: 1,
     next: ['2027-06-01T16:00', '2027-06-02T16:00'],
   });
+});
+
+test('it keeps another schedule its feature set, though it is due at the same moment', async () => {
+  const ctx = await setupTest('2027-03-13T00:00Z');
+
+  await ctx.repeat({ zone: 'America/New_York' });
+
+  ctx.script.answer = async (tx) => {
+    await ctx.repeatDuring(tx, { zone: 'America/Lima' }, Date.parse('2027-03-13T00:00Z'));
+
+    return { kind: 'done' };
+  };
+
+  // 09:00 in both, until New York's clocks go forward the next day.
+  await ctx.runAt('2027-03-13T14:00Z');
+
+  ctx.script.answer = recordDelivery;
+
+  await ctx.runAt('2027-03-13T14:01Z');
+
+  const next = await ctx.readNext(1);
+
+  expect(next).toStrictEqual(['2027-03-14T14:00']);
 });
 
 test('it keeps the time its feature moved while that time was with it', async () => {
@@ -343,18 +388,17 @@ test('it comes once after nixie was off for days, and counts what was missed', a
   });
 });
 
-test('it comes once however late nixie is back', async () => {
+test('it passes over a daily time that comes 17 hours late, and comes the next day', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
   await ctx.repeat();
   await ctx.restart();
-  await ctx.runAt('2027-06-01T22:00Z');
+  await ctx.runAt('2027-06-02T00:00Z');
   await ctx.runAt('2027-06-02T07:00Z');
 
-  expect({ fired: await ctx.readFired(), missed: ctx.missed }).toStrictEqual({
-    fired: ['2027-06-01T07:00', '2027-06-02T07:00'],
-    missed: [0, 0],
-  });
+  const fired = await ctx.readFired();
+
+  expect(fired).toStrictEqual(['2027-06-02T07:00']);
 });
 
 test('it passes over a time that nixie is back for outside its hours', async () => {
@@ -393,9 +437,50 @@ test('it waits out a pause, then comes once', async () => {
   await ctx.resume();
   await ctx.runAt('2027-06-01T08:00Z');
 
-  expect({ whilePaused, fired: await ctx.readFired() }).toStrictEqual({
+  expect({
+    whilePaused,
+    fired: await ctx.readFired(),
+    passed: await ctx.readPassed(),
+  }).toStrictEqual({
     whilePaused: [],
     fired: ['2027-06-01T07:00'],
+    passed: [
+      { key: 'garden/water', dueAt: '2027-06-01T07:00', cameAt: '2027-06-01T08:00', reason: null },
+    ],
+  });
+});
+
+test('it passes over a time that a pause held past half the interval, and says why', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat();
+  await ctx.pause();
+  await ctx.runAt('2027-06-01T07:00Z');
+  await ctx.runAt('2027-06-01T20:00Z');
+  await ctx.resume();
+  await ctx.runAt('2027-06-01T20:01Z');
+
+  expect({ fired: await ctx.readFired(), passed: await ctx.readPassed() }).toStrictEqual({
+    fired: [],
+    passed: [{ key: 'garden/water', dueAt: '2027-06-01T07:00', cameAt: null, reason: 'too-late' }],
+  });
+});
+
+test('it passes over a daily time after a day off, brings a single one late, and goes on', async () => {
+  const ctx = await setupTest('2027-06-01T02:00Z');
+
+  await ctx.repeat({ repeat: { frequency: 'daily', at: ['03:00'] }, zone: 'UTC' });
+  await ctx.remind('2027-06-01T12:00Z');
+  await ctx.restart();
+  await ctx.runAt('2027-06-01T20:00Z');
+  await ctx.runAt('2027-06-02T03:00Z');
+
+  expect({ fired: await ctx.readFired(), passed: await ctx.readPassed() }).toStrictEqual({
+    fired: ['2027-06-01T12:00', '2027-06-02T03:00'],
+    passed: [
+      { key: 'garden/prune', dueAt: '2027-06-01T12:00', cameAt: '2027-06-01T20:00', reason: null },
+      { key: 'garden/water', dueAt: '2027-06-01T03:00', cameAt: null, reason: 'too-late' },
+    ],
   });
 });
 
@@ -555,6 +640,19 @@ test('it comes once for a moved time and the ones after it while nixie was off',
   });
 });
 
+test('it comes at a moved time after days off, when the ones after it are too late', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat();
+  await ctx.postpone('2027-06-01T15:00Z');
+  await ctx.runAt('2027-06-03T22:00Z');
+
+  expect({ fired: await ctx.readFired(), missed: ctx.missed }).toStrictEqual({
+    fired: ['2027-06-01T15:00'],
+    missed: [2],
+  });
+});
+
 test('it tries the same time again when its feature fails, and goes on after it', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
@@ -608,4 +706,82 @@ test('it ends when its schedule has no time left', async () => {
   });
 
   expect({ set, next: await ctx.readNext(3) }).toStrictEqual({ set: { nextAtMs: null }, next: [] });
+});
+
+test('it waits while its feature is busy, then brings one time for all that came meanwhile', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat({ repeat: { frequency: 'hourly' } });
+
+  ctx.script.answer = () => Promise.resolve({ kind: 'wait' });
+
+  await ctx.runAt('2027-06-01T01:00Z');
+  await ctx.runAt('2027-06-01T02:00Z');
+  await ctx.runAt('2027-06-01T03:00Z');
+
+  ctx.script.answer = recordDelivery;
+
+  await ctx.runAt('2027-06-01T03:20Z');
+  await ctx.runAt('2027-06-01T04:00Z');
+
+  expect({ fired: await ctx.readFired(), missed: ctx.missed.slice(-2) }).toStrictEqual({
+    fired: ['2027-06-01T03:00', '2027-06-01T04:00'],
+    missed: [2, 0],
+  });
+});
+
+test('it passes over a time once its feature was busy for more than half the interval', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat({ repeat: { frequency: 'hourly' } });
+
+  ctx.script.answer = () => Promise.resolve({ kind: 'wait' });
+
+  await ctx.runAt('2027-06-01T01:00Z');
+
+  ctx.script.answer = recordDelivery;
+
+  await ctx.runAt('2027-06-01T01:31Z');
+  await ctx.runAt('2027-06-01T02:00Z');
+
+  const fired = await ctx.readFired();
+
+  expect(fired).toStrictEqual(['2027-06-01T02:00']);
+});
+
+test('it looks at a time that waits once more, just before it would be too late', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat({ repeat: { frequency: 'hourly' } });
+
+  ctx.script.answer = () => Promise.resolve({ kind: 'wait' });
+
+  await ctx.runAt('2027-06-01T01:29:20Z');
+
+  ctx.script.answer = recordDelivery;
+
+  await ctx.runAt('2027-06-01T01:29:59Z');
+
+  const fired = await ctx.readFired();
+
+  expect(fired).toStrictEqual(['2027-06-01T01:00']);
+});
+
+test('it looks at a time that waits each minute, and at once after a restart', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat();
+
+  ctx.script.answer = () => Promise.resolve({ kind: 'wait' });
+
+  await ctx.runAt('2027-06-01T07:00Z');
+  await ctx.runAt('2027-06-01T07:00:30Z');
+  await ctx.runAt('2027-06-01T07:01Z');
+
+  const looks = ctx.keys.length;
+
+  await ctx.restart();
+  await ctx.runAt('2027-06-01T07:01:10Z');
+
+  expect({ looks, afterRestart: ctx.keys.length }).toStrictEqual({ looks: 2, afterRestart: 3 });
 });

@@ -1,10 +1,9 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { ReadTx, WriteTx } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
-import type { StoppedWait, Wait } from '@heynixie/threads';
+import type { NewlySetWait, StoppedWait, Wait } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
-import type { DueTime } from '@heynixie/timers';
-import invariant from 'tiny-invariant';
+import type { DueResult, DueTime } from '@heynixie/timers';
 import { TIMER_KINDS, TIMER_SUBJECT_TYPE } from './constants.ts';
 import { buildPostponeTime } from './moves/build-postpone-time.ts';
 import { buildSkipTime } from './moves/build-skip-time.ts';
@@ -14,9 +13,16 @@ import { readTimerRow } from './state/read-timer-row.ts';
 import { TIMERS_PROJECTION } from './state/timers-projection.ts';
 import { findTimeRefusal } from './triggers/find-time-refusal.ts';
 import { parseDuePayload } from './triggers/parse-due-payload.ts';
-import { pickCheckedSchedule } from './triggers/pick-checked-schedule.ts';
+import { pickTimerKey } from './triggers/pick-timer-key.ts';
 import { TIME_OFFERS, atMatch, came, repeatsMatch } from './triggers/time-offers.ts';
-import type { CreateTimeOptions, TimeScope, TimeTables, TriggerName } from './types.ts';
+import type {
+  CreateTimeOptions,
+  PassedTimesQuery,
+  PassedWaitTime,
+  TimeScope,
+  TimeTables,
+  TriggerName,
+} from './types.ts';
 
 // A time heard later than this after it was due came late.
 const LATE_MS = 60_000;
@@ -40,10 +46,8 @@ export function createTime(options: CreateTimeOptions) {
             nowMs: readFromMs(tx.nowMs),
             zone: await options.readZone(tx.wired),
           }),
-        onWaitSet: async (tx, wait) => {
-          await writeTimerCleared(tx, wait);
-          await (wait.on === 'time.at' ? writeAtArmed(tx, wait) : writeRepeatsArmed(tx, wait));
-        },
+        onWaitSet: (tx, wait) =>
+          wait.on === 'time.at' ? writeAtArmed(tx, wait) : writeRepeatsArmed(tx, wait),
         readNextAtMs: (tx, wait) => readNextAtMs(tx, wait),
         onWaitStopped: (tx, wait) => writeTimerCleared(tx, wait),
       }),
@@ -51,41 +55,59 @@ export function createTime(options: CreateTimeOptions) {
   });
 
   // A timer's key never comes back once it fired, so each time a wait asks for has a key of its own.
-  const writeAtArmed = async (tx: WriteTx<TimeScope>, wait: Wait): Promise<void> => {
+  const writeAtArmed = async (tx: WriteTx<TimeScope>, wait: NewlySetWait): Promise<void> => {
     const at = atMatch.parse(wait.match).at;
     const timerKey = `${wait.waitID}/${String(at)}`;
+
+    await writeTimerArmed(tx, wait.waitID, 'at', timerKey);
 
     await kit.uses.due.at(tx.wired, {
       key: timerKey,
       dueAtMs: at,
       payload: { waitID: wait.waitID, name: 'at' },
+      copies: wait.copies,
     });
-
-    await writeTimerArmed(tx, wait.waitID, 'at', timerKey);
   };
 
-  // A new key for each schedule, since a repeat fires a local date and time once under one key, and
-  // the schedule set now may name one that the schedule before it fired.
-  const writeRepeatsArmed = async (tx: WriteTx<TimeScope>, wait: Wait): Promise<void> => {
-    const fromMs = readFromMs(tx.nowMs);
+  // The schedule goes to the timers as it was asked for, so they can tell a start date they filled in
+  // from another one.
+  const writeRepeatsArmed = async (tx: WriteTx<TimeScope>, wait: NewlySetWait): Promise<void> => {
+    const schedule = repeatsMatch.parse(wait.match).schedule;
+    const timerKey = pickTimerKey(wait.waitID, schedule, (text) => tx.fingerprint(text));
 
-    const checked = pickCheckedSchedule(repeatsMatch.parse(wait.match).schedule, {
-      nowMs: fromMs,
-      zone: await options.readZone(tx.wired),
-    });
-
-    invariant(checked.status === 'ok', 'a wait is kept only once its schedule was checked');
-
-    const timerKey = `${wait.waitID}/${tx.newID()}`;
+    await writeTimerArmed(tx, wait.waitID, 'repeats', timerKey);
 
     await kit.uses.due.repeat(tx.wired, {
       key: timerKey,
-      schedule: checked.schedule,
+      schedule,
       payload: { waitID: wait.waitID, name: 'repeats' },
-      afterMs: fromMs,
+      copies: wait.copies,
+      afterMs: readFromMs(tx.nowMs),
     });
+  };
 
-    await writeTimerArmed(tx, wait.waitID, 'repeats', timerKey);
+  // Names the wait's timer, and cancels the one it had. The same timer set again stays.
+  const writeTimerArmed = async (
+    tx: WriteTx<TimeScope>,
+    waitID: string,
+    name: TriggerName,
+    timerKey: string,
+  ): Promise<void> => {
+    const row = await readTimerRow(tx, waitID);
+
+    if (row?.timer_key === timerKey) {
+      return;
+    }
+
+    if (row !== undefined) {
+      await kit.uses.due.cancel(tx.wired, row.timer_key);
+    }
+
+    await tx.append({
+      kind: TIMER_KINDS.armed,
+      subject: { type: TIMER_SUBJECT_TYPE, id: waitID },
+      clear: { name, timerKey },
+    });
   };
 
   // One time is what its wait asks for, and a repeat has a next time of its own.
@@ -118,7 +140,7 @@ export function createTime(options: CreateTimeOptions) {
     }
   };
 
-  const writeDue = async (tx: WriteTx<TimeScope>, due: DueTime): Promise<void> => {
+  const writeDue = async (tx: WriteTx<TimeScope>, due: DueTime): Promise<DueResult> => {
     const timer = parseDuePayload(due.payload);
     const waitID = timer.waitID;
     const isLast = timer.name === 'at';
@@ -128,9 +150,11 @@ export function createTime(options: CreateTimeOptions) {
       await writeCleared(tx, waitID);
     }
 
-    // It fires when it comes, however late, so a wait set since the time it was due hears it.
-    await kit.uses.triggers.fire(tx.wired, timer.name, {
+    // It fires when it comes, however late, and counts from when it was due. So a time that came before
+    // the wait's end is heard, and so is one that was due before an import set the wait.
+    const fired = await kit.uses.triggers.fire(tx.wired, timer.name, {
       atMs: tx.nowMs,
+      fromMs: due.dueAtMs,
       isMatch: (_match, candidateID) => candidateID === waitID,
       isLast: () => isLast,
       message: {
@@ -144,6 +168,8 @@ export function createTime(options: CreateTimeOptions) {
         dueAtMs: due.dueAtMs,
       },
     });
+
+    return fired.kind === 'busy' ? { kind: 'wait' } : { kind: 'done' };
   };
 
   const moves = {
@@ -152,27 +178,34 @@ export function createTime(options: CreateTimeOptions) {
     readZone: options.readZone,
   };
 
-  return kit.feature({
+  const feature = kit.feature({
     operations: {
-      'time.now': kit.operation(buildTimeNow(options.readZone)),
+      'time.now': kit.operation(buildTimeNow(options)),
       'time.skip': kit.operation(buildSkipTime(moves)),
       'time.postpone': kit.operation(buildPostponeTime(moves)),
     },
     projections: [kit.projection(TIMERS_PROJECTION)],
   });
-}
 
-async function writeTimerArmed(
-  tx: WriteTx<TimeScope>,
-  waitID: string,
-  name: TriggerName,
-  timerKey: string,
-): Promise<void> {
-  await tx.append({
-    kind: TIMER_KINDS.armed,
-    subject: { type: TIMER_SUBJECT_TYPE, id: waitID },
-    clear: { name, timerKey },
-  });
+  // The times of one wait that came late or passed, the newest first, 200 at most, for the feature whose
+  // thread waits.
+  const readPassed = kit.readPort(
+    async (tx, query: PassedTimesQuery): Promise<readonly PassedWaitTime[]> => {
+      const passed = await kit.uses.due.readPassed(tx.wired, {
+        sinceMs: query.sinceMs,
+        keyPrefix: `${query.waitID}/`,
+      });
+
+      return passed.map((time) => ({
+        dueAtMs: time.dueAtMs,
+        cameAtMs: time.cameAtMs,
+        missed: time.missed,
+        reason: time.reason,
+      }));
+    },
+  );
+
+  return { feature, readPassed };
 }
 
 async function writeCleared(tx: WriteTx<TimeScope>, waitID: string): Promise<void> {

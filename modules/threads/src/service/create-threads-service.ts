@@ -79,6 +79,9 @@ import type {
   ThreadsScope,
   ThreadsTables,
 } from '../types.ts';
+import { isTimeZone } from '../zone/is-time-zone.ts';
+import { readMessageZone } from '../zone/read-message-zone.ts';
+import { ZONES_PROJECTION } from '../zone/zones-projection.ts';
 import { attachKey, pickAttachable } from './attach-key.ts';
 import type { ThreadsPorts } from './attach-key.ts';
 import { collectFileTypes } from './collect-file-types.ts';
@@ -115,6 +118,12 @@ export function createThreadsService(
 
   if (!Number.isInteger(times) || times < 1) {
     throw new Error(`wakeLimit.times is ${String(times)}; give a whole number of 1 or more`);
+  }
+
+  const homeZone = options.homeZone ?? 'UTC';
+
+  if (!isTimeZone(homeZone)) {
+    throw new Error(`homeZone is ${homeZone}; give an IANA time zone, such as Australia/Sydney`);
   }
 
   const record = options.isRecordSearchable === true ? search.use(RECORD_SEARCH) : null;
@@ -297,7 +306,13 @@ export function createThreadsService(
   const take = kit.port(writeTaken);
   const say = kit.port(writeSaid);
   const hear = kit.port(writeHeardWords);
-  const projections = [kit.projection(THREADS_PROJECTION), kit.projection(WAITS_PROJECTION)];
+
+  const projections = [
+    kit.projection(THREADS_PROJECTION),
+    kit.projection(WAITS_PROJECTION),
+    kit.projection(ZONES_PROJECTION),
+  ];
+
   const sourceGoneMs = options.sourceGoneMs ?? SOURCE_GONE_MS;
 
   const waitsWorker = kit.worker({
@@ -347,6 +362,16 @@ export function createThreadsService(
     wasTyped: kit.readPort((tx, action, typed) =>
       readWasTyped(tx, { action, text: typed }, known.types),
     ),
+    readZone: kit.readPort(async (tx) => {
+      const zone = await readMessageZone(tx);
+
+      return zone ?? homeZone;
+    }),
+    readZoneSource: kit.readPort(async (tx) => {
+      const zone = await readMessageZone(tx);
+
+      return zone === null ? 'settings' : 'message';
+    }),
     access: 'feature-code',
     check: (uses) => {
       known.types = collectMessageTypes(uses);

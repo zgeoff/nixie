@@ -428,7 +428,7 @@ test('it leaves a timer whose topic has no handler pending and untried', async (
     nextTryAtMs: 1_800_000_000_000,
     attempts: 0,
     state: 'pending',
-    copies: null,
+    copies: [],
   });
 });
 
@@ -480,6 +480,32 @@ test('it appends no fired event when a handler cancels its own timer', async () 
   const kinds = await ctx.readKinds();
 
   expect(kinds).toStrictEqual(['timers.set', 'timers.cancelled']);
+});
+
+test('it goes on with the next time after a round that failed', async () => {
+  const ctx = await setupTest({ garden: recordDelivery });
+
+  await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
+  await ctx.arm({ key: 'garden/a2', topic: 'garden', dueAtMs: 1_800_000_002_000 });
+
+  const [damaged] = await ctx.readEvents('timers.set');
+
+  invariant(damaged !== undefined, 'the first arm appended a set event');
+
+  await ctx.damage(damaged.eventID);
+
+  const [failed] = await Promise.allSettled([ctx.runWork()]);
+
+  await ctx.runWork();
+
+  const deliveries = await ctx.readDeliveries();
+
+  expect({ failed: failed.status, keys: deliveries.map((delivery) => delivery.key) }).toStrictEqual(
+    {
+      failed: 'rejected',
+      keys: ['garden/a2'],
+    },
+  );
 });
 
 test('it backs off a timer whose set event cannot be opened, and still delivers others in the same round', async () => {
@@ -742,7 +768,7 @@ test('it names the subject a timer serves as a copy on each of its events', asyn
     key: 'garden/a1',
     topic: 'garden',
     dueAtMs: 1_800_000_000_000,
-    copies: { type: 'garden.delivery', id: 'a1' },
+    copies: [{ type: 'garden.delivery', id: 'a1' }],
   });
 
   await ctx.runWork();
@@ -793,7 +819,7 @@ test('it never fires a timer whose events were erased with the subject it copies
     topic: 'garden',
     dueAtMs: 1_800_000_001_000,
     payload: { bedID: 'a1' },
-    copies: { type: 'garden.delivery', id: 'a1' },
+    copies: [{ type: 'garden.delivery', id: 'a1' }],
   });
 
   await ctx.arm({ key: 'garden/b2', topic: 'garden', dueAtMs: 1_800_000_001_000 });
@@ -815,7 +841,7 @@ test('it never fires an erased timer after a restart', async () => {
     key: 'garden/a1',
     topic: 'garden',
     dueAtMs: 1_800_000_001_000,
-    copies: { type: 'garden.delivery', id: 'a1' },
+    copies: [{ type: 'garden.delivery', id: 'a1' }],
   });
 
   await ctx.forget({ type: 'garden.delivery', id: 'a1' });
@@ -836,7 +862,7 @@ test('it erases the retry reason it kept for a timer whose subject is forgotten'
     key: 'garden/a1',
     topic: 'garden',
     dueAtMs: 1_800_000_000_000,
-    copies: { type: 'garden.delivery', id: 'a1' },
+    copies: [{ type: 'garden.delivery', id: 'a1' }],
   });
 
   await ctx.arm({ key: 'garden/b2', topic: 'garden', dueAtMs: 1_800_000_000_000 });
@@ -866,7 +892,7 @@ test('it never delivers a timer whose projection threw during the forget of its 
     key: 'garden/a1',
     topic: 'garden',
     dueAtMs: 1_800_000_001_000,
-    copies: { type: 'garden.delivery', id: 'a1' },
+    copies: [{ type: 'garden.delivery', id: 'a1' }],
   });
 
   await ctx.arm({ key: 'garden/b2', topic: 'garden', dueAtMs: 1_800_000_001_000 });

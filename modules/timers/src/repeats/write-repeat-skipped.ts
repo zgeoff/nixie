@@ -1,7 +1,9 @@
 import type { WriteTx } from '@heynixie/kernel';
+import { parseCopies } from '../timers/parse-copies.ts';
 import { writeTimerCancel } from '../timers/write-timer-cancel.ts';
 import type { SkipResult, TimersScope } from '../types.ts';
 import { readRepeat, readRepeatContent } from './read-repeat.ts';
+import { readScheduleZone } from './read-schedule-zone.ts';
 import { writeRepeatArmed } from './write-repeat-armed.ts';
 import type { ReadZone } from './write-repeat-armed.ts';
 
@@ -19,11 +21,16 @@ export async function writeRepeatSkipped(
     return { kind: 'not-pending' };
   }
 
+  const content = await readRepeatContent(tx, repeat);
+  const zone = await readScheduleZone(tx, readZone, content.schedule);
+
   await writeTimerCancel(tx, timerKey);
 
-  const next = await writeRepeatArmed(tx, readZone, {
+  const next = await writeRepeatArmed(tx, {
     repeat,
-    ...(await readRepeatContent(tx, repeat)),
+    copies: parseCopies(repeat.copies),
+    ...content,
+    zone,
     afterMs: slotMs,
     handledKey: timerKey,
     reason: 'skipped',

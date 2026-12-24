@@ -1,7 +1,7 @@
 import { agent } from '@heynixie/agent';
 import type { ModelTurnEnd } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
-import type { ReadTx, WiredRead, WiredTx, WriteTx } from '@heynixie/kernel';
+import type { ReadTx, SubjectRef, WiredRead, WiredTx, WriteTx } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import type { RecordQuery, RecordedMessage, StoppedWait, Wait } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
@@ -33,6 +33,18 @@ const OFFERS = {
   },
 } as const;
 
+// How often a wait for a quiet conversation looks at the zone again.
+const LOOK_EVERY_MS = 60 * 60_000;
+
+interface QuietWait {
+  readonly waitID: string;
+  readonly match: QuietMatch;
+
+  // Nothing up to this counts, such as a window that had its firing.
+  readonly afterMs: number;
+  readonly copies: readonly SubjectRef[];
+}
+
 // The user's conversation with the assistant: one thread, which a model runs for as long as the
 // installation lasts. The thread keeps the only copy of each message.
 export function createConversation(options: CreateConversationOptions) {
@@ -63,7 +75,12 @@ export function createConversation(options: CreateConversationOptions) {
 
           const firstMs = await readFirstMs(tx, match);
 
-          await writeQuietArmed(tx, wait.waitID, match, firstMs);
+          await writeQuietArmed(tx, {
+            waitID: wait.waitID,
+            match,
+            afterMs: firstMs,
+            copies: wait.copies,
+          });
         },
         readNextAtMs: (tx, wait) => readNextAtMs(tx, wait),
         onWaitStopped: (tx, wait) => writeQuietCleared(tx, wait),
@@ -135,53 +152,45 @@ export function createConversation(options: CreateConversationOptions) {
     return window?.atMs === carriedMs ? Math.max(tx.nowMs, window.closesAtMs) : tx.nowMs;
   };
 
-  // Sets one timer for the wait, for the next moment that the conversation may be quiet.
-  const writeQuietArmed = async (
-    tx: WriteTx<ChatScope>,
-    waitID: string,
-    match: QuietMatch,
-    afterMs: number,
-  ): Promise<void> => {
-    const next = pickNextQuiet(match, {
-      afterMs,
+  // Sets one timer for the wait, for the next moment that the conversation may be quiet, or an hour from
+  // now when that comes first. The hourly look follows the user into another zone, where the window
+  // opens at another time.
+  const writeQuietArmed = async (tx: WriteTx<ChatScope>, quiet: QuietWait): Promise<void> => {
+    const next = pickNextQuiet(quiet.match, {
+      afterMs: Math.max(quiet.afterMs, tx.nowMs),
       lastMessageAtMs: await readLastMessageAtMs(tx),
       zone: await options.readZone(tx.wired),
     });
 
-    if (next === null) {
-      return;
-    }
+    const lookAtMs = tx.nowMs + LOOK_EVERY_MS;
 
     // A timer's key never comes back once it fired.
-    const timerKey = `${waitID}/${tx.newID()}`;
+    const timerKey = `${quiet.waitID}/${tx.newID()}`;
 
     await kit.uses.due.at(tx.wired, {
       key: timerKey,
-      dueAtMs: next.atMs,
-      payload: { waitID, match: { ...match } },
+      dueAtMs: next === null ? lookAtMs : Math.min(next.atMs, lookAtMs),
+      payload: { waitID: quiet.waitID, match: { ...quiet.match } },
+      copies: quiet.copies,
     });
 
     await tx.append({
       kind: QUIET_KINDS.armed,
-      subject: { type: WINDOW_SUBJECT_TYPE, id: waitID },
-      clear: { timerKey },
+      subject: { type: WINDOW_SUBJECT_TYPE, id: quiet.waitID },
+      clear: { timerKey, afterMs: quiet.afterMs },
     });
   };
 
-  // The timer keeps the time it was set for when the user writes, so this counts again from what they
-  // wrote last.
+  // The timer may only look, and the user may have written since it was set, so this counts again.
   const readNextAtMs = async (tx: ReadTx<ChatScope>, wait: Wait): Promise<number | null> => {
     const row = await readQuietRow(tx, wait.waitID);
 
-    const [dueAtMs] =
-      row === undefined ? [] : await kit.uses.due.readNext(tx.wired, row.timer_key, 1);
-
-    if (dueAtMs === undefined) {
+    if (row === undefined) {
       return null;
     }
 
     const next = pickNextQuiet(quietMatch.parse(wait.match), {
-      afterMs: dueAtMs,
+      afterMs: Math.max(row.after_ms, tx.nowMs),
       lastMessageAtMs: await readLastMessageAtMs(tx),
       zone: await options.readZone(tx.wired),
     });
@@ -213,22 +222,30 @@ export function createConversation(options: CreateConversationOptions) {
     const waitID = asked.waitID;
     const match = asked.match;
 
+    const row = await readQuietRow(tx, waitID);
+
+    if (row === undefined) {
+      return;
+    }
+
     const lastMessageAtMs = await readLastMessageAtMs(tx);
 
     const next = pickNextQuiet(match, {
-      afterMs: tx.nowMs,
+      afterMs: Math.max(row.after_ms, tx.nowMs),
       lastMessageAtMs,
       zone: await options.readZone(tx.wired),
     });
 
+    const quiet = { waitID, match, copies: due.copies };
+
     if (next === null || next.atMs > tx.nowMs) {
-      await writeQuietArmed(tx, waitID, match, tx.nowMs);
+      await writeQuietArmed(tx, { ...quiet, afterMs: row.after_ms });
 
       return;
     }
 
     // Set before the firing, whose waiter may stop the wait.
-    await writeQuietArmed(tx, waitID, match, next.closesAtMs);
+    await writeQuietArmed(tx, { ...quiet, afterMs: next.closesAtMs });
 
     await kit.uses.triggers.fire(tx.wired, 'quiet', {
       atMs: tx.nowMs,

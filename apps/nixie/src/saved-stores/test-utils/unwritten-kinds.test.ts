@@ -16,7 +16,7 @@ test('it gives a reason for each kind that a projection or a worker names and sh
   // The sandboxes service is in a plan only when the plan has a runtime for it.
   const kinds = listNamedKinds(
     buildNixie(LISTED_ACTORS, {
-      zone: 'UTC',
+      homeZone: 'UTC',
       clock: systemClock,
       ids: systemIDs,
       log: () => {},

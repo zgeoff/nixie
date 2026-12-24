@@ -66,8 +66,8 @@ export interface AssistantTestHostOptions {
   // that needs no file. Left out, the host opens the store as a real start does.
   readonly isStoreInMemory?: true;
 
-  // The IANA zone the host reads local times in. Left out, it is UTC.
-  readonly zone?: string;
+  // The IANA zone the host reads local times in, until a message carries one. Left out, it is UTC.
+  readonly homeZone?: string;
 }
 
 // Copies an installed store into a fresh temp folder and starts the standard distribution on it with
@@ -137,7 +137,7 @@ export async function startAssistantTestHost(
   };
 
   const planOptions = {
-    zone: options.zone ?? 'UTC',
+    homeZone: options.homeZone ?? 'UTC',
     ...(options.wakeAfterMs === undefined ? {} : { wakeAfterMs: options.wakeAfterMs }),
   };
 
