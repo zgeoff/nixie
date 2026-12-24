@@ -1,9 +1,9 @@
 # memory
 
-The model saves facts, each with a line of its own, a topic and the records it came from. A starter
-rule allows the write, because it can be undone, and the conversation shows the user a notice. The
-memory page lists every fact, and the user corrects, moves, pins, retires, restores, forgets and
-exports facts there.
+The model saves facts. Each fact has its words, one short line that stands for it in lists, a topic
+and the records it came from. A starter rule allows the write, because it can be undone, and the
+conversation shows the user a notice. The memory page lists every fact, and the user corrects,
+moves, pins, retires, restores, forgets and exports facts there.
 
 ## Sub-features
 
@@ -16,14 +16,14 @@ exports facts there.
 - item: an opened fact shows its words, its sources and who wrote it, a form to correct it, and a
   "History" group with the words that changed.
 - several: a tick on each fact opens the buttons that move, retire, restore or forget them together.
-- forget-everything: asks once more before every fact goes.
+- forget-everything: asks once more before it forgets all the facts.
 - export: "Export" saves a file from the browser. Can't be driven: the page says that it saved the
   file, and no command reads the download.
 
 ## How a user reaches it
 
 - The model saves a fact during a turn of the conversation, as the [chat map](feature-chat.md) says.
-- Open "Memory" in the main navigation. `/memory?query=` and `/memory?view=` open a search and a
+- Open "Memory" in the main navigation. Open `/memory?query=` for a search, or `/memory?view=` for a
   list.
 
 ## How to drive it
@@ -46,22 +46,28 @@ the calls yourself. `$message` in a list stands for the message you send next:
 bun verify action script-reply --tool-uses '[{"name":"memory_remember","input":{"text":"The hose is on loan","gist":"the hose is on loan","topic":"Garden/Tools","subject":"owner","sourceIDs":["$message"],"isPinned":true}}]' --text 'Kept.'
 ```
 
-Correct the fact on its page. Queue a plain reply, send a message, and count the requests that heard
-of it:
+Correct the fact on its page:
 
 ```wringer
 bun verify browser goto '/memory?query=bees'
 bun verify browser click --role link --name 'a scripted note'
 bun verify browser type --role textbox --name 'What nixie remembers' --value 'The user keeps bees behind the shed.'
 bun verify browser click --role button --name Save
+```
+
+To check that the model hears of the correction, queue a reply with `--text` alone and send a
+message, as above. Then count the requests that hold `Changed in memory by`:
+
+```wringer
 bun verify model received '--text=Changed in memory by'
 ```
 
 - To see a pin run out, save a pinned fact with `until` a day ahead, and send a message so that the
-  model hears of the pin. Move the clock a day on, send another message, and count the requests that
-  hold `- Ended [mem_`.
-- To see a related fact, set a reminder with `--reminder` whose words match a fact that the
-  transcript doesn't hold yet. The request after the reminder's result holds the fact.
+  model hears of the pin. Move the clock on with `action advance-clock --minutes 1440`, send another
+  message, and count the requests that hold `- Ended [mem_`.
+- To see a related fact, queue `script-reply` with `--reminder`, as the
+  [reminders map](feature-reminders.md) shows. Word the reminder to match a fact that the transcript
+  doesn't hold yet. The request after the reminder's result holds the fact.
 - To see a forget, tick a fact and press "Forget". Read its events before and after, with the query
   in [Drive this app](../SKILL.md#drive-this-app).
 
@@ -69,6 +75,7 @@ bun verify model received '--text=Changed in memory by'
 
 - Every fact from `--memory` has the same line, so tell them apart by their short IDs.
 - The model hears of a change once, at the next turn, and never of a change to a topic or a line
-  alone. A fact it recalled or saved in the same transcript doesn't come up again by itself.
-- A match by words needs enough facts beside it. With a handful in the test build, a related or
-  triggered fact can score too low to show, so save about 20 first.
+  alone, because the fact's words stay the same. A fact it recalled or saved in the same transcript
+  doesn't come up again by itself.
+- Save about 20 facts before you look for a related or triggered one. With a handful in the test
+  build, a match by words can score too low to show.
