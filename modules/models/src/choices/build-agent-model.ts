@@ -3,8 +3,10 @@ import type { WiredRead } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { AskedFor, ReadModel } from '../types.ts';
+import { makeNotePriced } from './make-note-priced.ts';
+import type { NotePorts, NotePricedOptions } from './make-note-priced.ts';
 
-export interface AgentModelOptions {
+export interface AgentModelOptions extends NotePricedOptions {
   // The feature whose threads run on the tasks' model, and whether one of them may run only on a model
   // whose price nixie knows.
   readonly tasks: {
@@ -19,13 +21,12 @@ export interface AgentModelOptions {
   readonly alsoWakesOn: readonly string[];
 }
 
-interface ModelPorts<Profile> {
+interface ModelPorts<Profile> extends NotePorts {
   readonly readModel: (
     wired: WiredRead,
     asked: AskedFor & { readonly inTurn?: ModelChoice | undefined },
   ) => Promise<ReadModel<Profile> | null>;
   readonly wakesOn: readonly string[];
-  readonly onRequestPriced: NonNullable<AgentModel<Profile>['onRequestPriced']>;
   readonly onRequestSent: AgentModel<Profile>['onRequestSent'] | null;
 }
 
@@ -70,7 +71,7 @@ export function buildAgentModel<Profile>(
         .exhaustive();
     },
     wakesOn: [...ports.wakesOn, ...options.alsoWakesOn],
-    onRequestPriced: ports.onRequestPriced,
+    onRequestPriced: makeNotePriced(ports, options),
     ...(ports.onRequestSent === null || ports.onRequestSent === undefined
       ? {}
       : { onRequestSent: ports.onRequestSent }),

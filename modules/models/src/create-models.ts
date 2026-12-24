@@ -6,6 +6,7 @@ import type { AgentModelOptions } from './choices/build-agent-model.ts';
 import { pickAskedChoice } from './choices/pick-asked-choice.ts';
 import { readChoices } from './choices/read-choices.ts';
 import { readChosenModel } from './choices/read-chosen-model.ts';
+import { runRecorder } from './choices/run-recorder.ts';
 import { SIGN_IN_KINDS } from './constants.ts';
 import { buildCopiesWorker } from './copies/build-copies-worker.ts';
 import { COPIES_PROJECTION } from './copies/copies-projection.ts';
@@ -198,7 +199,8 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
         {
           readModel,
           wakesOn: readWaiting.wakesOn,
-          onRequestPriced: noteRequestEnded,
+          noteRequestEnded,
+          runRecorder: kit.port(runRecorder),
           onRequestSent: copyPorts?.keepCopy ?? null,
         },
         needs,
