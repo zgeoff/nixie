@@ -39,9 +39,7 @@ export function createOpenTurns(
   };
 
   const clear = (turn: OpenTurn) => {
-    turn.asking?.abort();
-    turn.asking = null;
-
+    endAsk(turn);
     updateLine(turn, null);
   };
 
@@ -77,7 +75,7 @@ export function createOpenTurns(
   options.watchers.subscribe(() => {
     for (const turn of turns.values()) {
       if (options.watchers.read(turn.threadID) === 0) {
-        clear(turn);
+        endAsk(turn);
       } else {
         turn.isDueAgain = turn.line !== null;
       }
@@ -123,4 +121,9 @@ export function createOpenTurns(
     },
     readAskedAtMs: (threadID) => askedAtMs.get(threadID) ?? null,
   };
+}
+
+function endAsk(turn: OpenTurn): void {
+  turn.asking?.abort();
+  turn.asking = null;
 }

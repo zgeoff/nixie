@@ -58,6 +58,6 @@ because the shell reads a bare `?` as a pattern. Then press "Forget", and "Forge
 - When you forget something in the middle of a turn, nixie starts the turn's model request again.
   Queue a second reply before you forget, or the turn fails for want of one.
 - A line that the turn never asked for stays in the queue, and answers the next turn's request.
-- When you leave the conversation, its line ends. After you come back, no line shows until the
-  assistant uses another tool.
+- When you leave the conversation and come back in the same turn, the same line shows again within a
+  few seconds.
 - The clock that counts the 6 seconds runs at real speed, so wait for the line's text.

@@ -351,6 +351,65 @@ test('it sends the line again to a page that comes later, with no new request', 
   });
 });
 
+test('it keeps the line while no page shows the thread, and sends it to the page that returns', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Sorting the seeds…' });
+  ctx.show(1);
+
+  await ctx.startTurn();
+
+  ctx.useTool('sort');
+  ctx.clock.advance(6000);
+
+  await ctx.round();
+  await ctx.waitForLines(1);
+
+  ctx.show(0);
+
+  await ctx.round();
+
+  ctx.show(1);
+
+  await ctx.round();
+
+  expect({ requests: ctx.requests.length, sent: ctx.sent }).toStrictEqual({
+    requests: 1,
+    sent: [
+      { threadID: 'bed', value: 'Sorting the seeds…' },
+      { threadID: 'bed', value: 'Sorting the seeds…' },
+    ],
+  });
+});
+
+test('it sends no old line to a page that returns after a forget', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Sorting the seeds…' });
+  ctx.show(1);
+
+  await ctx.startTurn();
+
+  ctx.useTool('sort');
+  ctx.clock.advance(6000);
+
+  await ctx.round();
+  await ctx.waitForLines(1);
+
+  ctx.show(0);
+
+  await ctx.forgetSomething();
+
+  ctx.show(1);
+
+  await ctx.round();
+
+  expect(ctx.sent).toStrictEqual([
+    { threadID: 'bed', value: 'Sorting the seeds…' },
+    { threadID: 'bed', value: null },
+  ]);
+});
+
 test('it ends the request when the last page leaves, and asks nothing about the same work on its return', async () => {
   const ctx = await setupTest();
 
