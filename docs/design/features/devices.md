@@ -12,10 +12,11 @@ machine that runs nixie lets you start again.
 
 ## The whole feature in code
 
-The server half is built, as the core service `modules/devices`. This feature adds the page.
+The server half is the core service `modules/devices`. This feature is the page and the host
+commands.
 
 ```ts
-// Your page, at /devices. NEW, in apps/web/src/features/devices
+// Your page, at /devices. In apps/web/src/features/devices
 await act('devices.list', {});
 // → [{ sessionID, sessionKind: 'app', deviceName: 'Shed laptop', isThisOne: true, lock: 'open',
 //      issuedOn: null, createdAtMs, lastUsedAtMs }, …]
@@ -91,16 +92,15 @@ needs the names in the header's "Sign out" and other words on the cover.
 ### Wiring and who may call what
 
 ```ts
-// The web module. It has the name, the watch on devices.list and the subject today.
+// The web module.
 export const devicesModule: WebModule = {
   name: 'devices',
-  nav: [{ label: 'Devices', to: '/devices' }], // NEW
-  needs: ['devices.list'], // NEW
-  routes, // NEW: /devices
+  nav: [{ label: 'Devices', to: '/devices' }],
+  needs: ['devices.list'],
+  routes,
   watches: [
     {
       eventKindPrefix: 'devices.',
-      // the last two are NEW
       operations: ['devices.list', 'devices.list-passkeys', 'devices.read-lock'],
     },
   ],
@@ -132,7 +132,7 @@ const signedIn = createDevices({
 | Who                     | May call                                                                                                                         |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | You, in the app         | `issue-code`, `list`, `rename`, `revoke`, `sign-out`, `list-passkeys`, `revoke-passkey`, `read-lock`, `lock` and `set-auto-lock` |
-| The host's command line | `issue-operator-code`, `sign-out-all`, and NEW: `list`, `rename`, `list-passkeys`, `revoke-passkey`                              |
+| The host's command line | `issue-operator-code`, `sign-out-all`, `list`, `rename`, `list-passkeys`, `revoke-passkey`                                       |
 | A browser not signed in | `enrol`, with a code                                                                                                             |
 | A read-only token       | none of them                                                                                                                     |
 | The assistant or a task | none of them, so this feature has no tools and puts up no card                                                                   |
@@ -144,7 +144,7 @@ host is asked for no tap. Removing a passkey can't be undone, so the host needs 
 or `nixie passkeys revoke` would wait for a card that nobody can answer:
 
 ```ts
-// NEW, in the distribution's base rules, which an import from v1 also gets
+// In the distribution's base rules, which an import from v1 also gets
 { name: 'allow-host-passkey-removal', ruling: 'allow', actors: [actors.host.id],
   effects: ['devices.revoke-passkey'] }
 ```
@@ -152,10 +152,10 @@ or `nixie passkeys revoke` would wait for a card that nobody can answer:
 ```sh
 # On the machine that runs nixie
 nixie enrol-code                        # a code that signs a browser in, or adds a passkey to one
-nixie sessions                          # NEW: the list, as JSON
-nixie session-label <session_id> <name> # NEW
-nixie passkeys                          # NEW: the list, as JSON
-nixie passkeys revoke <passkey_id>      # NEW: with no tap, for when every passkey is lost
+nixie sessions                          # the list, as JSON
+nixie session-label <session_id> <label>
+nixie passkeys                          # the list, as JSON
+nixie passkeys revoke <passkey_id>      # with no tap, for when every passkey is lost
 ```
 
 ### Operations
@@ -212,15 +212,14 @@ other than the first shows its kind.
 - The page can't follow `issuedOn` through a browser that has signed out or lapsed. It names each
   younger browser whose maker is gone as one that may end too.
 - The header's "Sign out" asks nothing about other browsers, because they stay. Your own row says
-  so, and so do the form that you see once you signed out and the cover of a locked browser. NEW, in
-  the web client's shell and cover.
+  so, and so do the form that you see once you signed out and the cover of a locked browser.
 - Someone who used your browser may have signed in one of their own from it, and it stays when you
   sign yours out. The form tells you to look at Devices in a browser you trust.
 - "Sign in another browser" shows the code, the address to open and when the code ends. nixie never
   shows a code twice: `reused` offers a new one. Leaving the page drops it. A new code doesn't end
   the one before it, and the page says so.
-- The button makes a code for the first kind of session only. A code for a wall screen is on the
-  wall screens page, so this page names no other feature.
+- The button makes a code for the first kind of session only. This page names no other feature, so a
+  code for a wall screen is on the wall screens page.
 
 **Passkeys.** Each row has its label, whether it is synced between your devices, how it was allowed,
 when it was added and when it was last used. Removed ones are at the end, with the day they ended.
@@ -242,13 +241,13 @@ when it was added and when it was last used. Removed ones are at the end, with t
 
 **Automatic lock.** The page takes a number of minutes, or off, for the browser you are using. It
 shows while you have a passkey, and while a time is set, because a browser still locks itself after
-you remove the last passkey. It has no page of its own, so that one page holds all of this. It says
-that notifications hide their details even while the browser is open, and that a call keeps playing
-when the browser locks by itself.
+you remove the last passkey. The form has no page of its own. It says that notifications hide their
+details even while the browser is open, and that a call keeps playing when the browser locks by
+itself.
 
-**Lock now** stays in the header, and shows only while you have a passkey. It also shows when the
-page can't tell, such as offline. The cover says "Lost your passkey? Sign out and enrol this browser
-again with a new code." Both are NEW in the web client.
+**Lock now** stays in the header, and shows while you have a passkey, and when the page can't tell,
+such as offline. The cover says "Lost your passkey? Sign out and enrol this browser again with a new
+code."
 
 ### What nixie keeps
 
@@ -271,17 +270,9 @@ again with a new code." Both are NEW in the web client.
 
 ## How it's built
 
-The operations, tables, hooks, enrolment form, passkey dialog, cover and "Lock now" are built. These
-steps are left:
-
-1. Add the page with the browsers: list, rename, sign out and code.
-2. Make `devices.sign-out` end its own session alone, and say so on your own row and on the cover.
-3. Add the passkeys: the list, the removal, the built dialog and the link to Locked secrets.
-4. Move the automatic lock form here, and add the lines on the form, the cover and "Lock now".
-5. Grant the host the four operations, add the rule `allow-host-passkey-removal`, and add the
-   commands. They go to the running nixie over its local socket, as `nixie enrol-code` does. A
-   removal that something locked still needs is refused there too, and the command prints what needs
-   it.
+All of this page is built. The host commands go to the running nixie over its local socket, as
+`nixie enrol-code` does. nixie refuses to remove a passkey that something locked still needs there
+too, and the command prints what needs it.
 
 Each `onSessionEnd`, `onLockByHand` and `whileLocked` entry comes with its own feature.
 
