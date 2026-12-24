@@ -6,7 +6,6 @@ import type { AnsweredRequest } from './types.ts';
 function setupTest() {
   const answer: AnsweredRequest = {
     kind: 'answer',
-    sentIDs: new Set(),
     requestID: 'r-1',
     startedAtMs: 1,
     startedSeq: 1,
@@ -20,6 +19,7 @@ function setupTest() {
       },
       stop: 'end',
     },
+    sentIDs: { records: new Set<string>(), files: [] },
   };
 
   const records: readonly LoopRecord[] = [

@@ -2,19 +2,20 @@ import { buildReplacedValue, renderOutsideText } from '@heynixie/agent';
 import { buildFieldSchema } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import type { z } from 'zod';
+import { collectFileRefs } from '../schema/collect-file-refs.ts';
+import type { FileRefs } from '../schema/collect-file-refs.ts';
 import { findValueAt } from '../schema/find-value-at.ts';
 import type { PlacedReader, SurfaceParts } from '../types.ts';
-import type { MessageFile } from './types.ts';
 
 export interface ShownValue {
   readonly value: unknown;
 
-  // The files that the thread may still open. In the value each reads as its short ID.
-  readonly files: readonly MessageFile[];
+  // The files that it names, by their full IDs. In the value each reads as its short ID.
+  readonly refs: FileRefs;
 }
 
-// A message's value as a model reads it. Its files leave the value for lines of their own, and text
-// from outside stays in place, fenced.
+// A message's value as a model reads it. What a file is called leaves the value, since the loop marks
+// each file itself, and text from outside stays in place, fenced.
 export async function resolveShownValue(
   parts: SurfaceParts,
   type: z.ZodType,
@@ -28,7 +29,9 @@ export async function resolveShownValue(
   const files = shown.files.flatMap((path) => {
     const found = findValueAt(shown.value, path.map(String));
 
-    return isMessageFile(found) ? [{ path, file: found }] : [];
+    return isRecord(found) && typeof found['file'] === 'string'
+      ? [{ path, value: found['file'] }]
+      : [];
   });
 
   const outside = shown.outside.filter((one) => one.value !== '');
@@ -39,21 +42,8 @@ export async function resolveShownValue(
         path: one.path,
         value: renderOutsideText(one.value, parts.host.newFence()),
       })),
-      ...files.map((one) => ({ path: one.path, value: one.file.file })),
+      ...files,
     ]),
-    files: files.map((one) => one.file),
+    refs: collectFileRefs(schema, value),
   };
-}
-
-function isMessageFile(value: unknown): value is MessageFile {
-  if (!isRecord(value) || typeof value['file'] !== 'string') {
-    return false;
-  }
-
-  return (
-    value['isDamaged'] === true ||
-    (typeof value['name'] === 'string' &&
-      typeof value['mediaType'] === 'string' &&
-      typeof value['bytes'] === 'number')
-  );
 }

@@ -138,3 +138,17 @@ test('it words the time in the zone that the message was kept in', () => {
     '<owner-message from="Robin" sent="Tue 13 Oct, 12:05, Tokyo">\nBook the dentist.\n</owner-message>',
   );
 });
+
+test('it marks what the owner said aloud as spoken', () => {
+  const ctx = setupTest();
+
+  const rendered = renderInput(
+    ctx.message,
+    { kind: 'present', payload: { text: 'Water the beans.', from: 'owner', isSpoken: true } },
+    ctx.frame,
+  );
+
+  expect(rendered).toBe(
+    '<owner-message from="Robin" sent="Tue 13 Oct, 14:05, Sydney" spoken="true">\nWater the beans.\n</owner-message>',
+  );
+});

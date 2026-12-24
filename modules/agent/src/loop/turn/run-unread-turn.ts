@@ -2,9 +2,9 @@ import { EVENTS_TYPE } from '../constants.ts';
 import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
 import { isRunOver } from './is-run-over.ts';
 import { pickTurnGaps } from './pick-turn-gaps.ts';
-import { pickTurnRoom } from './pick-turn-room.ts';
 import { pickUnread } from './pick-unread.ts';
 import { readCurrentWords } from './read-current-words.ts';
+import { readFittingFiles } from './read-fitting-files.ts';
 import { sendUpdate } from './send-update.ts';
 import type { Moved, StepRun } from './types.ts';
 import { writeInputs } from './write-inputs.ts';
@@ -23,11 +23,16 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
     return writeWakeTurn(run);
   }
 
+  const files = await readFittingFiles(run, unread, {
+    held: { count: 0, bytes: 0 },
+    isOpening: true,
+  });
+
   const definitions = await run.readDefinitions();
 
   const opened = await run.ctx.write(async (tx) => {
     if (step.isInterrupted()) {
-      return null;
+      return { kind: 'none' } as const;
     }
 
     const messages = await readCurrentWords(tx, unread);
@@ -35,7 +40,8 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
     const plan = pickUnread(messages, {
       nowMs: run.ctx.atMs,
       hasPendingWake: collectPendingWakes(run.allRecords).length > 0,
-      leftBeforeSeq: pickTurnRoom(run.allRecords).leftBeforeSeq,
+      leftBeforeSeq: run.leftBeforeSeq,
+      fittingIDs: files.fittingIDs,
     });
 
     if (plan.kind === 'take') {
@@ -48,12 +54,17 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
     }
 
     if (plan.kind !== 'open') {
-      return null;
+      return { kind: 'none' } as const;
     }
 
     const batch = plan.batch;
 
     await step.take(tx.wired, batch.messages);
+
+    // Each was forgotten since the look, so a later message opens the turn.
+    if (batch.messages.every((message) => message.text === null)) {
+      return { kind: 'emptied' } as const;
+    }
 
     const id = tx.newID();
 
@@ -70,13 +81,18 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
       ...batch,
       gaps,
       zone: run.runtime.timeZone,
+      kept: files.kept,
     });
 
-    return { turnID: id, owesTurn: plan.owesTurn };
+    return { kind: 'opened', turnID: id, owesTurn: plan.owesTurn } as const;
   });
 
-  if (opened === null) {
+  if (opened.kind === 'none') {
     return writeWakeTurn(run);
+  }
+
+  if (opened.kind === 'emptied') {
+    return 'owe-turn';
   }
 
   sendUpdate(run.runtime, {

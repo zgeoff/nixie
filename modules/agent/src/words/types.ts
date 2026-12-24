@@ -14,25 +14,9 @@ export interface FieldSlot {
   readonly subjectTypes: readonly string[];
 }
 
-export interface ThreadFileInfo {
-  readonly name: string;
-  readonly mediaType: string;
-  readonly bytes: number;
-}
-
 // The file is there, and what nixie keeps of it can't be read.
 export interface DamagedFile {
   readonly kind: 'damaged';
-}
-
-// What a thread may read of the files that its messages and results name.
-export interface ThreadFiles {
-  // null for a file that the thread may not open.
-  readonly readInfo: (
-    threadID: string,
-    fileID: string,
-    wired?: WiredRead,
-  ) => Promise<ThreadFileInfo | DamagedFile | null>;
 }
 
 export type TranslatedInput =

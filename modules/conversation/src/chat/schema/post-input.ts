@@ -1,8 +1,7 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 
-const TEXT_ISSUE = 'set text to the words of the message';
-
+export const TEXT_ISSUE = 'set text to the words of the message';
 export const FILES_ISSUE = 'name each file once';
 
 const ZONE_ISSUE =
@@ -10,9 +9,8 @@ const ZONE_ISSUE =
 
 export const postInput = z.object(
   {
-    text: z
-      .string({ error: TEXT_ISSUE })
-      .refine((text) => text.trim() !== '', { error: TEXT_ISSUE }),
+    // Blank only beside a file, which the operation checks.
+    text: z.string({ error: TEXT_ISSUE }),
 
     // Files the message holds, such as pictures the user just uploaded. Each counts against the
     // limit of its kind once, so it is named once.

@@ -79,6 +79,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'backups_stage',
       'code_run',
       'file_send',
+      'files_look',
       'kernel_activity',
       'kernel_status',
       'log_read',
@@ -125,6 +126,7 @@ test("it offers the conversation's model and a task's model their tools by name,
     task: [
       'code_run',
       'file_send',
+      'files_look',
       'kernel_activity',
       'log_read',
       'memory_edit',
@@ -192,6 +194,7 @@ test("it offers the conversation's model and a task's model their tools by name,
     conversation: [
       'backups_read',
       'backups_stage',
+      'files_look',
       'kernel_activity',
       'kernel_status',
       'log_read',
@@ -236,6 +239,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'turn_end_silently',
     ],
     task: [
+      'files_look',
       'kernel_activity',
       'log_read',
       'memory_edit',
@@ -307,6 +311,7 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'threads_list_waits',
     'threads_stop_wait',
     'kernel_activity',
+    'files_look',
   ]);
 });
 
@@ -373,6 +378,7 @@ test('it gives the conversation and a task their operations in order, the code o
       'rules.list-standing',
       'rules.propose-mandate',
       'rules.grant-task',
+      'files.look',
     ],
     tasks: [
       'notebook.write',
@@ -412,6 +418,7 @@ test('it gives the conversation and a task their operations in order, the code o
       'threads.stop-wait',
       'kernel.withdraw',
       'kernel.activity',
+      'files.look',
     ],
   });
 });
@@ -431,7 +438,7 @@ test('it keeps the code operations from the conversation and a task with no code
   });
 });
 
-test('it keeps from you only what a task, the host command and sign-in do, taking back a question, the triggers a wait names, and the look at a picture, which waits for the model', () => {
+test('it keeps from you only what a task, the host command and sign-in do, taking back a question, the triggers a wait names, and the look at a picture, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 

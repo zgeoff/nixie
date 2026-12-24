@@ -19,6 +19,7 @@ import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { createTasks } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
+import type { PastedSpan } from '@heynixie/threads';
 import { buildChores, buildYard } from '@heynixie/threads/test-utils';
 import { createTime } from '@heynixie/time';
 import { timers } from '@heynixie/timers';
@@ -50,6 +51,7 @@ const ZONE = 'Europe/London';
 const START_MS = Date.parse('2027-03-02T18:00:00Z');
 
 const WORK = [
+  'files.look',
   'yard.plant',
   'shed.order',
   'shed.paint',
@@ -232,6 +234,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     const running = agent.create({
       harness: () => scripted.provider,
       watchedThreadID: 'conversation',
+      files: filing.readThreadFile,
       readModel: () =>
         Promise.resolve({
           kind: 'ready',
@@ -504,6 +507,20 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
           copies: [],
           wake: true,
           dueAtMs,
+        }),
+      );
+
+      await waitForQuiet();
+    },
+
+    // Passes on words to the conversation, as a feature of its own, with the parts that were pasted.
+    relay: async (text: string, pasted: readonly PastedSpan[]) => {
+      await testHost.host.writePorts((wired) =>
+        parts.devices.messages.deliver(wired, 'conversation', 'text', {
+          key: text,
+          value: { text, pasted: [...pasted] },
+          copies: [],
+          wake: true,
         }),
       );
 

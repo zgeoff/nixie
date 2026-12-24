@@ -6,7 +6,7 @@ import { appendLoopEvent } from './append-loop-event.ts';
 import type { StepRun } from './types.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
-// Ends a request whose answer came back after a forget took words it was built from. Nothing of the
+// Ends a request whose answer came back after a forget took words or a picture it was built from. Nothing of the
 // answer is kept, and what it cost still counts.
 export async function writeForgottenAnswer(
   tx: WriteTx<LoopScope>,

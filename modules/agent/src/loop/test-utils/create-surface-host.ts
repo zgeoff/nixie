@@ -1,7 +1,7 @@
 import type { ShortIDs, WiredRead } from '@heynixie/kernel';
+import type { ThreadFiles } from '../../types.ts';
 import { bindShortIDs } from '../../words/bind-short-ids.ts';
 import { createModelWords } from '../../words/create-model-words.ts';
-import type { ThreadFiles } from '../../words/types.ts';
 import type { SurfaceHost } from '../service/types.ts';
 
 export interface SurfaceHostParts {
@@ -15,7 +15,7 @@ export interface SurfaceHostParts {
   readonly zone?: string;
 
   // Left out, each file shows by its ID alone.
-  readonly files?: ThreadFiles;
+  readonly files?: Pick<ThreadFiles, 'readInfo'>;
 
   // Left out, no operation is installed.
   readonly findOperation?: SurfaceHost['findOperation'];

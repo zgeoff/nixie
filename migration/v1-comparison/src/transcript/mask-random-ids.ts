@@ -7,6 +7,9 @@ const MASKS: readonly { readonly pattern: RegExp; readonly mark: string }[] = [
   // as these two attributes
   { pattern: /\b(?<attribute>id|fence)="[\da-f]{12}"/gu, mark: '$<attribute>="<hex>"' },
 
+  // the ID of a v2 picture or file, which is its message's ID and its place in the message
+  { pattern: /\bid="[\da-f]{12}-\d+"/gu, mark: 'id="<hex>"' },
+
   // the short IDs that the recorder draws in place of v1's random ones
   { pattern: /\bzq\d{8}\b/gu, mark: '<id>' },
 ];

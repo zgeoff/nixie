@@ -21,8 +21,8 @@ import type { MessageWords } from './types.ts';
 const UNWORDED_TEXT = 'nixie could not show this message.';
 
 // Words each message of a thread as its model reads it: IDs as short IDs, times in the zone, text from
-// outside fenced, and a line for each file. Only the user's own words, and those a feature sends in
-// their place, such as a task's brief, read as the user's.
+// outside fenced, with the files it holds beside the words. Only the user's own words, and those a
+// feature sends in their place, such as a task's brief, read as the user's.
 export function makeMessageWording(parts: SurfaceParts): AgentSurface['wordMessage'] {
   return (wired, message, reader) => {
     const base = {
@@ -62,7 +62,7 @@ export function makeMessageWording(parts: SurfaceParts): AgentSurface['wordMessa
   };
 }
 
-type AuthoredWords = Pick<ThreadMessage, 'from' | 'isSpoken'> &
+type AuthoredWords = Pick<ThreadMessage, 'from' | 'isSpoken' | 'isCutShort'> &
   Partial<MessageWords> &
   Pick<MessageWords, 'text'>;
 
@@ -73,7 +73,11 @@ async function resolveAuthored(
   reader: MessageReader & Pick<PlacedReader, 'wired'>,
 ): Promise<AuthoredWords> {
   if (message.from.kind === 'thread' && message.from.threadID === reader.threadID) {
-    return { from: 'assistant', text: text.is(message) ? (message.value?.text ?? null) : null };
+    return {
+      from: 'assistant',
+      text: text.is(message) ? (message.value?.text ?? null) : null,
+      ...(message.isCutShort === true ? { isCutShort: true } : {}),
+    };
   }
 
   if (message.value === null) {
@@ -103,11 +107,11 @@ async function resolveSaid(
   reader: SaidReader,
 ): Promise<Pick<ThreadMessage, 'from' | 'isSpoken'> & MessageWords> {
   if (isOwnersWords(message)) {
-    const typed = await resolveTypedWords(parts, message, reader);
+    const { messageType: _, ...typed } = await resolveTypedWords(parts, message, reader);
 
     return {
       from: 'owner',
-      text: typed.text,
+      ...typed,
       ...pickDevice(message.value),
       ...(message.from.kind === 'heard' ? { isSpoken: true } : {}),
     };
@@ -116,10 +120,24 @@ async function resolveSaid(
   const words = await resolveWords(parts, message, reader);
   const summary = await resolveLimitedSummary(parts, message, reader.wired);
 
+  if (summary === null) {
+    return { from: 'sender', ...words };
+  }
+
+  const lead = `${summary}\n\n`;
+
+  // The words now start after the summary, and so does each part of them that was pasted.
+  const pasted = words.pasted?.map((span) => ({
+    ...span,
+    start: span.start + lead.length,
+    end: span.end + lead.length,
+  }));
+
   return {
     from: 'sender',
     ...words,
-    ...(summary === null ? {} : { text: `${summary}\n\n${words.text ?? ''}` }),
+    text: `${lead}${words.text ?? ''}`,
+    ...(pasted === undefined ? {} : { pasted }),
   };
 }
 

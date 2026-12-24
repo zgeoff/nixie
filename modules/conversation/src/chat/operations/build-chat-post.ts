@@ -3,19 +3,30 @@ import { done, refuse } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
-import { FILES_ISSUE, postInput, postOutput, postRefusal } from '../schema/post-input.ts';
+import {
+  FILES_ISSUE,
+  TEXT_ISSUE,
+  postInput,
+  postOutput,
+  postRefusal,
+} from '../schema/post-input.ts';
 import type { PostOutput } from '../schema/post-input.ts';
 import type { ChatKit, CreateConversationOptions } from '../types.ts';
 import type { ChatThread } from './types.ts';
 
 // Each file is checked as the message is delivered and not as a field, so a file that can't be given is
-// a refusal that names it.
-const input = postInput.extend({
-  files: z
-    .array(z.string())
-    .refine((files) => new Set(files).size === files.length, { error: FILES_ISSUE })
-    .optional(),
-});
+// a refusal that names it. A message needs words or a file.
+const input = postInput
+  .extend({
+    files: z
+      .array(z.string())
+      .refine((files) => new Set(files).size === files.length, { error: FILES_ISSUE })
+      .optional(),
+  })
+  .refine((asked) => asked.text.trim() !== '' || (asked.files ?? []).length > 0, {
+    error: TEXT_ISSUE,
+    path: ['text'],
+  });
 
 // One action posts one message, so a repeat under the action's own key answers the first message. A
 // message posts with all its files given to the conversation's thread, or not at all.
@@ -37,7 +48,7 @@ export function buildChatPost(
     describe: (asked) => ({
       sentence: 'Post a message in the conversation',
       fields: [
-        { label: 'Message', value: asked.text },
+        ...(asked.text.trim() === '' ? [] : [{ label: 'Message', value: asked.text }]),
         ...(asked.files ?? []).map((fileID) => ({
           label: 'File',
           file: { type: FILE_SUBJECT_TYPE, id: fileID },

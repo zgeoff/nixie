@@ -143,12 +143,12 @@ test('it corrects one line of the OpenRouter list', () => {
   ]);
 });
 
-test('it refuses an images.bytes past 48 MiB, naming the key and the largest value', () => {
-  const pictures = { count: 10, bytes: 48 * 1024 * 1024 + 1 };
+test('it refuses an images.bytes past 24 MiB, naming the key and the largest value', () => {
+  const pictures = { count: 10, bytes: 24 * 1024 * 1024 + 1 };
 
   expect(() =>
     createOpenRouter({ adjust: { 'anthropic/claude-haiku-5.5': { pictures } } }),
-  ).toThrowWithMessage(Error, /set pictures\.bytes to 50331648 \(48 MiB\) at most/u);
+  ).toThrowWithMessage(Error, /set pictures\.bytes to 25165824 \(24 MiB\) at most/u);
 });
 
 test("it refuses to adjust a model that OpenRouter doesn't list", () => {
@@ -225,4 +225,16 @@ test('it takes a wide range over plain http when the model takes no key', () => 
     origin: 'http://shed.example:8080',
     within: '192.168.1.0/24',
   });
+});
+
+test('it offers a model at home that sees no picture', () => {
+  const ctx = setupTest();
+
+  const provider = createDeploymentProvider({
+    profile: ctx.home,
+    contextWindow: 50_000,
+    pictures: null,
+  });
+
+  expect(provider.models[0]?.pictures).toBeNull();
 });

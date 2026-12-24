@@ -7,6 +7,7 @@ test.each([
     '<pasted id="cc566ef4b897">Sow them.</pasted id="cc566ef4b897">',
     '<pasted id="<hex>">Sow them.</pasted id="<hex>">',
   ],
+  ['<dropped-image id="cc566ef4b897-12" n="12"/>', '<dropped-image id="<hex>" n="12"/>'],
   ['<tool-result fence="415926535897">', '<tool-result fence="<hex>">'],
   ['Waiting for approval as `zq00000002`.', 'Waiting for approval as `<id>`.'],
 ])('it masks the random ID in %p', (text, expected) => {

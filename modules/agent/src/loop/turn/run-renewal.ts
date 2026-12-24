@@ -3,7 +3,8 @@ import type { ThreadMessage } from '../../types.ts';
 import { EVENTS_TYPE, LOOP_KINDS } from '../constants.ts';
 import type { NewsItem } from '../render/render-news.ts';
 import { toBlockID } from '../render/to-block-id.ts';
-import type { RenewalReason } from '../state/types.ts';
+import { toFilesClear } from '../state/to-files-clear.ts';
+import type { KeptFiles, RenewalReason } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectEarlierMessageIDs } from './collect-earlier-message-ids.ts';
@@ -18,7 +19,9 @@ import type { HistoryEnd } from './pick-recent-messages.ts';
 import { collectLostRecords, collectOpenTurn } from './pick-step.ts';
 import { pickWords } from './pick-words.ts';
 import { readCurrentWords } from './read-current-words.ts';
+import { readKeptFiles } from './read-kept-files.ts';
 import { toNewsWords } from './to-news-words.ts';
+import { toPastedPayload } from './to-pasted-payload.ts';
 import type { Moved, StepRun } from './types.ts';
 
 // Opens a new transcript with the thread's recent messages as the thread holds them now, so a
@@ -40,6 +43,14 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
 
   const replayed = await readReplayedNews(run, recent[0]?.messageID);
 
+  const files = new Map<string, KeptFiles>();
+
+  for (const message of recent) {
+    const named = await readKeptFiles(run, message, false);
+
+    files.set(message.messageID, named);
+  }
+
   const oldKey = pickCacheKey(run.records, run.thread.threadID);
 
   await run.ctx.write(async (tx) => {
@@ -47,7 +58,10 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
 
     const kept = current.filter((message) => message.text !== null);
     const sources = kept.map((message) => ({ type: message.source.type, id: message.source.id }));
-    const items = kept.map((message) => toHistoryItem(message, () => tx.newID()));
+
+    const items = kept.map((message) =>
+      toHistoryItem(message, files.get(message.messageID) ?? {}, () => tx.newID()),
+    );
 
     const news = await readCurrentNews(tx, replayed);
 
@@ -128,9 +142,12 @@ async function readReplayedNews(
     .filter((item) => !item.isLiveOnly);
 }
 
-// A delivered message gets its block ID now, from the host's ID source, so every request that
+// A message with a block or a marker gets its block ID now, from the host's ID source, so every request that
 // carries the renewal sends the same bytes.
-function toHistoryItem(message: ThreadMessage, newID: () => string): JsonObject {
+function toHistoryItem(message: ThreadMessage, kept: KeptFiles, newID: () => string): JsonObject {
+  const marked = { ...toPastedPayload(message), ...toFilesClear(kept) };
+  const hasBlocks = message.from === 'sender' || Object.keys(marked).length > 0;
+
   return {
     from: message.from,
     atMs: message.atMs,
@@ -139,7 +156,9 @@ function toHistoryItem(message: ThreadMessage, newID: () => string): JsonObject 
     ...pickMessageTags(message),
     ...pickDeviceFacts(message),
     ...(message.isSpoken === true ? { isSpoken: true } : {}),
-    ...(message.from === 'sender' ? { blockID: toBlockID(newID()) } : {}),
+    ...(message.isCutShort === true ? { isCutShort: true } : {}),
+    ...marked,
+    ...(hasBlocks ? { blockID: toBlockID(newID()) } : {}),
   };
 }
 

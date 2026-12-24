@@ -24,7 +24,7 @@ export async function runModelGuest(io: ModelGuestIO): Promise<void> {
 
   try {
     while (true) {
-      const next = await Promise.race([frames.next(), writer.failed]);
+      const next = await readNextFrame(frames, writer.failed);
 
       if (next.done === true) {
         break;
@@ -117,6 +117,23 @@ async function ignoreRejection(failure: Promise<never>): Promise<void> {
   } catch {
     // read through the run's race
   }
+}
+
+// A promise that never settles keeps the value of every race it was in, and a frame holds each picture of
+// its request, so the race itself settles with nothing.
+async function readNextFrame(
+  frames: AsyncIterator<unknown>,
+  failed: Promise<never>,
+): Promise<IteratorResult<unknown, unknown>> {
+  const read: { next: IteratorResult<unknown, unknown> } = { next: { done: true, value: null } };
+
+  const readFrame = async (): Promise<void> => {
+    read.next = await frames.next();
+  };
+
+  await Promise.race([readFrame(), failed]);
+
+  return read.next;
 }
 
 type RequestFrame = Extract<HostFrame, { type: 'request' }>;

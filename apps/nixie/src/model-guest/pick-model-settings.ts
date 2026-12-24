@@ -10,6 +10,9 @@ interface HomeModel {
 
   // the private range its name resolves in; a private address needs none
   readonly within?: string;
+
+  // null for a model that sees no picture, and left out for one that does
+  readonly pictures?: null;
 }
 
 export interface NixieModelSettings {
@@ -109,6 +112,9 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
   const provider = pickProviderID(profile);
   const keyPath = settings.NIXIE_MODEL_KEY_PATH ?? null;
 
+  // A server refuses a request that holds a picture its model can't see, so nixie sends none unasked.
+  const seen = settings.NIXIE_MODEL_SEES_PICTURES === 'yes' ? {} : { pictures: null };
+
   if (provider !== 'home' && keyPath === null) {
     return { kind: 'invalid', issue: `${provider} takes a key, so set NIXIE_MODEL_KEY_PATH too` };
   }
@@ -139,7 +145,7 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     return { kind: 'invalid', issue: `${issue}; within is NIXIE_MODEL_WITHIN` };
   }
 
-  const home = { profile, contextWindow, ...(within === undefined ? {} : { within }) };
+  const home = { profile, contextWindow, ...(within === undefined ? {} : { within }), ...seen };
 
   return {
     kind: 'set',

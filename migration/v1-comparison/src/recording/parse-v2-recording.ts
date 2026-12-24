@@ -27,8 +27,17 @@ const answerBlockSchema = z.discriminatedUnion('type', [
 
 const sourceSchema = z.strictObject({ provider: z.string(), api: z.string(), model: z.string() });
 
+// A picture in base64, and the line of the text that it follows. A result's picture has no line.
+const pictureSchema = z.strictObject({
+  marker: z.string().optional(),
+  mediaType: z.string(),
+  data: z.string(),
+});
+
+const picturesSchema = z.array(pictureSchema).optional();
+
 const messageSchema = z.discriminatedUnion('role', [
-  z.strictObject({ role: z.literal('user'), text: z.string() }),
+  z.strictObject({ role: z.literal('user'), text: z.string(), pictures: picturesSchema }),
   z.strictObject({
     role: z.literal('assistant'),
     content: z.array(answerBlockSchema),
@@ -40,6 +49,7 @@ const messageSchema = z.discriminatedUnion('role', [
     name: z.string(),
     isError: z.boolean(),
     text: z.string(),
+    pictures: picturesSchema,
   }),
 ]);
 
@@ -114,7 +124,7 @@ function buildMessage(message: z.output<typeof messageSchema>): TranscriptMessag
   return match(message)
     .with({ role: 'user' }, (user): TranscriptMessage => ({
       role: 'user',
-      blocks: [{ kind: 'text', text: user.text }],
+      blocks: [{ kind: 'text', text: user.text }, ...buildPictures(user.pictures)],
     }))
     .with({ role: 'assistant' }, (answer): TranscriptMessage => ({
       role: 'assistant',
@@ -124,9 +134,23 @@ function buildMessage(message: z.output<typeof messageSchema>): TranscriptMessag
       role: 'result',
       name: result.name,
       isError: result.isError,
-      blocks: [{ kind: 'text', text: result.text }],
+      blocks: [{ kind: 'text', text: result.text }, ...buildPictures(result.pictures)],
     }))
     .exhaustive();
+}
+
+// The pictures come after the whole text, because the marker of each is in it.
+function buildPictures(pictures: z.output<typeof picturesSchema>): readonly TranscriptBlock[] {
+  return (pictures ?? []).map((picture) => {
+    const bytes = Buffer.from(picture.data, 'base64');
+
+    return {
+      kind: 'image',
+      mediaType: picture.mediaType,
+      bytes: bytes.length,
+      digest: new Bun.CryptoHasher('sha256').update(bytes).digest('hex').slice(0, 8),
+    };
+  });
 }
 
 function buildAnswerBlock(block: z.output<typeof answerBlockSchema>): TranscriptBlock {

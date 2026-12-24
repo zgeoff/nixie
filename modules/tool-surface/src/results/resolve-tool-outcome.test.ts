@@ -219,3 +219,20 @@ test('it gives the caller why its own private call failed, and hides nothing els
     actionID: 'action-1',
   });
 });
+
+test('it shows the first 4 pictures of a result, and says how many it left out', async () => {
+  const ctx = await setupTest();
+
+  const outcome = await ctx.readOutcome(z.array(field.file({ isShown: true })), {
+    kind: 'done',
+    actionID: toTagged<ActionID>('action-1'),
+    value: ['a', 'b', 'c', 'd', 'e', 'f'],
+  });
+
+  expect(outcome).toMatchObject({
+    text: expect.stringMatching(
+      /\nYou see the first 4 pictures of this result\. nixie left out 2 more\.$/u,
+    ),
+    pictures: [{ fileID: 'a' }, { fileID: 'b' }, { fileID: 'c' }, { fileID: 'd' }],
+  });
+});

@@ -28,6 +28,7 @@
     "7d",
     "8b",
     "8c",
+    "8e",
     "10b"
   ],
   "differences": [
@@ -108,10 +109,10 @@
       ]
     },
     {
-      "what": "v1 offers log_read_image, and v2 has no file delivery to read an image of the record from",
+      "what": "v1's log_read_image takes a message and the number of a picture in it, where v2's files_look takes the file's ID, which each marker shows",
       "why": {
-        "kind": "step",
-        "step": "8e"
+        "kind": "decision",
+        "decision": "A picture's marker shows its file's ID, so the assistant can look closer at it or send it"
       },
       "parts": [
         {
@@ -120,6 +121,20 @@
           "part": "the tool log_read_image",
           "digest": "4e791da59b97",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool files_look",
+          "digest": "ca5c5a59a0b2",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool files_look",
+          "digest": "ca5c5a59a0b2",
+          "steps": [6]
         }
       ]
     },
@@ -819,7 +834,7 @@
       ]
     },
     {
-      "what": "v1 tells the assistant the news since its last turn",
+      "what": "v1 tells the assistant the news since its last turn, and marks the part of a message that was pasted, which a v2 client can't send yet. v2 puts each picture's marker inside the message, with the file's ID",
       "why": {
         "kind": "feature",
         "feature": "news since the last turn"
@@ -836,7 +851,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "dee67f23905f",
+          "digest": "1daf5197dac0",
           "steps": [1]
         }
       ]
@@ -1614,7 +1629,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "c8ba7fa33e62",
+          "digest": "21cf52f7a7e4",
           "steps": [6]
         },
         {
