@@ -9,7 +9,7 @@ const kept = threads.messages.type({
   value: z.object({
     momentID: field.id('moments.moment'),
     title: field.modelText(),
-    taskName: z.string(),
+    taskName: field.modelText(),
     keptThisWeek: z.int(),
   }),
   formatWords: (shown) =>
