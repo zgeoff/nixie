@@ -11,6 +11,7 @@ import type {
   StagedStore,
   V1Source,
 } from '@heynixie/v1-import/extension';
+import { z } from 'zod';
 import { collectServerPlan } from './collect-server-plan.ts';
 import type { ServerPlan } from './collect-server-plan.ts';
 import { readV1Descriptions } from './read-v1-descriptions.ts';
@@ -156,9 +157,7 @@ async function readMismatches(
 
   const expected = new Map(
     events.records.flatMap((record) =>
-      record.content.kind === 'present'
-        ? [[String(record.content.payload['name']), record.content.payload] as const]
-        : [],
+      record.content.kind === 'present' ? [readNamed(record.content.payload)] : [],
     ),
   );
 
@@ -171,7 +170,7 @@ async function readMismatches(
 
     return new Map(
       [...payloads.values()].flatMap((read) =>
-        read.kind === 'present' ? [[String(read.payload['name']), read.payload] as const] : [],
+        read.kind === 'present' ? [readNamed(read.payload)] : [],
       ),
     );
   });
@@ -182,6 +181,12 @@ async function readMismatches(
       what: `MCP server ${name}`,
       detail: 'what the store holds of it differs from what v1 held',
     }));
+}
+
+const namedSchema = z.object({ name: z.string() });
+
+function readNamed<Payload>(payload: Payload): readonly [string, Payload] {
+  return [namedSchema.parse(payload).name, payload];
 }
 
 const PAGE_SIZE = 500;

@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
+import { buildMCPImportEvents } from '../import/build-mcp-import-events.ts';
 import { createSignInSite } from '../test-utils/create-sign-in-site.ts';
 import type { SignInSiteOptions } from '../test-utils/create-sign-in-site.ts';
 import { createStandIn } from '../test-utils/create-stand-in.ts';
@@ -189,6 +191,51 @@ test("it lists a server where the rules ask, because the user's sign-in stands i
   await ctx.signIn();
 
   expect(ctx.listTools()).toStrictEqual(['orchard.prune']);
+});
+
+test('it lists the tools of an imported server after a sign-in when a rule asks about its origin', async () => {
+  const ctx = await setupTest();
+
+  ctx.asking.add('mcp.list-tools');
+
+  const imported = buildMCPImportEvents(
+    [
+      {
+        serverID: 'server-9',
+        shortID: 'mcp_9999',
+        name: 'orchard',
+        url: 'https://orchard.example/mcp',
+        within: null,
+        about: null,
+        clientID: 'nixie-orchard',
+        scopes: ['trees.read'],
+        atMs: 0,
+        actorID: 'owner',
+      },
+    ],
+    () => 'event-9',
+  );
+
+  const content = imported.records[0]?.content;
+
+  invariant(content?.kind === 'present', 'the import brings the server');
+
+  await ctx.host.write(ctx.parts.mcp.feature, (tx) =>
+    tx.append({
+      kind: MCP_KINDS.connected,
+      subject: { type: SERVER_SUBJECT_TYPE, id: 'server-9' },
+      payload: content.payload,
+    }),
+  );
+
+  const before = await ctx.readServer();
+
+  await ctx.signIn();
+
+  expect({ before, tools: ctx.listTools() }).toMatchObject({
+    before: { access: 'needs-sign-in' },
+    tools: ['orchard.prune'],
+  });
 });
 
 test.each([
