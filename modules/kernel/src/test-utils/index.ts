@@ -27,6 +27,7 @@ export type {
   InputOf,
   OutputOf,
   ProbeResult,
+  QuestionID,
   ResultOf,
   RetryRule,
   SendID,

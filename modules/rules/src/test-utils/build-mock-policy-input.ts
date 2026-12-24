@@ -1,5 +1,5 @@
-import type { Actor, PolicyInput, QuestionID } from '@heynixie/kernel';
-import type { SendID } from '@heynixie/kernel/test-utils';
+import type { Actor, PolicyInput } from '@heynixie/kernel';
+import type { QuestionID, SendID } from '@heynixie/kernel/test-utils';
 import { toTagged } from '@zgeoff/std';
 
 export function buildMockPolicyInput(overrides: Partial<PolicyInput> = {}): PolicyInput {

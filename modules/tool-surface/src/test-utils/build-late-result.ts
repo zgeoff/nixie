@@ -1,5 +1,5 @@
-import type { ActionID, ActionResult, QuestionID } from '@heynixie/kernel';
-import type { SendID } from '@heynixie/kernel/test-utils';
+import type { ActionID, ActionResult } from '@heynixie/kernel';
+import type { QuestionID, SendID } from '@heynixie/kernel/test-utils';
 import { toTagged } from '@zgeoff/std';
 
 type ResultKinds = {

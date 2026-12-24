@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { ActionID, ActionResult, QuestionID } from '@heynixie/kernel';
+import type { ActionID, ActionResult } from '@heynixie/kernel';
+import type { QuestionID } from '@heynixie/kernel/test-utils';
 import { toTagged } from '@zgeoff/std';
 import { renderTaskState } from './render-task-state.ts';
 
