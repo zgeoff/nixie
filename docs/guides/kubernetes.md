@@ -135,6 +135,7 @@ the empty store.
            - name: fetch
              image: <backup_image>
              args: ['fetch', '--to', '/restore/newest']
+             securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
              envFrom:
                - secretRef: { name: nixie-backup }
              volumeMounts:
@@ -143,7 +144,8 @@ the empty store.
          containers:
            - name: restore
              image: <nixie_image>
-             args: ['restore', '--from', '/restore/newest', '--yes']
+             args: ['restore', '--from', '/restore/newest']
+             securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
              env:
                - { name: NIXIE_FILES_DIR, value: /data/files }
                - { name: NIXIE_BACKUP_DIR, value: /data/backup }
@@ -165,22 +167,44 @@ the empty store.
    ```yaml
    - name: aside
      image: <nixie_image>
-     command: ['sh', '-c', 'mkdir /data/aside && mv /data/nixie.db* /data/aside/']
+     command:
+       - sh
+       - -c
+       - '[ -d /data/aside ] || { mkdir /data/aside && mv /data/nixie.db* /data/aside/; }'
+     securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
      volumeMounts:
        - { name: data, mountPath: /data }
    ```
 
-   Expect: `kubectl --namespace nixie logs job/nixie-restore --container restore` ends with
-   `restored /data/nixie.db from /restore/newest`.
+4. Read what the restore would do. It changes nothing yet, and the job fails on purpose:
 
-4. Delete the job, and start nixie:
+   ```bash
+   kubectl --namespace nixie logs --follow job/nixie-restore --container restore
+   ```
+
+   Expect: a `warning:` line for each thing you lose or that comes back, then
+   `refused unconfirmed:`. On a new cluster, what you forgot after the backup's keys were last sent
+   comes back, so forget it again.
+
+5. When you accept every warning, add `'--yes'` to the end of the `restore` container's `args`, and
+   run the job again:
+
+   ```bash
+   kubectl --namespace nixie delete job nixie-restore
+   kubectl apply --filename restore.yaml
+   kubectl --namespace nixie logs --follow job/nixie-restore --container restore
+   ```
+
+   Expect: a last line that starts with `restored /data/nixie.db from /restore/newest`.
+
+6. Delete the job, and start nixie:
 
    ```bash
    kubectl --namespace nixie delete job nixie-restore
    kubectl --namespace nixie scale statefulset nixie --replicas=1
    ```
 
-5. Sign in again with a new code. nixie starts held. Press **Resume nixie** in the banner, or run
+7. Sign in again with a new code. nixie starts held. Press **Resume nixie** in the banner, or run
    `nixie resume` in the pod as step 5 of [Install](#install) runs `nixie enrol-code`.
 
 ## Remove it

@@ -7,10 +7,12 @@ each doctor check's result and each read's result.
 
 - Run only the commands on this page. `bun verify` refuses each other command that changes data on
   `prod`, with exit 3 and `error.code` `read-only`. Leave a refused command undone, and report it.
+- Publish no report of this check. Hand back what the **Reply** line names in its place.
 - Never send nixie a message, by any route. A message becomes a turn of a real conversation.
 
 The doctor's checks need nixie on Kubernetes, as the StatefulSet `nixie` in the namespace `nixie`.
-For a nixie that runs elsewhere, run only `prod conversation` and `prod tasks`.
+For a nixie that runs elsewhere, skip `doctor` and `prod health` in the steps below, and ask your
+caller for what `nixie health` prints on its host.
 
 ## Set it up
 

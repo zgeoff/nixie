@@ -77,7 +77,7 @@ test('it names every refused setting at once, with no value', async () => {
     lines: [
       'refused unknown-setting: nixie reads no setting named trowel from the settings file',
       'refused unknown-setting: nixie reads no setting named NIXIE_SPADE',
-      'refused bad-setting: NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',
+      'refused bad-setting: owner_zone in the settings file must be an IANA time zone, such as Australia/Sydney',
     ],
   });
 });

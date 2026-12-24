@@ -2,6 +2,7 @@ import { isRecord } from '@zgeoff/std';
 import { $ } from 'bun';
 import { getStepEnv } from '../lib/get-step-env.ts';
 import { parseImage } from './format-tagged-image.ts';
+import { pickTagRefusal } from './pick-tag-refusal.ts';
 
 // The code image first and nixie last, so nobody finds a nixie version whose images are untagged.
 const TAG_ORDER = ['CODE', 'BACKUP', 'NIXIE'] as const;
@@ -19,12 +20,18 @@ async function runCLI(): Promise<void> {
     return { ref, digest: image.digest, tag: `${image.repository}:${version}` };
   });
 
-  for (const image of images) {
-    const current = await readTagDigest(image.tag);
+  const states = await Promise.all(
+    images.map(async (image) => {
+      const current = await readTagDigest(image.tag);
 
-    if (current !== null && current !== image.digest) {
-      throw new Error(`${image.tag} already names ${current}, so it can't name ${image.digest}`);
-    }
+      return { ...image, current };
+    }),
+  );
+
+  const refusal = pickTagRefusal(states);
+
+  if (refusal !== null) {
+    throw new Error(refusal);
   }
 
   for (const image of images) {
@@ -41,7 +48,7 @@ async function runCLI(): Promise<void> {
 }
 
 // The digest that a tag names, or null when the repository has no such tag. Any other failure
-// throws, because a registry that doesn't answer says nothing about the tag.
+// throws, such as a tag whose image is missing in part, because it says nothing about the tag.
 async function readTagDigest(tag: string): Promise<string | null> {
   const inspected =
     await $`docker buildx imagetools inspect ${tag} --format ${'{{json .Manifest}}'}`
@@ -51,7 +58,7 @@ async function readTagDigest(tag: string): Promise<string | null> {
   if (inspected.exitCode !== 0) {
     const said = inspected.stderr.toString();
 
-    if (said.includes(': not found')) {
+    if (said.trimEnd().endsWith(` ${tag}: not found`)) {
       return null;
     }
 

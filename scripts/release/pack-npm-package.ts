@@ -18,11 +18,11 @@ interface PackOptions {
   readonly backupImage: string;
 }
 
-// The versions of Pulumi's own packages that the component works with. The user's program brings them,
-// because two copies of Pulumi in one program don't share a stack.
+// The user's program brings Pulumi's own packages, because two copies of Pulumi in one program don't
+// share a stack. The component works from the version its tests run on, within the same major.
 const PULUMI_PEERS = {
-  '@pulumi/kubernetes': '>=4.34.2 <5',
-  '@pulumi/pulumi': '>=3.268.0 <4',
+  '@pulumi/kubernetes': `^${rootPackage.workspaces.catalog['@pulumi/kubernetes']}`,
+  '@pulumi/pulumi': `^${rootPackage.workspaces.catalog['@pulumi/pulumi']}`,
 };
 
 const ROOT = join(import.meta.dir, '../..');

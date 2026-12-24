@@ -18,26 +18,44 @@ export async function runHostAction(
 
   const result = await hostCommands.actByName(operation, action.input);
 
-  return match(result)
-    .returnType<ActAnswer>()
-    .with({ kind: 'done' }, (done) => ({ kind: 'done', value: done.value }))
-    .with({ kind: 'asked' }, () => ({ kind: 'asked' }))
-    .with({ kind: 'refused' }, (refused) => ({
-      kind: 'refused',
-      detail: refused.sentence ?? JSON.stringify(refused.refusal),
-    }))
-    .with({ kind: 'denied' }, (denied) => ({ kind: 'refused', detail: denied.reason.text }))
-    .with({ kind: 'failed' }, (failed) => ({ kind: 'refused', detail: failed.reason }))
-    .with({ kind: 'invalid' }, (invalid) => ({
-      kind: 'refused',
-      detail: invalid.issues.map((issue) => issue.message).join('; '),
-    }))
-    .with({ kind: 'stopped' }, () => ({
-      kind: 'refused',
-      detail: 'nixie stopped before it ran; run the command again once nixie serves',
-    }))
-    .with(P._, (other) => {
-      throw new Error(`${operation} answered ${other.kind}`);
-    })
-    .exhaustive();
+  return (
+    match(result)
+      .returnType<ActAnswer>()
+      .with({ kind: 'done' }, (done) => ({ kind: 'done', value: done.value }))
+      .with({ kind: 'asked' }, () => ({ kind: 'asked' }))
+      .with({ kind: 'refused' }, (refused) => ({
+        kind: 'refused',
+        detail: refused.sentence ?? JSON.stringify(refused.refusal),
+      }))
+      .with({ kind: 'denied' }, (denied) => ({ kind: 'refused', detail: denied.reason.text }))
+      .with({ kind: 'failed' }, (failed) => ({ kind: 'refused', detail: failed.reason }))
+      .with({ kind: 'invalid' }, (invalid) => ({
+        kind: 'refused',
+        detail: invalid.issues.map((issue) => issue.message).join('; '),
+      }))
+      .with({ kind: 'stopped' }, () => ({
+        kind: 'refused',
+        detail: 'nixie stopped before it ran; run the command again once nixie serves',
+      }))
+
+      // none of these operations sends, waits for an answer or takes a caller's key
+      .with(
+        {
+          kind: P.union(
+            'rejected',
+            'withdrawn',
+            'expired',
+            'sending',
+            'sent',
+            'unreachable',
+            'revoked',
+            'diverged',
+          ),
+        },
+        (other) => {
+          throw new Error(`${operation} answered ${other.kind}`);
+        },
+      )
+      .exhaustive()
+  );
 }

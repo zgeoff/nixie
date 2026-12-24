@@ -15,6 +15,14 @@ export async function readReleaseChanges(tag: string): Promise<ReleaseChanges> {
     configSchema: readFileSync(configSchemaPath, 'utf8'),
   };
 
+  const shallow = await $`git rev-parse --is-shallow-repository`.text();
+
+  if (shallow.trim() === 'true') {
+    throw new Error(
+      'this checkout holds no history, so it would hide every change since the last release; check out with fetch-depth: 0',
+    );
+  }
+
   const described = await $`git describe --tags --abbrev=0 --match ${'v*'} ${`${tag}^`}`
     .nothrow()
     .quiet();

@@ -1,6 +1,7 @@
 import type { SettingsRead } from '@heynixie/environment';
 import type { MountedFiles } from '../start/types.ts';
 import type { NixieEnv, NixieEnvSettings } from '../types.ts';
+import { formatConfigKey } from './format-config-key.ts';
 import { parseConfigFile } from './parse-config-file.ts';
 import type { ConfigFile } from './parse-config-file.ts';
 import { readNixieSettings } from './read-nixie-settings.ts';
@@ -14,14 +15,10 @@ export async function readDeploymentSettings(
   const file = await readConfigFile(env['NIXIE_CONFIG_PATH'] ?? '', readText);
 
   const read = readNixieSettings({ ...env, ...file.given });
+  const refused = read.kind === 'refused' ? read.lines : [];
+  const lines = [...file.refusals, ...refused.map((line) => nameConfigKey(line, file.given))];
 
-  if (file.refusals.length === 0) {
-    return read;
-  }
-
-  const lines = read.kind === 'refused' ? read.lines : [];
-
-  return { kind: 'refused', lines: [...file.refusals, ...lines], settings: read.settings };
+  return lines.length === 0 ? read : { kind: 'refused', lines, settings: read.settings };
 }
 
 async function readConfigFile(
@@ -46,4 +43,11 @@ async function readConfigFile(
   }
 
   return parseConfigFile(text);
+}
+
+// Names the key that the person wrote in the file, where a refusal names the variable it stands for.
+function nameConfigKey(line: string, given: ConfigFile['given']): string {
+  return line.replace(/(?<=^refused bad-setting: )NIXIE_[A-Z_]+/u, (name) =>
+    name in given ? `${formatConfigKey(name)} in the settings file` : name,
+  );
 }

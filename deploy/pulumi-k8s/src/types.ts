@@ -1,6 +1,6 @@
 import type { Input, Resource } from '@pulumi/pulumi';
 
-export type NixieSetting = string | number | boolean | readonly string[];
+export type NixieSetting = string | number | readonly string[];
 
 export interface NixieArgs {
   readonly namespace: Input<string>;

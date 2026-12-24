@@ -21,6 +21,7 @@ function setupTest() {
       'file() { echo "$TAGS/$(tr / _ <<< "$1")"; }',
       'if [[ $3 == inspect ]]; then',
       '  if [[ -n $REGISTRY_DOWN ]]; then echo "ERROR: 503 from the registry" >&2; exit 1; fi',
+      '  if [[ -n $IMAGE_BROKEN ]]; then echo "ERROR: $4: content sha256:e: not found" >&2; exit 1; fi',
       '  if [[ ! -f $(file "$4") ]]; then echo "ERROR: $4: not found" >&2; exit 1; fi',
       '  printf \'{"digest":"%s"}\' "$(cat "$(file "$4")")"; exit 0',
       'fi',
@@ -100,10 +101,13 @@ test('it finishes a release that an earlier attempt tagged in part', async () =>
   });
 });
 
-test('it tags nothing while the registry does not answer', async () => {
+test.each([
+  ['the registry does not answer', 'REGISTRY_DOWN'],
+  ['a tag names an image that is missing in part', 'IMAGE_BROKEN'],
+])('it tags nothing while %s', async (_name, failure) => {
   const ctx = setupTest();
 
-  const result = await ctx.tag({ REGISTRY_DOWN: 'yes' });
+  const result = await ctx.tag({ [failure]: 'yes' });
 
   expect({ exitCode: result.exitCode, tagged: ctx.readTagged() }).toStrictEqual({
     exitCode: 1,

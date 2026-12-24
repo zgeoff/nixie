@@ -1,4 +1,4 @@
-import { appendFileSync, copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { $ } from 'bun';
 import { writePinnedRecipe } from '../compose/write-pinned-recipe.ts';
@@ -28,6 +28,10 @@ async function runCLI(): Promise<void> {
   const recipePath = join(folder, 'nixie');
 
   writePinnedRecipe(recipePath, release.images);
+
+  // the person who unpacks it writes the storage's passwords and nixie's tokens into these
+  chmodSync(join(recipePath, 'backup.env'), 0o600);
+  chmodSync(join(recipePath, 'secrets'), 0o700);
 
   await $`tar -czf ${join(folder, 'nixie-compose.tar.gz')} -C ${folder} nixie`;
 

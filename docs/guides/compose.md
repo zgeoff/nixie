@@ -5,7 +5,7 @@ Docker Engine 28 or later with the Compose plugin, and a local disk, because nix
 on a network filesystem. nixie runs its assistant only once you connect a sandbox host. To run nixie
 on a cluster, follow [Run nixie on Kubernetes](kubernetes.md).
 
-Run every command from the folder that holds `compose.yaml`.
+After you unpack the recipe, run every command from its folder, which holds `compose.yaml`.
 
 ## Install
 
@@ -29,7 +29,8 @@ Run every command from the folder that holds `compose.yaml`.
    on this host alone. To open it from another machine, put a proxy that ends HTTPS in front, as
    [Put a proxy in front](#put-a-proxy-in-front) says.
 4. To let the assistant run, set `impd_url` and `impd_token_path` in `config.yaml`, and put the
-   sandbox host's token in `secrets/impd-token`.
+   sandbox host's token in `secrets/impd-token`. Only your own user can open that folder and
+   `backup.env`. Keep it so, because both hold secrets.
 5. In `backup.env`, give the backup job its storage: two restic repositories, a password for each,
    and the variables that restic needs for them. Choose the storage as
    [Back up on a schedule](../runbooks/backup-and-restore.md#back-up-on-a-schedule) says. Keep both
@@ -103,7 +104,17 @@ install itself.
 
    Expect: a log line with `"event":"backup.fetched"`.
 
-2. Restore it, and start nixie:
+2. Read what the restore would do. It changes nothing yet:
+
+   ```bash
+   docker compose run --rm nixie restore --from /restore/newest
+   ```
+
+   Expect: a `warning:` line for each thing you lose or that comes back, then
+   `refused unconfirmed:`. On a new host, what you forgot after the backup's keys were last sent
+   comes back, so forget it again.
+
+3. When you accept every warning, restore it, and start nixie:
 
    ```bash
    docker compose run --rm nixie restore --from /restore/newest --yes
@@ -112,9 +123,9 @@ install itself.
 
    Expect: `restored /data/nixie.db from /restore/newest`.
 
-3. Sign in again with a new code from `docker compose exec nixie nixie enrol-code`. nixie starts
+4. Sign in again with a new code from `docker compose exec nixie nixie enrol-code`. nixie starts
    held. Press **Resume nixie** in the banner, or run `docker compose exec nixie nixie resume`.
-4. Remove the fetched copy, which holds the keys beside the data:
+5. Remove the fetched copy, which holds the keys beside the data:
 
    ```bash
    docker compose run --rm --entrypoint rm backup -r /restore/newest

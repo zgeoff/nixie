@@ -38,6 +38,8 @@ async function setupTest() {
       files: {
         'deploy/compose/compose.yaml': recipe,
         'deploy/compose/config.yaml': 'origin: http://localhost:8080\n',
+        'deploy/compose/backup.env': 'NIXIE_BACKUP_DATA_PASSWORD=\n',
+        'deploy/compose/secrets/.gitignore': '*\n',
         'apps/nixie/src/schema/revisions.txt': 'garden 0 create-beds aa11\n',
         'apps/nixie/config.schema.json': '{"properties":{"hue":{}}}\n',
       },
@@ -79,9 +81,10 @@ async function setupTest() {
   return {
     folder,
     assetsPath,
-    runScript: (name: string, extra: Readonly<Record<string, string>> = {}) =>
+    repoPath: repo.path,
+    runScript: (name: string, extra: Readonly<Record<string, string>> = {}, cwd = repo.path) =>
       run([process.execPath, join(import.meta.dir, name)], {
-        cwd: repo.path,
+        cwd,
         env: {
           ...env,
           PATH: `${binPath}:${process.env['PATH'] ?? ''}`,
@@ -135,6 +138,39 @@ test('it uploads the schema and the recipe on the images of the release, and rel
       settings: { asset: 'config.schema.json', added: ['origin'], removed: ['hue'] },
     },
   });
+});
+
+test('it packs the files that take secrets so that nobody else on the host can read them', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runScript('publish-release-json.ts');
+
+  const listed = await run(['tar', '-tvzf', join(ctx.assetsPath, 'nixie-compose.tar.gz')]);
+
+  expect(
+    listed.stdout
+      .split('\n')
+      .filter((line) => /backup\.env$|secrets\/$/u.test(line))
+      .map((line) => line.split(' ')[0])
+      .toSorted(),
+  ).toStrictEqual(['-rw-------', 'drwx------']);
+});
+
+test('it publishes nothing from a checkout with no history', async () => {
+  const ctx = await setupTest();
+
+  const clonePath = join(ctx.folder, 'clone');
+
+  await run(['git', 'clone', '--quiet', '--depth', '1', `file://${ctx.repoPath}`, clonePath]);
+
+  const result = await ctx.runScript('publish-release-json.ts', {}, clonePath);
+
+  expect({ exitCode: result.exitCode, uploads: ctx.readUploads() }).toStrictEqual({
+    exitCode: 1,
+    uploads: [],
+  });
+
+  expect(result.stderr).toContain('check out with fetch-depth: 0');
 });
 
 test('it stops before release.json when an upload fails, and a rerun uploads only the rest', async () => {

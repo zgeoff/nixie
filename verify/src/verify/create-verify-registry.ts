@@ -111,7 +111,7 @@ export function createVerifyRegistry(env: Env): Wringer {
       // No POST is granted, because one path takes every operation, reads and writes alike. With no
       // address, as in a deploy job, the target runs the doctor's cluster checks alone.
       drivers:
-        buildProdEndpoints(env)['web'] === undefined
+        (env['NIXIE_PROD_URL'] ?? '') === ''
           ? {}
           : { http: () => ({ healthPath: '/health/ready' }) },
     })
