@@ -53,7 +53,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'threads.wait-gone':
     'only a release that no longer offers the trigger of a wait marks it, and the story runs one release',
   'threads.wait-until-set':
-    'only a feature that waits for a reply for whoever asked it to act gives such a wait its end, and the standard distribution has none',
+    'only a feature that waits for a reply for whoever asked it to act gives such a wait its end, and the standard distribution has none. A wait that ends while its source is left out is given one too, and the story runs one release',
   'timers.deferred':
     'only a feature that asks for another try as its time comes defers it, and no feature of the standard distribution asks',
   'timers.failed':
