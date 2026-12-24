@@ -146,8 +146,6 @@ type LockEvents = {
   the browser opens, and nixie removes one that you never send.
 - **A lock you press keeps the page under its cover for up to 2 seconds**, until nixie answers, so a
   lock that nixie refuses loses nothing you typed. Somebody at the browser could read it there.
-- **Unsent messages stay in the browser's own storage while it is locked.** Somebody who can read
-  that storage can read them.
 
 ## Build order
 

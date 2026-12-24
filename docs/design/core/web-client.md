@@ -317,8 +317,7 @@ The vault's module does all of this. The system half of the client knows nothing
   page can't know which one removes a code run.
 - **An old message is looked up before it is sent.** Sending again with the same ID is safe too, but
   it would post an old message before you could discard it.
-- **Unsent messages live in plain browser storage.** The words were typed on that device, and a
-  signed-out device keeps none.
+- **Unsent messages stay on the device you typed them on.** A signed-out device keeps none.
 
 ## Accepted risks
 
