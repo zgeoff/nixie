@@ -1,15 +1,13 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { SubjectRef } from '@heynixie/kernel';
 import { isSiteKind } from '../match/is-site-kind.ts';
-import { matchRule } from '../match/match-rule.ts';
 import { isNamed } from '../policy/is-named.ts';
 import type { ConsentOptions } from '../policy/types.ts';
 import type { MatchFields, PlaceReach, RuleBody, RuledAction, StoredRule } from '../types.ts';
-
-interface TaskOperation {
-  readonly operation: string;
-  readonly effects: readonly string[];
-}
+import { buildTaskProbe } from './build-task-probe.ts';
+import type { TaskOperation } from './build-task-probe.ts';
+import { isMetBy } from './is-met-by.ts';
+import { isPlacesDeny } from './is-places-deny.ts';
 
 export interface TaskRuleInput {
   readonly consent: Pick<ConsentOptions, 'alwaysAsk' | 'neverStanding'>;
@@ -38,9 +36,8 @@ export interface TaskRuleChange {
 export interface TaskRuleChanges {
   readonly changes: readonly TaskRuleChange[];
 
-  // Operations that may still ask: a rule left as it is reads their arguments, impact or condition, they
-  // always ask, or no standing rule may cover them. A deny of places alone, such as the ones you blocked,
-  // isn't named here, because it says nothing about the operation itself.
+  // Operations that may still ask: a rule left as it is reads their arguments, places or condition,
+  // they always ask, or no standing rule may cover them. A deny of places alone names none.
   readonly mayStillAsk: readonly string[];
 
   // operations a deny refuses in every run, which a yes to the task leaves refused
@@ -53,7 +50,7 @@ export interface TaskRuleChanges {
 export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
   const probes = input.operations.map((operation) => ({
     operation,
-    action: buildProbe(input, operation),
+    action: buildTaskProbe(input, operation),
   }));
 
   const live = input.rules.filter(
@@ -63,7 +60,7 @@ export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
   const grantable = probes.flatMap((probe) => {
     const operation = pickGrantable(input.consent.neverStanding, probe.operation);
 
-    return operation === null ? [] : [{ operation, action: buildProbe(input, operation) }];
+    return operation === null ? [] : [{ operation, action: buildTaskProbe(input, operation) }];
   });
 
   // an exception covers only what an added allow could: the task's own operations, within each reach
@@ -79,7 +76,7 @@ export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
     (rule) =>
       rule.body.ruling === 'ask' &&
       isFixedRule(rule.body) &&
-      grantable.some((probe) => isMatch(rule.body, probe.action)),
+      grantable.some((probe) => isMetBy(rule.body, probe.action)),
   );
 
   const added = input.reaches.flatMap((reach): readonly TaskRuleChange[] => {
@@ -116,8 +113,8 @@ export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
             (rule) =>
               rule.body.ruling !== 'allow' &&
               !isFixedRule(rule.body) &&
-              !isPlaceDeny(rule.body) &&
-              isMatch(toFixedFields(rule.body), probe.action),
+              !isPlacesDeny(rule.body) &&
+              isMetBy(toFixedFields(rule.body), probe.action),
           ),
       )
       .map((probe) => probe.operation.operation),
@@ -127,32 +124,10 @@ export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
           (rule) =>
             rule.body.ruling === 'deny' &&
             isFixedRule(rule.body) &&
-            isMatch(rule.body, probe.action),
+            isMetBy(rule.body, probe.action),
         ),
       )
       .map((probe) => probe.operation.operation),
-  };
-}
-
-// A run's action with no arguments and no places, so a rule that reads them shows as one that may
-// still ask.
-function buildProbe(input: TaskRuleInput, operation: TaskOperation): RuledAction {
-  return {
-    operation: operation.operation,
-    actorID: input.actorID,
-    effects: operation.effects,
-    cause: [input.task, { type: input.runType, id: '' }],
-    impact: {
-      changesData: true,
-      undoable: false,
-      widensAccess: false,
-      destinations: [],
-      contacts: [],
-    },
-    input: {},
-    contentArgs: 'all',
-    atMs: input.atMs,
-    zone: 'UTC',
   };
 }
 
@@ -200,14 +175,6 @@ function isFixedRule(body: RuleBody): boolean {
   );
 }
 
-function isMatch(body: RuleBody, action: RuledAction): boolean {
-  return (
-    matchRule(body, action, {
-      condition: { ...action, args: {}, actor: action.actorID, cause: [], destinations: [] },
-    }) === 'match'
-  );
-}
-
 // An allow that covers every action of the operation for as long as it stands.
 function isCoveringAllow(body: RuleBody, action: RuledAction): boolean {
   return (
@@ -215,7 +182,7 @@ function isCoveringAllow(body: RuleBody, action: RuledAction): boolean {
     isFixedRule(body) &&
     body.except === undefined &&
     body.expiresAtMs === undefined &&
-    isMatch(body, action)
+    isMetBy(body, action)
   );
 }
 
@@ -250,18 +217,7 @@ function pickReachWords(reach: PlaceReach): string {
 function isListing(body: RuleBody, action: RuledAction): boolean {
   const { impact: _impact, ...rest } = body;
 
-  return isMatch(rest, action);
-}
-
-// A deny that names places alone refuses an action by where it goes, and stops nothing that stays inside
-// nixie. So it says nothing about what a run may still ask. A deny on 'none' stops what stays inside.
-function isPlaceDeny(body: RuleBody): boolean {
-  return (
-    body.ruling === 'deny' &&
-    body.impact?.destinations !== undefined &&
-    body.impact.destinations !== 'none' &&
-    isFixedRule({ ...body, impact: undefined })
-  );
+  return isMetBy(rest, action);
 }
 
 function toFixedFields(body: RuleBody): RuleBody {

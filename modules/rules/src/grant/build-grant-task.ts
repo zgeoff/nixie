@@ -3,7 +3,7 @@ import { done, refuse } from '@heynixie/kernel';
 import type { z } from 'zod';
 import { renderQuoted } from '../mandate/render-quoted.ts';
 import { isSiteKind } from '../match/is-site-kind.ts';
-import type { TaskRuleChange, TaskRuleChanges } from '../propose/collect-task-rule-changes.ts';
+import type { TaskRuleChange } from '../propose/collect-task-rule-changes.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import type { WrittenRule } from '../types.ts';
 import {
@@ -16,12 +16,12 @@ import { renderPlaces } from './render-places.ts';
 import { renderTaskChange } from './render-task-change.ts';
 import { toOfferSubject } from './to-offer-subject.ts';
 import { toPlaceEntry } from './to-place-entry.ts';
-import type { RuledTask } from './types.ts';
+import type { GrantChanges, RuledTask } from './types.ts';
 
 export interface GrantTaskDeps {
   // null for no such task, or one that has ended
   readonly readTask: WiredReadPort<[taskID: string], RuledTask | null>;
-  readonly readChanges: (tx: ReadTx<RulesScope>, task: RuledTask) => Promise<TaskRuleChanges>;
+  readonly readChanges: (tx: ReadTx<RulesScope>, task: RuledTask) => Promise<GrantChanges>;
   readonly writeChange: (tx: WriteTx<RulesScope>, change: TaskRuleChange) => Promise<WrittenRule>;
   readonly readZone: WiredReadPort<[], string>;
 }
@@ -35,7 +35,7 @@ const MISSING: GrantTaskRefusal = {
   message: 'No task that is still open has that ID, so no rule changed.',
 };
 
-const NO_CHANGES: TaskRuleChanges = { changes: [], mayStillAsk: [], refused: [] };
+const NO_CHANGES: GrantChanges = { changes: [], mayStillAsk: [], refused: [], refusedPlaces: [] };
 
 // One card with every rule change that lets a task run without asking. A yes writes all or none. The
 // card's basis holds what the yes would write, and each tool and place the task has. So a yes to a card
@@ -94,6 +94,7 @@ export function buildGrantTask(
       const changes = plan.proposed.changes;
       const mayStillAsk = plan.proposed.mayStillAsk;
       const refused = plan.proposed.refused;
+      const refusedPlaces = plan.proposed.refusedPlaces;
 
       return {
         sentence: `Let the task ${renderQuoted(plan.task.name)} run without asking`,
@@ -116,6 +117,9 @@ export function buildGrantTask(
           ...(refused.length === 0
             ? []
             : [{ label: 'Your rules still refuse', value: refused.join(', ') }]),
+          ...(refusedPlaces.length === 0
+            ? []
+            : [{ label: 'Places your rules refuse', value: refusedPlaces.join(', ') }]),
         ],
         basis: JSON.stringify({
           operations: plan.task.operations,
@@ -167,7 +171,7 @@ export function buildGrantTask(
 
 interface GrantPlan {
   readonly task: RuledTask;
-  readonly proposed: TaskRuleChanges;
+  readonly proposed: GrantChanges;
 }
 
 const STARTED_AT_ONCE: GrantTaskRefusal = {

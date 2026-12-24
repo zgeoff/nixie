@@ -248,6 +248,7 @@ export function createRules(options: RulesOptions) {
   const grants = createTaskGrants({
     consent,
     items,
+    placeLists,
     readActiveRules: (tx) => readStoredRules(tx, 'active'),
     readEffects,
     readZone,

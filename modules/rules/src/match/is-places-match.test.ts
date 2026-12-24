@@ -435,6 +435,16 @@ test.each<PlacesRow>([
     catches: true,
   },
   {
+    title: 'a site, for an action that only contacts it and a second one',
+    listed: [{ kind: 'host', in: ['shop.example'] }],
+    contacts: [
+      { kind: 'host', id: 'shop.example' },
+      { kind: 'host', id: 'slate.example' },
+    ],
+    covers: false,
+    catches: true,
+  },
+  {
     title: 'every site, for a contact on another port',
     listed: [{ kind: 'host' }],
     destinations: [{ kind: 'host', id: 'shop.example' }],

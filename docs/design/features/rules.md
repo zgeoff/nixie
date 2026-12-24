@@ -39,9 +39,8 @@ await assistant.act('rules.propose-mandate', { title: 'Sort the calendar', until
 - **A mandate that you start yourself starts at once.** In v1 you approve your own proposal.
 - **A new card pops up on every page of nixie.** v1 shows it on the conversation it came from.
 - **An ask or a deny catches a text in any capitals.** A deny on the topic `Health` stops `health`
-  too. v1 compares the exact text, apart from addresses. An allow still covers the exact text alone.
-  So does a condition that you write, in any rule. To catch each spelling there, compare
-  `args.topic.lowerAscii()` with a text in lower case.
+  too. An allow still covers the exact text alone. So does a condition that you write, in any rule.
+  To catch each spelling there, compare `args.topic.lowerAscii()` with a text in lower case.
 - **A card closes when what it was about has changed.** v1 refuses your answer and redraws the card.
   The assistant asks again if it still wants to.
 - **A card that you put off returns at the time you chose, even in quiet hours.** In v1 it returns
@@ -300,9 +299,11 @@ later or more than once. Rules keeps `rules.task-offered`, and its worker opens 
 for a suggested rule. The tools `tasks_create` and `tasks_change` no longer tell the assistant to
 ask for it. The card lists the task's places. It adds one rule for what has no destination and no
 contact, as today, one for the sites among the places, and one for the rest. A list with a site in
-it holds each contact to the list, so an address in the same rule would make every mail ask. A rule
-with a list of places covers only an action that has a destination, which needs a change in how
-rules match (NEW). [Tasks](tasks.md) says when.
+it holds each contact to the list, so an address in the same rule would make every mail ask. An
+allow with a list of places covers only an action that has a destination, or one that contacts
+nothing but sites on the list, such as a read of a page there. This needs a change in how rules
+match (NEW). When the task's tools or places change while the card waits, nixie closes it and opens
+a new one. [Tasks](tasks.md) says when.
 
 **After you approve a new task's rules**, the card has **Undo**. It takes back what that approval
 wrote, and nothing from another card for the same task. A rule that the card added stays when you

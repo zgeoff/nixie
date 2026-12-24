@@ -1,4 +1,5 @@
 import type { SubjectRef } from '@heynixie/kernel';
+import type { TaskRuleChanges } from '../propose/collect-task-rule-changes.ts';
 
 // A task as its rules read it. The distribution reads it from the feature that owns tasks.
 export interface RuledTask {
@@ -20,11 +21,20 @@ export interface RuledTask {
   readonly places: readonly string[];
 }
 
+export interface GrantChanges extends TaskRuleChanges {
+  // the places a deny refuses the task, in words: one that it lists, or every place of a kind
+  readonly refusedPlaces: readonly string[];
+}
+
 // The rules that would let one task run without asking, in words.
 export interface TaskProposal {
   readonly changes: readonly string[];
   readonly mayStillAsk: readonly string[];
   readonly refused: readonly string[];
+
+  // the task's places that a deny refuses, and each kind of which it refuses every place, such as
+  // every site
+  readonly refusedPlaces: readonly string[];
 
   // What asks wherever the rules stand: a call that reaches a place the task wasn't given. It tells the
   // assistant how to add one.
