@@ -1,3 +1,4 @@
+import { NeedsUserError } from '@heynixie/kernel';
 import type { ActionID, ServiceContext } from '@heynixie/kernel';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { buildAddLockCopy } from './build-add-lock-copy.ts';
@@ -12,6 +13,7 @@ import { readHasPair } from './read-has-pair.ts';
 import { readIsHeldBack } from './read-is-held-back.ts';
 import { readLockNeeds } from './read-lock-needs.ts';
 import { readLockView } from './read-lock-view.ts';
+import { readOpenedValues } from './read-opened-values.ts';
 import { readTapKey } from './read-tap-key.ts';
 import type {
   AskedAct,
@@ -74,7 +76,7 @@ export function createLocks(plan: LocksPlan) {
         .where('passkey_id', '=', given.passkeyID)
         .executeTakeFirst();
 
-      const secrets = await stored.listLocked(tx, given.lockID);
+      const secrets = await stored.listLocked(tx, { lockID: given.lockID });
 
       return (
         copy !== undefined &&
@@ -103,6 +105,10 @@ export function createLocks(plan: LocksPlan) {
     }
   };
 
+  const readOpened = kit.readPort((tx, actionID: ActionID, refs: readonly string[]) =>
+    readOpenedValues(tx, { keys, options, stored }, actionID, refs),
+  );
+
   const readRevealed = async (
     tx: LocksReadTx,
     ref: string,
@@ -118,13 +124,12 @@ export function createLocks(plan: LocksPlan) {
       return { kind: 'opened', value: read.value };
     }
 
-    if (read.kind === 'missing') {
+    // Nobody sees the private half of a key pair.
+    if (read.kind === 'missing' || read.kind === 'key-pair') {
       return { kind: 'not-found' };
     }
 
-    const all = await stored.listLocked(tx);
-
-    const locked = all.find((secret) => secret.ref === ref);
+    const [locked] = await stored.listLocked(tx, { refs: [ref] });
 
     const key =
       locked === undefined
@@ -271,6 +276,28 @@ export function createLocks(plan: LocksPlan) {
         ? []
         : [view.locked === 1 ? '1 locked secret' : `${view.locked} locked secrets`];
     }),
+
+    // Opens locked secrets once for a send's attempt, with the key that the action's tap brought. Asks
+    // you when it brought none.
+    openLocked: async (
+      actionID: ActionID,
+      refs: readonly string[],
+      signal: AbortSignal,
+    ): Promise<ReadonlyMap<string, string>> => {
+      const opened = await plan.getContext().read((tx) => readOpened(tx.wired, actionID, refs));
+
+      // Whoever asked may have stopped during the read, and then the key stays for the next attempt.
+      signal.throwIfAborted();
+
+      // Another opening of the same action may have used the key up during the read.
+      if (opened === null || keys.findKey(actionID, opened.lockID) === null) {
+        throw new NeedsUserError('This needs something that is locked. Open it with your passkey.');
+      }
+
+      keys.drop(actionID);
+
+      return opened.values;
+    },
 
     // The key that this action's tap brought for the lock. Throws when it brought none.
     readKey: async (

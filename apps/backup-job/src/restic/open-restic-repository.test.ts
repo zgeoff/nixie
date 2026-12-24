@@ -113,6 +113,38 @@ test.each([
   });
 });
 
+test('it looks for leftovers with one command at a time', async () => {
+  const running = { now: 0, most: 0 };
+
+  const repository = openResticRepository({
+    label: 'keys',
+    settings: { address: '/shed/keys', password: 'open sesame' },
+    resticPath: 'restic',
+    storageEnv: {},
+    access: 'writes',
+    startRestic: async (call) => {
+      running.now += 1;
+      running.most = Math.max(running.most, running.now);
+
+      await new Promise((resolve) => {
+        setImmediate(resolve);
+      });
+
+      running.now -= 1;
+
+      return {
+        exitCode: 0,
+        stdout: call.command.includes('cat') ? '{ "packs": [] }' : 'index-1\n',
+        stderr: '',
+      };
+    },
+  });
+
+  await repository.readHasLeftovers();
+
+  expect(running.most).toBe(1);
+});
+
 test('it fails on an index in a shape it does not know, rather than calling storage clean', async () => {
   const ctx = setupTest();
 

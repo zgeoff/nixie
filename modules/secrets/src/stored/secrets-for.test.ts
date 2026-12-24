@@ -69,12 +69,14 @@ async function setupTest() {
     },
     makeFetch: (ref: SecretRef) =>
       makeBoundFetch({
-        binding: {
-          origins: ['https://seeds.test'],
-          methods: ['GET'],
-          placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
-        },
-        findRefusal: () => null,
+        pickBinding: () => ({
+          kind: 'fits',
+          binding: {
+            origins: ['https://seeds.test'],
+            methods: ['GET'],
+            placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+          },
+        }),
         source: secrets.source(ref, (work) => testHost.read(locker, work)),
         send: recorded.send,
         scrub: createSecretScrub(),
@@ -95,6 +97,7 @@ test('it creates a secret at version 1 and lists its label, never its value', as
       isEnded: false,
       isTooShortToScrub: false,
       lockID: null,
+      isKeyPair: false,
       fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
     },
     list: [
@@ -105,6 +108,7 @@ test('it creates a secret at version 1 and lists its label, never its value', as
         isEnded: false,
         isTooShortToScrub: false,
         lockID: null,
+        isKeyPair: false,
         fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
       },
     ],
@@ -266,6 +270,7 @@ test('it keeps the label of a secret across a replace', async () => {
       isEnded: false,
       isTooShortToScrub: false,
       lockID: null,
+      isKeyPair: false,
       fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
     },
   ]);

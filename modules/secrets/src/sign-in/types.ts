@@ -7,9 +7,9 @@ import type {
   WiredTx,
   WriteTx,
 } from '@heynixie/kernel';
-import type { Sites } from '../service/attach-use.ts';
 import type { SitesRead } from '../service/own-sites.ts';
 import type { RenewedAt, SecretRef } from '../stored/types.ts';
+import type { Binding } from '../types.ts';
 import type { SignInTrouble } from '../use/types.ts';
 
 // The outside service that you sign in to, in its own words.
@@ -65,7 +65,7 @@ export interface BeginSignIn {
   readonly params?: Readonly<Record<string, string>>;
 
   // Where the token may go once you have signed in.
-  readonly sites: Sites;
+  readonly sites: Binding;
 
   // The path of nixie's own page that opens once the sign-in has finished.
   readonly returnTo: string;
@@ -195,7 +195,7 @@ export interface PendingSignIn {
   readonly clientID: string;
   readonly clientRef?: string;
   readonly scopes: readonly string[];
-  readonly sites: Sites;
+  readonly sites: Binding;
   readonly returnTo: string;
   readonly replaces?: string;
 

@@ -56,10 +56,9 @@ async function setupTest() {
     ]);
 
     return {
-      keyring: buildKeyring(),
+      keyring: buildKeyring(browser.takeSecrets(service.unsealing)),
       service,
       web,
-      fillPage: browser.takeSecrets(service.unsealing),
     };
   };
 
@@ -91,13 +90,18 @@ async function setupTest() {
 
   const running = { host };
 
-  const fill = (tab: string, ref: string) =>
-    current.parts.fillPage({
-      tab,
-      fields: [{ control: 'E1', secret: current.parts.keyring.passwords.seal(ref) }],
-      submit: 'E2',
-      signal: new AbortController().signal,
-    });
+  // What a sign-in at the tab's page came to: its line, or the reason that it was refused.
+  const fill = async (tab: string, ref: string): Promise<unknown> => {
+    const result = await running.host.capability().act('keyring.sign-in', { tab, ref });
+
+    if (result.kind === 'done') {
+      return result.value.line;
+    }
+
+    return result.kind === 'sent' && result.outcome?.kind === 'failed'
+      ? result.outcome.reason
+      : result;
+  };
 
   const readFirstEvent = (kind: string) =>
     running.host.store.withReadTransaction((tx) =>
@@ -316,16 +320,16 @@ test('it types each password on its own site alone', async () => {
   const shed = await ctx.addPassword('https://shed.test');
   const barn = await ctx.addPassword('https://barn.test');
 
-  await ctx.fill('shed', shed);
+  const ended = [
+    await ctx.fill('shed', shed),
+    await ctx.fill('barn', shed),
+    await ctx.fill('barn', barn),
+  ];
 
-  await expect(ctx.fill('barn', shed)).rejects.toThrow('this secret is not for https://barn.test');
-
-  await ctx.fill('barn', barn);
-
-  expect(ctx.browser.typed.map((entry) => entry.value)).toStrictEqual([
-    'password-for-shed.test',
-    'password-for-barn.test',
-  ]);
+  expect({ ended, typed: ctx.browser.typed.map((entry) => entry.value) }).toStrictEqual({
+    ended: ['filled', 'stopped at the site', 'filled'],
+    typed: ['password-for-shed.test', 'password-for-barn.test'],
+  });
 });
 
 test('it keeps no secret that has nowhere to go', async () => {
@@ -376,15 +380,12 @@ test('it asks before a password may go to one more site, and refuses an action t
   const input = { ref, site: 'https://barn.test' };
 
   const hidden = await ctx.act('keyring.sneak-site', input);
-
-  await expect(ctx.fill('barn', ref)).rejects.toThrow(SecretRefusedError);
-
+  const first = await ctx.fill('barn', ref);
   const asked = await ctx.act('keyring.allow-site', input);
 
   invariant(asked.kind === 'asked', `the change ended ${asked.kind}`);
 
-  await expect(ctx.fill('barn', ref)).rejects.toThrow(SecretRefusedError);
-
+  const second = await ctx.fill('barn', ref);
   const questions = await ctx.host.capability().act('kernel.questions', { state: 'open' });
 
   invariant(questions.kind === 'done', 'the questions read');
@@ -411,7 +412,10 @@ test('it asks before a password may go to one more site, and refuses an action t
     reason: expect.stringContaining('says that it widens access'),
   });
 
-  expect(ctx.browser.typed).toHaveLength(2);
+  expect({ before: [first, second], typed: ctx.browser.typed.length }).toStrictEqual({
+    before: ['stopped at the site', 'stopped at the site'],
+    typed: 2,
+  });
 });
 
 test('it sends a secret nowhere once its own sites were forgotten', async () => {
@@ -421,11 +425,15 @@ test('it sends a secret nowhere once its own sites were forgotten', async () => 
 
   await ctx.act('kernel.forget', { subject: { type: 'secrets.secret', id: bound.subject_id } });
 
-  await expect(ctx.fill('shed', ref)).rejects.toThrow('so it goes nowhere');
+  const before = await ctx.fill('shed', ref);
 
   await ctx.restart();
 
-  await expect(ctx.fill('shed', ref)).rejects.toThrow('so it goes nowhere');
+  const after = await ctx.fill('shed', ref);
+
+  const reason = expect.stringContaining('so it goes nowhere');
+
+  expect([before, after]).toStrictEqual([reason, reason]);
 });
 
 test.each([
@@ -600,7 +608,7 @@ test('it opens no sealed secret that another secrets service made, nor a copy of
   const ref = await ctx.addServer('shed');
 
   const other = secrets.create({ alsoKnown: new Set() });
-  const otherKeyring = buildKeyring();
+  const otherKeyring = buildKeyring(ctx.browser.takeSecrets(ctx.service.unsealing));
 
   const otherHost = await startTestHost({
     features: [otherKeyring.feature],

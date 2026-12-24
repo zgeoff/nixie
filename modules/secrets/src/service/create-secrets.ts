@@ -1,10 +1,9 @@
-import { defineFeature } from '@heynixie/kernel';
+import { checkAttempt, defineFeature } from '@heynixie/kernel';
 import type { ReadTx, SealedSecret } from '@heynixie/kernel';
 import { createLocks } from '../lock/create-locks.ts';
 import { LOCKS_MIGRATION, LOCKS_PROJECTION } from '../lock/locks-projection.ts';
 import { makeTextScanner } from '../scan/make-text-scanner.ts';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
-import { isTooShortToScrub } from '../scrub/is-too-short-to-scrub.ts';
 import { createSealedSecret } from '../sealed/create-sealed-secret.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { createSignIns } from '../sign-in/create-sign-ins.ts';
@@ -19,20 +18,21 @@ import type { CardPart } from '../types.ts';
 import { createSecretDoor } from '../use/create-secret-door.ts';
 import type { ClientRead, HeldUse, SecretUse } from '../use/types.ts';
 import { SECRETS_SERVICE, attachUse, readAttachable } from './attach-use.ts';
-import type { AttachedHandle, KeptSecret, PutSecret, PutTx, SecretOptions } from './attach-use.ts';
+import type { AttachedHandle, KeptSecret, SecretOptions } from './attach-use.ts';
 import { canHoldSecret } from './can-hold-secret.ts';
+import { createPuts } from './create-puts.ts';
 import { createRemovals } from './create-removals.ts';
 import { createRenewals } from './create-renewals.ts';
 import { createTroubleNotes } from './create-trouble-notes.ts';
 import { createValueWrites } from './create-value-writes.ts';
 import { findCardPart } from './find-card-part.ts';
-import { isNarrower } from './is-narrower.ts';
 import { isWithinKept } from './is-within-kept.ts';
+import { listClientOrigins } from './list-client-origins.ts';
 import { makePayloadScrubber } from './make-payload-scrubber.ts';
 import { mergeOwnSites } from './merge-own-sites.ts';
 import { readAllOwnSites, readOwnSites, writeOwnSites } from './own-sites.ts';
 import type { OwnSites, SitesRead } from './own-sites.ts';
-import { parseSignIn } from './parse-sign-in.ts';
+import { parseOwnRef } from './parse-own-ref.ts';
 import { pickSites } from './pick-sites.ts';
 import { readBrowserSignIn } from './read-browser-sign-in.ts';
 import { readRepeatedType } from './read-repeated-type.ts';
@@ -186,7 +186,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     const read = await stored.readValue(tx, parseSecretRef(ref));
 
     return read.kind === 'present'
-      ? { ...read, origins: sites?.placement.kind === 'client' ? sites.origins : [] }
+      ? { ...read, origins: sites === null ? [] : listClientOrigins(sites) }
       : { kind: 'missing' };
   });
 
@@ -259,128 +259,27 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     return found;
   };
 
+  const puts = createPuts({
+    values,
+    writeSites,
+    readSites,
+    readKeptIntoScrub,
+    findSignInAction,
+    noteSignInAction,
+  });
+
   const buildHandle = (prefix: string, own: SecretOptions): AttachedHandle => {
-    const parseOwnRef = (ref: string): SecretRef => {
-      if (!ref.startsWith(prefix)) {
-        throw new SecretRefusedError(`there is no such ${own.type}`);
-      }
-
-      return parseSecretRef(ref);
-    };
-
-    // Whether the new sites only take some of the present ones away.
-    const readIsNarrower = async (tx: PutTx, ref: SecretRef, given: OwnSites): Promise<boolean> => {
-      if (given.sites === undefined || given.signIn !== undefined) {
-        return false;
-      }
-
-      const kept = await readSites(tx.wired, ref);
-
-      const before = pickSites(kept, own.sites);
-
-      return before !== null && isNarrower(given.sites, before);
-    };
-
-    // A card's code is scrubbed at any length.
-    const readIsTooShort = async (
-      tx: PutTx,
-      ref: SecretRef,
-      value: string,
-    ): Promise<boolean | null> => {
-      const lockID = await values.readLockID(tx.wired, ref);
-      const kept = await readSites(tx.wired, ref);
-
-      return lockID === null
-        ? isTooShortToScrub(value, findCardPart(pickSites(kept, own.sites)))
-        : null;
-    };
-
-    const noteSignIn = async (tx: PutTx, ref: SecretRef, given: PutSecret): Promise<void> => {
-      if (given.value === undefined && given.signIn === undefined) {
-        return;
-      }
-
-      const present = given.signedInBy ?? tx.action?.id ?? null;
-
-      const kept = await readSites(tx.wired, ref);
-
-      const signIn = (kept.kind === 'own' ? kept.signIn : undefined) ?? own.signIn;
-
-      const before = await findSignInAction(tx.wired, ref);
-
-      // What covered the sign-in before says nothing of this one.
-      if (signIn !== undefined && present !== before) {
-        await noteSignInAction(tx.wired, ref, present);
-      }
-    };
+    const parseOwn = (ref: string): SecretRef => parseOwnRef({ prefix, options: own }, ref);
 
     return {
       begin: (tx, asked) => signIns.begin(prefix, tx, asked),
-      put: async (tx, asked) => {
-        const given =
-          asked.signIn === undefined ? asked : { ...asked, signIn: parseSignIn(asked.signIn) };
-
-        const hasSites = given.sites !== undefined || given.signIn !== undefined;
-
-        if (given.ref === undefined) {
-          if (given.sites === undefined && own.sites === undefined) {
-            throw new SecretRefusedError(`say where this ${own.type} may go`);
-          }
-
-          const ref = await values.add(tx.wired, prefix, {
-            ...given,
-            lockWith: given.lockWith === undefined ? undefined : parseOwnRef(given.lockWith),
-            actionID: tx.action?.id,
-          });
-
-          if (hasSites) {
-            await writeSites(tx.wired, ref, given);
-          }
-
-          await noteSignIn(tx, ref, given);
-          await readKeptIntoScrub(tx.wired, ref);
-
-          const isTooShort = await readIsTooShort(tx, ref, given.value);
-
-          return { ref, isTooShortToScrub: isTooShort };
-        }
-
-        const ref = parseOwnRef(given.ref);
-
-        if (hasSites && tx.action?.widensAccess !== true) {
-          const isAllowed = await readIsNarrower(tx, ref, given);
-
-          if (!isAllowed) {
-            throw new SecretRefusedError(
-              `an action that changes where a ${own.type} may go says that it widens access`,
-            );
-          }
-        }
-
-        await values.write(tx.wired, ref, given.value, tx.action?.id);
-
-        if (hasSites) {
-          await writeSites(tx.wired, ref, given);
-        }
-
-        await noteSignIn(tx, ref, given);
-
-        if (given.value !== undefined || given.sites !== undefined) {
-          await readKeptIntoScrub(tx.wired, ref);
-        }
-
-        return {
-          ref,
-          isTooShortToScrub:
-            given.value === undefined ? false : await readIsTooShort(tx, ref, given.value),
-        };
-      },
+      put: (tx, asked) => puts.put({ prefix, options: own }, tx, asked),
       lock: (tx, refs) =>
         values.lock(
           tx.wired,
-          [...new Set(refs)].map((ref) => parseOwnRef(ref)),
+          [...new Set(refs)].map((ref) => parseOwn(ref)),
         ),
-      unlock: (tx, ref) => values.unlock(tx.wired, parseOwnRef(ref), tx.action?.id),
+      unlock: (tx, ref) => values.unlock(tx.wired, parseOwn(ref), tx.action?.id),
       remove: (tx, ref) =>
         ref.startsWith(prefix)
           ? values.remove(tx.wired, parseSecretRef(ref))
@@ -394,7 +293,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
         return {
           kept: kept.map((head): KeptSecret => {
-            const sites = pickSites(all.sites.get(head.ref), own.sites);
+            const sites = head.isKeyPair ? null : pickSites(all.sites.get(head.ref), own.sites);
 
             return {
               ref: head.ref,
@@ -416,8 +315,17 @@ export function createSecrets(options: SecretsOptions): SecretsService {
           ].filter((entry) => entry.ref.startsWith(prefix)),
         };
       },
+      sign: async (ref, bytes) => {
+        const signer = parseOwn(ref);
+
+        const signature = await getRunning().context.read((tx) =>
+          values.readSignature(tx.wired, signer, bytes),
+        );
+
+        return signature;
+      },
       seal: (ref) => {
-        const target = { ref: parseOwnRef(ref), options: own };
+        const target = { ref: parseOwn(ref), options: own };
 
         return seal({ ref: target.ref, readUse: () => readUse(target) });
       },
@@ -520,23 +428,36 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       fetch: (secret, url, init, out) => getRunning().door.fetch(unseal(secret), url, init, out),
       connect: (secret, url, request, out) =>
         getRunning().door.connect(unseal(secret), url, request, out),
-      fillPage: async (request, browser) => {
+      fillPage: async (request, fillPage) => {
+        const attempt = checkAttempt(request.attempt);
+
         const fields = request.fields.map((field) => ({
           control: field.control,
           held: unseal(field.secret),
         }));
 
-        const text = await getRunning().door.fillPage({ ...request, fields }, browser);
+        const report = await getRunning().door.fillPage(
+          {
+            attempt,
+            tab: request.tab,
+            values: request.values ?? [],
+            fields,
+            expect: request.expect ?? [],
+            submit: request.submit,
+          },
+          fillPage,
+        );
 
-        return text;
+        return report;
       },
       pageChecks: {
         findRequestRefusal: (request) => getRunning().door.pageChecks.findRequestRefusal(request),
         findTabRefusal: (tab) => getRunning().door.pageChecks.findTabRefusal(tab),
+        findPictureRefusal: (tab) => getRunning().door.pageChecks.findPictureRefusal(tab),
       },
     },
     start: (uses, context) => {
-      const door = createSecretDoor({ clock: context.clock, scrub });
+      const door = createSecretDoor({ clock: context.clock, scrub, openLocked: locks.openLocked });
 
       const readKnown = async () => {
         await context.read(async (tx) => {

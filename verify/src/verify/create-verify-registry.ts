@@ -12,6 +12,7 @@ import { refusalHint } from './constants.ts';
 import { enrolCodeCommand } from './enrol-code-command.ts';
 import { controlRoutes } from './harness/control-routes.ts';
 import { modelInputCommand } from './model-input-command.ts';
+import { addSoftwarePasskeys } from './passkeys/add-software-passkeys.ts';
 import { postControl } from './post-control.ts';
 import { checkPreviewCommit } from './preview/check-preview-commit.ts';
 import { createPreviewHost } from './preview/create-preview-host.ts';
@@ -24,6 +25,7 @@ import { readConversationTurn } from './read-conversation-turn.ts';
 import { readHarnessReady } from './read-harness-ready.ts';
 import { readModelReceived } from './read-model-received.ts';
 import { refuseHarnessless } from './refuse-harnessless.ts';
+import { runTaskAdvance } from './run-task-advance.ts';
 import { signInCommand } from './sign-in-command.ts';
 import { taskCommand } from './task-command.ts';
 import { verifyFeatures } from './verify-features.ts';
@@ -38,7 +40,7 @@ export function createVerifyRegistry(): Wringer {
   const previewHost = createPreviewHost(process.env, pullRequest);
 
   return createWringer({ name: 'nixie-verify' })
-    .use(browser({}))
+    .use(addSoftwarePasskeys(browser({})))
     .use(http({}))
     .use(stream({}))
     .use(db({}))
@@ -98,6 +100,16 @@ export function createVerifyRegistry(): Wringer {
       input: controlRoutes.advanceClock.input,
       data: controlRoutes.advanceClock.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.advanceClock, input),
+    })
+    .action({
+      name: 'advance-to-task',
+      summary:
+        "Move nixie's clock to the next time of the task named --name, so the task starts with no wait",
+      effect: 'write',
+      targets: ['local'],
+      input: controlRoutes.advanceToTask.input,
+      data: controlRoutes.advanceToTask.output,
+      run: (input, ctx) => runTaskAdvance(ctx.drivers.http, input),
     })
     .action({
       name: 'reset-data',

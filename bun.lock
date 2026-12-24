@@ -288,6 +288,9 @@
       "dependencies": {
         "zod": "catalog:",
       },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
     },
     "libs/contract": {
       "name": "@heynixie/contract",
@@ -869,7 +872,9 @@
       "name": "@heynixie/secrets",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/events": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/storage": "workspace:*",
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "re2js": "catalog:",
@@ -879,8 +884,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@heynixie/events": "workspace:*",
-        "@heynixie/storage": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -1040,6 +1043,9 @@
         "playwright-core": "catalog:",
         "tiny-invariant": "catalog:",
         "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
       },
     },
   },

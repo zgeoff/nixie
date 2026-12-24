@@ -26,13 +26,14 @@ async function setupTest() {
         .flatMap((glob) => $.braces(glob))
         .filter((glob) => !glob.endsWith('/**')),
 
-    readFiles: async (group: string) => {
+    readFiles: async (group: string, part: number, parts: number) => {
       const listed = await $`git ls-files ${group}`.cwd(root).text();
 
       // lint skips the v1 recorder, which runs only inside a v1 checkout
       const paths = listed
         .split('\n')
-        .filter((path) => /\.tsx?$/u.test(path) && !path.includes('/recorder/'));
+        .filter((path) => /\.tsx?$/u.test(path) && !path.includes('/recorder/'))
+        .filter((_path, index) => index % parts === part - 1);
 
       return Promise.all(
         paths.map(async (path) => ({ path, source: await Bun.file(join(root, path)).text() })),
@@ -41,16 +42,22 @@ async function setupTest() {
   };
 }
 
-test.each([
-  { group: 'modules' },
-  { group: 'libs' },
-  { group: 'adapters' },
-  { group: 'apps' },
-  { group: 'migration' },
-  { group: 'verify' },
-])('it refuses no import in $group', async (row) => {
+// Parsing leaves much garbage, which counts as a test's memory until Bun collects it. So a test takes
+// one part of a large folder.
+test.each(
+  [
+    { group: 'modules', parts: 10 },
+    { group: 'libs', parts: 1 },
+    { group: 'adapters', parts: 2 },
+    { group: 'apps', parts: 4 },
+    { group: 'migration', parts: 2 },
+    { group: 'verify', parts: 1 },
+  ].flatMap((folder) =>
+    Array.from({ length: folder.parts }, (_part, index) => ({ ...folder, part: index + 1 })),
+  ),
+)('it refuses no import in $group, part $part of $parts', async (row) => {
   const ctx = await setupTest();
-  const files = await ctx.readFiles(row.group);
+  const files = await ctx.readFiles(row.group, row.part, row.parts);
 
   expect({
     isFull: files.length > 0,
@@ -195,6 +202,8 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   { from: 'modules/secrets/src/fetch/a.ts', specifier: 're2js', names: ['key-shapes'] },
   { from: 'modules/secrets/src/lock/cipher/a.ts', specifier: 'node:crypto', names: [] },
   { from: 'modules/secrets/src/lock/a.ts', specifier: 'node:crypto', names: ['cipher'] },
+  { from: 'modules/secrets/src/made/a.ts', specifier: 'node:crypto', names: [] },
+  { from: 'modules/secrets/src/service/a.ts', specifier: 'node:crypto', names: ['cipher'] },
   { from: 'modules/devices/src/webauthn/a.ts', specifier: '@simplewebauthn/server', names: [] },
   {
     from: 'modules/http-surface/src/a.ts',

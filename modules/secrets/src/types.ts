@@ -47,12 +47,34 @@ export interface Binding {
   readonly placement: Placement;
 }
 
+// A payment card, whose places the approved action names: the shop as its one host, and each payment
+// frame by its origin.
+interface ApprovedSites {
+  readonly approvedByAction: true;
+  readonly placement: { readonly kind: 'typed'; readonly cardPart: CardPart };
+}
+
+// Where a secret may go, and how it is placed there. Of a list, the first binding that fits is used.
+export type Sites = Binding | readonly Binding[] | ApprovedSites;
+
 export type SecretRead =
   | { readonly kind: 'present'; readonly value: string }
   | { readonly kind: 'missing' }
 
   // only the key of a passkey tap opens it
-  | { readonly kind: 'locked' };
+  | { readonly kind: 'locked' }
+
+  // it is only signed with, and never leaves nixie
+  | { readonly kind: 'key-pair' };
+
+// What a site takes as a password.
+export interface PasswordRules {
+  // 8 to 64. The password has 24 characters, or this many when fewer.
+  readonly maxLength?: number;
+
+  // true when left out
+  readonly symbols?: boolean;
+}
 
 // Read at each request, so a rotated value takes effect with no restart.
 export interface SecretSource {

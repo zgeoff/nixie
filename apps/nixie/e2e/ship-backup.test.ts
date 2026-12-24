@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { writeQuickRepository } from '@heynixie/backup-set/test-utils';
 import { buildWAVBytes } from '@heynixie/files/test-utils';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { waitFor } from '@zgeoff/testing';
@@ -55,6 +56,12 @@ async function setupTest() {
       waitFor(() => {
         invariant(existsSync(join(backupDir, name, 'complete')), `set ${name} is not staged yet`);
       }),
+
+    // Without them, the job makes its own, which each restic command takes half a second to open.
+    writeQuickRepositories: () => {
+      writeQuickRepository(join(folder, 'data-repository'), 'data-word');
+      writeQuickRepository(join(folder, 'key-repository'), 'key-word');
+    },
     runJob: (args: readonly string[]) =>
       runProgram('backup-job', args, {
         NIXIE_BACKUP_RESTIC: process.env['NIXIE_RESTIC_BINARY'] ?? 'restic',
@@ -94,6 +101,8 @@ test.skipIf(isResticMissing)(
   'it comes back on an empty host from storage, with its messages and files, and without what was forgotten',
   async () => {
     const ctx = await setupTest();
+
+    ctx.writeQuickRepositories();
 
     await using first = await ctx.nixie.start(null);
 
@@ -157,6 +166,8 @@ test.skipIf(isResticMissing)(
   'it says that a forget is out of the backups once storage has the next one',
   async () => {
     const ctx = await setupTest();
+
+    ctx.writeQuickRepositories();
 
     await using first = await ctx.nixie.start(null);
 
