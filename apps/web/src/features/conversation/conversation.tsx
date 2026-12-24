@@ -11,8 +11,9 @@ import { useActors } from '../../system/actors/use-actors.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
 import { useModuleTimelineNotes } from '../../system/modules/use-module-timeline-notes.ts';
+import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
-import { Composer } from './composer.tsx';
+import { Composer } from './composer/composer.tsx';
 import { conversationThreadID } from './constants.ts';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
@@ -57,6 +58,7 @@ export function Conversation(): ReactNode {
   const outbox = useSharedOutbox();
   const notes = useModuleTimelineNotes();
   const actors = useActors();
+  const modules = useWebModules();
   const [sends, setSends] = useState(0);
 
   useShownThread(conversationThreadID);
@@ -175,13 +177,14 @@ export function Conversation(): ReactNode {
       ) : null}
       <div className={composerBar}>
         <Composer
-          onTextChange={outbox.setDraft}
-          onSend={(text) => {
+          canListen={modules.some((module) => module.canListen === true)}
+          draft={outbox.draft}
+          onDraftChange={outbox.updateDraft}
+          onSend={(message) => {
             setSends(sends + 1);
 
-            outbox.add(text);
+            outbox.add(message);
           }}
-          text={outbox.draft}
           onStop={
             canStop
               ? () => {

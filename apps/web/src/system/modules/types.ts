@@ -149,6 +149,10 @@ export interface WebModule {
   // What you may do next, once this browser added a passkey. null for nothing.
   readonly readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
 
+  // Whether this module's feature can listen to a recording, which the conversation then offers to
+  // attach. Left out: it can't.
+  readonly canListen?: boolean;
+
   readonly useTimelineNotes?: () => TimelineNotes;
   readonly FileView?: ComponentType<{ readonly file: string }>;
 }
