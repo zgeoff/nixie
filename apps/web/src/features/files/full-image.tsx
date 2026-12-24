@@ -5,9 +5,10 @@ import { useBlobURL } from '../../system/utils/use-blob-url.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileFailure } from './file-failure.tsx';
 import { ImageViewer } from './image-viewer.tsx';
+import type { NamedFile } from './types.ts';
 
 export interface FullImageProps {
-  readonly file: { readonly id: string; readonly name: string };
+  readonly file: NamedFile;
   readonly onClose: () => void;
 }
 

@@ -2,6 +2,7 @@ import type { OpenedFile } from '@heynixie/contract';
 import { useMutation } from '@tanstack/react-query';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { writeBlobDownload } from '../../system/utils/write-blob-download.ts';
+import type { NamedFile } from './types.ts';
 
 export interface FileDownload {
   readonly start: () => void;
@@ -9,11 +10,6 @@ export interface FileDownload {
 
   // why nothing was saved, or null
   readonly failure: OpenedFile | Error | null;
-}
-
-interface NamedFile {
-  readonly id: string;
-  readonly name: string;
 }
 
 // Saves a file under its name. The bytes stay a blob, so the page never navigates to them.

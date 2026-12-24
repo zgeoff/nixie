@@ -9,6 +9,7 @@ import { describeFileFailure } from './describe-file-failure.ts';
 import { formatFileSize } from './format-file-size.ts';
 import { ImageViewer } from './image-viewer.tsx';
 import { isInlineImage } from './is-inline-image.ts';
+import type { NamedFile } from './types.ts';
 import { useFileDownload } from './use-file-download.ts';
 
 export interface SentFileProps {
@@ -66,7 +67,7 @@ export function SentFile(props: SentFileProps): ReactNode {
 }
 
 interface FileViewProps {
-  readonly file: { readonly id: string; readonly name: string };
+  readonly file: NamedFile;
   readonly label: string;
 }
 

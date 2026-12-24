@@ -26,6 +26,8 @@ export async function readFilesPage(
   return { files: listed.files, next: listed.next, sent: new Set(sent) };
 }
 
+const UNMARKED_ENDINGS: ReadonlySet<string> = new Set(['unreachable', 'denied']);
+
 async function readSent(
   nixie: NixieClient,
   fileIDs: readonly string[],
@@ -39,9 +41,9 @@ async function readSent(
 
     return read.sent;
   } catch (error) {
-    // An app with no code feature has no such read. A lost connection fails the page, which reads
-    // again.
-    if (error instanceof ActionFailureError) {
+    // An app with no code feature has no such read, and a rule of the user's may deny it. The list
+    // then shows no mark. Any other failure fails the page, because a missing mark would go unseen.
+    if (error instanceof ActionFailureError && UNMARKED_ENDINGS.has(error.result.kind)) {
       return [];
     }
 

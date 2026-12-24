@@ -4,3 +4,8 @@ export type FileKind = 'image' | 'other';
 export interface FilesSearch {
   readonly kind?: FileKind;
 }
+
+export interface NamedFile {
+  readonly id: string;
+  readonly name: string;
+}

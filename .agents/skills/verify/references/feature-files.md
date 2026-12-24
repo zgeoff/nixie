@@ -47,13 +47,18 @@ bun verify browser click --role button --name 'Open dot.png full size'
 bun verify browser snapshot
 ```
 
-On the Files page, filter the list and open the image:
+With both files sent, filter the Files page. Load it again under "Images" to see the filter stay,
+open the image, then read "Sent to you" on the table's tile:
 
 ```wringer
 bun verify browser goto /files
 bun verify browser click --role button --name Images
 bun verify browser snapshot --until-url 'kind=image'
+bun verify browser goto '/files?kind=image'
 bun verify browser click --role button --name 'Open dot.png full size'
+bun verify browser click --role button --name Close
+bun verify browser click --role button --name 'Other files'
+bun verify browser snapshot --until-text 'Sent to you'
 ```
 
 To list a file that the user sent, queue a reply and send any PNG, JPEG, GIF or WebP on this machine
@@ -92,8 +97,8 @@ Read the short ID of each file with
 
 ## Gotchas
 
-- When the Files page lists more than one file, press the file's "Forget" by its ref, and wait until
-  its row is gone.
+- When the Files page lists more than one file, press the file's "Forget" by its ref, because every
+  tile has a button of that name. Wait until its row is gone.
 - `send` sends the first file the program wrote. When the program writes none, the turn fails. Read
   why in the `scripted-model.refused` record.
 - `browser click` shows that the download started with no error on the page. `bun verify` can't open

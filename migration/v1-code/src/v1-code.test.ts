@@ -527,19 +527,24 @@ test('it lists the newest code run first with its files in the order of their pa
   await ctx.runImport();
 
   const nixie = await ctx.startNixie();
+  const newest = await nixie.resolveFile('r5t7y9u1io');
+  const first = await nixie.resolveFile('k3x9m2p7qa');
+  const second = await nixie.resolveFile('m8q2w4z1xb');
 
-  const inOrder = [
-    await nixie.resolveFile('r5t7y9u1io'),
-    await nixie.resolveFile('k3x9m2p7qa'),
-    await nixie.resolveFile('m8q2w4z1xb'),
-  ].flatMap((fileID) => fileID ?? []);
+  invariant(
+    newest !== null && first !== null && second !== null,
+    'the v1 file IDs name the imported files',
+  );
 
   const listed = await nixie.owner.act('files.list', { limit: 30 });
-  const read = await nixie.owner.act('code.read-sent', { fileIDs: inOrder });
+  const read = await nixie.owner.act('code.read-sent', { fileIDs: [newest, first, second] });
 
   expect({ listed, read }).toMatchObject({
-    listed: { kind: 'done', value: { files: inOrder.map((file) => ({ file })) } },
-    read: { kind: 'done', value: { sent: [inOrder[2]] } },
+    listed: {
+      kind: 'done',
+      value: { files: [{ file: newest }, { file: first }, { file: second }] },
+    },
+    read: { kind: 'done', value: { sent: [second] } },
   });
 });
 

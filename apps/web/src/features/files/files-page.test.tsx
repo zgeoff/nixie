@@ -1,7 +1,8 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, onTestFinished, test } from 'bun:test';
 import type { OpenedFile, OutputOf } from '@heynixie/contract';
 import userEvent from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import type { WebModule } from '../../system/modules/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -188,10 +189,71 @@ test('it loads a thumbnail once the tile is seen, and opens the full size on a p
     unseen: 0,
     calls: [['bed', { size: 'thumbnail' }], ['bed']],
   });
+});
 
-  await user.click(rendered.getByRole('button', { name: 'Close' }));
+test('it closes the full size on a press', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.openFile.mockResolvedValue({ kind: 'opened', file: new File(['x'], 'bed.png') });
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('bed', { name: 'bed.png', mediaType: 'image/png' })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  const open = await rendered.findByRole('button', { name: 'Open bed.png full size' });
+
+  await user.click(open);
+
+  const close = await rendered.findByRole('button', { name: 'Close' });
+
+  await user.click(close);
 
   expect(rendered.queryByRole('dialog')).toBeNull();
+});
+
+test('it reads an image again on the next press after it did not open', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.openFile.mockRejectedValueOnce(new Error('the network dropped'));
+  ctx.openFile.mockResolvedValue({ kind: 'opened', file: new File(['x'], 'bed.png') });
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('bed', { name: 'bed.png', mediaType: 'image/png' })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  const open = await rendered.findByRole('button', { name: 'Open bed.png full size' });
+
+  await user.click(open);
+  await rendered.findByText('The image did not open.');
+  await user.click(open);
+
+  await expect(rendered.findByRole('dialog', { name: 'bed.png' })).resolves.toBeVisible();
+});
+
+test('it says that the files did not load when it cannot tell which were sent to you', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
+
+  ctx.updateResult('code.read-sent', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  const rendered = ctx.renderPage();
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The files did not load.');
 });
 
 test.each([
@@ -239,6 +301,11 @@ test('it downloads a file under its name through a link that holds a blob', asyn
   };
 
   document.addEventListener('click', watchClick, { capture: true });
+
+  onTestFinished(() => {
+    document.removeEventListener('click', watchClick, { capture: true });
+  });
+
   ctx.openFile.mockResolvedValue({ kind: 'opened', file: new File(['pea,3'], 'plan.csv') });
   ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
 
@@ -251,8 +318,6 @@ test('it downloads a file under its name through a link that holds a blob', asyn
   await waitFor(() => {
     expect(saved).toHaveLength(1);
   });
-
-  document.removeEventListener('click', watchClick, { capture: true });
 
   expect(saved).toStrictEqual([{ name: 'plan.csv', href: expect.stringMatching(/^blob:/u) }]);
   expect(ctx.openFile.mock.calls).toStrictEqual([['plan']]);
@@ -317,51 +382,81 @@ test('it says that the file is gone when an image was forgotten before it opened
   expect(alert).toHaveTextContent('The file is gone.');
 });
 
-test.each([
-  ['scrolls into view', 'scroll'],
-  ['is pressed', 'press'],
-])(
-  'it loads the older files after the last one when the end of the list %s',
-  async (_case, way) => {
-    const user = userEvent.setup();
-    const ctx = setupTest();
+test('it loads the older files after the last one when the end of the list scrolls into view', async () => {
+  const ctx = setupTest();
 
-    ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: 41 });
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: 41 });
 
-    const rendered = ctx.renderPage();
+  const rendered = ctx.renderPage();
 
-    const button = await rendered.findByRole('button', { name: 'Show older files' });
+  const button = await rendered.findByRole('button', { name: 'Show older files' });
 
-    ctx.updateValue('files.list', { files: [ctx.buildFile('costs')], next: null });
+  ctx.updateValue('files.list', { files: [ctx.buildFile('costs')], next: null });
 
-    const load = {
-      scroll: () => {
-        ctx.view.setIntersecting(button.parentElement ?? button, true);
+  invariant(button.parentElement !== null, 'the end of the list holds the button');
 
-        return Promise.resolve();
-      },
-      press: () => user.click(button),
-    }[way];
+  ctx.view.setIntersecting(button.parentElement, true);
 
-    await load?.();
+  await rendered.findByRole('listitem', { name: 'costs.csv' });
 
-    await rendered.findByRole('listitem', { name: 'costs.csv' });
+  const names = rendered.getAllByRole('listitem').map((tile) => tile.getAttribute('aria-label'));
+  const lists = ctx.calls.filter((call) => call.operation === 'files.list');
 
-    const names = rendered.getAllByRole('listitem').map((tile) => tile.getAttribute('aria-label'));
-    const lists = ctx.calls.filter((call) => call.operation === 'files.list');
+  expect(names).toStrictEqual(['plan.csv', 'costs.csv']);
+  expect(lists.map((call) => call.input)).toStrictEqual([{ limit: 30 }, { limit: 30, after: 41 }]);
+  expect(rendered.queryByRole('button', { name: 'Show older files' })).toBeNull();
+});
 
-    expect(names).toStrictEqual(['plan.csv', 'costs.csv']);
+test('it loads the older files after the last one on a press', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
 
-    expect(lists.map((call) => call.input)).toStrictEqual([
-      { limit: 30 },
-      { limit: 30, after: 41 },
-    ]);
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: 41 });
 
-    expect(rendered.queryByRole('button', { name: 'Show older files' })).toBeNull();
-  },
-);
+  const rendered = ctx.renderPage();
+
+  const button = await rendered.findByRole('button', { name: 'Show older files' });
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('costs')], next: null });
+
+  await user.click(button);
+  await rendered.findByRole('listitem', { name: 'costs.csv' });
+
+  const names = rendered.getAllByRole('listitem').map((tile) => tile.getAttribute('aria-label'));
+  const lists = ctx.calls.filter((call) => call.operation === 'files.list');
+
+  expect(names).toStrictEqual(['plan.csv', 'costs.csv']);
+  expect(lists.map((call) => call.input)).toStrictEqual([{ limit: 30 }, { limit: 30, after: 41 }]);
+  expect(rendered.queryByRole('button', { name: 'Show older files' })).toBeNull();
+});
 
 test('it waits for a press after the older files did not load, and keeps the files it has', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: 41 });
+
+  const rendered = ctx.renderPage();
+
+  const button = await rendered.findByRole('button', { name: 'Show older files' });
+
+  ctx.updateResult('files.list', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  invariant(button.parentElement !== null, 'the end of the list holds the button');
+
+  ctx.view.setIntersecting(button.parentElement, true);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The older files did not load.');
+  expect(rendered.getByRole('listitem', { name: 'plan.csv' })).toBeVisible();
+  expect(ctx.calls.filter((call) => call.operation === 'files.list')).toHaveLength(2);
+});
+
+test('it loads the older files on a press after they did not load', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
 
@@ -377,13 +472,8 @@ test('it waits for a press after the older files did not load, and keeps the fil
     reason: 'the store is full',
   });
 
-  ctx.view.setIntersecting(button.parentElement ?? button, true);
-
-  const alert = await rendered.findByRole('alert');
-
-  expect(alert).toHaveTextContent('The older files did not load.');
-  expect(rendered.getByRole('listitem', { name: 'plan.csv' })).toBeVisible();
-  expect(ctx.calls.filter((call) => call.operation === 'files.list')).toHaveLength(2);
+  await user.click(button);
+  await rendered.findByRole('alert');
 
   ctx.updateValue('files.list', { files: [ctx.buildFile('costs')], next: null });
 
@@ -408,7 +498,9 @@ test('it forgets the whole code run of a file, and every tile of the run goes at
 
   const [forget] = rendered.getAllByRole('button', { name: 'Forget' });
 
-  await user.click(forget ?? rendered.container);
+  invariant(forget !== undefined, 'each file has a forget button');
+
+  await user.click(forget);
   await rendered.findByText(/nixie forgets the whole run/u);
 
   ctx.updateValue('files.list', { files: [ctx.buildFile('beds', { madeWith })], next: null });

@@ -200,6 +200,18 @@ async function setupTest() {
         ],
       }),
     writeRun,
+
+    // Which of the files the caller is told were sent to you.
+    readSent: async (
+      by: Pick<ReturnType<typeof capabilityOfUser>, 'actByName'>,
+      fileIDs: readonly string[],
+    ) => {
+      const read = await by.actByName('code.read-sent', { fileIDs });
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return z.strictObject({ sent: z.array(z.string()) }).parse(read.value).sent;
+    },
     readRanFiles: (value: unknown) => ranFiles.parse(value).files,
     writeFile: async (path: string, text: string, threadID?: string) => {
       const written = await writeRun(path, text, threadID);
@@ -1387,11 +1399,9 @@ test('it says which of the files it is asked about were sent to you', async () =
   await ctx.conversation.act('code.send-file', { fileID: picture });
   await ctx.forget({ type: 'files.file', id: gone });
 
-  const read = await ctx.user.actByName('code.read-sent', {
-    fileIDs: [unsent, sent, gone, picture],
-  });
+  const read = await ctx.readSent(ctx.user, [unsent, sent, gone, picture]);
 
-  expect(read).toMatchObject({ kind: 'done', value: { sent: [sent, picture] } });
+  expect(read).toStrictEqual([sent, picture]);
 });
 
 test('it marks no file that the conversation did not take', async () => {
@@ -1401,9 +1411,9 @@ test('it marks no file that the conversation did not take', async () => {
   await ctx.endConversation();
   await ctx.conversation.act('code.send-file', { fileID: file });
 
-  const read = await ctx.user.actByName('code.read-sent', { fileIDs: [file] });
+  const read = await ctx.readSent(ctx.user, [file]);
 
-  expect(read).toMatchObject({ kind: 'done', value: { sent: [] } });
+  expect(read).toStrictEqual([]);
 });
 
 test('it keeps the mark of a sent file after a rebuild of its tables from the log', async () => {
@@ -1413,9 +1423,9 @@ test('it keeps the mark of a sent file after a rebuild of its tables from the lo
   await ctx.conversation.act('code.send-file', { fileID: file });
 
   const user = await ctx.rebuildForUser();
-  const read = await user.actByName('code.read-sent', { fileIDs: [file] });
+  const read = await ctx.readSent(user, [file]);
 
-  expect(read).toMatchObject({ kind: 'done', value: { sent: [file] } });
+  expect(read).toStrictEqual([file]);
 });
 
 test('it drops the mark of a sent file with its code run, live and after a rebuild', async () => {
@@ -1425,24 +1435,23 @@ test('it drops the mark of a sent file with its code run, live and after a rebui
   await ctx.conversation.act('code.send-file', { fileID: written.file });
   await ctx.user.actByName('code.forget', { run: written.run });
 
-  const live = await ctx.user.actByName('code.read-sent', { fileIDs: [written.file] });
+  const live = await ctx.readSent(ctx.user, [written.file]);
   const user = await ctx.rebuildForUser();
-  const rebuilt = await user.actByName('code.read-sent', { fileIDs: [written.file] });
+  const rebuilt = await ctx.readSent(user, [written.file]);
 
-  expect([live, rebuilt]).toMatchObject([
-    { kind: 'done', value: { sent: [] } },
-    { kind: 'done', value: { sent: [] } },
-  ]);
+  expect([live, rebuilt]).toStrictEqual([[], []]);
 });
 
-test('it drops the mark of a sent file that no code run wrote once you forget the file', async () => {
+test('it drops the mark of a sent file that no code run wrote once you forget the file, live and after a rebuild', async () => {
   const ctx = await setupTest();
   const picture = await ctx.paint();
 
   await ctx.conversation.act('code.send-file', { fileID: picture });
   await ctx.forget({ type: 'files.file', id: picture });
 
-  const read = await ctx.user.actByName('code.read-sent', { fileIDs: [picture] });
+  const live = await ctx.readSent(ctx.user, [picture]);
+  const user = await ctx.rebuildForUser();
+  const rebuilt = await ctx.readSent(user, [picture]);
 
-  expect(read).toMatchObject({ kind: 'done', value: { sent: [] } });
+  expect([live, rebuilt]).toStrictEqual([[], []]);
 });

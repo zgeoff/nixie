@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
+import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
@@ -105,7 +106,7 @@ export function FilesPage(props: FilesPageProps): ReactNode {
         <OlderFiles
           error={listed.isFetchNextPageError ? listed.error : null}
           isReading={listed.isFetching}
-          key={parts.length}
+          key={`${kind ?? 'all'}-${String(parts.length)}`}
           onLoad={loadOlder}
         />
       ) : null}
@@ -114,9 +115,9 @@ export function FilesPage(props: FilesPageProps): ReactNode {
 }
 
 function describeEmpty(kind: FileKind | undefined): string {
-  if (kind === undefined) {
-    return 'nixie keeps no files.';
-  }
-
-  return kind === 'image' ? 'No images here.' : 'No other files here.';
+  return match(kind)
+    .with(undefined, () => 'nixie keeps no files.')
+    .with('image', () => 'No images here.')
+    .with('other', () => 'No other files here.')
+    .exhaustive();
 }

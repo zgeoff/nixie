@@ -16,6 +16,7 @@ import { FileOrigins } from './file-origins.tsx';
 import { formatFileSize } from './format-file-size.ts';
 import { FullImage } from './full-image.tsx';
 import { isInlineImage } from './is-inline-image.ts';
+import type { NamedFile } from './types.ts';
 import { useFileDownload } from './use-file-download.ts';
 
 export interface FileTileProps {
@@ -97,14 +98,16 @@ export function FileTile(props: FileTileProps): ReactNode {
 }
 
 interface NamedFileProps {
-  readonly file: { readonly id: string; readonly name: string };
+  readonly file: NamedFile;
 }
 
 // The thumbnail draws nothing for an image that doesn't decode, and then no button is left to press.
 const previewButton = css({ cursor: 'zoom-in', display: 'block', _empty: { display: 'none' } });
 
 function ImagePreview(props: NamedFileProps): ReactNode {
-  const [isOpen, setOpen] = useState(false);
+  // How many presses opened the image, or 0 while it is closed. A press after a failure reads the
+  // image again.
+  const [opening, setOpening] = useState(0);
 
   return (
     <>
@@ -112,17 +115,18 @@ function ImagePreview(props: NamedFileProps): ReactNode {
         aria-label={`Open ${props.file.name} full size`}
         className={previewButton}
         onClick={() => {
-          setOpen(true);
+          setOpening(opening + 1);
         }}
         type="button"
       >
         <Thumbnail alt={props.file.name} file={props.file.id} />
       </button>
-      {isOpen ? (
+      {opening > 0 ? (
         <FullImage
           file={props.file}
+          key={opening}
           onClose={() => {
-            setOpen(false);
+            setOpening(0);
           }}
         />
       ) : null}
