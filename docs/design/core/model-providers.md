@@ -255,7 +255,7 @@ and the old one isn't sent to a company that never saw it. A turn under way keep
   `NIXIE_MODEL_WITHIN`. On nixie's own machine its origin is in `NIXIE_LOCAL_ORIGINS`.
 - The model at home connects with `readKey`, or with nothing, and is then always connected.
 - The list of models and prices ships with the adapter. A test holds it equal to the provider
-  library's own list.
+  library's own list, without the OpenRouter models that can't answer a live request.
 - A price is null when the list says zero or less, unless the model's ID ends in `:free`. It is null
   too when the list has more than one step for long prompts.
 - An adapter's error names the status and the kind of failure. It never repeats the reply.
