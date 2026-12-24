@@ -1166,9 +1166,7 @@ test('it shows the model a send that waits for the rules by the short ID of its 
       `"send":{"actionID":"${shortID}","operation":"garden.look-up"}`,
     ),
     since: /"since":"(?<since>[^"]+)"/u.exec(status.text)?.groups?.['since'],
-    isFenced: status.text.includes(
-      '">\nthe policy failed: the rules table was busy\n</tool-result',
-    ),
+    isFenced: status.text.includes('">\nthe rules failed: the rules table was busy\n</tool-result'),
   }).toStrictEqual({
     namesAction: true,
     since: expect.stringMatching(/^1970-01-01T10:0\S+\+10:00 /u),
