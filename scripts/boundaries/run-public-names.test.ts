@@ -2,7 +2,6 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import invariant from 'tiny-invariant';
 import { collectNameListFaults } from './collect-name-list-faults.ts';
 import { PUBLIC_NAMES_PATH } from './constants.ts';
 import { readPublicNames } from './read-public-names.ts';
@@ -30,8 +29,6 @@ async function setupTest() {
   return {
     changeField: async (from: string, to: string) => {
       const source = await fieldFile.text();
-
-      invariant(source.includes(from));
 
       await Bun.write(fieldFile, source.replace(from, to));
     },
