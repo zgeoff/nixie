@@ -1,10 +1,14 @@
 import { createLog, toErrorFields } from '@heynixie/logger';
 import type { Log } from '@heynixie/logger';
 import type { Clock } from '@zgeoff/std';
+import { match } from 'ts-pattern';
 import { runFetch } from './fetch/run-fetch.ts';
 import { parseBackupArgs } from './parse-backup-args.ts';
+import type { BackupArgs } from './parse-backup-args.ts';
+import { readSnapshotLines } from './read-snapshot-lines.ts';
 import { openResticRepository } from './restic/open-restic-repository.ts';
 import type { StartRestic } from './restic/types.ts';
+import { runLoop } from './run-loop.ts';
 import { runPublish } from './run-publish.ts';
 import { readJobSettings } from './settings/read-job-settings.ts';
 import type { JobSettings } from './settings/read-job-settings.ts';
@@ -13,13 +17,17 @@ import type { Repositories } from './types.ts';
 export interface BackupCommandIO {
   readonly argv: readonly string[];
   readonly env: Readonly<Record<string, string | undefined>>;
-  readonly clock: Pick<Clock, 'now'>;
+  readonly clock: Pick<Clock, 'now' | 'sleep'>;
+
+  // Listens for whoever stops the job from then on. Only the loop calls it, so a stop ends every other
+  // command at once.
+  readonly openStop: () => AbortSignal;
   readonly print: (line: string) => void;
   readonly startRestic: StartRestic;
 }
 
 const usage =
-  "usage: nixie-backup run | nixie-backup fetch --to <folder> [--data-snapshot <id>], with NIXIE_BACKUP_DATA_REPOSITORY, NIXIE_BACKUP_DATA_PASSWORD, NIXIE_BACKUP_KEY_REPOSITORY and NIXIE_BACKUP_KEY_PASSWORD set; run also needs NIXIE_BACKUP_DIR, and NIXIE_FILES_DIR when nixie keeps its files there, and fetch refuses a folder inside either; NIXIE_BACKUP_RESTIC names the restic program, and NIXIE_BACKUP_KEEP_HOURLY, _DAILY, _WEEKLY and _MONTHLY how many backups stay; the storage's own variables go to restic";
+  "usage: nixie-backup run | nixie-backup loop | nixie-backup snapshots | nixie-backup fetch --to <folder> [--data-snapshot <id>], with NIXIE_BACKUP_DATA_REPOSITORY, NIXIE_BACKUP_DATA_PASSWORD, NIXIE_BACKUP_KEY_REPOSITORY and NIXIE_BACKUP_KEY_PASSWORD set; run and loop also need NIXIE_BACKUP_DIR, and NIXIE_FILES_DIR when nixie keeps its files there, and fetch refuses a folder inside either; NIXIE_BACKUP_RESTIC names the restic program, and NIXIE_BACKUP_KEEP_HOURLY, _DAILY, _WEEKLY and _MONTHLY how many backups stay; NIXIE_BACKUP_POLL_SECONDS is how long the loop waits; the storage's own variables go to restic";
 
 // Returns the process exit code: 0 done, 1 refused or failed, 2 a usage mistake.
 export async function runBackupCommand(io: BackupCommandIO): Promise<number> {
@@ -52,18 +60,23 @@ export async function runBackupCommand(io: BackupCommandIO): Promise<number> {
   const repositories = openRepositories(read.settings, io.startRestic, args.command);
 
   try {
-    return args.command === 'run'
-      ? await runLoggedPublish(repositories, read.settings, log)
-      : await runLoggedFetch(
+    return await match(args)
+      .with({ command: 'run' }, () => runLoggedPublish(repositories, read.settings, log))
+      .with({ command: 'loop' }, () => runPublishLoop(repositories, read.settings, io, log))
+      .with({ command: 'snapshots' }, () => writeSnapshotLines(repositories, io))
+      .with({ command: 'fetch' }, (fetch) =>
+        runLoggedFetch(
           repositories,
           {
-            to: args.to,
-            dataSnapshotID: args.dataSnapshotID,
+            to: fetch.to,
+            dataSnapshotID: fetch.dataSnapshotID,
             backupDir: read.settings.backupDir,
             filesDir: read.settings.filesDir,
           },
           log,
-        );
+        ),
+      )
+      .exhaustive();
   } catch (error) {
     log('backup.failed', { ...toErrorFields(error) }, 'error');
 
@@ -74,8 +87,13 @@ export async function runBackupCommand(io: BackupCommandIO): Promise<number> {
 function openRepositories(
   settings: JobSettings,
   startRestic: StartRestic,
-  command: 'run' | 'fetch',
+  command: BackupArgs['command'],
 ): Repositories {
+  const access = match(command)
+    .with('run', 'loop', () => 'writes' as const)
+    .with('snapshots', 'fetch', () => 'reads' as const)
+    .exhaustive();
+
   const open = (label: 'data' | 'keys') =>
     openResticRepository({
       label,
@@ -83,7 +101,7 @@ function openRepositories(
       resticPath: settings.resticPath,
       storageEnv: settings.storageEnv,
       startRestic,
-      access: command === 'run' ? 'writes' : 'reads',
+      access,
     });
 
   return { data: open('data'), keys: open('keys') };
@@ -140,6 +158,40 @@ async function runLoggedPublish(
     ended.receipts.some((receipt) => receipt.outcome === 'failed')
     ? 1
     : 0;
+}
+
+async function runPublishLoop(
+  repositories: Repositories,
+  settings: JobSettings,
+  io: Pick<BackupCommandIO, 'clock' | 'openStop'>,
+  log: Log,
+): Promise<number> {
+  // No later pass can find the setting, so the loop never starts.
+  if (settings.backupDir === null) {
+    return runLoggedPublish(repositories, settings, log);
+  }
+
+  await runLoop(() => runLoggedPublish(repositories, settings, log), {
+    everyMs: settings.pollMs,
+    clock: io.clock,
+    stop: io.openStop(),
+    log,
+  });
+
+  return 0;
+}
+
+async function writeSnapshotLines(
+  repositories: Repositories,
+  io: Pick<BackupCommandIO, 'print'>,
+): Promise<number> {
+  const lines = await readSnapshotLines(repositories);
+
+  for (const line of lines) {
+    io.print(line);
+  }
+
+  return 0;
 }
 
 async function runLoggedFetch(
