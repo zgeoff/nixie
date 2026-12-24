@@ -647,7 +647,7 @@ test('it keeps code runs from the conversation and a task with no code runner, a
   });
 });
 
-test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting a script, taking back a question, reading back what tools returned, a rule that nixie suggests, the triggers a wait names, and the look at a picture, which only a model needs', () => {
+test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting a script, taking back a question, reading back what tools returned, a rule that nixie suggests, a push to a browser, the triggers a wait names, and the look at a picture, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -677,6 +677,7 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'kernel.withdraw',
     'rules.suggest',
     'agent.read-results',
+    'notifications.push',
     'files.look',
     'devices.issue-operator-code',
     'devices.sign-out-all',

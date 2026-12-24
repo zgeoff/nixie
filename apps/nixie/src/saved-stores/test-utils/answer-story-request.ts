@@ -21,6 +21,10 @@ const ANSWERS: ReadonlyMap<string, (request: Request) => Promise<Response>> = ne
   ['/ends', () => Promise.resolve(Response.json({ error: 'invalid_grant' }, { status: 400 }))],
   ['/refuses', () => Promise.resolve(new Response('', { status: 400 }))],
   ['/agrees', () => Promise.resolve(new Response(''))],
+
+  // the push services of the story's browsers
+  ['/takes', () => Promise.resolve(new Response(null, { status: 201 }))],
+  ['/ended', () => Promise.resolve(new Response(null, { status: 410 }))],
   ['/silent', () => Promise.reject(new Error('the line is down'))],
   ['/mcp', answerStoryTools],
   [
@@ -49,8 +53,8 @@ const ANSWERS: ReadonlyMap<string, (request: Request) => Promise<Response>> = ne
   ['/renews-once', answerRenewal],
 ]);
 
-// The network of the story, such as the sign-in service of its secrets and its tool servers. Each path
-// says how the other end answers there.
+// The network of the story, such as the sign-in service of its secrets, its tool servers and its push
+// services. Each path says how the other end answers there.
 export function answerStoryRequest(request: Request): Promise<Response> {
   const answer = ANSWERS.get(new URL(request.url).pathname);
 

@@ -39,10 +39,14 @@ export async function readClientFile(webDir: string, pathname: string): Promise<
 }
 
 // The build puts a hash of the content in the name of each file in assets, and a fixed name on the
-// others.
+// others. A browser looks for a newer service worker on its own, and no cache may hide one.
 function pickCacheControl(pathname: string): string | null {
   if (pathname.startsWith('/assets/')) {
     return 'public, max-age=31536000, immutable';
+  }
+
+  if (pathname === '/service-worker.js') {
+    return 'no-cache';
   }
 
   return pathname.startsWith('/icons/') || pathname === '/manifest.webmanifest'

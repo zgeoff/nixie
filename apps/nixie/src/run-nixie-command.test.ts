@@ -953,7 +953,11 @@ test('it exports the log of a running nixie to a new file', async () => {
     lines: [
       `nixie wrote ${readTableRows(path, 'events').length} events to ${path}, with each text decrypted.`,
       '0 texts are gaps, because their keys are gone or their events are damaged.',
-      '0 texts are left out, because they hold a secret or may hold one.',
+
+      // one more once nixie has made its key for notifications, as it starts
+      expect.stringMatching(
+        /^[01] texts are left out, because they hold a secret or may hold one\.$/u,
+      ),
       'The file holds your whole log in clear text and is readable by its owner only.',
     ],
   });

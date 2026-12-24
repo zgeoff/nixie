@@ -1,7 +1,10 @@
 import type { UnwrittenKinds } from './types.ts';
 
-const NO_SEND =
-  'the only operations of the standard distribution that send are those of a tool server, each sends once at once, and the story runs none while nixie is paused or stopping';
+const ONE_TRY =
+  'the story sends pushes to browsers and calls of a tool server, and the other end answers each one at its first try';
+
+const NEVER_UNKNOWN =
+  'the story sends pushes to browsers and calls of a tool server, and knows how each one ended';
 
 const ENDED_SIGN_IN = 'nixie drops the words of a sign-in through your browser as it ends';
 
@@ -15,7 +18,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.cursor': 'only the one-time import writes it, and the story starts from a new install',
   'code.run-imported':
     'only the one-time import writes it, straight into the log, and no operation or worker of a running nixie does',
-  'conversation.stopped': NO_SEND,
+  'conversation.stopped': ONE_TRY,
   'instructions.prompt-flagged': 'no operation, worker or import of instructions flags a prompt',
   'instructions.prompt-restored':
     'no operation, worker or import of instructions restores a prompt',
@@ -24,13 +27,14 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a notice whose action has no row is dropped, and nixie never removes the row of an action, even when it forgets the action',
   'kernel.notice-waiting':
     'only a thread that could not take a notice makes it wait, and the standard distribution takes each one at once unless a write fails',
-  'kernel.send-answered': NO_SEND,
-  'kernel.send-held': NO_SEND,
-  'kernel.send-probed': NO_SEND,
-  'kernel.send-restored': NO_SEND,
-  'kernel.send-retry-scheduled': NO_SEND,
-  'kernel.send-unknown': NO_SEND,
-  'kernel.send-working': NO_SEND,
+  'kernel.send-answered': NEVER_UNKNOWN,
+  'kernel.send-held':
+    'the story sends only what a rule allows before each try, so nothing holds a send for an answer',
+  'kernel.send-probed': NEVER_UNKNOWN,
+  'kernel.send-restored': ONE_TRY,
+  'kernel.send-retry-scheduled': ONE_TRY,
+  'kernel.send-unknown': NEVER_UNKNOWN,
+  'kernel.send-working': NEVER_UNKNOWN,
   'models.cap-ended': 'the story sends no model request that a provider could refuse',
   'models.cap-reached': 'the story sends no model request that a provider could refuse',
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
@@ -44,6 +48,10 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.key-taken': 'the story sets up no key file',
   'moments.moment-flagged': 'no operation, worker or import of moments flags a moment',
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
+  'notifications.ring-asked':
+    'only a call rings your browsers, and the standard distribution has no calls',
+  'notifications.turned-off':
+    'nixie forgets a browser in the write that turns it off, and a forgotten event has no shape',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'secrets.sign-in-ended': ENDED_SIGN_IN,
   'secrets.sign-in-sent': ENDED_SIGN_IN,

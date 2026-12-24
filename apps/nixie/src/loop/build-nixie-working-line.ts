@@ -15,6 +15,7 @@ export interface NixieWorkingLineNeeds {
 const NO_PAGES: NonNullable<NixieParts['live']> = {
   watchers: { read: () => 0, subscribe: () => () => {} },
   previewsFor: () => () => {},
+  readLastShownAtMs: () => null,
   writeTurnPreview: () => {},
 };
 

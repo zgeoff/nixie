@@ -196,6 +196,13 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'spending.list-charges': ['you', 'host'],
     'spending.set-allowance': ['you'],
     'spending.show-in': ['you'],
+    'notifications.read': ['you'],
+    'notifications.turn-on': ['you'],
+    'notifications.turn-off': ['you'],
+    'notifications.change-settings': ['you'],
+
+    // Only the feature's own worker sends one.
+    'notifications.push': [],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you', 'conversation'],

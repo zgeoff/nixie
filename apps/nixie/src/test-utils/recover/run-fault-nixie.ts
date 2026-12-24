@@ -15,6 +15,7 @@ import { watchNixieFaults } from '../../start/watch-nixie-faults.ts';
 import { buildJourneyClock } from '../build-journey-clock.ts';
 import { buildSplitRuntime } from '../build-split-runtime.ts';
 import { buildFaultWorker } from './build-fault-worker.ts';
+import { buildRecordedPushNetwork } from './build-recorded-push-network.ts';
 import { buildStandInNetwork } from './build-stand-in-network.ts';
 import { buildSwitchedRuntime } from './build-switched-runtime.ts';
 import { formatKillLine } from './format-kill-line.ts';
@@ -70,11 +71,12 @@ process.exitCode = await runNixieCommand({
   print,
   stopRequested,
   clock,
-  openNetwork: (settings) =>
-    buildStandInNetwork(
-      openPublicNetwork(settings),
-      z.record(z.string(), z.string()).parse(JSON.parse(standIns ?? '{}')),
-    ),
+  openNetwork: (settings) => {
+    const origins = z.record(z.string(), z.string()).parse(JSON.parse(standIns ?? '{}'));
+    const network = buildStandInNetwork(openPublicNetwork(settings), origins);
+
+    return buildRecordedPushNetwork(network, print);
+  },
   readVolume: makeSwitchedVolumeReader(diskFullPath),
   openRuntime: async (_settings, images) => {
     // beside the store, so whoever removes the store removes them

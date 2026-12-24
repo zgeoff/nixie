@@ -114,8 +114,11 @@ export interface NixieHostDeps {
   readonly encoder?: Encoder;
 
   // The open pages of the web client, which get each step of the conversation's running turn and the
-  // working line. Left out, nobody watches.
-  readonly live?: Pick<LiveFeeds, 'watchers' | 'previewsFor' | 'writeTurnPreview'>;
+  // working line, and say when one was last on screen. Left out, nobody watches.
+  readonly live?: Pick<
+    LiveFeeds,
+    'watchers' | 'previewsFor' | 'readLastShownAtMs' | 'writeTurnPreview'
+  >;
 
   // Where the files' sealed bytes go. Left out, the plan keeps no file, as a plan built only to be
   // listed needs.

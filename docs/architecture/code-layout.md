@@ -61,6 +61,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/models`            | feature      | the providers the user connects, and the model that the conversation, tasks and small requests run on                                                                  |                                         |
 | `modules/moments`           | feature      | the stretches of a conversation that the assistant keeps under a title, with a note and reflections                                                                    | `./import`                              |
 | `modules/notebook`          | feature      | the assistant's notebook: notes, checklists, versions, links, privacy and forgetting                                                                                   | `./import`                              |
+| `modules/notifications`     | feature      | notifications, which tell each browser that you turned on how many things wait, and never what they are                                                                | `./test-utils`                          |
 | `modules/reminders`         | feature      | reminders, which use a timer and deliver to a conversation                                                                                                             |                                         |
 | `modules/rules`             | feature      | the user's rules as versioned items, and the policy built from them, with CEL conditions                                                                               |                                         |
 | `modules/script-surface`    | feature      | scripts that a model writes against nixie's operations, and the tool set that starts, reads and stops one                                                              |                                         |
@@ -197,7 +198,8 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - `bun:sqlite` outside the SQLite store, storage's test helper and the v1 reader, and the Kysely
   SQLite dialect outside the first two;
 - `node:crypto` and `crypto.subtle` outside the event log, the v1 cipher files, the vault's lock
-  cipher, and the files of the secrets service that seal a value or make one;
+  cipher, the web push cipher in `modules/notifications`, and the files of the secrets service that
+  seal a value or make one;
 - `@heynixie/store-sqlite` outside apps and migration;
 - the ONNX runtime and its tokenizer outside `adapters/encoder-onnx`, imp's client outside
   `adapters/sandbox-imp`, the provider package outside `adapters/model-provider/src/guest/`, the CEL
