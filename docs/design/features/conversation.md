@@ -234,12 +234,13 @@ if (turn !== null && !calls.some(isAtWork)) {
 - While a tool is at work, your message waits until the tool has finished. A tool that a restart cut
   off reads as `stopped` and runs again under its key, so it counts as at work too.
 - nixie keeps none of the cut answer, and the provider may charge for it.
-- The cut turn counts as interrupted. The page says "Your message cut in" there when your message is
-  the next entry.
+- The cut turn counts as interrupted. The page says "Your message cut in" there when your message
+  came within 5 seconds of the turn's end. The next entry alone would mislabel a turn that you
+  stopped after your message had waited for a tool.
 - A tool that the assistant asked for in that same instant, and that hadn't begun, reads as
   interrupted. The assistant may ask for it again.
 - A message that comes during a summary makes the summary start over.
-- Nobody has run this yet. The [cases below](#how-its-built) prove it.
+- The [cases below](#how-its-built) prove it.
 
 ### Stop
 
@@ -275,12 +276,15 @@ outbox: chatting.guardOutbox(threads.outbox), // NEW: drops the late notice of a
   press names it.
 - A send that has begun finishes, and the assistant hears how it went.
 - A cancelled send ends at its next try. One that waits to try again may stand in the kernel for up
-  to 30 minutes, and one stopped in a pause until you resume. It never goes. Until then the page
-  words it from `conversation.stopped`.
+  to 30 minutes, and one stopped in a pause until you resume. It never goes. Until then an open page
+  says that you stopped it. After a reload it reads as waiting, because no read tells the page of
+  `conversation.stopped`.
 - When an earlier try may have reached the service, the page says that it may have gone.
 - Cards that wait for you stay open.
-- A script goes on. Its queued sends are cancelled, and it can queue more unless the page also calls
-  `scripts.stop`.
+- A script that the turn still waits for stops within a second. nixie holds that stop in memory, so
+  a restart within the second leaves the script going.
+- A script that waits for your answer, or that outlasted its turn, goes on. Its queued sends are
+  cancelled, and it can queue more unless the page also calls `scripts.stop`.
 - The page reads again once the turn has ended, and sends a second press for anything queued in
   between.
 - The assistant reads one line at its next turn, which the line doesn't start: "Robin stopped the
@@ -392,7 +396,7 @@ trigger, search, unsent messages, Stop and the failure notice are built. These s
 
 1. Add `pasted` and the length limit to `conversation.post`, and spans to the unsent message.
 2. Finish the composer: the picker, the camera, paste, drop, recordings and the notices.
-3. Let a message from you cut in, through `conversation.post`. Nobody has run this yet.
+3. Let a message from you cut in, through `conversation.post`.
 4. Add `untilMs` to `agent.turns`, then draw turns with tools that open in place.
 5. Add `actionID` and the assistant to `conversation.forget`. Add `tellsForgets`, and hold back the
    line about you when the assistant forgets.
