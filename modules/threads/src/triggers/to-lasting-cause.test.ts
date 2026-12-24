@@ -46,3 +46,25 @@ test.each([
 
   expect(toLastingCause(cause, own)).toStrictEqual(lasting);
 });
+
+test('it leaves out the run of a thread that works for another, and keeps the run of that other', () => {
+  const starter = [
+    { type: 'threads.thread', id: 'chores/a' },
+    { type: 'chores.chore', id: 'c-1' },
+    { type: 'chores.run', id: 'r-1' },
+  ];
+
+  const cause = [
+    { type: 'threads.thread', id: 's-1' },
+    ...starter,
+    { type: 'scripts.script', id: 's-1' },
+  ];
+
+  const lasting = toLastingCause(cause, {
+    thread_id: 's-1',
+    feature: 'scripts',
+    cause: JSON.stringify(starter),
+  });
+
+  expect(lasting).toStrictEqual([{ type: 'threads.thread', id: 's-1' }, ...starter]);
+});

@@ -6,6 +6,7 @@ import type { Offer } from './collect-triggers.ts';
 import { pickWaitChange } from './pick-wait-change.ts';
 import { readRecent } from './read-recent.ts';
 import { readStandingWait } from './read-standing-wait.ts';
+import { readStarterCause } from './read-starter-cause.ts';
 import { readWaitMatch } from './read-wait-match.ts';
 import { readWaitRefusal } from './read-wait-refusal.ts';
 import { toOfferedName } from './to-offered-name.ts';
@@ -60,6 +61,8 @@ export async function writeWaitSet(
       ? tx.newSubject(WAIT_SUBJECT_TYPE)
       : ({ type: WAIT_SUBJECT_TYPE, id: change.waitID } as const);
 
+  const cause = await readStarterCause(tx, draft.cause);
+
   const copies = collectOnce([...draft.copies, ...(await readMatchCopies(tx, offer, draft))]);
 
   await tx.append({
@@ -79,7 +82,7 @@ export async function writeWaitSet(
           ? null
           : { kind: draft.grant.ceiling.kind, withheld: [...draft.grant.ceiling.withheld] },
       onlyUses: draft.grant.onlyUses.map((limit) => ({ type: limit.type, in: [...limit.in] })),
-      cause: draft.cause.map((one) => ({ type: one.type, id: one.id })),
+      cause: cause.map((one) => ({ type: one.type, id: one.id })),
       sinceMs: change.sinceMs,
       untilMs: change.untilMs,
       windowMs: draft.windowMs ?? 0,
