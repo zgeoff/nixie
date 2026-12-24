@@ -870,6 +870,52 @@ test('it stops at once when an answer that it heard is forgotten', async () => {
   });
 });
 
+test('it keeps no word of an answer that is forgotten while the script gathers its answers', async () => {
+  const ctx = await setupTest();
+
+  const slow = Promise.withResolvers<string>();
+
+  ctx.outside.fetch = (page) =>
+    page === 'slow' ? slow.promise : Promise.resolve(`the page ${page}`);
+
+  await ctx.run([
+    `const [page] = await Promise.all(
+       ['diary', 'slow'].map((page) => nixie.yard.fetch({ page })),
+     );
+     return page;`,
+  ]);
+
+  await waitFor(() => {
+    expect(ctx.fetched).toHaveLength(2);
+  });
+
+  await waitFor(async () => {
+    const fetched = await ctx.readPayloads('yard.fetched');
+
+    expect(fetched).toHaveLength(1);
+  });
+
+  await ctx.settle();
+  await ctx.act('yard.forget', { page: 'diary' });
+
+  const forgotten = await ctx.readPayloads('yard.fetched');
+
+  slow.resolve('at last');
+
+  await ctx.waitForOutcome();
+  await ctx.settle();
+
+  const kept = [
+    ...(await ctx.readPayloads('scripts.heard')),
+    ...(await ctx.readPayloads('scripts.reported')),
+  ];
+
+  expect({
+    forgotten: forgotten.map((one) => one.kind),
+    isKept: JSON.stringify(kept).includes('the page diary'),
+  }).toStrictEqual({ forgotten: ['erased'], isKept: false });
+});
+
 test('it leaves the words out of the message when the script read something private', async () => {
   const ctx = await setupTest();
 
