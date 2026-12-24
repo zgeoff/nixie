@@ -644,7 +644,7 @@ test('it goes on past a charge that is damaged for good in the first new month a
   expect({ now, said: during.issues, later, over, issues: read.issues }).toStrictEqual({
     now: { kind: 'no-room', period: 'month', resetsOn: '2026-12-01' },
     said: [
-      "nixie can't read every charge up to 2026-11-05, so each allowance starts from its first new day, week or month after that. Press No limit on one to stop waiting for it.",
+      "nixie can't read every charge up to 2026-11-07, so each allowance starts from its first new day, week or month after that. Press No limit on one to stop waiting for it.",
     ],
     later: { kind: 'room' },
     over: { kind: 'no-room', period: 'day', resetsOn: '2026-12-02' },
@@ -675,17 +675,19 @@ test('it never spends a day twice past a damaged charge, not even with the longe
 
   const rooms: Room[] = [];
 
-  for (const key of ['call-2', 'call-3', 'call-4']) {
+  for (const key of ['call-2', 'call-3', 'call-4', 'call-5', 'call-6']) {
     const room = await next.charge({ key, dollars: 5 });
 
     rooms.push(room);
     ctx.testHost.clock.advance(dayMs);
   }
 
-  // the damaged charge was made on the 5th, so the 6th is the first day that can't hold it
+  // the damaged charge was made on the 5th, and the 8th is the first day that surely can't hold it
   expect(rooms).toStrictEqual([
-    { kind: 'no-room', period: 'day', resetsOn: '2026-11-06' },
-    { kind: 'no-room', period: 'day', resetsOn: '2026-11-06' },
+    { kind: 'no-room', period: 'day', resetsOn: '2026-11-08' },
+    { kind: 'no-room', period: 'day', resetsOn: '2026-11-08' },
+    { kind: 'no-room', period: 'day', resetsOn: '2026-11-08' },
+    { kind: 'no-room', period: 'day', resetsOn: '2026-11-08' },
     { kind: 'room' },
   ]);
 });
@@ -767,7 +769,7 @@ test('it never counts a loss as past because the clock was set back before you s
 
   const room = await next.charge({ key: 'call-3', dollars: 4 });
 
-  expect(room).toStrictEqual({ kind: 'no-room', period: 'day', resetsOn: '2026-11-05' });
+  expect(room).toStrictEqual({ kind: 'no-room', period: 'day', resetsOn: '2026-11-06' });
 });
 
 test('it says why the tools wait until a new week and a new month have both started', async () => {
@@ -775,8 +777,8 @@ test('it says why the tools wait until a new week and a new month have both star
 
   const dayMs = 24 * 60 * 60_000;
 
-  // Wednesday 30 December, so the loss may be dated the 31st, in a week that ends on 3 January
-  ctx.testHost.clock.advance(56 * dayMs);
+  // Monday 28 December, so the loss may be dated the 31st, in a week that ends on 3 January
+  ctx.testHost.clock.advance(54 * dayMs);
 
   await ctx.charge({ key: 'call-1', dollars: 5 });
 
@@ -790,7 +792,7 @@ test('it says why the tools wait until a new week and a new month have both star
     dollars: 5,
   });
 
-  ctx.testHost.clock.advance(3 * dayMs);
+  ctx.testHost.clock.advance(5 * dayMs);
 
   const within = await next.read();
 

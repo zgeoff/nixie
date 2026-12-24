@@ -1,10 +1,10 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { readLostThrough } from '../charge/read-lost-through.ts';
 import { CHANGES_SPENDING, MOST_DOLLARS } from '../constants.ts';
 import { toDollars } from '../money/to-dollars.ts';
 import { toMicrosUp } from '../money/to-micros-up.ts';
+import { toLatestDate } from '../period/to-latest-date.ts';
 import { CHARGES_PROJECTION } from '../projections/charges-projection.ts';
 import { readLimits } from '../settings/read-limits.ts';
 import { spendingSettings } from '../settings/spending-settings.ts';
@@ -64,7 +64,7 @@ export function buildSetAllowance(
 
       // The first one after the loss counts, so a later save makes no tool wait again.
       const lostThrough =
-        hasCharges || limits.lostThrough !== null ? limits.lostThrough : await readLostThrough(tx);
+        hasCharges || limits.lostThrough !== null ? limits.lostThrough : toLatestDate(tx.nowMs);
 
       await spendingSettings.change(tx, {
         allowances: {
