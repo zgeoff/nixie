@@ -276,6 +276,14 @@ The page is `/spending`.
 
 The page opens with one read, and reads again when a charge or a setting changes.
 
+## What comes across from v1
+
+The import turns each v1 budget of a paid tool into its allowance, through `spending.set-allowance`
+as you. When two budgets count the same tool and period, the lower one comes across. For a period
+that v1 didn't limit, the tool keeps the allowance that the app starts it with. When v1 has a budget
+on all model spending, the report tells you to set it at your provider. What v1 charged stays
+behind, so each period starts from nothing.
+
 ## When something arrives in the middle
 
 A drawing costs 40 cents, and 50 cents of the day's allowance are left.

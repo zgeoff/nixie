@@ -182,7 +182,8 @@ doesn't know stays in the history, and the report lists it too.
 | Mail and its wake rules, texts, calls, Google                 | old events of the v2 feature                                                                                                                     | with their features                                |
 | MCP servers                                                   | an `mcp.connected` for each, as `needs-sign-in`                                                                                                  | with MCP                                           |
 | Images, moments, projects, coding sessions                    | the same, with bytes in the files folder                                                                                                         | with their features                                |
-| Places, wallet, spending, wall screens                        | the same                                                                                                                                         | with their features                                |
+| The budgets of paid tools                                     | `spending.set-allowance`, as you. [Spending](spending.md#what-comes-across-from-v1) has the rest                                                 | with spending                                      |
+| Places, wallet, wall screens                                  | the same                                                                                                                                         | with their features                                |
 | Leases, read models, search indexes                           | nothing. v2 builds its own                                                                                                                       | built                                              |
 
 The gaps in the importers that exist:
@@ -280,8 +281,8 @@ content. Each port adds its own lines to what you do by hand:
 
 - set your name, your zone and the addresses nixie must not reach, each under its v2 setting;
 - connect each model provider, sign in on each device, and turn notifications on there;
-- set how long the conversation rests before the clock wakes it, your quiet hours, the sizes of
-  memory and the allowance of each paid tool, unless a port reads them from `--v1-config`;
+- set how long the conversation rests before the clock wakes it, your quiet hours and the sizes of
+  memory, unless a port reads them from `--v1-config`;
 - set what v1 read from its secrets file: the keys for search and images, the mailbox's token, and
   the Google client;
 - add nixie's new return address, `https://<your nixie>/sign-in/return`, to the client that you
