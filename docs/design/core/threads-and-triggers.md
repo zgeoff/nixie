@@ -269,8 +269,8 @@ Setting and ending:
 - `threads.wait` and `setForAsker` keep the cause without its task run, so stopping that run leaves
   them standing. A later task run neither widens nor narrows them.
 - Every way to set a wait leaves out of the cause the run of a thread that follows its starter, such
-  as a script. So a wait that a script set stands once the script is stopped, and a feature's own
-  wait still goes silent when the task run that started the script is stopped.
+  as a script, so a wait that a script set stands once the script is stopped. A feature's own wait
+  still goes silent when the task run that started the script is stopped.
 - `threads.list-waits` lists the waits of `threads.wait` and `setForAsker`, for every thread.
   Whoever may call `threads.stop-wait` may stop, skip or move any wait it lists. One that a feature
   set with `waits.set` is unknown to both, and that feature lists and stops it.
