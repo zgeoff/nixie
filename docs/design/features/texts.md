@@ -265,6 +265,20 @@ The page is `/texts`, a `WebModule` that needs `texts.list`. It has the form to 
 the connected number with the button to disconnect it, and the texts that came in, each with a
 button to forget it.
 
+### The import from v1
+
+- Each text that v1 kept comes in with its ID, its short ID, its sender, its words and the time that
+  the provider gave it. It wakes nobody. A text you forgot stays out.
+- v1's record of a text, and v1's records of who it woke, name the text they copied. So forgetting a
+  text erases them too.
+- v1's list of the sends it matched to a text at the provider stays out, because nixie looks for a
+  sent text only while the send is open. What was sent stays in the imported history.
+- The number and its key stay out, because v1 read them from the deployment's files. You connect
+  them on the page, and the poll starts there, so no old text arrives twice.
+- A rule that names `phone.send`, `phone.list`, `phone.read` or `phone.forget` names the operation
+  that does its work now. An allow on a wake tool stays out, because `threads.wait` waits for more
+  than texts, and the report says which operation to name.
+
 ### What arrives in the middle
 
 | Arrives                           | What happens                                                                             |
