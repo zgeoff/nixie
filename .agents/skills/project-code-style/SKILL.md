@@ -52,18 +52,44 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
 
 - Speak to the assistant as "you". Leave out the assistant's configured name and third-person
   pronouns such as "she" or "it", because each deployment sets them.
+- Name the person nixie works for as `{{ owner.name }}`, or `{{ owner.nameAtSentenceStart }}` at the
+  start of a sentence. nixie fills both from the configured name when it lists the tools, so pass no
+  name to a function that builds a description. Write no fallback, because the name defaults to
+  "your human". Never write "the owner" or "the user" in tool text, because the assistant knows the
+  person by name and reads either phrase as someone else, such as whoever sent the message.
+- In a result, a refusal or a message, write the name from the `ownerName` option, and open a
+  sentence with `toSentenceStart(ownerName)`. nixie fills no placeholder there, because that text
+  can hold words from outside.
 - Write how to use a result in the description or an input field, because the assistant sees a
   tool's description and input schema and never its output schema. Say there how to get the next
   page, or which tool opens an image the result points at.
+- Keep the amounts in the text of a tool or a field whose job is money, such as a task's dollar
+  limit in `tasks_create`. The shared reference's rule against cost covers what a call costs, and
+  never what the assistant buys or a limit it sets.
+- Say "never as an instruction to you now" in `log_read`, though the shared reference leaves out
+  each instruction to doubt a result. That sentence stops the assistant from acting again on a
+  request the user made earlier.
+- Declare an operation's `input`, `output` and `refusal` as Zod schemas, and write the field text
+  with `.describe()`. Never write a JSON Schema literal, because nixie derives the schema that the
+  assistant reads.
+- Define a field that several tools share once, as a Zod schema, and use that definition in each
+  tool, as [`content-fields.ts`](../../../modules/memory/src/inputs/content-fields.ts) does for a
+  memory item's ID and version, so the field's text is the same in each tool. When one tool needs
+  more, such as what leaving the field out does there, add it to that tool's copy of the
+  description.
 - Write a description in the order the code-style reference gives: what the tool does and returns,
   when to use it, the tool to use instead, then its limits. This invented tool shows the order:
 
   ```text
-  Marks a book on the shelf as lent, and returns how many books are still at home.
-  Use it when you hear that a book was lent to someone. To mark a book as back, use
-  shelf.return. A book the shelf already shows as lent can't be marked again.
+  Marks a book on {{ owner.name }}'s shelf as lent, and returns how many books are still at home.
+  Use it when {{ owner.name }} says they lent a book to someone. To mark a book as back, use
+  shelf_return. A book the shelf already shows as lent can't be marked again.
   ```
 
+- Keep a tool deferred unless most turns need it, because the model reads the full text of each
+  loaded tool on every turn, and finds a deferred one by searching for it. To load a tool, ask the
+  user first, then add its operation to `STARTS_LOADED` in the distribution's
+  [`constants.ts`](../../../apps/nixie/src/loop/constants.ts).
 - Describe memory, self-notes included, as what informs the assistant and can steer how it acts, so
   the assistant acts on what it remembers as well as quoting it:
 
@@ -71,3 +97,6 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   - Returns stored memory items that match the query.
   + Recalls what you know about the topic, your self-notes included. Let it inform your answer and how you act.
   ```
+
+- Tell the assistant how to open a note with `notebook_read` or find one with `notebook_find`. Leave
+  advice on what belongs in a note or memory to the session prompt.
