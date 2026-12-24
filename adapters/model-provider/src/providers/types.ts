@@ -1,6 +1,12 @@
 import type { FeatureNetwork } from '@heynixie/kernel';
 import type { CREDENTIAL_STAND_IN } from '../constants.ts';
-import type { ModelChoice, ModelUsage, PictureLimits, ProviderProfile } from '../types.ts';
+import type {
+  ModelChoice,
+  ModelPrices,
+  ModelUsage,
+  PictureLimits,
+  ProviderProfile,
+} from '../types.ts';
 
 type CredentialHeader = 'authorization' | 'x-api-key';
 
@@ -70,6 +76,24 @@ export type CheckedSignIn =
   | { readonly kind: 'accepted'; readonly token: string; readonly account: string }
   | { readonly kind: 'refused'; readonly reason: string };
 
+interface AddedRates {
+  readonly input: number;
+  readonly output: number;
+  readonly cachedInput?: number;
+  readonly cacheWrite?: number;
+  readonly cacheWrite1h?: number;
+}
+
+// What the user typed of a model that the list lacks, or has wrong.
+export interface AddedModel {
+  readonly contextWindow: number;
+
+  // Dollars for each million tokens. Left out, nixie knows no price.
+  readonly prices?: AddedRates & {
+    readonly longPrompt?: AddedRates & { readonly overTokens: number };
+  };
+}
+
 export interface OfferedModel {
   readonly id: string;
   readonly name: string;
@@ -79,10 +103,9 @@ export interface OfferedModel {
   readonly efforts: readonly string[];
 
   // dollars for each million tokens, or null when nixie knows no price
-  readonly prices: { readonly input: number; readonly output: number } | null;
+  readonly prices: ModelPrices | null;
   readonly pictures?: PictureLimits | null;
   readonly canLoadTools?: boolean;
-  readonly canPinUpstream?: true;
 }
 
 // One place that runs models, as the models feature takes it.
@@ -93,10 +116,13 @@ export interface ModelSource<Connect> {
   readonly reaches: { readonly origin: string; readonly within?: string };
   readonly models: readonly OfferedModel[];
 
+  // Whether a choice may name the one provider behind this one that answers.
+  readonly canPinUpstream?: true;
+
   // The day its prices were listed, as YYYY-MM-DD. Left out for prices that the user typed.
   readonly pricesFrom?: string;
-  readonly buildProfile: (choice: ModelChoice) => ProviderProfile;
+  readonly buildProfile: (choice: ModelChoice, added?: AddedModel) => ProviderProfile;
 
   // Dollars, or null when no price is known.
-  readonly findPrice: (model: string, usage: ModelUsage) => number | null;
+  readonly findPrice: (model: string, usage: ModelUsage, added?: AddedModel) => number | null;
 }

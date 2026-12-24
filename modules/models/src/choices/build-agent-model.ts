@@ -12,7 +12,14 @@ export interface AgentModelOptions extends NotePricedOptions {
   readonly tasks: {
     readonly feature: string;
     readonly needsPrice: (wired: WiredRead, threadID: string) => Promise<boolean>;
+
+    // The name of the task model that a thread's task asked for, or null for the usual one. Left out,
+    // each task runs on the usual one.
+    readonly readTaskModel?: (wired: WiredRead, threadID: string) => Promise<string | null>;
   };
+
+  // The model that an ask of a role runs on. Any other role runs on the one for small requests.
+  readonly askRoles?: Readonly<Record<string, 'conversation' | 'task'>>;
 
   // How the host of the sandbox that sends each request is. Until it is ready, each turn waits.
   readonly readSandboxHost: () => { readonly isReady: boolean };
@@ -39,15 +46,25 @@ export function buildAgentModel<Profile>(
   ports: ModelPorts<Profile>,
   options: AgentModelOptions,
 ): AgentModel<Profile> {
+  const askRoles = new Map(Object.entries(options.askRoles ?? {}));
+
   return {
     readModel: async (wired, asked) => {
       if (!options.readSandboxHost().isReady) {
         return { kind: 'sandbox-host' };
       }
 
-      const role = asked.feature === options.tasks.feature ? 'task' : 'conversation';
+      const isTask = asked.feature === options.tasks.feature;
 
-      const read = await ports.readModel(wired, { role, inTurn: asked.inTurn });
+      const taskModel = isTask
+        ? await options.tasks.readTaskModel?.(wired, asked.threadID)
+        : undefined;
+
+      const askedFor = isTask
+        ? { taskModel: taskModel ?? null }
+        : ({ role: 'conversation' } as const);
+
+      const read = await ports.readModel(wired, { ...askedFor, inTurn: asked.inTurn });
 
       invariant(read !== null, 'only small requests can have no model');
 
@@ -58,7 +75,7 @@ export function buildAgentModel<Profile>(
           text: waiting.text,
         }))
         .with({ kind: 'ready' }, async (chosen) => {
-          if (role !== 'task' || chosen.isPriced) {
+          if (!isTask || chosen.isPriced) {
             return chosen;
           }
 
@@ -76,14 +93,14 @@ export function buildAgentModel<Profile>(
       ? {}
       : { onRequestSent: ports.onRequestSent }),
 
-    // Every feature's question runs on the model for small requests, and never waits for one.
+    // A feature's question never waits for a model.
     asks: {
-      readModel: async (wired): Promise<ChosenModel<Profile> | null> => {
+      readModel: async (wired, _feature, role): Promise<ChosenModel<Profile> | null> => {
         if (!options.readSandboxHost().isReady) {
           return null;
         }
 
-        const read = await ports.readModel(wired, { role: 'small' });
+        const read = await ports.readModel(wired, { role: askRoles.get(role) ?? 'small' });
 
         return read?.kind === 'ready' ? read : null;
       },

@@ -3,10 +3,19 @@ import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { listOffered } from '../choices/list-offered.ts';
 import { readChoices } from '../choices/read-choices.ts';
-import { CHANGES_MODELS, TASK_MODEL_NAME_PATTERN } from '../constants.ts';
+import { CHANGES_MODELS, LEAST_CONTEXT_WINDOW, TASK_MODEL_NAME_PATTERN } from '../constants.ts';
 import { modelsSettings } from '../settings/models-settings.ts';
-import type { Choices, ModelsDeps, ModelsScope, Provider, TaskModel } from '../types.ts';
+import type {
+  AddedEntry,
+  Choices,
+  ContextWindows,
+  ModelsDeps,
+  ModelsScope,
+  Provider,
+  TaskModel,
+} from '../types.ts';
 
 const choiceInput = z.strictObject({
   provider: z.string().describe("The provider's ID, as models.read gives it."),
@@ -33,6 +42,15 @@ const taskModelName = z
   .string()
   .regex(TASK_MODEL_NAME_PATTERN, 'a name is a lowercase word, such as careful or deep-work');
 
+const mostTokens = z
+  .int()
+  .min(LEAST_CONTEXT_WINDOW)
+  .nullable()
+  .optional()
+  .describe(
+    'The most tokens that a request may hold, such as 300000, up to what its model can. null for all that its model can. Left out, it stays as it is.',
+  );
+
 const chooseInput = z.strictObject({
   conversation: choiceInput.optional(),
   task: choiceInput
@@ -47,6 +65,7 @@ const chooseInput = z.strictObject({
     .record(taskModelName, taskModelInput.nullable())
     .optional()
     .describe('Models that a task may run on, by name. null removes a name.'),
+  contextWindows: z.strictObject({ conversation: mostTokens, task: mostTokens }).optional(),
 });
 
 const effortList = z.array(z.string());
@@ -66,6 +85,8 @@ const chooseRefusal = z.discriminatedUnion('kind', [
 type ChooseInput = z.infer<typeof chooseInput>;
 
 type ChooseRefusal = z.infer<typeof chooseRefusal>;
+
+const CHOICE_FIELDS = ['conversation', 'task', 'small', 'taskModels'] as const;
 
 // Chooses what everything runs on. It takes a provider that isn't connected yet, and the role then
 // waits for it.
@@ -87,13 +108,25 @@ export function buildChoose<Profile>(
     apply: async (tx, input) => {
       const read = await readChoices(tx, deps);
 
-      const merged = mergeChoices(deps.providers, read.choices, input);
+      const merged = mergeChoices(
+        { providers: deps.providers, added: read.added },
+        read.choices,
+        input,
+      );
 
       if (merged.kind !== 'merged') {
         return refuse(merged);
       }
 
-      await modelsSettings.change(tx, { choices: merged.choices });
+      // A window alone keeps nothing of what the deployment set up as a choice of the user's.
+      const isChosen = CHOICE_FIELDS.some((field) => input[field] !== undefined);
+
+      await modelsSettings.change(tx, {
+        ...(isChosen ? { choices: merged.choices } : {}),
+        ...(input.contextWindows === undefined
+          ? {}
+          : { contextWindows: mergeWindows(read.contextWindows, input.contextWindows) }),
+      });
 
       return done(null);
     },
@@ -139,6 +172,8 @@ function listChanges<Profile>(
     ...Object.entries(input.taskModels ?? {}).flatMap(([name, model]) =>
       show(`Tasks on ${name}`, model?.choice ?? null, 'removed'),
     ),
+    ...showWindow('Window of the conversation', input.contextWindows?.conversation),
+    ...showWindow('Window of tasks', input.contextWindows?.task),
   ];
 }
 
@@ -153,10 +188,22 @@ function formatChoice<Profile>(
   return `${provider?.name ?? choice.provider} · ${model?.name ?? choice.model}${effort}`;
 }
 
+function showWindow(label: string, tokens: number | null | undefined): ShownField[] {
+  return tokens === undefined
+    ? []
+    : [{ label, value: tokens === null ? 'all that the model can hold' : `${tokens} tokens` }];
+}
+
 type Merged = { readonly kind: 'merged'; readonly choices: Choices } | ChooseRefusal;
 
+// What a choice can name.
+interface Offers<Profile> {
+  readonly providers: readonly Provider<Profile>[];
+  readonly added: readonly AddedEntry[];
+}
+
 function mergeChoices<Profile>(
-  providers: readonly Provider<Profile>[],
+  offers: Offers<Profile>,
   current: Choices,
   input: ChooseInput,
 ): Merged {
@@ -173,7 +220,7 @@ function mergeChoices<Profile>(
       continue;
     }
 
-    const picked = asked === null ? null : pickChoice(providers, asked);
+    const picked = asked === null ? null : pickChoice(offers, asked);
 
     if (picked !== null && 'kind' in picked) {
       return picked;
@@ -190,7 +237,7 @@ function mergeChoices<Profile>(
       continue;
     }
 
-    const choice = pickChoice(providers, asked.choice);
+    const choice = pickChoice(offers, asked.choice);
 
     if ('kind' in choice) {
       return choice;
@@ -203,16 +250,17 @@ function mergeChoices<Profile>(
 }
 
 function pickChoice<Profile>(
-  providers: readonly Provider<Profile>[],
+  offers: Offers<Profile>,
   asked: ChoiceInput,
 ): ModelChoice | ChooseRefusal {
-  const provider = providers.find((candidate) => candidate.id === asked.provider);
+  const provider = offers.providers.find((candidate) => candidate.id === asked.provider);
 
   if (provider === undefined) {
     return { kind: 'no-provider', provider: asked.provider };
   }
 
-  const model = provider.models.find((candidate) => candidate.id === asked.model);
+  const offered = listOffered(provider, offers.added);
+  const model = offered.find((candidate) => candidate.id === asked.model);
 
   if (model === undefined) {
     return { kind: 'no-model', name: provider.name, model: asked.model };
@@ -224,7 +272,7 @@ function pickChoice<Profile>(
     return { kind: 'no-effort', model: model.name, effort, efforts: [...model.efforts] };
   }
 
-  if (asked.upstream !== undefined && model.canPinUpstream !== true) {
+  if (asked.upstream !== undefined && provider.canPinUpstream !== true) {
     return { kind: 'no-upstream', model: model.name };
   }
 
@@ -234,5 +282,15 @@ function pickChoice<Profile>(
     effort,
     ...(asked.cacheFor === undefined ? {} : { cacheFor: asked.cacheFor }),
     ...(asked.upstream === undefined ? {} : { upstream: asked.upstream }),
+  };
+}
+
+function mergeWindows(
+  current: ContextWindows,
+  input: NonNullable<ChooseInput['contextWindows']>,
+): ContextWindows {
+  return {
+    conversation: input.conversation === undefined ? current.conversation : input.conversation,
+    task: input.task === undefined ? current.task : input.task,
   };
 }
