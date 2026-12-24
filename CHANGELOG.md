@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.182.4](https://github.com/zgeoff/nixie/compare/v0.182.3...v0.182.4) (2026-12-24)
+
+
+### Bug Fixes
+
+* **deps:** update weekly updates ([#2245](https://github.com/zgeoff/nixie/issues/2245)) ([eece69f](https://github.com/zgeoff/nixie/commit/eece69fa544a3e92d002b01ae2ba12f5adb5d1e9))
+
 ## [0.182.3](https://github.com/zgeoff/nixie/compare/v0.182.2...v0.182.3) (2026-12-24)
 
 
