@@ -63,6 +63,10 @@ await act('code.read-sent', { fileIDs: ['fle_9c2e', 'fle_3k9a'] }); // => { sent
   code run and one for a sent file. Your own rule on any of them still wins, and each change that a
   script makes meets your rules by itself.
 
+- **In an app with notes, you press once to read why a code run was refused or failed.** The
+  activity page keeps the reason closed, and the words of a card that waits, even when no note was
+  involved. A program that ran and ended with an error isn't one of these, so its output stays open.
+
 Scripts are an addition, which v1 doesn't have. The assistant writes one program in place of many
 single actions.
 
@@ -204,6 +208,7 @@ const codeRunOutput = z.object({
   isPrivate: z.boolean(),
 });
 
+// Only when the app wires readNote
 isPrivate: (_input, output) => output.isPrivate,
 ```
 
@@ -217,6 +222,9 @@ isPrivate: (_input, output) => output.isPrivate,
 - `isPrivate` is true when any note among the inputs is private. The activity page then keeps the
   output closed until you open it, as it does for a read of that note. This doesn't cover the files
   that the program wrote, or a later code run that reads them.
+- `code.run` declares `isPrivate` only when the app wires `readNote`. The kernel can't tell whether
+  a refused, failed or waiting call would have been private. It therefore closes every one of them
+  on the activity page for an operation that declares it.
 
 ### The card
 
