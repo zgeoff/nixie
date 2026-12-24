@@ -8,7 +8,15 @@ import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { collectRestoredTasks } from './collect-restored-tasks.ts';
 
-const box = css({ marginInline: 'auto', maxWidth: '3xl', padding: '4', width: 'full' });
+// The shell above the page doesn't scroll, so a long list scrolls in its own box.
+const box = css({
+  marginInline: 'auto',
+  maxHeight: '[30vh]',
+  maxWidth: '3xl',
+  overflowY: 'auto',
+  padding: '4',
+  width: 'full',
+});
 
 // After a restore, the tasks that were in the middle of something in the copy, until you resume nixie.
 export function RestoredTasks(): ReactNode {
