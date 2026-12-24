@@ -1,7 +1,9 @@
 import { expect, mock, test } from 'bun:test';
+import { act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import invariant from 'tiny-invariant';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { parseUnsentMessage } from './parse-unsent-message.ts';
 import type { UnsentEntry, UnsentState } from './types.ts';
@@ -10,10 +12,14 @@ import { UnsentItem } from './unsent-item.tsx';
 function setupTest() {
   const onSend = mock<(clientActionID: string) => void>();
   const onDiscard = mock<(clientActionID: string) => void>();
+  const timer = buildStubTimer();
+
+  timer.advance(7_200_000);
 
   return {
     onSend,
     onDiscard,
+    timer,
     show: (
       state: UnsentState,
       change: Record<string, unknown>,
@@ -40,7 +46,7 @@ function setupTest() {
             onSend={onSend}
           />
         </ul>,
-        { nixie: { ...buildStubNixie({}).nixie, now: () => 7_200_000 } },
+        { nixie: { ...buildStubNixie({}).nixie, now: timer.now, startTimer: timer.startTimer } },
       );
     },
   };
@@ -102,6 +108,19 @@ test('it says that nixie may have a message of another session already', async (
   expect(status).toHaveTextContent(
     'Not sent from this sign-in, written 2 h ago. nixie may have it already, so look for it first.',
   );
+});
+
+test('it says how long ago you wrote an unsent message as time passes', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.show('held', {});
+
+  const status = await rendered.findByRole('status');
+
+  act(() => {
+    ctx.timer.advance(3_600_000);
+  });
+
+  expect(status).toHaveTextContent('Not sent, written 3 h ago');
 });
 
 test('it says that a message the browser won’t store goes with the page, and names its files', async () => {

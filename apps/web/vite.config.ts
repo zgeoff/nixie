@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
-import viteReact from '@vitejs/plugin-react';
+import babel from '@rolldown/plugin-babel';
+import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vite';
 
@@ -36,5 +37,5 @@ const webEntry: Plugin = {
 // The build is a folder of static files: index.html and hashed assets, which the distribution
 // serves on the same origin as the API.
 export default defineConfig({
-  plugins: [webEntry, viteReact()],
+  plugins: [webEntry, viteReact(), babel({ presets: [reactCompilerPreset()] })],
 });

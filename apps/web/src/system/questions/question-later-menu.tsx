@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
+import { useEachMinute } from '../utils/use-each-minute.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { buildLaterTimes } from './build-later-times.ts';
 import { isLaterAllowed } from './is-later-allowed.ts';
@@ -29,16 +30,22 @@ export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
   const nixie = useNixieClient();
   const time = useQuery(buildOperationQuery(nixie, 'time.now', {}));
   const isCatchingUp = useCatchingUp('kernel.questions');
-  const [isOpen, setOpen] = useState(false);
+
+  // The time the offered ones count from, or null while the menu is closed.
+  const [nowMs, setNowMs] = useState<number | null>(null);
   const [custom, setCustom] = useState('');
 
-  if (!isOpen) {
+  useEachMinute(() => {
+    setNowMs((shownMs) => (shownMs === null ? null : nixie.now()));
+  });
+
+  if (nowMs === null) {
     return (
       <button
         disabled={isCatchingUp}
         name="later"
         onClick={() => {
-          setOpen(true);
+          setNowMs(nixie.now());
         }}
         type="button"
       >
@@ -47,7 +54,6 @@ export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
     );
   }
 
-  const nowMs = nixie.now();
   const zone = time.data?.timeZone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const offered = buildLaterTimes(nowMs, zone).filter((later) =>
@@ -79,6 +85,7 @@ export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
           <input
             onChange={(event) => {
               setCustom(event.target.value);
+              setNowMs(nixie.now());
             }}
             type="datetime-local"
             value={custom}
@@ -98,7 +105,7 @@ export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
         <button
           disabled={isCatchingUp}
           onClick={() => {
-            setOpen(false);
+            setNowMs(null);
           }}
           type="button"
         >
