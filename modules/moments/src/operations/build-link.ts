@@ -16,7 +16,7 @@ const CHANGES = {
     kind: LINKED_KIND,
     refusal: 'already-linked',
     sentence: 'Link an item of memory to',
-    itemText: 'The item, by the ID that memory_recall shows, a retired one too.',
+    itemText: 'The item, by its ID. It may be a retired one.',
   },
   unlink: {
     description:

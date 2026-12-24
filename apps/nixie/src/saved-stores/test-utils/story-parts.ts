@@ -11,6 +11,7 @@ import { KERNEL_STORY } from './kernel-story.ts';
 import { LOCKED_SECRETS_STORY } from './locked-secrets-story.ts';
 import { MEMORY_STORY } from './memory-story.ts';
 import { MODELS_STORY } from './models-story.ts';
+import { MOMENTS_STORY } from './moments-story.ts';
 import { NOTEBOOK_STORY } from './notebook-story.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
 import { RULES_STORY } from './rules-story.ts';
@@ -38,6 +39,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   SKILLS_STORY,
   INSTRUCTIONS_STORY,
   MEMORY_STORY,
+  MOMENTS_STORY,
   RULES_STORY,
   DEVICES_STORY,
   SECRETS_STORY,

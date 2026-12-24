@@ -89,7 +89,7 @@ test('it keeps the name and the order of each part an override can name', async 
       {
         path: ['parts', 'greeting'],
         message:
-          'the session prompt has no such part; its parts are persona, conversation, placementMemory, placementReminder, placementSkill, placementNote, placementTask, placement, output, safetyDelivered, safety',
+          'the session prompt has no such part; its parts are persona, conversation, placementMemory, placementReminder, placementSkill, placementMoment, placementNote, placementTask, placement, output, safetyDelivered, safety',
       },
     ],
   });

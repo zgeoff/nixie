@@ -26,6 +26,7 @@ import { threads } from '@heynixie/threads';
 import { createTime } from '@heynixie/time';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
+import { buildNixieMoments } from '../moments/build-nixie-moments.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
 import {
@@ -152,6 +153,15 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const keeping = buildNixieNotebook({ assistantActorID: actors.assistant.id });
   const remembering = memory({ isOwner, ownerName });
 
+  const momentKeeping = buildNixieMoments({
+    ownerName,
+    readRecord: threading.readRecord,
+    readCalls: (wired, query) => running.readCalls(wired, query),
+    readThreadModel: (wired, threadID) => running.readThreadModel(wired, threadID),
+    readTaskName: (wired, threadID) => tasked.readTaskName(wired, threadID),
+    wordForUser: (wired, message, threadID) => running.wordForUser(wired, message, threadID),
+  });
+
   const telling = createTime({
     readZone,
     readZoneSource: threading.readZoneSource,
@@ -244,6 +254,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       ownerName,
       skillCatalog: skilling.catalog,
       readTaskContext: tasked.readTaskContext,
+      readWeekLine: momentKeeping.readWeekLine,
     }),
     listContextOperations,
     words,
@@ -278,6 +289,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       skilling.feature,
       keeping,
       remembering,
+      momentKeeping.feature,
       instructing.feature,
       telling.feature,
       reminding.feature,

@@ -17,6 +17,10 @@ export const SESSION_PARTS = {
       text: '\n- Write a procedure into a skill for that job.',
       features: ['skills'],
     },
+    placementMoment: {
+      text: "\n- Keep a stretch of the conversation as a moment when you'll want its exact words later.",
+      features: ['moments'],
+    },
     placementNote: {
       text: '\n- Write a note for research, a long thought, or a page you work from. When a fact, a deadline or a procedure turns up in a note, put it in its own place as well.',
       features: ['notebook'],

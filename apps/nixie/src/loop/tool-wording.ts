@@ -91,6 +91,28 @@ export const TOOL_WORDING = {
   'memory.recall': {
     alongside: { 'notebook.find': 'For your own longer thinking, use notebook_find.' },
   },
+  'moments.keep': {
+    alongside: {
+      'threads.read':
+        'To find the ID of a message that shows you none, such as your own, use log_read.',
+      'kernel.activity': 'To find the ID of a tool use, use actions_list.',
+    },
+  },
+  'moments.edit': {
+    alongside: {
+      'threads.read': 'To find the ID of a message, use log_read.',
+      'kernel.activity': 'To find the ID of a tool use, use actions_list.',
+    },
+  },
+  'moments.read': {
+    alongside: {
+      'kernel.activity':
+        "To see what {{ owner.name }}'s rules decided about a tool use, pass its actionID to actions_list.",
+    },
+  },
+  'moments.link': {
+    alongside: { 'memory.recall': 'memory_recall shows the ID of an item.' },
+  },
   'files.look': {
     alongside: {
       'code.send-file': 'To show a picture to {{ owner.name }}, use files_send.',
