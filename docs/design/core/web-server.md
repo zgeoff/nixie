@@ -73,8 +73,13 @@ const web = createHTTPTransport({
   readHeadSeq: host.readHeadSeq, // for a feed's first event
   readCurrentPreviews, // what holds as a feed opens, such as the running turn
   finishSignIn: secrets.finishSignIn,
-  // From the vault, each over the host's reads. Left out by an app where nothing is locked.
-  locks: { readNeeds: vault.readLockNeeds, run: vault.runWithTapKey, read: vault.readLock },
+  // From whatever seals values under a passkey's key, here the vault, each over the host's reads.
+  // Left out by an app where no key goes with a tap.
+  tapKeys: {
+    readNeeds: vault.readLockNeeds,
+    run: vault.runWithTapKey,
+    readCopies: vault.readLockCopies,
+  },
   files: files.web, // or null
   connections: [calls.sound, computer.watch, screens.view],
   framePages: [screens.page, mcp.page],
@@ -142,24 +147,24 @@ await nixie.operations.act({ operation: 'tasks.raise-limits', input, clientActio
 const asked = await nixie.session.askTap({
   purpose: { kind: 'act', operation: 'tasks.raise-limits', input },
 });
-// → { kind: 'asked', options, passkeys, lock: null } or { kind: 'no-passkey' }
+// → { kind: 'asked', options, passkeys, tapKey? } or { kind: 'no-passkey' }
 // passkeys: [{ passkeyID, credentialID }], so the page can tell whose copy a passkey opens
-// lock: { salt, copies, opens }, when the action opens a locked secret or changes the lock. For
-// add-passkey it has the salt and the copies, so the page can make the new passkey's copy
+// tapKey: { salt, copies, opens? }, left out when no key goes with the tap. opens is { keyID, sealedKey }.
+// For add-passkey there is no opens, and the page makes the new passkey's copy from the others
 
 await nixie.operations.act({
   operation: 'tasks.raise-limits',
   input,
   clientActionID, // the same one
-  tap: { evidence, key: { lockID, key } }, // key only when lock.opens was given
+  tap: { evidence, key: { keyID, key } }, // key only when tapKey.opens was given
 });
 // → { kind: 'done', value } or { kind: 'tap-refused', why: 'lapsed' }
-// why is 'wrong-key' when the key opens nothing of that lock. The act then never ran
+// why is 'wrong-key' when the key opens nothing of what the action needs. The act then never ran
 ```
 
 ```ts
 // The web server. The one place that says whether a press did what was asked.
-isNewAndDone(foundBefore, result); // → boolean, for settle() and for locks.run
+isNewAndDone(foundBefore, result); // → boolean, for settle() and for tapKeys.run
 ```
 
 ### The page's own calls
@@ -171,9 +176,8 @@ session.signOut({}); // → { ended: ['laptop', 'kitchen screen'] }, as devices.
 session.askTap({ purpose }); // also { kind: 'unlock', lockNumber } and { kind: 'add-passkey' }
 session.unlock({ lockNumber, evidence }); // → { kind: 'open', lock } | { kind: 'refused', why, lock? }
 session.beginPasskey({ by, endsOthers }); // → Begun, from devices
-session.finishPasskey({ clientActionID, response, label, lockCopy }); // → Added, from devices
+session.finishPasskey({ clientActionID, response, label, keyCopy }); // → Added, from devices. keyCopy may be left out
 session.recordInput({ lockNumber }); // → { locksAtMs } or null
-session.readLock({}); // → what the vault keeps of the lock, all of it encrypted or public
 ```
 
 None of these is an operation. Each carries a proof, comes too often for the log, or must leave no
@@ -244,9 +248,10 @@ type WirePreview =
 - `isNewAndDone` is true when the lookup found nothing and the action ended `done`, `sending` or
   `sent`. For `kernel.answer` the value must also be `answered`, and the action behind it must have
   ended in one of those ways. A held, stale or closed answer is false.
-- A tap's key goes to `locks.run` and nowhere else, and only after the tap was verified. The server
-  passes on the ID of the action that the call starts, so the key belongs to that action alone.
-- For `add-passkey` and `beginPasskey`, the server takes the salt from `locks.read`.
+- A tap's key goes to `tapKeys.run` and nowhere else, and only after the tap was verified. The
+  server passes on the ID of the action that the call starts, so the key belongs to that action
+  alone.
+- For `add-passkey` and `beginPasskey`, the server takes the salt from `tapKeys.readCopies`.
 - With no passkey yet, `hasPasskey` is false. The page takes you through adding one, then finishes
   the press.
 
@@ -320,17 +325,17 @@ type WirePreview =
 
 ## Shared with other pieces
 
-| Contract                                                                                       | Owner                                           | Who relies on it                                                 |
-| ---------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------- |
-| `check`, `waitForClose`, `canRunLocked`, `taps`, `passkeys`, `unlock` and the kinds of session | [devices and taps](devices-and-taps.md)         | this server, which keeps no session of its own                   |
-| `canRetry`, `once`, `findAction`                                                               | [kernel actions](../../architecture/actions.md) | this server                                                      |
-| `readLockNeeds`, `runWithTapKey`, `readLock`                                                   | [the vault](../features/vault-locks.md)         | this server. A distribution without the vault leaves `locks` out |
-| `writeUpload`, `readOpened` and `readThumbnail`                                                | [files](files.md)                               | this server                                                      |
-| `watchers`, `readLastShownAtMs` and `previewsFor`                                              | this server                                     | the working line, notifications, any feature                     |
-| The health answer                                                                              | [backup and health](backup-and-health.md)       | the listener                                                     |
+| Contract                                                                                       | Owner                                           | Who relies on it                                                   |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------ |
+| `check`, `waitForClose`, `canRunLocked`, `taps`, `passkeys`, `unlock` and the kinds of session | [devices and taps](devices-and-taps.md)         | this server, which keeps no session of its own                     |
+| `canRetry`, `once`, `findAction`                                                               | [kernel actions](../../architecture/actions.md) | this server                                                        |
+| `readLockNeeds`, `runWithTapKey`, `readLockCopies`                                             | [the vault](../features/vault-locks.md)         | this server. A distribution without the vault leaves `tapKeys` out |
+| `writeUpload`, `readOpened` and `readThumbnail`                                                | [files](files.md)                               | this server                                                        |
+| `watchers`, `readLastShownAtMs` and `previewsFor`                                              | this server                                     | the working line, notifications, any feature                       |
+| The health answer                                                                              | [backup and health](backup-and-health.md)       | the listener                                                       |
 
 The module imports the kernel's types, the contract and `libs/`. It declares the ports it needs from
-devices, files, secrets and whatever holds locks.
+devices, files, secrets and whatever takes a tap's key.
 
 ## Designer's calls and assumptions
 
@@ -364,10 +369,10 @@ devices, files, secrets and whatever holds locks.
    the conversation, the web client and the verify tool.
 4. Add the kinds of session and reader tokens.
 5. Add taps, once devices has passkeys, and the retry of a press under the same `clientActionID`.
-   Until then `tapLevels` asks for none. `lock`, `unlock`, `recordInput`, `readLock` and a tap's
-   `key` wait for the two steps after it.
+   Until then `tapLevels` asks for none. `lock`, `unlock`, `recordInput` and a tap's `key` wait for
+   the two steps after it.
 6. Add the lock.
-7. Add `locks`, once the vault has them.
+7. Add `tapKeys`, once the vault has locks.
 
 **Write these tests first:**
 

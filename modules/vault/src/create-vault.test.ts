@@ -834,7 +834,13 @@ test('it reads the public half and the encrypted copies of your locks with no ta
   const read = await ctx.you.act('vault.read-lock', {});
   const settled = await ctx.testHost.readKindPayloads('kernel.action-settled');
 
-  expect({ read, kept: settled.at(-1) }).toStrictEqual({
+  const kept = JSON.stringify(settled.at(-1));
+
+  expect({
+    read,
+    hasMark: kept.includes('"lock":"nixie-keeps-no-copy'),
+    hasKey: kept.includes(ctx.client.publicKey),
+  }).toStrictEqual({
     read: {
       kind: 'done',
       actionID: expect.any(String),
@@ -853,11 +859,8 @@ test('it reads the public half and the encrypted copies of your locks with no ta
         },
       },
     },
-    kept: expect.objectContaining({
-      payload: {
-        result: { kind: 'done', value: { lock: expect.stringMatching(/^nixie-keeps-no-copy/u) } },
-      },
-    }),
+    hasMark: true,
+    hasKey: false,
   });
 });
 

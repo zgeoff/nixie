@@ -158,8 +158,8 @@ readDeviceName: WiredReadPort<[sessionID: string], string | null>; // built
 // The web server, for one act.
 const asked = await signedIn.taps.ask({ sessionID, purpose, salt });
 // → { kind: 'asked', options, passkeys: [{ passkeyID, credentialID }] } or { kind: 'no-passkey' }
-// salt: from the vault, for the key that a passkey derives. Devices never sees that key
-// passkeys: for a page that offers only the passkeys with a copy of the lock's key
+// salt: for the key that a passkey derives, left out when none is needed. Devices never sees that key
+// passkeys: for a page that offers only the passkeys with a copy of the key that the act needs
 
 const tap = await signedIn.taps.verify({ sessionID, purpose, evidence });
 // → { kind: 'tapped', passkeyID, presence, settle } or { kind: 'refused', why: 'lapsed' }
@@ -199,10 +199,10 @@ const by = { kind: 'sign-in-code' };
 const begun = await passkeys.begin({ sessionID, by, endsOthers: false, salt });
 // → { kind: 'begun', options } or { kind: 'refused', why: 'too-many' }
 
-const added = await passkeys.finish({ sessionID, clientActionID, response, label, lockCopy });
+const added = await passkeys.finish({ sessionID, clientActionID, response, label, keyCopy });
 // → { kind: 'added', passkeyID, ended: ['Potting shed'] } or { kind: 'refused', why: 'code-used' }
 // ended: the name of each passkey that this one replaced. finish can refuse as begin does
-// lockCopy: made in the browser when the tap in `by` came from a passkey that holds one, else null
+// keyCopy: made in the browser when the tap in `by` came from a passkey that holds one, else left out
 
 await act('devices.list-passkeys', {});
 // → [{ passkeyID, label, isSynced, allowedBy: 'host-code', addedAtMs, lastUsedAtMs, endedAtMs: null,
@@ -393,7 +393,7 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
 3. Add passkeys, taps and the window, and then turn `tapLevels` on. A tap and a window already carry
    `lockNumber`.
 4. Build [the lock](browser-lock.md), with the purpose `unlock`.
-5. Add `salt`, `lockCopy`, `neededFor` and `passkeyHooks`, once the vault has locks.
+5. Add `salt`, `keyCopy`, `neededFor` and `passkeyHooks`, once the vault has locks.
 
 **Write these tests first:**
 
