@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css, cx } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -9,6 +10,8 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { LimitSettings } from './limit-settings.tsx';
 import { TaskRow } from './task-row.tsx';
 import type { Task } from './types.ts';
+
+const picked = css({ '&[aria-pressed=true]': { fontWeight: 'bold' } });
 
 type ShownState = 'all' | 'running' | 'waiting' | 'paused' | 'limited';
 
@@ -44,7 +47,7 @@ export function TasksPage(): ReactNode {
         {FILTERS.map((filter) => (
           <button
             aria-pressed={shown === filter.state}
-            className={pageStyles.button}
+            className={cx(pageStyles.button, picked)}
             key={filter.state}
             onClick={() => {
               setShown(filter.state);
