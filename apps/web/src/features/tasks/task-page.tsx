@@ -171,7 +171,9 @@ function TaskView(props: TaskViewProps): ReactNode {
         <p role="alert">Its runs did not load. {describeCallError(runs.error)}</p>
       ) : null}
       <PassedList passed={task.passed} />
-      {task.threadID === null ? null : <TaskThread key={task.threadID} threadID={task.threadID} />}
+      {task.threadID === null ? null : (
+        <TaskThread key={task.threadID} taskID={task.taskID} threadID={task.threadID} />
+      )}
       {isOpen ? <TaskMessageBox taskID={task.taskID} /> : null}
     </>
   );

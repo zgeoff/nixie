@@ -7,7 +7,6 @@ import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { formatMeter } from './format-meter.ts';
 import { parseMeterText } from './parse-meter-text.ts';
 import type { Task } from './types.ts';
 import { useTaskRefresh } from './use-task-refresh.ts';
@@ -50,11 +49,6 @@ export function TaskLimitForm(props: TaskLimitFormProps): ReactNode {
         raise.mutate();
       }}
     >
-      <p>
-        This run used {formatMeter('turns', run.used.turns, run.limits.turns)} and{' '}
-        {formatMeter('dollars', run.used.dollars, run.limits.dollars)}. It goes on once you raise
-        its limit.
-      </p>
       {run.limits.turns === null ? null : (
         <label>
           New limit of turns{' '}

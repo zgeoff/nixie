@@ -19,7 +19,14 @@ function setupTest(task: WholeTask) {
     'kernel.pause': null,
     'threads.read': {
       entries: [
-        { messageID: 'm-2', who: 'assistant', atMs: 200, text: 'Misted.', isCut: false },
+        {
+          messageID: 'm-2',
+          who: 'assistant',
+          sentBy: { thread: 'tasks/task-1/run-1' },
+          atMs: 200,
+          text: 'Misted.',
+          isCut: false,
+        },
         {
           messageID: 'm-1',
           who: 'others',

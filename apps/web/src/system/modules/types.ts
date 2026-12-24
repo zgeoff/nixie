@@ -14,6 +14,10 @@ export interface SubjectRef {
 export interface LiveWatch {
   readonly eventKindPrefix: string;
   readonly operations: readonly OperationName[];
+
+  // The events come in bursts, such as those of a turn, so each read runs at most once a second.
+  // Otherwise each event drops the read in flight and starts another.
+  readonly isBursty?: true;
 }
 
 export interface NavEntry {

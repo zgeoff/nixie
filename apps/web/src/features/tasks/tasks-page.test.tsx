@@ -1,9 +1,14 @@
 import { expect, test } from 'bun:test';
-import { within } from '@testing-library/react';
+import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
+import { LiveProvider } from '../../system/live/live-provider.tsx';
+import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
+import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { tasksModule } from './tasks-module.tsx';
 import { TasksPage } from './tasks-page.tsx';
 import { buildMockTask } from './test-utils/build-mock-task.ts';
 import type { Task } from './types.ts';
@@ -143,4 +148,51 @@ test('it offers no pause that you can press while the page catches up', async ()
   );
 
   await expect(rendered.findByRole('button', { name: 'Pause' })).resolves.toBeDisabled();
+});
+
+test('it reads the tasks once for a burst of events, so none of them drops the read before it', async () => {
+  const ctx = setupTest([buildMockTask()]);
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <TasksPage />
+    </LiveProvider>,
+    {
+      modules: [tasksModule],
+      nixie: {
+        ...ctx.stub.nixie,
+        client: { ...ctx.stub.nixie.client, follow: streams.clientFollow },
+        startTimer: timer.startTimer,
+      },
+    },
+  );
+
+  await rendered.findByRole('listitem', { name: 'Water the ferns' });
+
+  const countReads = () => ctx.stub.calls.filter((call) => call.operation === 'tasks.list').length;
+  const before = countReads();
+  const pending = timer.countPending();
+
+  for (const seq of [1, 2, 3]) {
+    streams.opened[0]?.push({
+      kind: 'event',
+      event: buildMockWireEvent({ seq, eventKind: 'agent.message' }),
+    });
+  }
+
+  await waitFor(() => {
+    expect(timer.countPending()).toBeGreaterThan(pending);
+  });
+
+  const during = countReads();
+
+  timer.advance(1000);
+
+  await waitFor(() => {
+    expect(countReads()).toBe(before + 1);
+  });
+
+  expect(during).toBe(before);
 });

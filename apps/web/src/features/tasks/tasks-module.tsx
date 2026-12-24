@@ -15,7 +15,11 @@ import { TasksPage } from './tasks-page.tsx';
 import { useTaskNotices } from './use-task-notices.tsx';
 
 const WATCHES: readonly LiveWatch[] = [
-  { eventKindPrefix: 'tasks.', operations: [...TASK_READS, ...THREAD_READS, 'tasks.limits'] },
+  {
+    eventKindPrefix: 'tasks.',
+    operations: [...TASK_READS, ...THREAD_READS, 'tasks.limits'],
+    isBursty: true,
+  },
 
   // a pause and a limit each hold a task, and a skip or a postpone moves its next time
   { eventKindPrefix: 'kernel.held', operations: TASK_READS },
@@ -25,10 +29,10 @@ const WATCHES: readonly LiveWatch[] = [
   { eventKindPrefix: 'conversation.quiet-', operations: TASK_READS },
 
   // a task's turn begins, uses tools and ends
-  { eventKindPrefix: 'agent.', operations: [...TASK_READS, ...THREAD_READS] },
+  { eventKindPrefix: 'agent.', operations: [...TASK_READS, ...THREAD_READS], isBursty: true },
 
   // your message to the conversation also moves the next time of a task that waits for quiet
-  { eventKindPrefix: 'threads.', operations: [...TASK_READS, ...THREAD_READS] },
+  { eventKindPrefix: 'threads.', operations: [...TASK_READS, ...THREAD_READS], isBursty: true },
 ];
 
 export const tasksModule: WebModule = {

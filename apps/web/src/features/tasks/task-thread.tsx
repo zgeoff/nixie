@@ -17,6 +17,7 @@ import { collectTimeline } from './collect-timeline.ts';
 import type { TaskTurn, ThreadEntry } from './types.ts';
 
 export interface TaskThreadProps {
+  readonly taskID: string;
   readonly threadID: string;
 }
 
@@ -92,7 +93,7 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
             <TurnLine key={`turn/${item.turn.turnID}`} turn={item.turn} />
           ) : (
             <Fragment key={item.entry.messageID}>
-              <EntryItem entry={item.entry} />
+              <EntryItem entry={item.entry} ownTaskID={props.taskID} />
               {notes.renderAfter(item.entry.messageID)}
             </Fragment>
           ),
@@ -138,6 +139,7 @@ function TurnLine(props: TurnLineProps): ReactNode {
 
 interface EntryItemProps {
   readonly entry: ThreadEntry;
+  readonly ownTaskID: string;
 }
 
 const speaker = css({ display: 'block', fontWeight: 'semibold' });
@@ -159,7 +161,7 @@ function EntryItem(props: EntryItemProps): ReactNode {
   return (
     <li>
       <strong className={speaker}>
-        <EntrySpeaker entry={entry} />
+        <EntrySpeaker entry={entry} ownTaskID={props.ownTaskID} />
       </strong>
       {text === null ? (
         <span className={pageStyles.muted}>— forgotten</span>
@@ -186,6 +188,10 @@ function EntrySpeaker(props: EntryItemProps): ReactNode {
   }
 
   const [area, taskID] = entry.sentBy.thread.split('/');
+
+  if (taskID === props.ownTaskID) {
+    return 'The task';
+  }
 
   return area === 'tasks' && taskID !== undefined ? (
     <Link className={pageStyles.link} params={{ taskID }} to="/tasks/$taskID">
