@@ -14,7 +14,7 @@ const MISLEADING = new RegExp(`[${TURNING}${DOUBLE}]|[${SINGLE}](?:${UNSEEN}*[${
 // another order, in place of the mark. A code also says that the text holds no plain quote there.
 export function renderMisleadingMarks(text: string): string {
   return text.replaceAll(MISLEADING, (marks) =>
-    [...marks].map((mark) => renderCodePoint(mark)).join(''),
+    Array.from(marks, (mark) => renderCodePoint(mark)).join(''),
   );
 }
 
