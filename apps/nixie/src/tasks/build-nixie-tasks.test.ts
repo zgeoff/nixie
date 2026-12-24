@@ -968,7 +968,7 @@ test("it tells a task that the conversation's message is never the user's own wo
   });
 });
 
-test("it shows a task the user's own message in an owner element, which its prompt never calls another's words", async () => {
+test("it shows a task the user's own message in an owner element", async () => {
   const ctx = await setupTest([]);
 
   const isReader = ctx.isFor('Compare kettles');
