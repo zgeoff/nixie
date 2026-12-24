@@ -1,13 +1,9 @@
-import type { JsonObject, SubjectRef, WriteTx } from '@heynixie/kernel';
+import type { JsonObject, WriteTx } from '@heynixie/kernel';
 import type { ContextBlock } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
-
-interface Reference {
-  readonly role: string;
-  readonly target: SubjectRef;
-}
+import type { Reference } from './types.ts';
 
 export interface KeptContext {
   readonly threadID: string;
@@ -19,7 +15,7 @@ export interface KeptContext {
   readonly afterRequestID?: string;
 
   // What the blocks may repeat though they name no source for it, so a forget of it erases them too.
-  readonly repeated?: readonly Reference[];
+  readonly repeated: readonly Reference[];
 }
 
 // Keeps the blocks a turn was given. The shown items commit with the blocks they describe, so a source never
@@ -42,7 +38,7 @@ export async function writeContext(tx: WriteTx<LoopScope>, kept: KeptContext): P
     },
     references: [
       ...sources.map((target) => ({ role: 'copies', target })),
-      ...(blocks.length === 0 ? [] : (kept.repeated ?? [])),
+      ...(blocks.length === 0 ? [] : kept.repeated),
     ],
   });
 }

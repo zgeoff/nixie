@@ -1287,3 +1287,80 @@ test.each<{ when: string; asks: string[]; replies: string[]; answers: 'approve'[
     expect({ before, after }).toStrictEqual({ before: ['agent.context'], after: [] });
   },
 );
+
+test('it erases what a source gave for two approved actions once what one of them changed is forgotten, and keeps the other result', async () => {
+  const heard: Changed[][] = [];
+
+  const ctx = await setupTest({
+    asks: ['yard.plant'],
+    contextSources: [
+      (query) => {
+        heard.push([...query.changed]);
+
+        return Promise.resolve(
+          query.changed.map((change) => ({
+            title: 'Earlier plantings',
+            text: `Earlier you grew ${change.text} by the north wall.`,
+            sources: [],
+          })),
+        );
+      },
+    ],
+  });
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'yard_plant', input: { seed: 'marigolds' } },
+        { name: 'yard_plant', input: { seed: 'beans' } },
+      ],
+    },
+    { text: 'I asked you.' },
+    { text: 'Still waiting.', gate: gate.promise },
+    { text: 'Both are planted.' },
+    { text: 'The beans are in.' },
+  );
+
+  await ctx.post({ text: 'Plant what we chose.' });
+  await ctx.post({ text: 'Any news?' });
+
+  // Both results wait behind the turn that is open, so the next turn reads them together.
+  await ctx.answer('approve');
+  await ctx.answer('approve');
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const before = await ctx.readKindsHolding('by the north wall');
+
+  await ctx.act('kernel.forget', { subject: { type: 'yard.seed', id: 'marigolds' } });
+
+  const after = await ctx.readKindsHolding('by the north wall');
+
+  await ctx.post({ text: 'What did you plant?' });
+  await ctx.settle();
+
+  const sent = JSON.stringify(ctx.requests.at(-1)?.messages);
+
+  expect({
+    heard: heard.filter((changed) => changed.length > 0),
+    before,
+    after,
+    hasMarigolds: sent.includes('marigolds'),
+    hasBeans: sent.includes('beans'),
+  }).toStrictEqual({
+    heard: [
+      [
+        { operation: 'yard.plant', text: 'marigolds' },
+        { operation: 'yard.plant', text: 'beans' },
+      ],
+    ],
+    before: ['agent.context'],
+    after: [],
+    hasMarigolds: false,
+    hasBeans: true,
+  });
+});

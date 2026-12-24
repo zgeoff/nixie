@@ -78,16 +78,20 @@ export async function runOpening(
           waiting: [...group.waiting],
         })),
       },
-      references: [...named, ...status.flatMap((block) => block.sources)].map((target) => ({
-        role: 'copies',
-        target,
-      })),
+      references: [
+        ...[...named, ...status.flatMap((block) => block.sources)].map((target) => ({
+          role: 'copies',
+          target,
+        })),
+        ...(status.length === 0 ? [] : context.repeated),
+      ],
     });
 
     if (given.length > 0 || context.inputs.length > 0) {
       await writeContext(tx, {
         threadID,
         turnID,
+        repeated: context.repeated,
         blocks: given,
         zone: run.runtime.timeZone,
       });
