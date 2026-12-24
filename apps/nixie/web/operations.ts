@@ -3543,6 +3543,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         // field: outside-text
         readonly answer: string;
+        readonly isCutOff: boolean;
         readonly durationMs: number;
         readonly mediaType: string;
       };
