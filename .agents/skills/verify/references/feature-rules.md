@@ -57,8 +57,8 @@ bun verify browser click --role button --name 'Add a passkey'
 bun verify browser snapshot --until-text 'Saved as version 3.'
 ```
 
-To see a user leave, press "Not now" in place of the second "Add a passkey". The alert says that the
-rule did not save. To check when a save takes a tap, read the taps as the
+To see a save that ends with no passkey, press "Not now" in the dialog. The alert says that the rule
+did not save. To check when a save takes a tap, read the taps as the
 [sign-in map](feature-sign-in.md) says.
 
 To check a mandate, queue a reply that proposes one with a conditional rule for `memory.remember`,
