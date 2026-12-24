@@ -106,10 +106,18 @@ interface TextsOptions {
 // The port. Its one adapter is adapters/texts-twilio, and tests bring one that lives in memory.
 interface TextProvider {
   origin: string; // as the app gave it
-  placeKey: (keyID: string) => Placement; // HTTP Basic, with the key's ID as the user
+
+  // What an account's ID and a key's ID look like, and the words for one that doesn't. nixie checks
+  // both, so a secret pasted in the wrong box never reaches the log.
+  forms: { accountID: IDForm; keyID: IDForm };
+
+  // The one place the key may go: the account's own paths, over HTTP Basic with the key's ID as user
+  placeKey: (account: { accountID: string; keyID: string }) => Sites;
   sendText: (out: Outside, text: OutgoingText) => Promise<{ providerID: string }>;
-  findSentTexts: (out: Outside, text: OutgoingText, sinceMs: number) => Promise<SentText[]>;
-  listArrived: (out: Outside, sinceMs: number) => Promise<ArrivedText[]>; // every page
+  readSentTexts: (out: Outside, text: OutgoingText, sinceMs: number) => Promise<SentText[]>;
+
+  // every page of the texts that came to this number
+  listArrived: (out: Outside, query: { number: string; sinceMs: number }) => Promise<ArrivedText[]>;
 }
 
 type Outside = Pick<AttemptContext, 'network' | 'signal'> & {
@@ -187,6 +195,8 @@ send: {
 },
 ```
 
+- A send holds the ID of the number that was connected when you or the assistant asked. When that
+  number is gone, the text ends unsent, also when you connected another.
 - The provider can't mark a text with nixie's own key. So the probe looks for a text to the same
   number with the same words, sent since the attempt began. It answers `unknown` for none or
   several, while another open send has the same number and words, and always in a restored store. It
