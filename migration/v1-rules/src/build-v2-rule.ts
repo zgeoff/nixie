@@ -60,7 +60,8 @@ export function buildV2Rule(
 
   const blocks = collectExceptBlocks(v1, role, context);
   const asked = role === 'grant' ? collectAsked(blocks) : NOT_ASKED;
-  const top = collectV2Fields(v1, { role, scope, context, asked });
+  const isAllow = role === 'grant';
+  const top = collectV2Fields(v1, { role, isAllow, scope, context, asked });
 
   if (top.kind !== 'fields') {
     return top;
@@ -180,6 +181,7 @@ function collectExceptBlocks(
 
     const read = collectV2Fields(block, {
       role: blockRole,
+      isAllow: false,
       scope: blockScope,
       context,
       asked: NOT_ASKED,

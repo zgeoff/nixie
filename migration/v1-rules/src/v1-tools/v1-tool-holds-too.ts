@@ -18,6 +18,14 @@ export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
   ],
 ]);
 
+// The v2 operations a v1 allow has to name besides the ones its v1 tools became, by the v2 operation a
+// tool became. v2 counts each change to a skill as a write of a skill too, and an allow has to name
+// every effect of a call. v1's skill.retire restored a retired skill too.
+export const V1_TOOL_ALLOWS_TOO: ReadonlyMap<string, readonly string[]> = new Map([
+  ['skills.edit', ['skills.write']],
+  ['skills.retire', ['skills.restore', 'skills.write']],
+]);
+
 // by the v1 effect an effects-only hold lists
 export const V1_EFFECT_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
   [
