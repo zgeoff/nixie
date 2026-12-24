@@ -76,7 +76,7 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
         <p className={pageStyles.muted}>
           {isSearching
             ? 'No note matches.'
-            : 'No notes yet. Notes appear here when nixie writes one.'}
+            : 'No notes to show. A note appears here once nixie writes one.'}
         </p>
       ) : null}
       <ul aria-label="Notes" className={pageStyles.list}>
