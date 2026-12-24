@@ -317,8 +317,11 @@ outbox: chatting.guardOutbox(threads.outbox), // NEW: drops the late notice of a
 - It offers a recording only while something can listen to it, which the [voice feature](./voice.md)
   decides.
 - It reads from the browser's input events what you pasted and what you dropped, and moves each span
-  as you edit around it. When an edit arrives with no such event, the spans no longer fit, so the
-  whole message counts as typed.
+  as you edit around it.
+- An undo, a redo or a Mac's Control-Y can bring back text that you pasted, and the browser doesn't
+  say which text it was. Once the box has held a paste or a drop, what they bring back counts as
+  pasted, your own words included. When an edit arrives with no event that places it, the whole
+  message counts as pasted. In a box that never held one, both count as typed.
 - Sending trims the blank space you typed at either end, and moves the spans to match. It leaves the
   space inside a pasted or dropped part alone.
 - An unsent message, with its files, is still there after a reload. One older than 2 minutes goes
