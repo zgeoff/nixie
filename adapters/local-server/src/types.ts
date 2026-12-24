@@ -3,8 +3,6 @@ import type {
   ExportAnswer,
   HealthAnswer,
   OperatorCode,
-  PlaceAnswer,
-  PlaceCommand,
   StageBackupAnswer,
 } from '@heynixie/contract/host';
 import type { HTTPTransport } from '@heynixie/http-surface';
@@ -42,7 +40,6 @@ export interface HostCommands {
   // Left out where a distribution has no such command, and the call answers UNSUPPORTED.
   readonly backup?: (folder: string) => Promise<BackupAnswer>;
   readonly stageBackup?: () => Promise<StageBackupAnswer>;
-  readonly places?: (command: PlaceCommand) => Promise<PlaceAnswer>;
   readonly exportLog?: (path: string) => Promise<ExportAnswer>;
 }
 

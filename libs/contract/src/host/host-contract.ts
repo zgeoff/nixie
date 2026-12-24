@@ -57,44 +57,6 @@ const stageBackupAnswer = z.discriminatedUnion('kind', [
 
 export type StageBackupAnswer = z.output<typeof stageBackupAnswer>;
 
-const placeCommand = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('list') }),
-  z.object({ kind: z.literal('mark-known'), place: z.string(), name: z.string().optional() }),
-  z.object({ kind: z.literal('unmark'), placeID: z.string() }),
-]);
-
-export type PlaceCommand = z.output<typeof placeCommand>;
-
-const listedPlace = z.object({
-  // Null for one of the user's own places, which nothing stores.
-  placeID: z.string().nullable(),
-
-  // Null when its record is damaged.
-  place: z.string().nullable(),
-  kind: z.string(),
-  level: z.string(),
-  name: z.string().nullable(),
-  addedBy: z.string().nullable(),
-  addedAtMs: z.number().nullable(),
-});
-
-const placeAnswer = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('listed'),
-    places: z.array(listedPlace),
-  }),
-
-  // isNew is false for a place that the list held already.
-  z.object({ kind: z.literal('marked'), placeID: z.string(), isNew: z.boolean() }),
-  z.object({ kind: z.literal('unmarked') }),
-
-  // A rule of the user's asks first, so nothing changes until the user approves.
-  z.object({ kind: z.literal('asked') }),
-  z.object({ kind: z.literal('refused'), reason: z.string(), detail: z.string() }),
-]);
-
-export type PlaceAnswer = z.output<typeof placeAnswer>;
-
 const operatorCode = z.object({ code: z.string(), expiresAtMs: z.int() });
 
 export type OperatorCode = z.output<typeof operatorCode>;
@@ -142,9 +104,6 @@ export const hostContract = {
 
   // A backup for the job that ships them, ahead of the schedule. It returns before the copy is made.
   stageBackup: optionalCall.input(z.object({})).output(stageBackupAnswer),
-
-  // The places the user knows and blocks: every one of them, a new known one, or one taken off.
-  places: optionalCall.input(placeCommand).output(placeAnswer),
 
   // The whole log in clear text, into a new file named by its absolute path. The rules judge it like
   // any other action.

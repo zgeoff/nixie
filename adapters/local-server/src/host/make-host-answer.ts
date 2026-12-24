@@ -55,15 +55,6 @@ export function makeHostAnswer(
 
         return stageBackup();
       }),
-      places: implementer.places.handler((call) => {
-        const places = requireCommands(call.errors).places;
-
-        if (places === undefined) {
-          throw call.errors.UNSUPPORTED();
-        }
-
-        return places(call.input);
-      }),
       exportLog: implementer.exportLog.handler((call) => {
         const exportLog = requireCommands(call.errors).exportLog;
 

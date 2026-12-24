@@ -6,7 +6,6 @@ import {
   requestExport,
   requestHealth,
   requestOperatorCode,
-  requestPlaces,
   requestStagedBackup,
 } from '@heynixie/local-server';
 import { createLog, toErrorFields } from '@heynixie/logger';
@@ -24,8 +23,6 @@ import { parseExportArgs } from './export/parse-export-args.ts';
 import { runExport } from './export/run-export.ts';
 import { runHealth } from './health/run-health.ts';
 import { HOST_BACKUP_TIMEOUT_MS, HOST_EXPORT_TIMEOUT_MS } from './host/constants.ts';
-import { parsePlaceArgs } from './places/parse-place-args.ts';
-import { runPlaceCommand } from './places/run-place-command.ts';
 import { installNixieHost } from './start/install-nixie-host.ts';
 import { makePlainLog } from './start/make-plain-log.ts';
 import type { NixieModelPorts } from './start/open-nixie-model.ts';
@@ -56,7 +53,7 @@ export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGu
 }
 
 const usage =
-  'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie stage-backup | nixie restore --from <folder> --yes | nixie export --to <file> | nixie places list | nixie places mark-known <place> [--name <name>] | nixie places unmark <place ID> | nixie health [--live], with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client, set NIXIE_PORT, and NIXIE_WEB_DIR as needed; nixie listens on this machine alone until NIXIE_LISTEN names another IP address, such as 0.0.0.0 in a container, and then NIXIE_ORIGIN must hold the https address your browser opens; then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone nixie reads times in until a message of yours brings another; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone; NIXIE_BACKUP_DIR names the folder that nixie shares with the backup job, and NIXIE_BACKUP_EVERY (default 1h, or off) how often nixie backs itself up there';
+  'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie stage-backup | nixie restore --from <folder> --yes | nixie export --to <file> | nixie health [--live], with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client, set NIXIE_PORT, and NIXIE_WEB_DIR as needed; nixie listens on this machine alone until NIXIE_LISTEN names another IP address, such as 0.0.0.0 in a container, and then NIXIE_ORIGIN must hold the https address your browser opens; then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone nixie reads times in until a message of yours brings another; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone; NIXIE_BACKUP_DIR names the folder that nixie shares with the backup job, and NIXIE_BACKUP_EVERY (default 1h, or off) how often nixie backs itself up there';
 
 const COMMANDS = [
   'install',
@@ -67,12 +64,11 @@ const COMMANDS = [
   'stage-backup',
   'restore',
   'export',
-  'places',
   'health',
 ] as const;
 
 // These read the rest of the command line themselves.
-const FLAG_COMMANDS = ['backup', 'restore', 'export', 'places', 'health'] as const;
+const FLAG_COMMANDS = ['backup', 'restore', 'export', 'health'] as const;
 
 // These go on past a refused setting, because you may need them to get back in.
 const LENIENT_COMMANDS = ['enrol-code', 'check-encoder', 'health'] as const;
@@ -145,25 +141,6 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
       socketPath,
       print: io.print,
       requestExport: (path) => requestExport(socketPath, io.fetch, path, HOST_EXPORT_TIMEOUT_MS),
-    });
-  }
-
-  if (command === 'places') {
-    const parsed = parsePlaceArgs(args);
-    const dataPath = settings.NIXIE_DATA_PATH;
-
-    if (parsed.kind === 'usage' || dataPath === undefined) {
-      io.print(usage);
-
-      return 2;
-    }
-
-    const socketPath = readSocketPath(dataPath);
-
-    return runPlaceCommand({
-      socketPath,
-      print: io.print,
-      requestPlaces: () => requestPlaces(socketPath, io.fetch, parsed.command),
     });
   }
 

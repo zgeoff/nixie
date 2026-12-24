@@ -35,7 +35,6 @@ function setupTest() {
           ping: implementer.ping.handler(() => ({})),
           backup: implementer.backup.handler(() => ({ kind: 'written', copyID: '', copyMs: 0 })),
           stageBackup: implementer.stageBackup.handler(() => ({ kind: 'staging' })),
-          places: implementer.places.handler(() => ({ kind: 'unmarked' })),
           exportLog: implementer.exportLog.handler((call) => answerExport(call.input.path)),
         }),
       );
