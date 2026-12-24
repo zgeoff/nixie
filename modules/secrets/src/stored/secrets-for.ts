@@ -6,7 +6,12 @@ import { buildSecretMark } from './build-secret-mark.ts';
 import { buildSecretsMigration } from './build-secrets-migration.ts';
 import { buildSecretsProjection } from './build-secrets-projection.ts';
 import { findSecretPayload } from './find-secret-payload.ts';
-import { readCurrentRow, readSecretValue, readSecretVersion } from './read-secret-value.ts';
+import {
+  readCurrentRow,
+  readSecretValue,
+  readSecretVersion,
+  readSigningKey,
+} from './read-secret-value.ts';
 import type {
   SecretAuditRow,
   SecretRef,
@@ -18,6 +23,7 @@ import type {
 } from './types.ts';
 import { writeRenewalMark } from './write-renewal-mark.ts';
 import {
+  writeKeyPair,
   writeLockedVersion,
   writeSecretLock,
   writeSecretReplace,
@@ -102,6 +108,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           isEnded: false,
           isTooShortToScrub: isTooShortToScrub(value),
           lockID: null,
+          isKeyPair: false,
           fingerprint: buildFingerprint(tx, value),
         };
       },
@@ -117,6 +124,19 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
 
         return ref;
       },
+      createKeyPair: async (tx, privateKey, meta) => {
+        const ref = parseSecretRef(`${meta.prefix ?? ''}${tx.newID()}`);
+
+        await writeKeyPair(
+          tx,
+          context,
+          { signingKey: privateKey, label: meta.label, shortID: meta.shortID ?? null },
+          ref,
+        );
+
+        return ref;
+      },
+      readSigningKey: (tx, ref) => readSigningKey(tx, context, ref),
       replace: (tx, ref, value, options) =>
         writeSecretReplace(tx, context, { ref, value, base: options.base, old: 'forgotten' }),
       lock: (tx, ref, lockID, locked) => writeSecretLock(tx, context, { ref, lockID, locked }),
@@ -180,6 +200,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
             isTooShortToScrub:
               row.lock_id === null ? value !== null && isTooShortToScrub(value) : null,
             lockID: row.lock_id,
+            isKeyPair: sealed !== null && sealed.signingKey !== null,
             fingerprint: value === null ? null : buildFingerprint(tx, value),
           };
         });

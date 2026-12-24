@@ -1,7 +1,8 @@
-import type { ReadTx } from '@heynixie/kernel';
+import type { PayloadOpened, ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { toTableReader } from '../tables/to-table-reader.ts';
 import type { SecretRead } from '../types.ts';
+import { findSecretPayload } from './find-secret-payload.ts';
 import { parseSealedValue } from './parse-sealed-value.ts';
 import type {
   SecretAuditRow,
@@ -31,7 +32,7 @@ export async function readSecretValue<
 >(tx: SecretReader<Owner, Type, Tables>, storedAs: StoredAs, ref: string): Promise<SecretRead> {
   const read = await readSecretVersion(tx, storedAs, ref);
 
-  if (read.kind === 'locked') {
+  if (read.kind === 'locked' || read.kind === 'key-pair') {
     return read;
   }
 
@@ -50,7 +51,8 @@ export type SecretVersionRead =
       readonly isEnded: boolean;
     }
   | { readonly kind: 'missing' }
-  | { readonly kind: 'locked' };
+  | { readonly kind: 'locked' }
+  | { readonly kind: 'key-pair' };
 
 // The current version, a withdrawn one included, which only a last use may send. An erased or
 // forgotten secret is missing; a damaged one throws, so nothing is sent and the damage is never
@@ -80,6 +82,10 @@ export async function readSecretVersion<
     return { kind: 'missing' };
   }
 
+  if (findSigningKey(storedAs.kind, opened) !== null) {
+    return { kind: 'key-pair' };
+  }
+
   return {
     kind: 'present',
     value: parseSealedValue(storedAs.kind, opened),
@@ -88,6 +94,27 @@ export async function readSecretVersion<
     isUnsure: row.is_unsure === 1,
     isEnded: row.is_ended === 1,
   };
+}
+
+// The private half of a kept key pair, or null for any other secret and one that is gone.
+export async function readSigningKey<
+  Owner extends string,
+  Type extends string,
+  Tables extends TableShape<Tables>,
+>(tx: SecretReader<Owner, Type, Tables>, storedAs: StoredAs, ref: string): Promise<string | null> {
+  const row = await readCurrentRow(tx, storedAs.names, ref);
+
+  if (row === undefined) {
+    return null;
+  }
+
+  const opened = await tx.readPayload(row.event_id);
+
+  return findSigningKey(storedAs.kind, opened);
+}
+
+function findSigningKey(eventKind: string, opened: PayloadOpened): string | null {
+  return findSecretPayload(eventKind, opened)?.signingKey ?? null;
 }
 
 interface DbHolder {

@@ -6,6 +6,8 @@ import type { LocksKit, Stored } from '../lock/types.ts';
 import { writeIdleLockEnd } from '../lock/write-idle-lock-end.ts';
 import { writeLock } from '../lock/write-lock.ts';
 import { writeUnlock } from '../lock/write-unlock.ts';
+import { createKeyPair } from '../made/create-key-pair.ts';
+import { signBytes } from '../made/sign-bytes.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { ServiceScope } from '../sign-in/sign-ins-plan.ts';
 import type { SecretRef } from '../stored/types.ts';
@@ -36,6 +38,11 @@ interface NewValue {
   // The secret whose lock it takes, and the action whose tap brought that lock's key.
   readonly lockWith?: SecretRef | undefined;
   readonly actionID?: ActionID | undefined;
+}
+
+interface KeyPairLabel {
+  readonly label: string;
+  readonly shortID?: string | null | undefined;
 }
 
 // Everything that keeps, changes, locks, opens or removes a value, each in its caller's transaction.
@@ -98,6 +105,10 @@ export function createValueWrites(plan: ValueWritesPlan) {
         throw new SecretRefusedError('that secret is locked already');
       }
 
+      if (read.kind === 'key-pair') {
+        throw new SecretRefusedError('a key pair can’t be locked, because nixie signs with it');
+      }
+
       secrets.push({ ref, value: read.value });
     }
 
@@ -137,6 +148,35 @@ export function createValueWrites(plan: ValueWritesPlan) {
   });
 
   const readLockID = kit.readPort((tx, ref: SecretRef) => stored.readLockID(tx, ref));
+
+  const addKeyPair = kit.port(async (tx, prefix: string, given: KeyPairLabel) => {
+    const pair = createKeyPair();
+
+    const ref = await stored.createKeyPair(tx, pair.privateKey, {
+      label: given.label,
+      shortID: given.shortID,
+      prefix,
+    });
+
+    return { ref, publicKey: pair.publicKey };
+  });
+
+  const readIsKeyPair = kit.readPort(async (tx, ref: SecretRef) => {
+    const key = await stored.readSigningKey(tx, ref);
+
+    return key !== null;
+  });
+
+  // Reads the key and signs in one transaction, so a removal comes before the signature or after it.
+  const readSignature = kit.readPort(async (tx, ref: SecretRef, bytes: Uint8Array) => {
+    const key = await stored.readSigningKey(tx, ref);
+
+    if (key === null) {
+      throw new SecretRefusedError('there is no key pair to sign with', { why: 'missing' });
+    }
+
+    return signBytes(key, bytes);
+  });
 
   const add = kit.port(async (tx, prefix: string, given: NewValue) => {
     const meta = { label: given.label, shortID: given.shortID, prefix };
@@ -211,7 +251,10 @@ export function createValueWrites(plan: ValueWritesPlan) {
 
   return {
     readLockID,
+    readIsKeyPair,
+    readSignature,
     add,
+    addKeyPair,
     write: writeValue,
     remove: writeRemoval,
     lock: lockSecrets,

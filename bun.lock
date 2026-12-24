@@ -869,7 +869,9 @@
       "name": "@heynixie/secrets",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/events": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/storage": "workspace:*",
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "re2js": "catalog:",
@@ -879,8 +881,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@heynixie/events": "workspace:*",
-        "@heynixie/storage": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },

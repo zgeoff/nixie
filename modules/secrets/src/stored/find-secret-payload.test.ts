@@ -12,6 +12,7 @@ test('it returns what a version seals', () => {
     label: 'seed shop',
     shortID: null,
     locked: null,
+    signingKey: null,
   });
 });
 

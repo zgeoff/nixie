@@ -21,6 +21,7 @@ const secretPayloadSchema = z.object({
   label: textOrNone,
   shortID: textOrNone,
   locked: lockedOrNone,
+  signingKey: textOrNone,
 });
 
 // What a stored version seals. Whoever sends the value refuses one that reads as none.

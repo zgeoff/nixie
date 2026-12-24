@@ -4,7 +4,7 @@ import type { ContactPlace } from '@heynixie/kernel';
 import { createNetworkPass, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { PutSecret, SignIn } from '../service/attach-use.ts';
+import type { PutSites, SignIn } from '../service/attach-use.ts';
 import { secrets } from '../service/secrets.ts';
 import { buildPlainNetwork } from '../test-utils/build-plain-network.ts';
 import type { Binding } from '../types.ts';
@@ -215,9 +215,9 @@ async function setupTest(change: Partial<Binding> = {}) {
     answers,
     rules,
     account,
-    put: async (given: Partial<PutSecret> = {}) => {
+    put: async (given: PutSites = {}) => {
       const added = await host.host.writePorts((wired) =>
-        account.put({ wired }, { value: 'key-parsnip-1', label: 'mail', ...given, ref: undefined }),
+        account.put({ wired }, { value: 'key-parsnip-1', label: 'mail', ...given }),
       );
 
       return added.ref;

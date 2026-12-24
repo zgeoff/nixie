@@ -124,7 +124,8 @@ export function createLocks(plan: LocksPlan) {
       return { kind: 'opened', value: read.value };
     }
 
-    if (read.kind === 'missing') {
+    // Nobody sees the private half of a key pair.
+    if (read.kind === 'missing' || read.kind === 'key-pair') {
       return { kind: 'not-found' };
     }
 

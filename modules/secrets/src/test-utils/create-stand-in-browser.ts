@@ -1,7 +1,7 @@
 import type { FillRequest, Unsealing } from '../sealed/types.ts';
 import type { FillPage, FillReport, FoundControl, OpenedFill, PageChecks } from '../use/types.ts';
 
-export interface StandInPage {
+interface StandInPage {
   readonly origin: string;
 
   // the text a read of the page gives, with {E4} where a control's value shows

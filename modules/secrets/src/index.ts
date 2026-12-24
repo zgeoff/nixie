@@ -32,4 +32,5 @@ export type {
   SignedIn,
 } from './sign-in/types.ts';
 
+export type { KeptImport } from './import/types.ts';
 export type { Sites } from './types.ts';

@@ -60,6 +60,9 @@ export interface LockedPayload {
 // What a stored version turned out to hold, with null for each text that can't be read.
 export interface OpenedSecret {
   readonly value: string | null;
+
+  // The private half of a key pair, which has no value.
+  readonly signingKey: string | null;
   readonly label: string | null;
   readonly shortID: string | null;
   readonly locked: LockedValue | null;
@@ -153,6 +156,7 @@ interface SecretHead {
   // tell.
   readonly isTooShortToScrub: boolean | null;
   readonly lockID: string | null;
+  readonly isKeyPair: boolean;
 
   // A few digits that differ for two values. null for one that can't be read, and for a locked one,
   // because nixie could try every short value against them.
@@ -216,6 +220,19 @@ export interface StoredSecrets<
     meta: SecretMeta,
     seal: (ref: SecretRef) => LockedValue,
   ) => Promise<SecretRef>;
+
+  // Keeps the private half of a key pair, which nothing but readSigningKey reads.
+  readonly createKeyPair: (
+    tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
+    privateKey: string,
+    meta: SecretMeta,
+  ) => Promise<SecretRef>;
+
+  // The private half of a kept key pair, or null for any other secret and one that is gone.
+  readonly readSigningKey: (
+    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
+    ref: SecretRef,
+  ) => Promise<string | null>;
   readonly replace: (
     tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
     ref: SecretRef,
