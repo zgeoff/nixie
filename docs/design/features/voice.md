@@ -128,17 +128,22 @@ connecting is your own act.
 
 ### Operations
 
-| Operation    | Refuses, before any charge                                                                                                                       | Card                                                            |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| `ask`        | `no-file`, `too-long` over 20 minutes, `outside-file` with the length, `to-before-from`, `no-room` with the day it starts again, `not-connected` | the question, the file's name, the part and the listener's name |
-| `read`       | nothing                                                                                                                                          | none                                                            |
-| `connect`    | nothing. A wrong key shows at its first use                                                                                                      | none. It takes a tap, as every key does                         |
-| `disconnect` | nothing. It gives `false` when no key was kept                                                                                                   | none                                                            |
+| Operation    | Refuses, before any charge                                                                                                                                     | Card                                                            |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `ask`        | `no-file`, `unreadable`, `too-long` over 20 minutes, `outside-file` with the length, `to-before-from`, `no-room` with the day it starts again, `not-connected` | the question, the file's name, the part and the listener's name |
+| `read`       | nothing                                                                                                                                                        | none                                                            |
+| `connect`    | nothing. A wrong key shows at its first use                                                                                                                    | none. It takes a tap, as every key does                         |
+| `disconnect` | nothing. It gives `false` when no key was kept                                                                                                                 | none                                                            |
 
 - `question` is 1 to 2,000 characters. `from` and `to` are `M:SS` or `H:MM:SS`. `to` may be the
   file's very end, and must come after `from`.
-- `no-file` covers a file that was forgotten, one that is damaged, and one this thread may not open,
-  so the answer never tells which.
+- The files service checks the file before `ask` does. It refuses the input for a file that was
+  forgotten, that never was, or that this thread may not open, in the same words for all three. It
+  also refuses a damaged file, one that is no sound file, and one over 50 MiB, each in its own
+  words.
+- `no-file` is for a file that goes after that, while the question waits for a card.
+- `unreadable` is for a sound file whose length nixie can't read, such as one that a feature saved.
+  Nobody can price it.
 - A card appears only when one of your rules asks. `check` runs again after you approve, so a file
   forgotten or an allowance spent meanwhile still refuses.
 - `connect` takes the key as secret input, widens access, and names the listener's origin in
