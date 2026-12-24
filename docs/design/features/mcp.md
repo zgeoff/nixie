@@ -224,8 +224,12 @@ Built, apart from the lines marked `NEW`, which are all mcp's own:
   the same ones, whatever the free text is.
 - A call with an argument that the form doesn't name is refused, because no rule could tell what it
   holds. That is so for a form that allows others outright too, and nixie shows the assistant such a
-  form as one that takes only the arguments it names. An argument that is an object may still hold
-  any names inside it, and it counts as free text.
+  form as one that takes only the arguments it names, with `additionalProperties: false`. When a
+  branch of the form names an argument that its top doesn't, that keyword would forbid the branch's
+  own arguments, so nixie leaves it out there. nixie still refuses a call with an unnamed argument.
+  An argument that is an object may still hold any names inside it, and it counts as free text.
+- A tool is left out when the top of its form requires an argument that the form names nowhere,
+  because no call could fit.
 - A tool is left out when a reference stands in place of its arguments, because the rules read the
   names of the arguments and follow no reference.
 - `toOutputSchema` checks the data as `toInputSchema` checks the input, and marks the whole value
@@ -268,9 +272,10 @@ listing of a server. Three things are left:
 - **Go on during a pause,** with `runsWhileHeld: 'paused'`, so a server you connect then still
   lists. In a restored store it waits until you resume.
 - **Say why a tool was left out.** `buildListedTools` returns the reason for each: a name that the
-  assistant can't use, a form that nixie can't check, or a hint that isn't true or false. A name is
-  too long when `garden_dig` would pass 64 characters. Two tools whose names differ only in a dot, a
-  hyphen or a capital clash, and the later one is left out.
+  assistant can't use, a form that nixie can't check, an argument that it needs and its form doesn't
+  name, or a hint that isn't true or false. A name is too long when `garden_dig` would pass 64
+  characters. Two tools whose names differ only in a dot, a hyphen or a capital clash, and the later
+  one is left out.
 
 **When the tools changed,** the commit that appends `mcp.listed` also delivers two messages, which
 wake nobody. The first listing after you connect a server tells nobody.
