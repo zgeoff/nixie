@@ -87,6 +87,12 @@ The kernel keeps the caller's operations and limits with an action that waits on
 send, so a restart doesn't change them, and neither does a later change to the thread that asked. An
 operation that a release removed is held by nobody.
 
+The kernel keeps the whole list of names with each such action, because the list is small. One name
+stands for every tool of every connected server, so a server's tools don't lengthen the list. In the
+standard distribution, with three servers of 40 tools each, a card from the conversation kept 47
+names in 784 bytes. A send from the user's own client kept 110 names in 1,918 bytes. If a list ever
+passes 16 KB, store the list once and keep only its digest with each action.
+
 ## Reads that record their own use
 
 An operation whose impact says that it changes nothing may append only the kinds of event that it
