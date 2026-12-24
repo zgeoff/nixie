@@ -1,9 +1,6 @@
-import type { QuestionField } from './types.ts';
+import type { FileField } from './types.ts';
 
-type FileField = Extract<QuestionField, { readonly file: unknown }>;
-
-// A stored file by its name and type, and the point on it the action names, until the page can show
-// the file itself.
+// A stored file by its name and type, and the point on it the action names.
 export function formatFileLine(field: FileField): string {
   const file =
     field.facts === undefined ? 'A stored file' : `${field.facts.name} (${field.facts.type})`;

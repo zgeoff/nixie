@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { P, match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
+import { Thumbnail } from '../files/thumbnail.tsx';
 import { buildHTMLFrameDocument } from './build-html-frame-document.ts';
 import { formatFileLine } from './format-file-line.ts';
-import type { QuestionField as Field } from './types.ts';
+import type { QuestionField as Field, FileField } from './types.ts';
 
 export interface QuestionFieldProps {
   readonly field: Field;
@@ -49,7 +50,7 @@ export function QuestionField(props: QuestionFieldProps): ReactNode {
         title={field.label}
       />
     ))
-    .with({ file: P.nonNullable }, (field) => formatFileLine(field))
+    .with({ file: P.nonNullable }, (field) => <FileFieldLine field={field} />)
     .with({ value: P.string }, (field) =>
       props.draft === null ? (
         field.value
@@ -78,4 +79,25 @@ export function QuestionField(props: QuestionFieldProps): ReactNode {
     ))
     .with({ isPrivate: true }, () => <span className={closed}>Private</span>)
     .exhaustive();
+}
+
+interface FileFieldLineProps {
+  readonly field: FileField;
+}
+
+// A picture shows small above its name, because you answer for what is in it.
+function FileFieldLine(props: FileFieldLineProps): ReactNode {
+  const facts = props.field.facts;
+  const line = formatFileLine(props.field);
+
+  if (facts === undefined || !facts.type.startsWith('image/')) {
+    return line;
+  }
+
+  return (
+    <>
+      <Thumbnail alt={facts.name} file={props.field.file.id} />
+      {line}
+    </>
+  );
 }

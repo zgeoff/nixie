@@ -1,5 +1,8 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { registerStubIntersectionObserver } from '../test-utils/register-stub-intersection-observer.ts';
+import { render } from '../test-utils/render.tsx';
 import { QuestionField } from './question-field.tsx';
 import type { QuestionField as Field } from './types.ts';
 
@@ -29,10 +32,10 @@ test.each<[string, Field, string | null, RegExp]>([
     {
       label: 'Photo',
       file: { type: 'files.file', id: 'file-1' },
-      facts: { name: 'ferns.jpg', type: 'image/jpeg' },
+      facts: { name: 'ferns.pdf', type: 'application/pdf' },
     },
     null,
-    /^ferns\.jpg \(image\/jpeg\)$/u,
+    /^ferns\.pdf \(application\/pdf\)$/u,
   ],
   [
     'a point on a file',
@@ -40,10 +43,10 @@ test.each<[string, Field, string | null, RegExp]>([
       label: 'Click',
       file: { type: 'files.file', id: 'file-1' },
       point: { x: 120, y: 80 },
-      facts: { name: 'screen.png', type: 'image/png' },
+      facts: { name: 'plan.pdf', type: 'application/pdf' },
     },
     null,
-    /^screen\.png \(image\/png\), at the point 120, 80$/u,
+    /^plan\.pdf \(application\/pdf\), at the point 120, 80$/u,
   ],
   [
     'a file nixie can no longer read',
@@ -57,4 +60,34 @@ test.each<[string, Field, string | null, RegExp]>([
   );
 
   expect(markup).toMatch(expected);
+});
+
+test('it shows a picture above its name', async () => {
+  const view = registerStubIntersectionObserver();
+  const stub = buildStubNixie({});
+
+  const openFile = mock<typeof stub.nixie.client.openFile>(() =>
+    Promise.resolve({ kind: 'opened', file: new File(['x'], 'fence.png') }),
+  );
+
+  const rendered = render(
+    <QuestionField
+      draft={null}
+      field={{
+        label: 'Picture to change',
+        file: { type: 'files.file', id: 'file-1' },
+        facts: { name: 'fence.png', type: 'image/png' },
+      }}
+      isReadOnly={false}
+      onDraft={() => {}}
+    />,
+    { nixie: { ...stub.nixie, client: { ...stub.nixie.client, openFile } } },
+  );
+
+  view.setIntersecting(rendered.getByText('Loading…'), true);
+
+  const picture = await rendered.findByRole('img', { name: 'fence.png' });
+
+  expect(picture).toBeVisible();
+  expect(rendered.container).toHaveTextContent('fence.png (image/png)');
 });
