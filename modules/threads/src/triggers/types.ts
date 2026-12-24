@@ -257,6 +257,9 @@ export interface Fired {
   readonly waitID: string;
   readonly whileRunning: Trigger['whileRunning'];
 
+  // When what fired was due, where that is not when it came, such as a time that came late, or null.
+  readonly dueAtMs: number | null;
+
   // Nothing more can come for the wait, which stops once onFired returns, so the waiter may end what
   // it kept the wait for.
   readonly isLast: boolean;
