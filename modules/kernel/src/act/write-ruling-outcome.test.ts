@@ -175,6 +175,7 @@ test('it lets an action refused for a tap through under the same key once a tap 
       actionID: expect.any(String),
       value: { gate: 'north' },
       sources: [],
+      changed: 'north',
     },
     repeated: opened,
     applied: ['unlock north'],
@@ -209,7 +210,12 @@ test.each(['press', 'answer'])(
         actionID: expect.any(String),
         value: {
           kind: 'answered',
-          result: { kind: 'done', actionID: asked.actionID, value: { gate: 'north' }, sources: [] },
+          result: {
+            kind: 'done',
+            actionID: asked.actionID,
+            value: { gate: 'north' },
+            sources: [],
+          },
         },
         sources: expect.any(Array),
       },
@@ -253,7 +259,12 @@ test('it leaves the card open when the tap runs out before the approval commits'
       actionID: expect.any(String),
       value: {
         kind: 'answered',
-        result: { kind: 'done', actionID: asked.actionID, value: { gate: 'north' }, sources: [] },
+        result: {
+          kind: 'done',
+          actionID: asked.actionID,
+          value: { gate: 'north' },
+          sources: [],
+        },
       },
       sources: expect.any(Array),
     },

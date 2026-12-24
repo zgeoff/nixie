@@ -21,6 +21,7 @@ test('it writes a note and returns its id', async () => {
     actionID: expect.any(String),
     value: { noteID: expect.any(String) },
     sources: [{ type: 'notes.note', id: expect.any(String) }],
+    changed: 'boiler',
   });
 });
 

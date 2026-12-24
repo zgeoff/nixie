@@ -76,6 +76,9 @@ const describedClear = z.object({
   isPrivate: z.boolean().optional(),
   hasPrivateLine: z.literal(true).optional(),
 
+  // The action ran, and its impact said that it changes data.
+  changesData: z.literal(true).optional(),
+
   // What the action used or wrote, for one with private words.
   touched: z.array(subjectRef).optional(),
 });

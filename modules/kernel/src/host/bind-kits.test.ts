@@ -356,6 +356,7 @@ test.each([
       actionID: expect.any(String),
       value: row.outcome,
       sources: [],
+      changed: row.mode,
     });
   },
 );
@@ -415,6 +416,7 @@ test('#port adds what it appends inside an action to the sources of the action',
       { type: 'garden.bed', id: expect.any(String) },
       { type: 'shed.log', id: expect.any(String) },
     ],
+    changed: '',
   });
 });
 

@@ -1,5 +1,5 @@
 import { agent, createModelWords } from '@heynixie/agent';
-import type { AgentService, ModelRequest, Outage } from '@heynixie/agent';
+import type { AgentService, ContextSource, ModelRequest, Outage } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createConversation } from '@heynixie/conversation';
 import { EVENTS_OWNER } from '@heynixie/events';
@@ -102,6 +102,9 @@ export interface AssistantHostOptions {
   // The operations whose tools the model holds from the start, for a model that loads the rest. Left
   // out, the model loads none, so a scripted answer may call any tool at once.
   readonly startsLoaded?: readonly string[];
+
+  // What brings the model context. Left out, nothing does.
+  readonly contextSources?: readonly ContextSource[];
 }
 
 // What a start of nixie may change from the one before it.
@@ -130,6 +133,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   // What each request of a task costs, or null while its model has no price.
   const prices: { dollarsEach: number | null } = { dollarsEach: 0 };
   let facts: Facts = { outage: null };
+  const readZone = () => Promise.resolve(zone.name);
 
   const build = () => {
     const held: { agent: AgentService | null } = { agent: null };
@@ -145,7 +149,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     const chat = createConversation({
       renderSystem: () => Promise.resolve('You help your human.'),
       ownerName: 'your human',
-      readZone: () => Promise.resolve(zone.name),
+      readZone,
       wordForUser: (wired, message) => {
         invariant(held.agent !== null, 'nixie has not started');
 
@@ -156,7 +160,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     });
 
     const time = createTime({
-      readZone: () => Promise.resolve(zone.name),
+      readZone,
       readZoneSource: () => Promise.resolve('settings'),
     }).feature;
 
@@ -177,7 +181,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     const rules = createRules({
       maxMandateHours: 24,
       consent: buildNixieConsent(ACTORS, { canTap: false, isPresent: () => false }),
-      readZone: () => Promise.resolve(zone.name),
+      readZone,
       readTask: async (wired, taskID) => {
         const grant = await tasks.readTaskGrant(wired, taskID);
 
@@ -257,9 +261,9 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
           triggers: service.readTriggers,
           log: () => {},
         }),
-      readContext: () => Promise.resolve([]),
+      readContext: () => Promise.resolve(options.contextSources ?? []),
       words: createModelWords({
-        readZone: () => Promise.resolve(zone.name),
+        readZone,
         files: fileReads.toWordsFiles(filing.readThreadFile),
       }),
       newFence: makeFenceSource(systemIDs),
@@ -298,13 +302,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         rules.feature,
         market,
       ] as const,
-      services: [
-        filing,
-        timers.create({ readZone: () => Promise.resolve(zone.name) }),
-        searching,
-        service,
-        running,
-      ] as const,
+      services: [filing, timers.create({ readZone }), searching, service, running] as const,
     };
   };
 

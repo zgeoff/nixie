@@ -32,6 +32,7 @@ test('it leaves a public write unmarked', async () => {
     actionID: expect.any(String),
     value: { kind: 'written', noteID: expect.any(String), version: 1 },
     sources: [{ type: 'notebook.note', id: expect.any(String) }],
+    changed: expect.any(String),
   });
 });
 

@@ -312,7 +312,7 @@ test('#kernel.due gives a held approval again and delivers its late result in a 
   }).toStrictEqual({
     answer: 'held',
     before: 0,
-    results: [{ kind: 'done', actionID: approved.actionID, value: null, sources: [] }],
+    results: [{ kind: 'done', actionID: approved.actionID, value: null, sources: [], changed: '' }],
     failing: [
       {
         worker: 'kernel.due',
@@ -378,7 +378,7 @@ test('#act acts as the feature through its own operation', async () => {
   const activity = await ctx.readActivity();
 
   expect({ acted: ctx.acted, activity }).toStrictEqual({
-    acted: [{ kind: 'done', actionID: expect.any(String), value: null, sources: [] }],
+    acted: [{ kind: 'done', actionID: expect.any(String), value: null, sources: [], changed: '' }],
     activity: [['garden.weed', 'system/garden']],
   });
 });

@@ -45,6 +45,9 @@ export function resolveToolOutcome(parts: SurfaceParts, ask: OutcomeAsk): Promis
     kind: result.kind,
     sources: pickSources(result),
     isPrivate: isPrivateResult(result),
+    ...(result.kind === 'done' && result.changed !== undefined
+      ? { changed: { operation: ask.listing.operation, text: result.changed } }
+      : {}),
     ...('actionID' in result ? { actionID: result.actionID } : {}),
   };
 

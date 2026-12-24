@@ -375,7 +375,8 @@ interface OperationFields<
   readonly pins?: Readonly<Partial<Record<keyof Input & string, Pin>>>;
 
   // The top-level input fields that hold content, such as a message's text, which a rule must not
-  // read. Leave it out and the policy treats every field as content.
+  // read. A result says what the action changed by their text. Leave it out and every field counts as
+  // content.
   readonly content?: readonly (keyof Input & string)[];
   readonly output: z.ZodType<Output>;
   readonly refusal?: z.ZodType<Refusal>;

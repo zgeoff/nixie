@@ -129,6 +129,7 @@ test('it lets an operation with no send name the places its feature will look at
     actionID: expect.any(String),
     value: null,
     sources: [],
+    changed: 'north',
   });
 });
 

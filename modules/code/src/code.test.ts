@@ -327,6 +327,7 @@ test('it runs a program, returns what it printed, and keeps each file it wrote s
       limit: null,
       files: [expect.any(String)],
     },
+    changed: expect.any(String),
   });
 
   expect(ctx.readStoreText() + ctx.readOutsideText()).not.toMatch(
@@ -1080,6 +1081,7 @@ test('it forgets a run with its files and the messages that sent them, and count
       actionID: expect.any(String),
       sources: [],
       value: { kind: 'forgotten', files: 1, erasedEvents: 4, erasedResults: 2 },
+      changed: expect.any(String),
     },
     opened: {
       kind: 'refused',

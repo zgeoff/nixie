@@ -14,6 +14,9 @@ export interface DescribedAction {
   readonly reads: readonly SubjectRef[];
   readonly isPrivate: boolean;
 
+  // Whether the action changes data, which its result says once it is done. False before it runs.
+  readonly changesData: boolean;
+
   // The subjects the action used or wrote, kept beside private words, so nixie can tell the feature
   // when the user opened the words about one of them.
   readonly touched: readonly SubjectRef[];
@@ -45,6 +48,7 @@ export async function writeDescribed(ktx: KernelWriteTx, action: DescribedAction
     clear: {
       isPrivate: action.isPrivate,
       ...(hasPrivateLine ? { hasPrivateLine } : {}),
+      ...(action.changesData ? { changesData: true } : {}),
       ...(isOpenable && action.touched.length > 0
         ? { touched: action.touched.map((subject) => ({ type: subject.type, id: subject.id })) }
         : {}),

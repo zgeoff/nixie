@@ -192,6 +192,18 @@ interface WiredTx {
 }
 ```
 
+### What a result says it changed
+
+```ts
+await capability.act('reminders.set', { text: 'Return the library books', atMs });
+// → { kind: 'done', actionID: '71aa…', value: { … }, changed: 'Return the library books' }
+
+type ActionResult = /* …existing kinds */ {
+  kind: 'done';
+  /* …existing fields */ changed?: string; // left out when the action changed no data
+};
+```
+
 ### Before the host starts, and as it stops
 
 ```ts
@@ -303,6 +315,25 @@ buildFieldSchema(type, 'input');
 - A service's `checkInput` gets the input as it was sent and as the parser gave it. The input as
   sent decides the branch, and still has a file that a transform changes. The parsed input has each
   default.
+
+### What a result says it changed
+
+- `changed` is on a `done` result of an action whose impact said `changesData`. It joins the texts
+  of the operation's `content` fields, one on each line, from the input that ran, with your edits.
+- For an operation that names no `content`, `changed` joins every text of the input, because the
+  rules treat each of its fields as content.
+- Each time it gives a result, the kernel reads `changed` from the input as the operation's schema
+  parses it, and cuts out known secrets. The action's own record keeps no copy, so forgetting the
+  input removes `changed` too. The live result, a repeat under the same key and the late notice give
+  the same words.
+- A late notice that a thread took keeps `changed` until the action is forgotten, even after the
+  operation is gone.
+- `changed` is left out when the result or a line of the card is private, when the card's words
+  could not be kept or read, and when the operation is gone by the time the kernel reads `changed`.
+- The results that `kernel.answer` and `kernel.result` return never have `changed`. A line of the
+  card can turn private later, and no caller of theirs needs it.
+- Work that the kernel runs outside a transaction, such as `kernel.answer`, gives no `changed` of
+  its own. The action you approved says what it changed.
 
 ### Offered operations
 

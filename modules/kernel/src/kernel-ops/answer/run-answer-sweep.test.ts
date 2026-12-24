@@ -233,7 +233,13 @@ test('#runAnswerSweep leaves an approved action that finished before a crash don
     questions.kind === 'done' ? questions.value.map((question) => question.state.kind) : null;
 
   expect({ repeat, states, prepares: ctx.prepares, pruned: ctx.pruned }).toStrictEqual({
-    repeat: { kind: 'done', actionID: asked.actionID, value: { pruned: 'apple' }, sources: [] },
+    repeat: {
+      kind: 'done',
+      actionID: asked.actionID,
+      value: { pruned: 'apple' },
+      sources: [],
+      changed: 'apple',
+    },
     states: ['answered'],
     prepares: ['apple'],
     pruned: ['apple'],

@@ -62,6 +62,7 @@ test('#capabilityAllExcept types act by every operation but the excluded ones', 
     actionID: expect.any(String),
     value: 2,
     sources: [],
+    changed: '',
   });
 });
 

@@ -772,6 +772,7 @@ test('it reads a time in the zone, and shows the result with its short ID, its t
     isError: false,
     sources: [{ type: 'garden.plant', id: plantID }],
     isPrivate: false,
+    changed: { operation: 'garden.plant', text: 'Basil' },
   });
 });
 
@@ -1093,6 +1094,7 @@ test('it reads the late notice of a held call the owner approved as done', async
     isError: false,
     sources: [],
     isPrivate: false,
+    changed: { operation: 'garden.prune', text: '' },
   });
 });
 

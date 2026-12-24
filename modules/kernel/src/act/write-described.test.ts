@@ -65,7 +65,7 @@ test.each([true, false])(
     const read = await ctx.readDescribed();
 
     expect(read).toStrictEqual({
-      described: [{ clear: { isPrivate } }],
+      described: [{ clear: { isPrivate, changesData: true } }],
       payloads: [
         {
           kind: 'present',
@@ -86,7 +86,7 @@ test('it marks the words of an operation that judges nothing private as not priv
 
   const read = await ctx.readDescribed();
 
-  expect(read.described).toStrictEqual([{ clear: { isPrivate: false } }]);
+  expect(read.described).toStrictEqual([{ clear: { isPrivate: false, changesData: true } }]);
 });
 
 test('it marks the words of a note private when the note is asked about, though its input is not private', async () => {
@@ -109,7 +109,7 @@ test('it marks the words of a note private when the note is posted, though its i
   const read = await ctx.readDescribed();
 
   expect(read).toStrictEqual({
-    described: [{ clear: { isPrivate: true } }],
+    described: [{ clear: { isPrivate: true, changesData: true } }],
     payloads: [
       {
         kind: 'present',
@@ -143,6 +143,6 @@ test('it marks a note and its result private when its apply throws, though its i
       reason: 'the door is jammed',
       isPrivate: true,
     },
-    described: [{ clear: { isPrivate: true } }],
+    described: [{ clear: { isPrivate: true, changesData: true } }],
   });
 });

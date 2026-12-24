@@ -51,6 +51,7 @@ test('it names the retired note as the source of a retire', async () => {
     actionID: expect.any(String),
     value: { kind: 'retired' },
     sources: [{ type: 'notebook.note', id: written.noteID }],
+    changed: expect.any(String),
   });
 });
 

@@ -126,7 +126,7 @@ test('#act leaves an inspection that changes data unmarked', async () => {
     expect.not.objectContaining({ routine: true }),
     expect.not.objectContaining({ routine: true }),
     expect.not.objectContaining({ routine: true }),
-    { isPrivate: false },
+    { isPrivate: false, changesData: true },
     expect.not.objectContaining({ routine: true }),
   ]);
 });

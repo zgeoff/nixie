@@ -16,7 +16,13 @@ test('it digs through the outside the test gives, counting each dig', async () =
   const result = await host.capability().act('shed.dig', { bed: 'north' });
 
   expect({ result, digs: outside.digs }).toStrictEqual({
-    result: { kind: 'done', actionID: expect.any(String), value: 'dug', sources: [] },
+    result: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: 'dug',
+      sources: [],
+      changed: 'north',
+    },
     digs: 1,
   });
 });
