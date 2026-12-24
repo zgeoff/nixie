@@ -16,7 +16,13 @@ async function setupTest(speaks: 'current' | 'older') {
   const server = startStandInServer({
     key: 'pear-pear-pear-pear',
     speaks,
-    tools: [buildTool({ name: 'count_trees', annotations: { readOnlyHint: true } })],
+    tools: [
+      buildTool({
+        name: 'count_trees',
+        inputSchema: { type: 'object', properties: { row: { type: 'integer' } } },
+        annotations: { readOnlyHint: true },
+      }),
+    ],
   });
 
   const model = await startTurnModel(
