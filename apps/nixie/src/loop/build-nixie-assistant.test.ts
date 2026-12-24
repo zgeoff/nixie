@@ -59,12 +59,13 @@ async function setupTest(replies: readonly ScriptedReply[]) {
   };
 
   const setReminder = async (text: string, dueAtMs: number) => {
-    const set = await readYou().act('reminders.set', { text, dueAtMs });
+    const set = await readYou().act('reminders.set', {
+      name: 'Errand',
+      note: text,
+      when: { at: dueAtMs },
+    });
 
-    invariant(
-      set.kind === 'done' && set.value.kind === 'set',
-      `the reminder set ended ${set.kind}`,
-    );
+    invariant(set.kind === 'done', `the reminder set ended ${set.kind}`);
 
     return set.value.reminderID;
   };
@@ -371,12 +372,12 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       return read.value.tasks.map((task) => ({ name: task.name, state: task.state }));
     },
     readReminders: async () => {
-      const read = await readYou().act('reminders.list', { include: 'all' });
+      const read = await readYou().act('reminders.list', {});
 
       invariant(read.kind === 'done', `the reminder list ended ${read.kind}`);
 
-      return read.value.map((reminder) => ({
-        text: reminder.text,
+      return read.value.reminders.map((reminder) => ({
+        note: reminder.note,
         state: reminder.state,
       }));
     },
@@ -1436,8 +1437,9 @@ test('it asks the model for a readable time only in the fields that carry a time
     'memory_remember',
     'notebook_find',
     'notebook_list',
-    'reminders_reschedule',
+    'reminders_edit',
     'reminders_set',
+    'reminders_snooze',
     'rules_propose_mandate',
     'tasks_create',
     'triggers_postpone',
@@ -1454,16 +1456,16 @@ test('it shows the model a time field as ISO text read in your zone', async () =
     expect(ctx.requests).toHaveLength(1);
   });
 
-  const set = ctx.requests[0]?.tools.find((tool) => tool.name === 'reminders_set');
+  const snooze = ctx.requests[0]?.tools.find((tool) => tool.name === 'reminders_snooze');
 
-  const dueAt = {
+  const until = {
     type: 'string',
     description:
-      'When the reminder comes, which must be later than now. Write an ISO 8601 date and time, such as 2027-01-01T09:00, which is local time unless it ends in a UTC offset, such as +10:00.',
+      'When the next time comes instead. It must be later than the next time and before the one after it. Write an ISO 8601 date and time, such as 2027-01-01T09:00, which is local time unless it ends in a UTC offset, such as +10:00.',
   };
 
-  expect(set?.inputSchema).toStrictEqual(
-    expect.objectContaining({ properties: expect.objectContaining({ dueAt }) }),
+  expect(snooze?.inputSchema).toStrictEqual(
+    expect.objectContaining({ properties: expect.objectContaining({ until }) }),
   );
 });
 
@@ -1538,7 +1540,9 @@ test('it names the operation each task tool runs, under its tool name', () => {
   expect(tools.filter((tool) => tool.operation.startsWith('reminders.'))).toStrictEqual([
     { name: 'reminders_set', operation: 'reminders.set' },
     { name: 'reminders_list', operation: 'reminders.list' },
-    { name: 'reminders_reschedule', operation: 'reminders.reschedule' },
+    { name: 'reminders_edit', operation: 'reminders.edit' },
+    { name: 'reminders_skip', operation: 'reminders.skip' },
+    { name: 'reminders_snooze', operation: 'reminders.snooze' },
     { name: 'reminders_cancel', operation: 'reminders.cancel' },
   ]);
 });
@@ -2169,7 +2173,10 @@ test('it runs a task and a reminder due at the same moment on the timers service
     const tasks = await ctx.readTasks();
     const posted = await ctx.readTexts();
 
-    expect({ tasks, posted: posted.includes('Call the plumber') }).toStrictEqual({
+    expect({
+      tasks,
+      posted: posted.some((text) => text?.includes('Call the plumber')),
+    }).toStrictEqual({
       tasks: [{ name: 'Check the gutters', state: 'done' }],
       posted: true,
     });
@@ -2180,7 +2187,7 @@ test('it runs a task and a reminder due at the same moment on the timers service
   await waitFor(async () => {
     const posted = await ctx.readTexts();
 
-    expect(posted).toContain('Feed the cat');
+    expect(posted.join('\n')).toContain('Feed the cat');
   });
 
   const tasks = await ctx.readTasks();
@@ -2190,14 +2197,14 @@ test('it runs a task and a reminder due at the same moment on the timers service
   expect({
     tasks,
     reminders,
-    texts: texts.filter((text) => text === 'Call the plumber'),
+    texts: texts.filter((text) => text?.includes('Call the plumber')).length,
   }).toStrictEqual({
     tasks: [{ name: 'Check the gutters', state: 'done' }],
     reminders: [
-      { text: 'Call the plumber', state: 'delivered' },
-      { text: 'Feed the cat', state: 'delivered' },
+      { note: 'Feed the cat', state: 'delivered' },
+      { note: 'Call the plumber', state: 'delivered' },
     ],
-    texts: ['Call the plumber'],
+    texts: 1,
   });
 });
 

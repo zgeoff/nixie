@@ -8,7 +8,7 @@ import { listSmallSurfaces } from './list-small-surfaces.ts';
 function setupTest() {
   return {
     look: 'return nixie.reminders.list({})',
-    set: "return nixie.reminders.set({ text: 'Ferns', dueAtMs: '2031-03-03T09:30:00' })",
+    set: "return nixie.reminders.set({ name: 'Ferns', note: 'Water them', when: { at: '2031-03-03T09:30:00' } })",
     menu: buildMenuSurface({ operation: 'reminders.list', toolName: 'reminders_list', input: {} }),
     regular: createToolSurface({ startsLoaded: ['reminders.list', 'reminders.set'] }),
     start: async (picked: PickedSmall) => {
@@ -32,7 +32,10 @@ test('it gives a model the regular tools alone, with nothing of execute', async 
         { name: 'reminders_list', input: {} },
         { name: 'execute', input: { code: ctx.look } },
         { name: 'tool_search', input: { query: 'run a script, stop it, read its result' } },
-        { name: 'reminders_set', input: { text: 'Ferns', dueAtMs: '2031-03-03T09:30:00' } },
+        {
+          name: 'reminders_set',
+          input: { name: 'Ferns', note: 'Water them', when: { at: '2031-03-03T09:30:00' } },
+        },
       ],
     },
     { text: 'I asked you.' },
@@ -55,7 +58,7 @@ test('it gives a model the regular tools alone, with nothing of execute', async 
     isSet: small.readWords().includes('Ferns'),
   }).toStrictEqual({
     tools: ['reminders_list', 'reminders_set', 'tool_search'],
-    listed: '[]',
+    listed: '{"reminders":[],"next":null}',
     unknown: 'You have no tool named execute. Search for one with tool_search.',
     isScriptFound: false,
     asked: expect.stringContaining('approval as `'),
@@ -152,7 +155,7 @@ test('it gives a model both, and the search of the regular tools finds none of e
       'execute_result',
       'execute_stop',
     ],
-    listed: '[]',
+    listed: '{"reminders":[],"next":null}',
     ran: expect.stringContaining('"operation":"reminders.list","became":"done"'),
     isScriptFound: false,
     unknown: 'You have no tool named garden_rake. Search for one with tool_search.',
@@ -188,7 +191,7 @@ test('it takes a third surface beside the two, and changes neither', async () =>
       'menu_pick',
     ],
     isExecuteShown: false,
-    results: ['[]'],
+    results: ['{"reminders":[],"next":null}'],
   });
 });
 

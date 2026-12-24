@@ -46,10 +46,13 @@ export const TOOL_WORDING = {
     },
   },
   'reminders.set': {
-    alongside: { 'threads.wait': 'For something that repeats, use triggers_set.' },
+    alongside: {
+      'tasks.create': 'For work at a time, use tasks_create.',
+      'threads.wait': 'To hear of something that happens, use triggers_set.',
+    },
   },
   'reminders.list': {
-    alongside: { 'threads.list-waits': 'For something that repeats, look in triggers_list.' },
+    alongside: { 'threads.list-waits': 'What you wait for with triggers_set is in triggers_list.' },
   },
   'tasks.create': {
     alongside: {
@@ -64,6 +67,8 @@ export const TOOL_WORDING = {
   },
   'threads.wait': {
     alongside: {
+      'reminders.set':
+        'For a note to {{ owner.name }} or to yourself at a time, once or on a repeat, use reminders_set.',
       'tasks.create': 'To start separate work each time instead, use tasks_create.',
     },
   },
@@ -85,7 +90,7 @@ export const TOOL_WORDING = {
     alongside: {
       'threads.list-waits': 'triggers_list gives the triggerID.',
       'tasks.list': 'For a task that repeats, tasks_list gives its triggerID.',
-      'reminders.reschedule': 'To move a one-time reminder, use reminders_reschedule.',
+      'reminders.snooze': 'To move the next time of a reminder, use reminders_snooze.',
     },
   },
   'memory.recall': {

@@ -64,12 +64,12 @@ export interface NixieModelDeps extends Partial<ModelsOptions<ProviderProfile>> 
   readonly sandboxes?: { readonly kind: PersistentKind; readonly runtime: NixieRuntime };
 }
 
-// What a one-time import carries over into the task it creates next.
+// What a one-time import carries over into the task or the repeating reminder it sets next.
 interface CarriedTask {
   // The time its wait counts from, so a time the import was running through still comes once.
   readonly afterMs: number;
 
-  // The ID it takes, or null to make one.
+  // The ID the task takes, or null to make one.
   readonly taskID: string | null;
 }
 
@@ -96,7 +96,7 @@ export interface NixieHostDeps {
   // The deployment's model binding. Left out, each turn waits for one, as install and import need.
   readonly model?: NixieModelDeps;
 
-  // What a one-time import carries over into each task it creates. A running start leaves it out.
+  // What a one-time import carries over into each task and repeating reminder it sets. A running start leaves it out.
   readonly readCarriedTask?: () => CarriedTask | null;
 
   // The time nixie was off before this start. Left out, it was not off for long.

@@ -3408,7 +3408,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Cancels a reminder that is still to come. Use it when {{ owner.name }} no longer wants it. To move it instead, use reminders_reschedule. A reminder that already came or was cancelled stays as it is.
+    // Cancels a reminder that is still to come, so it never comes again. Use it when {{ owner.name }} no longer wants it. To drop only the next time of one that repeats, use reminders_skip. A reminder that already came or was cancelled stays as it is.
     // effects: reminders.cancel
     readonly 'reminders.cancel': {
       readonly input: {
@@ -3416,21 +3416,83 @@ declare module '@heynixie/contract' {
         readonly reminderID: string;
       };
       readonly output: {
-        readonly kind: 'cancelled';
+        // field: id of reminders.reminder
+        readonly reminderID: string;
       };
-      readonly refusal:
-        | {
-            readonly kind: 'not-found';
-          }
-        | {
-            readonly kind: 'delivered';
-          }
-        | {
-            readonly kind: 'already-cancelled';
-          };
+      readonly refusal: {
+        readonly kind: 'not-found' | 'delivered' | 'cancelled';
+        readonly sentence: string;
+      };
     };
 
-    // Forgets a reminder: erases its text, its history and the message it delivered. Nothing can bring it back.
+    // Changes the name, the note or the time of a reminder that is still to come, and returns its time in words and its next 3 times. Use it when {{ owner.name }} wants a reminder moved or reworded. Pass at least one of name, note and when. New words alone keep the schedule going, with a time that was skipped or snoozed. A one-time reminder that came and a cancelled one cannot change.
+    // effects: reminders.edit
+    readonly 'reminders.edit': {
+      readonly input: {
+        // field: id of reminders.reminder
+        readonly reminderID: string;
+
+        // field: model-text
+        readonly name?: string;
+
+        // field: model-text
+        readonly note?: string;
+        readonly when?:
+          | {
+              // field: time
+              readonly at: number;
+            }
+          | {
+              readonly schedule: {
+                readonly repeat: {
+                  readonly frequency:
+                    | 'minutely'
+                    | 'hourly'
+                    | 'daily'
+                    | 'weekly'
+                    | 'monthly'
+                    | 'yearly';
+                  readonly interval?: number;
+                  readonly byDay?: readonly (
+                    | 'mon'
+                    | 'tue'
+                    | 'wed'
+                    | 'thu'
+                    | 'fri'
+                    | 'sat'
+                    | 'sun'
+                    | {
+                        readonly day: 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+                        readonly nth?: number;
+                      }
+                  )[];
+                  readonly byMonthDay?: readonly number[];
+                  readonly byMonth?: readonly number[];
+                  readonly at?: readonly string[];
+                  readonly starts?: string;
+                };
+                readonly hours?: {
+                  readonly from: string;
+                  readonly until: string;
+                };
+                readonly zone?: string;
+                readonly catchUp?: 'once' | 'skip';
+              };
+            };
+      };
+      readonly output: {
+        // field: id of reminders.reminder
+        readonly reminderID: string;
+        readonly timing: string;
+        readonly nextAtMs: readonly number[];
+      };
+      readonly refusal: {
+        readonly kind: 'not-found' | 'delivered' | 'cancelled' | 'unreadable' | 'past';
+        readonly sentence: string;
+      };
+    };
+
+    // Forgets a reminder: erases its words, its history and the messages it delivered. Nothing can bring it back.
     // effects: reminders.forget
     readonly 'reminders.forget': {
       readonly input: {
@@ -3443,99 +3505,152 @@ declare module '@heynixie/contract' {
       };
       readonly refusal: {
         readonly kind: 'not-found';
+        readonly sentence: string;
       };
     };
 
-    // Lists reminders, each with its ID, text, due time and state. Use it to answer what reminders {{ owner.name }} has, or to find the ID of one to move or cancel.
+    // Lists the reminders still to come, and the one-time reminders that came in the last 24 hours, the one set last first. Each has its ID, name, note, time in words, state, next time and the last 3 times it came. Use it to answer what reminders {{ owner.name }} has, or to find the ID of one to change. Cancelled reminders are left out. When next is not null, more are left, so pass it as after.
     // effects: reminders.list
     readonly 'reminders.list': {
       readonly input: {
-        readonly include?: 'upcoming' | 'all';
+        readonly after?: number;
       };
-      readonly output: readonly {
-        // field: id of reminders.reminder
-        readonly reminderID: string;
-        readonly occurrenceID: string;
-        readonly ownerID: string;
-
-        // field: owner-text
-        readonly text: string;
-
-        // field: time
-        readonly dueAtMs: number;
-        readonly state: 'scheduled' | 'delivered' | 'cancelled';
-        readonly receipt: string | null;
-
-        // field: time
-        readonly createdAtMs: number;
-        readonly settledAtMs: number | null;
-      }[];
+      readonly output: {
+        readonly reminders: readonly {
+          // field: id of reminders.reminder
+          readonly reminderID: string;
+          readonly name: string | null;
+          readonly note: string | null;
+          readonly timing: string | null;
+          readonly state: 'scheduled' | 'delivered';
+          readonly nextAtMs: number | null;
+          readonly cameAtMs: readonly number[];
+        }[];
+        readonly next: number | null;
+      };
       readonly refusal: never;
     };
 
-    // Moves a reminder that is still to come, and returns its new due time. Use it when {{ owner.name }} wants a reminder at another time. To change its words, cancel it and set a new one. It refuses a reminder that already came or was cancelled.
-    // effects: reminders.reschedule
-    readonly 'reminders.reschedule': {
-      readonly input: {
-        // field: id of reminders.reminder
-        readonly reminderID: string;
-
-        // field: time
-        readonly dueAtMs: number;
-      };
-      readonly output: {
-        readonly kind: 'rescheduled';
-
-        // field: id of reminders.reminder
-        readonly reminderID: string;
-        readonly occurrenceID: string;
-
-        // field: time
-        readonly dueAtMs: number;
-      };
-      readonly refusal:
-        | {
-            readonly kind: 'in-the-past';
-
-            // field: time
-            readonly nowMs: number;
-          }
-        | {
-            readonly kind: 'not-found';
-          }
-        | {
-            readonly kind: 'delivered';
-          }
-        | {
-            readonly kind: 'cancelled';
-          };
-    };
-
-    // Sets a one-time reminder, and returns its reminderID. You receive its text in the conversation when it comes due. Use it to remind someone, to resume something you intend to do, or to revisit a thought at a better time.
+    // Sets a reminder that comes once or repeats, and returns its reminderID, its time in words and its next 3 times. You receive its note in the conversation each time it comes. Use it to remind someone, to resume something you intend to do, or to revisit a thought at a better time.
     // effects: reminders.set
     readonly 'reminders.set': {
       readonly input: {
-        // field: owner-text
-        readonly text: string;
+        // field: model-text
+        readonly name: string;
 
-        // field: time
-        readonly dueAtMs: number;
+        // field: model-text
+        readonly note: string;
+        readonly when:
+          | {
+              // field: time
+              readonly at: number;
+            }
+          | {
+              readonly schedule: {
+                readonly repeat: {
+                  readonly frequency:
+                    | 'minutely'
+                    | 'hourly'
+                    | 'daily'
+                    | 'weekly'
+                    | 'monthly'
+                    | 'yearly';
+                  readonly interval?: number;
+                  readonly byDay?: readonly (
+                    | 'mon'
+                    | 'tue'
+                    | 'wed'
+                    | 'thu'
+                    | 'fri'
+                    | 'sat'
+                    | 'sun'
+                    | {
+                        readonly day: 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+                        readonly nth?: number;
+                      }
+                  )[];
+                  readonly byMonthDay?: readonly number[];
+                  readonly byMonth?: readonly number[];
+                  readonly at?: readonly string[];
+                  readonly starts?: string;
+                };
+                readonly hours?: {
+                  readonly from: string;
+                  readonly until: string;
+                };
+                readonly zone?: string;
+                readonly catchUp?: 'once' | 'skip';
+              };
+            };
       };
       readonly output: {
-        readonly kind: 'set';
-
         // field: id of reminders.reminder
         readonly reminderID: string;
-        readonly occurrenceID: string;
-
-        // field: time
-        readonly dueAtMs: number;
+        readonly timing: string;
+        readonly nextAtMs: readonly number[];
       };
       readonly refusal: {
-        readonly kind: 'in-the-past';
+        readonly kind: 'past';
+        readonly sentence: string;
+      };
+    };
+
+    // Drops the next time of a reminder that repeats, and returns the time it dropped and the next 3 times. The times after it still come. Use it when {{ owner.name }} wants to skip one time, such as a class on a holiday. It refuses a one-time reminder, and one that was cancelled.
+    // effects: reminders.skip
+    readonly 'reminders.skip': {
+      readonly input: {
+        // field: id of reminders.reminder
+        readonly reminderID: string;
+      };
+      readonly output: {
+        // field: id of reminders.reminder
+        readonly reminderID: string;
+        readonly timing: string;
+        readonly nextAtMs: readonly number[];
 
         // field: time
-        readonly nowMs: number;
+        readonly skippedAtMs: number;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'not-found'
+          | 'delivered'
+          | 'cancelled'
+          | 'comes-once'
+          | 'unreadable'
+          | 'no-next-time';
+        readonly sentence: string;
+      };
+    };
+
+    // Moves the next time of a reminder that repeats to a later time, and returns the next 3 times. The schedule stays as it is. Use it when {{ owner.name }} says "later" to a reminder that repeats. To move a one-time reminder, use reminders_edit. It refuses a one-time reminder, and one that was cancelled.
+    // effects: reminders.snooze
+    readonly 'reminders.snooze': {
+      readonly input: {
+        // field: id of reminders.reminder
+        readonly reminderID: string;
+
+        // field: time
+        readonly untilMs: number;
+      };
+      readonly output: {
+        // field: id of reminders.reminder
+        readonly reminderID: string;
+        readonly timing: string;
+        readonly nextAtMs: readonly number[];
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'not-found'
+          | 'delivered'
+          | 'cancelled'
+          | 'comes-once'
+          | 'unreadable'
+          | 'no-next-time'
+          | 'past'
+          | 'not-later'
+          | 'too-far';
+        readonly sentence: string;
       };
     };
 
