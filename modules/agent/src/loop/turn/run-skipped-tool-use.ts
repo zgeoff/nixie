@@ -1,3 +1,4 @@
+import { match } from 'ts-pattern';
 import type { ToolUseRef } from '../state/types.ts';
 import type { TurnStop } from './pick-step.ts';
 import type { Moved, StepRun } from './types.ts';
@@ -16,7 +17,8 @@ export function runSkippedToolUse(
 }
 
 function pickSkippedText(reason: TurnStop, ownerName: string): string {
-  return reason === 'interrupt'
-    ? `This call did not run: ${ownerName} interrupted the turn.`
-    : 'This call did not run: the turn reached its limit.';
+  return match(reason)
+    .with('interrupt', () => `This call did not run: ${ownerName} interrupted the turn.`)
+    .with('limit', () => 'This call did not run: the turn reached its limit.')
+    .exhaustive();
 }
