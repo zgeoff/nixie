@@ -231,9 +231,9 @@ type NewSignInEvents = {
   holds them. Removing one then tells the provider nothing. With no account known, it is told.
 - A sign-in to an account whose removal is still being told waits for that answer, 30 seconds at
   most, and then ends as `removal-under-way`.
-- Forgetting the stored secret of a sign-in erases the secret only in nixie. nixie doesn't ask the
-  provider to end the sign-in, which can stay live there. nixie can't end it afterwards, so you end
-  it at the provider.
+- Forgetting the stored secret of a sign-in erases the secret only in nixie. Unless a renewal is
+  under way, nixie doesn't ask the provider to end the sign-in, which stays live there. nixie can't
+  end it afterwards, so you end it at the provider.
 - After a forget of the stored secret, a request under way goes on. nixie uses a short-lived token
   that it holds until the token is due for renewal or a site refuses it.
 - Forgetting the action that connected an account keeps the account.
@@ -250,7 +250,7 @@ type NewSignInEvents = {
 | the same request twice | The second return is `not-found`                                            | One renewal serves all that wait                                                                                                                         |
 | an older store         | has none                                                                    | A missing field reads as working, with no account and no resource                                                                                        |
 | a rule that now denies | The token request is refused, and it ends as `provider-unreachable`         | A failure with the reason `denied`                                                                                                                       |
-| a disconnected account | A sign-in that replaces it is refused at its return                         | The renewal's answer is dropped, and its token revoked, unless a kept sign-in shares the grant                                                           |
+| a disconnected account | A sign-in that replaces it is refused at its return                         | nixie drops the renewal's answer, and asks the provider to end its token on the same terms as a removal                                                  |
 
 ## Contracts shared with other pieces
 
