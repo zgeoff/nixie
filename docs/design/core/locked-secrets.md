@@ -210,17 +210,17 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 
 - nixie never receives the private half, and refuses a public key that isn't RSA of 3072 bits or
   more.
-- `set-up-lock` is refused while a key pair exists that something still needs.
+- `set-up-lock` is refused while something still needs the existing key pair, or may need it.
 - The key pair and its recovery copy stay while anything is locked, with or without a passkey copy.
   They go when nothing is locked and no passkey has a copy.
 - When a passkey ends, or a feature removes or unlocks a secret, a pair that nothing needs any more
   goes in the same write, with its recovery copy. When you forget the last locked secret, the forget
   wakes a worker, which checks both conditions and ends the pair and its copy in one write. The
-  worker waits in a pause and in a restored store. `set-up-lock` ends a pair that nothing needs
-  itself, so you can set up locks again without waiting for the worker.
-- While a projection of secrets lacks an event, no lock's key and no pair ends, because a secret
-  that seems gone may still be locked. The worker ends them after the start that rebuilds the
-  projection.
+  worker waits in a pause and in a restored store. `set-up-lock` itself ends a pair that nothing
+  needs, so you can set up locks again without waiting for the worker.
+- While a projection of secrets lacks an event, nixie keeps each lock's key and the key pair,
+  because a secret that seems gone may still be locked. After a start that rebuilds the projection
+  and skips nothing, the worker ends those that nothing needs.
 - `add-lock-copy` takes a copy only for a live passkey. It and `replace-recovery-copy` name the
   public key's digest, and the second also names the version it replaces. A stale one changes
   nothing.

@@ -185,8 +185,9 @@ calls `forgetAndReadTraces` from `@heynixie/kernel/test-utils`, as
   feature comes back.
 - Each start rebuilds a marked projection, and skips in the same way. The mark goes when nothing was
   skipped. Only a rebuild that a new version of the projection caused can refuse a start.
-- A feature asks `readIsWhole` in the write that ends something for good because its rows are gone.
-  It answers no while a projection of the feature is marked, because a missing row may come back.
+- Before a feature ends something for good because rows are gone, it asks `readIsWhole` in the same
+  write. The answer is no while a projection of the feature is marked, because a missing row may
+  come back.
 - When an index in memory throws from `forget` while nixie runs, the log calls `clear` and stops
   feeding it. It then finds nothing until the next start, and never shows forgotten words.
 - In the replay at a start, the log skips and reports an event that is damaged or whose `forget`
