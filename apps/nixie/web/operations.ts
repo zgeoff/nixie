@@ -3408,6 +3408,69 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Changes when notifications come. What is left out stays as it is.
+    // effects: notifications.change-settings
+    readonly 'notifications.change-settings': {
+      readonly input: {
+        readonly quietHours?: {
+          readonly from: string;
+          readonly until: string;
+        } | null;
+        readonly batchSeconds?: number;
+        readonly presenceSeconds?: number;
+      };
+      readonly output: null;
+      readonly refusal: never;
+    };
+
+    // Reads whether this browser gets notifications, when nixie sends them, and how many things wait on each page.
+    // effects: notifications.read
+    readonly 'notifications.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly publicKey: string | null;
+        readonly isOn: boolean;
+        readonly settings: {
+          readonly quietHours: {
+            readonly from: string;
+            readonly until: string;
+          } | null;
+          readonly batchSeconds: number;
+          readonly presenceSeconds: number;
+        };
+        readonly waiting: readonly {
+          readonly label: string;
+          readonly page: string;
+          readonly count: number;
+        }[];
+      };
+      readonly refusal: never;
+    };
+
+    // Turns notifications off for this browser.
+    // effects: notifications.turn-off
+    readonly 'notifications.turn-off': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: null;
+      readonly refusal: never;
+    };
+
+    // Turns notifications on for this browser.
+    // effects: notifications.turn-on
+    readonly 'notifications.turn-on': {
+      readonly input: {
+        readonly endpoint: string;
+        readonly keys: {
+          readonly p256dh: string;
+          readonly auth: string;
+        };
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly code: 'no-session';
+      };
+    };
+
     // Cancels a reminder that is still to come. Use it when {{ owner.name }} no longer wants it. To move it instead, use reminders_reschedule. A reminder that already came or was cancelled stays as it is.
     // effects: reminders.cancel
     readonly 'reminders.cancel': {

@@ -150,6 +150,13 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'models.keep-copies': ['you'],
     'models.read-copies': ['you'],
     'models.read-copy': ['you'],
+    'notifications.read': ['you'],
+    'notifications.turn-on': ['you'],
+    'notifications.turn-off': ['you'],
+    'notifications.change-settings': ['you'],
+
+    // Only the feature's own worker sends one.
+    'notifications.push': [],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you'],

@@ -9,6 +9,7 @@ import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
+import { createNotifications } from '@heynixie/notifications';
 import { createRules } from '@heynixie/rules';
 import type { RuledTask } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
@@ -60,6 +61,8 @@ export function buildNixieFeatures(
     fixedTokens: readerTokenDigests.map((digest) => ({ sessionKind: READER_KIND, digest })),
     origin,
     transport: WEB_TRANSPORT,
+
+    onSessionEnd: [(wired, sessionID) => notifications.handleSessionEnd(wired, sessionID)],
 
     // The vault reads a passkey through devices, so each takes the other's ports as it calls them.
     passkeyHooks: {
@@ -156,6 +159,20 @@ export function buildNixieFeatures(
     listKeptFiles: parts.fileStorage?.isInStore === false ? files.listKept : null,
   });
 
+  // Each source adds itself here, with the page where the user deals with it.
+  const notifications = createNotifications({
+    sources: [
+      { label: 'Approvals', page: '/approvals', ...ruling.waiting },
+      { label: 'Models', page: '/models', ...modelChoice.readWaiting },
+    ],
+    origin,
+    readZone,
+    pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
+    isSessionLive: signedIn.isSessionLive,
+    hasLock: signedIn.hasLock,
+    readLastShownAtMs: () => parts.live?.readLastShownAtMs() ?? null,
+  });
+
   const health = createHealth({
     checks: [
       ...(parts.checks ?? []),
@@ -195,6 +212,7 @@ export function buildNixieFeatures(
       health.feature,
       backups.feature,
       vault.feature,
+      notifications.feature,
       ...assistant.features,
     ] as const,
     services: [

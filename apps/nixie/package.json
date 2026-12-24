@@ -34,6 +34,7 @@
     "@heynixie/models": "workspace:*",
     "@heynixie/network": "workspace:*",
     "@heynixie/notebook": "workspace:*",
+    "@heynixie/notifications": "workspace:*",
     "@heynixie/reminders": "workspace:*",
     "@heynixie/rules": "workspace:*",
     "@heynixie/sandbox": "workspace:*",

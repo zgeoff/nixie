@@ -5,6 +5,7 @@ import type { VaultOptions } from '@heynixie/vault';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
+import { startNotifiedNixie } from './test-utils/start-notified-nixie.ts';
 
 async function setupTest() {
   const testHost = await startAssistantTestHost();
@@ -61,4 +62,44 @@ test('it gives the vault no passkey reads of devices until devices is given the 
 
   expectTypeOf(alone).not.toExtend<PasskeyReads>();
   expectTypeOf(connected).toExtend<PasskeyReads>();
+});
+
+test('it tells a browser of a waiting card, unasked, once no page was on screen for 2 minutes', async () => {
+  const notified = await startNotifiedNixie();
+  const phone = await notified.addBrowser('Potting shed phone');
+
+  const shownAtMs = notified.clock.now();
+
+  notified.page.shownAtMs = shownAtMs;
+
+  await notified.raiseCard();
+
+  notified.clock.advance(90_000);
+
+  await notified.passUntil(() => phone.listReceived().length > 0);
+
+  const waitedMs = (notified.posted[0]?.atMs ?? 0) - shownAtMs;
+
+  expect([phone.listReceived(), waitedMs >= 120_000]).toStrictEqual([
+    [
+      {
+        text: 'nixie has 1 thing for you.',
+        link: 'https://nixie.example/approvals',
+        isLoud: true,
+      },
+    ],
+    true,
+  ]);
+});
+
+test('it sends nothing to a browser that signed out', async () => {
+  const notified = await startNotifiedNixie();
+  const laptop = await notified.addBrowser('Seed ledger laptop');
+  const phone = await notified.addBrowser('Potting shed phone');
+  const signedOut = await laptop.you.act('devices.sign-out', {});
+
+  await notified.raiseCard();
+  await notified.passUntil(() => phone.listReceived().length > 0);
+
+  expect([signedOut.kind, laptop.listReceived()]).toStrictEqual(['done', []]);
 });
