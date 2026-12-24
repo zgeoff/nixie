@@ -9,6 +9,7 @@ import { parseServerFacts } from './parse-server-facts.ts';
 import { parseSignInBegan } from './parse-sign-in-began.ts';
 import { parseSignInFound } from './parse-sign-in-found.ts';
 import { parseSignedIn } from './parse-signed-in.ts';
+import { MAX_KEPT_A_DAY } from './pick-asks-again.ts';
 import { pickGone } from './pick-gone.ts';
 
 export interface ServerList {
@@ -76,6 +77,7 @@ export function createServerList(): ServerList {
               id,
               listing: null,
               gone: [],
+              keptAtMs: [],
               isUnhealthy: false,
             });
 
@@ -85,6 +87,7 @@ export function createServerList(): ServerList {
             change(id, (server) => ({
               ...server,
               ...parseServerFacts(kind, event.data, server),
+              keptAtMs: [],
               isUnhealthy: false,
             }));
 
@@ -118,7 +121,12 @@ export function createServerList(): ServerList {
           .with(MCP_KINDS.listed, () => {
             const listing = parseListed(event.data);
 
-            change(id, (server) => ({ ...server, listing, gone: pickGone(server, listing) }));
+            change(id, (server) => ({
+              ...server,
+              listing,
+              gone: pickGone(server, listing),
+              keptAtMs: [...server.keptAtMs, event.atMs].slice(-MAX_KEPT_A_DAY),
+            }));
           })
           .with(MCP_KINDS.healthChanged, () => {
             change(id, (server) => ({

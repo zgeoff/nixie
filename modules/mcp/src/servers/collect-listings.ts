@@ -1,6 +1,7 @@
 import type { ConnectedServer } from '../types.ts';
 import type { ListingRetry } from './build-listing-retry.ts';
 import { isSignInNeeded } from './is-sign-in-needed.ts';
+import { pickAsksAgain } from './pick-asks-again.ts';
 
 // When nixie last heard a server's tools, and how it failed since. A server that is not in the map
 // was not asked since nixie started, or since it last changed.
@@ -35,8 +36,13 @@ export function collectListings(
     .map((server) => {
       const known = times.get(server.id) ?? { listedAtMs: null, retry: null };
       const next = pickTimes(known, nowMs);
+      const notBeforeMs = pickAsksAgain(server, nowMs) ?? 0;
 
-      return { server, dueAtMs: next.dueAtMs, wakeAtMs: next.wakeAtMs };
+      return {
+        server,
+        dueAtMs: Math.max(next.dueAtMs, notBeforeMs),
+        wakeAtMs: Math.max(next.wakeAtMs, notBeforeMs),
+      };
     });
 
   return {

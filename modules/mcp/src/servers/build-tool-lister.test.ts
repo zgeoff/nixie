@@ -151,6 +151,83 @@ test('it tells the user every change of the tools, and each thread that may use 
   });
 });
 
+test('it keeps 10 lists of a server in a day, then asks it no more until the first is a day old', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  for (let hour = 1; hour <= 23; hour += 1) {
+    ctx.server.setTools([buildTool({ description: `Prunes tree ${String(hour)}.` })]);
+
+    await ctx.advance(3_600_000);
+  }
+
+  const [stopped] = await ctx.readServers();
+
+  const asked = ctx.countListings();
+
+  const kept = await ctx.host.readKindPayloads('mcp.listed');
+
+  await ctx.advance(3_600_000);
+
+  expect({
+    asked,
+    kept: kept.length,
+    stopped,
+    tools: ctx.listTools(),
+    askedAfterADay: ctx.countListings(),
+  }).toStrictEqual({
+    asked: 10,
+    kept: 10,
+    stopped: expect.objectContaining({ asksAgainAtMs: 86_400_000, trouble: null }),
+    tools: ['orchard.prune'],
+    askedAfterADay: 11,
+  });
+});
+
+test('it counts the lists of a day over a restart too', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  for (let hour = 1; hour <= 9; hour += 1) {
+    ctx.server.setTools([buildTool({ description: `Prunes tree ${String(hour)}.` })]);
+
+    await ctx.advance(3_600_000);
+  }
+
+  await ctx.restart();
+
+  expect(ctx.countListings()).toBe(10);
+});
+
+test('it asks a server that changed too often again once the user saves a change to it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  for (let hour = 1; hour <= 10; hour += 1) {
+    ctx.server.setTools([buildTool({ description: `Prunes tree ${String(hour)}.` })]);
+
+    await ctx.advance(3_600_000);
+  }
+
+  await ctx.you().act('mcp.connect', {
+    server: 'orchard',
+    url: 'https://orchard.example/mcp',
+    replaces: true,
+  });
+
+  await waitForQuiet();
+
+  const [server] = await ctx.readServers();
+
+  expect({ asked: ctx.countListings(), asksAgainAtMs: server?.asksAgainAtMs }).toStrictEqual({
+    asked: 11,
+    asksAgainAtMs: null,
+  });
+});
+
 test('it wakes nobody when the tools change', async () => {
   const ctx = await setupTest();
 

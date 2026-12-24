@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { ServerTimes } from '../servers/collect-listings.ts';
 import type { ServerList } from '../servers/create-server-list.ts';
 import { isSignInNeeded } from '../servers/is-sign-in-needed.ts';
+import { pickAsksAgain } from '../servers/pick-asks-again.ts';
 import { toReason } from '../servers/to-reason.ts';
 import type { ConnectedServer, MCPScope } from '../types.ts';
 
@@ -32,6 +33,9 @@ const listedServerSchema = z.object({
   signIn: signInSchema.nullable(),
   trouble: troubleSchema.nullable(),
   isUnhealthy: z.boolean(),
+
+  // Set while nixie leaves alone a server that changed its tools too often.
+  asksAgainAtMs: field.time().nullable(),
 
   // null until the first listing.
   tools: z.array(toolSchema).nullable(),
@@ -64,9 +68,11 @@ export function buildListServers(
       contacts: [],
     }),
     describe: () => ({ sentence: 'List the connected tool servers', fields: [] }),
-    apply: () =>
+    apply: (tx) =>
       done({
-        servers: list.list().map((server) => toListedServer(server, list.times.get(server.id))),
+        servers: list
+          .list()
+          .map((server) => toListedServer(server, list.times.get(server.id), tx.nowMs)),
         returnURL,
       }),
   };
@@ -74,7 +80,11 @@ export function buildListServers(
 
 type ListedServer = z.output<typeof listedServerSchema>;
 
-function toListedServer(server: ConnectedServer, times: ServerTimes | undefined): ListedServer {
+function toListedServer(
+  server: ConnectedServer,
+  times: ServerTimes | undefined,
+  nowMs: number,
+): ListedServer {
   const access = server.access;
   const retry = times?.retry ?? null;
 
@@ -91,6 +101,7 @@ function toListedServer(server: ConnectedServer, times: ServerTimes | undefined)
     trouble:
       retry === null ? null : { reason: toReason(retry.error), nextTryAtMs: retry.retryAtMs },
     isUnhealthy: server.isUnhealthy,
+    asksAgainAtMs: pickAsksAgain(server, nowMs),
     tools:
       server.listing?.tools.map((tool) => ({ name: tool.name, isReadOnly: tool.isReadOnly })) ??
       null,

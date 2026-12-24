@@ -224,6 +224,22 @@ test('it says what keeps a server from working and when nixie tries it again', a
   ]);
 });
 
+test('it says when nixie looks again at a server that changed its tools too often', async () => {
+  const ctx = setupTest({ servers: [buildMockServer({ asksAgainAtMs: 1_800_000_060_000 })] });
+
+  const status = await ctx.page.findByRole('status');
+
+  expect([status.textContent, status.querySelector('time')?.dateTime]).toStrictEqual([
+    expect.toSatisfy(
+      (text: string) =>
+        text.startsWith(
+          'This server changed its tools too often, so nixie stopped looking at them. It looks again ',
+        ) && text.endsWith(', or when you save a change to the server.'),
+    ),
+    '2027-01-15T08:01:00.000Z',
+  ]);
+});
+
 test('it finds the site of a server and opens it when you sign in', async () => {
   const ctx = setupTest({
     servers: [

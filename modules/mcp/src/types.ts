@@ -75,6 +75,9 @@ export interface ConnectedServer {
 
   // Each tool that it listed once and has dropped.
   readonly gone: readonly string[];
+
+  // When the last listings that nixie kept came, the oldest first, since the user last changed it.
+  readonly keptAtMs: readonly number[];
   readonly isUnhealthy: boolean;
 }
 

@@ -2403,6 +2403,7 @@ declare module '@heynixie/contract' {
             readonly nextTryAtMs: number;
           } | null;
           readonly isUnhealthy: boolean;
+          readonly asksAgainAtMs: number | null;
           readonly tools:
             | readonly {
                 // field: outside-text

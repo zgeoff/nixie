@@ -35,6 +35,12 @@ export function ServerRow(props: ServerRowProps): ReactNode {
           : {server.trouble.reason}. It tries again <ShownTime atMs={server.trouble.nextTryAtMs} />.
         </p>
       )}
+      {server.asksAgainAtMs === null ? null : (
+        <p role="status">
+          This server changed its tools too often, so nixie stopped looking at them. It looks again{' '}
+          <ShownTime atMs={server.asksAgainAtMs} />, or when you save a change to the server.
+        </p>
+      )}
       <ServerTools server={server} />
       {isChanging ? (
         <ServerForm

@@ -11,6 +11,7 @@ export function buildMockServer(overrides: Partial<ShownServer> = {}): ShownServ
     signIn: null,
     trouble: null,
     isUnhealthy: false,
+    asksAgainAtMs: null,
     tools: [{ name: 'count-trees', isReadOnly: true }],
     leftOut: [],
     gone: [],

@@ -12,6 +12,7 @@ export function buildConnectedServer(changed: Partial<ConnectedServer> = {}): Co
     coveredBy: null,
     listing: null,
     gone: [],
+    keptAtMs: [],
     isUnhealthy: false,
     ...changed,
   };
