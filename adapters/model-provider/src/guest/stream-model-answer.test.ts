@@ -1039,6 +1039,37 @@ test.each([
   expect([failed.at(-1), done.at(-1)]).toStrictEqual([refused, refused]);
 });
 
+test('it never calls a request free once a failure held a part of an answer, whatever comes after it', async () => {
+  const error = { code: 'rate_limit_exceeded', message: 'slow down' };
+
+  const output = [
+    {
+      type: 'message',
+      id: 'msg-1',
+      role: 'assistant',
+      status: 'incomplete',
+      content: [{ type: 'output_text', text: 'The peas', annotations: [] }],
+    },
+  ];
+
+  const ctx = setupTest([
+    {
+      kind: 'stream',
+      events: [
+        { type: 'response.failed', response: { status: 'failed', error, output, usage: null } },
+        { type: 'error', ...error },
+      ],
+    },
+  ]);
+
+  const events = await ctx.readEvents({
+    ...ctx.responsesProfile({ kind: 'api_key' }),
+    model: 'gpt-6.2-sol',
+  });
+
+  expect(events.at(-1)).not.toHaveProperty('isFree');
+});
+
 test('it answers a failed response.done with the usage it holds, on a ChatGPT plan', async () => {
   const ctx = setupTest([
     {

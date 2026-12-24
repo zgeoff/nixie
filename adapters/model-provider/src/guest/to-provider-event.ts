@@ -74,7 +74,7 @@ export function toProviderEvent(message: AssistantMessage, facts: AnswerFacts): 
       facts.errorResponse === null &&
       reportedUsage === null &&
       message.content.length === 0 &&
-      failure?.hasOutput !== true &&
+      !facts.events.some((event) => event.kind === 'failed' && event.hasOutput) &&
       REFUSALS.has(kind);
 
     return {
