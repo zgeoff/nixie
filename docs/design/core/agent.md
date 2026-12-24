@@ -358,9 +358,8 @@ sent with.
   restore says nothing.
 - A tool use that the model asked for before a restore, with no action recorded for it, ends as
   unknown when its operation may reach outside. nixie doesn't run it, because it may have gone out
-  after the copy was taken, and the model reads that nobody knows whether it ran. A use that changes
-  only the store runs once in the restored store. After a restart with no restore, both run under
-  their key.
+  after the copy was taken. The model reads that nixie doesn't know whether it ran. A use that
+  changes only the store runs once in the restored store.
 - `healthCheck` isn't ready once the conversation's turn gives up, or at the first refused model
   credential. Its reason gives the count and the kind of failure. It is read from the log, so a
   restart keeps it, and the model's next answer clears it. Its weight is `advice`. The distribution

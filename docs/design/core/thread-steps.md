@@ -93,8 +93,8 @@ interface Step<S extends Scope> {
     options?: { signal?: AbortSignal },
   ) => Promise<ActionResult | OverLimit>;
 
-  // True for an action that was asked for before a restore, that nothing here shows, and that may
-  // reach outside. askedSeq: the place in the log where it was asked for.
+  // True for an action asked for before a restore, with none recorded under its key, that may reach
+  // outside. askedSeq: the place in the log where it was asked for.
   mayHaveActed: (key: string, operation: string, askedSeq: number) => Promise<boolean>;
 }
 type OverLimit = { kind: 'over-limit'; operation: string; max: number };
@@ -219,11 +219,11 @@ After a restore:
   open task run or an open step, and each whose actions hadn't ended, with their number. A later
   start writes no second one.
 - No thread steps before that event is written.
-- The copy may lack an action that went out after it was taken, so its key protects nothing. Before
-  a step acts on something asked for before the restore, it calls `mayHaveActed`, and on true it
-  never acts under that key. An operation may reach outside when it has a `send` or a `prepare`, or
-  sets `startsWork`, as the one that starts a script does. Any other one changes only the store, so
-  the step runs it, once.
+- The copy may lack an action that went out after it was taken, so a repeat under its key may send
+  it again. Before a step acts on something asked for before the restore, it calls `mayHaveActed`,
+  and on true it never acts under that key. An operation may reach outside when it has a `send` or a
+  `prepare`, or sets `startsWork`, as the operation that starts a script does. Any other operation
+  changes only the store, so the step runs it once.
 - `mayHaveActed` goes by the log's order and never by a time, because the host that restored the
   copy may have a clock that runs behind.
 
