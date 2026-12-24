@@ -42,6 +42,6 @@ For the other triggers, change `when` in the JSON of `--task`:
 ## Gotchas
 
 - Use `advance-to-task` in place of `advance-clock`, and keep one task waiting at a time, because
-  nixie skips a time that comes too late.
+  nixie skips a repeating task's start when the clock moves too far past its time.
 - Queue the task's replies before any plain reply, because the task takes the first reply that fits
   its turn.

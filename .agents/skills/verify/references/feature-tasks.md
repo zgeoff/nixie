@@ -53,4 +53,5 @@ bun verify action advance-to-task --name 'Harbour log'
 ## Gotchas
 
 - Run `up --restart` after you stop a task that never ran, because its reply stays in the queue.
-- Give each task a new name, because `task --name` reads the one with the name that changed last.
+- Give each task a new name, because when tasks share a name, `task --name` reads only the one that
+  changed last.
