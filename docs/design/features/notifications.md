@@ -120,13 +120,13 @@ const notifications = createNotifications({
 
 Each acts for the browser whose session asks. All but `push` run from the page.
 
-| Operation         | Does                                                                                       | Refuses                                                    |
-| ----------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| `read`            | gives what the page shows. `publicKey` is null until the worker's first round              |                                                            |
-| `turn-on`         | keeps the browser's registration, in place of an older one of the same session or endpoint | an endpoint that isn't https, and a session that has ended |
-| `turn-off`        | forgets the browser's registration                                                         |                                                            |
-| `change-settings` | keeps your quiet hours, as two `HH:MM` times in your zone or `null`, and the two waits     | a start that equals the end, and a wait under 1 second     |
-| `push`            | sends one notification to one browser                                                      | a browser that is no longer on                             |
+| Operation         | Does                                                                                       | Refuses                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `read`            | gives what the page shows. `publicKey` is null until the worker's first round              |                                                                                                            |
+| `turn-on`         | keeps the browser's registration, in place of an older one of the same session or endpoint | an endpoint that isn't https, and a session that has ended                                                 |
+| `turn-off`        | forgets the browser's registration                                                         |                                                                                                            |
+| `change-settings` | keeps your quiet hours, as two `HH:MM` times in your zone or `null`, and the two waits     | a start that equals the end, a `batchSeconds` under 1, a `presenceSeconds` under 90, and a wait over a day |
+| `push`            | sends one notification to one browser                                                      | a browser that is no longer on                                                                             |
 
 - `read` changes nothing. The next three change only what nixie keeps, can be undone and widen no
   access, so the starter rules let them run.
@@ -134,6 +134,8 @@ Each acts for the browser whose session asks. All but `push` run from the page.
   is, with the count it shows, and records that it registered again.
 - When `turn-on` adds the first browser, it records what already waits as covered. Your phone then
   doesn't buzz for old cards.
+- A page on screen says so once a minute, and nixie counts each word of it for 90 seconds. So a
+  shorter `presenceSeconds` would alert you while you look at nixie.
 - If you delete the rule for `push`, a push raises a card: "Send one of your browsers a
   notification", with the push service's host.
 
@@ -178,9 +180,10 @@ const push = kit.operation({
 });
 ```
 
-`postWebPush` encrypts the payload with the `encrypt` function of the `web-push` package, which v1
-uses too. It builds the signed token itself, because the package wants the private key and secrets
-never gives one out.
+`postWebPush` encrypts the payload with `node:crypto`, as RFC 8291 says, and a test holds it to the
+RFC's own example. v1 uses the `web-push` package, which also wants the private key to sign with,
+and secrets never gives one out. What nixie would still take from it is one function, so the package
+stays out.
 
 | The push service answers  | The attempt                                                                                                          |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -205,11 +208,11 @@ feature's own events. Each round does this, in order:
 4. Read every source. An item is new when the last notice didn't cover its subject and `sinceMs`.
 5. Work out what is due:
 
-   | What is new                 | Due                                                                                                            |
-   | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
-   | an `alert` or `urgent` item | an alert to every browser                                                                                      |
-   | only `silent` items         | a silent notification to every browser that shows another count or none                                        |
-   | nothing                     | when the count changed, a silent one to each browser that shows a count. At zero: "Nothing waits for you now." |
+   | What is new                 | Due                                                                                                             |
+   | --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+   | an `alert` or `urgent` item | an alert to every browser                                                                                       |
+   | only `silent` items         | a silent notification to every browser that wasn't told this count                                              |
+   | nothing                     | a silent one to each browser that shows a count and wasn't told this one. At zero: "Nothing waits for you now." |
 
 6. Hold it, when one of these is true, and look again at the time given:
 
@@ -225,8 +228,15 @@ feature's own events. Each round does this, in order:
 8. Return the earliest of the times above and every source's `nextAtMs`.
 
 - A held round appends nothing, so the next one starts from what waits then.
-- When a call goes live between the notice and its pushes, each push ends as `held`. A notice whose
-  pushes were all held covers nothing, so its items are new again once the call ends.
+- When only some browsers are held, the others get their silent notification. That notice leaves the
+  new items out of what it covers, so a held browser still hears of them.
+- A browser was told a count once a notice went to it, also when the push then failed. So a push
+  service that refuses a push hears from nixie again only at the next change. A push that was held,
+  or that had nothing to say, told it nothing.
+- The attempt asks the same questions as step 6, because it can come long after the notice: a push
+  that waits for a busy service, or that a crash left for the next start. When a call is live, a
+  page is on screen or your quiet hours began, the push ends as `held`. A notice that reached no
+  browser, and had a push held, covers nothing, so its items are new again.
 - An alert ends as `nothing` when its attempt counts zero.
 - Quiet hours hold while the next `until` comes before the next `from`. `pickNextFire` of the timers
   package gives both, clock changes included.
@@ -348,13 +358,14 @@ rings.
 
 ```ts
 notifications.countRingable; // WiredReadPort<[], number>. How many browsers are on
-notifications.ring; // WiredPort<[{ link, endsAtMs, cause }], void>. In the commit that starts the call
+notifications.ring; // WiredPort<[{ link, endsAtMs, cause }], void>. In the commit that starts the call.
+// link is a path of nixie, such as /call?ring=cq4t7w. cause names the call
 notifications.readQuietEndMs; // WiredReadPort<[], number | null>. null outside quiet hours
 
 calls: {
-  isLive: calls.isCallLive, // holds every count back
-  isRinging: calls.isRinging, // read by the attempt. A ring that ended sends nothing
-  onRung: calls.noteRung, // once, when every push of the ring has ended: how many browsers it reached
+  isLive: calls.isCallLive, // WiredReadPort<[], boolean>. Holds every count back
+  isRinging: calls.isRinging, // WiredReadPort<[cause], boolean>. A ring that ended sends nothing
+  onRung: calls.noteRung, // WiredPort<[{ cause, reached }], void>. Once, when every push has ended
 }
 ```
 
