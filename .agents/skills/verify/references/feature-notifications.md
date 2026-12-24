@@ -44,6 +44,9 @@ has no push. To check quiet hours, fill in "From" and "Until" with hours that in
 "Save" in that form by its ref, and raise another card. Its push comes once you press "Clear" and
 move the clock again.
 
+Press "Turn off", raise another card, and check that no push comes. Turn notifications on again,
+raise a card, press "Sign out" before you move the clock, and check the same.
+
 To see a silent change, press "Reject" on the card in `/approvals`, and move the clock. To see the
 hidden count, make the browser lock by itself before you raise a card, as in the
 [lock map](feature-lock.md).

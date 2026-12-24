@@ -181,9 +181,10 @@ const push = kit.operation({
 ```
 
 `postWebPush` encrypts the payload with `node:crypto`, as RFC 8291 says, and a test holds it to the
-RFC's own example. v1 uses the `web-push` package, which also wants the private key to sign with,
-and secrets never gives one out. What nixie would still take from it is one function, so the package
-stays out.
+RFC's own example. It pads each payload to 1 KiB, because the length of a push would tell the push
+service which page the notice links. v1 uses the `web-push` package, which also wants the private
+key to sign with, and secrets never gives one out. What nixie would still take from it is one
+function, so the package stays out.
 
 | The push service answers  | The attempt                                                                                                          |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -239,6 +240,10 @@ feature's own events. Each round does this, in order:
   browser, and had a push held, covers nothing, so its items are new again.
 - An alert ends as `nothing` when its attempt counts zero, and so does a push when there is a later
   count for the same browser.
+- When something else changes while an alert still waits for a busy push service, and no browser has
+  got it, the next notice is an alert again and brings the same items. A silent count would take the
+  alert's place, and your phone would never sound.
+- A push that nixie's stop cut short before it went keeps no outcome, so the next start sends it.
 - Quiet hours hold while the next `until` comes before the next `from`. `pickNextFire` of the timers
   package gives both, clock changes included.
 
@@ -314,7 +319,7 @@ is an `alert`, and an unfinished vault entry is `silent`.
 - Every `turn-on` that keeps something makes a new browser subject. A late "gone" about an old
   registration then can't remove the new one.
 - Whatever turns a browser off calls `tx.forget` on it, which erases the endpoint and the keys, in
-  the action that brought them too.
+  the action that brought them too. An export of the log leaves both out while the browser is on.
 
 ### In your browser
 
@@ -372,6 +377,8 @@ calls: {
   onRung: calls.noteRung, // WiredPort<[{ cause, reached }], void>. Once, when every push has ended
 }
 ```
+
+A link that resolves outside nixie fails the commit that starts the call, because a tap opens it.
 
 A ring goes out through quiet hours and while you look at nixie. The calls feature decides whether
 to ring at all.
