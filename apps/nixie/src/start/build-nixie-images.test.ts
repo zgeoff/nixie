@@ -126,22 +126,15 @@ async function setupTest() {
   };
 }
 
-test('it draws and edits with each provider without asking, once you connect them', async () => {
+test('it draws a picture and changes it without asking, once a provider is connected', async () => {
   const ctx = await setupTest();
 
   await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
-  await ctx.act('images.connect', { provider: 'gemini', key: 'plum-plum-plum-plum' });
   await ctx.runTool('images_draw', { prompt: 'a heron at dawn' });
 
   const [heron] = await ctx.readImages();
 
   await ctx.runTool('images_draw', { prompt: 'a stormy sky', fromImageID: heron?.imageID ?? '' });
-
-  await ctx.runTool('images_draw', {
-    prompt: 'the heron asleep',
-    fromImageID: heron?.imageID ?? '',
-    profile: 'google',
-  });
 
   const images = await ctx.readImages();
 
@@ -150,14 +143,33 @@ test('it draws and edits with each provider without asking, once you connect the
     requests: ctx.apis.requests.map((request) => [request.path, request.key]),
     cards: await ctx.readCards(),
   }).toStrictEqual({
-    prompts: ['the heron asleep', 'a stormy sky', 'a heron at dawn'],
+    prompts: ['a stormy sky', 'a heron at dawn'],
     requests: [
       ['/v1/images/generations', 'Bearer pear-pear-pear-pear'],
       ['/v1/images/edits', 'Bearer pear-pear-pear-pear'],
-      ['/v1beta/interactions', 'plum-plum-plum-plum'],
     ],
     cards: [],
   });
+});
+
+test('it draws with the other provider when the assistant names its profile', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'gemini', key: 'plum-plum-plum-plum' });
+  await ctx.runTool('images_draw', { prompt: 'a heron asleep', profile: 'google' });
+
+  const images = await ctx.readImages();
+
+  expect([images.map((image) => image.prompt), ctx.apis.requests]).toStrictEqual([
+    ['a heron asleep'],
+    [
+      {
+        path: '/v1beta/interactions',
+        key: 'plum-plum-plum-plum',
+        body: expect.stringContaining('a heron asleep'),
+      },
+    ],
+  ]);
 });
 
 test('it asks before a photo of yours leaves, and draws from it once you approve', async () => {

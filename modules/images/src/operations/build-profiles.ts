@@ -14,7 +14,7 @@ export function buildProfiles(
 ): Operation<ImagesScope, z.infer<typeof profilesInput>, z.infer<typeof listedProfiles>> {
   return {
     description:
-      "Lists the profiles that images_draw can draw with, each with its model, whether its provider is connected and whether it is the default. Use it when {{ owner.name }} asks for another model, or when a provider refused. A provider that isn't connected draws nothing until {{ owner.name }} connects it on the Images page.",
+      "Lists the profiles you can draw with, each with its model, whether its provider is connected and whether it is the default. Use it when {{ owner.name }} asks for another model, or when a provider refused. A provider that isn't connected draws nothing until {{ owner.name }} connects it on the Images page.",
     input: profilesInput,
     output: listedProfiles,
     impact: () => READS_IMAGES,

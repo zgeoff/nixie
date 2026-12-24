@@ -35,7 +35,7 @@ export function buildImport(
 
   return {
     description:
-      "Keeps a photo {{ owner.name }} sent, or a picture a code run made, as a picture of the library, and returns its new ID. Use it before you change the picture with images_draw, or use it there as a reference. To only look at a picture, use files_look, which keeps nothing. The library's copy is a PNG of at most 2048 pixels on its long side.",
+      "Keeps a photo {{ owner.name }} sent, or a picture a code run made, as a picture of the library, and returns its new ID. Use it before you draw a changed picture from it, or draw with it as a reference. To only look at a picture, use files_look, which keeps nothing. The library's copy is a PNG of at most 2048 pixels on its long side.",
     input: importInput,
     output: importedImage,
     refusal: importRefusal,
