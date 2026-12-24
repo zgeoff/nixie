@@ -94,7 +94,7 @@ test('it opens a lock that an earlier nixie made with the recovery code it showe
   expect(key).toBe('OY14c9wo3kKKcXw2Rzwkv23PqXfax_4vRdnQyXjGztY');
 });
 
-test('it opens nothing with another recovery code', () => {
+test('it opens nothing with another recovery code', async () => {
   const ctx = setupTest();
 
   const opened = openPrivateKey(ctx.opening, {
@@ -102,5 +102,5 @@ test('it opens nothing with another recovery code', () => {
     code: new Uint8Array(32).fill(7),
   });
 
-  expect(opened).rejects.toThrow('That recovery code opens nothing here');
+  await expect(opened).rejects.toThrow('That recovery code opens nothing here');
 });
