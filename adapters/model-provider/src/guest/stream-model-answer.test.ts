@@ -1647,9 +1647,10 @@ test('it sends the call and the result of a Messages answer to a Responses model
     },
   );
 
-  const body = ctx.scripted.requests[0]?.body ?? '{}';
+  const sent = ctx.scripted.requests[0]?.body ?? '{}';
+  const body: unknown = JSON.parse(sent);
 
-  expect({ body: JSON.parse(body), hasReasoning: body.includes('needs water') }).toMatchObject({
+  expect({ body, hasReasoning: sent.includes('needs water') }).toMatchObject({
     body: {
       input: expect.arrayContaining([
         expect.objectContaining({ type: 'function_call', call_id: 'toolu_9', name: 'beds_water' }),
