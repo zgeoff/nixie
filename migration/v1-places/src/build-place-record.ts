@@ -15,7 +15,7 @@ export interface PlaceIDs {
 export function buildPlaceRecord(
   place: PlannedPlace,
   ids: PlaceIDs,
-  target: Pick<StagedStore, 'actors' | 'eventIDOf' | 'fingerprint'>,
+  target: Pick<StagedStore, 'actors' | 'fingerprint'>,
 ): ImportRecord {
   const clear: PlaceAddedClear = {
     kind: place.kind,
@@ -33,10 +33,9 @@ export function buildPlaceRecord(
     kind: 'places.added',
     subject: { type: PLACE_SUBJECT_TYPE, id: ids.placeID },
     shortID: ids.shortID,
-    references: place.sequences.map((sequence) => ({
-      role: 'copied-from',
-      target: { type: 'event', id: target.eventIDOf(sequence) },
-    })),
+
+    // No reference to v1's records of the place: a forget of one would then lift a block with no tap.
+    references: [],
     clear: { ...clear },
     content: { kind: 'present', payload: { ...payload } },
   };

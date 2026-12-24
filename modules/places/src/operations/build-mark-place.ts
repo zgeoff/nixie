@@ -5,13 +5,13 @@ import { WIDENS_PLACES } from '../constants.ts';
 import { writeEntry } from '../state/write-entry.ts';
 import type { PlacesOptions, PlacesScope } from '../types.ts';
 import { describePlaceRefusal } from './describe-place-refusal.ts';
+import { formatAskedPlace } from './format-asked-place.ts';
 import { placeFields, placeOutput } from './place-fields.ts';
 import { placeRefusal } from './place-refusal.ts';
 import type { PlaceRefusal } from './place-refusal.ts';
 import { readIsPageClosed } from './read-is-page-closed.ts';
 import { readWantedPlace } from './read-wanted-place.ts';
 import type { ReadPlace, WantedPlace } from './read-wanted-place.ts';
-import { toOneLine } from './to-one-line.ts';
 import { toPlaceID } from './to-place-id.ts';
 
 const markInput = z.strictObject({
@@ -62,7 +62,7 @@ export function buildMarkPlace(
     describe: (input) => ({
       sentence: 'Mark a place known',
       fields: [
-        { label: 'Place', value: input.place },
+        { label: 'Place', value: formatAskedPlace(input.place, 'known') },
         ...(input.name === undefined ? [] : [{ label: 'Name', value: input.name }]),
       ],
     }),
@@ -83,7 +83,7 @@ export function buildMarkPlace(
         kind: wanted.place.kind,
         text: wanted.text,
         level: 'known',
-        name: input.name === undefined ? null : toOneLine(input.name),
+        name: input.name ?? null,
         addedBy: input.onCard === true ? 'card' : 'you',
       });
 

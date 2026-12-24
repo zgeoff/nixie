@@ -10,7 +10,6 @@ import { placeRefusal } from './place-refusal.ts';
 import type { PlaceRefusal } from './place-refusal.ts';
 import { readIsPageClosed } from './read-is-page-closed.ts';
 import { readPlaceLine } from './read-place-line.ts';
-import { toOneLine } from './to-one-line.ts';
 
 const input = z.strictObject({
   placeID: placeFields.placeID,
@@ -74,7 +73,7 @@ export function buildRenamePlace(
         kind: 'places.changed',
         subject: { type: PLACE_SUBJECT_TYPE, id: asked.placeID },
         clear: { isRenamed: true },
-        payload: { name: asked.name === null ? null : toOneLine(asked.name) },
+        payload: { name: asked.name },
       });
 
       return done(null);

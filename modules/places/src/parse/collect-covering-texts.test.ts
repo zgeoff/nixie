@@ -31,6 +31,18 @@ test.each<[string, PlaceLevel, readonly string[]]>([
     'blocked',
     ['sam+news@example.org', 'sam@example.org', '@example.org', '@*.example.org', '@*.org'],
   ],
+  [
+    'sam+news+daily@example.org',
+    'blocked',
+    [
+      'sam+news+daily@example.org',
+      'sam+news@example.org',
+      'sam@example.org',
+      '@example.org',
+      '@*.example.org',
+      '@*.org',
+    ],
+  ],
   ['+447700900123', 'blocked', ['+447700900123']],
 ])(
   '#collectCoveringTexts names each entry that covers %s once it is %s',

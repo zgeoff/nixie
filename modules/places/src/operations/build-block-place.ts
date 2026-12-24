@@ -9,13 +9,13 @@ import { writeEntry } from '../state/write-entry.ts';
 import { writeLevel } from '../state/write-level.ts';
 import type { PlacesOptions, PlacesScope } from '../types.ts';
 import { describePlaceRefusal } from './describe-place-refusal.ts';
+import { formatAskedPlace } from './format-asked-place.ts';
 import { placeFields, placeOutput } from './place-fields.ts';
 import { placeRefusal } from './place-refusal.ts';
 import type { PlaceRefusal } from './place-refusal.ts';
 import { readIsPageClosed } from './read-is-page-closed.ts';
 import { readWantedPlace } from './read-wanted-place.ts';
 import type { ReadPlace, WantedPlace } from './read-wanted-place.ts';
-import { toOneLine } from './to-one-line.ts';
 import { toPlaceID } from './to-place-id.ts';
 
 const blockInput = z.strictObject({
@@ -74,7 +74,7 @@ export function buildBlockPlace(
     },
     describe: (input) => ({
       sentence: 'Block a place',
-      fields: [{ label: 'Place', value: input.place }],
+      fields: [{ label: 'Place', value: formatAskedPlace(input.place, 'blocked') }],
     }),
     apply: async (tx, input) => {
       const read = await readBlockable(tx, input);
@@ -97,7 +97,7 @@ export function buildBlockPlace(
         kind: wanted.place.kind,
         text: wanted.text,
         level: 'blocked',
-        name: input.name === undefined ? null : toOneLine(input.name),
+        name: input.name ?? null,
         addedBy: 'you',
       });
 

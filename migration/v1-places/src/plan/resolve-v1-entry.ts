@@ -1,3 +1,4 @@
+import { toOneLine } from '@heynixie/places';
 import { isRecord } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { V1PlaceRecord, V1PlaceRow } from '../types.ts';
@@ -21,7 +22,7 @@ export function resolveV1Entry(
     const domain = row.domain === null || !row.hasSubdomains ? row.domain : `*.${row.domain}`;
     const pattern = domain === null || row.kind === 'site' ? domain : `*@${domain}`;
 
-    return { pattern, place: parseOptionalPattern(pattern), name: toOneLine(row.name) };
+    return { pattern, place: parseOptionalPattern(pattern), name: toName(row.name) };
   }
 
   const added = records.get(row.addedSequence)?.fields ?? null;
@@ -29,7 +30,7 @@ export function resolveV1Entry(
 
   // v1 falls back to the first name when the record that changed it is gone.
   const named = isRecord(changed) && 'name' in changed ? changed : added;
-  const name = toOneLine(toText(named?.['name']));
+  const name = toName(toText(named?.['name']));
 
   if (row.origin === 'contact') {
     const pattern = toText(added?.['destination']);
@@ -49,11 +50,8 @@ function parseOptionalPattern(pattern: string | null): ReadablePlace | null {
 }
 
 // nixie puts a name on cards, so it keeps none that could pass for a line of its own.
-function toOneLine(name: string | null): string | null {
-  const line = (name ?? '')
-    .replaceAll(/\p{Bidi_Control}/gu, '')
-    .replaceAll(/[\s\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
-    .trim();
+function toName(name: string | null): string | null {
+  const line = toOneLine(name ?? '');
 
   return line === '' ? null : line;
 }

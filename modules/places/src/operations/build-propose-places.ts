@@ -1,7 +1,7 @@
 import { done, field } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
-import { PLACE_SUBJECT_TYPE, PROPOSED_LIMIT, WHY_LIMIT, WIDENS_PLACES } from '../constants.ts';
+import { PLACE_SUBJECT_TYPE, PROPOSED_LIMIT, WIDENS_PLACES } from '../constants.ts';
 import { formatPlaceWords } from '../parse/format-place-words.ts';
 import { writeEntry } from '../state/write-entry.ts';
 import { writeLevel } from '../state/write-level.ts';
@@ -13,7 +13,6 @@ import type { PlaceRefusal } from './place-refusal.ts';
 import { readWantedPlace } from './read-wanted-place.ts';
 import type { ReadPlace, WantedPlace } from './read-wanted-place.ts';
 import { renderProposal } from './render-proposal.ts';
-import { toOneLine } from './to-one-line.ts';
 import { toPlaceID } from './to-place-id.ts';
 
 const levelField = z.enum(['known', 'blocked']);
@@ -24,11 +23,7 @@ const proposedPlace = z.strictObject({
     'known lets a rule for the places {{ owner.name }} knows cover it, such as one that sends without asking. blocked keeps nixie from ever reaching it.',
   ),
   name: placeFields.name.exactOptional(),
-  why: z
-    .string()
-    .min(1)
-    .max(WHY_LIMIT)
-    .describe('Why, in one short sentence that {{ owner.name }} reads on the card.'),
+  why: placeFields.why,
 });
 
 const proposeInput = z.strictObject({
@@ -102,8 +97,8 @@ export function buildProposePlaces(
               {
                 wanted: one.read.wanted,
                 level: one.asked.level,
-                name: one.asked.name === undefined ? null : toOneLine(one.asked.name),
-                why: toOneLine(one.asked.why),
+                name: pickNewName(one.read.wanted, one.asked.name),
+                why: one.asked.why,
               },
             ]
           : [],
@@ -230,6 +225,11 @@ function collectRefusals(
       ? [{ kind: 'yours', place: text }]
       : [];
   });
+}
+
+// A yes names only an entry that it adds, so the card shows a name for no other.
+function pickNewName(wanted: WantedPlace, name: string | undefined): string | null {
+  return wanted.isOwn || wanted.row !== null ? null : (name ?? null);
 }
 
 function isLift(proposed: ProposedPlace): boolean {

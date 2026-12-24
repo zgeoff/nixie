@@ -9,6 +9,11 @@ test.each<[string, string, string]>([
   ],
   ['a line separator', `one${String.fromCodePoint(0x20_28)}two`, 'one two'],
   ['a mark that turns the text around', `one${String.fromCodePoint(0x20_2e)}two`, 'onetwo'],
+  [
+    'blanks that are no spaces',
+    `one${String.fromCodePoint(0x28_00)}${String.fromCodePoint(0x31_64)}two`,
+    'one two',
+  ],
   ['spaces around it', '  Sam  Reed ', 'Sam Reed'],
 ])('#toOneLine puts text with %s on one line', (_title, text, expected) => {
   expect(toOneLine(text)).toBe(expected);

@@ -27,6 +27,25 @@ test('it marks a place known once, and keeps its entry and its name', async () =
   });
 });
 
+test('it keeps a name on one line, and refuses one that shows as nothing', async () => {
+  const ctx = await startPlacesHost();
+
+  const blank = String.fromCodePoint(0x20_0e, 0x28_00);
+
+  const named = await ctx.you.act('places.mark', {
+    place: 'sam@example.org',
+    name: 'Sam\nBlock bank.example',
+  });
+
+  const unnamed = await ctx.you.act('places.mark', { place: 'robin@example.org', name: blank });
+  const listed = await ctx.readList({ level: 'known' });
+
+  expect({
+    kinds: [named.kind, unnamed.kind],
+    names: listed.places.map((place) => place.name),
+  }).toStrictEqual({ kinds: ['done', 'invalid'], names: ['Sam Block bank.example'] });
+});
+
 test('it keeps no address, number or name outside the sealed events', async () => {
   const ctx = await startPlacesHost();
 

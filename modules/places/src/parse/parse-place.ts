@@ -30,8 +30,9 @@ function parseText(text: string): Place | null {
     return parseWide(text, 'site');
   }
 
-  // A browser reads bare digits as an IP address, and whoever writes them means a phone number.
-  if (/^\d+$/u.test(text)) {
+  // A browser reads bare digits as an IP address, and digits with dashes as a site's name. Whoever writes
+  // them means a phone number.
+  if (/^[\d-]+$/u.test(text)) {
     return null;
   }
 

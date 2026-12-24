@@ -67,7 +67,13 @@ test('it says on the card that a yes lifts a block, and names that effect only t
 
   expect({ fields: card.drawn.fields, detail: card.detail }).toMatchObject({
     fields: [
-      { label: 'Places' },
+      {
+        label: 'Places',
+
+        // the entry keeps the name it has, so the card gives no new one
+        value:
+          'Know shop.example: You order here.\nBlock ads.example and every subdomain: It follows you around.',
+      },
       {
         label: 'Lifts a block',
         value: 'You blocked shop.example. Your yes lets nixie reach it again.',

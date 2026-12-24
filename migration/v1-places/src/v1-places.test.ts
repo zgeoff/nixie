@@ -172,6 +172,8 @@ function setupTest() {
           return asked.answer !== null;
         },
         forget: (id: string) => you.act('kernel.forget', { subject: { type: 'places.place', id } }),
+        forgetThread: (id: string) =>
+          you.act('kernel.forget', { subject: { type: 'history.thread', id } }),
 
         // Whether each v1 record still opens in the imported history.
         readHistory: (sequences: readonly number[]) =>
@@ -348,6 +350,46 @@ test('it erases the v1 records of a place, its removal included, once you forget
     forgotten: 'done',
     history: ['erased', 'present', 'erased'],
   });
+});
+
+test('it keeps a block when you forget the v1 thread that a record of the place is on', async () => {
+  const ctx = setupTest();
+
+  const outcome = await ctx.importV1({
+    places: [
+      {
+        placeID: 'p-ads',
+        shortID: 'bb2',
+        addedSequence: 20,
+        domain: 'ads.example',
+        trust: 'blocked',
+      },
+    ],
+    sealed: [
+      {
+        record: buildV1Record({
+          sequence: 21,
+          kind: 'places.acted',
+          thread: 'conversation',
+          payload: '{}',
+        }),
+        keyID: 'a1a10000-0000-4000-8000-000000000001',
+        content: '{"placeID":"p-ads","shortID":"bb2"}',
+      },
+    ],
+    blocked: { sites: ['ads.example'], personal: [] },
+  });
+
+  invariant(outcome.kind === 'imported', () => `no import: ${JSON.stringify(outcome)}`);
+
+  const started = await ctx.startImported();
+  const forgotten = await started.forgetThread('conversation');
+
+  expect({
+    forgotten: forgotten.kind,
+    history: await started.readHistory([21]),
+    isBlocked: await started.readIsBlocked('ads.example'),
+  }).toStrictEqual({ forgotten: 'done', history: ['erased'], isBlocked: true });
 });
 
 test('it refuses the import for a block it can not bring in, and never says what the place is', async () => {

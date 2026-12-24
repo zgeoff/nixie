@@ -18,7 +18,7 @@ export function collectCoveringTexts(place: Place, level: PlaceLevel): readonly 
     ])
     .with({ kind: 'address' }, (address) => [
       formatPlace(address),
-      ...(level === 'blocked' ? collectPlainAddress(address.local, address.host) : []),
+      ...(level === 'blocked' ? collectShorterAddresses(address.local, address.host) : []),
       `@${address.host}`,
       ...collectSelfAndParents(address.host).map((host) => `@*.${host}`),
     ])
@@ -34,8 +34,10 @@ function collectSelfAndParents(host: string): readonly string[] {
   return labels.map((_label, index) => labels.slice(index).join('.'));
 }
 
-function collectPlainAddress(local: string, host: string): readonly string[] {
-  const plus = local.indexOf('+');
+// The address without its last plus part, then without the last two, down to the plain one.
+function collectShorterAddresses(local: string, host: string): readonly string[] {
+  const plus = local.lastIndexOf('+');
+  const shorter = local.slice(0, Math.max(plus, 0));
 
-  return plus > 0 ? [`${local.slice(0, plus)}@${host}`] : [];
+  return shorter === '' ? [] : [`${shorter}@${host}`, ...collectShorterAddresses(shorter, host)];
 }
