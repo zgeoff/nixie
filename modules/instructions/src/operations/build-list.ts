@@ -43,7 +43,11 @@ export function buildList(
               body: found?.body ?? null,
             });
 
-            return 'text' in read
+            // Nothing of yours is left in a prompt that this nixie doesn't have.
+            const isEmpty =
+              'parts' in read && read.parts.length === 0 && read.template.yours === null;
+
+            return 'text' in read || (isEmpty && !here.includes(prompt))
               ? []
               : [
                   {

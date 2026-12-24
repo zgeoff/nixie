@@ -1,18 +1,4 @@
-// What v1 filled into a prompt, or named as a part of one, and this release has no more, each with why.
-export const RETIRED_NAMES: ReadonlyMap<string, string> = new Map([
-  [
-    'skillCatalog',
-    'the list of skills now reaches the model beside the prompt, so the import leaves it out',
-  ],
-  [
-    'deferredTools',
-    'the list of tools to load now reaches the model beside the prompt, so the import leaves it out',
-  ],
-  [
-    'task.reportTargetSentence',
-    'a report now always goes to the conversation, so the import leaves out the sentence that says where',
-  ],
-]);
+import { RETIRED_NAMES } from '../constants.ts';
 
 export interface RewrittenPrompt {
   readonly text: string;

@@ -8,7 +8,8 @@ import {
   versionsOutputSchema,
 } from '../schema/constants.ts';
 import type { ReadRefusal } from '../schema/constants.ts';
-import { readHeldPrompt, readPromptVersion } from '../state/read-held-prompt.ts';
+import { readHeldPrompt } from '../state/read-held-prompt.ts';
+import { readPromptVersion } from '../state/read-prompt-version.ts';
 import { READ_IMPACT } from './constants.ts';
 import { describePrompt } from './describe-prompt.ts';
 import { describeReadRefusal } from './describe-read-refusal.ts';

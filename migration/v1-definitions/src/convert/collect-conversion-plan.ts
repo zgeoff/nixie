@@ -1,8 +1,9 @@
 import type { ConversionItem } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
+import { RETIRED_NAMES } from '../constants.ts';
 import type { ConversionAct, ConversionPlan } from '../types.ts';
 import { rewriteCoveredTools } from './rewrite-covered-tools.ts';
-import { RETIRED_NAMES, rewriteRetiredSlots } from './rewrite-retired-slots.ts';
+import { rewriteRetiredSlots } from './rewrite-retired-slots.ts';
 
 const MANIFEST_PATH = 'nixie.yaml';
 const PERSONA_PATH = 'persona.md';

@@ -383,6 +383,33 @@ test('it lists the prompts of this nixie, and one that a release dropped with wo
   ]);
 });
 
+test('it lists a dropped prompt no more once its last part is reset', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('instructions.edit', {
+    prompt: 'label',
+    part: 'front',
+    version: null,
+    body: 'Write neatly.',
+  });
+
+  const next = await ctx.upgrade({ placements: ctx.release.placements });
+
+  await next.owner.act('instructions.edit', {
+    prompt: 'label',
+    part: 'front',
+    version: 1,
+    reset: true,
+  });
+
+  const listed = await next.owner.act('instructions.list', {});
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: { prompts: [{ prompt: 'session' }, { prompt: 'task' }] },
+  });
+});
+
 test('it stores a text without its byte order mark, with LF line endings and no trailing break', async () => {
   const ctx = await setupTest();
 
@@ -547,6 +574,28 @@ test.each([
   });
 
   expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'hidden-character' } });
+});
+
+test('it refuses an edit from the assistant whose changes build a hidden character from halves', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('instructions.edit', { prompt: 'persona', version: null, body: 'Be calm.' });
+
+  // two halves that show as a mark each, and as nothing once the second change joins them
+  const result = await ctx.assistant.act('instructions.edit', {
+    prompt: 'persona',
+    version: 1,
+    changes: [
+      { find: 'Be calm.', replace: `Be calm.${String.fromCodePoint(0xdb_40)}#` },
+      { find: '#', replace: String.fromCodePoint(0xdc_48) },
+    ],
+    reason: 'Tidy it.',
+  });
+
+  expect(result).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'hidden-character', codePoint: 'U+DB40' },
+  });
 });
 
 test('it takes a joined emoji from the owner, whose joiner shows as nothing', async () => {

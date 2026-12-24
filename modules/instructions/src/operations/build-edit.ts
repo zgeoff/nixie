@@ -13,7 +13,8 @@ import type { EditInput, EditRefusal } from '../schema/constants.ts';
 import type { PromptBody } from '../schema/prompt-body-schema.ts';
 import { collectUsedOverrides } from '../state/collect-used-overrides.ts';
 import { pickPromptName } from '../state/pick-prompt-name.ts';
-import { readHeldPrompt, readPromptVersion } from '../state/read-held-prompt.ts';
+import { readHeldPrompt } from '../state/read-held-prompt.ts';
+import { readPromptVersion } from '../state/read-prompt-version.ts';
 import type { HeldPrompt } from '../types.ts';
 import { buildReadOutput } from './build-read-output.ts';
 import { collectShapeIssues } from './collect-shape-issues.ts';
@@ -141,7 +142,10 @@ export function buildEdit(
   };
 }
 
-// The words that a card shows as nothing, or turned around, so nobody approves them unseen.
+const HALF_CHARACTER = /\p{Surrogate}/u;
+
+// The first character of an edit that its card shows as nothing, or turned around, so nobody approves
+// it unseen. Half of a character counts too, because two changes can join halves into a hidden one.
 function findHiddenCodePoint(draft: PromptEditDraft): string | null {
   const change = draft.change;
 
@@ -153,6 +157,13 @@ function findHiddenCodePoint(draft: PromptEditDraft): string | null {
           change.append ?? '',
           ...(change.changes ?? []).map((entry) => entry.replace),
         ];
+
+  const found = change === 'reset' ? [] : (change.changes ?? []).map((entry) => entry.find);
+  const [half] = [...found, ...words].flatMap((text) => HALF_CHARACTER.exec(text) ?? []);
+
+  if (half !== undefined) {
+    return `U+${(half.codePointAt(0) ?? 0).toString(16).toUpperCase()}`;
+  }
 
   const hidden = [...words, draft.reason ?? ''].flatMap((text) => findHiddenCharacter(text) ?? []);
 
