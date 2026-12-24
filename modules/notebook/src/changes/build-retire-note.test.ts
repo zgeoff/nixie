@@ -99,6 +99,7 @@ test('it asks nobody about a retire of a note whose words cannot be opened', asy
   expect({ result, judged: ctx.readJudged().length - before }).toStrictEqual({
     result: {
       kind: 'failed',
+      isPrivate: true,
       actionID: expect.any(String),
       reason: expect.stringContaining(`notebook event ${eventID} is damaged`),
     },

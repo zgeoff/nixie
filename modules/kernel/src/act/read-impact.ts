@@ -9,6 +9,7 @@ import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type { AnsweredAction, Impact, JudgedImpact } from '../types.ts';
 import { buildActionOrigin } from './build-action-origin.ts';
 import { describeError } from './describe-error.ts';
+import { PrivateReasonError } from './private-reason-error.ts';
 import type { ActDeps, ActionAsker, CardContacts } from './types.ts';
 
 export interface ImpactRequest {
@@ -34,6 +35,9 @@ export type ReadImpact =
   | {
       readonly kind: 'failed';
       readonly reason: string;
+
+      // The whole reason, when the reason leaves private words out.
+      readonly privateReason?: string;
 
       // what the impact read, which the reason can quote
       readonly reads: readonly SubjectRef[];
@@ -87,9 +91,15 @@ export async function readImpact(
       answers = borrowed.answers;
     }
   } catch (error) {
+    const describeFailure = (words: string): string =>
+      `the impact of ${installed.name} failed: ${words}`;
+
     return {
       kind: 'failed',
-      reason: `the impact of ${installed.name} failed: ${describeError(error)}`,
+      reason: describeFailure(describeError(error)),
+      ...(error instanceof PrivateReasonError
+        ? { privateReason: describeFailure(error.privateReason) }
+        : {}),
       reads,
     };
   }

@@ -1,17 +1,11 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import type { WaitMarks } from '../act/types.ts';
+import type { StoredInput, WaitMarks } from '../act/types.ts';
 import { withWriteSkippingWait } from '../act/with-write-skipping-wait.ts';
 import type { JsonObject } from '../core-tier/types.ts';
 import { writeHeldAnswer } from '../holds/write-held-answer.ts';
-import type {
-  Answerer,
-  KernelContext,
-  KernelParts,
-  KernelWriteTx,
-  StoredInput,
-} from '../kernel-parts.ts';
+import type { Answerer, KernelContext, KernelParts, KernelWriteTx } from '../kernel-parts.ts';
 import type { Answer, AnswerResult, Hold, Issue, UserEdit } from '../types.ts';
 import {
   buildAnswerSnapshot,

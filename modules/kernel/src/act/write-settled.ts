@@ -5,6 +5,8 @@ import type { JsonObject, JsonValue, SubjectRef } from '../core-tier/types.ts';
 import type { KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
 import { ACTION_SETTLED } from './constants.ts';
+import { isPrivateEnd } from './is-private-end.ts';
+import type { ActionPrivacy } from './is-private-end.ts';
 import { parsePlainData } from './parse-plain-data.ts';
 import { scrubResult } from './scrub-result.ts';
 import { scrubStrings } from './scrub-strings.ts';
@@ -38,6 +40,10 @@ export interface Settle {
   readonly result: SettledResult;
   readonly reads: readonly SubjectRef[];
   readonly stored: StoredForm;
+
+  // The result with the private words that the result leaves out, which only the read that asks for
+  // private words opens.
+  readonly opened?: SettledResult;
 
   // Subjects the result came from beyond those it names itself.
   readonly sources?: readonly SubjectRef[];
@@ -90,29 +96,26 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
         : {}),
       ...(settle.reach === undefined ? {} : { reach: [...settle.reach] }),
     },
-    payload: isRoutine ? { routine: true } : pickPayload(kept, settle.stored, ktx.scrubText),
+    payload: isRoutine
+      ? { routine: true }
+      : {
+          ...pickPayload(kept, settle.stored, ktx.scrubText),
+          ...(settle.opened === undefined
+            ? {}
+            : {
+                opened: pickStoredResult(actionID, scrubResult(settle.opened, ktx.scrubText))
+                  .stored,
+              }),
+        },
   });
 
   // The caller gets the secret output its operation declares whole; the log keeps none of it.
   return settle.stored.kind === 'value' && kept.result.kind === 'done' ? result : kept.result;
 }
 
-interface ActionPrivacy {
-  readonly isSummaryPrivate: boolean;
-  readonly hasPrivateLine: boolean;
-}
-
-// A refusal or a failure can quote the words of its action, so it is private when they are. A
-// refusal beside one private line stays open, because its feature chose the words of both.
 function markPrivateEnd(result: SettledResult, privacy: ActionPrivacy): SettledResult {
-  const isFailure =
-    result.kind === 'failed' || (result.kind === 'sent' && result.outcome.kind === 'failed');
-
-  const isPrivate =
-    (privacy.isSummaryPrivate && (result.kind === 'refused' || result.kind === 'failed')) ||
-    (privacy.hasPrivateLine && isFailure);
-
-  return isPrivate && isMatching({ kind: P.union('refused', 'failed', 'sent') }, result)
+  return isPrivateEnd(result, privacy) &&
+    isMatching({ kind: P.union('refused', 'failed', 'sent') }, result)
     ? { ...result, isPrivate: true }
     : result;
 }

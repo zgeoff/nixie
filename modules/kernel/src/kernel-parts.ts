@@ -5,7 +5,16 @@ import type { ActsInFlight } from './act/create-acts-in-flight.ts';
 import type { CauseGrants } from './act/create-cause-grants.ts';
 import type { PreparesInFlight } from './act/create-prepares-in-flight.ts';
 import type { readActionFacts } from './act/read-action-facts.ts';
-import type { ActionView, ActionsRequest, ReadActions, WaitMarks } from './act/types.ts';
+import type {
+  ActionView,
+  ActionsRequest,
+  EditedCheck,
+  ReadActions,
+  StoredInput,
+  StoredResult,
+  TouchedSubjects,
+  WaitMarks,
+} from './act/types.ts';
 import type {
   EventEnvelope,
   EventLog,
@@ -61,7 +70,6 @@ import type {
   HostPlan,
   IDSource,
   Impact,
-  Issue,
   JudgedImpact,
   KernelScope,
   LeftOut,
@@ -207,6 +215,9 @@ export type OutsideApply = (value: unknown, action: OutsideAction) => Promise<Ou
 
 export interface OutsideResult {
   readonly applied: Applied<unknown, unknown>;
+
+  // The same done result with the private words it leaves out, for the read that asks for them.
+  readonly opened?: Applied<unknown, unknown>;
 
   // The subjects the result derives from, such as the question and the action it answered.
   readonly sources: readonly SubjectRef[];
@@ -380,29 +391,6 @@ export type ResumeResult =
   | { readonly kind: 'held'; readonly by: readonly Hold[] }
   | { readonly kind: 'not-run'; readonly result: ActionResult };
 
-type EditedCheck = Extract<
-  ActionResult,
-  { kind: 'invalid' } | { kind: 'refused' } | { kind: 'failed' }
->;
-
-type ParsedInput =
-  | { readonly ok: true; readonly value: unknown }
-  | { readonly ok: false; readonly issues: readonly Issue[] };
-
-export type StoredInput =
-  | {
-      readonly kind: 'present';
-      readonly input: unknown;
-      readonly parse: (value: unknown) => ParsedInput;
-    }
-  | { readonly kind: 'erased' }
-
-  // Held, but its operation has gone, so nothing of it can run; only the words it kept show.
-  | { readonly kind: 'gone'; readonly detail: string }
-
-  // Held but unable to run, such as a damaged input.
-  | { readonly kind: 'unreadable'; readonly detail: string };
-
 export interface PolicyCheckRequest {
   readonly actionID: ActionID;
   readonly check: ActionCheck;
@@ -446,11 +434,6 @@ interface RejectedAsk {
   readonly heldAtMs: number | null;
 }
 
-export interface TouchedSubjects {
-  readonly reads: SubjectRef[];
-  readonly writes: SubjectRef[];
-}
-
 export interface Actions {
   readonly resume: (request: ResumeRequest) => Promise<ResumeResult>;
 
@@ -471,6 +454,20 @@ export interface Actions {
     ktx: KernelReadTx | KernelWriteTx,
     actionID: ActionID,
   ) => Promise<ActionResult>;
+
+  // The result as the log holds it, or null when the log holds none.
+  readonly readStoredResult: (
+    ktx: KernelReadTx | KernelWriteTx,
+    actionID: ActionID,
+  ) => Promise<StoredResult | null>;
+
+  // Whether an error of the action's own code can quote private words, for the input it holds and
+  // one the user edited it to.
+  readonly readIsFailurePrivate: (
+    ktx: KernelReadTx | KernelWriteTx,
+    actionID: ActionID,
+    edited?: readonly unknown[],
+  ) => Promise<boolean>;
   readonly checkPolicy: (ktx: KernelWriteTx, request: PolicyCheckRequest) => Promise<PolicyCheck>;
 
   readonly readAction: (

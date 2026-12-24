@@ -52,6 +52,9 @@ export type Judgement =
       readonly kind: 'failed';
       readonly reason: string;
 
+      // The whole reason, when the reason leaves private words out.
+      readonly privateReason?: string;
+
       // what the impact read, which the reason can quote
       readonly reads: readonly SubjectRef[];
 

@@ -1,13 +1,8 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { collectTouched } from '../act/collect-sources.ts';
-import type {
-  DrawnCard,
-  KernelParts,
-  KernelReadTx,
-  KernelWriteTx,
-  StoredInput,
-} from '../kernel-parts.ts';
+import type { StoredInput } from '../act/types.ts';
+import type { DrawnCard, KernelParts, KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import { toStoredContacts } from '../places/to-stored-contacts.ts';
 import type { QuestionID, WithdrawnBy } from '../types.ts';
 import type { Closing } from './close-question.ts';

@@ -11,6 +11,8 @@ import { buildPolicyFacts } from './build-policy-facts.ts';
 import { describeError } from './describe-error.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { parseActInput } from './parse-act-input.ts';
+import { PrivateReasonError } from './private-reason-error.ts';
+import { readIsFailurePrivate } from './read-action-privacy.ts';
 import { readActionView } from './read-action-view.ts';
 import { readImpact } from './read-impact.ts';
 import type { ActDeps, WaitMarks } from './types.ts';
@@ -154,7 +156,9 @@ async function readPolicyFacts(
   const read = await readImpact(deps, ktx, { installed, asker: view, value: parsed.value });
 
   if (read.kind === 'failed') {
-    throw new Error(read.reason);
+    const isPrivate = await readIsFailurePrivate(deps, ktx, actionID);
+
+    throw isPrivate ? new PrivateReasonError(read.reason) : new Error(read.reason);
   }
 
   return buildPolicyFacts({
