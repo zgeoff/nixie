@@ -14,10 +14,10 @@ for the places they know.
   or forgets it. Whatever lifts a block takes a passkey.
 - proposal: the assistant proposes places on one card in Approvals. The user can untick a place
   before they approve.
-- own: the user's own addresses and numbers stand above the rest, with no buttons. Can't be driven:
-  no feature of nixie has an account or a number yet.
-- card-choice: a card about one place offers to mark it known. Can't be driven: no feature of nixie
-  reaches a place outside it yet.
+- own: the user's own addresses and numbers stand above the rest, with no buttons. Connect a phone
+  number as the [texts map](feature-texts.md) says to see one.
+- card-choice: a card about one place offers to mark it known, and then does what it asked. A text
+  to an unknown number puts up such a card, as the [texts map](feature-texts.md) says.
 - closed: while the assistant acts in a browser, the page says so and takes no change. Can't be
   driven: nixie drives no browser yet.
 

@@ -1,0 +1,61 @@
+# texts
+
+The assistant has a phone number of its own. It sends texts from it, reads the ones that arrive, and
+can wait for one. A text to a number the user doesn't know asks them first. On `local`, a stand-in
+answers in place of the phone provider, so no real text goes out.
+
+## Sub-features
+
+- connect: `/texts` asks for the number and an API key of its provider, and takes a passkey.
+- number: once a number is connected, the page shows it, with "Replace the key" and "Disconnect".
+- list: the page lists each text that arrived, with its sender, its time and "Forget".
+- wait: a text that the assistant waits for comes into the conversation and starts a turn. Any other
+  text shows on the page alone.
+- send: a text to an unknown number puts a card in Approvals, where the user can edit the words or
+  mark the number known. A text to a known number goes at once, and one to a blocked number never
+  goes.
+- real-provider: a text at the real provider. Can't be driven: it needs a paid number.
+
+## How a user reaches it
+
+- Open "Texts" in the main navigation.
+- Ask in the conversation for a text to somebody, or to hear when a text arrives.
+
+## How to drive it
+
+Read the stand-in's number and key, and type them on the page. On a new browser, "Connect" first
+opens "Add a passkey". Press the button of that name there:
+
+```wringer
+bun verify texts provider
+bun verify browser goto /texts
+bun verify browser type --role textbox --name 'Phone number' --value '+15550100002'
+bun verify browser type --label 'API key secret' --value 'pearTreeOrchardGateLanternQuartz'
+```
+
+Fill "Account SID" and "API key SID" the same way.
+
+Queue a reply that sets a wait, and send a message as the [chat map](feature-chat.md) says. Queue
+the reply for the turn that the text starts before you deliver the text:
+
+```wringer
+bun verify action script-reply --tool-uses '[{"name":"triggers_set","input":{"when":{"on":"texts.arrived","match":{"body":"garden"}}}}]' --text 'I will listen.'
+bun verify action script-reply --text 'The gate is open.'
+bun verify action deliver-text --from +15550100001 --body 'The garden gate is open'
+```
+
+To send a text, queue a reply that calls `texts_send`, and send a message. Answer the card in
+Approvals as the [approvals map](feature-approvals.md) says. Then read the text at the stand-in:
+
+```wringer
+bun verify action script-reply --tool-uses '[{"name":"texts_send","input":{"to":"+15550100001","body":"On my way"}}]' --text 'The card waits for you.'
+bun verify texts provider
+```
+
+## Gotchas
+
+- nixie asks the provider for new texts every 20 seconds, so wait that long before you say that a
+  text did not arrive.
+- nixie saves a wrong key too. The failures page then says that `texts.poll` keeps failing. Move the
+  clock a few minutes to see it there.
+- `action reset-data` empties the stand-in too.
