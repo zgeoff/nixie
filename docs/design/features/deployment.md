@@ -177,11 +177,13 @@ services:
   missing. So `setup` makes both, side by side, because nixie refuses one inside the other.
 - A backup that you fetch lands in a volume of its own, `restore`, because the fetch refuses a
   folder inside either of the two it ships. Run
-  `docker compose run --rm backup fetch --to /restore/<name>`, stop both services, then run
-  `docker compose run --rm nixie restore --from /restore/<name> --yes`. Once nixie runs on the
+  `docker compose run --rm backup fetch --to /restore/newest`, stop both services, then run
+  `docker compose run --rm nixie restore --from /restore/newest --yes`. Once nixie runs on the
   restored store, delete the fetched copy with
-  `docker compose run --rm --no-deps --entrypoint rm nixie -r /restore/<name>`. It holds its keys
-  beside its data, so something you forget later could still be read from it.
+  `docker compose run --rm --no-deps --entrypoint rm nixie -r /restore/newest`. It holds its keys
+  beside its data, so something you forget later could still be read from it. Always use the folder
+  name `newest`, so a command can't lose the name and delete the whole volume. The next fetch
+  refuses until you delete the last copy.
 - `setup` runs beside a nixie that is up, such as when you change a secret. So it changes a folder
   only when nixie's user doesn't own it yet, and replaces each secret in one rename.
 - `nixie install` refuses when a store is already there, and changes nothing.
