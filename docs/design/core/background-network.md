@@ -6,7 +6,7 @@
 A worker that polls a mailbox, a call that holds a socket and a token that renews all go outside
 with no action behind them. Today the rules never see where. Each now names its places as `reaches`.
 The kernel asks the rules about each one and opens a network for those allowed. A look adds nothing
-to the log, and a refused place shows in nixie's health.
+to the log, and a refused place shows in nixie's health and on the page "What keeps failing".
 
 ## Shape
 
@@ -138,7 +138,8 @@ interface ServiceContext {
 - The event keeps a `copies` link to what a worker's `reaches` read, and to the action in
   `coveredBy`. A forget of either erases the place from the event.
 - A refused place shows in `refusedPlaces` until it is allowed, or its work no longer names it. It
-  is no failure of the worker.
+  is no failure of the worker. "What keeps failing" gives each one a line of its own, with the work
+  it stopped, and no page shows a notice of it.
 - A ruling stands for 60 seconds. After that the kernel asks again before a new request. It asks
   before each socket too, and once a minute while the socket is open. A deny closes the socket, and
   so do rules that can't rule.
@@ -175,7 +176,7 @@ interface ServiceContext {
 | Contract                                         | Owner                              | Who uses it                                                     |
 | ------------------------------------------------ | ---------------------------------- | --------------------------------------------------------------- |
 | `reaches`, `openNetwork`, `'kernel.reach-ruled'` | the kernel                         | workers, and every service that goes outside                    |
-| `Status.refusedPlaces`                           | the kernel                         | the health page                                                 |
+| `Status.refusedPlaces`                           | the kernel                         | `nixie health`, and the page "What keeps failing"               |
 | The `reach` check                                | [rules](rules.md)                  | every policy must answer it                                     |
 | `step.network`, `step.forgotten`                 | [threads](threads-and-triggers.md) | runners. The agent opens its own network for each model request |
 

@@ -398,7 +398,7 @@ buildFieldSchema(type, 'input');
 | `collectMarkedValues`                                         | the kernel                                                               | files, the agent, the assistant's tools                                                     |
 | `ForgetResult`, and what a forget follows                     | [events and forgetting](events-and-forgetting.md)                        | `tx.forget` of an action                                                                    |
 | `checkAttempt`, with the attempt's contacts                   | [outside access](outside-access.md)                                      | secrets and sandboxes                                                                       |
-| `Status.refusedPlaces`, `reaches`, the `reach` check          | [background network](background-network.md)                              | health, workers, rules                                                                      |
+| `Status.refusedPlaces`, `reaches`, the `reach` check          | [background network](background-network.md)                              | health, the page "What keeps failing", workers, rules                                       |
 
 ## Designer's calls and assumptions
 
