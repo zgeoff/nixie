@@ -315,16 +315,13 @@ test('it keeps private words out of the reply when the impact first fails after 
   const ctx = await setupTest();
   const actionID = await ctx.order();
 
-  const judged = { count: 0 };
+  ctx.outside.failsOn = 'foxglove';
 
+  // The first look comes before the answer commits, and the second as it does.
   ctx.outside.onAnswerJudged = () => {
-    judged.count += 1;
-
-    // The first look comes before the answer commits, and the second as it does.
-    if (judged.count === 2) {
+    ctx.outside.onAnswerJudged = () => {
       ctx.outside.failing = 'impact';
-      ctx.outside.failsOn = 'foxglove';
-    }
+    };
   };
 
   const answered = await ctx.answer('approve', [{ path: ['text'], value: 'foxglove' }]);

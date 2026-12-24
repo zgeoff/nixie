@@ -1,4 +1,5 @@
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import type {
   Actions,
   DrawnCard,
@@ -195,15 +196,19 @@ export function createActions(deps: ActDeps): KernelActions {
         return checked;
       }
 
-      const ended =
-        checked.kind === 'failed'
-          ? { kind: checked.kind, actionID, reason: checked.reason }
-          : {
-              kind: checked.kind,
-              actionID,
-              refusal: checked.refusal,
-              ...(checked.sentence === undefined ? {} : { sentence: checked.sentence }),
-            };
+      const ended = match(checked)
+        .with({ kind: 'failed' }, (failed) => ({
+          kind: failed.kind,
+          actionID,
+          reason: failed.reason,
+        }))
+        .with({ kind: 'refused' }, (refused) => ({
+          kind: refused.kind,
+          actionID,
+          refusal: refused.refusal,
+          ...(refused.sentence === undefined ? {} : { sentence: refused.sentence }),
+        }))
+        .exhaustive();
 
       const privacy = await readHeldPrivacy(deps, ktx, actionID, [input]);
 
