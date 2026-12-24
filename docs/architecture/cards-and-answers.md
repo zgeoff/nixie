@@ -35,11 +35,11 @@ are there. An approval that leaves them closed is still refused when they change
 An answer to a card whose action can no longer do anything is wasted, so a feature keeps such a card
 off the page in two places:
 
-- **Before the card.** An operation's `check` refuses an action that can't work, such as a forget of
-  a message that is gone.
-- **While the card waits.** The action names what it acts on in the `uses` of its impact. When that
-  thing changes, the feature calls `tx.withdrawQuestions` in the same commit. The cards close, and
-  whoever asked hears why.
+- Before a card goes up, an operation's `check` refuses an action that can't work, such as a forget
+  of a message that is gone.
+- While a card waits, its action names what it acts on in the `uses` of its impact. When that thing
+  changes, the feature calls `tx.withdrawQuestions` in the same commit. The cards close, and whoever
+  asked hears why.
 
 A forget withdraws each card that names what it erases in `uses` or was drawn from its words, with
 no call from the feature. A question about a send that may have gone stays open.
