@@ -26,6 +26,7 @@ import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
+import { buildNixieTexts } from './build-nixie-texts.ts';
 import {
   MAX_MANDATE_HOURS,
   READER_KIND,
@@ -103,7 +104,8 @@ export function buildNixieFeatures(
   });
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
-  const places = buildNixiePlaces(actors);
+  const texts = buildNixieTexts();
+  const places = buildNixiePlaces(actors, [texts.readOwnPlaces]);
 
   const ruling = createRules({
     maxMandateHours: MAX_MANDATE_HOURS,
@@ -194,6 +196,7 @@ export function buildNixieFeatures(
     features: [
       ruling.feature,
       places.feature,
+      texts.feature,
       modelChoice.feature,
       logExport,
       health.feature,

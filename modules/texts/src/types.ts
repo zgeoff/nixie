@@ -34,24 +34,24 @@ export interface TextProvider {
   readonly listArrived: (out: Outside, query: ArrivedQuery) => Promise<readonly ArrivedText[]>;
 }
 
-export interface ArrivedQuery {
+interface ArrivedQuery {
   readonly number: string;
   readonly sinceMs: number;
 }
 
 // How the provider writes an ID. A secret pasted in the ID's place doesn't fit it, so it never
 // reaches the log.
-export interface IDForm {
+interface IDForm {
   readonly pattern: RegExp;
   readonly hint: string;
 }
 
-export interface ProviderAccount {
+interface ProviderAccount {
   readonly accountID: string;
   readonly keyID: string;
 }
 
-export interface Outside {
+interface Outside {
   readonly network: Pick<FeatureNetwork, 'fetch'>;
   readonly signal: AbortSignal;
   readonly secret: SealedSecret;
