@@ -424,7 +424,9 @@ type DescribeRecord = WiredReadPort<
 - **The links** of a note are grouped by type, each with its reason and the item it starts from. A
   note, a memory or a moment opens from its title, and a message shows who wrote it, when, and its
   first words. The notes that link here come below. A link to a forgotten record reads "Gone" and
-  says what kind of record it was.
+  says what kind of record it was. Nothing left says whether a forgotten note was private, so the
+  reason of a link to one shows only with "Show private" on. "Check" does the same, and the activity
+  page folds each result that held such a reason.
 - **The history** gives the time, the writer, the model and the length of each version, and each one
   opens at an address of its own.
 - **A private note** shows its title, tags, links and counts, with "Open" where the text goes. The
