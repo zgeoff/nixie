@@ -1305,6 +1305,32 @@ test("it brings your pinned memory into a task's turn, as the conversation gets 
   ]);
 });
 
+test("it brings your pinned memory into a task's turn under your rule that asks before every read of a task run", async () => {
+  const ctx = await setupTest([
+    { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
+    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.pin('Allergic to hazelnuts');
+
+  await ctx.writeRule({
+    name: 'ask task reads',
+    ruling: 'ask',
+    impact: { changesData: false },
+    cause: ['tasks.run'],
+  });
+
+  await ctx.startTask('Compare kettles', 'Compare three kettles and report the quietest.');
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(1);
+  });
+
+  expect(ctx.readContextTexts(ctx.readTaskRequests()[0])).toStrictEqual([
+    expect.stringContaining('Allergic to hazelnuts'),
+  ]);
+});
+
 test("it keeps memory out of a task's turn under your rule for task runs, while the conversation still gets it", async () => {
   const ctx = await setupTest([
     { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },

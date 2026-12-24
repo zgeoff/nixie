@@ -6,9 +6,11 @@ import { renderRuleWords } from '../mandate/render-rule-words.ts';
 import type { RulesRuling } from '../match/pick-ruling.ts';
 import { buildOffer } from '../propose/build-offer.ts';
 import type { RuledUse } from '../types.ts';
+import { isDenyUnchecked } from './is-deny-unchecked.ts';
 import { isNamed } from './is-named.ts';
 import { pickAlwaysAsk } from './pick-always-ask.ts';
 import { pickTap } from './pick-tap.ts';
+import { pickUnaskedRuling } from './pick-unasked-ruling.ts';
 import type { ConsentOptions, Tap } from './types.ts';
 
 export interface ConsentFacts {
@@ -124,9 +126,8 @@ function pickReachRuling(facts: ConsentFacts): Ruling {
 // checked stops it too: the send may never be taken back, and you can ask for it again.
 function pickAfterAnswer(facts: ConsentFacts, deniedAfterMs: number | null): Ruling {
   const ruled = facts.ruleRuling(deniedAfterMs);
-  const isUnsure = ruled.conditionErrors?.some((failed) => failed.ruling === 'deny') === true;
 
-  if (ruled.kind === 'deny' || isUnsure) {
+  if (ruled.kind === 'deny' || isDenyUnchecked(ruled)) {
     return buildRuledDeny(ruled);
   }
 
@@ -154,7 +155,7 @@ function pickErrors(ruled: RulesRuling) {
 
 function pickByRules(consent: ConsentOptions, facts: ConsentFacts): Ruling {
   const input = facts.input;
-  const ruled = facts.ruleRuling(null);
+  const ruled = pickUnaskedRuling(consent, input, facts.ruleRuling(null));
 
   if (ruled.kind === 'deny') {
     return buildRuledDeny(ruled);

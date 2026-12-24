@@ -33,6 +33,9 @@ export const TASKS_FEATURE = 'tasks';
 // The caller that the reads nixie makes as a turn begins stand under.
 export const CONTEXT_CALLER = 'context';
 
+// Those reads. They never ask, so a rule that asks before reads takes no memory away from a turn.
+export const CONTEXT_OPERATIONS = ['memory.context'] as const;
+
 // What a task may wait for.
 export const NIXIE_TRIGGERS = ['time.at', 'time.repeats', 'conversation.quiet'] as const;
 

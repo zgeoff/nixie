@@ -6,6 +6,7 @@ import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildListedNixie } from './build-listed-nixie.ts';
 import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
+import { CONTEXT_OPERATIONS } from './constants.ts';
 import { systemIDs } from './system-ids.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
 import { buildTestNixie } from './test-utils/start-test-nixie.ts';
@@ -523,6 +524,21 @@ test('it keeps forgetting, the notices and their undo from the assistant, and gi
     ),
     context: capabilities.forKind('context'),
   }).toStrictEqual({ assistant: [], context: ['memory.context'] });
+});
+
+test('it never asks before the reads of the turn context, and gives none of them to a thread', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(true);
+
+  const threads = new Set([
+    ...capabilities.forKind('conversation'),
+    ...capabilities.forKind('tasks'),
+  ]);
+
+  expect({
+    context: capabilities.forKind('context'),
+    threads: CONTEXT_OPERATIONS.filter((operation) => threads.has(operation)),
+  }).toStrictEqual({ context: [...CONTEXT_OPERATIONS], threads: [] });
 });
 
 test('it gives the conversation and a task each some rows of the table', () => {

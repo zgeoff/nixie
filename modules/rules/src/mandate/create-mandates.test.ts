@@ -35,6 +35,7 @@ async function setupTest() {
         widensAccess: 'ask',
         widenByRule: [],
         alwaysAsk: [],
+        neverAsk: [],
         neverStanding: [],
         tapLevels: 'none',
         isPresent: () => false,
