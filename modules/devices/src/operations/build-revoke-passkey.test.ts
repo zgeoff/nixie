@@ -14,7 +14,7 @@ async function setupTest() {
 test('it refuses to remove a passkey that something needs, says what, and ends nothing', async () => {
   const ctx = await setupTest();
 
-  ctx.needs.set(ctx.passkeyID, ['2 locked secrets', 'the shed key']);
+  ctx.needs.set(ctx.passkeyID, ['2 sealed notes', 'the shed key']);
 
   const result = await ctx.act('devices.revoke-passkey', { passkeyID: ctx.passkeyID });
   const isLive = await ctx.readIsPasskeyLive(ctx.passkeyID);
@@ -22,7 +22,7 @@ test('it refuses to remove a passkey that something needs, says what, and ends n
   expect({ result, isLive, heard: ctx.heard }).toStrictEqual({
     result: expect.objectContaining({
       kind: 'refused',
-      refusal: { kind: 'needed', neededFor: ['2 locked secrets', 'the shed key'] },
+      refusal: { kind: 'needed', neededFor: ['2 sealed notes', 'the shed key'] },
     }),
     isLive: true,
     heard: [],
@@ -36,8 +36,8 @@ test('it lists what needs a live passkey, and nothing for one that ended', async
 
   await ctx.call('devices.revoke-passkey', { passkeyID: other.passkeyID });
 
-  ctx.needs.set(ctx.passkeyID, ['1 locked secret']);
-  ctx.needs.set(other.passkeyID, ['1 locked secret']);
+  ctx.needs.set(ctx.passkeyID, ['1 sealed note']);
+  ctx.needs.set(other.passkeyID, ['1 sealed note']);
 
   const passkeys = await ctx.call('devices.list-passkeys', {});
 
@@ -46,7 +46,7 @@ test('it lists what needs a live passkey, and nothing for one that ended', async
   );
 
   expect(neededFor).toStrictEqual({
-    [ctx.passkeyID]: ['1 locked secret'],
+    [ctx.passkeyID]: ['1 sealed note'],
     [other.passkeyID]: [],
   });
 });

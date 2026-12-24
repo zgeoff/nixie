@@ -45,10 +45,10 @@ export function LockedSecretsPage(): ReactNode {
       if (code !== null) {
         // The page may have read a newer code of another tab since.
         queryClient.setQueryData(buildLockViewQuery(nixie).queryKey, (read) =>
-          read?.publicKeyDigest === code.view.publicKeyDigest &&
-          read.recoveryVersion > code.view.recoveryVersion
+          read?.lock?.publicKeyDigest === code.view.publicKeyDigest &&
+          read.lock.recoveryVersion > code.view.recoveryVersion
             ? read
-            : code.view,
+            : { lock: code.view },
         );
       }
     },
@@ -82,7 +82,7 @@ export function LockedSecretsPage(): ReactNode {
       {recoveryCode === null ? null : (
         <RecoveryCode
           code={recoveryCode.text}
-          isReplaced={lock.data?.recoveryCopy !== recoveryCode.view.recoveryCopy}
+          isReplaced={lock.data?.lock?.recoveryCopy !== recoveryCode.view.recoveryCopy}
         />
       )}
       {change.isError ? <p role="alert">{describeLockError(change.error)}</p> : null}
@@ -100,7 +100,7 @@ export function LockedSecretsPage(): ReactNode {
       {lock.isPending || listed.isPending ? <p className={pageStyles.muted}>Loading…</p> : null}
       {lock.isSuccess && listed.isSuccess ? (
         <>
-          {lock.data === null ? (
+          {lock.data.lock === null ? (
             <SetUp
               isPending={change.isPending}
               onSetUp={(passkeyID) => {
@@ -131,7 +131,7 @@ export function LockedSecretsPage(): ReactNode {
                 change.mutate(() => writeRecoveryCode(nixie, view, waitForPress));
               }}
               passkeys={passkeys}
-              view={lock.data}
+              view={lock.data.lock}
             />
           )}
           <h2 className={pageStyles.subheading}>Another passkey</h2>

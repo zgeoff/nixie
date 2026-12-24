@@ -6,16 +6,16 @@ import { pickTapOptions } from './pick-tap-options.ts';
 // Opens what a press needs from your locks, with the copy of the passkey that answers its tap.
 export const lockTapOpener: TapOpener = {
   pickOptions: (asked) => {
-    const lock = asked.lock;
+    const needs = asked.tapKey;
 
-    if (lock === null || lock.opens === null) {
+    if (needs?.opens === undefined) {
       return { kind: 'offered', options: asked.options };
     }
 
     // only a passkey with a copy of the lock's key can open something locked
     const options = pickTapOptions(
       asked,
-      lock.copies.map((copy) => copy.passkeyID),
+      needs.copies.map((copy) => copy.passkeyID),
     );
 
     return options === null
