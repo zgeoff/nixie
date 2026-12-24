@@ -305,7 +305,7 @@ content. Each port adds its own lines to what you do by hand:
   Keep that one until you are happy with the move, because going back to v1 needs it;
 - keep v1 stopped. Two running copies would both answer your mail and use up each other's sign-ins;
 - delete the v1 folder and its backups once you no longer need them. A forget in v2 doesn't reach
-  them, and they hold both the words and the keys.
+  them.
 
 ### When something goes wrong
 

@@ -51,7 +51,7 @@ what.
 - **A task gets memory, unless the assistant leaves it out.**
 - **A one-off waits for the report of a task that it started.** In v1 it ends with its own work, and
   the report then reaches nobody.
-- **A task may stop only a task that it started.** In v1 it can close any started task that rests.
+- **A task may stop only a task that it started.**
 - **A task with a dollar limit holds when nixie can't count.** That is the choice below.
 - **A task with a list of tools can wait only for a time and for the triggers in that list.** To
   start on a mail or to wait for one partway, it names `mail.arrived` there.
@@ -502,8 +502,8 @@ await act('tasks.create', { name: 'Blue slate', brief: '…', actions: ['web.sea
   an answer. When the starter then waits for nothing else, its task run ends.
 - When the new task asks its starter and the starter's turn ends without a reply, the last words of
   that turn are the answer. Otherwise the two would wait for each other.
-- As in v1, nothing limits how deep this goes or how many a task may start. The limit on how many
-  tasks work at once holds for all of them together, and `/tasks` shows who started each one.
+- Nothing limits how deep this goes or how many a task may start. The limit on how many tasks work
+  at once holds for all of them together, and `/tasks` shows who started each one.
 
 ### What a start tells the task
 

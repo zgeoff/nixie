@@ -50,8 +50,7 @@ and the assistant can do none of it.
 - **nixie serves the web client itself.** Compose publishes nixie's port, on the host's loopback
   unless you set `NIXIE_BIND`, and there is one server to start.
 - **The settings file is a flat list, and a key that nixie doesn't know stops the start.** v1 groups
-  its settings in `config.yaml`, and logs a key that it doesn't know. A name with a typo then does
-  nothing, and only the log says so.
+  its settings in `config.yaml`. The refusal names the key, so you find a typo at once.
 - **Secrets are mounted files.** The files are the root key, the sandbox host's token, a first model
   key and the tokens that may only read. You paste every other key in the app, and nixie seals it.
 - **Installing is a step of its own.** When a volume goes missing, `nixie start` refuses, and never
