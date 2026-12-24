@@ -133,10 +133,12 @@ No rule or grant names the working line, because nobody calls it.
   on the [Files page](./files.md). The confirmation names each file before you press, because no
   file comes back. v1's "Forget this result" in the conversation takes the files too, and doesn't
   say so. The files module reads the code run from the action's result, and its `describeForget`
-  gives `code.forget` as the action to run. No module owns the actions, so the page takes the
-  `forget` that a module gives for one, NEW in the web client. When two modules give one, the page
-  forgets nothing and says "nixie can't forget this, because two of its features each have their own
-  way to do it. Nothing was forgotten. This is a fault in nixie."
+  gives `code.forget` as the action to run. The page hands each module the result that you opened
+  there, as `describeForget(subject, read, openedResult)`, NEW in the web client. `openedResult` is
+  `null` while no result is open, so a private one is never read a second time. No module owns the
+  actions, so the page takes the `forget` that a module gives for one, NEW in the web client. When
+  two modules give one, the page forgets nothing and says "nixie can't forget this, because two of
+  its features each have their own way to do it. Nothing was forgotten. This is a fault in nixie."
 - Once the result of a code run is gone, the page can't tell which code run it was. The forget then
   takes the action alone. The confirmation says "The result of this run is gone already, so nixie
   forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a
