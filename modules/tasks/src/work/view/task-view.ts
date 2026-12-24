@@ -36,6 +36,9 @@ export const taskView = z.object({
   about: z.string().nullable(),
   isOngoing: z.boolean(),
   state: taskStatus,
+
+  // Whether a step of it is under way. A pause lets that step end.
+  isStepping: z.boolean(),
   tools: z.array(z.string()),
 
   // The trigger that starts it, by its name and in words, or null for none, and when that comes next,

@@ -97,14 +97,17 @@ async function writePutBack(
 
   const settings = collectChangedFields(task.definition, definition);
 
+  const wait = await parts.waits.read(tx.wired, task.task_id);
+
+  const isHeardAnew =
+    wait !== null && settings.some((one) => one === 'actions' || one === 'accounts');
+
   const changed = await writeTaskChanged(tx, parts, {
     task,
     words: back.words,
     definition,
     isBriefNew: now?.brief !== back.words.brief,
-    isWaitSet:
-      JSON.stringify(now?.when ?? null) !== JSON.stringify(back.words.when) ||
-      settings.some((one) => one === 'actions' || one === 'accounts'),
+    isWaitSet: JSON.stringify(now?.when ?? null) !== JSON.stringify(back.words.when) || isHeardAnew,
   });
 
   if (changed.kind === 'refused') {
@@ -153,8 +156,12 @@ async function writeReopened(
 
   invariant(reopened !== null, 'a task that came back has its row');
 
-  const refused =
-    back.words.when === null ? null : await writeTaskWait(tx, parts, reopened, back.words.when);
+  const when = back.words.when;
+  const tooLateAtMs = when === null ? null : parts.waits.pickTooLateAtMs(when);
+
+  // An ongoing task whose only time has come still works on messages, so it comes back without a wait.
+  const isSpent = task.is_ongoing === 1 && tooLateAtMs !== null && tooLateAtMs <= tx.nowMs;
+  const refused = when === null || isSpent ? null : await writeTaskWait(tx, parts, reopened, when);
 
   if (refused !== null) {
     return { kind: 'wait-refused', sentence: refused };

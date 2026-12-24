@@ -4906,6 +4906,9 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'would-never-start';
+          }
+        | {
+            readonly kind: 'no-next-start';
           };
     };
 
@@ -5073,6 +5076,7 @@ declare module '@heynixie/contract' {
             | 'stopped'
             | 'ended'
             | 'skipped';
+          readonly isStepping: boolean;
           readonly tools: readonly string[];
           readonly startsOn: string | null;
           readonly startsWhen: string | null;
@@ -5261,6 +5265,7 @@ declare module '@heynixie/contract' {
           | 'stopped'
           | 'ended'
           | 'skipped';
+        readonly isStepping: boolean;
         readonly tools: readonly string[];
         readonly startsOn: string | null;
         readonly startsWhen: string | null;

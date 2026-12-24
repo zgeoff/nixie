@@ -7,10 +7,9 @@ import { readLimitSettings } from '../../settings/read-limit-settings.ts';
 import type { RunMeter, TaskLimits, TasksScope } from '../../types.ts';
 import { pickActionNames } from '../choice/pick-action-names.ts';
 import { pickGivenOperations } from '../choice/pick-given-operations.ts';
+import { pickHeldUses } from '../choice/pick-held-uses.ts';
 import { pickRunOperations } from '../choice/pick-run-operations.ts';
 import { pickServerUses } from '../choice/pick-server-uses.ts';
-import { pickStandingUses } from '../choice/pick-standing-uses.ts';
-import { readHeldUses } from '../choice/read-held-uses.ts';
 import { TASK_KINDS } from '../constants.ts';
 import { readTaskTools } from '../read-task-tools.ts';
 import type { StartedBy, TaskItem, TaskParts } from '../types.ts';
@@ -63,12 +62,12 @@ export async function writeRunOpened(
   );
 
   const run = tx.newSubject(RUN_SUBJECT_TYPE);
-  const maxActions = pickStandingUses(definition.limits.uses, tools, actions);
+  const maxActions = definition.limits.uses;
 
   await parts.work.begin(tx.wired, threadID, {
     run,
     operations,
-    onlyUses: [...serverUses, ...(await readHeldUses(tx, parts, definition))],
+    onlyUses: [...serverUses, ...pickHeldUses(parts, definition)],
     ...(Object.keys(maxActions).length === 0 ? {} : { maxActions }),
   });
 

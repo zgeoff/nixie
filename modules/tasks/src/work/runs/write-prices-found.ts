@@ -5,14 +5,13 @@ import { pickCappedLimits } from '../../limits/pick-capped-limits.ts';
 import { readLimitSettings } from '../../settings/read-limit-settings.ts';
 import type { TaskLimits, TaskRunRow, TasksScope } from '../../types.ts';
 import { LIMIT_HOLD_REASON, TASK_KINDS } from '../constants.ts';
-import { readTask } from '../state/read-task.ts';
-import type { TaskItem, TaskParts } from '../types.ts';
+import { parseDefinition } from '../state/parse-definition.ts';
+import { readThreadTask } from '../state/read-thread-task.ts';
+import type { TaskParts } from '../types.ts';
+import { writeRunHeld } from './write-run-held.ts';
 
 // Lets each run go on that waited for its model to have a price, or for limits that nixie can read.
-export async function writePricesFound(
-  tx: WriteTx<TasksScope>,
-  parts: Pick<TaskParts, 'options'>,
-): Promise<void> {
+export async function writePricesFound(tx: WriteTx<TasksScope>, parts: TaskParts): Promise<void> {
   const held = await tx.db
     .selectFrom('tasks_runs')
     .selectAll()
@@ -21,11 +20,12 @@ export async function writePricesFound(
     .execute();
 
   for (const run of held) {
-    const task = await readTask(tx, run.task_id);
+    // The task as the run works by it, whatever was changed since it opened.
+    const task = await readThreadTask(tx, run.thread_id);
 
     invariant(task !== null, 'a run goes with its task');
 
-    const limits = await readLimitsNow(tx, run, task);
+    const limits = await readLimitsNow(tx, run);
 
     if (limits === null) {
       continue;
@@ -42,22 +42,22 @@ export async function writePricesFound(
     } else if (run.limit_meter === 'limits-damaged') {
       await tx.append({ kind: TASK_KINDS.limitsRaised, subject, clear: { limits: { ...limits } } });
       await tx.append({ kind: TASK_KINDS.limitReached, subject, clear: { meter: 'no-price' } });
+
+      await writeRunHeld(tx, parts, task, { runID: run.run_id, failure: null });
     }
   }
 }
 
 // The limits a held run works under, which one that opened while they couldn't be read takes now, or
 // null while they still can't.
-async function readLimitsNow(
-  tx: WriteTx<TasksScope>,
-  run: TaskRunRow,
-  task: TaskItem,
-): Promise<TaskLimits | null> {
+async function readLimitsNow(tx: WriteTx<TasksScope>, run: TaskRunRow): Promise<TaskLimits | null> {
   if (run.limit_meter !== 'limits-damaged') {
     return { turns: run.limit_turns, dollars: run.limit_dollars };
   }
 
   const settings = await readLimitSettings(tx);
 
-  return settings === null ? null : pickCappedLimits(task.definition.limits, settings);
+  return settings === null
+    ? null
+    : pickCappedLimits(parseDefinition(run.definition).limits, settings);
 }

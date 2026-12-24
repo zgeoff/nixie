@@ -3,8 +3,8 @@ import type { When } from '@heynixie/threads';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
 import { pickActionNames } from '../choice/pick-action-names.ts';
+import { pickHeldUses } from '../choice/pick-held-uses.ts';
 import { pickWaitOperations } from '../choice/pick-wait-operations.ts';
-import { readHeldUses } from '../choice/read-held-uses.ts';
 import { TASK_KINDS } from '../constants.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 
@@ -23,7 +23,7 @@ export async function writeTaskWait(
     key: task.task_id,
     when,
     cause: tx.action.cause,
-    onlyUses: await readHeldUses(tx, parts, task.definition),
+    onlyUses: pickHeldUses(parts, task.definition),
     copies: [subject],
     ...pickWaitOperations(pickActionNames(task.definition), triggers),
   });

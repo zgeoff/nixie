@@ -24,6 +24,10 @@ export const changeRefusal = z.discriminatedUnion('kind', [
 
   // A task that starts fresh each time, doesn't work now and would have no trigger.
   z.object({ kind: z.literal('would-never-start') }),
+
+  // A task that starts fresh each time and has no trigger ends with the work it does now, which goes by
+  // what it was given before.
+  z.object({ kind: z.literal('no-next-start') }),
 ]);
 
 // The sentence that the user reads on a page.
@@ -37,6 +41,11 @@ export function describeChangeRefusal(refusal: z.infer<typeof changeRefusal>): s
     .with(
       { kind: 'would-never-start' },
       () => 'Without its trigger, nothing would start this task again. To end it, stop it.',
+    )
+    .with(
+      { kind: 'no-next-start' },
+      () =>
+        'This task ends with the work it does now, so the change would never reach it. Send it a message, or give it a trigger too.',
     )
     .otherwise((one) => describeSettingRefusal(one));
 }

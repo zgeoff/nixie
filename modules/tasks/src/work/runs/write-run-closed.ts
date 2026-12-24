@@ -1,6 +1,6 @@
 import type { TurnFailure } from '@heynixie/agent';
 import type { WriteTx } from '@heynixie/kernel';
-import { RUN_SUBJECT_TYPE } from '../../constants.ts';
+import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TaskRunRow, TasksScope } from '../../types.ts';
 import { LIMIT_HOLD_REASON, TASK_KINDS } from '../constants.ts';
 import type { TaskParts } from '../types.ts';
@@ -31,7 +31,12 @@ export async function writeRunClosed(
     clear: { outcome: end.outcome },
     ...(failure === null
       ? {}
-      : { payload: { text: failure.text, lastError: failure.lastError ?? null } }),
+      : {
+          payload: { text: failure.text, lastError: failure.lastError ?? null },
+
+          // The error can quote the task's words, so a forget of the task erases it too.
+          references: [{ role: 'copies', target: { type: TASK_SUBJECT_TYPE, id: run.task_id } }],
+        }),
   });
 
   await tx.withdrawQuestions(subject);

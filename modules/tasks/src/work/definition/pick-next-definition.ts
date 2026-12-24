@@ -52,10 +52,9 @@ export function pickNextDefinition(
     askedUses === undefined || askedUses === null
       ? {
           kind: 'uses' as const,
-          uses:
-            askedUses === null ? {} : pickStandingUses(base.limits.uses, facts.tools, actionNames),
+          uses: askedUses === null ? {} : pickStandingUses(base.limits.uses, actionNames),
         }
-      : pickToolUses(askedUses, facts.tools, actionNames);
+      : pickToolUses(askedUses, { tools: facts.tools, kept: base.limits.uses }, actionNames);
 
   if (uses.kind === 'unknown') {
     return { kind: 'refused', refusal: { kind: 'unknown-uses', unknown: [...uses.unknown] } };

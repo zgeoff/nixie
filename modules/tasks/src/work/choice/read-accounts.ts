@@ -7,7 +7,7 @@ export async function readAccounts(
   tx: ReadTx<TasksScope>,
   parts: Pick<TaskParts, 'options'>,
 ): Promise<readonly TaskAccount[]> {
-  const accounts = await parts.options.listAccounts?.(tx.wired);
+  const accounts = await parts.options.accounts?.list(tx.wired);
 
   return accounts ?? [];
 }

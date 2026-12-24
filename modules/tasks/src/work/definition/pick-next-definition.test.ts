@@ -44,6 +44,13 @@ test('it drops the cap on a tool that the task no longer gets', () => {
   });
 });
 
+test('it keeps a cap through another change while its tool is away', () => {
+  const ctx = setupTest();
+  const next = pickNextDefinition(ctx.base, { report: 'none' }, { ...ctx.facts, tools: [] });
+
+  expect(next).toMatchObject({ definition: { limits: { uses: { 'web.fetch': 3 } } } });
+});
+
 test('it keeps the ID of the account that a call names', () => {
   const ctx = setupTest();
   const next = pickNextDefinition(ctx.base, { accounts: ['harbour'] }, ctx.facts);

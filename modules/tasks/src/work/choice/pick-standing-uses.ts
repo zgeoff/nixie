@@ -1,13 +1,12 @@
-import type { TaskTool } from '../../types.ts';
-import { pickGivenTools } from './pick-given-tools.ts';
+import { isCovered } from './is-covered.ts';
 
-// The caps that a run can keep now: those on tools that it still gets.
+// The caps that a task keeps with these tools. A cap stays while its tool is away, so the tool comes back
+// under it.
 export function pickStandingUses(
   uses: Readonly<Record<string, number>>,
-  tools: readonly TaskTool[],
   actions: readonly string[] | null,
 ): Readonly<Record<string, number>> {
-  const given = new Set(pickGivenTools(tools, actions).map((tool) => tool.operation));
-
-  return Object.fromEntries(Object.entries(uses).filter(([operation]) => given.has(operation)));
+  return Object.fromEntries(
+    Object.entries(uses).filter(([operation]) => actions === null || isCovered(actions, operation)),
+  );
 }

@@ -86,14 +86,18 @@ test('it shows what the task read and said, with who said it and what each turn 
   );
 });
 
-test('it says that a pause was requested while a step still runs', async () => {
-  const ctx = setupTest(buildMockWholeTask({ state: 'paused' }));
+test.each([
+  [true, /^pause requested/u],
+  [false, /^paused/u],
+])('it shows a pause with a step under way: %p', async (isStepping, text) => {
+  const ctx = setupTest(buildMockWholeTask({ state: 'paused', isStepping }));
 
+  // The pause leaves the turn open, whatever its step does.
   ctx.stub.updateValue('agent.turns', [buildMockTurn({ endedAtMs: null, outcome: null })]);
 
   const rendered = ctx.render();
 
-  await expect(rendered.findByText(/^pause requested/u)).resolves.toBeInTheDocument();
+  await expect(rendered.findByText(text)).resolves.toBeInTheDocument();
 });
 
 test('it changes only what you edited, then offers the rules that the change took back', async () => {
@@ -119,6 +123,32 @@ test('it changes only what you edited, then offers the rules that the change too
     { operation: 'tasks.change', input: { taskID: 'task-1', brief: 'Mist the moss.' } },
     { operation: 'rules.grant-task', input: { taskID: 'task-1' } },
   ]);
+});
+
+test('it offers the rules of a second change anew after you allowed the first', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const rendered = ctx.render();
+
+  for (const words of ['Mist the moss.', 'Mist the ferns.']) {
+    const change = await rendered.findByRole('button', { name: 'Change' });
+
+    await ctx.user.click(change);
+
+    const brief = rendered.getByRole('textbox', { name: 'Brief' });
+
+    await ctx.user.clear(brief);
+    await ctx.user.type(brief, words);
+    await ctx.user.click(rendered.getByRole('button', { name: 'Save the change' }));
+
+    const allow = await rendered.findByRole('button', { name: 'Allow these' });
+
+    await ctx.user.click(allow);
+    await rendered.findByText('The task may do these without asking you.');
+  }
+
+  const grants = ctx.stub.calls.filter((call) => call.operation === 'rules.grant-task');
+
+  expect(grants).toHaveLength(2);
 });
 
 test('it says what a forget takes with it before you confirm', async () => {

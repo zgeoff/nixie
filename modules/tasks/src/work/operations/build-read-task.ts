@@ -6,6 +6,7 @@ import { taskIDInput } from '../../inputs/task-id-input.ts';
 import { readEventWords } from '../../state/read-event-words.ts';
 import type { TaskTool, TasksScope } from '../../types.ts';
 import { readAccounts } from '../choice/read-accounts.ts';
+import { toAccountNames } from '../choice/to-account-names.ts';
 import { passedView } from '../passed/passed-view.ts';
 import { readPassed } from '../passed/read-passed.ts';
 import { readTaskTools } from '../read-task-tools.ts';
@@ -102,9 +103,7 @@ export function buildReadTask(
         reports: definition.report,
         model: definition.model,
         skills: definition.skills,
-        accounts: definition.accounts.map(
-          (given) => known.find((account) => account.id === given.id)?.name ?? given.id,
-        ),
+        accounts: toAccountNames(definition.accounts, known),
         ownNotes: definition.ownNotes,
         context: definition.context,
         threadID: await readLastThreadID(tx, task),

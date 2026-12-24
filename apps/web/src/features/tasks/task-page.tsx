@@ -84,20 +84,16 @@ function TaskView(props: TaskViewProps): ReactNode {
   const nixie = useNixieClient();
   const [open, setOpen] = useState<'change' | 'forget' | null>(null);
   const [rules, setRules] = useState<OfferedRules | null>(null);
+
+  // How many changes were made here. Each makes an offer of its own, which an earlier yes says nothing of.
+  const [changes, setChanges] = useState(0);
   const runs = useQuery(buildOperationQuery(nixie, 'tasks.runs', { taskID: task.taskID }));
   const isOpen = isStoppable(task.state);
-
-  const turns = useQuery({
-    ...buildOperationQuery(nixie, 'agent.turns', { threadID: task.threadID ?? '', sinceMs: 0 }),
-    enabled: task.threadID !== null && task.state === 'paused',
-  });
-
-  const isStepOpen = turns.data?.some((turn) => turn.endedAtMs === null) ?? false;
 
   return (
     <>
       <h1 className={pageStyles.heading}>{task.name ?? 'A forgotten task'}</h1>
-      <TaskFacts isPauseRequested={task.state === 'paused' && isStepOpen} task={task} />
+      <TaskFacts task={task} />
       <TaskControls shownBy="tasks.read" task={task} threadID={task.threadID} />
       <p className={words}>{task.brief ?? 'Its brief is forgotten.'}</p>
       <TaskGiven task={task} />
@@ -108,7 +104,7 @@ function TaskView(props: TaskViewProps): ReactNode {
         </section>
       )}
       {rules === null ? null : (
-        <RuleOffer rules={rules} shownBy="tasks.read" taskID={task.taskID} />
+        <RuleOffer key={changes} rules={rules} shownBy="tasks.read" taskID={task.taskID} />
       )}
       {open === null ? (
         <div className={pageStyles.actions}>
@@ -138,7 +134,10 @@ function TaskView(props: TaskViewProps): ReactNode {
       ) : null}
       {open === 'change' ? (
         <TaskChangeForm
-          onChanged={setRules}
+          onChanged={(offered) => {
+            setRules(offered);
+            setChanges(changes + 1);
+          }}
           onClosed={() => {
             setOpen(null);
           }}

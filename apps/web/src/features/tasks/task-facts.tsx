@@ -11,16 +11,16 @@ import type { Task } from './types.ts';
 
 export interface TaskFactsProps {
   readonly task: Task;
-
-  // A pause that waits for the step under way to end.
-  readonly isPauseRequested?: boolean;
 }
 
 // How a task stands: its state, what starts it and when, whom it waits for, and what it has used.
 export function TaskFacts(props: TaskFactsProps): ReactNode {
   const task = props.task;
   const run = task.run;
-  const state = props.isPauseRequested === true ? 'pause requested' : formatTaskState(task.state);
+
+  // A pause lets the step under way end first.
+  const isPauseRequested = task.state === 'paused' && task.isStepping;
+  const state = isPauseRequested ? 'pause requested' : formatTaskState(task.state);
 
   return (
     <>

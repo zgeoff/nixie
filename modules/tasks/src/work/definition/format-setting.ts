@@ -1,4 +1,5 @@
 import { match } from 'ts-pattern';
+import { toAccountNames } from '../choice/to-account-names.ts';
 import type { TaskDefinition } from '../state/stored-definition.ts';
 import type { TaskAccount } from '../types.ts';
 import type { ChangedField } from './types.ts';
@@ -39,14 +40,7 @@ export function formatSetting(
     )
     .with('model', () => definition.model ?? 'The usual one')
     .with('skills', () => formatNames(definition.skills ?? undefined, 'Every skill'))
-    .with('accounts', () =>
-      formatNames(
-        definition.accounts.map(
-          (given) => accounts.find((account) => account.id === given.id)?.name ?? given.id,
-        ),
-        'None',
-      ),
-    )
+    .with('accounts', () => formatNames(toAccountNames(definition.accounts, accounts), 'None'))
     .with('ownNotes', () => formatFlag(definition.ownNotes))
     .exhaustive();
 }

@@ -27,6 +27,25 @@ test.each<{
   expect(isWidened(before, after)).toBe(row.is);
 });
 
+test.each([
+  ['fewer of what it was held to', ['shed.dig'], false],
+  ['more than it was held to', ['shed.dig', 'pond.fill', 'pond.drain'], true],
+])('it reads %s as widened: %p', (_title, kept, is) => {
+  const before = buildMockDefinition({
+    onlyUses: [{ type: 'servers', in: ['shed.dig', 'pond.fill'] }],
+  });
+
+  const after = buildMockDefinition({ onlyUses: [{ type: 'servers', in: kept }] });
+
+  expect(isWidened(before, after)).toBe(is);
+});
+
+test('it reads a hold that is gone as widened', () => {
+  const before = buildMockDefinition({ onlyUses: [{ type: 'servers', in: ['shed.dig'] }] });
+
+  expect(isWidened(before, buildMockDefinition())).toBeTrue();
+});
+
 test('it reads a new account as widened', () => {
   const accounts = [{ type: 'mail.account', id: 'work' }];
 

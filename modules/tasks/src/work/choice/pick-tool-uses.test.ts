@@ -11,7 +11,7 @@ test.each([
     { name: 'garden_dig', operation: 'garden.dig', broughtBy: 'mcp', canRun: true },
   ];
 
-  expect(pickToolUses(row.asked, tools, null)).toStrictEqual({
+  expect(pickToolUses(row.asked, { tools, kept: {} }, null)).toStrictEqual({
     kind: 'uses',
     uses: { 'web.get': 5 },
   });
@@ -23,8 +23,19 @@ test('it names each cap on a tool that the task does not get', () => {
     { name: 'garden_dig', operation: 'garden.dig', broughtBy: 'mcp', canRun: true },
   ];
 
-  expect(pickToolUses({ web_get: 5, garden_dig: 1, shed: 2 }, tools, ['web'])).toStrictEqual({
+  expect(
+    pickToolUses({ web_get: 5, garden_dig: 1, shed: 2 }, { tools, kept: {} }, ['web']),
+  ).toStrictEqual({
     kind: 'unknown',
     unknown: ['garden_dig', 'shed'],
+  });
+});
+
+test('it keeps a cap that the task has on a tool that is away', () => {
+  const facts = { tools: [], kept: { 'garden.dig': 1 } };
+
+  expect(pickToolUses({ 'garden.dig': 1 }, facts, ['garden'])).toStrictEqual({
+    kind: 'uses',
+    uses: { 'garden.dig': 1 },
   });
 });

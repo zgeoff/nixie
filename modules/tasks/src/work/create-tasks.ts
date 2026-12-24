@@ -146,7 +146,7 @@ export function createTasks(options: CreateTasksOptions) {
       'tasks.forget': kit.operation(buildForgetTask(parts)),
       'tasks.raise-limits': kit.operation(buildRaiseLimits(parts)),
       'tasks.limits': kit.operation(buildReadLimits()),
-      'tasks.set-limits': kit.operation(buildSetLimits()),
+      'tasks.set-limits': kit.operation(buildSetLimits(parts)),
     },
     projections: [kit.projection(WORK_PROJECTION), kit.projection(tasksSettings.projection)],
     workers: [

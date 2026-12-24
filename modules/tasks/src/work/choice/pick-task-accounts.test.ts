@@ -17,6 +17,19 @@ test.each([
   });
 });
 
+test('it takes a name that two accounts have for neither, and tells them apart by their IDs', () => {
+  const mail = { type: 'mail.account', id: 'acc-1', name: 'work' };
+  const calendar = { type: 'calendar.account', id: 'acc-2', name: 'work' };
+
+  expect({
+    named: pickTaskAccounts(['work'], [mail, calendar], []),
+    byID: pickTaskAccounts(['acc-2'], [mail, calendar], []),
+  }).toStrictEqual({
+    named: { kind: 'unknown', unknown: ['work'], accounts: ['acc-1', 'acc-2'] },
+    byID: { kind: 'accounts', accounts: [{ type: 'calendar.account', id: 'acc-2' }] },
+  });
+});
+
 test('it keeps back an account that the starter may not use, under its name and its ID', () => {
   const work = { type: 'mail.account', id: 'acc-1', name: 'work@orchard.test' };
   const home = { type: 'mail.account', id: 'acc-2', name: 'home@orchard.test' };

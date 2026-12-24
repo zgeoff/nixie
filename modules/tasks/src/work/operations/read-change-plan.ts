@@ -102,9 +102,19 @@ export async function readChangePlan(
     }
   }
 
-  const isWaitSet =
-    when !== null &&
-    (isWhenChanged || isMended || settings.some((one) => one === 'actions' || one === 'accounts'));
+  const isEndingSoon = task.is_ongoing === 0 && when === null && task.state === 'open';
+
+  if (isEndingSoon && fields.some((one) => one !== 'when' && one !== 'report')) {
+    return { kind: 'refused', refusal: { kind: 'no-next-start' } };
+  }
+
+  // A single time that has come leaves no wait to set again.
+  const wait = await parts.waits.read(tx.wired, task.task_id);
+
+  const isHeardAnew =
+    wait !== null && settings.some((one) => one === 'actions' || one === 'accounts');
+
+  const isWaitSet = when !== null && (isWhenChanged || isMended || isHeardAnew);
 
   if (isWaitSet) {
     const refused = await parts.waits.check(tx.wired, {

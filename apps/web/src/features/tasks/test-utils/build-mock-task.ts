@@ -10,6 +10,7 @@ export function buildMockTask(overrides: Partial<Task> = {}): Task {
     about: 'Water each fern.',
     isOngoing: true,
     state: 'waiting',
+    isStepping: false,
     tools: [],
     startsOn: null,
     startsWhen: null,

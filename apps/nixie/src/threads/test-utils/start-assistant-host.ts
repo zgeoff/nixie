@@ -215,7 +215,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       toToolName: (operation) => operation.replace('.', '_'),
       listTriggers: () => TRIGGERS,
       listModels: () => Promise.resolve(taskModels),
-      listAccounts: () => Promise.resolve(accounts),
+      accounts: { types: ['mail.account'], list: () => Promise.resolve(accounts) },
       readPassed: time.readPassed,
       listTools: () => listTestTaskTools(columns.get('tasks') ?? [], market),
       renderSystem: (_wired, task) => Promise.resolve(`You are the task "${task.name}".`),

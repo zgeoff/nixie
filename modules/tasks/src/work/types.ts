@@ -149,8 +149,13 @@ export interface CreateTasksOptions {
     PickedSkills
   >;
 
-  // The user's accounts that are on, from each feature that has some. Left out, there are none.
-  readonly listAccounts?: WiredReadPort<[], readonly TaskAccount[]>;
+  // The user's accounts that are on, from each feature that has some, and each type an account can have.
+  // A task is held to its accounts of every type, so it gets none of one it had none of. Left out, there
+  // are no accounts.
+  readonly accounts?: {
+    readonly types: readonly string[];
+    readonly list: WiredReadPort<[], readonly TaskAccount[]>;
+  };
 
   // The times of one wait that came late or went by. Left out, no trigger tells of any.
   readonly readPassed?: WiredReadPort<[query: PassedQuery], readonly PassedStart[]>;

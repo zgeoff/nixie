@@ -64,6 +64,7 @@ export async function readTaskView(
 
   const isAtWork = await probeAtWork(tx, parts, runs);
   const isWorking = await probeWorking(tx, parts, run);
+  const isRunStepping = await parts.work.isStepping(tx.wired, run?.thread_id ?? '');
   const wait = await parts.waits.read(tx.wired, taskID);
   const state = await tx.readCauseState([{ type: TASK_SUBJECT_TYPE, id: taskID }]);
 
@@ -79,6 +80,7 @@ export async function readTaskView(
       isAtLimit: meter !== null,
       isRunning: isAtWork && isWorking,
     }),
+    isStepping: isRunStepping,
     tools: pickGivenTools(tools, pickActionNames(task.definition)).map((tool) => tool.name),
     startsOn: wait?.on ?? null,
     startsWhen:
