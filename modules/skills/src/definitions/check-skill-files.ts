@@ -1,4 +1,4 @@
-import { findHiddenCharacter } from './find-hidden-character.ts';
+import { findHiddenCharacter } from '@heynixie/text-edit';
 
 // The path checks of a skill the assistant wrote, before the folder checks: every path a plain
 // relative path inside the folder, with no part that starts with a dot, and no two paths that one
