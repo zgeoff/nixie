@@ -32,7 +32,7 @@ export async function createAppClient(url: string, code: string): Promise<AppCli
     });
 
   const enrolled = await build({}).session.enrol({
-    clientActionID: 'enrol-verify-harness',
+    clientActionID: crypto.randomUUID(),
     code,
     deviceName: 'verify harness',
     tokenDelivery: 'bearer',

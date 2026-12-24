@@ -1,10 +1,15 @@
 # The preview image: the test build of nixie that the end-to-end tests run, which runs the model's
-# guest as a process beside nixie, so a preview needs no sandbox host. It holds the tracked sources,
-# which the verify CLI compares with the commit, and is never a release image. Build it from the repository root:
+# guest as a process beside nixie, so a preview needs no sandbox host. It signs in every browser
+# that opens it and answers `bun verify`, so it is never a release image. Build it from the repository root:
 #   docker build -f preview/Dockerfile -t nixie-preview .
 
 FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8
 WORKDIR /app
+
+# the database client that `bun verify db query` reads the preview's store with
+RUN apt-get update -qq \
+  && apt-get install -y -qq --no-install-recommends sqlite3 \
+  && rm -rf /var/lib/apt/lists/*
 
 # the search model's files, each checked against the checksum the repo recorded. The list and the
 # script go in first, so a source change leaves the download cached
@@ -20,6 +25,7 @@ COPY . .
 # later one could not take them out of the image
 RUN bun install --frozen-lockfile --ignore-scripts \
   && bun apps/nixie/src/test-utils/recover/write-fault-build.ts \
+  && bun build preview/run-preview.ts --target bun --outfile preview/dist/run-preview.js \
   && (cd apps/web \
     && bun x panda codegen --silent \
     && WEB_ENTRY=../nixie/web/main.ts bun x vite build --outDir /opt/web --emptyOutDir --logLevel error) \
@@ -46,5 +52,4 @@ ENV NIXIE_ENCODER_DIR=/opt/encoder
 # ONNX Runtime reads this when it loads, so it sends no telemetry and logs no telemetry warning
 ENV ORT_DISABLE_TELEMETRY=1
 
-ENTRYPOINT ["/app/preview/run-preview.sh"]
-CMD ["start"]
+CMD ["bun", "/app/preview/dist/run-preview.js"]

@@ -2,13 +2,11 @@ import type { HttpClient } from '@wringer/http';
 import { z } from 'zod';
 import { controlRoutes } from './harness/control-routes.ts';
 import { postControl } from './post-control.ts';
-import { refuseHarnessless } from './refuse-harnessless.ts';
 
 const argsSchema = z.strictObject({ name: z.string().min(1) });
 const taskOutput = controlRoutes.tasks.output;
 
 interface TaskContext {
-  readonly target: string;
   readonly drivers: { readonly http: HttpClient };
 }
 
@@ -23,8 +21,6 @@ export const taskCommand = {
   args: argsSchema,
   data: taskOutput.extend({ task: taskOutput.shape.tasks.element.nullable() }),
   run: async (args: z.output<typeof argsSchema>, ctx: TaskContext) => {
-    refuseHarnessless(ctx.target, 'task');
-
     const listed = await postControl(ctx.drivers.http, controlRoutes.tasks, {});
 
     const named = listed.tasks.filter((task) => task.name === args.name);

@@ -1,20 +1,22 @@
 import { WringerError } from '@wringer/core';
-import type { Host } from '@wringer/core';
-import { previewCheckout } from './preview-checkout.ts';
+import type { HttpClient } from '@wringer/http';
+import { toSettledResult } from '@zgeoff/std';
+import { controlRoutes } from '../harness/control-routes.ts';
+import { postControl } from '../post-control.ts';
 
-const servedCommitArgv = ['git', '-C', previewCheckout, 'rev-parse', 'HEAD'];
+// The commit that the preview was built from. A verdict's warning posts this error on the public pull
+// request, so it leaves out the cause, which can name the preview's private address.
+export async function readServedCommit(http: HttpClient): Promise<string> {
+  const asked = await toSettledResult(postControl(http, controlRoutes.health, {}));
 
-// A failed read means the preview has not finished building, so the agent rebuilds it. A plain
-// error here would reach the agent as `internal`, which says the CLI has a bug.
-export async function readServedCommit(host: Pick<Host, 'run'>): Promise<string> {
-  const ran = await host.run({ argv: servedCommitArgv, access: 'read-only' });
+  const commit = asked.status === 'fulfilled' ? asked.value.commit : null;
 
-  if (ran.exitCode !== 0) {
+  if (commit === null) {
     throw new WringerError('environment', {
-      message: `the preview's checkout has no commit: ${ran.stderr.trim()}`,
+      message: 'the preview named no commit',
       hint: 'Open the preview link on the pull request, wait for the preview to serve, then run `bun verify attach --restart`.',
     });
   }
 
-  return ran.stdout.trim();
+  return commit;
 }

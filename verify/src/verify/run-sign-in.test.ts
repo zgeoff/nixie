@@ -121,7 +121,7 @@ test('#runSignIn enrols a browser with no session through the enrol form', async
       'hover Not now',
       'hover Message',
       'snapshot',
-      'GET /control/devices',
+      'POST /control/devices',
     ],
   });
 });
@@ -159,30 +159,21 @@ test('#runSignIn clears a signed-in browser first when asked to reset, then enro
       'hover Not now',
       'hover Message',
       'snapshot',
-      'GET /control/devices',
+      'POST /control/devices',
     ],
   });
 });
 
-test('#runSignIn takes the signed-in page as the proof on a preview, which has no harness', async () => {
+test('#runSignIn enrols nothing on a preview, which signs the browser in by itself', async () => {
   const ctx = setupTest();
 
   ctx.run.target = 'preview';
+  ctx.page.state = 'signed-in';
 
   const signedIn = await ctx.signIn(false);
 
   expect({ signedIn, calls: ctx.calls }).toStrictEqual({
-    signedIn: { enrolled: true, device: 'hallway tablet' },
-    calls: [
-      'goto /',
-      'snapshot',
-      'nixie enrol-code',
-      'type Device name=hallway tablet',
-      'type Enrolment code=K7Q2M-X9P4R',
-      'click Enrol',
-      'hover Not now',
-      'hover Message',
-      'snapshot',
-    ],
+    signedIn: { enrolled: false, device: null },
+    calls: ['goto /', 'snapshot'],
   });
 });

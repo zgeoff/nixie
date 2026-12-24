@@ -1,8 +1,9 @@
 # sign-in
 
-A browser with no session opens nixie on the form "Enrol this browser". The user gets an enrolment
-code from the host command `nixie enrol-code`, types it and a device name into the form, and presses
-Enrol. The page then shows the conversation, and nixie keeps the browser signed in on later visits.
+A browser with no session opens nixie on the form "Enrol this browser", except on a preview, which
+signs the browser in. The user gets an enrolment code from the host command `nixie enrol-code`,
+types it and a device name into the form, and presses Enrol. The page then shows the conversation,
+and nixie keeps the browser signed in on later visits.
 
 ## Sub-features
 
@@ -38,7 +39,7 @@ Then find your device name among the devices that nixie lists:
 ```wringer
 bun verify enrol-code --device 'hallway tablet'
 bun verify browser snapshot --until-text 'textbox "Message"'
-bun verify http request --path /control/devices
+bun verify http request --method POST --path /control/devices
 ```
 
 - `bun verify sign-in` does the same in one command for every other feature, and does nothing when
@@ -67,7 +68,7 @@ Sign out, and read that the form is back and the device has left the list:
 ```wringer
 bun verify browser click --role button --name 'Sign out'
 bun verify browser snapshot --until-text 'heading "Enrol this browser"'
-bun verify http request --path /control/devices
+bun verify http request --method POST --path /control/devices
 ```
 
 ## Gotchas
@@ -80,10 +81,11 @@ bun verify http request --path /control/devices
 - Each tab holds its own passkeys, and loses them on `browser reset`, on `sign-in --reset` and when
   a command runs past its deadline. nixie still counts them, so the next tap fails. Run
   `up --restart` to start with none.
-- On `preview`, nobody can add a passkey, because the preview's address is plain HTTP.
+- On `preview`, you can add a passkey only when the preview's nixie knows the `https` address that
+  you open it at. Else the dialog "Add a passkey" never opens.
 - Only a browser with no session shows the form. After `up`, the browser has none until the first
   `sign-in` or `enrol-code`. Run `bun verify browser reset` to drop the session. `sign-in --reset`
   drops it and signs in again, so it never shows the form.
 - The harness signs in too, as a device named `verify harness`, so find yours by its device name.
-- On `preview`, nothing lists the devices, so judge the page alone. The same device name can sign in
-  more than once.
+- Check this feature on `local`. A preview signs in each browser that opens a page, so you see the
+  form there only between pressing "Sign out" and loading the next page.

@@ -1,13 +1,11 @@
 import { WringerError } from '@wringer/core';
 import type { Endpoints } from '@wringer/core';
 import { parsePreviewLink } from './parse-preview-link.ts';
-import type { PullRequest } from './read-pull-request.ts';
+import { readPullRequest } from './read-pull-request.ts';
 
 // The preview's own origin. Opening the pull request's preview link boots the preview, or wakes it,
 // and the link redirects to the preview's origin only once the preview serves the head commit.
-export async function readPreviewEndpoints(
-  readPullRequest: () => Promise<PullRequest>,
-): Promise<Endpoints> {
+export async function readPreviewEndpoints(): Promise<Endpoints> {
   const pullRequest = await readPullRequest();
 
   const link = parsePreviewLink(pullRequest.comments);
