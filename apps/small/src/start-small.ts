@@ -1,19 +1,33 @@
 import { endRestoredSessions } from '@heynixie/devices';
 import { openInstallation, startHost } from '@heynixie/kernel';
 import type { Actor, Clock, Feature, HostPlan, IDSource, Log, Service } from '@heynixie/kernel';
-import { createDiskCheck, createStoreCheck, openInstalledStore } from '@heynixie/store-sqlite';
-import type { StoreFiles } from '@heynixie/store-sqlite';
+import {
+  createBackupSource,
+  createDiskCheck,
+  createStoreCheck,
+  openInstalledStore,
+} from '@heynixie/store-sqlite';
+import type { KeptFolder, StoreFiles } from '@heynixie/store-sqlite';
 import { toSettledResult } from '@zgeoff/std';
 import { buildSmall } from './build-small.ts';
 import type { SmallOptions } from './build-small.ts';
-import { DISK_FULL_PERCENT, ROLES } from './constants.ts';
+import { BACKUP_EVERY_MS, DISK_FULL_PERCENT, ROLES } from './constants.ts';
 
-export interface SmallParts {
+export interface SmallParts extends Pick<
+  SmallOptions,
+  'homeZone' | 'model' | 'network' | 'origin'
+> {
   readonly files: StoreFiles;
+
+  // The folder that a backup job reads, or null for no backups.
+  readonly backupDir: string | null;
   readonly clock: Clock;
   readonly ids: IDSource;
   readonly log: Log;
 }
+
+// It keeps no files, in a folder or in the store.
+const NO_FILES: KeptFolder = { filesDir: null, listKept: () => Promise.resolve([]) };
 
 // Starts the small distribution on an installed store. A refusal leaves the store closed.
 export async function startSmall(parts: SmallParts) {
@@ -26,10 +40,17 @@ export async function startSmall(parts: SmallParts) {
   const host = started.host;
   const hostCommands = host.capability(started.actors.host, started.built.capabilities.for('host'));
 
-  const sessions = await endRestoredSessions({
-    restoredFrom: host.restoredFrom,
-    signOutAll: (once) => hostCommands.act('devices.sign-out-all', {}, { once }),
-  }).catch(async (error: unknown) => {
+  const openForWork = async () => {
+    // A reminder can come to the conversation from here on, before you first write in it.
+    await host.writePorts((wired) => started.built.openConversation(wired));
+
+    return endRestoredSessions({
+      restoredFrom: host.restoredFrom,
+      signOutAll: (once) => hostCommands.act('devices.sign-out-all', {}, { once }),
+    });
+  };
+
+  const sessions = await openForWork().catch(async (error: unknown) => {
     await toSettledResult(host.stop({ graceMs: 0 }));
 
     throw error;
@@ -48,6 +69,7 @@ export async function startSmall(parts: SmallParts) {
     capabilities: started.built.capabilities,
     signedIn: started.built.signedIn,
     health: started.built.health,
+    log: started.built.log,
     storeEnded: started.storeEnded,
   };
 }
@@ -67,7 +89,9 @@ export async function startOnStore<
     options: SmallOptions,
   ) => Built & { readonly plan: HostPlan<Features, Services> },
 ) {
-  const opened = await openInstalledStore(parts.files, {
+  const { files, backupDir, ...options } = parts;
+
+  const opened = await openInstalledStore(files, {
     log: parts.log,
   });
 
@@ -93,11 +117,26 @@ export async function startOnStore<
   }
 
   const built = build(installation.actors, {
-    log: parts.log,
-    clock: parts.clock,
+    ...options,
+    backups:
+      backupDir === null
+        ? null
+        : createBackupSource(
+            opened.store,
+            opened.keyRing,
+            {
+              dataPath: files.dataPath,
+              keptFolder: NO_FILES,
+              backup: { folder: backupDir, everyMs: BACKUP_EVERY_MS },
+            },
+            parts,
+          ),
     checks: [
       createStoreCheck(opened.store),
-      createDiskCheck({ paths: [parts.files.dataPath], fullPercent: DISK_FULL_PERCENT }),
+      createDiskCheck({
+        paths: [files.dataPath, ...(backupDir === null ? [] : [backupDir])],
+        fullPercent: DISK_FULL_PERCENT,
+      }),
     ],
   });
 

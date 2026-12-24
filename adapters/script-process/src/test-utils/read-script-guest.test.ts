@@ -1,16 +1,19 @@
-import { expect, test } from 'bun:test';
-import { createScriptProcess } from '@heynixie/script-process';
+import { expect, onTestFinished, test } from 'bun:test';
+import { tmpdir } from 'node:os';
+import { startProcessSandboxes } from '@heynixie/sandbox/test-utils';
 import type { Script } from '@heynixie/script-replay';
 import { systemClock } from '@zgeoff/std';
-import { setupProcessSandboxes } from '../../test-utils/setup-process-sandboxes.ts';
+import { createScriptProcess } from '../host/create-script-process.ts';
 import { readScriptGuest } from './read-script-guest.ts';
 
 async function setupTest() {
   const guestScript = await readScriptGuest();
 
   const process = createScriptProcess({ image: 'guest:1', guestScript, clock: systemClock });
-  const sandboxes = setupProcessSandboxes();
+  const sandboxes = startProcessSandboxes(tmpdir());
   const id = crypto.randomUUID();
+
+  onTestFinished(() => sandboxes.destroy(id));
 
   const guest = await sandboxes.create(
     id,

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { countCalls, manualClock, readOutside } from '@heynixie/kernel/test-utils';
+import { countCalls, createTestIDs, manualClock, readOutside } from '@heynixie/kernel/test-utils';
 import { buildSmall } from './build-small.ts';
 
 test('it builds the distribution with no file, process or network', () => {
@@ -9,10 +9,21 @@ test('it builds the distribution with no file, process or network', () => {
     buildSmall(
       {
         owner: { id: 'you', label: 'you' },
+        assistant: { id: 'assistant', label: 'the assistant' },
         host: { id: 'host', label: 'the host' },
         'sign-in': { id: 'sign-in', label: 'sign-in' },
       },
-      { log: () => {}, clock: manualClock(0), checks: [] },
+      {
+        log: () => {},
+        clock: manualClock(0),
+        ids: createTestIDs(),
+        homeZone: 'UTC',
+        origin: null,
+        model: null,
+        network: null,
+        backups: null,
+        checks: [],
+      },
     );
   });
 

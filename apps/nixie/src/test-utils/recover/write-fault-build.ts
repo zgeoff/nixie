@@ -1,6 +1,7 @@
 // rig.config.ts names this as the build of the nixie program, so rig e2e runs it before the tests.
 import { join } from 'node:path';
 import { readRelayScript } from '@heynixie/sandbox-docker/test-utils';
+import { guestRouteEntry } from '@heynixie/sandbox/test-utils';
 import { scriptCheckEntry } from '@heynixie/script-process';
 import { writeScriptGuest } from '@heynixie/script-process/write-guest';
 import { sqliteWorkerEntry } from '@heynixie/store-sqlite';
@@ -16,7 +17,7 @@ const [command, guest, scriptGuest] = await Promise.all([
     // the process sandboxes' preload are entries of their own
     entrypoints: [
       join(import.meta.dir, 'run-fault-nixie.ts'),
-      join(import.meta.dir, '..', 'route-guest-fetch.ts'),
+      guestRouteEntry,
       sqliteWorkerEntry,
       scriptCheckEntry,
     ],

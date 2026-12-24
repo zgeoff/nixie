@@ -21,7 +21,15 @@ async function setupTest() {
     log: throwHookFailure,
   };
 
-  const parts = { files, ...io };
+  const parts = {
+    files,
+    homeZone: 'UTC',
+    origin: null,
+    model: null,
+    network: null,
+    backupDir: null,
+    ...io,
+  };
 
   const installed = await installSmall(parts);
 
@@ -30,7 +38,7 @@ async function setupTest() {
   const start = async () => {
     const small = await startSmall(parts);
 
-    invariant(small.kind === 'started', `the start ended ${JSON.stringify(small)}`);
+    invariant(small.kind === 'started', () => `the start ended ${JSON.stringify(small)}`);
 
     onTestFinished(async () => {
       await small.host.stop({ graceMs: 0 });

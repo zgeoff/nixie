@@ -1,8 +1,8 @@
 // Each process sandbox preloads this into the Bun process it starts. A request to the port that a
 // guest asks on goes to the host's port that the last argument names, and any other request fails,
 // as it does in a sandbox with no network.
-import { GUEST_TOOL_PORT } from '@heynixie/sandbox';
 import invariant from 'tiny-invariant';
+import { GUEST_TOOL_PORT } from '../constants.ts';
 
 const answerPort = Number(process.argv.at(-1));
 

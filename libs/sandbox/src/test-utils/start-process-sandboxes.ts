@@ -1,16 +1,13 @@
 import { existsSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
-import { STOP_GRACE_MS, requireSandboxSpec, startExecStream } from '@heynixie/sandbox';
-import type {
-  AnswerGuest,
-  ExecStream,
-  Guest,
-  ProcessIO,
-  SandboxRuntime,
-  SpawnSpec,
-} from '@heynixie/sandbox';
+import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { STOP_GRACE_MS } from '../constants.ts';
+import { startExecStream } from '../exec/start-exec-stream.ts';
+import type { ProcessIO } from '../exec/start-exec-stream.ts';
+import { requireSandboxSpec } from '../sandbox/require-sandbox-spec.ts';
+import type { AnswerGuest, ExecStream, Guest, SandboxRuntime, SpawnSpec } from '../types.ts';
 
 export interface ProcessSandboxes extends SandboxRuntime {
   // Whether a sandbox was made under the ID and is not destroyed, by this process or an earlier one.
@@ -151,15 +148,12 @@ function spawnProcess(argv: readonly string[], command: SpawnSpec, folder: strin
     stderr: 'pipe',
   });
 
-  const stopping: { killer: ReturnType<typeof setTimeout> | null } = { killer: null };
+  const stopping: { cancelKill: (() => void) | null } = { cancelKill: null };
 
   const waitForExit = async () => {
     await child.exited;
 
-    if (stopping.killer !== null) {
-      clearTimeout(stopping.killer);
-    }
-
+    stopping.cancelKill?.();
     const signal = child.signalCode;
 
     return { code: child.exitCode, signal: signal === null ? null : String(signal) };
@@ -177,13 +171,14 @@ function spawnProcess(argv: readonly string[], command: SpawnSpec, folder: strin
     },
     exit: waitForExit(),
     stop: () => {
-      if (stopping.killer !== null || child.exitCode !== null || child.signalCode !== null) {
+      if (stopping.cancelKill !== null || child.exitCode !== null || child.signalCode !== null) {
         return;
       }
 
       child.kill('SIGTERM');
 
-      stopping.killer = setTimeout(() => {
+      // A process takes real time to stop, whatever the clock of the test says.
+      stopping.cancelKill = systemClock.schedule(() => {
         child.kill('SIGKILL');
       }, STOP_GRACE_MS);
     },

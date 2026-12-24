@@ -23,6 +23,12 @@ export {
   type CopyCheckOptions,
 } from './staging/check-store-copy.ts';
 
+export {
+  createBackupSource,
+  type BackupPlaces,
+  type BackupSourceDeps,
+} from './staging/create-backup-source.ts';
+
 export { copyStore, type StagedCopyRequest } from './staging/copy-store.ts';
 export { createFolderStaging, type FolderStagingOptions } from './staging/create-folder-staging.ts';
 export { createFilesFolder } from './files-folder/create-files-folder.ts';
