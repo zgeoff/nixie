@@ -135,7 +135,7 @@ async function setupTest() {
 
       return listed;
     },
-    stage: (set: number, logSeq: number, stagedAtMs = 1000) =>
+    stage: (set: number, logSeq: number, stagedAtMs = set * 1000) =>
       writeStagedSet(backupDir, { set, logSeq, stagedAtMs }),
     writeFile: (name: string, text: string) => {
       writeFileSync(join(filesDir, name), text);
@@ -443,5 +443,27 @@ test.skipIf(isResticMissing)(
       data: 'data at 100',
       keys: 'keys at 200',
     });
+  },
+);
+
+test.skipIf(isResticMissing)(
+  'it keeps two backups that waited out an outage and shipped together, each under the hour it was taken',
+  async () => {
+    const ctx = await setupTest();
+
+    ctx.writeQuickRepositories();
+
+    // By the time of the upload they'd share one hour, and the job would keep the newer alone.
+    ctx.stage(1, 100, Date.UTC(2031, 1, 3, 9, 10));
+    ctx.stage(2, 200, Date.UTC(2031, 1, 3, 10, 10));
+
+    await ctx.runJob(['run']);
+
+    const kept = await ctx.repositories.data.listSnapshots();
+
+    expect(kept.map((snapshot) => snapshot.mark?.takenAtMs)).toIncludeSameMembers([
+      Date.UTC(2031, 1, 3, 9, 10),
+      Date.UTC(2031, 1, 3, 10, 10),
+    ]);
   },
 );
