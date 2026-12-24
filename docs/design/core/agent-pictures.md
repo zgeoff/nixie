@@ -193,7 +193,8 @@ still name the file to look at it again.
   one does in [the agent](agent.md). It opens the next turn, with what came after it.
 - A result that shows a file holds its name, type and size, so the transcript records that result as
   copying the file. When you forget the file, the whole result goes. When a late result reached the
-  thread as a message, the agent reads that message again, and it now shows only the file's ID.
+  thread as a message, the agent reads that message again, and the message now shows only the file's
+  ID.
 - A forget of a file cuts a request that shows its picture or its name, as [the agent](agent.md)
   says. The transaction that keeps the answer looks for each file once more.
 - A message with a file and no words starts a turn, and context sources get an empty text.
