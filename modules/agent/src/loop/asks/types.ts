@@ -10,6 +10,10 @@ export interface Ask {
   // The most the model may write, its reasoning included.
   readonly maxTokens: number;
 
+  // The log's last forget when the caller read the words in the prompt, so an ask on words forgotten
+  // since then never leaves. Left out, only a forget after the ask counts.
+  readonly lastForgetSeq?: number;
+
   // Of the work that asks, so the ask ends with it.
   readonly signal: AbortSignal;
 }

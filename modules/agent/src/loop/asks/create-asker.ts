@@ -318,7 +318,7 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
 
   return {
     ask: async (feature, ask) => {
-      const sinceSeq = await context.read((tx) => tx.readLastForgetSeq());
+      const sinceSeq = await (ask.lastForgetSeq ?? context.read((tx) => tx.readLastForgetSeq()));
       const release = await slots.take(ask.signal);
 
       if (release === null) {
