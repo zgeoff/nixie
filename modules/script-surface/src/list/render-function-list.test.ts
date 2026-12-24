@@ -8,7 +8,7 @@ import { renderFunctionList } from './render-function-list.ts';
 function setupTest() {
   return {
     lead: [
-      'You may call these functions, by area, each with its input.',
+      'You may call these functions, by area, each with its input and what it returns.',
       '',
       'await nixie.scripts.help({ area }) gives every function of an area, with each field and what it returns.',
       '',

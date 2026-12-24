@@ -1701,7 +1701,7 @@ test('it shows what starts loaded with the names a script passes, names the rest
   expect(seen.catalog).toStrictEqual({
     names: ['nixie.shed.look', 'nixie.shed.openDoor', 'nixie.yard.plant'],
     text: [
-      'You may call these functions, by area, each with its input.',
+      'You may call these functions, by area, each with its input and what it returns.',
       '',
       'await nixie.scripts.help({ area }) gives every function of an area, with each field and what it returns.',
       '',
