@@ -559,6 +559,68 @@ test('it asks the rules before each socket, however fresh the ruling', async () 
   expect(ctx.net.sockets).toBeEmpty();
 });
 
+test('it closes an open socket within a minute of a deny, though the clock was set back', async () => {
+  const ctx = await setupTest();
+
+  ctx.clock.advance(3_600_000);
+
+  const opened = await ctx.open([{ origin: 'https://north.example' }]);
+
+  await opened.network.connect('wss://north.example/live');
+
+  ctx.clock.setBack(3_600_000);
+  ctx.rules.places.set('https://north.example', 'deny');
+  ctx.clock.advance(60_000);
+
+  await waitForQuiet();
+
+  expect(ctx.net.sockets[0]?.over.reason).toBeInstanceOf(PlaceRefusedError);
+});
+
+test.each([
+  ['request', 'fetch', 'https://north.example/feed'],
+  ['socket', 'connect', 'wss://north.example/live'],
+] as const)(
+  'it refuses a new %s to a place that a rule denies once the clock was set back',
+  async (_name, use, url) => {
+    const ctx = await setupTest();
+
+    ctx.clock.advance(3_600_000);
+
+    const opened = await ctx.open([{ origin: 'https://north.example' }]);
+
+    ctx.clock.setBack(3_600_000);
+    ctx.rules.places.set('https://north.example', 'deny');
+
+    const refused = opened.network[use](url);
+
+    await expect(refused).rejects.toBeInstanceOf(PlaceRefusedError);
+
+    expect({ requests: ctx.net.requests, sockets: ctx.net.sockets.length }).toStrictEqual({
+      requests: [],
+      sockets: 0,
+    });
+  },
+);
+
+test('it goes on reaching an allowed place after the clock was set back', async () => {
+  const ctx = await setupTest();
+
+  ctx.clock.advance(3_600_000);
+
+  const opened = await ctx.open([{ origin: 'https://north.example' }]);
+
+  ctx.clock.setBack(3_600_000);
+
+  await opened.network.fetch('https://north.example/feed');
+  await opened.network.fetch('https://north.example/feed');
+
+  expect({ asked: ctx.asked.length, requests: ctx.net.requests.length }).toStrictEqual({
+    asked: 2,
+    requests: 2,
+  });
+});
+
 test('it leaves an open socket alone when the user forgets something else', async () => {
   const ctx = await setupTest();
   const actionID = await ctx.watch();

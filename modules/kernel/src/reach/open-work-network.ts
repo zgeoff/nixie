@@ -30,6 +30,9 @@ interface Standing extends NamedPlace {
 
   // When the rules were asked.
   atMs: number;
+
+  // The place of the answer among all that the opening got.
+  order: number;
 }
 
 interface FoundPlace {
@@ -38,6 +41,9 @@ interface FoundPlace {
 
   // When the answer starts to stand.
   readonly atMs: number;
+
+  // Counts up as the rules are asked, so it tells the newer answer though the clock is set back.
+  readonly order: number;
 }
 
 const NOT_JUDGED: JudgedPlace = {
@@ -90,7 +96,16 @@ export async function openWorkNetwork(
     coveredBy: entry.coveredBy,
     judged: NOT_JUDGED,
     atMs: context.clock.now(),
+    order: 0,
   }));
+
+  let lastOrder = 0;
+
+  const nextOrder = (): number => {
+    lastOrder += 1;
+
+    return lastOrder;
+  };
 
   const pass = createNetworkPass([], ended);
   const work = buildFeatureNetwork(context.network, pass);
@@ -98,9 +113,10 @@ export async function openWorkNetwork(
   // Holds the work to the answers. One that came late never takes the place of a newer one.
   const holdTo = (found: readonly FoundPlace[]): void => {
     for (const pair of found) {
-      if (pair.entry.atMs <= pair.atMs) {
+      if (pair.entry.order <= pair.order) {
         pair.entry.judged = pair.judged;
         pair.entry.atMs = pair.atMs;
+        pair.entry.order = pair.order;
       }
 
       if (pair.judged.isAllowed) {
@@ -127,7 +143,7 @@ export async function openWorkNetwork(
   // Has the rules judge these places. A refusal holds at once, and a new allow only once it is
   // recorded, so nothing goes out that the store could not take the record of.
   const judge = async (entries: readonly Standing[]): Promise<void> => {
-    const found = await readFound(deps, by, entries);
+    const found = await readFound(deps, by, entries, nextOrder);
 
     holdTo(found.filter((pair) => !pair.judged.isAllowed || pair.entry.judged.isAllowed));
 
@@ -192,7 +208,7 @@ export async function openWorkNetwork(
       // Which range the socket went to is not known here, so a refusal of any it could have taken
       // closes it.
       readRefusal: async () => {
-        const found = await readFound(deps, by, open);
+        const found = await readFound(deps, by, open, nextOrder);
 
         holdTo(found);
 
@@ -292,6 +308,7 @@ function readFound(
   deps: WorkNetworkDeps,
   by: FeatureWork,
   entries: readonly Standing[],
+  nextOrder: () => number,
 ): Promise<readonly FoundPlace[]> {
   if (entries.length === 0) {
     return Promise.resolve([]);
@@ -304,11 +321,15 @@ function readFound(
 
     for (const entry of entries) {
       const askedAtMs = clock.now();
+      const order = nextOrder();
 
       const judged = await judgePlace(deps, ktx, by, entry);
 
       // Rules that could not say are left alone for a whole minute.
-      found.push({ entry, judged, atMs: judged.ruling === null ? clock.now() : askedAtMs });
+      const asked = { atMs: askedAtMs, order };
+      const stands = judged.ruling === null ? { atMs: clock.now(), order: nextOrder() } : asked;
+
+      found.push({ entry, judged, ...stands });
     }
 
     return found;
@@ -316,9 +337,10 @@ function readFound(
 }
 
 // Whether the rules must be asked again before a request. What an action covers holds only while the
-// action stands, so that is looked up each time. Rules that could not say are left for a minute.
+// action stands, so that is looked up each time. Rules that could not say are left for a minute. An
+// answer from later than now has an age that nobody can tell, because the clock was set back.
 function isDue(entry: Standing, nowMs: number, isAskedAfresh: boolean): boolean {
-  if (nowMs - entry.atMs >= RULING_STANDS_MS) {
+  if (nowMs < entry.atMs || nowMs - entry.atMs >= RULING_STANDS_MS) {
     return true;
   }
 

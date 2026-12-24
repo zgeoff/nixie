@@ -1772,6 +1772,63 @@ test.each([
   },
 );
 
+test.each([
+  ['a probe proves missing', 'missing', { kind: 'never' }, 1],
+  ['nobody can find, though a repeat does no harm', 'unknown', { kind: 'repeatable' }, 1],
+  ['has no probe, though a repeat does no harm', null, { kind: 'repeatable' }, 0],
+] as const)(
+  'it keeps a wire that was never tried waiting for its paused job after a restore, when it is one that %s',
+  async (_name, found, retry, looks) => {
+    const ctx = setupTest();
+    const line = ctx.buildLine({ retry });
+
+    line.look = ctx.office.keeps(found && { kind: found });
+
+    const host = await startWireHost(line);
+
+    await host.pause();
+    await host.send('north 7', { job: 'j-1' });
+    await host.pauseJob('j-1');
+    await host.restore();
+    await host.resume();
+    await ctx.passThrough(host);
+
+    const held = await ctx.readEnd(host, line);
+
+    await host.resumeJob('j-1');
+    await ctx.passThrough(host);
+
+    expect({ held, resumed: await ctx.readEnd(host, line) }).toStrictEqual({
+      held: { sends: [{ outcome: 'pending' }], questions: [], attempts: 0, looks },
+      resumed: { sends: [{ outcome: 'done' }], questions: [], attempts: 1, looks },
+    });
+  },
+);
+
+test('it sends a wire that a restored copy never tried on your word, though its job is paused', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const host = await startWireHost(line);
+
+  await host.pause();
+  await host.send('north 7', { job: 'j-1' });
+  await host.pauseJob('j-1');
+  await host.restore();
+  await host.resume();
+  await ctx.passThrough(host);
+  await host.answer('retry');
+
+  const settled = await ctx.readEnd(host, line);
+
+  expect(settled).toStrictEqual({
+    sends: [{ outcome: 'done' }],
+    questions: [],
+    attempts: 1,
+    looks: 0,
+  });
+});
+
 test('it looks at nothing when a hold on all of nixie begins just before the look', async () => {
   const ctx = setupTest();
   const line = ctx.buildLine();

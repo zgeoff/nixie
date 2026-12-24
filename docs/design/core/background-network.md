@@ -142,6 +142,8 @@ interface ServiceContext {
 - A ruling stands for 60 seconds. After that the kernel asks again before a new request. It asks
   before each socket too, and once a minute while the socket is open. A deny closes the socket, and
   so do rules that can't rule.
+- The answer that the kernel asked for last holds, whatever the clock says. When the clock was set
+  back to before a ruling, the kernel asks again before the next request.
 - While a restored store is held, no round of a worker reaches anything. A runner with
   `runsWhileHeld` does, such as the conversation's or a call's, and so does a renewal that one of
   its requests waits for. The service that opens their network passes `runsWhileHeld`, and the
@@ -195,6 +197,8 @@ interface ServiceContext {
   forget of that action erases the place.
 - **A deny takes up to a minute to close an open socket.** Hanging up or stopping the work is at
   once.
+- **A ruling can stand for up to two minutes when the clock is set back by less than a minute.**
+  Only a new request can use it. An open socket still closes within 60 seconds of a deny.
 
 ## Builder decides
 
@@ -218,7 +222,8 @@ interface ServiceContext {
   allowed covers nothing.
 - In a held restored store, a call's runner reaches its speech service.
 - A host that names an hour is asked again after an hour, with a back-off of a minute.
-- A deny stops a poll and closes an open socket within 60 seconds on the manual clock.
+- A deny stops a poll and closes an open socket within 60 seconds on the manual clock, also when the
+  clock was set back an hour just before it.
 - A place that is allowed again, or no longer named, leaves `refusedPlaces`.
 - In a held restored store no round goes out, and a renewal that a turn waits for does.
 - Three failed rounds wait longer each time, and one good round sets the wait back.
