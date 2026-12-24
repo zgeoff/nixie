@@ -4,7 +4,7 @@ import { defineFeature } from '@heynixie/kernel';
 import type { ActionOrigin, ReadTx, WriteTx } from '@heynixie/kernel';
 import { findAskingThread, threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
-import { CONVERSATION_ID, DEFAULT_SLOTS, TASK_SUBJECT_TYPE } from '../constants.ts';
+import { DEFAULT_SLOTS, TASK_SUBJECT_TYPE } from '../constants.ts';
 import { buildListQuestions } from '../operations/build-list-questions.ts';
 import type { StartedTask } from '../operations/build-list-questions.ts';
 import { buildReadLimits } from '../operations/build-read-limits.ts';
@@ -17,48 +17,75 @@ import { runTranscriptCleanup } from './cleanup/run-transcript-cleanup.ts';
 import { CLEANUP_EVERY_MS, PRICES_EVERY_MS, TASK_KINDS } from './constants.ts';
 import { readTaskGrant } from './grant/read-task-grant.ts';
 import { TASK_MESSAGE_TYPES } from './messages/task-message-types.ts';
+import { buildChangeTask } from './operations/build-change-task.ts';
 import { buildCreateTask } from './operations/build-create-task.ts';
 import { buildEndTask } from './operations/build-end-task.ts';
 import { buildForgetTask } from './operations/build-forget-task.ts';
+import { buildListNotices } from './operations/build-list-notices.ts';
+import { buildListRuns } from './operations/build-list-runs.ts';
 import { buildListTasks } from './operations/build-list-tasks.ts';
 import { buildMessageTask } from './operations/build-message-task.ts';
 import { buildPostToTask } from './operations/build-post-to-task.ts';
 import { buildRaiseLimits } from './operations/build-raise-limits.ts';
+import { buildReadTask } from './operations/build-read-task.ts';
 import { buildSendTaskMessage } from './operations/build-send-task-message.ts';
 import { buildStopTask } from './operations/build-stop-task.ts';
+import { buildUndoChange } from './operations/build-undo-change.ts';
 import { writePricesFound } from './runs/write-prices-found.ts';
 import { writeRequestMetered } from './runs/write-request-metered.ts';
 import { writeRunOpened } from './runs/write-run-opened.ts';
 import { writeTurnEnded } from './runs/write-turn-ended.ts';
 import { WORK_MIGRATIONS } from './schema/work-migrations.ts';
-import { parseCreatedPayload } from './state/parse-created-payload.ts';
+import { parseDefinitionWords } from './state/parse-definition-words.ts';
 import { readTaskName } from './state/read-task-name.ts';
 import { readTask } from './state/read-task.ts';
+import { readThreadTask } from './state/read-thread-task.ts';
 import { toTaskID } from './state/to-task-id.ts';
 import { WORK_PROJECTION } from './state/work-projection.ts';
 import { writeFired } from './triggers/write-fired.ts';
 import { writeWaitBroken } from './triggers/write-wait-broken.ts';
-import type { CreateTasksOptions, TaskContext, TaskParts, WorkFrame } from './types.ts';
+import type {
+  CreateTasksOptions,
+  SummaryTarget,
+  TaskContext,
+  TaskParts,
+  WorkFrame,
+} from './types.ts';
 
 // Background tasks, each on threads that a model runs. A one-off task opens a clean thread for each
 // of its runs, and an ongoing one keeps its one thread. What starts a task is a trigger, which tasks
 // never looks into.
 export function createTasks(options: CreateTasksOptions) {
+  const renderCompaction = options.renderCompaction;
+
   const readSystem = async (tx: ReadTx<TasksScope>, threadID: string): Promise<string> => {
     const frame = await readFrame(tx, threadID);
 
     return options.renderSystem(tx.wired, frame);
   };
 
+  const readCompaction = async (
+    tx: ReadTx<TasksScope>,
+    threadID: string,
+    summary: SummaryTarget,
+  ): Promise<string> => {
+    invariant(renderCompaction !== undefined, 'the agent asks only for words that are given');
+
+    const frame = await readFrame(tx, threadID);
+
+    return renderCompaction(tx.wired, frame, summary);
+  };
+
   const work = agent.modelThreads.use<TasksScope>({
     slots: options.slots ?? DEFAULT_SLOTS,
     renderSystem: readSystem,
+    ...(renderCompaction === undefined ? {} : { renderCompaction: readCompaction }),
     onWoken: async (tx, threadID) => {
       const task = await readTask(tx, toTaskID(threadID));
 
       invariant(task !== null, 'a thread of tasks belongs to a task');
 
-      await writeRunOpened(tx, parts, task, threadID);
+      await writeRunOpened(tx, parts, task, { threadID, startedBy: null });
     },
     onReplied: async (tx, reply) => {
       await writeReplied(tx, reply);
@@ -83,7 +110,7 @@ export function createTasks(options: CreateTasksOptions) {
       waits: threads.triggers.use<TasksScope>({
         onFired: (tx, fired) => writeFired(tx, parts, fired),
         onWaitBroken: (tx, broken) => writeWaitBroken(tx, parts, broken),
-        mayStop: (_tx, _wait, by) => Promise.resolve(canStop(by)),
+        mayStop: (_tx, _wait, by) => Promise.resolve(canStop(options.threadID, by)),
       }),
     },
   });
@@ -99,16 +126,21 @@ export function createTasks(options: CreateTasksOptions) {
     about: 'work that runs on its own as a task, and the messages to and from a task.',
     operations: {
       'tasks.create': kit.operation(buildCreateTask(parts)),
+      'tasks.change': kit.operation(buildChangeTask(parts)),
       'tasks.end': kit.operation(buildEndTask()),
       'tasks.stop': kit.operation(buildStopTask(parts)),
       'tasks.list': kit.operation(buildListTasks(parts)),
+      'tasks.read': kit.operation(buildReadTask(parts)),
+      'tasks.runs': kit.operation(buildListRuns(parts)),
+      'tasks.notices': kit.operation(buildListNotices(parts)),
+      'tasks.undo': kit.operation(buildUndoChange(parts)),
       'tasks.message': kit.operation(buildMessageTask(parts)),
       'tasks.post': kit.operation(buildPostToTask(parts)),
       'tasks.send': kit.operation(buildSendTaskMessage(parts)),
       'tasks.questions': kit.operation(
         buildListQuestions({
-          family: options.family ?? {},
-          readStarted,
+          toToolName: options.toToolName,
+          readStarted: (tx, threadID) => readStarted(tx, options.threadID, threadID),
         }),
       ),
       'tasks.forget': kit.operation(buildForgetTask(parts)),
@@ -127,7 +159,7 @@ export function createTasks(options: CreateTasksOptions) {
       kit.worker({
         name: 'prices',
         everyMs: PRICES_EVERY_MS,
-        work: (context) => context.write((tx) => writePricesFound(tx, options.hasPrices)),
+        work: (context) => context.write((tx) => writePricesFound(tx, parts)),
       }),
     ],
   });
@@ -167,23 +199,45 @@ export function createTasks(options: CreateTasksOptions) {
 
       return frame.context;
     }),
+
+    // The model that the task of a thread asked for by name, or null for the usual one.
+    readTaskModel: kit.readPort(async (tx, threadID: string): Promise<string | null> => {
+      const task = await readThreadTask(tx, threadID);
+
+      return task?.definition.model ?? null;
+    }),
+
+    // The skills that the task of a thread is held to, by name, or all of them.
+    readTaskSkills: kit.readPort(
+      async (tx, threadID: string): Promise<readonly string[] | 'all'> => {
+        const task = await readThreadTask(tx, threadID);
+
+        // A thread of a task that nothing knows is held to none.
+        return task === null ? [] : (task.definition.skills ?? 'all');
+      },
+    ),
+
+    // Whether the task of a thread may write the assistant's own notes.
+    readOwnNotesGrant: kit.readPort(async (tx, threadID: string): Promise<boolean> => {
+      const task = await readThreadTask(tx, threadID);
+
+      return task?.definition.ownNotes === true;
+    }),
   };
 }
 
 async function readFrame(tx: ReadTx<TasksScope>, threadID: string): Promise<WorkFrame> {
-  const taskID = toTaskID(threadID);
-
-  const task = await readTask(tx, taskID);
+  const task = await readThreadTask(tx, threadID);
 
   invariant(task !== null, 'a thread of tasks belongs to a task');
 
-  const words = await readEventWords(tx, task.created_event_id, parseCreatedPayload);
+  const words = await readEventWords(tx, task.definition_event_id, parseDefinitionWords);
 
   return {
-    name: words?.name ?? taskID,
+    name: words?.name ?? task.task_id,
     brief: words?.brief ?? '',
     isOngoing: task.is_ongoing === 1,
-    context: { persona: task.has_persona === 1, memory: task.has_memory === 1 },
+    context: task.definition.context,
   };
 }
 
@@ -202,26 +256,27 @@ async function writeReplied(tx: WriteTx<TasksScope>, reply: ModelReply): Promise
 }
 
 // Whoever may stop a task may move its next time: the user and the conversation, and no task.
-function canStop(by: Pick<ActionOrigin, 'actor' | 'cause'>): boolean {
+function canStop(homeID: string, by: Pick<ActionOrigin, 'actor' | 'cause'>): boolean {
   const threadID = findAskingThread(by.cause);
 
-  return threadID === null || threadID === CONVERSATION_ID;
+  return threadID === null || threadID === homeID;
 }
 
 // The conversation starts every task, so no other thread started one.
 async function readStarted(
   tx: ReadTx<TasksScope>,
+  homeID: string,
   threadID: string,
 ): Promise<readonly StartedTask[]> {
-  if (threadID !== CONVERSATION_ID) {
+  if (threadID !== homeID) {
     return [];
   }
 
   const rows = await tx.db
     .selectFrom('tasks_tasks')
-    .select(['task_id', 'created_event_id'])
+    .select(['task_id', 'definition_event_id'])
     .orderBy('created_at_ms')
     .execute();
 
-  return rows.map((row) => ({ taskID: row.task_id, eventID: row.created_event_id }));
+  return rows.map((row) => ({ taskID: row.task_id, eventID: row.definition_event_id }));
 }

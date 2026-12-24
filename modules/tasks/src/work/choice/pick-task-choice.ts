@@ -5,8 +5,8 @@ import { isCovered } from './is-covered.ts';
 export interface ChoiceFacts {
   readonly tools: readonly TaskTool[];
 
-  // The trigger the task waits for, which its actions may name as they name a tool.
-  readonly waitsFor: string | null;
+  // What a task may wait for, which its actions name as they name a tool.
+  readonly triggers: readonly string[];
 }
 
 export type TaskChoice =
@@ -15,11 +15,8 @@ export type TaskChoice =
 
 // What a task was given, each entry an operation, a trigger or an area. null is all that a task may
 // hold.
-export function pickTaskChoice(
-  asked: readonly string[] | undefined,
-  facts: ChoiceFacts,
-): TaskChoice {
-  if (asked === undefined) {
+export function pickTaskChoice(asked: readonly string[] | null, facts: ChoiceFacts): TaskChoice {
+  if (asked === null) {
     return { kind: 'choice', actions: null };
   }
 
@@ -55,7 +52,7 @@ function findAction(asked: string, facts: ChoiceFacts): TaskAction | null {
     };
   }
 
-  return facts.waitsFor !== null && isCovered([name], facts.waitsFor)
+  return facts.triggers.some((trigger) => isCovered([name], trigger))
     ? { name, source: 'trigger' }
     : null;
 }

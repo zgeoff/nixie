@@ -19,6 +19,7 @@ import { SCRIPTS_STORY } from './scripts-story.ts';
 import { SECRETS_STORY } from './secrets-story.ts';
 import { SKILLS_STORY } from './skills-story.ts';
 import { TASK_TIMES_STORY } from './task-times-story.ts';
+import { TASK_WORK_STORY } from './task-work-story.ts';
 import { TASKS_STORY } from './tasks-story.ts';
 import { THREAD_TASKS_STORY } from './thread-tasks-story.ts';
 import { THREADS_STORY } from './threads-story.ts';
@@ -48,6 +49,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   CONVERSATION_STORY,
   TASKS_STORY,
   TASK_TIMES_STORY,
+  TASK_WORK_STORY,
   CODE_STORY,
   SCRIPTS_STORY,
   SANDBOXES_STORY,

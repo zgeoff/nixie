@@ -385,11 +385,12 @@ An ongoing task keeps its thread, so what it set itself to wait for wakes its ne
 task run ends and reports, because a wait can have no end, and a task run that stayed open for it
 would never report and would miss each start.
 
-A wait of a one-off can have no end too. When the next start finds a task run that waits for nothing
-else, tasks ends that run, sends its report and starts clean.
+A wait of a one-off can have no end too. When its next time finds a task run that waits for nothing
+else, tasks ends that run, sends its report and starts clean. Something that happens, such as a
+mail, closes no run, because it can be what the run waits for. It is let go, as while the run works.
 
-A task run that waits holds no slot, and the task shows as waiting. `tasks.run-rested` marks it, and
-its next request clears the mark.
+A task run that waits holds no slot, and the task shows as waiting from the end of its turn until
+the next turn opens. The agent service says whether a turn is open.
 
 A task run that finishes at its limit reports first, and then holds. `pickRunEnd` calls it done
 today. The assistant hears of the limit in a message of its own, because the report doesn't mention

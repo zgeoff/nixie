@@ -1,36 +1,33 @@
 import type { createModels } from '@heynixie/models';
 import { createTasks } from '@heynixie/tasks';
-import type { CreateTasksOptions, QuestionFamily } from '@heynixie/tasks';
+import type { CreateTasksOptions } from '@heynixie/tasks';
 
-// The models feature's prices, read inside the caller's transaction.
-type NixieTaskPrices = Pick<ReturnType<typeof createModels<never>>, 'findPrice' | 'hasPrices'>;
+// The models feature's ports, read inside the caller's transaction.
+type NixieTaskModels = Pick<
+  ReturnType<typeof createModels<never>>,
+  'findPrice' | 'hasPrices' | 'listTaskModels'
+>;
 
 export interface NixieTasksOptions extends Omit<
   CreateTasksOptions,
-  'family' | 'findPrice' | 'hasPrices'
+  'findPrice' | 'hasPrices' | 'listModels'
 > {
-  readonly prices: NixieTaskPrices;
+  readonly models: NixieTaskModels;
 }
 
-// The family each question lists under for the assistant. Every other operation's question is an
-// action.
-const QUESTION_FAMILY: Readonly<Record<string, QuestionFamily>> = {
-  'skills.write': 'skill',
-  'skills.edit': 'skill',
-  'skills.retire': 'skill',
-  'skills.restore': 'skill',
-  'rules.change': 'rule_change',
-  'rules.grant-task': 'rule_change',
-};
-
-// The tasks feature as the standard distribution wires it, on the model chosen for tasks.
+// The tasks feature as the standard distribution wires it, on the model chosen for tasks or the one a
+// task asks for by name.
 export function buildNixieTasks(options: NixieTasksOptions) {
-  const { prices, ...wiring } = options;
+  const { models, ...wiring } = options;
 
   return createTasks({
     ...wiring,
-    family: QUESTION_FAMILY,
-    findPrice: prices.findPrice,
-    hasPrices: (wired) => prices.hasPrices(wired, { role: 'task' }),
+    listModels: models.listTaskModels,
+    findPrice: models.findPrice,
+    hasPrices: (wired, taskModel) => {
+      const asked = taskModel === null ? { role: 'task' as const } : { taskModel };
+
+      return models.hasPrices(wired, asked);
+    },
   });
 }

@@ -1,8 +1,21 @@
 import { field } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { renderLimitNotice } from '../../limits/render-limit-notice.ts';
 import { runMeter } from '../state/run-meter.ts';
+
+// finished: the start that was asked is over, and the task itself may go on. forgotten: its name is
+// gone too.
+export const endedAs = z.enum([
+  'finished',
+  'done',
+  'failed',
+  'stopped',
+  'ended',
+  'skipped',
+  'forgotten',
+]);
 
 const named = z.object({ name: z.string(), text: z.string() });
 const goneActions = z.object({ actions: z.array(z.string()) });
@@ -14,6 +27,34 @@ const brief = threads.messages.type({
   endsBatch: true,
   pickShownAs: () => 'owner',
   value: z.object({ text: field.ownerText() }),
+});
+
+// The brief that takes the place of an ongoing task's, which reads as the first one did.
+const newBrief = threads.messages.type({
+  pickShownAs: () => 'owner',
+  value: z.object({ text: field.ownerText() }),
+  formatWords: (shown) => `Your brief changed. It now says:\n\n${shown.text}`,
+});
+
+// How far back a start looks, for a brief that says "since last time".
+const started = threads.messages.type({
+  isForThread: true,
+  value: z.object({
+    // false when nothing started the task before, and sinceMs is when it was made.
+    hasEarlier: z.boolean(),
+    sinceMs: field.time(),
+    atMs: field.time(),
+  }),
+  formatWords: (shown) =>
+    `${shown.hasEarlier ? 'The start before this one was' : 'This is the first start, and the task was made'} at ${shown.sinceMs}. This start is at ${shown.atMs}. For what is new since last time, read from the first time up to the second.`,
+});
+
+// Tells a task that whoever it asked won't answer any more.
+const askEnded = threads.messages.type({
+  isForThread: true,
+  value: z.object({ name: z.string().nullable(), state: endedAs }),
+  formatWords: (shown) =>
+    `${shown.name === null ? 'A task' : `The task "${shown.name}"`} that you asked ${renderEndedAs(shown.state)}, so no answer will come. Go on without it.`,
 });
 
 // What a run came to, in its own last words.
@@ -102,6 +143,9 @@ const startMissed = threads.messages.type({
 // The messages tasks sends, by the name each is delivered under.
 export const TASK_MESSAGE_TYPES = {
   brief,
+  newBrief,
+  started,
+  askEnded,
   report,
   failed,
   limited,
@@ -116,6 +160,17 @@ export const TASK_MESSAGE_TYPES = {
 // The element that a model reads each in, as the messages of a task.
 function pickShownAs(): string {
   return 'task-messages';
+}
+
+function renderEndedAs(state: z.infer<typeof endedAs>): string {
+  return match(state)
+    .with('finished', 'done', () => 'finished without answering')
+    .with('failed', () => 'failed')
+    .with('stopped', () => 'was stopped')
+    .with('ended', () => 'ended itself')
+    .with('skipped', () => 'missed its only time')
+    .with('forgotten', () => 'was removed')
+    .exhaustive();
 }
 
 function renderLastError(lastError: string | null): string {

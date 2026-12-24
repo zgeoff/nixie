@@ -1,5 +1,10 @@
 import type { TaskLimits } from '../types.ts';
-import type { AskedLimits } from './pick-start-limits.ts';
+import { findOverLimit } from './find-over-limit.ts';
+
+interface AskedLimits {
+  readonly turns?: number | undefined;
+  readonly dollars?: number | undefined;
+}
 
 export interface LimitRaiseFacts {
   readonly limits: TaskLimits;
@@ -29,12 +34,7 @@ export function pickLimitRaise(facts: LimitRaiseFacts, asked: AskedLimits): Limi
     return { kind: 'not-raised' };
   }
 
-  const [over] = (['turns', 'dollars'] as const).flatMap((limit) => {
-    const value = asked[limit];
-    const max = facts.max[limit];
+  const over = findOverLimit(asked, facts.max);
 
-    return value !== undefined && max !== null && value > max ? [{ limit, max }] : [];
-  });
-
-  return over === undefined ? { kind: 'raised', limits } : { kind: 'over-limit', ...over };
+  return over === null ? { kind: 'raised', limits } : { kind: 'over-limit', ...over };
 }

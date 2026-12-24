@@ -19,6 +19,9 @@ export const THREAD_TASKS_STORY: StoryPart = {
     // What a wait asks for shows only here.
     { operation: 'tasks.list', input: {} },
   ],
+
+  // The most uses of each operation, by its name.
+  dataKeys: ['clear.maxActions'],
 };
 
 const CONVERSATION = 'threads.conversation-1';
@@ -38,6 +41,7 @@ async function writeOneTime(nixie: StoryNixie): Promise<void> {
             name: 'Check the frost',
             brief: 'Say if frost is near.',
             when: { on: 'time.at', match: { at: '2026-03-02T13:00:00Z' } },
+            report: 'wake',
           },
         },
       ],

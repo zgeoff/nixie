@@ -1,5 +1,6 @@
 import type { ConsentOptions } from '@heynixie/rules';
 import {
+  ALWAYS_ASK_EFFECTS,
   CONTEXT_OPERATIONS,
   HOST_CODE_OPERATIONS,
   LONG_QUESTION_OPERATIONS,
@@ -25,7 +26,7 @@ export function buildNixieConsent(actors: Actors, taps: TapSource): ConsentOptio
     you: actors.owner.id,
     widensAccess: 'ask',
     widenByRule: [{ actorID: actors.host.id, operations: [...HOST_CODE_OPERATIONS] }],
-    alwaysAsk: [],
+    alwaysAsk: ALWAYS_ASK_EFFECTS,
     neverAsk: CONTEXT_OPERATIONS,
     neverStanding: [],
     neverNamed: ['tasks.run'],

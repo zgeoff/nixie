@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { runRead } from '../../system/act/run-read.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { describeTaskFile } from './describe-task-file.ts';
+import { buildMockTask } from './test-utils/build-mock-task.ts';
 
 test.each([
   ['tasks/task-1', { label: 'From the task “Seed order”', to: '/tasks' }],
@@ -12,22 +13,8 @@ test.each([
 ])('it names the task whose thread is %s', async (threadID, origin) => {
   const stub = buildStubNixie({
     'tasks.list': {
-      tasks: [
-        {
-          taskID: 'task-1',
-          name: 'Seed order',
-          isOngoing: false,
-          state: 'done',
-          tools: [],
-          startsOn: null,
-          nextAtMs: null,
-          triggerID: null,
-          report: null,
-          problem: null,
-          createdAtMs: 0,
-          endedAtMs: 0,
-        },
-      ],
+      otherWork: [],
+      tasks: [buildMockTask({ name: 'Seed order', isOngoing: false, state: 'done', endedAtMs: 0 })],
     },
   });
 

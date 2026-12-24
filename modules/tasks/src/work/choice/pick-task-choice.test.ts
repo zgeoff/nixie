@@ -14,14 +14,14 @@ test.each([
     source: 'server',
   },
   { title: 'a whole server', asked: 'garden.*', name: 'garden', source: 'server' },
-  { title: 'what it waits for', asked: 'mail.arrived', name: 'mail.arrived', source: 'trigger' },
+  { title: 'a trigger', asked: 'mail.arrived', name: 'mail.arrived', source: 'trigger' },
 ])('it gives a task $title', (row) => {
   const picked = pickTaskChoice([row.asked], {
     tools: [
       { name: 'web_get', operation: 'web.get', broughtBy: null, canRun: true },
       { name: 'garden_dig', operation: 'garden.dig', broughtBy: 'mcp', canRun: true },
     ],
-    waitsFor: 'mail.arrived',
+    triggers: ['time.at', 'mail.arrived'],
   });
 
   expect(picked).toStrictEqual({
@@ -33,11 +33,11 @@ test.each([
 test('it gives a task everything when it names nothing, and one tool named twice once', () => {
   const facts = {
     tools: [{ name: 'web_get', operation: 'web.get', broughtBy: null, canRun: false }],
-    waitsFor: null,
+    triggers: [],
   };
 
   expect({
-    everything: pickTaskChoice(undefined, facts),
+    everything: pickTaskChoice(null, facts),
     once: pickTaskChoice(['web_get', 'web.get'], facts),
   }).toStrictEqual({
     everything: { kind: 'choice', actions: null },
@@ -48,7 +48,7 @@ test('it gives a task everything when it names nothing, and one tool named twice
 test('it names every entry that no tool, area or trigger answers to', () => {
   const picked = pickTaskChoice(['web_get', 'web_put', 'we'], {
     tools: [{ name: 'web_get', operation: 'web.get', broughtBy: null, canRun: true }],
-    waitsFor: null,
+    triggers: [],
   });
 
   expect(picked).toStrictEqual({ kind: 'unknown', unknown: ['web_put', 'we'] });

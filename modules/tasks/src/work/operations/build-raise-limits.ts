@@ -1,6 +1,7 @@
 import { toSentenceStart } from '@heynixie/agent';
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { CHANGES_TASKS, RUN_SUBJECT_TYPE } from '../../constants.ts';
 import { raiseLimitsInput } from '../../inputs/raise-limits-input.ts';
@@ -9,11 +10,16 @@ import { pickReachedMeter } from '../../limits/pick-reached-meter.ts';
 import { readLimitSettings } from '../../settings/read-limit-settings.ts';
 import type { TasksScope } from '../../types.ts';
 import { LIMIT_HOLD_REASON, TASK_KINDS } from '../constants.ts';
+import { describeSettingRefusal } from '../definition/describe-setting-refusal.ts';
+import {
+  LIMITS_DAMAGED,
+  limitsDamagedRefusal,
+  overLimitRefusal,
+} from '../definition/setting-refusal.ts';
 import { writeTaskWoken } from '../messages/write-task-woken.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskParts } from '../types.ts';
-import { overLimitRefusal } from './create-refusal.ts';
 import { readNameFields } from './read-name-fields.ts';
 
 const raised = z.object({
@@ -36,6 +42,7 @@ const raiseRefusal = z.discriminatedUnion('kind', [
   // The run waits for its model to have a price, which no limit gives it.
   z.object({ kind: z.literal('unpriced') }),
   overLimitRefusal,
+  limitsDamagedRefusal,
 ]);
 
 // Raises the limits of a run held at one, which goes on with what it already used. A raise that leaves
@@ -54,6 +61,7 @@ export function buildRaiseLimits(
     input: raiseLimitsInput,
     output: raised,
     refusal: raiseRefusal,
+    describeRefusal: describeRaiseRefusal,
     impact: () => CHANGES_TASKS,
     describe: async (input, tx) => ({
       sentence: "Raise a task's limits",
@@ -80,7 +88,11 @@ export function buildRaiseLimits(
         return refuse({ kind: 'not-held' } as const);
       }
 
-      if (run.limit_meter === 'no-price') {
+      if (settings === null) {
+        return refuse(LIMITS_DAMAGED);
+      }
+
+      if (run.limit_meter === 'no-price' || run.limit_meter === 'limits-damaged') {
         return refuse({ kind: 'unpriced' } as const);
       }
 
@@ -126,4 +138,23 @@ export function buildRaiseLimits(
       return done({ kind: 'raised', limits: plan.limits } as const);
     },
   };
+}
+
+type RaiseRefusal = z.infer<typeof raiseRefusal>;
+
+function describeRaiseRefusal(refusal: RaiseRefusal): string {
+  return match(refusal)
+    .with({ kind: 'not-found' }, () => 'There is no task with that ID.')
+    .with({ kind: 'not-held' }, () => 'The task is not at a limit.')
+    .with({ kind: 'not-raised' }, () => 'That raises no limit of the task.')
+    .with({ kind: 'still-at-limit' }, (one) => {
+      const used = one.limit === 'turns' ? `${String(one.used)} turns` : `$${String(one.used)}`;
+
+      return `The task has already used ${used}, so its limit must be higher than that.`;
+    })
+    .with(
+      { kind: 'unpriced' },
+      () => 'The task waits for its model to have a price, which no limit gives it.',
+    )
+    .otherwise((one) => describeSettingRefusal(one));
 }

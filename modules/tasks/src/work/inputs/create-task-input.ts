@@ -1,8 +1,12 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
+import { actionsField } from '../../inputs/actions-field.ts';
 import { briefField } from '../../inputs/brief-field.ts';
 import { limitsField } from '../../inputs/limits-field.ts';
+import { modelField } from '../../inputs/model-field.ts';
 import { nameField } from '../../inputs/name-field.ts';
+import { namesField } from '../../inputs/names-field.ts';
+import { reportMode } from '../state/stored-definition.ts';
 
 const contextField = z.strictObject({
   persona: z.literal(false).exactOptional(),
@@ -28,11 +32,10 @@ export const createTaskInput = z.strictObject({
     .describe(
       'What starts the task, each time it happens. Leave it out to start now, or to have an ongoing task wait for your first message.',
     ),
-  actions: z
-    .array(z.string(), { error: 'set actions to a list of tools or areas, or leave it out' })
+  actions: actionsField
     .exactOptional()
     .describe(
-      'The only things the task may use: a tool by its name, or an area for all of its tools, such as "notebook". An outside server is an area too, so "garden" gives all its tools and "garden.dig" only that one. Leave it out to give the task everything a task may use.',
+      'The only things the task may use: a tool by its name, or an area for all of its tools, such as "notebook". An outside server is an area too, so "garden" gives all its tools and "garden.dig" only that one. Name each trigger it may wait for here too, apart from times, which it always may. Leave it out to give the task everything a task may use.',
     ),
   context: contextField
     .exactOptional()
@@ -40,6 +43,30 @@ export const createTaskInput = z.strictObject({
       'Leave it out, and the task reads your persona and the pinned memory. Set persona or memory to false to leave that out. For a cold read of a skill or a document, set both to false, so the task reads it with nothing you know.',
     ),
   limits: limitsField.exactOptional(),
+  report: reportMode
+    .exactOptional()
+    .describe(
+      'What its report does: wake gives you a turn for it, next-turn waits for your next turn, and none keeps it with the task, where tasks_runs shows it. Leave it out for next-turn with a when, and wake without one. You always hear when a start on a trigger fails.',
+    ),
+  model: modelField
+    .exactOptional()
+    .describe(
+      "The name of one of {{ owner.name }}'s models for tasks. Leave it out for the usual one.",
+    ),
+  skills: namesField
+    .exactOptional()
+    .describe('The only skills the task may use, by name. Leave it out for every skill.'),
+  accounts: namesField
+    .exactOptional()
+    .describe(
+      'The only connected accounts the task may use, by name. Leave it out for those you may use now. One connected later is not among them.',
+    ),
+  ownNotes: z
+    .literal(true)
+    .exactOptional()
+    .describe(
+      'true lets a task with a when write your own notes about yourself. It asks {{ owner.name }} once, now.',
+    ),
 });
 
 export type CreateTaskInput = z.infer<typeof createTaskInput>;

@@ -1,0 +1,71 @@
+import { field } from '@heynixie/kernel';
+import { z } from 'zod';
+import { taskStatus } from '../operations/pick-task-status.ts';
+
+// What started a run: the trigger, when that was due, and whether it came late.
+export const startedByView = z.object({
+  on: z.string(),
+  dueAtMs: field.time().nullable(),
+  isLate: z.boolean(),
+});
+
+const openRunView = z.object({
+  runID: field.id('tasks.run'),
+  openedAtMs: field.time(),
+  startedBy: startedByView.nullable(),
+
+  // What this run may use, which a raise changes for it alone, and what it used.
+  limits: z.object({ turns: z.number().nullable(), dollars: z.number().nullable() }),
+  used: z.object({ turns: z.number(), dollars: z.number() }),
+});
+
+const waitedForView = z.object({
+  kind: z.enum(['card', 'answer', 'trigger']),
+  what: z.string(),
+  sinceMs: field.time().nullable(),
+});
+
+const askerView = z.object({ taskID: field.id('tasks.task'), name: z.string() });
+
+// One task as the list and a read of it show it.
+export const taskView = z.object({
+  taskID: field.id('tasks.task'),
+  name: z.string().nullable(),
+
+  // The start of the brief, on one line.
+  about: z.string().nullable(),
+  isOngoing: z.boolean(),
+  state: taskStatus,
+  tools: z.array(z.string()),
+
+  // The trigger that starts it, by its name and in words, or null for none, and when that comes next,
+  // where nixie knows.
+  startsOn: z.string().nullable(),
+  startsWhen: z.string().nullable(),
+  nextAtMs: field.time().nullable(),
+
+  // The trigger behind startsOn, whose next time can be skipped or moved.
+  triggerID: field.id('threads.wait').nullable(),
+
+  // What its last run reported, or why it ended itself.
+  // It can repeat what the task read outside, so a surface marks it.
+  report: field.outsideText().nullable(),
+
+  // What keeps it from working, or null.
+  problem: z.string().nullable(),
+
+  // The run that is open now.
+  run: openRunView.nullable(),
+
+  // What that run waits for, and the tasks that asked this one and wait.
+  waitsFor: z.array(waitedForView),
+  waitedForBy: z.array(askerView),
+
+  // How many of its actions are queued or begun.
+  openActions: z.int(),
+  lastActiveAtMs: field.time(),
+  createdAtMs: field.time(),
+  endedAtMs: field.time().nullable(),
+});
+
+export type TaskView = z.infer<typeof taskView>;

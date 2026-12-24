@@ -1,19 +1,10 @@
 import type { AgentSurface } from '@heynixie/agent';
-import { KERNEL_TOOL_NAMES } from '@heynixie/kernel';
 import type { Feature } from '@heynixie/kernel';
-import type { TaskTool } from '@heynixie/tasks';
-import { NIXIE_TRIGGERS, TASKS_FEATURE } from '../start/constants.ts';
+import type { TaskTool } from '../types.ts';
+import { KEPT_OPERATIONS } from '../work/constants.ts';
+import { pickToolName } from './pick-tool-name.ts';
 
-// What a task keeps whatever it was given, so none is a choice of its own: its own operations, the
-// kernel's that takes back a question, and the agent's that reads back what its own tools returned.
-const KEPT: ReadonlySet<string> = new Set([
-  'tasks.send',
-  'tasks.end',
-  'kernel.withdraw',
-  'agent.read-results',
-]);
-
-const TRIGGERS: ReadonlySet<string> = new Set(NIXIE_TRIGGERS);
+const KEPT: ReadonlySet<string> = new Set(KEPT_OPERATIONS);
 
 export interface TaskToolFacts {
   // The tasks column with a code runner set: every operation a task may be given, so an imported task
@@ -22,6 +13,9 @@ export interface TaskToolFacts {
 
   // The same column as this deployment can run it.
   readonly usable: readonly string[];
+
+  // The triggers in the column, which are no tools.
+  readonly triggers: readonly string[];
 
   // The operations that nixie's own features and services declare.
   readonly operations: Feature['operations'];
@@ -52,7 +46,10 @@ export function pickTaskTools(facts: TaskToolFacts): readonly TaskTool[] {
   const own = facts.grantable
     .filter(
       (name) =>
-        !KEPT.has(name) && !TRIGGERS.has(name) && !isBroughtReach(name) && !covered.has(name),
+        !KEPT.has(name) &&
+        !facts.triggers.includes(name) &&
+        !isBroughtReach(name) &&
+        !covered.has(name),
     )
     .map((operation) => ({
       name: pickToolName(operation, facts.operations),
@@ -63,7 +60,7 @@ export function pickTaskTools(facts: TaskToolFacts): readonly TaskTool[] {
     }));
 
   const brought = facts.features
-    .filter((feature) => feature.usableBy.includes(TASKS_FEATURE))
+    .filter((feature) => feature.usableBy.includes('tasks'))
     .flatMap((bringer) =>
       (bringer.features?.() ?? []).flatMap((feature) =>
         Object.keys(feature.operations).map((operation) => ({
@@ -81,16 +78,4 @@ export function pickTaskTools(facts: TaskToolFacts): readonly TaskTool[] {
 // What the column calls all that one feature brings, whose tools are listed one by one.
 function isBroughtReach(name: string): boolean {
   return !name.includes('.');
-}
-
-const KERNEL_NAMES: ReadonlyMap<string, string> = new Map(Object.entries(KERNEL_TOOL_NAMES));
-
-// The tool name the host lists the operation by, which maps dots and hyphens to underscores unless the
-// operation names its own.
-function pickToolName(operation: string, operations: Feature['operations']): string {
-  return (
-    operations[operation]?.toolName ??
-    KERNEL_NAMES.get(operation) ??
-    operation.replaceAll(/[.-]/gu, '_')
-  );
 }

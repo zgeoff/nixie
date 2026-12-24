@@ -57,6 +57,10 @@ async function setupTest(replies: readonly ScriptedReply[]) {
   const taskName = 'Compare kettles';
   const isTaskRequest = (request: ModelRequest) => request.system.includes(taskName);
 
+  // The rest of a turn on what you posted, so a reply left over never answers the next post.
+  const isRest = (request: ModelRequest) =>
+    !isTaskRequest(request) && !JSON.stringify(request.messages.at(-1)).includes('<owner-message');
+
   // A store read runs on the thread the host's own work waits for, so a test waits on these in
   // memory before it polls the store.
   const readTaskRequests = () =>
@@ -376,8 +380,6 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         request.messages.at(-1)?.role === 'user' &&
         JSON.stringify(request.messages.at(-1)).includes(text);
 
-      const isRest = (request: ModelRequest) => !isTaskRequest(request) && !isPosted(request);
-
       testHost.scripted.push(
         { toolUses: [{ name: 'tasks_message', input: { to, text } }], when: isPosted },
         { text: 'Passed on.', when: isRest },
@@ -522,10 +524,11 @@ test('it counts no turn of a task for a refused key, and sends nothing to a mode
 
   ctx.advanceClock(3_600_000);
 
+  // The one request that counted is the last its limit has, so the run reports and holds.
   await waitFor(async () => {
     const task = await ctx.readTask('Compare kettles');
 
-    expect(task?.state).toBe('done');
+    expect(task).toMatchObject({ state: 'limited', report: 'The copper one is quietest.' });
   });
 
   expect({ whileUnpriced, requests: ctx.readTaskRequests().length }).toStrictEqual({
@@ -682,7 +685,6 @@ test('it starts a task the model scheduled once you approve, and reports to you 
       text: 'The kettles are compared.',
       when: (request) => request.system.includes('Compare kettles'),
     },
-    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
   ]);
 
   await ctx.writeRule({ name: 'ask before a task', ruling: 'ask', effects: ['tasks.create'] });
@@ -707,7 +709,7 @@ test('it starts a task the model scheduled once you approve, and reports to you 
   const texts = await waitFor(async () => {
     const shown = await ctx.readConversationTexts();
 
-    expect(shown.at(-1)).toBe('Noted.');
+    expect(shown.at(-1)).toContain('Report from the task');
 
     return shown;
   });
@@ -727,7 +729,6 @@ test('it starts a task the model scheduled once you approve, and reports to you 
       'I asked to schedule it.',
       'Scheduled.',
       'Report from the task "Compare kettles":\n\nThe kettles are compared.',
-      'Noted.',
     ],
     state: 'done',
   });
@@ -797,6 +798,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'skills_restore',
       'skills_retire',
       'skills_write',
+      'tasks_list',
       'time_now',
       'triggers_list',
       'triggers_set',
@@ -834,6 +836,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'skills_restore',
       'skills_retire',
       'skills_write',
+      'tasks_list',
       'tasks_message',
       'time_now',
       'triggers_list',
@@ -880,9 +883,12 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'skills_restore',
       'skills_retire',
       'skills_write',
+      'tasks_change',
       'tasks_create',
       'tasks_list',
       'tasks_message',
+      'tasks_read',
+      'tasks_runs',
       'tasks_stop',
       'time_now',
       'triggers_list',
@@ -1746,7 +1752,7 @@ test('it keeps a task whose call waits for you across a restart, and tells it on
   expect({
     waiting,
     noticesPerRequest: task.map((messages) => messages.split(notice).length - 1),
-  }).toStrictEqual({ waiting: ['running', 1], noticesPerRequest: [0, 0, 1] });
+  }).toStrictEqual({ waiting: ['waiting', 1], noticesPerRequest: [0, 0, 1] });
 });
 
 test('it asks you nothing more in a task run for the call you declined in it, and tells the task so', async () => {
@@ -1922,7 +1928,7 @@ test.each([
   },
 );
 
-test('it always allows a message to a task that hears only while it runs, in its later runs too', async () => {
+test('it always allows a message to a scheduled task, in its later runs too', async () => {
   const ctx = await setupTest([]);
 
   await ctx.retireRule('allow-tasks');
@@ -1957,7 +1963,7 @@ test('it always allows a message to a task that hears only while it runs, in its
   });
 });
 
-test('it closes the card for a message to a task that hears only while it runs, once that run ends', async () => {
+test('it keeps the card for a message open once the run of a scheduled task ends, and its next start hears it', async () => {
   const ctx = await setupTest([]);
 
   await ctx.retireRule('allow-tasks');
@@ -1973,7 +1979,20 @@ test('it closes the card for a message to a task that hears only while it runs, 
 
   const after = await ctx.readOpenQuestionCount();
 
-  expect({ during, after }).toStrictEqual({ during: 1, after: 0 });
+  await ctx.approveOpenQuestion();
+  await ctx.startHourlyRun();
+
+  const heard = ctx
+    .readTaskRequests()
+    .at(-1)
+    ?.messages.map((message) => (message.role === 'user' ? message.text : ''))
+    .join('\n');
+
+  expect({ during, after, heard }).toStrictEqual({
+    during: 1,
+    after: 1,
+    heard: expect.stringContaining('Skip the red one.'),
+  });
 });
 
 test('it starts a task that waits for a quiet time once your conversation has been quiet long enough, across a restart', async () => {

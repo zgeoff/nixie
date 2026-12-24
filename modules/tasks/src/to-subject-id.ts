@@ -2,7 +2,7 @@ import type { SubjectID } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 
 // The kernel brands each subject ID it mints; a row read back holds the same ID as plain text.
-export function toSubjectID<const Type extends 'tasks.task' | 'threads.wait'>(
+export function toSubjectID<const Type extends 'tasks.task' | 'tasks.run' | 'threads.wait'>(
   id: string,
   type: Type,
 ): SubjectID<Type> {

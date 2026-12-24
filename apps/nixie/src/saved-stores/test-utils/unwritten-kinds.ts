@@ -49,10 +49,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
   'tasks.tool-gone':
     'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',
-  'threads.action-counted':
-    'no feature of the standard distribution limits how often a run may act',
-  'threads.action-settled':
-    'no feature of the standard distribution limits how often a run may act',
   'threads.dropped':
     'only a step that was cut off and repeats its action drops the late message of the result, and no part of the story cuts a step there',
   'threads.heard': 'only a call hears the user speak, and the standard distribution has no calls',

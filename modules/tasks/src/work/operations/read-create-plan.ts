@@ -1,35 +1,42 @@
-import type { InvalidInput, ReadTx, SubjectRef } from '@heynixie/kernel';
 import { invalid } from '@heynixie/kernel';
+import type { ActionOrigin, Effect, InvalidInput, ReadTx } from '@heynixie/kernel';
+import type { When } from '@heynixie/threads';
 import type { z } from 'zod';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
-import { pickStartLimits } from '../../limits/pick-start-limits.ts';
-import { refuseUnknownTools } from '../../operations/refuse-unknown-tools.ts';
-import type { unknownToolsRefusal } from '../../operations/refuse-unknown-tools.ts';
-import { readLimitSettings } from '../../settings/read-limit-settings.ts';
 import { toSubjectID } from '../../to-subject-id.ts';
-import type { TaskItemRow, TasksScope } from '../../types.ts';
-import { parseActions } from '../choice/parse-actions.ts';
-import { pickTaskChoice } from '../choice/pick-task-choice.ts';
+import type { TasksScope } from '../../types.ts';
+import { pickActionNames } from '../choice/pick-action-names.ts';
 import { pickWaitOperations } from '../choice/pick-wait-operations.ts';
+import { buildCreatedDefinition } from '../definition/build-created-definition.ts';
+import { collectChangedFields } from '../definition/collect-changed-fields.ts';
+import { pickNextDefinition } from '../definition/pick-next-definition.ts';
+import { pickSettingEffects } from '../definition/pick-setting-effects.ts';
+import { readSettingFacts } from '../definition/read-setting-facts.ts';
 import type { CreateTaskInput } from '../inputs/create-task-input.ts';
-import { readTaskTools } from '../read-task-tools.ts';
+import type { DefinitionWords } from '../state/parse-definition-words.ts';
 import { readNamedTask } from '../state/read-named-task.ts';
-import type { TaskAction, TaskParts } from '../types.ts';
-import type { alreadyOpenRefusal, nameTakenRefusal, overLimitRefusal } from './create-refusal.ts';
+import type { TaskDefinition } from '../state/stored-definition.ts';
+import type { TaskItem, TaskParts } from '../types.ts';
+import type { createRefusal, nameTakenRefusal } from './create-refusal.ts';
 import { pickRepeatSentence } from './pick-repeat-sentence.ts';
 
-type CreateRefusal =
-  | z.infer<typeof unknownToolsRefusal>
-  | z.infer<typeof nameTakenRefusal>
-  | z.infer<typeof alreadyOpenRefusal>
-  | z.infer<typeof overLimitRefusal>;
-
 export type CreatePlan =
-  | { readonly kind: 'new'; readonly actions: readonly TaskAction[] | null }
+  | {
+      readonly kind: 'new';
+      readonly definition: TaskDefinition;
+
+      // What the create does beside making a task, which always asks.
+      readonly effects: readonly Effect[];
+    }
 
   // The task that already has the name and the brief, and what the create asks of it in vain.
-  | { readonly kind: 'repeat'; readonly task: TaskItemRow; readonly sentence: string | null }
-  | { readonly kind: 'refused'; readonly refusal: CreateRefusal }
+  | {
+      readonly kind: 'repeat';
+      readonly task: TaskItem;
+      readonly words: DefinitionWords;
+      readonly sentence: string | null;
+    }
+  | { readonly kind: 'refused'; readonly refusal: z.infer<typeof createRefusal> }
   | InvalidInput;
 
 // Stands in for the ID of a task that isn't there yet.
@@ -41,73 +48,53 @@ export async function readCreatePlan(
   tx: ReadTx<TasksScope>,
   parts: TaskParts,
   input: CreateTaskInput,
-  cause: readonly SubjectRef[],
+  action: Pick<ActionOrigin, 'actor' | 'cause' | 'onlyUses'>,
 ): Promise<CreatePlan> {
-  const tools = readTaskTools(parts);
-  const waitsFor = input.when?.on ?? null;
-  const choice = pickTaskChoice(input.actions, { tools, waitsFor });
+  const facts = await readSettingFacts(tx, parts, action, input);
 
-  if (choice.kind === 'unknown') {
-    const available = tools.map((tool) => tool.name);
+  const asked = { ...input, startsOn: input.when?.on ?? null };
+  const fresh = pickNextDefinition(buildCreatedDefinition(asked, facts), input, facts);
 
-    return { kind: 'refused', refusal: refuseUnknownTools(choice.unknown, available).refusal };
+  if (fresh.kind === 'refused') {
+    return fresh;
   }
 
   const named = await readNamedTask(tx, input.name);
 
-  if (named !== null && named.brief !== input.brief) {
+  if (named !== null && named.words.brief !== input.brief) {
     return { kind: 'refused', refusal: buildNameTaken(named.task.task_id) };
   }
 
-  const settings = await readLimitSettings(tx);
-
-  const limits = pickStartLimits(input.limits, settings);
-
-  if (limits.kind === 'over-limit') {
-    return { kind: 'refused', refusal: limits };
-  }
-
   // A repeat changes only what the task waits for, so its wait goes with the tools it already has.
-  const actions =
-    named === null
-      ? (choice.actions?.map((action) => action.name) ?? null)
-      : parseActions(named.task.actions);
+  const definition = named?.task.definition ?? fresh.definition;
 
-  const refused =
-    input.when === undefined
-      ? null
-      : await parts.waits.check(tx.wired, {
-          key: named?.task.task_id ?? NEW_KEY,
-          when: input.when,
-          cause,
-          ...pickWaitOperations(actions, input.when.on),
-        });
+  if (input.when !== undefined) {
+    const refused = await readWaitIssue(tx, parts, action, {
+      key: named?.task.task_id ?? NEW_KEY,
+      when: input.when,
+      definition,
+    });
 
-  if (refused !== null) {
-    return invalid(['when', refused.path], refused.reason);
+    if (refused !== null) {
+      return refused;
+    }
   }
 
   if (named === null) {
-    return { kind: 'new', actions: choice.actions };
+    return {
+      kind: 'new',
+      definition: fresh.definition,
+      effects: pickSettingEffects(null, fresh.definition, facts.models),
+    };
   }
 
-  const kept = {
-    isOngoing: named.task.is_ongoing === 1,
-    turns: named.task.limit_turns,
-    dollars: named.task.limit_dollars,
-    actions,
-    persona: named.task.has_persona === 1,
-    memory: named.task.has_memory === 1,
-  };
+  const again = pickNextDefinition(definition, input, facts);
+  const changed = again.kind === 'next' ? collectChangedFields(definition, again.definition) : [];
 
-  const sentence = pickRepeatSentence(kept, {
-    isOngoing: input.ongoing,
-    turns: input.limits?.turns,
-    dollars: input.limits?.dollars,
-    actions: choice.actions?.map((action) => action.name),
-    persona: input.context?.persona,
-    memory: input.context?.memory,
-  });
+  const sentence = pickRepeatSentence(
+    changed,
+    input.ongoing !== undefined && input.ongoing !== (named.task.is_ongoing === 1),
+  );
 
   if (input.when === undefined) {
     return {
@@ -120,7 +107,7 @@ export async function readCreatePlan(
     };
   }
 
-  return { kind: 'repeat', task: named.task, sentence };
+  return { kind: 'repeat', task: named.task, words: named.words, sentence };
 }
 
 // A refusal outlives a forget of the task it names, so it never holds the task's name.
@@ -129,6 +116,28 @@ function buildNameTaken(taskID: string): z.infer<typeof nameTakenRefusal> {
     kind: 'name-taken',
     taskID: toSubjectID(taskID, TASK_SUBJECT_TYPE),
     sentence:
-      'A task that has not ended has this name, with another brief. Message that task, or pick another name.',
+      'A task that has not ended has this name, with another brief. Change that task with tasks_change, message it, or pick another name.',
   };
+}
+
+interface AskedWait {
+  readonly key: string;
+  readonly when: When;
+  readonly definition: TaskDefinition;
+}
+
+async function readWaitIssue(
+  tx: ReadTx<TasksScope>,
+  parts: TaskParts,
+  action: Pick<ActionOrigin, 'cause'>,
+  asked: AskedWait,
+): Promise<InvalidInput | null> {
+  const refused = await parts.waits.check(tx.wired, {
+    key: asked.key,
+    when: asked.when,
+    cause: action.cause,
+    ...pickWaitOperations(pickActionNames(asked.definition), parts.options.listTriggers()),
+  });
+
+  return refused === null ? null : invalid(['when', refused.path], refused.reason);
 }

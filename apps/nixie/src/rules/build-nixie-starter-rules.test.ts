@@ -14,6 +14,9 @@ import type { NixieOperations } from '../start/build-nixie-features.ts';
 
 interface RulingRow {
   readonly operation: string;
+
+  // Which of the operation's effects the action has. Left out, all of them.
+  readonly effects?: readonly string[];
   readonly changesData: boolean;
   readonly undoable: boolean;
   readonly kind: 'allow' | 'ask';
@@ -152,7 +155,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
     // How the rules in force decide one action of the assistant's in the conversation.
     testRuling: (
-      row: Pick<RulingRow, 'operation' | 'changesData' | 'undoable'> & {
+      row: Pick<RulingRow, 'operation' | 'effects' | 'changesData' | 'undoable'> & {
         readonly destinations?: { kind: string; id: string }[];
       },
     ) =>
@@ -166,6 +169,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
           impact: {
             changesData: row.changesData,
             undoable: row.undoable,
+            ...(row.effects === undefined ? {} : { effects: [...row.effects] }),
             widensAccess: false,
             destinations: row.destinations ?? [],
             contacts: (row.destinations ?? []).map((place) => `https://${place.id}`),
@@ -660,11 +664,39 @@ test('it lets the assistant create a task, write a skill and retire a note in a 
 test.each<RulingRow>([
   {
     operation: 'tasks.create',
+    effects: ['tasks.create'],
     changesData: true,
     undoable: false,
     kind: 'allow',
     text: 'the rule allow-tasks allows tasks.create (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
     credits: ['allow-tasks'],
+  },
+  {
+    operation: 'tasks.create',
+    effects: ['tasks.create', 'tasks.use-guarded-model'],
+    changesData: true,
+    undoable: false,
+    kind: 'ask',
+    text: 'tasks.create always asks',
+    credits: [],
+  },
+  {
+    operation: 'tasks.change',
+    effects: ['tasks.change'],
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-tasks allows tasks.change (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
+    credits: ['allow-tasks'],
+  },
+  {
+    operation: 'tasks.change',
+    effects: ['tasks.change', 'tasks.give-own-note'],
+    changesData: true,
+    undoable: false,
+    kind: 'ask',
+    text: 'tasks.change always asks',
+    credits: [],
   },
   {
     operation: 'tasks.message',

@@ -60,6 +60,7 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       ruling: 'allow',
       effects: [
         'tasks.create',
+        'tasks.change',
         'tasks.message',
         'tasks.send',
         'tasks.stop',
