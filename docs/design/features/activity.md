@@ -7,9 +7,6 @@ reads the same record when you ask it what happened.
 The working line says what the assistant is doing now. It's one short phrase beside the spinner,
 such as "Sorting the seed list by colour…", which a small model writes while a long turn goes on.
 
-The page is built, apart from a forget on a row and a link to one row. The working line is not. Your
-browser also doesn't tell nixie yet what you have on screen, which the working line needs.
-
 ## The whole feature in code
 
 The page adds no operation. It reads the kernel's own:
@@ -22,7 +19,7 @@ await nixie.act('kernel.result', { actionID, showPrivate: true }); // private wo
 await nixie.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
 ```
 
-The working line is a small feature that a distribution can leave out. All of it is new:
+The working line is a small feature that a distribution can leave out:
 
 ```ts
 export function createWorkingLine(options: WorkingLineOptions) {
@@ -104,7 +101,7 @@ const workingLine = createWorkingLine({
   clock,
   readCalls: agent.readCalls,
   readWaitingQuestions: ports.readWaitingQuestions, // the kernel's, for the open cards
-  readPersona: instructing.readPersona, // NEW, the instructions feature's
+  readPersona: instructing.readPersona, // the instructions feature's
   watchers: live.watchers,
   writeLine: live.previewsFor('workingline'),
 });
@@ -134,10 +131,10 @@ The system half of the web client sends it, once for every page:
 
 ```ts
 // A page that shows a thread
-useShownThread('conversation'); // NEW, the web client's system half
+useShownThread('conversation'); // the web client's system half
 
 // What the system half then sends, while the tab is visible and unlocked
-await nixie.live.show({ feedID, threadID: 'conversation' }); // NEW on the client
+await nixie.live.show({ feedID, threadID: 'conversation' });
 await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
 ```
 
@@ -194,15 +191,10 @@ The instructions to the model:
 
 ## How it's built
 
-The list, its rows and their contents, private words, and the "What keeps failing" page with its
-notice are built. So are the server's side of what is on screen, the ask and the read of a turn's
-calls. These steps are left:
-
-1. Send what is on screen, which takes `show` on the client, the `feedID` in the live feed, and
-   `useShownThread`.
-2. Add the forget to an action's contents, and the link to one row.
-3. Build the `working-line` package, wire it, and draw the line on both pages.
-4. Write the `bun verify` map for activity, which has none.
+The page is built, with its rows, their contents, private words, the forget, the link to one row and
+the "What keeps failing" page. So is the conversation's working line, and the `bun verify` map for
+both. One step is left: draw the line on a task's page, once the [tasks](./tasks.md) feature builds
+that page.
 
 These v1 tests say what must still hold:
 
@@ -217,5 +209,6 @@ In the served browser and `bun verify`, these journeys prove it:
    is a time. Move to another page, and the count is 0.
 2. Hold a scripted turn open past 6 seconds with one tool call. The line shows. Forget something,
    and the line goes and stays away until the next turn.
-3. Follow a link to one action, open it and forget it. Its words are gone from the row and from the
-   conversation.
+3. Follow a link to one action, open it and forget it. Its words are gone from the row, and from
+   what the assistant reads next. The call as the model wrote it stays in the transcript, because
+   [a forget is narrow](../../decisions/0072-forget-is-narrow.md).
