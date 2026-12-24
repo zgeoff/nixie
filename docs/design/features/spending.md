@@ -133,8 +133,8 @@ type Room =
       label: 'Web search',
       allowances: { day: 5, week: null, month: 50 },
       used: { day: 1.2, week: 4.4, month: 9 },
-      // { period: 'day', resetsOn: '2026-11-04', isAfterLoss: false } once a period is used up.
-      // isAfterLoss: the period waits, because it may hold a charge that nixie can't read
+      // { period: 'day', resetsOn: '2026-11-04', isAfterLoss: false } once a period has no room.
+      // isAfterLoss: it waits because nixie can't read a charge
       full: null,
     },
   ],
@@ -237,10 +237,13 @@ They take the place of v1's `budgets list` and `budgets ledger`, and use the sam
 - The app picks the tool's name, and the compiler refuses one that isn't in its list. So no paid
   feature can name the wrong allowance.
 
-The assistant reads the tool and the day it works again, such as "Web search has used today's
-allowance. It works again on 4 November." With no such day, it reads "Web search has stopped, and a
-new day won't start it again. The Spending page says why and what to do." It reads no figure, so it
-doesn't hold back while there is room. The words belong to the paid feature's refusal.
+The assistant reads the tool, the period and the day it works again, such as "Web search has stopped
+until 4 November, because of its allowance for the day. The Spending page says more." That holds
+when the allowance is used up, and also when it waits after a lost charge, so the refusal needs no
+field for the reason. With no such day, it reads "Web search has stopped, and a new day won't start
+it again. The Spending page says why and what to do." It reads no figure, so it doesn't hold back
+while there is room. The words belong to the paid feature's refusal. A date in another year has its
+year too, such as "1 January 2027", here and on the page.
 
 You see the same sentence above the conversation, as in v1, until a later call ends some other way.
 Every paid feature refuses with `kind: 'no-room'`, and the conversation's part of the client looks
