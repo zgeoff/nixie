@@ -195,8 +195,8 @@ apply: async (tx, input) => {
 - The input is one object that holds one of the two IDs, because some models take no choice of
   objects as a tool's input.
 - The agent keeps a call's input before the call has an action, so a forget of the action would
-  leave it. An event of the agent's, `agent.tool-use-acted`, ties the two once the action is known,
-  and the forget then takes both.
+  leave the input. Once the action is known, the agent's event `agent.tool-use-acted` ties the input
+  to it, and the forget then takes both.
 - The card shows the words of a message. For a tool call it shows the tool's name and the time,
   since the result can be very long.
 
@@ -235,8 +235,8 @@ if (turn !== null && !calls.some(isAtWork)) {
   off reads as `stopped` and runs again under its key, so it counts as at work too.
 - nixie keeps none of the cut answer, and the provider may charge for it.
 - The cut turn counts as interrupted. The page says "Your message cut in" there when your message
-  came within 5 seconds of the turn's end. The next entry alone would mislabel a turn that you
-  stopped after your message had waited for a tool.
+  came within 5 seconds of the turn's end. Without that limit, the page would mislabel a turn that
+  you stopped after your message had waited for a tool.
 - A tool that the assistant asked for in that same instant, and that hadn't begun, reads as
   interrupted. The assistant may ask for it again.
 - A message that comes during a summary makes the summary start over.
@@ -277,12 +277,12 @@ outbox: chatting.guardOutbox(threads.outbox), // NEW: drops the late notice of a
 - A send that has begun finishes, and the assistant hears how it went.
 - A cancelled send ends at its next try. One that waits to try again may stand in the kernel for up
   to 30 minutes, and one stopped in a pause until you resume. It never goes. Until then an open page
-  says that you stopped it. After a reload it reads as waiting, because no read tells the page of
-  `conversation.stopped`.
+  says that you stopped it. After a reload the send reads as waiting, because the page has no way to
+  read `conversation.stopped`.
 - When an earlier try may have reached the service, the page says that it may have gone.
 - Cards that wait for you stay open.
-- A script that the turn still waits for stops within a second. nixie holds that stop in memory, so
-  a restart within the second leaves the script going.
+- When the turn still waits for a script, that script stops within a second. nixie holds that stop
+  in memory, so a restart within the second leaves the script going.
 - A script that waits for your answer, or that outlasted its turn, goes on. Its queued sends are
   cancelled, and it can queue more unless the page also calls `scripts.stop`.
 - The page reads again once the turn has ended, and sends a second press for anything queued in

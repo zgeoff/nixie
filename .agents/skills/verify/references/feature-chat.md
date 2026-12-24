@@ -8,17 +8,17 @@ runs a turn of the model, records the reply, and shows the reply under the messa
 - turn: the "Conversation" list shows the message after "You", then the reply after "nixie ·
   assistant".
 - tool-calls: tools that follow each other share one closed line, which stands between the messages
-  where they ran. It names what each tool did, and the last line of a turn ends with the turn's
-  tokens and time. It opens to its tools, and each tool opens to its input and its result. The line
-  stays after a reload.
-- memories: the line of a turn that was shown memories counts them, and opens to a list of them.
-- cut-in: a message sent while the assistant writes ends that answer, which stays on the open page
-  marked as unfinished. "Your message cut in." stands there, and the next turn answers. While a tool
-  runs, the message waits for the tool to finish.
+  where they ran. The line shows what each tool did, and the last line of a turn ends with the
+  turn's tokens and time. Open a line to see its tools, and open a tool to see its input and its
+  result. The line stays after a reload.
+- memories: when a turn was shown memories, its line counts them. Open the line to see the list.
+- cut-in: when you send a message while the assistant writes, that answer ends. It stays on the open
+  page marked as unfinished. "Your message cut in." stands there, and the next turn answers. While a
+  tool runs, the message waits for the tool to finish.
 - stop: while a turn runs, the button "Stop" stands beside "Send". A page that you open partway
-  through the turn shows it too. A stopped turn says "You stopped this turn." A press also calls off
-  each send of the conversation that is still queued. Can't be driven: the scripted model has no
-  tool that queues a send.
+  through the turn shows it too. When you press "Stop", the page shows "You stopped this turn.", and
+  nixie calls off each send of the conversation that is still queued. Can't be driven: calling off a
+  send, because the scripted model has no tool that queues one.
 - crash: when nixie dies in the middle of a turn, it goes on with that turn once it runs again. An
   open page loses "Stop" when the turn ends, with no reload.
 - failed-turn: when the model gives no answer, a message after "nixie · conversation" says why, and
@@ -27,8 +27,8 @@ runs a turn of the model, records the reply, and shows the reply under the messa
   stays, and asks you to choose "Forget for good" or "Keep". A forgotten message stays in the list
   as "— forgotten".
 - forget-asked: the assistant can ask to forget a message, or a tool call of its own. A card on
-  "Approvals" asks you first. Once you approve it, the conversation says "Removed a message of yours
-  at nixie's request."
+  "Approvals" asks you first. Once you approve it, the conversation shows "Removed a message of
+  yours at nixie's request."
 - start-fresh: the button "Start fresh" stands in a row of its own above the messages. After a
   press, the list shows the line "Started fresh at" with the time, and the model's next turn reads
   none of the messages before it. The button is off with no messages, right after a fresh start, and
@@ -38,8 +38,9 @@ runs a turn of the model, records the reply, and shows the reply under the messa
   pick a file.
 - switch: the checkbox "Show what the model was sent" shows each record of the model's transcript in
   its place, and stays on after a reload.
-- link: `/?message=` with a message's long ID opens the conversation at that message, and loads
-  earlier pages until it holds it. A dead link says that the message isn't in the conversation.
+- link: open `/?message=` with a message's long ID, and the conversation opens at that message,
+  however many earlier pages it has to load. When you open a dead link, the page says that the
+  message isn't in the conversation.
 - hidden-tab: a tab gets live updates only while it is on screen. When the user comes back to it, or
   returns to the page with Back, the page reads what it missed. "Forget" is off until the page has
   read the new and the forgotten messages. "Start fresh", "Stop" and "Retry" are off until it has
@@ -68,7 +69,7 @@ bun verify conversation turn
 
 To see a tool call, queue a reply that makes one, such as a reminder, and send a message. With
 `--say-first` the model writes some words before the call, so the tool stands between two replies.
-The records name each tool the turn called, and how the call ended:
+In the records, read which tools the turn called and how each call ended:
 
 ```wringer
 bun verify action script-reply --say-first 'Let me set that up.' --text 'I will remind you.' --reminder '{"text":"Feed the heron","inMinutes":600}'
@@ -160,9 +161,8 @@ Press "Forget" on the card at `/approvals`, and read the conversation again.
 ## Gotchas
 
 - `conversation turn` reads only the records since `use --feature`, so run `use` before you send.
-- A turn you stop leaves its closing reply in the queue, and your next message takes it.
-- A held reply leaves the queue when the model starts it, so a cut or stopped one answers nothing
-  later.
+- When you stop a turn while its tool runs, the closing reply stays in the queue, and your next
+  message takes it. A held reply has left the queue by the time you see its words.
 - A reload drops the words of an answer that was cut off, because nixie stores whole replies only.
 - Only the user can start fresh: the model has no tool for it, so no scripted reply can do it.
 - `model input` prints only the newest message the model was sent. nixie tells the model of a fresh
