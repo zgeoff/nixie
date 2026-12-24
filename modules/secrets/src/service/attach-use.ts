@@ -6,7 +6,7 @@ import type {
   SignInAccount,
   SignInHooks,
 } from '../sign-in/types.ts';
-import type { Binding } from '../types.ts';
+import type { PasswordRules, Sites } from '../types.ts';
 import type { GrantSite, SignInTrouble } from '../use/types.ts';
 import type { RemovalOutcome } from './sites-projection.ts';
 
@@ -15,9 +15,6 @@ export const SECRETS_SERVICE = 'secrets';
 
 // Joins a use to the running service. Only this package holds the symbol.
 export const attachUse: unique symbol = Symbol('nixie.secrets.attach');
-
-// Where a secret may go, and how it is placed there.
-export type Sites = Binding;
 
 // What the provider of a renewing sign-in needs. The stored value is the refresh token.
 export type DefaultSignIn = Omit<GrantSite, 'openNetwork'>;
@@ -49,7 +46,7 @@ export interface SecretOptions {
   readonly isRevealable?: boolean;
 }
 
-interface PutSites {
+export interface PutSites {
   readonly sites?: Sites;
   readonly signIn?: SignIn;
 
@@ -58,27 +55,48 @@ interface PutSites {
   readonly signedInBy?: ActionID;
 }
 
-export type PutSecret =
-  | (PutSites & {
-      readonly ref?: undefined;
-      readonly value: string;
-      readonly label: string;
+// A value of the feature's own, or a password that nixie makes, which you see only by revealing it.
+type PutValue =
+  | { readonly value: string; readonly make?: undefined }
+  | { readonly value?: undefined; readonly make: PasswordRules };
 
-      // The short ID of the feature's record that the secret belongs to, such as acc_7k2d, as the
-      // record's own event gave it. The mark that takes the value's place then names it. Later values
-      // of the secret keep it.
-      readonly shortID?: string | null;
+type NoValue = Readonly<Partial<Record<'value' | 'make', undefined>>>;
 
-      // The ref of another secret of the type. While that one is locked, this one takes its lock, and
-      // the action needs the key of its own tap for it.
-      readonly lockWith?: string;
-    })
+// It is only signed with, so it has no sites and nothing replaces it.
+interface PutKeyPair {
+  readonly ref?: undefined;
+  readonly value?: undefined;
+  readonly make: 'key-pair';
+  readonly label: string;
+  readonly shortID?: string | null;
+}
 
-  // Changes what it names, and keeps the rest.
-  | (PutSites & { readonly ref: string; readonly value?: string });
+export type NewSecret = PutSites &
+  PutValue & {
+    readonly ref?: undefined;
+    readonly label: string;
 
-interface PutResult {
+    // The short ID of the feature's record that the secret belongs to, such as acc_7k2d, as the
+    // record's own event gave it. The mark that takes the value's place then names it. Later values
+    // of the secret keep it.
+    readonly shortID?: string | null;
+
+    // The ref of another secret of the type. While that one is locked, this one takes its lock, and
+    // the action needs the key of its own tap for it.
+    readonly lockWith?: string;
+  };
+
+// Changes what it names, and keeps the rest.
+export type ChangedSecret = PutSites & (NoValue | PutValue) & { readonly ref: string };
+
+export type PutSecret = NewSecret | ChangedSecret | PutKeyPair;
+
+export interface PutResult {
   readonly ref: string;
+
+  // The public half of a new key pair: the raw point of a P-256 key in base64url, which a browser
+  // takes for web push. null for any other secret. nixie gives it once, so the feature keeps it.
+  readonly publicKey: string | null;
 
   // The scrub leaves this value alone, so a reply or a result that repeats it shows it. null for a
   // value that is locked. False when put changed no value.
@@ -91,7 +109,7 @@ export interface KeptSecret {
   // null when nixie can no longer read it
   readonly label: string | null;
 
-  // null when nixie can no longer read them, and then it goes nowhere
+  // null for a key pair, and when nixie can no longer read them. Then it goes nowhere.
   readonly sites: Sites | null;
 
   // The provider ended this sign-in. Nothing sends it, and a put of a new value brings it back.
@@ -158,6 +176,10 @@ export interface SecretHandle {
   // crash in between only delays them. Returns false for one that is gone already.
   readonly remove: (tx: WriteTx, ref: string) => Promise<boolean>;
   readonly list: (tx: ReadTx) => Promise<SecretsList>;
+
+  // Signs with a key pair by ES256, and gives the 64 raw bytes. It opens a read of its own, so a
+  // worker or a send calls it, never a transaction.
+  readonly sign: (ref: string, bytes: Uint8Array) => Promise<Uint8Array>;
 
   // What a fetch, a socket or a page takes in place of the secret.
   readonly seal: (ref: string) => SealedSecret;

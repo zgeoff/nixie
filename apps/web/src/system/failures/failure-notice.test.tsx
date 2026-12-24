@@ -46,3 +46,33 @@ test('it comes once a failure is 10 minutes old, with no new read of nixie', asy
     calls: [{ operation: 'kernel.status', input: {} }],
   });
 });
+
+test('it stays away for a place that background work is kept from, however old', async () => {
+  const stub = buildStubNixie({
+    'kernel.status': {
+      holds: [],
+      failing: [],
+      leftOut: [],
+      refusedPlaces: [
+        {
+          work: 'courier.poll',
+          origin: 'https://north.example',
+          reason: 'no rule covers it',
+          sinceMs: 0,
+        },
+      ],
+    },
+  });
+
+  const rendered = renderWithRouter(
+    <>
+      <PauseBanner />
+      <FailureNotice />
+    </>,
+    { nixie: { ...stub.nixie, now: () => 3_600_000 } },
+  );
+
+  await rendered.findByRole('button', { name: 'Pause nixie' });
+
+  expect(rendered.queryByRole('status')).toBeNull();
+});

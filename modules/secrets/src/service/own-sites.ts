@@ -1,7 +1,8 @@
 import type { JsonObject, ReadTx, WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import type { SecretRef, SecretsScope } from '../stored/types.ts';
-import type { KeptSignIn, Sites } from './attach-use.ts';
+import type { Sites } from '../types.ts';
+import type { KeptSignIn } from './attach-use.ts';
 import { SITES_KINDS } from './sites-projection.ts';
 import type { ServiceTables } from './sites-projection.ts';
 import { toSitesRead } from './to-sites-read.ts';

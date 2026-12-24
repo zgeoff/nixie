@@ -1,8 +1,21 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { Sites } from './attach-use.ts';
+import { listBindings } from '../binding/list-bindings.ts';
+import type { Binding, Sites } from '../types.ts';
 
 // Whether the next sites let a secret go nowhere that the ones before don't.
 export function isNarrower(next: Sites, before: Sites): boolean {
+  if ('approvedByAction' in next || 'approvedByAction' in before) {
+    return isDeepStrictEqual(next, before);
+  }
+
+  const kept = listBindings(before);
+
+  return listBindings(next).every((binding) =>
+    kept.some((present) => isBindingNarrower(binding, present)),
+  );
+}
+
+function isBindingNarrower(next: Binding, before: Binding): boolean {
   return (
     isDeepStrictEqual(next.placement, before.placement) &&
     hasAll(before.origins, next.origins) &&

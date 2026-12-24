@@ -6,9 +6,9 @@ import type {
   WiredReadPort,
   WiredTx,
 } from '@heynixie/kernel';
-import type { KeptSignIn, Sites } from '../service/attach-use.ts';
+import type { KeptSignIn } from '../service/attach-use.ts';
 import type { ServiceTables } from '../service/sites-projection.ts';
-import type { SecretScrub } from '../types.ts';
+import type { Binding, SecretScrub } from '../types.ts';
 import type { ClientRead } from '../use/types.ts';
 import type { BeginTx, KeptGrants, SignInBrowsers, SignInHooks } from './types.ts';
 
@@ -21,7 +21,7 @@ export interface ServiceScope {
 interface TokenToKeep {
   readonly value: string;
   readonly label: string;
-  readonly sites: Sites;
+  readonly sites: Binding;
   readonly signIn: KeptSignIn;
   readonly actionID: ActionID;
   readonly replaces: string | undefined;

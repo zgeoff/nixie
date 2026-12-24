@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 
 // How many calls the work makes to read or write outside this process, each time it runs. Bun's
-// engine makes calls of its own now and then. They can only add to a count, so the least of several
-// runs is the work's own.
+// engine adds reads of its own memory use, from /proc/self/statm, on most runs of a big build, so the
+// least of many runs is the work's own.
 export function countCalls(work: () => void): number {
   return readLeastCalls(work) - readLeastCalls(() => {});
 }
 
-const LOOKS = 5;
+const LOOKS = 100;
 
 // The least that Linux counted for this thread, which holds what a look costs too.
 function readLeastCalls(work: () => void): number {

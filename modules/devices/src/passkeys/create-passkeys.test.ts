@@ -515,6 +515,40 @@ test('it tells of a passkey in the write that stores it, with what allowed it an
   ]);
 });
 
+test('#register keeps one copy and one key when the same registration is sent twice', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.signIn('Laptop');
+  const first = await ctx.addPasskey(laptop);
+  const asked = await ctx.ask(laptop, { kind: 'add-passkey' });
+  const evidence = await first.authenticator.assert(asked);
+  const second = await createTestAuthenticator();
+  const options = await ctx.beginNew(laptop, { kind: 'tap', evidence });
+
+  const press = {
+    sessionID: laptop,
+    clientActionID: 'add-second',
+    response: await second.register(options),
+    label: null,
+    lockCopy: { publicKeyDigest: 'digest-1', copy: 'copy-2' },
+  };
+
+  const added = await ctx.device().passkeys.finish(press);
+  const again = await ctx.device().passkeys.finish(press);
+
+  expect({ again, heard: ctx.heard.slice(1) }).toStrictEqual({
+    again: added,
+    heard: [
+      {
+        kind: 'added',
+        passkeyID: expect.any(String),
+        allowedBy: first.passkeyID,
+        lockCopy: press.lockCopy,
+        isLive: true,
+      },
+    ],
+  });
+});
+
 test('it tells of the end of each passkey that a new one replaces before it tells of the new one, and asks nothing of what needs them', async () => {
   const ctx = await setupTest();
   const laptop = await ctx.signIn('Laptop');

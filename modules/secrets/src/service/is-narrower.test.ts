@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
-import type { Sites } from './attach-use.ts';
+import type { Binding } from '../types.ts';
 import { isNarrower } from './is-narrower.ts';
 
 function setupTest() {
-  const before: Sites = {
+  const before: Binding = {
     origins: ['https://mail.test', 'https://files.test'],
     hostSuffixes: ['.api.mail.test'],
     paths: ['/v1/', '/v2/'],
@@ -14,7 +14,7 @@ function setupTest() {
   return { before };
 }
 
-test.each<{ name: string; change: Partial<Sites> }>([
+test.each<{ name: string; change: Partial<Binding> }>([
   { name: 'the same sites', change: {} },
   { name: 'a site less', change: { origins: ['https://mail.test'] } },
   { name: 'no suffix', change: { hostSuffixes: [] } },
@@ -26,7 +26,7 @@ test.each<{ name: string; change: Partial<Sites> }>([
   expect(isNarrower({ ...ctx.before, ...row.change }, ctx.before)).toBe(true);
 });
 
-test.each<{ name: string; change: Partial<Sites> }>([
+test.each<{ name: string; change: Partial<Binding> }>([
   { name: 'another site', change: { origins: ['https://mail.test', 'https://shop.test'] } },
   { name: 'another suffix', change: { hostSuffixes: ['.files.mail.test'] } },
   { name: 'another path', change: { paths: ['/v3/'] } },

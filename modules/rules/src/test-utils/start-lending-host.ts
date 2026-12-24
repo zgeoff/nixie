@@ -53,6 +53,7 @@ export async function startLendingHost() {
       widensAccess: 'ask',
       widenByRule: [],
       alwaysAsk: [],
+      neverAsk: [],
       neverStanding: [],
       tapLevels: {},
       isPresent: (presence, level) => presence.evidence === level,

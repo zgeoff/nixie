@@ -8,6 +8,9 @@ export interface AskedAction {
   readonly input: unknown;
 }
 
+// Which action to read: this one, or the one behind this question.
+export type AskedFrom = { readonly actionID: ActionID } | { readonly questionID: QuestionID };
+
 export interface ActionWork {
   readonly cause: readonly SubjectRef[];
 
@@ -19,9 +22,9 @@ export interface KernelReads {
   // Every open question, oldest first.
   readonly readWaitingQuestions: WiredReadPort<[], readonly WaitingQuestion[]>;
 
-  // The action behind a question, with its input. null for an unknown question, and for an action
-  // whose input was forgotten or can't be read, or whose operation has gone.
-  readonly readAskedAction: WiredReadPort<[questionID: QuestionID], AskedAction | null>;
+  // An action, or the one behind a question, with its input. null for an unknown one, and for an
+  // action whose input was forgotten or can't be read, or whose operation has gone.
+  readonly readAskedAction: WiredReadPort<[from: AskedFrom], AskedAction | null>;
 
   // For a service that holds something for one action until it ends. null for an unknown action.
   readonly readActionWork: WiredReadPort<[actionID: ActionID], ActionWork | null>;

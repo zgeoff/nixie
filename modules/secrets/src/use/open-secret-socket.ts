@@ -1,5 +1,7 @@
 import type { NetworkSocket } from '@heynixie/kernel';
 import { buildPlacedRequest } from '../fetch/build-placed-request.ts';
+import type { OutgoingRequest } from '../fetch/find-binding-refusal.ts';
+import type { PickedBinding } from '../fetch/pick-binding.ts';
 import { toCleanError } from '../fetch/to-clean-error.ts';
 import { scrubBytes } from '../scrub/scrub-bytes.ts';
 import { scrubText } from '../scrub/scrub-text.ts';
@@ -7,14 +9,14 @@ import type { ValueForm } from '../scrub/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { SecretScrub, SecretSource } from '../types.ts';
 import type { RequestInFlight } from './create-requests-in-flight.ts';
-import { findUseRefusal } from './find-use-refusal.ts';
-import { toWebBinding } from './to-web-binding.ts';
-import type { SecretUse, SocketOut } from './types.ts';
+import type { SocketOut } from './types.ts';
 
 export interface SocketPlan {
-  readonly out: Pick<SocketOut, 'connect' | 'mayGoPlain'>;
+  readonly out: Pick<SocketOut, 'connect'>;
+
+  // The binding that the socket opens by, or why it may not carry the secret.
+  readonly pickBinding: (request: OutgoingRequest) => PickedBinding;
   readonly scrub: SecretScrub;
-  readonly use: Pick<SecretUse, 'binding' | 'grant'>;
   readonly source: SecretSource;
 
   // the caller's own, beside the secret's
@@ -31,11 +33,10 @@ export async function openSecretSocket(plan: SocketPlan, url: string): Promise<N
   try {
     const target = toWebURL(url);
     const outgoing = { url: target, method: 'GET', headers: plan.headers };
-    const use = { ...plan.use, binding: toWebBinding(plan.use.binding) };
-    const refusal = findUseRefusal(use, plan.out, outgoing);
+    const picked = plan.pickBinding(outgoing);
 
-    if (refusal !== null) {
-      throw new SecretRefusedError(refusal);
+    if (picked.kind === 'refused') {
+      throw new SecretRefusedError(picked.why);
     }
 
     const read = await plan.source.read(plan.request.signal);
@@ -50,7 +51,7 @@ export async function openSecretSocket(plan: SocketPlan, url: string): Promise<N
 
     forms = plan.scrub.buildForms(read.value);
 
-    const placed = buildPlacedRequest(use.binding.placement, read.value, outgoing);
+    const placed = buildPlacedRequest(picked.binding.placement, read.value, outgoing);
 
     // the placement may put the secret in the address, so the placed one is what connects
     const address = placed.url.href.replace(/^http/u, 'ws');

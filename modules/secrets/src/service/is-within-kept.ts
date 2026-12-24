@@ -1,10 +1,11 @@
-import type { KeptSignIn, Sites } from './attach-use.ts';
+import type { Binding } from '../types.ts';
+import type { KeptSignIn } from './attach-use.ts';
 import { isNarrower } from './is-narrower.ts';
 import { isSameSignIn } from './is-same-sign-in.ts';
 import type { SitesRead } from './own-sites.ts';
 
 interface NextSignIn {
-  readonly sites: Sites;
+  readonly sites: Binding;
   readonly signIn: KeptSignIn;
 }
 

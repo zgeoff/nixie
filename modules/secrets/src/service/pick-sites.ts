@@ -1,4 +1,4 @@
-import type { Sites } from './attach-use.ts';
+import type { Sites } from '../types.ts';
 import type { SitesRead } from './own-sites.ts';
 
 // The sites a kept secret goes to: its own, else its feature's, and none once its own are lost.

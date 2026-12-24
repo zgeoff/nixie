@@ -4,6 +4,8 @@ import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import type { Placement } from '../types.ts';
 import { createRequestsInFlight } from './create-requests-in-flight.ts';
 import { openSecretSocket } from './open-secret-socket.ts';
+import { pickUseBinding } from './pick-use-binding.ts';
+import { toWebSites } from './to-web-sites.ts';
 
 function setupTest(socket: NetworkSocket | Error) {
   const requests = createRequestsInFlight();
@@ -19,9 +21,13 @@ function setupTest(socket: NetworkSocket | Error) {
           headers: new Headers(),
           request: requests.start('speech'),
           source: { read: () => Promise.resolve({ kind: 'present', value: 'socket-chard-7' }) },
-          use: { binding: { origins: [origin], methods: ['GET'], placement } },
+          pickBinding: (outgoing) =>
+            pickUseBinding(
+              { sites: toWebSites({ origins: [origin], methods: ['GET'], placement }) },
+              { mayGoPlain },
+              outgoing,
+            ),
           out: {
-            mayGoPlain,
             connect: (url) => {
               addresses.push(url);
 

@@ -26,6 +26,13 @@ export { countCalls } from './count-calls.ts';
 export { createTestPassNetwork, type TestPassNetwork } from './create-test-pass-network.ts';
 export { createProjectionStore } from './create-projection-store.ts';
 export { createTestIDs } from './create-test-ids.ts';
+
+export {
+  forgetAndReadTraces,
+  type ForgetCheck,
+  type ForgetTraces,
+} from './forget-and-read-traces.ts';
+
 export { listNamedKinds } from './list-named-kinds.ts';
 export { manualClock, type ManualClock } from './manual-clock.ts';
 export { readOutside } from './read-outside.ts';

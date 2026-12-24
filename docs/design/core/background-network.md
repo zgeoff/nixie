@@ -175,7 +175,7 @@ interface ServiceContext {
 | Contract                                         | Owner                              | Who uses it                                                     |
 | ------------------------------------------------ | ---------------------------------- | --------------------------------------------------------------- |
 | `reaches`, `openNetwork`, `'kernel.reach-ruled'` | the kernel                         | workers, and every service that goes outside                    |
-| `Status.refusedPlaces`                           | the kernel                         | the health page                                                 |
+| `Status.refusedPlaces`                           | the kernel                         | the health page, and the page "What keeps failing"              |
 | The `reach` check                                | [rules](rules.md)                  | every policy must answer it                                     |
 | `step.network`, `step.forgotten`                 | [threads](threads-and-triggers.md) | runners. The agent opens its own network for each model request |
 

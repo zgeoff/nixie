@@ -7,6 +7,7 @@ import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import type { ActionID, JsonObject, QuestionID, SubjectID } from '@heynixie/kernel';
+import type { RuleBody } from '@heynixie/rules';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -143,6 +144,19 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       });
 
       invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+    },
+    writeRule: async (body: RuleBody) => {
+      const written = await readYou().act('rules.change', { kind: 'write', body });
+
+      invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+    },
+
+    readAskedOperations: async () => {
+      const listed = await readYou().act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', `the questions read ended ${listed.kind}`);
+
+      return listed.value.map((question) => question.operation);
     },
     askToWriteSkill: async (text: string) => {
       const asked = await assistant().act('skills.write', {
@@ -1471,6 +1485,93 @@ test('it opens the conversation with its status lines, then what is pinned, then
     rest: [expect.stringContaining('Good morning!')],
   });
 });
+
+test('it opens a turn with its skills and memory under your rule that asks before every read inside nixie, and asks nothing', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+
+  await ctx.remember('Allergic to hazelnuts');
+  await ctx.writeSkill('---\nname: garden\ndescription: Water the beds.\n---\nWater at dawn.');
+
+  await ctx.writeRule({
+    name: 'ask reads',
+    ruling: 'ask',
+    impact: { changesData: false, destinations: 'none' },
+  });
+
+  await ctx.post('Good morning!');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const opening = ctx.readUserTexts(0).join('\n');
+
+  const asked = await ctx.readAskedOperations();
+
+  expect({
+    held: ['Session started: ', 'Water the beds.', 'Allergic to hazelnuts'].filter((text) =>
+      opening.includes(text),
+    ),
+    hasFailed: opening.includes('failed to load'),
+    asked,
+  }).toStrictEqual({
+    held: ['Session started: ', 'Water the beds.', 'Allergic to hazelnuts'],
+    hasFailed: false,
+    asked: [],
+  });
+});
+
+test('it keeps memory out of a turn under your rule that refuses every memory read, and tells the model', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+
+  await ctx.remember('Allergic to hazelnuts');
+  await ctx.writeRule({ name: 'no memory reads', ruling: 'deny', effects: ['memory.*'] });
+  await ctx.post('Good morning!');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const opening = ctx.readUserTexts(0).join('\n');
+
+  expect({
+    hasMemory: opening.includes('Allergic to hazelnuts'),
+    hasFailed: opening.includes('Part of your context failed to load: memory context ended denied'),
+  }).toStrictEqual({ hasMemory: false, hasFailed: true });
+});
+
+test('it asks before a memory read that the model makes, under your rule that asks before every read inside nixie', async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.writeRule({
+    name: 'ask reads',
+    ruling: 'ask',
+    impact: { changesData: false, destinations: 'none' },
+  });
+
+  const heard = await ctx.callTool('memory_recall', { query: 'hazelnuts' });
+  const asked = await ctx.readAskedOperations();
+
+  expect({ heard, asked }).toStrictEqual({
+    heard: expect.stringContaining('Held by the rule `ask reads`'),
+    asked: ['memory.recall'],
+  });
+});
+
+test.each(['memory.context', 'memory_context'])(
+  "it answers the model that it has no tool named %s, the turn's own memory read",
+  async (name) => {
+    const ctx = await setupTest([]);
+
+    const heard = await ctx.callTool(name, {
+      threadID: CONVERSATION_THREAD_ID,
+      text: 'hazelnuts',
+      given: [],
+    });
+
+    expect(heard).toBe(`You have no tool named ${name}.`);
+  },
+);
 
 test('it tells the model once that you unpinned a memory', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Gone.' }, { text: 'Still here.' }]);

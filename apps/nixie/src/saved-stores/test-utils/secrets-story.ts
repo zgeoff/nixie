@@ -17,6 +17,10 @@ const KEPT = [
   'orchard-account',
   'meadow-account',
   'marsh-account',
+  'greenhouse-key',
+  'cold-frame-key',
+  'nursery-login',
+  'bank-card',
 ];
 
 // Secrets that go to every kind of place, sign-ins that are renewed, replaced, ended and not answered,
