@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.183.0](https://github.com/zgeoff/nixie/compare/v0.182.4...v0.183.0) (2026-12-24)
+
+
+### Features
+
+* **sandbox:** call impd by its 9.0.0 names ([#2348](https://github.com/zgeoff/nixie/issues/2348)) ([d18e4b6](https://github.com/zgeoff/nixie/commit/d18e4b6f8e58cd68bf6d4ec2072fe68bb7c67e94))
+
 ## [0.182.4](https://github.com/zgeoff/nixie/compare/v0.182.3...v0.182.4) (2026-12-24)
 
 
