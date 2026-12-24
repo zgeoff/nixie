@@ -23,7 +23,6 @@ import type { ScriptedReply } from './build-scripted-provider.ts';
 import { buildScriptedSurface } from './build-scripted-surface.ts';
 import { pickConnectedSeq } from './pick-connected-seq.ts';
 import { pickGardenHarness } from './pick-garden-harness.ts';
-import { readWordTraces } from './read-word-traces.ts';
 import type {
   GardenHooks,
   GardenModel,
@@ -482,7 +481,6 @@ export async function startGarden(options: GardenOptions = {}) {
       testHost
         .capability()
         .act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } }),
-    readTraces: (words: string) => readWordTraces(testHost, words),
     forgetAndCrash: async (messageID: string) => {
       await write((wired) => parts.work.forgetMessage(wired, 'bed', messageID));
       await crash();

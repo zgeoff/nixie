@@ -23,10 +23,6 @@ export const LOOP_KINDS = {
   taskState: 'agent.task-state',
 } as const;
 
-// Ties a tool use to the action it began. It is about the use and not the thread, so no transcript
-// holds it.
-export const TOOL_USE_ACTED = 'agent.tool-use-acted';
-
 // The type of a message that tells of something that happened outside the thread. It reads as a line
 // of the turn's news.
 export const EVENTS_TYPE = 'events';

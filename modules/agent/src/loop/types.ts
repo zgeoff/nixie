@@ -18,7 +18,7 @@ export type LoopFeature = Feature<LoopScope, LoopOperations>;
 export interface LoopScope {
   readonly name: 'agent';
   readonly tables: LoopTables;
-  readonly subjects: 'agent.thread' | 'agent.ask' | 'agent.tool-use';
+  readonly subjects: 'agent.thread' | 'agent.ask';
 }
 
 // What became of one tool use: the surface's result kind, or unknown when a restart cut the use
