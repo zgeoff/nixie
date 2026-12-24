@@ -40,8 +40,8 @@ the name of the zone it was armed in, and a forget of the message leaves that na
 The distribution hands one reader of the zone to every part that needs the user's zone now. An
 offset in the text or a zone that a schedule names takes precedence over it. A step of a thread
 reads the zone once, and uses it wherever its words for the model need the user's zone now. The hint
-on a time field says "the user's zone" and never the zone's name, so a change of zone rewrites
-nothing that a model was already sent.
+on a time field says "local time" and never the zone's name, so a change of zone rewrites nothing
+that a model was already sent.
 
 Two rules settle a local time that a change of the clocks skips or repeats, and they differ on
 purpose. A time that the model writes without an offset is refused, because the model can ask or add

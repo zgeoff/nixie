@@ -20,7 +20,7 @@ export function buildPin(
 ): Operation<MemoryScope, PinInput, z.infer<typeof writtenOutput>, z.infer<typeof memoryRefusal>> {
   return {
     description:
-      "Pins a memory item into every turn, or unpins it, and returns its version. Use it for a fact you need in nearly every conversation, such as the owner's name. It refuses a pin when the pinned items would pass their shared size budget; unpin another item first.",
+      "Pins a memory item into every turn, or unpins it, and returns its version. Use it for a fact you need in nearly every conversation, such as {{ owner.name }}'s name. It refuses a pin when the pinned items would pass their shared size budget; unpin another item first.",
     toolName: 'memory_pin',
     input: pinInput,
     output: writtenOutput,

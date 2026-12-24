@@ -10,7 +10,9 @@ import { isOwnScript } from './is-own-script.ts';
 import type { ScriptPorts } from './types.ts';
 
 const stopInput = z.strictObject({
-  scriptID: field.id(SCRIPT_SUBJECT_TYPE).describe('The script to stop.'),
+  scriptID: field
+    .id(SCRIPT_SUBJECT_TYPE)
+    .describe('The ID of the script, as execute gave it, such as scr_3k9a.'),
 });
 
 const stopOutput = z.object({ state: z.enum(['returned', 'threw', 'stopped']) });
@@ -20,7 +22,7 @@ export function buildStopScript(
 ): Operation<ScriptsScope, z.infer<typeof stopInput>, z.infer<typeof stopOutput>> {
   return {
     description:
-      'Stops a script that you started with execute. What it did stays done, and a question it asked the user closes. A script that has ended stays as it ended.',
+      'Stops a script that you started with execute. Use it when you no longer need what the script does. What it did stays done, and a question it asked {{ owner.name }} closes. A script that has ended stays as it ended.',
     input: stopInput,
     output: stopOutput,
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),

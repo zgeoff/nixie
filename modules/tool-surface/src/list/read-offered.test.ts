@@ -283,7 +283,7 @@ test('it offers what the caller may wait for now, and drops what has gone', asyn
                 atMs: {
                   type: 'string',
                   description:
-                    "When it goes off. Write it as an ISO 8601 date and time, such as 2027-01-01T09:00, read in the user's zone, or with a UTC offset, such as 2027-01-01T09:00+00:00.",
+                    'When it goes off. Write an ISO 8601 date and time, such as 2027-01-01T09:00, which is local time unless it ends in a UTC offset, such as +10:00.',
                 },
               },
               required: ['atMs'],
@@ -325,7 +325,7 @@ test('it offers what the caller may wait for now, and drops what has gone', asyn
                 atMs: {
                   type: 'string',
                   description:
-                    "When it goes off. Write it as an ISO 8601 date and time, such as 2027-01-01T09:00, read in the user's zone, or with a UTC offset, such as 2027-01-01T09:00+00:00.",
+                    'When it goes off. Write an ISO 8601 date and time, such as 2027-01-01T09:00, which is local time unless it ends in a UTC offset, such as +10:00.',
                 },
               },
               required: ['atMs'],
@@ -403,7 +403,7 @@ test("it shows the named parts of a match beside the tool's own, under the trigg
   const time = {
     type: 'string',
     description:
-      "When it turns. Write it as an ISO 8601 date and time, such as 2027-01-01T09:00, read in the user's zone, or with a UTC offset, such as 2027-01-01T09:00+00:00.",
+      'When it turns. Write an ISO 8601 date and time, such as 2027-01-01T09:00, which is local time unless it ends in a UTC offset, such as +10:00.',
   };
 
   const named = await ctx.readNamedParts();

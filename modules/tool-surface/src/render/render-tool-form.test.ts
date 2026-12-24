@@ -36,7 +36,7 @@ test('it lists each field in plain words with an example', () => {
       'Its input:',
       '- bedID: an ID. The bed to plan.',
       '- title: text of 1 to 80 characters',
-      "- startsAt: a date and time, such as 2027-01-01T09:00, read in the user's zone, or null. When to start.",
+      '- startsAt: a date and time, such as 2027-01-01T09:00, in local time, or null. When to start.',
       '- soil (may be left out): one of "clay", "sand"',
       '- rows (may be left out): a list of up to 6 items, each an object',
       '  - plants: a whole number, 1 or more',

@@ -29,11 +29,7 @@ export function buildForgetNote(context: NotebookContext) {
   return context.kit.operation({
     toolName: 'notebook_forget',
     description:
-      'Forgets one of your notes for good, with every version and every link from it. Use it ' +
-      'for a note you no longer need. To keep a note out of the way, use notebook_retire. Give ' +
-      'the version you read, so you never erase a version you have not seen: a forget from an ' +
-      'older version comes back stale and erases nothing. The note is erased at once, and it ' +
-      'cannot be undone.',
+      "Forgets one of your notes for good, with every version and every link from it. The note is erased at once, and it can't be undone. Use it for a note you no longer need. To keep a note out of the way, use notebook_retire. Give the version you read, so you never erase a version you have not seen: a forget from an older version comes back stale and erases nothing.",
     input: forgetNoteInput,
     output: forgetOutput,
     refusal: forgetRefusal,

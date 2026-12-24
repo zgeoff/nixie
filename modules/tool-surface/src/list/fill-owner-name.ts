@@ -1,6 +1,6 @@
+import { fillOwnerText } from '@heynixie/agent';
 import type { ToolSpec } from '@heynixie/agent';
 import type { JsonObject, JsonValue } from '@heynixie/kernel';
-import { fillOwnerText } from './fill-owner-text.ts';
 
 // Tool text names the person nixie works for as {{ owner.name }}, or {{ owner.nameAtSentenceStart }}
 // at the start of a sentence, so a feature takes no owner name for its text. The model reads the

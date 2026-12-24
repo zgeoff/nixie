@@ -236,8 +236,8 @@ already began with input that reads differently, it answers what became of the f
 - The order of `loaded` depends only on the names, so two builds of one list are equal.
 - `loaded`, `carried` and `groups` come from one read of the offered tools, so a tool that comes or
   goes meanwhile never makes them disagree.
-- A time field's form says "read in the user's zone", and never names the zone. A refusal of a time
-  may name it.
+- A time field's form says that a time is local unless it ends in an offset, and never names the
+  zone. A refusal of a time may name it.
 - A tool with a trigger field never starts loaded, and the start refuses a `startsLoaded` that names
   one. A trigger that comes or goes then opens no transcript. With `canLoadTools: false`, every tool
   starts loaded, these too, and a trigger that comes or goes opens a transcript at the next turn.

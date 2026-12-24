@@ -60,7 +60,7 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
       text:
         rejected.earlierShortID === undefined
           ? 'This call was rejected by the owner, so it did not run.'
-          : `denied: the user declined this same action earlier in this run (\`${rejected.earlierShortID}\`), so it asks nothing more. Do not propose it again.`,
+          : `The owner declined this same action earlier in this run (\`${rejected.earlierShortID}\`), so it asks nothing more. Do not propose it again.`,
     }))
     .with({ kind: 'withdrawn', by: { kind: 'changed' } }, () => ({
       isError: true,
@@ -129,7 +129,7 @@ function renderValue(view: ResultView): string {
 
 // The words for a call that waits, which name the question so the model can withdraw it.
 function renderAsked(asked: Extract<ActionResult, { kind: 'asked' }>, view: ResultView): string {
-  const waiting = `Waiting for approval as \`${asked.shortID}\`. You can keep working; you will hear the answer in your inbox.`;
+  const waiting = `Waiting for approval as \`${asked.shortID}\`. You can keep working; a message brings you the answer.`;
 
   if (asked.reason === undefined) {
     return waiting;

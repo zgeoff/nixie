@@ -124,7 +124,7 @@ test('it lists each notebook tool with its tool name, description and input sche
               "type": "string",
             },
             "isPrivate": {
-              "description": "true keeps the note to you: the owner sees it as missing. Leave it out for a note the owner can read.",
+              "description": "true keeps the note to you: {{ owner.name }} sees it as missing. Leave it out for a note {{ owner.name }} can read.",
               "type": "boolean",
             },
             "tags": {
@@ -149,7 +149,7 @@ test('it lists each notebook tool with its tool name, description and input sche
         "toolName": "notebook_write",
       },
       {
-        "description": "Edits a note as a new version, and keeps every older version, which the owner can read. Use it to correct, extend or retitle a note you read. Pass the version you read, so an edit never overwrites a version you have not seen: an edit from an older version comes back stale with the current version, and changes nothing. A retired note cannot be edited.",
+        "description": "Edits a note as a new version, and keeps every older version, which {{ owner.name }} can read. Use it to correct, extend or retitle a note you read. Pass the version you read, so an edit never overwrites a version you have not seen: an edit from an older version comes back stale with the current version, and changes nothing. A retired note can't be edited.",
         "input": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
@@ -159,7 +159,7 @@ test('it lists each notebook tool with its tool name, description and input sche
               "type": "string",
             },
             "isPrivate": {
-              "description": "true keeps the note to you; false lets the owner read it.",
+              "description": "true keeps the note to you; false lets {{ owner.name }} read it.",
               "type": "boolean",
             },
             "noteID": {
@@ -320,7 +320,7 @@ test('it lists each notebook tool with its tool name, description and input sche
         "toolName": "notebook_find",
       },
       {
-        "description": "Lists every version of a note, oldest first, with the text you may read.",
+        "description": "Lists every version of a note, oldest first, each with the text you may read. Use it to see how a note changed, or to find words that a later edit took out. To read the note as it is now, use notebook_read.",
         "input": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
@@ -358,12 +358,14 @@ test('it lists each notebook tool with its tool name, description and input sche
             },
             "to": {
               "additionalProperties": false,
-              "description": "What the note links to: { "kind": "note", "noteID": ... } or { "kind": "event", "eventID": ... }.",
+              "description": "What the note links to, such as { "kind": "note", "noteID": "nte_3k9a" }.",
               "properties": {
                 "eventID": {
+                  "description": "The ID of the event to link to, such as an eventID that notebook_versions shows. Give it with the kind event.",
                   "type": "string",
                 },
                 "kind": {
+                  "description": "What it links to: another note, or one event, such as one version of a note.",
                   "enum": [
                     "note",
                     "event",
@@ -371,6 +373,7 @@ test('it lists each notebook tool with its tool name, description and input sche
                   "type": "string",
                 },
                 "noteID": {
+                  "description": "The ID of the note to link to. Give it with the kind note.",
                   "field": "id",
                   "subjectType": "notebook.note",
                   "type": "string",
@@ -425,7 +428,7 @@ test('it lists each notebook tool with its tool name, description and input sche
         "toolName": "notebook_retire",
       },
       {
-        "description": "Forgets one of your notes for good, with every version and every link from it. Use it for a note you no longer need. To keep a note out of the way, use notebook_retire. Give the version you read, so you never erase a version you have not seen: a forget from an older version comes back stale and erases nothing. The note is erased at once, and it cannot be undone.",
+        "description": "Forgets one of your notes for good, with every version and every link from it. The note is erased at once, and it can't be undone. Use it for a note you no longer need. To keep a note out of the way, use notebook_retire. Give the version you read, so you never erase a version you have not seen: a forget from an older version comes back stale and erases nothing.",
         "input": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,

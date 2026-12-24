@@ -38,7 +38,8 @@ const taskView = z.object({
   nextAtMs: field.time().nullable(),
 
   // What its last run reported, or why it ended itself.
-  report: z.string().nullable(),
+  // It can repeat what the task read outside, so a surface marks it.
+  report: field.outsideText().nullable(),
 
   // What keeps it from working, or null.
   problem: z.string().nullable(),
@@ -53,10 +54,7 @@ export function buildListTasks(
 ): Operation<TasksScope, z.infer<typeof listTasksInput>, z.infer<typeof listTasksOutput>> {
   return {
     description:
-      'Lists tasks with their ID, name, state, tools, what starts them and their last report, which ' +
-      'for one that ended itself is the reason it gave, and with problem for one that something keeps from working. Use it before you create a task ' +
-      'that may already be there, or to read a report again. Set include to all for ended tasks ' +
-      'too.',
+      'Lists tasks, each with its ID, name, state, tools, what starts it, when that comes next, and its last report, which for one that ended itself is the reason it gave. problem says what keeps a task from working. Use it before you create a task that may already be there, or to read a report again. To send a task a message, use tasks_message.',
     toolName: 'tasks_list',
     input: listTasksInput,
     content: [],

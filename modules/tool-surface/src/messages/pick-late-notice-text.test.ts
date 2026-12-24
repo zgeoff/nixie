@@ -170,7 +170,7 @@ test.each([
     { ...buildLateResult('sent'), outcome: { kind: 'abandoned', by: 'owner' } },
     {
       status: 'failed',
-      failure: { sentence: 'the user dropped it', reason: 'dropped' },
+      failure: { sentence: 'the owner dropped it', reason: 'dropped' },
       showsResult: false,
     },
   ],
@@ -229,7 +229,7 @@ test.each([
     },
     {
       status: 'unknown',
-      failure: { sentence: 'the user dropped it', reason: 'dropped' },
+      failure: { sentence: 'the owner dropped it', reason: 'dropped' },
       showsResult: false,
       mayHaveGone: true,
     },

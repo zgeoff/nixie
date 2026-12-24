@@ -323,8 +323,7 @@ const actionRecord = z.object({
 }) satisfies z.ZodType<ActionRecord>;
 
 const edit = z.object({ path, value: z.json() });
-const cursor = z.int().min(0).exactOptional();
-const limit = z.int().min(1).max(200).exactOptional();
+const cursor = z.int().min(0);
 
 export const ACTIVITY_LIMIT = { default: 50, most: 200 } as const;
 
@@ -389,10 +388,28 @@ export const KERNEL_OP_SCHEMAS = {
   actors: z.array(z.object({ id: z.string(), role: z.string(), label: z.string() })),
   activityRequest: z
     .strictObject({
-      afterSeq: cursor,
-      newestFirst: z.literal(true).exactOptional(),
-      beforeSeq: cursor,
-      limit,
+      afterSeq: cursor
+        .describe(
+          "The page before's nextAfterSeq, to read the page after it, oldest first. Leave it out for the first page.",
+        )
+        .exactOptional(),
+      newestFirst: z
+        .literal(true)
+        .describe('true lists the latest first. Leave it out for the oldest first.')
+        .exactOptional(),
+      beforeSeq: cursor
+        .describe(
+          "With newestFirst, the page before's nextBeforeSeq, to read the page after it. Leave it out for the first page.",
+        )
+        .exactOptional(),
+      limit: z
+        .int()
+        .min(1)
+        .max(ACTIVITY_LIMIT.most)
+        .describe(
+          `The most records a page holds, from 1 to ${ACTIVITY_LIMIT.most}. Leave it out for ${ACTIVITY_LIMIT.default}.`,
+        )
+        .exactOptional(),
       fromMs: field
         .time()
         .describe('Lists only the actions asked from this time on.')

@@ -18,7 +18,11 @@ const pictureRegion = z.object({
 });
 
 const lookInput = z.object({
-  file: field.file({ types: ['image/*'] }),
+  file: field
+    .file({ types: ['image/*'] })
+    .describe(
+      "The picture's file ID, as its marker or a tool's result shows it, such as fle_3k9a.",
+    ),
   region: pictureRegion
     .optional()
     .describe('The part to look at. Leave it out to see the whole picture.'),
@@ -40,9 +44,7 @@ type LookOperation = Operation<
 export function buildLookAtFile(openRules: OpenRules): LookOperation {
   return {
     description:
-      'Shows you a picture, or one part of it enlarged. Use it to read a small detail, or to see ' +
-      'again a picture that you no longer have in view. Give the file ID and, for one part, its ' +
-      'region. It works on any picture you may open, and keeps no copy.',
+      'Shows you a picture, or one part of it enlarged. Use it to read a small detail, or to see again a picture that you no longer have in view. It works on any picture you may open.',
     input: lookInput,
     output: lookOutput,
     refusal: fileRefusal,

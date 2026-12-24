@@ -477,6 +477,7 @@ export function createFilesService(options: FilesOptions): FilesService {
     // Holds each field.file() of any input to its types and size, and to what the asker may open.
     checkInput: checkInputFiles,
     owner: kit.feature({
+      about: 'look again at a picture, or closer at one part of it.',
       operations: {
         'files.upload': kit.operation(buildUploadFile({ uploads, expect: expectUpload })),
         'files.open': kit.operation(buildOpenFile(options)),

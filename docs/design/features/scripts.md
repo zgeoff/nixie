@@ -52,6 +52,7 @@ return note.title;
 const scripts = createScripts({
   process: createScriptProcess({ image, guestScript, clock }),
   words,
+  ownerName: config.ownerName,
   readZone: threading.readZone,
   clock,
   listHiddenOperations: () => contextOperations,
@@ -69,7 +70,8 @@ agent.create({
 
 No feature adds anything for this. A connected server's tool is there as soon as the thread may use
 it, and each action meets the same rules as a tool call. When 2 names read the same after a dot, a
-script gets neither, and both stay regular tools.
+script gets neither, and both stay regular tools. The help that a script asks for calls you by
+`ownerName`, and names each other tool by the function a script calls, such as `nixie.tasks.create`.
 
 ## Running code
 

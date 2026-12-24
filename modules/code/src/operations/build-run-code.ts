@@ -37,20 +37,7 @@ export function buildRunCode(
 > {
   return {
     description:
-      'Runs a short program, such as a calculation, a file conversion or a chart, and returns its ' +
-      'exit code, its output and the files it wrote, each with a file ID. Use it when an answer ' +
-      'needs exact numbers or a made file, and give the file to {{ owner.name }} with file_send. ' +
-      'Each call runs in a new code sandbox from the code image that nixie destroys when the call ' +
-      'returns, so only files carry over, by file ID. The program has network none, credentials ' +
-      "none and no route to nixie's tools, so it gets outside data only through files. The " +
-      'sandbox holds Python 3.13 with numpy, pandas, scipy, duckdb, matplotlib with Pillow, ' +
-      'openpyxl, pdfplumber and python-docx, Bun, and bash, sqlite, jq, ripgrep, git and the ' +
-      'common file and text tools. Nothing can be installed, and it has no ffmpeg, polars or ' +
-      'ImageMagick. pandas reads a CSV of up to about 90 MB in the 512 MiB of memory, so read a ' +
-      'larger one with duckdb. The program runs 60 s at most. The inputs total 64 MiB at most, and ' +
-      'out/ holds 50 files and 20 MiB at most, or the call returns no files. The result shows the ' +
-      'first 32 KiB of each stream, with the rest as a file. A limit the program reaches comes ' +
-      'back in limit, with the output so far.',
+      "Runs a short program, such as a calculation, a file conversion or a chart, and returns its exit code, its output and the files it wrote, each with a file ID. Use it when an answer needs exact numbers or a made file, and give the file to {{ owner.name }} with file_send. Each call runs in a new sandbox, so only files carry over, by file ID. The program has no network, no credentials and no way to call nixie's tools, so it gets outside data only through files. The sandbox holds Python 3.13 with numpy, pandas, scipy, duckdb, matplotlib with Pillow, openpyxl, pdfplumber and python-docx, Bun, and bash, sqlite, jq, ripgrep, git and the common file and text tools. Nothing can be installed, and it has no ffmpeg, polars or ImageMagick. pandas reads a CSV of up to about 90 MB in the 512 MiB of memory, so read a larger one with duckdb. The program runs 60 s at most. The inputs total 64 MiB at most, and out/ holds 50 files and 20 MiB at most, or the call returns no files. The result shows the first 32 KiB of each stream, with the rest as a file. A limit the program reaches comes back in limit, with the output so far.",
     toolName: 'code_run',
     input: codeRunInput,
     output: codeRunOutput,

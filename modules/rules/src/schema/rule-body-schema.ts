@@ -98,9 +98,7 @@ const priceSchema = z
   .refine((price) => price.atMost !== undefined || price.over !== undefined, {
     error: 'a price needs atMost, over or both',
   })
-  .describe(
-    "What the action costs, in dollars, the distribution's one currency. An action with no price doesn't match.",
-  );
+  .describe("What the action costs, in dollars. An action with no price doesn't match.");
 
 const impactSchema = z
   .strictObject({

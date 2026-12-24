@@ -103,13 +103,13 @@ export const scheduleSchema = z
         )
         .default('owner')
         .describe(
-          "An IANA zone. Leave it out for the user's own zone, which follows them when they travel.",
+          "An IANA zone. Leave it out for {{ owner.name }}'s own zone, which follows them when they travel.",
         ),
       catchUp: z
         .enum(['once', 'skip'])
         .default('once')
         .describe(
-          'For a time missed while the assistant was off: once brings it when it is less than half the interval late, and skip passes over it.',
+          'For a time missed while nixie was off: once brings it when it is less than half the interval late, and skip passes over it.',
         ),
     },
     {

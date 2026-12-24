@@ -209,7 +209,7 @@ test('it answers a search with the form of each waiting tool in plain words', as
       'garden_sow: Sows a row for your human.',
       'Its input:',
       '- crop: text',
-      "- startsAtMs: a date and time, such as 2027-01-01T09:00, read in the user's zone",
+      '- startsAtMs: a date and time, such as 2027-01-01T09:00, in local time',
       'Example input: {"crop":"text","startsAtMs":"2027-01-01T09:00"}',
     ].join('\n'),
     isError: false,

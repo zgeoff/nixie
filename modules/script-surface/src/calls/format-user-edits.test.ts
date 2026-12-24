@@ -14,7 +14,7 @@ test('it gives each value that the user changed, and names a private one alone',
     ],
   });
 
-  expect(said).toBe('the user changed it before approving it, to Bed: "north", Note (private)');
+  expect(said).toBe('the owner changed it before approving it, to Bed: "north", Note (private)');
 });
 
 test('it says nothing of a call that the user left as it was', () => {

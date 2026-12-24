@@ -186,7 +186,7 @@ export function skills(options: SkillsOptions) {
     'skills.write': kit.operation({
       toolName: 'skills_write',
       description:
-        'Creates or replaces a skill with all its files and returns applied with its version. Use it to save steps that work for a recurring job. To replace a skill, read it with skills_read and give its version; if the skill changed since, nothing is written and stale names the current version. To change one file, use skills_edit. In the SKILL.md frontmatter, you can list up to 64 exact tool names under covered-tools. If you haven’t read the skill yet, your first valid call to one of those tools may show you the skill instead of running the tool. Read it before deciding whether to retry. For a skill that lists tools, limit the body to 24,000 characters. Each file can hold up to 1 MiB and the whole skill up to 10 MiB.',
+        'Creates or replaces a skill with all its files and returns applied with its version. Use it to save steps that work for a recurring job. To replace a skill, read it with skills_read and give its version; if the skill changed since, nothing is written and stale names the current version. To change one file, use skills_edit. In the SKILL.md frontmatter, you can list up to 64 exact tool names under covered-tools. If you have not read the skill yet, your first valid call to one of those tools may show you the skill instead of running the tool. Read it before deciding whether to retry. For a skill that lists tools, limit the body to 24,000 characters. Each file can hold up to 1 MiB and the whole skill up to 10 MiB.',
       input: writeInputSchema,
       output: writeOutputSchema,
       refusal: writeRefusalSchema,
@@ -252,7 +252,7 @@ export function skills(options: SkillsOptions) {
     'skills.retire': kit.operation({
       toolName: 'skills_retire',
       description:
-        'Retires a skill you wrote or restores one you retired, and returns its name and whether it is retired. Use it to take an obsolete procedure off your skill list without losing its files. You cannot retire a skill from the definitions folder.',
+        "Retires a skill you wrote or restores one you retired, and returns its name and whether it is retired. Use it to take an obsolete procedure off your skill list without losing its files. You can't retire a skill from the definitions folder.",
       input: retireInputSchema,
       output: retireOutputSchema,
       refusal: retireRefusalSchema,

@@ -27,5 +27,5 @@ export const ENGINE_KEY = 'scripts';
 // How a script ends whose turn the user interrupted.
 export const INTERRUPTED = {
   state: 'stopped',
-  why: 'the user interrupted the turn that ran it',
+  why: 'the owner interrupted the turn that ran it',
 } as const;

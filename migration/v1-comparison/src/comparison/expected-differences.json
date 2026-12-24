@@ -96,7 +96,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool code_run",
-          "digest": "7d8732c02919",
+          "digest": "21edf974759d",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -126,14 +126,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool files_look",
-          "digest": "ca5c5a59a0b2",
+          "digest": "5a93dbc95962",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool files_look",
-          "digest": "ca5c5a59a0b2",
+          "digest": "5a93dbc95962",
           "steps": [6]
         }
       ]
@@ -149,7 +149,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool kernel_activity",
-          "digest": "584c7c1f0de6",
+          "digest": "0aa12962f15e",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -165,14 +165,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool results_read",
-          "digest": "3876a2b5daea",
+          "digest": "54d380fd4ad5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool results_read",
-          "digest": "3876a2b5daea",
+          "digest": "54d380fd4ad5",
           "steps": [6]
         }
       ]
@@ -204,14 +204,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool backups_stage",
-          "digest": "ff7b4222398b",
+          "digest": "32413d2a03a6",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool backups_read",
-          "digest": "affd1111b3c8",
+          "digest": "49cd71eee109",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -299,7 +299,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_write",
-          "digest": "78e6c97508f1",
+          "digest": "cbb72d8b9872",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -313,7 +313,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_retire",
-          "digest": "fd66f7892411",
+          "digest": "8354d18e24ee",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -392,21 +392,21 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_remember",
-          "digest": "8cacdbde15c1",
+          "digest": "b73e79896b17",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_edit",
-          "digest": "9bb26d0291ae",
+          "digest": "38c5e754575d",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_recall",
-          "digest": "c45a67da1be2",
+          "digest": "ca54caf034b0",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -427,7 +427,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_pin",
-          "digest": "19d98d825fcb",
+          "digest": "77f870c4498f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -585,14 +585,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_write",
-          "digest": "9d715686eb3e",
+          "digest": "ebaae994d59f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_edit",
-          "digest": "1d482f8ebd7d",
+          "digest": "91db04ef3d5a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -606,28 +606,28 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_versions",
-          "digest": "cf731720b899",
+          "digest": "895e230e9472",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_list",
-          "digest": "814e802c2182",
+          "digest": "9a54ee636b05",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_find",
-          "digest": "541cd0f29211",
+          "digest": "1f43dc929779",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_link",
-          "digest": "1408fc50e968",
+          "digest": "2f132ed17b79",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -641,7 +641,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_forget",
-          "digest": "fca5edfd2633",
+          "digest": "4b6052a538e7",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -715,28 +715,28 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_set",
-          "digest": "bac035ee74b4",
+          "digest": "b1ebf295e362",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_list",
-          "digest": "7717867914d8",
+          "digest": "96eede3d233f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_reschedule",
-          "digest": "8fd3a0d1d9b7",
+          "digest": "a95d70698597",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_cancel",
-          "digest": "7dff20add70c",
+          "digest": "1ae74b26776c",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -805,7 +805,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool rule_propose_mandate",
-          "digest": "fababf57e560",
+          "digest": "600fe85cba73",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -962,7 +962,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "3e1159fea483",
+          "digest": "3f163d7af882",
           "steps": [1, 5]
         }
       ]
@@ -1075,14 +1075,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_write",
-          "digest": "9d715686eb3e",
+          "digest": "ebaae994d59f",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_edit",
-          "digest": "1d482f8ebd7d",
+          "digest": "91db04ef3d5a",
           "steps": [6]
         },
         {
@@ -1096,28 +1096,28 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_versions",
-          "digest": "cf731720b899",
+          "digest": "895e230e9472",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_list",
-          "digest": "814e802c2182",
+          "digest": "9a54ee636b05",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_find",
-          "digest": "541cd0f29211",
+          "digest": "1f43dc929779",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_link",
-          "digest": "1408fc50e968",
+          "digest": "2f132ed17b79",
           "steps": [6]
         },
         {
@@ -1131,7 +1131,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_forget",
-          "digest": "fca5edfd2633",
+          "digest": "4b6052a538e7",
           "steps": [6]
         },
         {
@@ -1145,7 +1145,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool skills_write",
-          "digest": "78e6c97508f1",
+          "digest": "cbb72d8b9872",
           "steps": [6]
         },
         {
@@ -1159,63 +1159,63 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool skills_retire",
-          "digest": "fd66f7892411",
+          "digest": "8354d18e24ee",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool time_now",
-          "digest": "4a137111d500",
+          "digest": "3d7266607464",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_set",
-          "digest": "bac035ee74b4",
+          "digest": "b1ebf295e362",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_list",
-          "digest": "7717867914d8",
+          "digest": "96eede3d233f",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_reschedule",
-          "digest": "8fd3a0d1d9b7",
+          "digest": "a95d70698597",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_cancel",
-          "digest": "7dff20add70c",
+          "digest": "1ae74b26776c",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_remember",
-          "digest": "8cacdbde15c1",
+          "digest": "b73e79896b17",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_edit",
-          "digest": "9bb26d0291ae",
+          "digest": "38c5e754575d",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_recall",
-          "digest": "c45a67da1be2",
+          "digest": "ca54caf034b0",
           "steps": [6]
         },
         {
@@ -1236,14 +1236,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_pin",
-          "digest": "19d98d825fcb",
+          "digest": "77f870c4498f",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool code_run",
-          "digest": "7d8732c02919",
+          "digest": "21edf974759d",
           "steps": [6]
         },
         {
@@ -1257,14 +1257,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool kernel_activity",
-          "digest": "584c7c1f0de6",
+          "digest": "0aa12962f15e",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool proposal_withdraw",
-          "digest": "65946a6007f6",
+          "digest": "18efb08951b9",
           "steps": [6]
         },
         {
@@ -1299,14 +1299,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool tasks_message",
-          "digest": "db35d9249a67",
+          "digest": "91085a7a3df3",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool log_read",
-          "digest": "00c9755e2caa",
+          "digest": "807c2616a9f0",
           "steps": [6]
         }
       ]
@@ -1392,7 +1392,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool time_now",
-          "digest": "4a137111d500",
+          "digest": "3d7266607464",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1406,21 +1406,21 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool time_postpone",
-          "digest": "5a3d91b5b056",
+          "digest": "ea01ebfaec8e",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "e3fffc9aa5cb",
+          "digest": "4a0331e2c1b5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_list",
-          "digest": "beb4ce3e9a5e",
+          "digest": "62642a9f0497",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1434,7 +1434,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_message",
-          "digest": "ccc04b85bbde",
+          "digest": "f4b9767204b7",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1457,7 +1457,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool threads_wait",
-          "digest": "ec9dd5e826f6",
+          "digest": "c12a28f2e04a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1478,7 +1478,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool threads_wait",
-          "digest": "ec9dd5e826f6",
+          "digest": "c12a28f2e04a",
           "steps": [6]
         },
         {
@@ -1515,7 +1515,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool log_read",
-          "digest": "00c9755e2caa",
+          "digest": "807c2616a9f0",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -2033,7 +2033,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool proposal_withdraw",
-          "digest": "65946a6007f6",
+          "digest": "18efb08951b9",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {

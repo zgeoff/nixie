@@ -25,6 +25,7 @@ import { toJSONValue } from './to-json-value.ts';
 export interface CallsParts {
   readonly step: Step<ScriptsScope>;
   readonly words: ModelWords;
+  readonly ownerName: string;
   readonly functions: PickedFunctions;
   readonly triggers: readonly TriggerListing[];
 
@@ -397,7 +398,7 @@ async function resolveOwnCall(
 
   if (want.operation === HELP_FUNCTION) {
     const area = helpInput.safeParse(want.input).data?.area ?? null;
-    const value = renderHelp(parts.functions, area, parts.words);
+    const value = renderHelp(parts.functions, area, parts);
 
     return { ...place, ...traces, kind: 'done', answer: { ok: true, value } };
   }

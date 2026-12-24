@@ -4,17 +4,13 @@ import { ACTIVITY_SCAN_MOST, KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { readActivityPage } from './read-activity-page.ts';
 
 const DESCRIPTION = [
-  'Lists the actions taken for {{ owner.name }} and why, and returns a page of records: each with a summary of what it did, who asked, under what cause, every ruling with its reason, what it read and drew on, how it ended and its sends.',
+  'Lists the actions taken for {{ owner.name }} and why, as a page of records. Each record has a summary of what the action did, who asked, under what cause, every ruling with its reason, what it read and drew on, how it ended and its sends.',
   'Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember.',
-  'To read one stretch of time, pass fromMs and toMs. To read what was done for one thing, or what read or drew on it, pass it as about.',
-  'To find an action by the words of what it returned or did, pass them as query, with newestFirst: true to find the latest first.',
-  'Records come in the order their results last changed, and a record shows again when its result changes.',
-  'By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq.',
-  'To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq.',
-  "What the user only looked at is left out, unless you pass that look's actionID.",
-  'Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order.',
-  'A query reads at most 5,000 actions in one call. When it stops there before the page is full, isStoppedEarly is true, and an empty page means nothing found yet, not nothing to find: read on with the cursor, as for the next page.',
-  "A record holds no input and no result value, and its summary is null when it was forgotten, can't be read, or only whoever asked may read it.",
+  'Pass fromMs and toMs for a stretch of time, about for one thing, and query to find an action by its words.',
+  'Records come in the order their results last changed, oldest first unless you pass newestFirst, and a record shows again when its result changes. hasMore says whether more records wait in that order.',
+  'A query reads at most 5,000 actions in one call. When isStoppedEarly is true, it stopped there, and an empty page means nothing found yet: read on, as for the next page.',
+  "What {{ owner.name }} only looked at is left out, unless you pass that look's actionID.",
+  "A record holds no input and no result value. Its summary is null when it was forgotten, can't be read, or only whoever asked may read it.",
 ].join(' ');
 
 export const READ_IMPACT = {

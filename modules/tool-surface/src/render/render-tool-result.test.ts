@@ -25,7 +25,7 @@ test.each<[string, ActionResult, string, boolean]>([
       questionID: toTagged<QuestionID>('q1'),
       shortID: 'q1',
     },
-    'Waiting for approval as `q1`. You can keep working; you will hear the answer in your inbox.',
+    'Waiting for approval as `q1`. You can keep working; a message brings you the answer.',
     false,
   ],
   [
@@ -37,7 +37,7 @@ test.each<[string, ActionResult, string, boolean]>([
       shortID: 'q1',
       reason: { text: 'pruning cuts what grew', credits: [] },
     },
-    'Waiting for approval as `q1`. You can keep working; you will hear the answer in your inbox. Held because pruning cuts what grew.',
+    'Waiting for approval as `q1`. You can keep working; a message brings you the answer. Held because pruning cuts what grew.',
     false,
   ],
   [
@@ -64,7 +64,7 @@ test.each<[string, ActionResult, string, boolean]>([
       byActorID: 'owner',
       earlierShortID: 'qst_7k2m',
     },
-    'denied: the user declined this same action earlier in this run (`qst_7k2m`), so it asks nothing more. Do not propose it again.',
+    'The owner declined this same action earlier in this run (`qst_7k2m`), so it asks nothing more. Do not propose it again.',
     true,
   ],
   [
@@ -321,7 +321,7 @@ test.each<[string, ActionResult, string]>([
       shortID: 'q1',
       reason: { text: 'pruning cuts what grew', credits: [] },
     },
-    'Waiting for approval as `q1`. You can keep working; you will hear the answer in your inbox. held: pruning cuts what grew',
+    'Waiting for approval as `q1`. You can keep working; a message brings you the answer. held: pruning cuts what grew',
   ],
   [
     'denied',

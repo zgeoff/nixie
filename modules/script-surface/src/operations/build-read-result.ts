@@ -10,7 +10,9 @@ import { isOwnScript } from './is-own-script.ts';
 import type { ScriptPorts } from './types.ts';
 
 const resultInput = z.strictObject({
-  scriptID: field.id(SCRIPT_SUBJECT_TYPE).describe('The script, as execute gave it.'),
+  scriptID: field
+    .id(SCRIPT_SUBJECT_TYPE)
+    .describe('The ID of the script, as execute gave it, such as scr_3k9a.'),
 });
 
 const resultOutput = z.object({ ...outcomeSchema.shape, isPrivate: z.boolean() });
@@ -24,7 +26,7 @@ export function buildReadResult(
 ): Operation<ScriptsScope, ResultInput, ResultOutput> {
   return {
     description:
-      'Reads how a script that you started with execute stands: whether it still runs or waits, what it returned, and what it did. Use it to look sooner: a message comes by itself when the script ends.',
+      'Reads how a script that you started with execute stands: whether it still runs or waits, what it returned, and what it did. Use it only to look sooner, because a message comes by itself when the script ends.',
     input: resultInput,
     output: resultOutput,
     isPrivate: (_input, output) => output.isPrivate,

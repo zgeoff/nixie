@@ -64,7 +64,7 @@ test("it turns a time field into text read in the user's zone, after its own des
       at: {
         type: 'string',
         description:
-          "When. Write it as an ISO 8601 date and time, such as 2027-01-01T09:00, read in the user's zone, or with a UTC offset, such as 2027-01-01T09:00+00:00.",
+          'When. Write an ISO 8601 date and time, such as 2027-01-01T09:00, which is local time unless it ends in a UTC offset, such as +10:00.',
       },
     },
   });
@@ -102,7 +102,7 @@ test('it keeps null as a choice for a time field that may be null', () => {
       at: {
         anyOf: [{ type: 'string' }, { type: 'null' }],
         description:
-          "When. Write it as an ISO 8601 date and time, such as 2027-01-01T09:00, read in the user's zone, or with a UTC offset, such as 2027-01-01T09:00+00:00.",
+          'When. Write an ISO 8601 date and time, such as 2027-01-01T09:00, which is local time unless it ends in a UTC offset, such as +10:00.',
       },
     },
   });

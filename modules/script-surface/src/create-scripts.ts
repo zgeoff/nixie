@@ -73,6 +73,7 @@ export function createScripts(options: CreateScriptsOptions) {
         ? null
         : { process: options.process, sandboxes: engine, given: new Set() },
     words: options.words,
+    ownerName: options.ownerName,
     readZone: options.readZone,
     clock: options.clock,
     listHiddenOperations: options.listHiddenOperations,
@@ -114,7 +115,7 @@ export function createScripts(options: CreateScriptsOptions) {
   });
 
   const feature = kit.feature({
-    about: "programs that call nixie's operations as functions",
+    about: 'read how a script you started stands, or stop it.',
     operations: {
       'scripts.run': kit.operation(buildRunScript(ports)),
       'scripts.result': kit.operation(buildReadResult(ports)),

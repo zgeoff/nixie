@@ -16,7 +16,7 @@ export const readResultsInput = z.strictObject({
     .id('kernel.action')
     .exactOptional()
     .describe(
-      'One result to read whole, by the actionID it is listed with. Pass it alone, or with after to read its next page.',
+      'One result to read whole, by its actionID, such as one whose isCut is true. Pass it alone, or with after to read its next page.',
     ),
   after: z
     .string()

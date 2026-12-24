@@ -50,7 +50,7 @@ export function toAnswer(result: ActionResult | OverLimit, shown: JsonValue): Ca
     .with({ kind: 'rejected' }, (rejected) =>
       fail(
         'rejected',
-        ['the user said no', ...(rejected.note === undefined ? [] : [rejected.note])].join(': '),
+        ['the owner said no', ...(rejected.note === undefined ? [] : [rejected.note])].join(': '),
       ),
     )
     .with({ kind: 'withdrawn' }, () => fail('withdrawn', 'the question about it was withdrawn'))

@@ -43,7 +43,7 @@ export function buildRecall(
 ): Operation<MemoryScope, RecallInput, RecallOutput, never, QueryVector | null> {
   return {
     description:
-      'Finds memory items by the words and the meaning of a query, or reads the items you name, and returns each with its text, labels, version, sources and whether it is pinned. Use it before you answer from memory, and before you edit, retire or pin an item. A query searches only items in use; name an item to read a retired one. It returns at most 50 items.',
+      'Recalls what you know about a topic, your self-notes included, by the words and the meaning of a query, or reads the items you name. Returns each item with its text, labels, version, sources and whether it is pinned. Let it inform your answer and how you act. Use it before you answer from memory, and before you edit, retire or pin an item. A query searches only items in use; name an item to read a retired one. It returns at most 50 items.',
     toolName: 'memory_recall',
     input: recallInput,
     output: recallOutput,

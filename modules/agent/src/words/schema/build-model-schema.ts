@@ -51,7 +51,7 @@ function buildTimeField(node: SchemaNode): JsonObject {
   const description = node['description'];
 
   const hint =
-    "Write it as an ISO 8601 date and time, such as 2027-01-01T09:00, read in the user's zone, or with a UTC offset, such as 2027-01-01T09:00+00:00.";
+    'Write an ISO 8601 date and time, such as 2027-01-01T09:00, which is local time unless it ends in a UTC offset, such as +10:00.';
 
   const text = typeof description === 'string' ? `${description} ${hint}` : hint;
   const branches = Array.isArray(node['anyOf']) ? node['anyOf'] : [];

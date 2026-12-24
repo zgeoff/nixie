@@ -137,7 +137,8 @@ export function buildParcels() {
   });
 
   const track = kit.operation({
-    description: 'Reads the page of a parcel at the carrier, and returns what it says.',
+    description:
+      'Reads the page of a parcel at the carrier, and returns what it says. Use it to tell where a parcel is, or when it comes. To send a parcel somewhere else, use parcels_redirect.',
     input: z.strictObject({ parcel: parcelSchema }),
     output: z.object({ page: field.outsideText() }),
     refusal: noCarrier,
@@ -180,7 +181,7 @@ export function buildParcels() {
 
   const redirect = kit.operation({
     description:
-      'Has the carrier take a parcel to another address, and returns the number of the booking.',
+      'Has the carrier take a parcel to another address, and returns the number of the booking. Use it when {{ owner.name }} wants a parcel delivered somewhere else. To see where a parcel is, use parcels_track.',
     input: z.strictObject({
       parcel: parcelSchema,
       to: z.string().min(1).max(200).describe('Where the parcel should go instead.'),
@@ -249,7 +250,7 @@ export function buildParcels() {
   });
 
   return kit.feature({
-    about: 'Parcels on their way to you',
+    about: 'look up a parcel on its way to {{ owner.name }}, and send it somewhere else.',
     operations: {
       'parcels.connect': connect,
       'parcels.track': track,

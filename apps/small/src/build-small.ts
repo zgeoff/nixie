@@ -139,6 +139,7 @@ export function buildSmall(actors: Actors, options: SmallOptions) {
   const scripting = createScripts({
     process: options.model?.scripts ?? null,
     words,
+    ownerName: OWNER_NAME,
     readZone,
     clock: options.clock,
     listHiddenOperations: () => [],

@@ -1021,7 +1021,7 @@ test('it asks a task for a readable time only in the fields that carry a time', 
 
   expect(
     tools
-      .filter((tool) => JSON.stringify(tool.inputSchema).includes('Write it as an ISO 8601'))
+      .filter((tool) => JSON.stringify(tool.inputSchema).includes('Write an ISO 8601'))
       .map((tool) => tool.name)
       .toSorted(),
   ).toStrictEqual([
@@ -1588,7 +1588,7 @@ test('it asks you nothing more in a task run for the call you declined in it, an
       role: 'result',
       isError: true,
       text: expect.stringMatching(
-        /^denied: the user declined this same action earlier in this run \(`qst_\w+`\), so it asks nothing more\. Do not propose it again\.$/u,
+        /^The owner declined this same action earlier in this run \(`qst_\w+`\), so it asks nothing more\. Do not propose it again\.$/u,
       ),
     }),
     openQuestions: 0,

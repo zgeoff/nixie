@@ -19,7 +19,7 @@ export const contentFields = {
   subject: z
     .enum(MEMORY_SUBJECTS, { error: "set subject to 'owner', 'shared' or 'self'" })
     .describe(
-      'Whose the item is: owner for a fact about the owner; shared for something between you two, such as a running joke; self for a note in your own voice about yourself.',
+      'Whose the item is: owner for a fact about {{ owner.name }}; shared for something between you two, such as a running joke; self for a note in your own voice about yourself.',
     ),
   from: z
     .array(sourceField)
@@ -27,13 +27,13 @@ export const contentFields = {
       error: `set from to at most ${MAX_CITED_SOURCES} short IDs of what this item came from`,
     })
     .describe(
-      'The short IDs of what the fact came from, such as a message or a notebook note, so the owner can check the memory against where it came from. Name only IDs you have seen in the conversation or a tool result.',
+      'The short IDs of what the fact came from, such as a message or a notebook note, so {{ owner.name }} can check the memory against where it came from. Name only IDs you have seen in the conversation or a tool result.',
     ),
   until: field
     .time()
     .nullable()
     .describe(
-      'When the fact stops being true, as an ISO time with an offset, such as 2026-10-19T23:59:59+01:00. After it, the item leaves search and turns.',
+      'When the fact stops being true. After it, the item leaves search and turns. null keeps the item with no end.',
     ),
   gist: z
     .string()

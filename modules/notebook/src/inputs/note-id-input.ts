@@ -66,7 +66,7 @@ export const writeNoteInput = z.strictObject(
       .meta({ description: 'Words that group the note, such as ["research"], up to 20.' }),
     isPrivate: privacy.optional().meta({
       description:
-        'true keeps the note to you: the owner sees it as missing. Leave it out for a note the owner can read.',
+        'true keeps the note to you: {{ owner.name }} sees it as missing. Leave it out for a note {{ owner.name }} can read.',
     }),
   },
   {
@@ -92,7 +92,7 @@ export const editNoteInput = z.strictObject(
       .meta({ description: 'Tags that replace all the tags, or [] to clear them.' }),
     isPrivate: privacy
       .optional()
-      .meta({ description: 'true keeps the note to you; false lets the owner read it.' }),
+      .meta({ description: 'true keeps the note to you; false lets {{ owner.name }} read it.' }),
   },
   {
     error: buildObjectIssue(
@@ -145,9 +145,16 @@ const TARGET_ISSUE = "set to to { kind: 'note', noteID } or { kind: 'event', eve
 
 const linkTarget = z.strictObject(
   {
-    kind: z.enum(['note', 'event'], { error: TARGET_ISSUE }),
-    noteID: buildNoteIDField(TARGET_ISSUE).optional(),
-    eventID: z.string({ error: TARGET_ISSUE }).optional(),
+    kind: z.enum(['note', 'event'], { error: TARGET_ISSUE }).meta({
+      description: 'What it links to: another note, or one event, such as one version of a note.',
+    }),
+    noteID: buildNoteIDField(TARGET_ISSUE)
+      .optional()
+      .meta({ description: 'The ID of the note to link to. Give it with the kind note.' }),
+    eventID: z.string({ error: TARGET_ISSUE }).optional().meta({
+      description:
+        'The ID of the event to link to, such as an eventID that notebook_versions shows. Give it with the kind event.',
+    }),
   },
   { error: TARGET_ISSUE },
 );
@@ -158,8 +165,7 @@ export const linkNotesInput = z.strictObject(
       'set fromNoteID to the ID that notebook_write, notebook_list or notebook_find returned',
     ).meta({ description: 'The note the link starts from.' }),
     to: linkTarget.meta({
-      description:
-        'What the note links to: { "kind": "note", "noteID": ... } or { "kind": "event", "eventID": ... }.',
+      description: 'What the note links to, such as { "kind": "note", "noteID": "nte_3k9a" }.',
     }),
     type: z
       .enum(LINK_TYPES, { error: `set type to one of ${LINK_TYPES.join(', ')}` })

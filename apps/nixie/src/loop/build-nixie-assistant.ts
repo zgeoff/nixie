@@ -164,6 +164,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const scripting = createScripts({
     process: parts.scripts?.process ?? null,
     words,
+    ownerName,
     readZone,
     clock: parts.clock,
 

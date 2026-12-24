@@ -143,7 +143,7 @@ type AbandonedBy = Extract<SentOutcome, { readonly kind: 'abandoned' }>['by'];
 function pickAbandonedText(by: AbandonedBy): LateSettledText {
   return match(by)
     .returnType<LateSettledText>()
-    .with('owner', () => buildFailed('the user dropped it', 'dropped'))
+    .with('owner', () => buildFailed('the owner dropped it', 'dropped'))
     .with('ruling', () => buildFailed('a rule denied it', 'rule_denied'))
     .with('stop', 'forget', () => ({ ...buildFailed(NOT_COMPLETED), showsResult: true }))
     .exhaustive();

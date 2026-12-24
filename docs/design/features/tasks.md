@@ -69,6 +69,9 @@ await act('tasks.create', {
 // → { kind: 'created', taskID: 'tsk_4k2p', isRepeat: true, firstAtMs, tools: [...], rules: null, recent: [] }
 ```
 
+The words of a report in `tasks.list` are `field.outsideText()`, because a task can repeat what it
+read outside.
+
 The tools tell the assistant: "The conversation is your own main thread, and a task reports back to
 it. A report ends a one-off task run. It doesn't end an ongoing task, and your next message goes on
 with it."

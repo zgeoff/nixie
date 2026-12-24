@@ -141,7 +141,7 @@ export const retireInputSchema = z.strictObject({
   name: z.string().describe('The name of a skill you wrote, such as invoice-format.'),
   retired: z
     .boolean()
-    .describe('Leave out to retire the skill. Give false to restore it.')
+    .describe('false restores the skill. Leave it out to retire the skill.')
     .optional(),
 });
 
