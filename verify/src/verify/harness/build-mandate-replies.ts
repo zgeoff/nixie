@@ -9,7 +9,7 @@ export function buildMandateReplies(
   return [
     {
       toolUse: {
-        name: 'rule_propose_mandate',
+        name: 'rules_propose_mandate',
         input: {
           title: ruleCondition.title,
           rules: [

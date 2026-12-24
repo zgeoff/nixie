@@ -1,6 +1,7 @@
 import { isRecord } from '@zgeoff/std';
 import type { ThreadFileInfo } from '../../types.ts';
 import { MODEL_TEXT_MARK, OUTSIDE_TEXT_MARK } from '../constants.ts';
+import { collectNameChanges } from '../names/collect-name-changes.ts';
 import { renderZonedTime } from '../time/render-zoned-time.ts';
 import type { BoundShortIDs, DamagedFile, MarkedWords, ShownOutput, ValuePath } from '../types.ts';
 import { buildReplacedPath, buildReplacedValue } from './build-replaced-value.ts';
@@ -12,6 +13,7 @@ export interface OutputReads {
   readonly shortIDs: BoundShortIDs;
   readonly readZone: () => Promise<string>;
   readonly times: 'shown' | 'exact';
+  readonly names: 'shown' | 'own';
 
   // null for a file that shows by its ID alone.
   readonly readFile: (fileID: string) => Promise<ThreadFileInfo | DamagedFile | null>;
@@ -60,7 +62,12 @@ export async function resolveOutput(
     (words) => !outside.some((outer) => isWithin(words.path, outer.path)),
   );
 
-  const all = [...replacements, ...files.replacements];
+  const all = [
+    ...replacements,
+    ...files.replacements,
+    ...(reads.names === 'own' ? [] : collectNameChanges(schema, output, 'to-shown')),
+  ];
+
   const toShown = (path: ValuePath) => buildReplacedPath(output, path, all);
   const toShownWords = (words: MarkedWords) => ({ path: toShown(words.path), value: words.value });
 

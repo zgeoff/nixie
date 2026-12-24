@@ -64,7 +64,7 @@ test('it seals none of several secrets when one of them goes in a request', asyn
   }).toMatchObject({
     tried: {
       status: 'rejected',
-      reason: { message: 'only a secret that nixie types into a page can be locked' },
+      reason: { message: 'only a secret that nixie types into a page can be sealed' },
     },
     keyIDs: [null, null],
   });
@@ -137,4 +137,18 @@ test('it keeps a new value of a sealed secret sealed under its key', async () =>
     isInStore: await ctx.readIsInStore('water-the-beans'),
     scrubbed: ctx.service.scrubText('water-the-beans'),
   }).toStrictEqual({ keyID: 'key-1', isInStore: false, scrubbed: 'water-the-beans' });
+});
+
+test('it refuses to seal a new key pair, and keeps none', async () => {
+  const ctx = await setupTest();
+
+  const tried = ctx.write((tx) =>
+    ctx.passwords.put(tx, { make: 'key-pair', label: 'gate' }, ctx.first),
+  );
+
+  await expect(tried).rejects.toThrow('a key pair can’t be locked');
+
+  const list = await ctx.host.host.readPorts((wired) => ctx.passwords.list({ wired }));
+
+  expect(list.kept).toStrictEqual([]);
 });

@@ -50,7 +50,7 @@ async function setupTest() {
     pin: (text: string) =>
       readDoneValue(ctx.owner.act('memory.remember', { text, subject: 'owner', isPinned: true })),
     unpin: (item: SubjectID<'memory.item'>) =>
-      readDoneValue(ctx.owner.act('memory.pin', { item, version: 1, isPinned: false })),
+      readDoneValue(ctx.owner.act('memory.pin', { itemID: item, version: 1, isPinned: false })),
   };
 }
 
@@ -164,7 +164,7 @@ test('it says that an item is pinned when it is pinned again at the version it h
   const unpinned = await ctx.readContext(opened);
 
   await readDoneValue(
-    ctx.owner.act('memory.pin', { item: pinned.itemID, version: 1, isPinned: true }),
+    ctx.owner.act('memory.pin', { itemID: pinned.itemID, version: 1, isPinned: true }),
   );
 
   const repinned = await ctx.readContext([...opened, ...unpinned]);

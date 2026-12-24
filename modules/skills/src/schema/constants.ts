@@ -58,13 +58,15 @@ export const writeInputSchema = z.strictObject({
     ),
   version: z
     .string()
-    .describe('The version of the skill you read with skills_read. Leave it out for a new skill.')
+    .describe(
+      'The version you read with skills_read. When the skill has changed since, nothing is written, and stale names the current version. Leave it out for a new skill.',
+    )
     .optional(),
   files: z
     .array(fileInputSchema)
     .min(1)
     .describe(
-      'Every file of the skill, because the set replaces the whole skill. SKILL.md opens with YAML frontmatter between --- lines that holds the name and a description, up to 1,024 characters, of when to use the skill.',
+      'Every file of the skill, because the set replaces the whole skill. SKILL.md opens with YAML frontmatter between --- lines that holds the name and a description, up to 1,024 characters, of when to use the skill. It can also list up to 64 exact tool names under covered-tools: your first call to one of those tools may then show you the skill in place of running, when you have not read it yet. A skill that lists tools has a body of at most 24,000 characters.',
     ),
 });
 
@@ -107,7 +109,11 @@ export type WriteRefusal = z.infer<typeof writeRefusalSchema>;
 
 export const editInputSchema = z.strictObject({
   name: listedNameSchema,
-  version: z.string().describe('The version of the skill you read with skills_read.'),
+  version: z
+    .string()
+    .describe(
+      'The version you read with skills_read. When the skill has changed since, nothing is written, and stale names the current version.',
+    ),
   path: z
     .string()
     .describe(
@@ -116,12 +122,14 @@ export const editInputSchema = z.strictObject({
     .optional(),
   body: z
     .string()
-    .describe('The replacement text, such as "Sort by date." Leave it out to append.')
+    .describe(
+      'The new text, such as "Sort by date." It replaces the whole file at path, or the instructions alone when path is left out. Give body or append, not both.',
+    )
     .optional(),
   append: z
     .string()
     .describe(
-      'Text to add at the end, such as a final paragraph. Start it with a newline for a new line.',
+      'Text to add at the end. Start it with a newline for a new line. Give body or append, not both.',
     )
     .optional(),
 });
@@ -139,10 +147,6 @@ export type EditRefusal = z.infer<typeof editRefusalSchema>;
 
 export const retireInputSchema = z.strictObject({
   name: z.string().describe('The name of a skill you wrote, such as invoice-format.'),
-  retired: z
-    .boolean()
-    .describe('false restores the skill. Leave it out to retire the skill.')
-    .optional(),
 });
 
 export const retireOutputSchema = z.discriminatedUnion('kind', [

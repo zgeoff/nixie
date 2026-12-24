@@ -13,7 +13,7 @@ test('it remembers an item with its labels, cited source and owner provenance', 
   const written = await ctx.owner.act('memory.remember', {
     text: 'The Elm Street library closes at six on Sundays',
     subject: 'owner',
-    from: [letter],
+    sourceIDs: [letter],
     gist: 'library hours',
     topic: 'Town/Library',
     triggers: ['library'],
@@ -21,7 +21,7 @@ test('it remembers an item with its labels, cited source and owner provenance', 
 
   const itemID = readDone(written).itemID;
 
-  const recalled = await ctx.owner.act('memory.recall', { items: [itemID] });
+  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [itemID] });
 
   expect(written).toStrictEqual({
     kind: 'done',
@@ -60,7 +60,7 @@ test('it marks an item the assistant remembers as untrusted', async () => {
     subject: 'owner',
   });
 
-  const recalled = await ctx.owner.act('memory.recall', { items: [readDone(written).itemID] });
+  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [readDone(written).itemID] });
 
   expect(readDone(recalled).items).toMatchObject([{ provenance: 'untrusted' }]);
 });
@@ -159,7 +159,7 @@ test('it pins an item it remembers with isPinned', async () => {
     isPinned: true,
   });
 
-  const recalled = await ctx.owner.act('memory.recall', { items: [readDone(written).itemID] });
+  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [readDone(written).itemID] });
 
   expect(readDone(recalled).items).toMatchObject([{ isPinned: true, version: 1 }]);
 });
@@ -170,7 +170,7 @@ test('it refuses to remember an item that cites a record the log never held, and
   const written = await ctx.owner.act('memory.remember', {
     text: 'Waters the ferns on Thursdays',
     subject: 'owner',
-    from: [{ type: 'letters.letter', id: crypto.randomUUID() }],
+    sourceIDs: [{ type: 'letters.letter', id: crypto.randomUUID() }],
   });
 
   const searched = await ctx.owner.act('memory.recall', { query: 'ferns' });
@@ -185,7 +185,7 @@ test('it refuses a cited record of a type no feature declares', async () => {
   const written = await ctx.owner.act('memory.remember', {
     text: 'Waters the ferns on Thursdays',
     subject: 'owner',
-    from: [{ type: 'mail.message', id: crypto.randomUUID() }],
+    sourceIDs: [{ type: 'mail.message', id: crypto.randomUUID() }],
   });
 
   expect(written).toMatchObject({ kind: 'refused', refusal: { code: 'UNKNOWN_SOURCE' } });

@@ -260,15 +260,15 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
     retireAsOwner: (item: string) =>
       nixie.host
         .capability(nixie.actors.owner, ['memory.retire'])
-        .actByName('memory.retire', { item, version: 1 }),
+        .actByName('memory.retire', { itemID: item, version: 1 }),
     restoreAsAssistant: (item: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.restore'])
-        .actByName('memory.restore', { item, version: 1 }),
+        .actByName('memory.restore', { itemID: item, version: 1 }),
     retireAsAssistant: (item: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.retire'])
-        .actByName('memory.retire', { item, version: 1 }),
+        .actByName('memory.retire', { itemID: item, version: 1 }),
     rememberAsAssistant: (text: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.remember'], {
@@ -855,7 +855,7 @@ test('it refuses the assistant the action a converted v1 deny names', async () =
   expect(revoked).toMatchObject({ kind: 'denied' });
 });
 
-test("it holds every memory retire for v1's deny on one item, since v2's memory.retire takes no itemID, and says so", async () => {
+test("it holds every memory retire for v1's deny on one item, since v2 gives each item a new ID, and says so", async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.rules).toContainEqual({
@@ -882,7 +882,7 @@ test("it holds every memory retire for v1's deny on one item, since v2's memory.
     },
     converted: {
       detail: expect.stringContaining(
-        "v1's check on itemID reads an argument v2's tool no longer takes, so the rule now holds every such call",
+        "v1's check on itemID names records by their v1 IDs, which v2 does not keep, so the rule now holds every such call",
       ),
     },
   });
@@ -1215,6 +1215,7 @@ test.each([
       'tasks.message',
       'tasks.send',
       'tasks.create',
+      'skills.restore',
     ],
   ],
   [

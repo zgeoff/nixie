@@ -705,7 +705,7 @@ test('it gives no picture of a tab that holds a locked password until the tab le
   const after = ctx.browser.takePicture('t1');
 
   const refusal =
-    'the tab holds a locked secret that nixie typed, so pictures wait until the tab leaves the page';
+    'the tab holds a sealed secret that nixie typed, so pictures wait until the tab leaves the page';
 
   expect({ held, free, after }).toStrictEqual({
     held: [refusal, refusal],

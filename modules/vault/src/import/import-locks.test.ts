@@ -237,7 +237,7 @@ test('it opens a password that an earlier nixie locked, after its recovery code'
       kind: 'refused',
       actionID: expect.any(String),
       refusal: { kind: 'locked' },
-      sentence: 'That secret is locked. Open it with your passkey.',
+      sentence: 'That secret is sealed. Open it with your passkey.',
     },
     copies: [],
     added: {

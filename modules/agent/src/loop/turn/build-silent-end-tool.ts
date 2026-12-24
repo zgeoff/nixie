@@ -5,11 +5,7 @@ import { SILENT_END_NAME } from '../constants.ts';
 export function buildSilentEndTool(ownerName: string): ToolSpec {
   return {
     name: SILENT_END_NAME,
-    description:
-      `Ends this turn with nothing sent: no reply to ${ownerName} and no task message. Use it when ` +
-      'only a task message or a timer woke you and nothing needs saying, in place of a reply that ' +
-      `only says so. Call it last, and write nothing after it. When this turn holds a message from ` +
-      `${ownerName}, it refuses, and you reply.`,
+    description: `Ends this turn with nothing sent. Use it when only a task message or a timer woke you and nothing needs saying, in place of a reply that only says so. Call it last, and write nothing after it. It refuses when this turn holds a message from ${ownerName}, because that needs a reply.`,
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   };
 }

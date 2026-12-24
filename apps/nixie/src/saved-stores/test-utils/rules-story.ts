@@ -102,7 +102,7 @@ export const RULES_STORY: StoryPart = {
     await nixie.act('rules.propose-mandate', {
       title: 'Bed notes for two hours',
       rules: [{ ruling: 'allow', effects: ['notebook.forget'] }],
-      expires: new Date(STORY_START_MS + 3 * HOUR_MS).toISOString(),
+      until: STORY_START_MS + 3 * HOUR_MS,
     });
 
     // The first mandate is ended early, and the second runs out.

@@ -36,7 +36,7 @@ export function buildEditNote(context: NotebookContext) {
   return context.kit.operation({
     toolName: 'notebook_edit',
     description:
-      "Edits a note as a new version, and keeps every older version, which {{ owner.name }} can read. Use it to correct, extend or retitle a note you read. Pass the version you read, so an edit never overwrites a version you have not seen: an edit from an older version comes back stale with the current version, and changes nothing. A retired note can't be edited.",
+      "Edits a note as a new version, and keeps every older one, which notebook_versions shows. Use it to correct, extend or retitle a note you read. Give at least one of title, body, tags and isPrivate; a field you leave out stays as it is. A retired note can't be edited.",
     input: editNoteInput,
     content: ['title', 'body', 'tags'],
     output: editOutput,

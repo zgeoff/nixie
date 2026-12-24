@@ -102,8 +102,8 @@ async function writeMoves(nixie: StoryNixie): Promise<void> {
 
   const waitID = await readNewWaitID(nixie);
 
-  await nixie.act('time.skip', { waitID });
-  await nixie.act('time.postpone', { waitID, untilMs: STORY_START_MS + 36 * HOUR_MS });
+  await nixie.act('time.skip', { triggerID: waitID });
+  await nixie.act('time.postpone', { triggerID: waitID, until: STORY_START_MS + 36 * HOUR_MS });
 
   nixie.advance(48 * HOUR_MS);
 

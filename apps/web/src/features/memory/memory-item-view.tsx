@@ -31,7 +31,7 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
 
   const read = useQuery({
     ...buildOperationQuery(nixie, 'memory.recall', {
-      items: [props.itemID],
+      itemIDs: [props.itemID],
       includeRetired: true,
       includeHistory: true,
     }),

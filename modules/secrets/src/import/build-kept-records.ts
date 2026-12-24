@@ -84,7 +84,7 @@ function buildSecretDrafts(
 
   if (!isTyped(sites)) {
     throw new SecretRefusedError(
-      `“${secret.label}” is locked, and only a secret that nixie types into a page can be`,
+      `“${secret.label}” is sealed, and only a secret that nixie types into a page can be`,
     );
   }
 

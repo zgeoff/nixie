@@ -174,8 +174,8 @@ test.each([
   {
     name: 'a time field as the text it takes',
     fields: { dueAtMs: field.time() },
-    sent: { dueAtMs: true },
-    text: 'data/dueAtMs must be string',
+    sent: { dueAt: true },
+    text: 'data/dueAt must be string',
   },
   {
     name: 'a subject field that holds no short ID',

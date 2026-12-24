@@ -22,7 +22,7 @@ export const TASK_TIMES_STORY: StoryPart = {
     { operation: 'tasks.list', input: { include: 'all' } },
     {
       operation: 'threads.read',
-      input: { thread: 'conversation', order: 'oldest', include: ['assistant', 'others'] },
+      input: { threadID: 'conversation', include: ['assistant', 'others'] },
     },
   ],
 };

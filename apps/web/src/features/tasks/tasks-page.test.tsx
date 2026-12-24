@@ -16,6 +16,7 @@ test("it shows a failed task's last error as plain text, without the marks for t
           tools: [],
           startsOn: null,
           nextAtMs: null,
+          triggerID: null,
           problem: null,
           report:
             'nixie could not answer: the model provider refused the request (invalid_request). The last error:\n<tool-result source="untrusted" fence="3f9a51c07be2">\nthe kettle model refused it\n</tool-result fence="3f9a51c07be2">',
@@ -47,6 +48,7 @@ test('it says what keeps a task from working, and when it comes next', async () 
           tools: ['shed_dig'],
           startsOn: 'time.repeats',
           nextAtMs: 1_800_000_060_000,
+          triggerID: null,
           report: null,
           problem: 'shed.paint has gone.',
           createdAtMs: 1_800_000_000_000,
@@ -75,6 +77,7 @@ test('it offers no stop that you can press while the page catches up', async () 
           tools: [],
           startsOn: null,
           nextAtMs: null,
+          triggerID: null,
           report: null,
           problem: null,
           createdAtMs: 1_800_000_000_000,

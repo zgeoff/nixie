@@ -37,8 +37,8 @@ test('it retires an item once its end time passes, and a restore then refuses un
 
   await ctx.runWorker('memory.lapse');
 
-  const named = await ctx.owner.act('memory.recall', { items: [written.itemID] });
-  const restored = await ctx.owner.act('memory.restore', { item: written.itemID, version: 1 });
+  const named = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
+  const restored = await ctx.owner.act('memory.restore', { itemID: written.itemID, version: 1 });
 
   expect(readDone(named).items.map((item) => item.state)).toStrictEqual(['retired']);
   expect(restored).toMatchObject({ kind: 'refused', refusal: { code: 'UNTIL_PASSED' } });
@@ -59,7 +59,7 @@ test('it leaves an item whose end time has not passed', async () => {
 
   await ctx.runWorker('memory.lapse');
 
-  const named = await ctx.owner.act('memory.recall', { items: [written.itemID] });
+  const named = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
 
   expect(readDone(named).items.map((item) => item.state)).toStrictEqual(['active']);
 });

@@ -12,18 +12,18 @@ export const readResultsInput = z.strictObject({
     .describe(
       'Words every result must hold, such as "invoice total", in any case. Leave it out to list every result.',
     ),
-  action: field
+  actionID: field
     .id('kernel.action')
     .exactOptional()
     .describe(
-      'One result to read whole, by its actionID, such as one whose isCut is true. Pass it alone, or with after to read its next page.',
+      'One result to read whole, such as one whose isCut is true. Pass it alone, or with after to read its next page.',
     ),
   after: z
     .string()
     .regex(/^m?\d{1,15}$/u)
     .exactOptional()
     .describe(
-      "The page before's next value, to read the page after it, with the same other fields. Leave it out for the first page.",
+      'The next value of the page before, with the same other fields. Leave it out for the first page.',
     ),
   limit: z
     .int()

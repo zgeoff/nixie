@@ -170,7 +170,10 @@ test('it types nothing that is under two locks, because a tap opens one', async 
   expect({ ended, typed: ctx.browser.typed }).toMatchObject({
     ended: {
       kind: 'sent',
-      outcome: { kind: 'failed', reason: expect.stringContaining('one tap opens one lock') },
+      outcome: {
+        kind: 'failed',
+        reason: expect.stringContaining('an action opens secrets under one key'),
+      },
     },
     typed: [],
   });

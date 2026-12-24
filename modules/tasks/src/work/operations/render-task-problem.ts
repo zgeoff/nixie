@@ -62,5 +62,5 @@ function renderMeter(meter: RunMeter, owner: OwnerClauses): string {
 function renderNoStart(waitBreak: TaskWaitBreak): string {
   return waitBreak === 'held'
     ? 'Its only start time went by while it was held. Send it a message or set a new time to start it.'
-    : `The wait that starts it is in trouble: ${renderWaitBreak(waitBreak)}`;
+    : `The trigger that starts it is in trouble: ${renderWaitBreak(waitBreak)}`;
 }

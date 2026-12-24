@@ -53,10 +53,7 @@ export function buildGrantTask(
 
   return {
     description:
-      'Offers {{ owner.name }} one card with the rules that let a task run without asking at each ' +
-      'run, and writes all of them on a yes. Use it after tasks_create comes back with rule ' +
-      'changes. The rules cover that task and the tools it was given, and nixie takes them back ' +
-      'once the task ends. A rule of {{ owner.name }} that denies an action still denies it.',
+      "Offers {{ owner.name }} one card with the rules that let a task run without asking at each run, and returns the IDs of the rules once they are approved. Use it when tasks_create returns rule changes. It works only for a task that runs more than once and was given its tools by name. A yes writes every rule and a no writes none. The rules cover only that task and end with it, and a rule of {{ owner.name }}'s that denies an action still denies it.",
     toolName: 'rules_grant_task',
     input: grantTaskInputSchema,
     content: [],

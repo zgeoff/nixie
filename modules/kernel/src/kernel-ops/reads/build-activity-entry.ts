@@ -1,16 +1,14 @@
 import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
 import type { KernelOperations } from '../../types.ts';
+import { KERNEL_TOOL_NAMES } from '../constants.ts';
 import { ACTIVITY_SCAN_MOST, KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { readActivityPage } from './read-activity-page.ts';
 
 const DESCRIPTION = [
-  'Lists the actions taken for {{ owner.name }} and why, as a page of records. Each record has a summary of what the action did, who asked, under what cause, every ruling with its reason, what it read and drew on, how it ended and its sends.',
+  'Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary, who asked, why it was allowed or refused, what it read and how it ended.',
   'Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember.',
-  'Pass fromMs and toMs for a stretch of time, about for one thing, and query to find an action by its words.',
-  'Records come in the order their results last changed, oldest first unless you pass newestFirst, and a record shows again when its result changes. hasMore says whether more records wait in that order.',
-  'A query reads at most 5,000 actions in one call. When isStoppedEarly is true, it stopped there, and an empty page means nothing found yet: read on, as for the next page.',
-  "What {{ owner.name }} only looked at is left out, unless you pass that look's actionID.",
-  "A record holds no input and no result value. Its summary is null when it was forgotten, can't be read, or only whoever asked may read it.",
+  'A summary is null when it was forgotten or is private.',
+  'What {{ owner.name }} only looked at is left out.',
 ].join(' ');
 
 export const READ_IMPACT = {
@@ -27,6 +25,7 @@ const SCAN_BATCH = 500;
 export function buildActivityEntry(kit: KernelOpsKit): KernelOperationEntry {
   const operation: KernelOperations['kernel.activity'] = {
     description: DESCRIPTION,
+    toolName: KERNEL_TOOL_NAMES['kernel.activity'],
     input: KERNEL_OP_SCHEMAS.activityRequest,
     output: KERNEL_OP_SCHEMAS.activityPage,
     impact: () => READ_IMPACT,

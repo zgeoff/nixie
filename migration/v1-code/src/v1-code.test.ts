@@ -299,7 +299,7 @@ async function setupTest(contents: V1Contents) {
         inThread(actors.assistantID, threadID).actByName('code.run', {
           language: 'bash',
           program: 'cat input.txt',
-          files: [{ path: 'input.txt', file: fileID }],
+          files: [{ path: 'input.txt', fileID }],
         }),
       readConversation: () =>
         host.capability(owner, ['conversation.read']).act('conversation.read', {}),
@@ -458,7 +458,7 @@ test("it keeps a task's imported file to that task's thread", async () => {
   const input = {
     language: 'bash' as const,
     program: 'cat kale.txt',
-    files: [{ path: 'kale.txt', file: fileID }],
+    files: [{ path: 'kale.txt', fileID }],
   };
 
   const inTask = await nixie.assistant('tasks/gardenrun1').act('code.run', input);
@@ -466,7 +466,7 @@ test("it keeps a task's imported file to that task's thread", async () => {
 
   expect({ inTask, inConversation }).toMatchObject({
     inTask: { kind: 'done', value: { kind: 'ran', stdout: 'kale' } },
-    inConversation: { kind: 'invalid', issues: [{ path: ['files', 0, 'file'] }] },
+    inConversation: { kind: 'invalid', issues: [{ path: ['files', 0, 'fileID'] }] },
   });
 });
 

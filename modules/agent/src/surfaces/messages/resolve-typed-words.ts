@@ -19,10 +19,13 @@ export async function resolveTypedWords(
     return { text: 'This came from a feature that nixie no longer has.', messageType: 'message' };
   }
 
-  const shown = await resolveShownValue(parts, type.value, message.value, reader);
-
   const formatWords =
     (reader.isForUser === true ? type.formatUserWords : undefined) ?? type.formatWords;
+
+  const shown = await resolveShownValue(parts, type.value, message.value, {
+    ...reader,
+    names: formatWords === undefined ? 'shown' : 'own',
+  });
 
   return wordOrRefuse(() => {
     const words = type.hasWords === true || text.is(message) ? pickText(shown.value) : null;

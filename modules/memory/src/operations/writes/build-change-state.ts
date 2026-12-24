@@ -23,12 +23,12 @@ const descriptions: Readonly<
   retire: {
     toolName: 'memory_retire',
     sentence: 'Retire a memory item',
-    text: 'Retires a memory item, which keeps it for history but takes it out of search and turns, and returns its version. Use it when a fact no longer holds. To bring it back, use memory_restore; to change it, use memory_edit.',
+    text: 'Retires a memory item that stopped being true, such as an old address, so it no longer comes to mind or shows in a search. The item keeps its history, and memory_restore brings it back. When the fact still holds in a new form, use memory_edit.',
   },
   restore: {
     toolName: 'memory_restore',
     sentence: 'Restore a memory item',
-    text: 'Brings a retired memory item back into search and turns, and returns its version. Use it when a retired fact holds again. It refuses an item whose until has passed; edit until first.',
+    text: 'Brings a retired memory item back into use, and returns its version. Use it when a retired fact holds again. When its until has passed, change that with memory_edit first. It refuses a pinned item that no longer fits beside the other pinned ones.',
   },
 };
 
@@ -58,7 +58,10 @@ export function buildChangeState(
 
       return found.kind === 'refused' ? found : undefined;
     },
-    impact: (input) => ({ ...CHANGES_MEMORY, uses: [{ type: MEMORY_ITEM_TYPE, id: input.item }] }),
+    impact: (input) => ({
+      ...CHANGES_MEMORY,
+      uses: [{ type: MEMORY_ITEM_TYPE, id: input.itemID }],
+    }),
     describe: () => ({ sentence: words.sentence, fields: [] }),
 
     // An item past its end time can't come back, but it can still be retired.
@@ -110,12 +113,12 @@ async function readChangeable(
   change: StateChange,
   input: ItemVersionInput,
 ): Promise<Changeable> {
-  const lookup = await readMemoryItem(tx, parts.items, input.item);
+  const lookup = await readMemoryItem(tx, parts.items, input.itemID);
 
-  const stale = pickItemRefusal(input.item, lookup, input.version, parts.ownerName);
+  const stale = pickItemRefusal(input.itemID, lookup, input.version, parts.ownerName);
 
   if (stale !== null || lookup.kind !== 'found') {
-    return refuse(stale ?? { code: 'NOT_FOUND', message: `no item ${input.item}` });
+    return refuse(stale ?? { code: 'NOT_FOUND', message: `no item ${input.itemID}` });
   }
 
   const item = lookup.item;

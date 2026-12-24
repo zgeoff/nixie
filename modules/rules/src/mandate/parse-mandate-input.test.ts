@@ -7,15 +7,17 @@ test("it reads today's shape, and drops a field it does not know", () => {
     value: {
       title: 'Bed notes',
       rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
+      until: Date.parse('2031-03-03T05:00:00Z'),
+
+      // what an earlier proposal gave its end in
       expires: '2031-03-03T05:00:00+00:00',
-      stale: true,
     },
   });
 
   expect(input).toStrictEqual({
     title: 'Bed notes',
     rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-    expires: '2031-03-03T05:00:00+00:00',
+    until: Date.parse('2031-03-03T05:00:00Z'),
   });
 });
 

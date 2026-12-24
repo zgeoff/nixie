@@ -16,18 +16,18 @@ async function setupTest() {
   });
 
   return {
-    proposeMandate: (expires: string) =>
+    proposeMandate: (until: number) =>
       conversation.act('rules.propose-mandate', {
         title: 'Garden notes',
         rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-        expires,
+        until,
       }),
   };
 }
 
 test('it refuses a mandate the conversation proposes past 24 hours', async () => {
   const ctx = await setupTest();
-  const proposed = await ctx.proposeMandate('2100-01-01T00:00:00Z');
+  const proposed = await ctx.proposeMandate(Date.parse('2100-01-01T00:00:00Z'));
 
   expect(proposed).toStrictEqual({
     kind: 'refused',

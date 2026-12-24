@@ -103,7 +103,7 @@ function EntryChanges(props: EntryChangesProps): ReactNode {
       match(picked)
         .with('undo', () => runOperation(undo, { notice: notice.noticeID }))
         .with('retire', () =>
-          runOperation(retire, { item: notice.itemID, version: notice.version }),
+          runOperation(retire, { itemID: notice.itemID, version: notice.version }),
         )
         .exhaustive(),
     onSettled: () =>

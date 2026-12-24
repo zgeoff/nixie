@@ -30,7 +30,7 @@ export function findTimingRefusal(
       kind: 'refused',
       path: 'untilMs',
       reason:
-        'The wait ends before what it waits for comes. Set an end after that time, or leave it out.',
+        'The trigger ends before what it waits for comes. Set an end after that time, or leave it out.',
     };
   }
 

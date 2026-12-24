@@ -23,10 +23,7 @@ export function buildRetireNote(context: NotebookContext) {
   return context.kit.operation({
     toolName: 'notebook_retire',
     description:
-      'Retires a note you are done with but want to keep, so notebook_list and notebook_find ' +
-      'leave it out unless asked for all. Use it for a note that no longer needs your attention, ' +
-      'such as finished research. A retired note keeps every version and link, and you can still ' +
-      'read it, but not edit it.',
+      'Retires a note you are done with but want to keep, so notebook_list and notebook_find leave it out unless you ask for all. Use it for a note that no longer needs your attention, such as finished research. You can still read it, with every version and link, but not edit it, and no tool brings it back. To erase a note, use notebook_forget.',
     input: noteIDInput,
     output: retireOutput,
     refusal: retireRefusal,

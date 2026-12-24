@@ -175,6 +175,10 @@ export function createPuts(plan: PutsPlan): Puts {
   return {
     put: async (holder, tx, asked, key) => {
       if (asked.make === 'key-pair') {
+        if (key !== undefined) {
+          throw new SecretRefusedError('a key pair can’t be locked, because nixie signs with it');
+        }
+
         const pair = await plan.values.addKeyPair(tx.wired, holder.prefix, asked);
 
         return { ...pair, isTooShortToScrub: false };

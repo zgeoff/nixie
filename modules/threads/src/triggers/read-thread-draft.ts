@@ -41,7 +41,7 @@ export async function readThreadDraft(
     return {
       kind: 'refused',
       path: 'thread',
-      reason: 'No thread asks for this wait, so name the thread to wake.',
+      reason: 'No thread asks for this trigger, so name the thread to wake.',
     };
   }
 

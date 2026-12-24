@@ -14,4 +14,4 @@ export const reminderIDField = z
   .refine((value) => value.length > 0, { error: missingID })
   .meta(idMeta)
   .brand<'reminders.reminder'>()
-  .describe('The reminder ID that reminders_set or reminders_list returned.');
+  .describe("The reminder's ID, as reminders_set or reminders_list gives it.");

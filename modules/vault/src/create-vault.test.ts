@@ -1,5 +1,7 @@
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
+import type { PutResult, PutSecret, PutTx } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
+import type { Vault } from './create-vault.ts';
 import { createTestLockClient } from './lock/cipher/test-utils/create-test-lock-client.ts';
 import { startGateHost } from './test-utils/start-gate-host.ts';
 import { startLockHost } from './test-utils/start-lock-host.ts';
@@ -985,7 +987,27 @@ test('it refuses to open a locked secret and keeps it while the distribution lea
   });
 });
 
-test('it lets nobody forget a part of a lock while the distribution leaves the vault out', async () => {
+test('it lets nobody forget a part of a lock from outside the vault', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const forgotten = await ctx.forgetLockParts(ctx.you);
+  const revealed = await ctx.actWithTap(ctx.client, 'fern', 'secrets.reveal', { ref });
+
+  expect({ forgotten, revealed: revealed.result }).toMatchObject({
+    forgotten: ['refused', 'refused', 'refused', 'refused'],
+    revealed: { kind: 'done', value: { value: 'sow-deep-at-dawn' } },
+  });
+});
+
+test('it opens a locked secret no more once you forgot the parts of its lock while the distribution left the vault out', async () => {
   const ctx = await setupTest();
 
   ctx.live.add('fern');
@@ -998,14 +1020,18 @@ test('it lets nobody forget a part of a lock while the distribution leaves the v
 
   const without = await ctx.restartWithoutVault();
   const forgotten = await ctx.forgetLockParts(without);
+  const next = await ctx.restart();
+  const revealed = await next.act('secrets.reveal', { ref });
+  const parts = await ctx.readPairRows();
+  const keys = await ctx.readLockKeyCount();
+  const locked = await ctx.readLockedCount();
 
-  await ctx.restart();
-
-  const revealed = await ctx.actWithTap(ctx.client, 'fern', 'secrets.reveal', { ref });
-
-  expect({ forgotten, revealed: revealed.result }).toMatchObject({
-    forgotten: ['refused', 'refused', 'refused', 'refused'],
-    revealed: { kind: 'done', value: { value: 'sow-deep-at-dawn' } },
+  expect({ forgotten, revealed: revealed.kind, parts, keys, locked }).toStrictEqual({
+    forgotten: ['done', 'done', 'done', 'done'],
+    revealed: 'refused',
+    parts: { pairs: 0, recovery: 0, copies: 0 },
+    keys: 0,
+    locked: 1,
   });
 });
 
@@ -1104,6 +1130,90 @@ test.each([
     kept: 'failed',
     isStored: false,
   });
+});
+
+test('it refuses to keep a new key pair under the lock of another, and keeps none open', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+  const lockID = await ctx.lock([ref]);
+  const actionID = await ctx.askUnlock(ref);
+
+  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+
+  const put = ctx.putUnder({ make: 'key-pair', label: 'gate' }, ref, actionID);
+
+  await expect(put).rejects.toThrow('a key pair can’t be locked');
+
+  const kept = await ctx.listKept();
+
+  expect(kept).toStrictEqual([{ label: 'shed', keyID: lockID }]);
+});
+
+test('it refuses to keep a new key pair with the lock of a secret that is open', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  const put = ctx.putUnder({ make: 'key-pair', label: 'gate' }, ref);
+
+  await expect(put).rejects.toThrow('a key pair can’t be locked');
+
+  const kept = await ctx.listKept();
+
+  expect(kept).toStrictEqual([{ label: 'shed', keyID: null }]);
+});
+
+test('it takes no lock for a new key pair in its types', () => {
+  expectTypeOf<Vault['entries']['put']>().not.toExtend<
+    (
+      tx: PutTx,
+      secret: Extract<PutSecret, { make: 'key-pair' }>,
+      lockWith: string,
+    ) => Promise<PutResult>
+  >();
+});
+
+test.each([
+  {
+    named: 'password that nixie makes',
+    secret: {
+      make: {},
+      label: 'gate',
+      sites: { origins: ['https://shed.test'], methods: [], placement: { kind: 'typed' } },
+    },
+  },
+  {
+    named: 'card number',
+    secret: {
+      value: '4242424242424242',
+      label: 'gate',
+      sites: { approvedByAction: true, placement: { kind: 'typed', cardPart: 'number' } },
+    },
+  },
+] as const)('it locks a new $named under the lock of another', async (row) => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+  const lockID = await ctx.lock([ref]);
+  const actionID = await ctx.askUnlock(ref);
+
+  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+  await ctx.putUnder(row.secret, ref, actionID);
+
+  const kept = await ctx.listKept();
+
+  expect(kept).toStrictEqual([
+    { label: 'shed', keyID: lockID },
+    { label: 'gate', keyID: lockID },
+  ]);
 });
 
 test('it refuses to change a secret under the lock of another', async () => {

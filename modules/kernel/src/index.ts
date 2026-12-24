@@ -40,6 +40,7 @@ export { buildFieldSchema } from './authoring/build-field-schema.ts';
 export { collectValueParts } from './authoring/collect-value-parts.ts';
 export { isMatchingNode } from './authoring/is-matching-node.ts';
 export { invalid } from './authoring/invalid.ts';
+export { KERNEL_TOOL_NAMES } from './kernel-ops/constants.ts';
 export { listSchemaNodes } from './authoring/list-schema-nodes.ts';
 export { NeedsUserError } from './authoring/needs-user-error.ts';
 export { refuse } from './authoring/refuse.ts';

@@ -110,7 +110,7 @@ export async function runV2Conversation(): Promise<Transcript> {
       when: (request: ScriptedRequest) => !request.system.includes(TASK_NAME),
       gate: opened.promise,
       get toolUses() {
-        return [{ name: 'memory_remember', input: { ...input, from: [cited] } }];
+        return [{ name: 'memory_remember', input: { ...input, sourceIDs: [cited] } }];
       },
     });
 
@@ -245,7 +245,7 @@ export async function runV2Conversation(): Promise<Transcript> {
       toolUses: [
         {
           name: 'reminders_set',
-          input: { text: 'Water the broad beans.', dueAtMs: '2027-05-08T08:00:00Z' },
+          input: { text: 'Water the broad beans.', dueAt: '2027-05-08T08:00:00Z' },
         },
       ],
     },

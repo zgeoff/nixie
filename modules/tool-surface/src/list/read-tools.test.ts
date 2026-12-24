@@ -279,13 +279,13 @@ test('it offers what the caller may wait for now, and drops what has gone', asyn
             match: {
               type: 'object',
               properties: {
-                atMs: {
+                at: {
                   type: 'string',
                   description:
                     'When it goes off. Write an ISO 8601 date and time, such as 2027-01-01T09:00, which is local time unless it ends in a UTC offset, such as +10:00.',
                 },
               },
-              required: ['atMs'],
+              required: ['at'],
             },
           },
           required: ['on', 'match'],
@@ -299,10 +299,10 @@ test('it offers what the caller may wait for now, and drops what has gone', asyn
             match: {
               type: 'object',
               properties: {
-                atMs: { $ref: '#/$defs/trigger:tide.turned:turnAt' },
+                at: { $ref: '#/$defs/trigger:tide.turned:turnAt' },
                 next: { $ref: '#/$defs/trigger:tide.turned' },
               },
-              required: ['atMs'],
+              required: ['at'],
             },
           },
           required: ['on', 'match'],
@@ -321,13 +321,13 @@ test('it offers what the caller may wait for now, and drops what has gone', asyn
             match: {
               type: 'object',
               properties: {
-                atMs: {
+                at: {
                   type: 'string',
                   description:
                     'When it goes off. Write an ISO 8601 date and time, such as 2027-01-01T09:00, which is local time unless it ends in a UTC offset, such as +10:00.',
                 },
               },
-              required: ['atMs'],
+              required: ['at'],
             },
           },
           required: ['on', 'match'],
@@ -341,10 +341,10 @@ test('it offers what the caller may wait for now, and drops what has gone', asyn
             match: {
               type: 'object',
               properties: {
-                atMs: { $ref: '#/$defs/trigger:tide.turned:turnAt' },
+                at: { $ref: '#/$defs/trigger:tide.turned:turnAt' },
                 next: { $ref: '#/$defs/trigger:tide.turned' },
               },
-              required: ['atMs'],
+              required: ['at'],
             },
           },
           required: ['on', 'match'],
@@ -412,10 +412,10 @@ test("it shows the named parts of a match beside the tool's own, under the trigg
     'trigger:tide.turned': {
       type: 'object',
       properties: {
-        atMs: { $ref: '#/$defs/trigger:tide.turned:turnAt' },
+        at: { $ref: '#/$defs/trigger:tide.turned:turnAt' },
         next: { $ref: '#/$defs/trigger:tide.turned' },
       },
-      required: ['atMs'],
+      required: ['at'],
     },
     'trigger:tide.turned:turnAt': time,
   });

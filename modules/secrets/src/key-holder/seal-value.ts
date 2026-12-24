@@ -13,7 +13,7 @@ export function sealValue(key: Uint8Array, boundTo: string, value: string): Seal
 
   // Half a character has no bytes of its own, so it would open as another one.
   if (!value.isWellFormed()) {
-    throw new SecretRefusedError('that value holds a broken character, so it can’t be locked');
+    throw new SecretRefusedError('that value holds a broken character, so it can’t be sealed');
   }
 
   const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));

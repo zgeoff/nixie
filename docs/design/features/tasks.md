@@ -83,7 +83,7 @@ as they are:
 ```ts
 'tasks.change': { taskID; when?: When | null; limits?; report? } // null takes the trigger away
 'tasks.undo-change': { taskID; base: number } // yours only; refuses once changed again
-'tasks.list': {} // each task with a trigger shows its waitID, which time.skip and time.postpone take
+'tasks.list': {} // each task with a trigger shows its triggerID, which time.skip and time.postpone take
 'tasks.read': { taskID } // the whole brief, the trigger, the next time and what it waits for
 'tasks.runs': { taskID?; outcome?; sinceMs?; cursor? } // newest first, with the times that went by
 'tasks.interrupt': { taskID } // your own client only
@@ -176,7 +176,8 @@ Tasks keeps the wait for an answer itself, from messages.
 - When the asked task ends or is stopped, tasks closes the ask and tells the thread that asked. When
   the asking task ends, its ask closes and nobody is told.
 - `tasks.asked` copies the message and both tasks. A forget of any of them takes the ask, and a
-  worker with `wakesOn: { forgets: true }` closes it and wakes the thread that asked.
+  worker with `wakesOn: { forgets: true }` closes it. The worker then wakes the thread that asked,
+  unless that thread's task was forgotten.
 - An answer past the wake limit arrives without a wake. The page then says that the task waits.
 - The assistant's prompt shows an ask as a question with its short ID, and says to answer it with
   `tasks_message`.

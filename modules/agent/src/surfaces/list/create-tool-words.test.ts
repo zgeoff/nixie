@@ -67,7 +67,7 @@ test('it gives a tool the name, the description and the field words it is given,
     },
   });
 
-  expect(words.word(listing)).toStrictEqual({
+  expect(words.word(listing, ctx.capability)).toStrictEqual({
     ...listing,
     toolName: 'spade',
     description: 'Turns a bed over.',
@@ -86,7 +86,7 @@ test('it leaves a tool as its operation words it when it is given no words', asy
 
   const listing = ctx.readListing('garden.rake');
 
-  expect(ctx.create().word(listing)).toStrictEqual(listing);
+  expect(ctx.create().word(listing, ctx.capability)).toStrictEqual(listing);
 });
 
 test.each([
@@ -110,7 +110,7 @@ test('it leaves out a tool whose name another operation was given, and reports i
   const rake = ctx.readListing('garden.rake');
 
   expect({
-    worded: [words.word(rake), words.word(rake)],
+    worded: [words.word(rake, ctx.capability), words.word(rake, ctx.capability)],
     found: words.findTool(ctx.capability, 'garden_rake')?.operation,
     foundWithoutDig: words.findTool(ctx.withoutDig, 'garden_rake'),
     logged: ctx.logged,
@@ -120,6 +120,15 @@ test('it leaves out a tool whose name another operation was given, and reports i
     foundWithoutDig: null,
     logged: [['tools.name_taken', { operation: 'garden.rake', holder: 'garden.dig' }]],
   });
+});
+
+test('it passes over words for an operation that is not installed, and leaves its name free', async () => {
+  const ctx = await setupTest();
+
+  const words = ctx.create({ 'garden.sow': { name: 'garden_dig', description: 'Sows a bed.' } });
+  const listing = ctx.readListing('garden.dig');
+
+  expect(words.word(listing, ctx.capability)).toStrictEqual(listing);
 });
 
 test('it lets two tools swap their names', async () => {
@@ -132,7 +141,7 @@ test('it lets two tools swap their names', async () => {
 
   expect({
     names: ['garden.dig', 'garden.rake'].map(
-      (operation) => words.word(ctx.readListing(operation))?.toolName,
+      (operation) => words.word(ctx.readListing(operation), ctx.capability)?.toolName,
     ),
     found: ['garden_dig', 'garden_rake'].map(
       (name) => words.findTool(ctx.capability, name)?.operation,
@@ -144,7 +153,6 @@ test('it lets two tools swap their names', async () => {
 });
 
 test.each([
-  ['an operation that is not installed', { 'garden.sow': {} }, 'garden.sow is not installed'],
   [
     'a name that a model API refuses',
     { 'garden.dig': { name: 'Big Spade' } },
@@ -174,5 +182,21 @@ test('it keeps the name it checked when its caller changes the options later', a
 
   tools['garden.dig'].name = 'Big Spade';
 
-  expect(words.word(ctx.readListing('garden.dig'))?.toolName).toBe('spade');
+  expect(words.word(ctx.readListing('garden.dig'), ctx.capability)?.toolName).toBe('spade');
+});
+
+test('it adds a sentence about another tool only for a thread that has that tool', async () => {
+  const ctx = await setupTest();
+
+  const words = ctx.create({
+    'garden.rake': { alongside: { 'garden.dig': 'To turn a bed over, use garden_dig.' } },
+  });
+
+  const read = (capability: Pick<typeof ctx.capability, 'findListing'>) =>
+    words.findTool(capability, 'garden_rake')?.description;
+
+  expect([read(ctx.capability), read(ctx.withoutDig)]).toStrictEqual([
+    'Rakes a bed. To turn a bed over, use garden_dig.',
+    'Rakes a bed.',
+  ]);
 });

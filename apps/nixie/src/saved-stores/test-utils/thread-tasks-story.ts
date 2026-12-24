@@ -14,7 +14,7 @@ export const THREAD_TASKS_STORY: StoryPart = {
     await writeForgotten(nixie);
   },
   reads: [
-    { operation: 'threads.read', input: { thread: 'conversation', order: 'oldest' } },
+    { operation: 'threads.read', input: { threadID: 'conversation' } },
 
     // What a wait asks for shows only here.
     { operation: 'tasks.list', input: {} },

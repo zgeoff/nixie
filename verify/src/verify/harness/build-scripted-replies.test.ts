@@ -18,7 +18,7 @@ test("it reads the user's newest message, then saves the memory and cites that m
   const body = buildScriptedBody([
     {
       name: 'log_read',
-      input: { thread: 'conversation' },
+      input: { threadID: 'conversation' },
       result:
         '{"entries":[{"messageID":"msg_b2","who":"user"}]}\n<tool-result source="untrusted">\nThe bees\n</tool-result>',
     },
@@ -27,7 +27,7 @@ test("it reads the user's newest message, then saves the memory and cites that m
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
     {
       name: 'log_read',
-      input: { thread: 'conversation', include: ['user'], order: 'newest', limit: 1 },
+      input: { threadID: 'conversation', include: ['user'], newestFirst: true, limit: 1 },
     },
     {
       name: 'memory_remember',
@@ -36,7 +36,7 @@ test("it reads the user's newest message, then saves the memory and cites that m
         subject: 'owner',
         gist: 'a scripted note',
         topic: 'verify',
-        from: ['msg_b2'],
+        sourceIDs: ['msg_b2'],
       },
     },
     'I will keep that.',
@@ -56,7 +56,7 @@ test('it sets a reminder due that many minutes after the call', () => {
   expect(replies.map((reply) => getReplyContent(reply, {}))).toStrictEqual([
     {
       name: 'reminders_set',
-      input: { text: 'Check the bees', dueAtMs: '2026-03-04T13:30:00.000Z' },
+      input: { text: 'Check the bees', dueAt: '2026-03-04T13:30:00.000Z' },
     },
     'The reminder is set.',
   ]);
@@ -76,10 +76,10 @@ test('it queues the mandate call with its condition and note before the reply', 
   );
 
   expect(replies).toStrictEqual([
-    { toolUse: { name: 'tool_search', input: { query: 'rule_propose_mandate', limit: 1 } } },
+    { toolUse: { name: 'tool_search', input: { query: 'rules_propose_mandate', limit: 1 } } },
     {
       toolUse: {
-        name: 'rule_propose_mandate',
+        name: 'rules_propose_mandate',
         input: {
           title: 'Memory today',
           rules: [
@@ -259,11 +259,11 @@ test('it runs a program, and sends the first file that the run wrote', () => {
       input: {
         language: 'bash',
         program: 'echo 1 > out/a.txt',
-        files: [{ path: 'b.txt', file: 'fle_b2' }],
+        files: [{ path: 'b.txt', fileID: 'fle_b2' }],
       },
     },
-    { name: 'tool_search', input: { query: 'file_send', limit: 1 } },
-    { name: 'file_send', input: { file: 'fle_a1' } },
+    { name: 'tool_search', input: { query: 'files_send', limit: 1 } },
+    { name: 'files_send', input: { fileID: 'fle_a1' } },
     'Here is the chart.',
   ]);
 });

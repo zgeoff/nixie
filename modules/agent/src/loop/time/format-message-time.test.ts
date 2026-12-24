@@ -32,6 +32,13 @@ test.each([
     text: 'Thu 1 Jan, 00:30, Sydney',
   },
   {
+    title: 'the year of this year when no year is taken as known',
+    atMs: Date.parse('2026-10-13T13:05:00Z'),
+    zone: 'Europe/London',
+    nowMs: null,
+    text: 'Tue 13 Oct 2026, 14:05, London',
+  },
+  {
     title: 'a zone whose city has a space, with the space',
     atMs: Date.parse('2026-10-13T18:05:00Z'),
     zone: 'America/New_York',

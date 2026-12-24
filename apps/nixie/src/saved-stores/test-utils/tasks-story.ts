@@ -34,7 +34,7 @@ export const TASKS_STORY: StoryPart = {
     { operation: 'tasks.limits', input: {} },
     {
       operation: 'threads.read',
-      input: { thread: 'conversation', order: 'oldest', include: ['assistant', 'others'] },
+      input: { threadID: 'conversation', include: ['assistant', 'others'] },
     },
 
     // A create with the name, brief and time of an open task returns that task, so it reads them.
