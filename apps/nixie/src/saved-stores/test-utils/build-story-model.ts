@@ -1,7 +1,7 @@
 import type { ModelProvider, OpenGuest } from '@heynixie/agent';
 import { createSandboxHarness } from '@heynixie/model-provider';
 import { systemClock } from '@zgeoff/std';
-import type { NixieModelDeps } from '../../start/build-nixie-features.ts';
+import type { NixieModelDeps } from '../../start/types.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import type { NixieRuntime } from '../../types.ts';
 

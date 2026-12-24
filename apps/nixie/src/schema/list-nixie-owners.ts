@@ -2,8 +2,7 @@ import { listOwnerSchemas } from '@heynixie/kernel';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { OwnerSchema } from '@heynixie/storage';
-import { buildNixieFeatures } from '../start/build-nixie-features.ts';
-import { LISTED_ACTORS } from '../start/constants.ts';
+import { buildListedNixie } from '../start/build-listed-nixie.ts';
 
 // The listed plan never starts, so its runtime makes nothing.
 const LISTED_RUNTIME: SandboxRuntime = {
@@ -19,14 +18,14 @@ const LISTED_RUNTIME: SandboxRuntime = {
 // Each service's owner migrates before the features, as a start installs it. A start with a
 // model also turns on the sandboxes service, so the list holds its owner too.
 export function listNixieOwners(): readonly OwnerSchema[] {
-  const built = buildNixieFeatures(LISTED_ACTORS);
+  const plan = buildListedNixie().plan;
   const coding = sandboxes.create({ runtime: LISTED_RUNTIME, onFailure: () => {} });
 
-  const owners = [...built.services, coding].flatMap((service) =>
+  const owners = [...plan.services, coding].flatMap((service) =>
     service.owner === undefined ? [] : [service.owner],
   );
 
-  return listOwnerSchemas([...owners, ...built.features]);
+  return listOwnerSchemas([...owners, ...plan.features]);
 }
 
 function refuseListed(): Promise<never> {

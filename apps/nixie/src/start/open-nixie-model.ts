@@ -3,10 +3,9 @@ import type { PinnedImage } from '@heynixie/sandbox-imp';
 import { systemClock } from '@zgeoff/std';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieRuntime } from '../types.ts';
-import type { NixieHostDeps } from './build-nixie.ts';
 import { readMountedSecret } from './read-mounted-secret.ts';
 import { toPinnedImage } from './to-pinned-image.ts';
-import type { MountedFiles } from './types.ts';
+import type { MountedFiles, NixieHostDeps } from './types.ts';
 
 export interface NixieSandboxImages {
   readonly model: PinnedImage;

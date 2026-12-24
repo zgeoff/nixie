@@ -1,4 +1,4 @@
-import { LISTED_ACTORS, NIXIE_ROLES, buildNixie, buildNixieFeatures } from '@heynixie/nixie';
+import { NIXIE_ROLES, buildListedNixie, buildNixie } from '@heynixie/nixie';
 import type { Actors, Nixie, NixieHostDeps } from '@heynixie/nixie';
 import { openRootKeyRing, openSqliteStore } from '@heynixie/store-sqlite';
 import { v1Code } from '@heynixie/v1-code';
@@ -70,7 +70,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
 
       state.built = { actors, nixie };
 
-      return nixie;
+      return nixie.plan;
     },
   });
 
@@ -79,8 +79,8 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
     buildImporters: (settings) => {
       state.homeZone = settings.ownerZone ?? 'UTC';
 
-      const listed = buildNixieFeatures(LISTED_ACTORS);
-      const assistant = listed.assistant;
+      const listed = buildListedNixie();
+      const taskTools = listed.built.assistant.listTaskTools();
 
       return [
         buildStarterRulesImporter(readActors),
@@ -91,9 +91,9 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         v1Reminders(),
         v1Models({ v1ConfigFile: settings.v1ConfigFile }),
         v1Tasks({
-          taskTools: assistant.taskTools,
+          taskTools,
           ownerZone: settings.ownerZone,
-          toolRenames: collectToolRenames(V1_TOOL_NAMES, assistant.taskTools),
+          toolRenames: collectToolRenames(V1_TOOL_NAMES, taskTools),
           onTasks: (taskIDs) => {
             state.taskIDs = taskIDs;
           },
@@ -105,8 +105,8 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         }),
         v1Rules({
           v1ToolEffects: V1_TOOL_EFFECTS,
-          arguments: collectOperationArguments(listed.features),
-          effects: collectInstalledEffects(listed),
+          arguments: collectOperationArguments(listed.plan.features),
+          effects: collectInstalledEffects(listed.plan),
           readTaskIDs: () => state.taskIDs,
           readHostID: () => {
             const actors = readActors();

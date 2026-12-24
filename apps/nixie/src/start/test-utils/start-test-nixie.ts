@@ -1,18 +1,18 @@
 import type { Network } from '@heynixie/network';
+import { assembleNixie } from '../assemble-nixie.ts';
+import type { Nixie } from '../assemble-nixie.ts';
 import type { NixieCapabilities } from '../build-nixie-capabilities.ts';
-import {
-  assembleNixieFeatures,
-  buildNixieFeatureParts,
-  buildNixieTables,
-} from '../build-nixie-features.ts';
-import type { NixieFeatureParts } from '../build-nixie-features.ts';
-import { assembleNixie, toFeatureOptions } from '../build-nixie.ts';
-import type { Nixie, NixieParts } from '../build-nixie.ts';
+import { buildNixieFeatures } from '../build-nixie-features.ts';
+import type { NixieFeatures } from '../build-nixie-features.ts';
+import { buildNixieTables } from '../build-nixie-tables.ts';
+import type { NixieTables } from '../build-nixie-tables.ts';
+import { buildNixie } from '../build-nixie.ts';
+import { makeNixieReach } from '../make-nixie-reach.ts';
 import { openPublicNetwork } from '../open-nixie-host.ts';
 import type { OpenedHost } from '../open-nixie-host.ts';
 import { startWiredHost } from '../start-nixie-host.ts';
 import type { NixieStartConfig, NixieStartDeps } from '../start-nixie-host.ts';
-import type { Actors, UntypedFeature } from '../types.ts';
+import type { Actors, NixieParts, UntypedFeature } from '../types.ts';
 
 type Rows = Readonly<Record<string, readonly string[]>>;
 
@@ -23,7 +23,7 @@ interface AddedToNixie {
   readonly rows: Rows;
 }
 
-export type AddToNixie = (vault: NixieFeatureParts['vault']) => AddedToNixie;
+export type AddToNixie = (vault: NixieFeatures['vault']) => AddedToNixie;
 
 export interface TestNixiePlan {
   readonly config: NixieStartConfig;
@@ -47,32 +47,28 @@ export function startTestNixie(plan: TestNixiePlan): Promise<OpenedHost> {
   });
 }
 
-export function buildTestNixie(
-  actors: Actors,
-  parts: NixieParts,
-  add: AddToNixie = () => ({ features: [], rows: {} }),
-): Nixie {
-  const options = toFeatureOptions(parts);
-  const featureParts = buildNixieFeatureParts(actors, options);
-  const added = add(featureParts.vault);
-  const tables = buildNixieTables([...featureParts.features, ...added.features], options);
+// The plan alone, with what the test adds to its features and its tables.
+export function buildTestNixie(actors: Actors, parts: NixieParts, add?: AddToNixie): Nixie {
+  if (add === undefined) {
+    return buildNixie(actors, parts);
+  }
 
-  const built = assembleNixieFeatures(
+  const built = buildNixieFeatures(
     actors,
-    featureParts,
-    {
-      capabilities: addRows(tables.capabilities, added.rows),
-      grantable: addRows(tables.grantable, added.rows),
-      operations: tables.operations,
-      features: tables.features,
-    },
-    options,
+    parts,
+    makeNixieReach((): NixieTables => tables),
   );
 
-  return assembleNixie(
-    { ...built, features: [...built.features, ...added.features] },
-    parts.network,
-  );
+  const added = add(built.vault);
+  const own = buildNixieTables(parts, [...built.features, ...added.features]);
+
+  const tables = {
+    features: own.features,
+    capabilities: addRows(own.capabilities, added.rows),
+    grantable: addRows(own.grantable, added.rows),
+  };
+
+  return assembleNixie(actors, parts, built, tables);
 }
 
 // The table with the added rows after its own, whichever way a caller reads it.

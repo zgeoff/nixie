@@ -12,12 +12,11 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { NIXIE_VERSION } from '../nixie-version.ts';
-import { buildNixieFeatures } from '../start/build-nixie-features.ts';
-import type { NixieModelDeps } from '../start/build-nixie-features.ts';
+import { buildListedNixie } from '../start/build-listed-nixie.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
-import { buildMockActors } from '../start/test-utils/build-mock-actors.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
+import type { NixieModelDeps } from '../start/types.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
 interface HeldCall {
@@ -1402,7 +1401,7 @@ test("it lets you open a file that the conversation's code wrote", async () => {
 });
 
 test('it names the operation each task tool runs, under its tool name', () => {
-  const tools = buildNixieFeatures(buildMockActors()).assistant.taskTools;
+  const tools = buildListedNixie().built.assistant.listTaskTools();
 
   expect(tools.filter((tool) => tool.operation.startsWith('reminders.'))).toStrictEqual([
     { name: 'reminders_set', operation: 'reminders.set' },
@@ -1413,7 +1412,9 @@ test('it names the operation each task tool runs, under its tool name', () => {
 });
 
 test('it lets a task be granted the code tools with no code runner, so a job keeps its grant', () => {
-  const names = buildNixieFeatures(buildMockActors()).assistant.taskToolNames;
+  const names = buildListedNixie()
+    .built.assistant.listTaskTools()
+    .map((tool) => tool.name);
 
   expect(names.filter((name) => /^(?:code|file)_/u.test(name)).toSorted()).toStrictEqual([
     'code_run',

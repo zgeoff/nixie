@@ -1,10 +1,10 @@
 import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
-import type { NixiePlanOptions } from './build-nixie.ts';
 import { isThisMachineAlone } from './is-this-machine-alone.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
+import type { NixiePlanOptions } from './types.ts';
 
 interface BackupSettings {
   // The folder nixie shares with the backup job.
