@@ -11,6 +11,7 @@ import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
 import { createRules } from '@heynixie/rules';
 import type { RuledTask } from '@heynixie/rules';
+import { createScreens } from '@heynixie/screens';
 import { secrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
 import { createVault } from '@heynixie/vault';
@@ -20,6 +21,7 @@ import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
+import { makeLastWriterRead } from '../screens/make-last-writer-read.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
@@ -32,6 +34,7 @@ import {
   REQUEST_COPY_DAYS,
   SUGGEST_RULES,
   WEB_TRANSPORT,
+  WIDGET_FILE_LIMITS,
 } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
@@ -60,6 +63,7 @@ export function buildNixieFeatures(
     fixedTokens: readerTokenDigests.map((digest) => ({ sessionKind: READER_KIND, digest })),
     origin,
     transport: WEB_TRANSPORT,
+    onSessionEnd: [(wired, sessionID, how) => screens.handleSessionEnd(wired, sessionID, how)],
 
     // The vault reads a passkey through devices, so each takes the other's ports as it calls them.
     passkeyHooks: {
@@ -144,6 +148,23 @@ export function buildNixieFeatures(
     listSurfaces,
   });
 
+  const screens: ReturnType<typeof createScreens> = createScreens({
+    threadID: CONVERSATION_THREAD_ID,
+    pickSessionID: (cause) =>
+      cause.find((subject) => subject.type === SESSION_SUBJECT_TYPE)?.id ?? null,
+    screenActorID: actors.screen.id,
+    isSessionOpen: signedIn.isSessionOpen,
+    isSessionLive: signedIn.isSessionLive,
+    readDeviceName: signedIn.readDeviceName,
+    readLastWriter: makeLastWriterRead({
+      readRecord: assistant.threads.readRecord,
+      readActionWork: ports.readActionWork,
+    }),
+    library: null,
+    limits: WIDGET_FILE_LIMITS,
+    scanText: secretsService.scanText,
+  });
+
   const backups = createBackups({
     source: parts.backups ?? null,
     clock: parts.clock,
@@ -183,6 +204,7 @@ export function buildNixieFeatures(
     ruling,
     modelChoice,
     assistant,
+    screens,
     health,
     features: [
       ruling.feature,
@@ -192,6 +214,7 @@ export function buildNixieFeatures(
       backups.feature,
       vault.feature,
       ...assistant.features,
+      screens.feature,
     ] as const,
     services: [
       signedIn,
