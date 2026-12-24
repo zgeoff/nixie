@@ -49,6 +49,7 @@ export type WriteOutcome =
 export function pickWriteOutcome(
   result: VersionsResult<StoredBody>,
   shortID: string,
+  ownerName: string,
 ): WriteOutcome {
   return match(result)
     .returnType<WriteOutcome>()
@@ -71,7 +72,7 @@ export function pickWriteOutcome(
       kind: 'refused',
       refusal: {
         code: 'DAMAGED',
-        message: `item ${shortID} can't be read (${damaged.detail}); the owner can forget it`,
+        message: `item ${shortID} can't be read (${damaged.detail}); ${ownerName} can forget it`,
       },
     }))
     .with({ kind: 'refused' }, (refused) => {

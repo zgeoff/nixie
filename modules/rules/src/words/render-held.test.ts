@@ -60,13 +60,13 @@ test.each<[string, RulingReason, string | null]>([
   ],
   ['a reason that no rule had a part in', { text: 'pruning cuts what grew', credits: [] }, null],
 ])('it says that an action is held by %s', (_title, reason, text) => {
-  expect(renderHeld(reason, 'held')).toBe(text);
+  expect(renderHeld(reason, 'held', 'Your human')).toBe(text);
 });
 
 test('it says that the rules refuse an action', () => {
-  const words = renderHeld({ text: 'no digging after dark', credits: [] }, 'denied');
+  const words = renderHeld({ text: 'no digging after dark', credits: [] }, 'denied', 'Your human');
 
-  expect(words).toBe("The owner's rules refuse this call: no digging after dark");
+  expect(words).toBe("Your human's rules refuse this call: no digging after dark");
 });
 
 test('it says that the rules refuse an action, and which condition failed beside it', () => {
@@ -77,9 +77,10 @@ test('it says that the rules refuse an action, and which condition failed beside
       detail: { conditionErrors: [{ rule: 'dusk', ruling: 'deny', code: 'no_such_overload' }] },
     },
     'denied',
+    'Your human',
   );
 
   expect(words).toBe(
-    "The owner's rules refuse this call: no digging after dark\nThe condition of the rule `dusk` failed with the error no_such_overload.",
+    "Your human's rules refuse this call: no digging after dark\nThe condition of the rule `dusk` failed with the error no_such_overload.",
   );
 });

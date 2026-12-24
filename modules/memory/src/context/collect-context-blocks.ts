@@ -1,4 +1,5 @@
 import type { SubjectRef } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { ALL_PINS_SHOWN, MEMORY_ITEM_TYPE } from '../constants.ts';
 import type { ToldPin } from '../inputs/context-input.ts';
 import type { ContextOutput } from '../operations/reads/build-context.ts';
@@ -27,6 +28,9 @@ export interface ContextView {
 
   // The user's day of a time, such as "8 May".
   readonly formatDay: (atMs: number) => string;
+
+  // The user's configured name.
+  readonly ownerName: string;
 }
 
 // One block for the pinned items and one for the items that match the turn, each line naming the
@@ -87,19 +91,21 @@ function renderPins(items: ContextItems, view: ContextView): string {
   ].join('\n');
 }
 
-const SUBJECT_LABELS: Readonly<Record<MemorySubject, string>> = {
-  owner: 'about the owner',
-  shared: 'shared',
-  self: 'about you',
-};
-
 function formatLine(item: RecalledItem, view: ContextView): string {
   const author = item.provenance === 'owner' ? '' : ', written by the assistant';
   const first = view.formatDay(item.createdAtMs);
   const current = view.formatDay(item.editedAtMs);
   const days = first === current ? first : `${first} · edited ${current}`;
 
-  return `[${item.shortID} v${item.version} · ${days}, ${SUBJECT_LABELS[item.subject]}${author}] ${item.text}`;
+  return `[${item.shortID} v${item.version} · ${days}, ${pickSubjectLabel(item.subject, view.ownerName)}${author}] ${item.text}`;
+}
+
+function pickSubjectLabel(subject: MemorySubject, ownerName: string): string {
+  return match(subject)
+    .with('owner', () => `about ${ownerName}`)
+    .with('shared', () => 'shared')
+    .with('self', () => 'about you')
+    .exhaustive();
 }
 
 function formatUnread(shortID: string): string {

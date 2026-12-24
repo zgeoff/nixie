@@ -420,7 +420,7 @@ async function resolveCall(
 ): Promise<HeardCall> {
   const answer = await resolveAnswer(tx, parts, want.operation, result);
 
-  const changed = formatUserEdits(result);
+  const changed = formatUserEdits(result, parts.ownerName);
 
   return {
     operation: want.operation,
@@ -451,7 +451,7 @@ async function resolveAnswer(
   try {
     const shown = await resolveShown(tx, parts, operation, result);
 
-    return toAnswer(result, shown) ?? UNSHOWN;
+    return toAnswer(result, shown, parts.ownerName) ?? UNSHOWN;
   } catch (error) {
     if (error instanceof UnwordableError) {
       return UNSHOWN;

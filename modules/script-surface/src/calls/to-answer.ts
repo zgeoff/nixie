@@ -11,7 +11,11 @@ export interface CallAnswer {
 
 // What the program gets for what an action became, or null while the action waits. shown is the value
 // or the refusal as a program reads it.
-export function toAnswer(result: ActionResult | OverLimit, shown: JsonValue): CallAnswer | null {
+export function toAnswer(
+  result: ActionResult | OverLimit,
+  shown: JsonValue,
+  ownerName: string,
+): CallAnswer | null {
   return match(result)
     .returnType<CallAnswer | null>()
     .with({ kind: 'done' }, () => ({ kind: 'done', answer: { ok: true, value: shown } }))
@@ -50,7 +54,9 @@ export function toAnswer(result: ActionResult | OverLimit, shown: JsonValue): Ca
     .with({ kind: 'rejected' }, (rejected) =>
       fail(
         'rejected',
-        ['the owner said no', ...(rejected.note === undefined ? [] : [rejected.note])].join(': '),
+        [`${ownerName} said no`, ...(rejected.note === undefined ? [] : [rejected.note])].join(
+          ': ',
+        ),
       ),
     )
     .with({ kind: 'withdrawn' }, () => fail('withdrawn', 'the question about it was withdrawn'))

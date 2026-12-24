@@ -42,10 +42,11 @@ const limited = threads.messages.type({
   formatWords: (shown) => `${shown.text}${renderLastError(shown.lastError)}`,
 });
 
+// ownerName is the user's name at the start of a sentence.
 const raised = threads.messages.type({
   isForThread: true,
-  value: z.object({}),
-  formatWords: () => 'The owner raised your limits. Go on with the work.',
+  value: z.object({ ownerName: z.string() }),
+  formatWords: (shown) => `${shown.ownerName} raised your limits. Go on with the work.`,
 });
 
 // What the run goes without, each in words of its own. It reads as news, which a turn tells before any

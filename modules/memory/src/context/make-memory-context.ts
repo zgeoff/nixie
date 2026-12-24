@@ -14,6 +14,9 @@ export interface MemoryContextOptions {
   // Whether the status lines of the thread's transcripts say how much is pinned.
   readonly includesStatus: (threadID: string) => boolean;
   readonly nowMs: () => number;
+
+  // The user's configured name.
+  readonly ownerName: string;
 }
 
 // The model loop's per-turn context reader. It runs memory.context through the query's act, so
@@ -48,6 +51,7 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
     const blocks = collectContextBlocks(output, {
       told,
       formatDay: makeDayFormatter(query.zone, options.nowMs()),
+      ownerName: options.ownerName,
     });
 
     return query.opening !== null && options.includesStatus(query.threadID)

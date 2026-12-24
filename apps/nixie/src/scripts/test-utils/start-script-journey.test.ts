@@ -178,7 +178,7 @@ test('it stops the script when you interrupt the turn that waits for it', async 
 
   expect(outcome).toMatchObject({
     state: 'stopped',
-    why: expect.stringContaining('the owner interrupted the turn that ran it'),
+    why: expect.stringContaining('your human interrupted the turn that ran it'),
   });
 });
 

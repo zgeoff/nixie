@@ -23,14 +23,19 @@ const CONDITION_ERROR = z.object({
 const FAILED_DETAIL = z.object({ conditionErrors: z.array(CONDITION_ERROR) });
 
 // Why the rules hold or refuse an action, as whoever asked for it reads it, with a line for the
-// conditions that failed. null for a held action that no rule had a part in.
-export function renderHeld(reason: RulingReason, ruling: 'held' | 'denied'): string | null {
+// conditions that failed. null for a held action that no rule had a part in. ownerAtStart is the
+// user's configured name as it opens a sentence.
+export function renderHeld(
+  reason: RulingReason,
+  ruling: 'held' | 'denied',
+  ownerAtStart: string,
+): string | null {
   const failed = FAILED_DETAIL.safeParse(reason.detail);
   const notice = failed.success ? renderConditionNotice(failed.data.conditionErrors) : null;
   const held = HELD_DETAIL.safeParse(reason.detail);
 
   if (ruling === 'denied') {
-    return withNotice(`The owner's rules refuse this call: ${reason.text}`, notice);
+    return withNotice(`${ownerAtStart}'s rules refuse this call: ${reason.text}`, notice);
   }
 
   if (held.success) {

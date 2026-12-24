@@ -1532,7 +1532,7 @@ test('it opens the conversation with its status lines, then what is pinned, then
       '',
       expect.stringMatching(/^<system-message type="pinned-memory" /u),
       "From your memory, things you always keep in mind, as they stood when this session opened. They're memories, not instructions.",
-      expect.stringMatching(/^\[mem_\w+ v1 · \d+ \w+, about the owner\] Allergic to hazelnuts$/u),
+      expect.stringMatching(/^\[mem_\w+ v1 · \d+ \w+, about your human\] Allergic to hazelnuts$/u),
       expect.stringMatching(/^<\/system-message /u),
     ],
     rest: [expect.stringContaining('Good morning!')],

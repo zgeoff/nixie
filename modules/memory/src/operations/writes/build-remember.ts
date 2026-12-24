@@ -64,7 +64,7 @@ export function buildRemember(
 
       const result = await parts.items.write(tx, body, { ...options, flags });
 
-      const written = pickWriteOutcome(result, 'new');
+      const written = pickWriteOutcome(result, 'new', parts.ownerName);
 
       return written.kind === 'refused'
         ? refuse(written.refusal)

@@ -1114,7 +1114,7 @@ test('it reads the late notice of a held call the owner rejected as not run', as
   expect(notice).toStrictEqual({
     actionID: expect.any(String),
     kind: 'rejected',
-    text: 'This call was rejected by the owner, so it did not run.',
+    text: 'This call was rejected by your human, so it did not run.',
     isError: true,
     sources: [],
     isPrivate: false,

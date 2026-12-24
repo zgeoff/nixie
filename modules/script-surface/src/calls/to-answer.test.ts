@@ -30,7 +30,7 @@ test.each<[string, (actionID: ActionID) => ActionResult, string, string]>([
     'an answer of no with a note',
     (actionID) => ({ kind: 'rejected', actionID, byActorID: 'user', note: 'not today' }),
     'rejected',
-    'the owner said no: not today',
+    'Robin said no: not today',
   ],
   [
     'an input that does not fit',
@@ -47,7 +47,7 @@ test.each<[string, (actionID: ActionID) => ActionResult, string, string]>([
 ])('it gives the program %s as an error', (_what, build, kind, reason) => {
   const result = build(toTagged<ActionID>('action-1'));
 
-  expect(toAnswer(result, null)).toStrictEqual({
+  expect(toAnswer(result, null, 'Robin')).toStrictEqual({
     kind,
     answer: { ok: false, kind, reason },
   });

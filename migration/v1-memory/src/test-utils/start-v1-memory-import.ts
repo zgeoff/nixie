@@ -313,7 +313,7 @@ export async function startV1MemoryImport() {
 
 function buildParts() {
   const conversing = createTestConversation({ ownerID: OWNER.id, assistantID: ASSISTANT.id });
-  const memoryFeature = memory({ isOwner: (actor) => actor.id === OWNER.id });
+  const memoryFeature = memory({ isOwner: (actor) => actor.id === OWNER.id, ownerName: 'Robin' });
 
   return {
     features: [...conversing.features, memoryFeature] as const,

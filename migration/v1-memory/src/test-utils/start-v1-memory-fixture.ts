@@ -62,7 +62,7 @@ export function startV1MemoryFixture() {
       return {
         features: [
           ...conversing.features,
-          memory({ isOwner: (actor) => actor.id === actors.owner.id }),
+          memory({ isOwner: (actor) => actor.id === actors.owner.id, ownerName: 'Robin' }),
         ] as const,
         services: [searching, ...conversing.services],
       };

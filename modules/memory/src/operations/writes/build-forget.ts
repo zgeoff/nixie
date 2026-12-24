@@ -47,7 +47,7 @@ export function buildForget(
     apply: async (tx, input) => {
       const lookup = await readMemoryItem(tx, parts.items, input.item);
 
-      const refusal = pickItemRefusal(input.item, lookup, input.version);
+      const refusal = pickItemRefusal(input.item, lookup, input.version, parts.ownerName);
 
       if (refusal !== null && refusal.code !== 'DAMAGED') {
         return refuse(refusal);

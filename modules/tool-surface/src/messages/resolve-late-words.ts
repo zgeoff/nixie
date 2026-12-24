@@ -35,7 +35,7 @@ export async function resolveLateWords(
 ): Promise<MessageWords> {
   const words = await resolveSettledWords(parts, late, reader);
 
-  const edits = renderUserEdits(late.result);
+  const edits = renderUserEdits(late.result, parts.options.ownerName);
 
   return words.text === null || edits === null
     ? words
@@ -51,7 +51,11 @@ async function resolveSettledWords(
 ): Promise<MessageWords> {
   const listing = reader.listing ?? buildGoneListing(late.operation);
   const formatTime = (atMs: number) => formatMessageTime(atMs, reader.zone, parts.host.clock.now());
-  const picked = pickLateNoticeText({ ...late, toolName: listing.toolName }, formatTime);
+
+  const picked = pickLateNoticeText(
+    { ...late, toolName: listing.toolName, ownerName: parts.options.ownerName },
+    formatTime,
+  );
 
   if (picked.kind === 'wait') {
     return { text: null, messageType: 'outcome' };

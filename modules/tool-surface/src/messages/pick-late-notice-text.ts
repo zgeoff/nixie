@@ -35,6 +35,9 @@ export type LateNoticeText =
 export interface LateSettled {
   // The name the thread calls the operation by.
   readonly toolName: string;
+
+  // The user's configured name.
+  readonly ownerName: string;
   readonly result: ActionResult;
 
   // The question that closed last, as the kernel's late notice says.
@@ -54,13 +57,14 @@ export function pickLateNoticeText(
   // A time as the thread reads it in a message.
   formatTime: (atMs: number) => string,
 ): LateNoticeText {
-  const call = `Your call to ${settled.toolName} that waited for the owner`;
+  const owner = settled.ownerName;
+  const call = `Your call to ${settled.toolName} that waited for ${owner}`;
   const shortID = settled.question?.shortID;
 
   return match(settled.result)
     .returnType<LateNoticeText>()
     .with({ kind: 'done' }, () => ({ kind: 'settled', status: 'done', showsResult: true }))
-    .with({ kind: 'sent' }, (sent) => pickSentText(sent.outcome))
+    .with({ kind: 'sent' }, (sent) => pickSentText(sent.outcome, owner))
     .with({ kind: 'refused' }, () => ({
       ...buildFailed('the call was refused', 'refused'),
       showsResult: true,
@@ -69,12 +73,12 @@ export function pickLateNoticeText(
     .with({ kind: 'failed' }, (failed) =>
       settled.question?.withdrawnBy === undefined
         ? { ...buildFailed(NOT_COMPLETED), detail: failed.reason }
-        : pickWithdrawnText(call, settled.question.withdrawnBy),
+        : pickWithdrawnText(call, settled.question.withdrawnBy, owner),
     )
     .with({ kind: 'rejected' }, (rejected) =>
       shortID === undefined
         ? outcome(
-            renderWithNote(`${call} was rejected by the owner, so it did not run.`, rejected.note),
+            renderWithNote(`${call} was rejected by ${owner}, so it did not run.`, rejected.note),
           )
         : approval(renderWithNote(`Declined \`${shortID}\`.`, rejected.note)),
     )
@@ -83,18 +87,20 @@ export function pickLateNoticeText(
 
       return expired.source === 'operation'
         ? approval(
-            `${lapsed} The time it was for passed before the owner answered, so it did not run.`,
+            `${lapsed} The time it was for passed before ${owner} answered, so it did not run.`,
           )
         : approval(lapsed);
     })
     .with({ kind: 'asked' }, () => pickLaterText(settled.later, formatTime))
     .with({ kind: 'sending' }, (sending) =>
-      outcome(`${call} was approved. ${pickStanding(sending)} You hear how it went when it ends.`),
+      outcome(
+        `${call} was approved. ${pickStanding(sending, owner)} You hear how it went when it ends.`,
+      ),
     )
     .with({ kind: 'invalid' }, () =>
       outcome(`${call} was approved, but its input was refused when it ran.`),
     )
-    .with({ kind: 'withdrawn' }, (withdrawn) => pickWithdrawnText(call, withdrawn.by))
+    .with({ kind: 'withdrawn' }, (withdrawn) => pickWithdrawnText(call, withdrawn.by, owner))
     .with({ kind: 'stopped' }, () => WAIT)
     .with({ kind: 'unreachable' }, { kind: 'revoked' }, { kind: 'diverged' }, () => ({
       kind: 'result',
@@ -104,7 +110,7 @@ export function pickLateNoticeText(
 
 type SentOutcome = Extract<ActionResult, { readonly kind: 'sent' }>['outcome'];
 
-function pickSentText(sent: SentOutcome): LateSettledText {
+function pickSentText(sent: SentOutcome, ownerName: string): LateSettledText {
   return match(sent)
     .returnType<LateSettledText>()
     .with({ kind: 'done' }, () => ({ kind: 'settled', status: 'done', showsResult: true }))
@@ -123,12 +129,12 @@ function pickSentText(sent: SentOutcome): LateSettledText {
     }))
     .with({ kind: 'unknown' }, () => ({ kind: 'settled', status: 'unknown', showsResult: true }))
     .with({ kind: 'abandoned', mayHaveGone: true }, (abandoned) => ({
-      ...pickAbandonedText(abandoned.by),
+      ...pickAbandonedText(abandoned.by, ownerName),
       status: 'unknown',
       showsResult: false,
       mayHaveGone: true,
     }))
-    .with({ kind: 'abandoned' }, (abandoned) => pickAbandonedText(abandoned.by))
+    .with({ kind: 'abandoned' }, (abandoned) => pickAbandonedText(abandoned.by, ownerName))
     .exhaustive();
 }
 
@@ -143,10 +149,10 @@ function buildFailed(sentence: string, reason?: string): LateSettledText {
 
 type AbandonedBy = Extract<SentOutcome, { readonly kind: 'abandoned' }>['by'];
 
-function pickAbandonedText(by: AbandonedBy): LateSettledText {
+function pickAbandonedText(by: AbandonedBy, ownerName: string): LateSettledText {
   return match(by)
     .returnType<LateSettledText>()
-    .with('owner', () => buildFailed('the owner dropped it', 'dropped'))
+    .with('owner', () => buildFailed(`${ownerName} dropped it`, 'dropped'))
     .with('ruling', () => buildFailed('a rule denied it', 'rule_denied'))
     .with('stop', 'forget', () => ({ ...buildFailed(NOT_COMPLETED), showsResult: true }))
     .exhaustive();
@@ -154,7 +160,7 @@ function pickAbandonedText(by: AbandonedBy): LateSettledText {
 
 type WithdrawnBy = Extract<ActionResult, { readonly kind: 'withdrawn' }>['by'];
 
-function pickWithdrawnText(call: string, by: WithdrawnBy): LateNoticeText {
+function pickWithdrawnText(call: string, by: WithdrawnBy, ownerName: string): LateNoticeText {
   return match(by)
     .with({ kind: 'changed' }, () =>
       outcome(
@@ -168,7 +174,7 @@ function pickWithdrawnText(call: string, by: WithdrawnBy): LateNoticeText {
     )
     .with({ kind: 'stop' }, { kind: 'asker' }, () =>
       outcome(
-        `${call} no longer waits: it was withdrawn before the owner decided, so it did not run.`,
+        `${call} no longer waits: it was withdrawn before ${ownerName} decided, so it did not run.`,
       ),
     )
     .exhaustive();
@@ -205,8 +211,11 @@ function pickLaterText(
   );
 }
 
-function pickStanding(sending: Extract<ActionResult, { readonly kind: 'sending' }>): string {
-  const why = pickHoldText(sending.heldBy ?? []);
+function pickStanding(
+  sending: Extract<ActionResult, { readonly kind: 'sending' }>,
+  ownerName: string,
+): string {
+  const why = pickHoldText(sending.heldBy ?? [], ownerName);
 
   return why === null
     ? 'It is still being sent.'

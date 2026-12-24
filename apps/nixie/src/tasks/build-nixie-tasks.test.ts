@@ -553,7 +553,7 @@ test('it says that a task paused at its turn limit and that its message is too l
     sent: 2,
     heard: [
       expect.stringContaining(
-        'The task "Compare kettles" paused: the run used 2 turns of its limit of 2. It keeps its work, and goes on only when the owner raises its limits. A limit at the maximum for all tasks needs that maximum raised first.\n\nThe newest message or tool result is larger than the model\'s context window, which is 100000 tokens. Choose a model with a larger window, or forget the oversized record.',
+        'The task "Compare kettles" paused: the run used 2 turns of its limit of 2. It keeps its work, and goes on only when your human raises its limits. A limit at the maximum for all tasks needs that maximum raised first.\n\nThe newest message or tool result is larger than the model\'s context window, which is 100000 tokens. Choose a model with a larger window, or forget the oversized record.',
       ),
     ],
   });
@@ -1208,7 +1208,7 @@ test("it judges a task run's call by your rule for task runs, and the conversati
     task: {
       name: 'notebook_write',
       isError: true,
-      text: "The owner's rules refuse this call: the rule no task notes refuses notebook.write",
+      text: "Your human's rules refuse this call: the rule no task notes refuses notebook.write",
     },
     conversation: {
       name: 'notebook_write',
@@ -1263,7 +1263,7 @@ test("it judges each task's run by your rule for that one task, so the same call
   }).toMatchObject({
     ferns: {
       isError: true,
-      text: "The owner's rules refuse this call: the rule no fern notes refuses notebook.write",
+      text: "Your human's rules refuse this call: the rule no fern notes refuses notebook.write",
     },
     roses: { isError: false, text: expect.stringContaining('"kind":"written"') },
   });
@@ -1713,7 +1713,7 @@ test('it asks you nothing more in a task run for the call you declined in it, an
       role: 'result',
       isError: true,
       text: expect.stringMatching(
-        /^The owner declined this same action earlier in this run \(`qst_\w+`\), so it asks nothing more\. Do not propose it again\.$/u,
+        /^Your human declined this same action earlier in this run \(`qst_\w+`\), so it asks nothing more\. Do not propose it again\.$/u,
       ),
     }),
     openQuestions: 0,
@@ -1841,7 +1841,7 @@ test.each([
       openBefore: 1,
       told: [
         expect.stringContaining(
-          `(${tool}) lapsed. The time it was for passed before the owner answered, so it did not run.`,
+          `(${tool}) lapsed. The time it was for passed before your human answered, so it did not run.`,
         ),
       ],
       openQuestions: 0,

@@ -3,6 +3,7 @@ import type { WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { CONVERSATION_ID, RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { renderLimitNotice } from '../../limits/render-limit-notice.ts';
+import type { ReachedLimit } from '../../limits/render-limit-notice.ts';
 import type { TaskItemRow, TaskRunRow, TasksScope } from '../../types.ts';
 import { LIMIT_HOLD_REASON } from '../constants.ts';
 import { renderPriceNotice } from '../limits/render-price-notice.ts';
@@ -39,7 +40,10 @@ export async function writeRunHeld(
   await parts.messages.deliver(tx.wired, CONVERSATION_ID, 'limited', {
     key: `limited/${held.runID}/${tx.newID()}`,
     value: {
-      text: renderHeldNotice(name, run, held.failure?.text ?? null),
+      text: renderHeldNotice(name, run, {
+        failure: held.failure?.text ?? null,
+        ownerName: parts.options.ownerName,
+      }),
       lastError: lastError === null ? null : cutLastError(lastError),
     },
     copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
@@ -47,15 +51,19 @@ export async function writeRunHeld(
   });
 }
 
-function renderHeldNotice(name: string, run: TaskRunRow, failure: string | null): string {
+function renderHeldNotice(
+  name: string,
+  run: TaskRunRow,
+  facts: Pick<ReachedLimit, 'failure' | 'ownerName'>,
+): string {
   if (run.limit_meter === 'no-price' || run.limit_meter === null) {
-    return renderPriceNotice(name);
+    return renderPriceNotice(name, facts.ownerName);
   }
 
   return renderLimitNotice(name, {
     meter: run.limit_meter,
     usedTurns: run.used_turns,
     limitTurns: run.limit_turns,
-    failure,
+    ...facts,
   });
 }

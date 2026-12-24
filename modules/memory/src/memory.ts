@@ -36,6 +36,7 @@ export function memory(options: MemoryOptions) {
     search: kit.uses.search,
     phrases: kit.uses.phrases,
     isOwner: options.isOwner,
+    ownerName: options.ownerName,
     pinnedCoreTokens: options.pinnedCoreTokens ?? DEFAULT_PINNED_CORE_TOKENS,
   };
 

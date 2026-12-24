@@ -269,7 +269,7 @@ test('it only looks up a cut use once the user has ended the turn, and says so w
 
   expect({ dug: ctx.dug, results: results?.map((result) => result.text) }).toStrictEqual({
     dug: ['north'],
-    results: ['The north bed is dug.', 'This call did not run: the owner interrupted the turn.'],
+    results: ['The north bed is dug.', 'This call did not run: Robin interrupted the turn.'],
   });
 });
 
@@ -905,7 +905,7 @@ test('it never starts an action that the user interrupted before it began', asyn
   expect({ interrupted, dug: ctx.dug, result: ctx.readWords(1)[2] }).toStrictEqual({
     interrupted: ['turn interrupted'],
     dug: [],
-    result: 'This call did not run: the owner interrupted the turn.',
+    result: 'This call did not run: Robin interrupted the turn.',
   });
 });
 

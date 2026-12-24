@@ -49,7 +49,7 @@ export function buildPin(
 
       const flagged = await parts.items.flag(tx, item.item, flag, options);
 
-      const pinned = pickWriteOutcome(flagged, item.shortID);
+      const pinned = pickWriteOutcome(flagged, item.shortID, parts.ownerName);
 
       if (pinned.kind === 'refused') {
         return refuse(pinned.refusal);
@@ -73,7 +73,7 @@ async function readPinnable(
 ): Promise<Pinnable> {
   const lookup = await readMemoryItem(tx, parts.items, input.item);
 
-  const stale = pickItemRefusal(input.item, lookup, input.version);
+  const stale = pickItemRefusal(input.item, lookup, input.version, parts.ownerName);
 
   if (stale !== null || lookup.kind !== 'found') {
     return refuse(stale ?? { code: 'NOT_FOUND', message: `no item ${input.item}` });

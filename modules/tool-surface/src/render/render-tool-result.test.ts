@@ -53,7 +53,7 @@ test.each<[string, ActionResult, string, boolean]>([
   [
     'rejected',
     { kind: 'rejected', actionID: toTagged<ActionID>('a1'), byActorID: 'owner' },
-    'This call was rejected by the owner, so it did not run.',
+    'This call was rejected by your human, so it did not run.',
     true,
   ],
   [
@@ -64,7 +64,7 @@ test.each<[string, ActionResult, string, boolean]>([
       byActorID: 'owner',
       note: 'Dig it after the frost.',
     },
-    'This call was rejected by the owner, so it did not run. Dig it after the frost.',
+    'This call was rejected by your human, so it did not run. Dig it after the frost.',
     true,
   ],
   [
@@ -75,7 +75,7 @@ test.each<[string, ActionResult, string, boolean]>([
       byActorID: 'owner',
       earlierShortID: 'qst_7k2m',
     },
-    'The owner declined this same action earlier in this run (`qst_7k2m`), so it asks nothing more. Do not propose it again.',
+    'Your human declined this same action earlier in this run (`qst_7k2m`), so it asks nothing more. Do not propose it again.',
     true,
   ],
   [
@@ -95,7 +95,7 @@ test.each<[string, ActionResult, string, boolean]>([
       actionID: toTagged<ActionID>('a1'),
       by: { kind: 'changed', subject: { type: 'garden.bed', id: 'b1' } },
     },
-    'What this call acts on changed before the owner answered, so it did not run. Look at it again, and call afresh if you still want to.',
+    'What this call acts on changed before your human answered, so it did not run. Look at it again, and call afresh if you still want to.',
     true,
   ],
   [
@@ -105,19 +105,19 @@ test.each<[string, ActionResult, string, boolean]>([
       actionID: toTagged<ActionID>('a1'),
       by: { kind: 'forget', subject: { type: 'garden.bed', id: 'b1' } },
     },
-    'Something this call was about was forgotten before the owner answered, so it did not run.',
+    'Something this call was about was forgotten before your human answered, so it did not run.',
     true,
   ],
   [
     'expired',
     { kind: 'expired', actionID: toTagged<ActionID>('a1'), source: 'policy' },
-    'The owner did not answer in time, so this call did not run.',
+    'Your human did not answer in time, so this call did not run.',
     true,
   ],
   [
     'expired because its own time passed',
     { kind: 'expired', actionID: toTagged<ActionID>('a1'), source: 'operation' },
-    'The time this call was for passed before the owner answered, so it did not run.',
+    'The time this call was for passed before your human answered, so it did not run.',
     true,
   ],
   [
@@ -268,6 +268,7 @@ test.each<[string, ActionResult, string, boolean]>([
       fence: 'f1',
       isOutside: false,
       outside: [],
+      ownerName: 'your human',
       wordRuling: () => null,
     }),
   ).toStrictEqual({
@@ -288,6 +289,7 @@ test('it says only that a result that gave nothing back is done', () => {
       fence: 'f1',
       isOutside: false,
       outside: [],
+      ownerName: 'your human',
       wordRuling: () => null,
     },
   );
@@ -307,6 +309,7 @@ test('it fences the value of a result that holds outside text', () => {
       fence: 'f1',
       isOutside: true,
       outside: [],
+      ownerName: 'your human',
       wordRuling: () => null,
     },
   );
@@ -330,6 +333,7 @@ test('it refuses a diverged result, which a regular tool use never makes', () =>
         fence: 'f1',
         isOutside: false,
         outside: [],
+        ownerName: 'your human',
         wordRuling: () => null,
       },
     ),
@@ -346,7 +350,7 @@ test.each<[string, ActionResult, string]>([
       shortID: 'q1',
       reason: { text: 'pruning cuts what grew', credits: [] },
     },
-    'Waiting for approval as `q1`. You can keep working; a message brings you the answer. held: pruning cuts what grew',
+    'Waiting for approval as `q1`. You can keep working; a message brings you the answer. Your human held: pruning cuts what grew',
   ],
   [
     'denied',
@@ -355,7 +359,7 @@ test.each<[string, ActionResult, string]>([
       actionID: toTagged<ActionID>('a1'),
       reason: { text: 'no digging after dark', credits: [] },
     },
-    'denied: no digging after dark',
+    'Your human denied: no digging after dark',
   ],
 ])('it gives the words for why an action was %s from whoever ruled on it', (_, result, text) => {
   const rendered = renderToolResult(result, {
@@ -367,7 +371,8 @@ test.each<[string, ActionResult, string]>([
     fence: 'f1',
     isOutside: false,
     outside: [],
-    wordRuling: (reason, ruling) => `${ruling}: ${reason.text}`,
+    ownerName: 'your human',
+    wordRuling: (reason, ruling, owner) => `${owner} ${ruling}: ${reason.text}`,
   });
 
   expect(rendered.text).toBe(text);

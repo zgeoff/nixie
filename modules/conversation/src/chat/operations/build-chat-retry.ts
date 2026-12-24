@@ -1,8 +1,8 @@
+import { toSentenceStart } from '@heynixie/agent';
 import { done } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import type { ChatKit, CreateConversationOptions } from '../types.ts';
-import { toSentenceStart } from './to-sentence-start.ts';
 import type { ChatThread } from './types.ts';
 
 // Wakes the assistant after a turn that came to nothing, with no message of the user's. A turn that

@@ -14,6 +14,7 @@ async function setupTest() {
     includesThread: (threadID) => threadID !== 'task-thread',
     includesStatus: (threadID) => threadID === 'thread-1',
     nowMs: () => ctx.clock.now(),
+    ownerName: 'Robin',
   });
 
   // The loop's act for the thread, as the assistant.
@@ -62,7 +63,7 @@ test("it hands the model loop a pinned block whose shown items match the loop's 
     {
       title: 'Pinned memory',
       opensAs: 'pinned-memory',
-      text: expect.stringMatching(/ v1 · 8 May, about the owner\] Name is Robin$/u),
+      text: expect.stringMatching(/ v1 · 8 May, about Robin\] Name is Robin$/u),
       sources: [{ type: 'memory.item', id: pinned.itemID }],
       shownItems: [
         'memory-pinned:all@0',

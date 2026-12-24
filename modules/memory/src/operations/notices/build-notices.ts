@@ -43,7 +43,7 @@ export function buildNotices(
 ): Operation<MemoryScope, NoticesInput, z.infer<typeof noticesOutput>> {
   return {
     description:
-      "Lists the changes to memory that an actor other than the owner made, newest first, each with the item's text at that version, its sources, and whether undo would still reverse it.",
+      "Lists the changes to memory that an actor other than {{ owner.name }} made, newest first, each with the item's text at that version, its sources, and whether undo would still reverse it.",
     input: noticesInput,
     output: noticesOutput,
     impact: () => READS_MEMORY,

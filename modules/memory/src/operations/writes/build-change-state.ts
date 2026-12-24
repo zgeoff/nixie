@@ -85,7 +85,7 @@ export function buildChangeState(
           ? await parts.items.retire(tx, item.item, input.version, options)
           : await parts.items.restore(tx, item.item, input.version, options);
 
-      const changed = pickWriteOutcome(result, item.shortID);
+      const changed = pickWriteOutcome(result, item.shortID, parts.ownerName);
 
       if (changed.kind === 'refused') {
         return refuse(changed.refusal);
@@ -110,7 +110,7 @@ async function readChangeable(
 ): Promise<Changeable> {
   const lookup = await readMemoryItem(tx, parts.items, input.item);
 
-  const stale = pickItemRefusal(input.item, lookup, input.version);
+  const stale = pickItemRefusal(input.item, lookup, input.version, parts.ownerName);
 
   if (stale !== null || lookup.kind !== 'found') {
     return refuse(stale ?? { code: 'NOT_FOUND', message: `no item ${input.item}` });

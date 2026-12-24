@@ -129,6 +129,7 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
 
   const feature = memory({
     isOwner: (actor) => actor.id === OWNER.id,
+    ownerName: 'Robin',
     ...(options.pinnedCoreTokens === undefined
       ? {}
       : { pinnedCoreTokens: options.pinnedCoreTokens }),

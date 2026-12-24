@@ -11,7 +11,6 @@ import { toAnswer } from '../calls/to-answer.ts';
 import {
   CALLS_LIMIT,
   HELP_FUNCTION,
-  INTERRUPTED,
   SCRIPT_KINDS,
   SCRIPT_SUBJECT_TYPE,
   SHOW_FUNCTION,
@@ -24,6 +23,7 @@ import { writeTold } from '../outcome/write-told.ts';
 import { readScript } from '../state/read-script.ts';
 import type { StoredScript } from '../state/read-script.ts';
 import type { CreateScriptsOptions, ScriptEnd, ScriptsScope } from '../types.ts';
+import { buildInterrupted } from './build-interrupted.ts';
 import { createStepEngine } from './create-step-engine.ts';
 import type { EngineParts, StepEngine } from './create-step-engine.ts';
 import { hasForgedCall } from './has-forged-call.ts';
@@ -127,7 +127,7 @@ async function writeSettledTold(
   parts: StepParts,
   late: LateAnswer,
 ): Promise<void> {
-  const settled = toAnswer(late.result, null);
+  const settled = toAnswer(late.result, null, parts.ownerName);
   const actionID = 'actionID' in late.result ? late.result.actionID : null;
 
   if (settled === null || settled.kind === 'unknown' || actionID === null) {
@@ -259,7 +259,7 @@ async function goOn(
     const round = await calls.run(next.calls, heard);
 
     if (round.kind === 'stopping') {
-      return runEnd(parts, step, INTERRUPTED, 'starter');
+      return runEnd(parts, step, buildInterrupted(parts.ownerName), 'starter');
     }
 
     if (round.kind === 'waits') {

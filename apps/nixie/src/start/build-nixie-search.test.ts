@@ -46,7 +46,7 @@ async function setupTest(encoder: Encoder | null) {
   const buildParts = (next: Encoder | null) => {
     const notes = buildSearchNotebook('notes');
     const pins = buildSearchNotebook('pins');
-    const remembering = memory({ isOwner: (actor) => actor.id === 'owner' });
+    const remembering = memory({ isOwner: (actor) => actor.id === 'owner', ownerName: 'Robin' });
 
     const [texts, phrases] = remembering.uses.filter(
       (use): use is typeof use & SearchQueries => 'readHits' in use,

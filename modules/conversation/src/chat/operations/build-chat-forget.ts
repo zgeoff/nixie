@@ -1,3 +1,4 @@
+import { toSentenceStart } from '@heynixie/agent';
 import { done, refuse } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
@@ -8,7 +9,6 @@ import { forgetRefusal } from '../schema/forget-refusal.ts';
 import type { ForgetRefusal } from '../schema/forget-refusal.ts';
 import type { ChatKit, ChatScope, CreateConversationOptions } from '../types.ts';
 import { readMessageWords } from './read-message-words.ts';
-import { toSentenceStart } from './to-sentence-start.ts';
 import type { ChatThread } from './types.ts';
 
 // Erases what the message says, with every copy of it, and tells the assistant that it went. The

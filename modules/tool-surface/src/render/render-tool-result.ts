@@ -1,4 +1,4 @@
-import { renderOutsideFields, renderOutsideText } from '@heynixie/agent';
+import { renderOutsideFields, renderOutsideText, toSentenceStart } from '@heynixie/agent';
 import type { MarkedWords, SchemaNode } from '@heynixie/agent';
 import type { ActionResult } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
@@ -33,6 +33,8 @@ export interface ResultView {
   // The fields of the value that hold text from outside nixie, when the rest is nixie's own.
   readonly outside: readonly MarkedWords[];
 
+  // The user's configured name.
+  readonly ownerName: string;
   readonly wordRuling: NonNullable<ToolSurfaceOptions['wordRuling']>;
 }
 
@@ -46,6 +48,9 @@ export interface RenderedResult {
 export function renderToolResult(result: ActionResult, view: ResultView): RenderedResult {
   invariant(result.kind !== 'diverged', 'a regular tool use passes no key, so it never diverges');
 
+  const owner = view.ownerName;
+  const ownerAtStart = toSentenceStart(owner);
+
   return match(result)
     .returnType<RenderedResult>()
     .with({ kind: 'done' }, () => ({ isError: false, text: renderValue(view) }))
@@ -54,22 +59,23 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
     .with({ kind: 'denied' }, (denied) => ({
       isError: true,
       text:
-        view.wordRuling(denied.reason, 'denied') ?? `This call was refused: ${denied.reason.text}`,
+        view.wordRuling(denied.reason, 'denied', ownerAtStart) ??
+        `This call was refused: ${denied.reason.text}`,
     }))
     .with({ kind: 'rejected' }, (rejected) => ({
       isError: true,
       text:
         rejected.earlierShortID === undefined
-          ? renderWithNote('This call was rejected by the owner, so it did not run.', rejected.note)
-          : `The owner declined this same action earlier in this run (\`${rejected.earlierShortID}\`), so it asks nothing more. Do not propose it again.`,
+          ? renderWithNote(`This call was rejected by ${owner}, so it did not run.`, rejected.note)
+          : `${ownerAtStart} declined this same action earlier in this run (\`${rejected.earlierShortID}\`), so it asks nothing more. Do not propose it again.`,
     }))
     .with({ kind: 'withdrawn', by: { kind: 'changed' } }, () => ({
       isError: true,
-      text: 'What this call acts on changed before the owner answered, so it did not run. Look at it again, and call afresh if you still want to.',
+      text: `What this call acts on changed before ${owner} answered, so it did not run. Look at it again, and call afresh if you still want to.`,
     }))
     .with({ kind: 'withdrawn', by: { kind: 'forget' } }, () => ({
       isError: true,
-      text: 'Something this call was about was forgotten before the owner answered, so it did not run.',
+      text: `Something this call was about was forgotten before ${owner} answered, so it did not run.`,
     }))
     .with({ kind: 'withdrawn' }, () => ({
       isError: true,
@@ -77,13 +83,16 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
     }))
     .with({ kind: 'expired', source: 'operation' }, () => ({
       isError: true,
-      text: 'The time this call was for passed before the owner answered, so it did not run.',
+      text: `The time this call was for passed before ${owner} answered, so it did not run.`,
     }))
     .with({ kind: 'expired' }, () => ({
       isError: true,
-      text: 'The owner did not answer in time, so this call did not run.',
+      text: `${ownerAtStart} did not answer in time, so this call did not run.`,
     }))
-    .with({ kind: 'sending' }, (sending) => ({ isError: false, text: renderSending(sending) }))
+    .with({ kind: 'sending' }, (sending) => ({
+      isError: false,
+      text: renderSending(sending, owner),
+    }))
     .with({ kind: 'sent' }, (sent) => renderSent(sent, view))
     .with({ kind: 'invalid' }, (invalid) => ({
       isError: true,
@@ -136,13 +145,18 @@ function renderAsked(asked: Extract<ActionResult, { kind: 'asked' }>, view: Resu
     return waiting;
   }
 
-  const why = view.wordRuling(asked.reason, 'held') ?? `Held because ${asked.reason.text}.`;
+  const why =
+    view.wordRuling(asked.reason, 'held', toSentenceStart(view.ownerName)) ??
+    `Held because ${asked.reason.text}.`;
 
   return `${waiting} ${why}`;
 }
 
-function renderSending(sending: Extract<ActionResult, { kind: 'sending' }>): string {
-  const why = pickHoldText(sending.heldBy ?? []);
+function renderSending(
+  sending: Extract<ActionResult, { kind: 'sending' }>,
+  ownerName: string,
+): string {
+  const why = pickHoldText(sending.heldBy ?? [], ownerName);
 
   const standing =
     why === null
