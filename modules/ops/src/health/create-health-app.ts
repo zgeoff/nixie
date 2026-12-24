@@ -22,6 +22,11 @@ export interface HealthChecks {
   readonly log: Logger;
 }
 
+// A start or an index rebuild can keep the database's queue busy for seconds, and three failed
+// liveness probes restart nixie, so liveness waits longer than readiness. Keep this under the 10 s
+// that the Kubernetes liveness probes wait.
+const livenessTimeoutMs = 8000;
+
 export function createHealthApp(checks: HealthChecks) {
   const timeoutMs = checks.timeoutMs ?? 2000;
   const clock = checks.clock ?? systemClock;
@@ -31,7 +36,7 @@ export function createHealthApp(checks: HealthChecks) {
     .get('/health/live', async () => {
       const report = await checkParts(
         { process: checkProcess, ...checks.liveness },
-        timeoutMs,
+        livenessTimeoutMs,
         clock,
       );
 

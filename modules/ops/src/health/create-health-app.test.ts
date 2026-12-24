@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import type { Logger } from '@heynixie/logger';
 import { waitForCondition } from '@heynixie/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import type { PartReport } from '../types';
 import { createHealthApp } from './create-health-app';
 
 test('it answers readiness with 200 and every part when all are ready', async () => {
@@ -227,6 +228,88 @@ test('it answers liveness per part, apart from readiness', async () => {
     parts: {
       process: { isReady: true, reason: null },
       database: { isReady: false, reason: 'the check failed: Error' },
+    },
+  });
+});
+
+test('it answers liveness with 200 when a busy database answers after 7 seconds', async () => {
+  const clock = createFakeClock({ startMs: 0 });
+  const query = Promise.withResolvers<PartReport>();
+
+  const app = createHealthApp({
+    liveness: {
+      database: () => query.promise,
+    },
+    readiness: {
+      database: () => Promise.resolve({ isReady: true, reason: null }),
+      definitions: () => Promise.resolve({ isReady: true, reason: null }),
+    },
+    dependencies: {
+      imp_host: () => Promise.resolve({ isReady: true, reason: null }),
+      conversation_imp: () => Promise.resolve({ isReady: true, reason: null }),
+      disk: () => Promise.resolve({ isReady: true, reason: null }),
+      backups: () => Promise.resolve({ isReady: true, reason: null }),
+    },
+    advisory: {
+      conversation_turns: () => Promise.resolve({ isReady: true, reason: null }),
+    },
+    clock,
+    log: () => {},
+  });
+
+  const pending = app.handle(new Request('http://nixie/health/live'));
+
+  await waitForCondition(() => clock.countPending() === 1);
+
+  clock.advance(7000);
+  query.resolve({ isReady: true, reason: null });
+
+  const response = await pending;
+
+  expect(response.status).toBe(200);
+});
+
+test('it answers liveness with 503 when the database takes 8 seconds', async () => {
+  const clock = createFakeClock({ startMs: 0 });
+  const query = Promise.withResolvers<PartReport>();
+
+  const app = createHealthApp({
+    liveness: {
+      database: () => query.promise,
+    },
+    readiness: {
+      database: () => Promise.resolve({ isReady: true, reason: null }),
+      definitions: () => Promise.resolve({ isReady: true, reason: null }),
+    },
+    dependencies: {
+      imp_host: () => Promise.resolve({ isReady: true, reason: null }),
+      conversation_imp: () => Promise.resolve({ isReady: true, reason: null }),
+      disk: () => Promise.resolve({ isReady: true, reason: null }),
+      backups: () => Promise.resolve({ isReady: true, reason: null }),
+    },
+    advisory: {
+      conversation_turns: () => Promise.resolve({ isReady: true, reason: null }),
+    },
+    clock,
+    log: () => {},
+  });
+
+  const pending = app.handle(new Request('http://nixie/health/live'));
+
+  await waitForCondition(() => clock.countPending() === 1);
+
+  clock.advance(8000);
+
+  const response = await pending;
+  const body = await response.json();
+
+  expect(response.status).toBe(503);
+
+  expect(body).toStrictEqual({
+    status: 'unready',
+    parts: {
+      process: { isReady: true, reason: null },
+      database: { isReady: false, reason: 'the check took longer than 8000 ms' },
     },
   });
 });

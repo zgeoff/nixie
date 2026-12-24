@@ -92,12 +92,13 @@ spec:
               port: http
             periodSeconds: 5
             failureThreshold: 60
+          # longer than the 8 s that nixie gives its database to answer
           livenessProbe:
             httpGet:
               path: /health/live
               port: http
-            periodSeconds: 10
-            timeoutSeconds: 3
+            periodSeconds: 30
+            timeoutSeconds: 10
             failureThreshold: 3
           readinessProbe:
             httpGet:

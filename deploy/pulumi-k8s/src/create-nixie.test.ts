@@ -102,6 +102,7 @@ test("it registers nixie's StatefulSet on the Service, the ConfigMap and the Sec
               livenessProbe: {
                 httpGet: { path: '/health/live', port: 8080 },
                 periodSeconds: 30,
+                timeoutSeconds: 10,
                 failureThreshold: 3,
               },
               readinessProbe: {
