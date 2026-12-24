@@ -103,8 +103,8 @@ tapLevels: { 'wallet.open-locked': 'fresh' },
 - **A payment names a saved view of the checkout.** The rules, the card you approve and the fill all
   use the total the assistant read. The browser reads the total again just before it types and just
   before it presses pay, as in v1.
-- **Exchange rates are fetched once a day, while you have a card.** The rules judge a payment from
-  what nixie has stored, so they can't wait for a rates site. v1 fetched one for each payment.
+- **Exchange rates are fetched once a day.** The rules judge a payment from what nixie has stored,
+  so they can't wait for a rates site. v1 fetched one for each payment.
 
 Everything else stays as in v1. A builder could overlook these:
 
@@ -127,7 +127,6 @@ Everything else stays as in v1. A builder could overlook these:
 - **Budgets and the times you lifted one,** with the tool that set them and their field on old
   purchases. You set limits at your bank.
 - **The refusal texts for card fields that no longer exist.**
-- **Cards that show while the wallet is off.** The vault offers cards only beside a wallet.
 
 ## Choices only you can make
 
@@ -261,9 +260,9 @@ gone.
 
 - Amounts are whole millionths of a currency unit. A price is the amount times the day's rate, plus
   the margin, rounded up. A month is a UTC month.
-- The worker `rates` looks every hour, and asks the site when you have a card and it has no rate
-  from today. Its `reaches` names the rates site. It asks for every currency at once, so the site
-  doesn't learn what you buy.
+- The worker `rates` looks every hour, and asks the site when it has no rate from today. Its
+  `reaches` names the rates site. It asks for every currency at once, so the site doesn't learn what
+  you buy.
 - When the site is silent, the last rate stays in use for a week. After that a payment in another
   currency has no price, so it asks. A purchase keeps the rate and its date.
 

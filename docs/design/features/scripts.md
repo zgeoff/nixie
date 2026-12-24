@@ -253,8 +253,9 @@ module, so no feature handles scripts by itself.
 Built: the sandbox, its limits and its clean-up, files in and out, sending, forgetting, the card and
 the import of v1's code runs. Step 40c finishes scripts. What is left needs no change to the core:
 
-1. **The result and the sending.** Give the result the fields above, refuse to send a kept stream, fix
-   the two faults above, and let threads send files without a code image. This waits for nothing.
+1. **The result and the sending.** Give the result the fields above, refuse to send a kept stream,
+   fix the two faults above, and let threads send files without a code image. This waits for
+   nothing.
 2. **Notes and skills.** Add `readNote`, `readSkill`, `isPrivate` and the card's lines, once the
    notebook and skills ports give their halves.
 3. **Pages.** Add `readPage` with web search and fetch.
@@ -270,6 +271,8 @@ Bring these v1 tests across, from `modules/connectors/src/code/`:
   - `it refuses a skill that the calling task has not pinned, before it creates a sandbox`
   - `it copies the stored text of a page of the session into the work folder`
   - `it refuses a page that the session does not hold, before it creates a sandbox`
+  - `it returns a stream past 32 KiB as a file that counts toward neither files limit`
+- From `build-file-send-tool.test.ts`: `it refuses a kept stream of a code run`.
 - From `build-code-run-body-fields.test.ts`, the skills by name on the card.
 
 Write new tests for a private note, for 4 tables beside a chart, for a forget of a note during and

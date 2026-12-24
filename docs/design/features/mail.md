@@ -65,7 +65,7 @@ await assistant.act('mail.send', {
   subject: 'Saturday',
   text: 'Is 10 fine?',
 });
-// → { mailID: 'mai_4k2p', threadID: 'mth_8s1d', replyWakesUntilMs: 1804000000000 }
+// → { mailID: 'mai_4k2p', threadID: 'mth_8s1d', replyWaitID: 'wai_7c3n', replyWakesUntilMs: 1804000000000 }
 
 // triggers_set, which threads has built as threads.wait
 await assistant.act('threads.wait', {
@@ -80,6 +80,7 @@ const mail = createMail({
   host: fastmailHost, // adapters/mailhost-fastmail, or a host in memory for tests
   tagLinks: web.tagLinks, // NEW, in the web feature: each link becomes a link ID
   isYours: places.isOwn, // for a wait on @owner. A ListKeeper, wired here and not imported
+  // The deployment may set each of these three, as in v1. These are the defaults.
   pollEveryMs: 30_000,
   replyWindowMs: 15 * MINUTE_MS,
   replyWakeMs: 7 * DAY_MS,
@@ -126,6 +127,9 @@ createRules({ /* … */ placeLists: { /* …the lists of places */ '@assistant':
   lets the token follow any host with the right ending.
 - **A wait for a mail thread that you forgot is refused**, with the reason. Otherwise the assistant
   would wait for something that never comes.
+- **Mail waits use the same three tools as every other wait**: `triggers_set`, `triggers_list` and
+  `triggers_stop`. v1 has wake tools of mail's own. Setting a wait still returns the matching mail
+  of the last 10 minutes.
 - **A page lists the mailbox's mail, so you can forget one.** v1 has no mail page, and you forget a
   mail from its record in the log.
 
@@ -138,15 +142,13 @@ Everything else stays as in v1. A builder could overlook these:
 - Mail that arrives during a pause is stored, and wakes nobody until you resume.
 - A mail's HTML is read in a sandbox. When that fails, the plain text is used. A mail that has
   neither stays unread, and the read fails.
+- A sent mail's result names the wait for its reply, so the assistant can stop that wait.
+- A reply's subject gets `Re:` only when it has none yet.
 
 ### What shouldn't come along
 
-- **Wake tools of mail's own.** `triggers_set`, `triggers_list` and `triggers_stop` do the same for
-  every feature.
-- **The lock that keeps the poll and a send apart.** v2 stores a mail before it sends it, so a fast
-  reply always finds its thread and its wait.
-- **The hook that lets a mail service announce new mail.** No adapter fills it, and the poll runs
-  every 30 seconds.
+- **The hook that lets a mail service announce new mail.** Only the test host fills it. The Fastmail
+  adapter doesn't, so real mail comes by the poll.
 
 ## Choices only you can make
 
@@ -176,7 +178,7 @@ Everything else stays as in v1. A builder could overlook these:
   → { from; to; toTotal; cc; ccTotal; subject; threadID; text; part; parts;
       attachments: { number; name; bytes }[]; attachmentsTotal }
 
-'mail.save-attachment': { mailID; number } → { fileID; name; bytes }
+'mail.save-attachment': { mailID; number } → { fileID; name; bytes; mediaType }
 
 'mail.send': {
   to: string[]; // 1 to 20
@@ -184,7 +186,7 @@ Everything else stays as in v1. A builder could overlook these:
   text: string; // up to 100,000 characters
   files?: FileID[]; // up to 10, and 25 MiB together
   replyWake?: string; // '1m' to '3650d', or 'off'. 7 days when left out
-} → { mailID; threadID; replyWakesUntilMs: number | null }
+} → { mailID; threadID; replyWaitID: WaitID | null; replyWakesUntilMs: number | null }
 
 'mail.reply': { mailID; text; files?; replyWake? } → as mail.send
 
@@ -208,8 +210,9 @@ Everything else stays as in v1. A builder could overlook these:
 - `mail.list` opens stored mail 50 at a time, newest first, until its page is full. No index holds
   the words.
 - `mail.read` shows up to 50 addresses of each list and 50 attachments, each cut at 1,000
-  characters. A part holds 20,000 bytes. It turns HTML into text in `prepare`, and tags the links,
-  picks the part and marks the mail read in `apply`. A failed read leaves the mail unread.
+  characters. A part holds 20,000 bytes. When nixie could read only the start of a mail, the text
+  ends with a line that says so. It turns HTML into text in `prepare`, and tags the links, picks the
+  part and marks the mail read in `apply`. A failed read leaves the mail unread.
 
 ### Sending
 
@@ -227,13 +230,15 @@ apply: async (tx, input) => {
   const mail = tx.newSubject('mail.mail'); // the Message-ID is built from it
   const threadID = await writeQueued(tx, mail, input); // the row that a reply finds
 
-  if (input.replyWake !== 'off') {
-    await triggers.setForAsker(tx.wired, tx.action, {
-      key: mail.id, name: 'arrived', match: { threadID }, windowMs: options.replyWindowMs, copies: [mail],
-    });
-  }
+  const replyWakeMs = readReplyWakeMs(input, options); // null for 'off'
 
-  return tx.send(toIntent(mail, input, tx.nowMs)); // one Date for every attempt
+  const wait = replyWakeMs === null ? null : await triggers.setForAsker(tx.wired, tx.action, {
+    key: mail.id, name: 'arrived', match: { threadID }, copies: [mail],
+    windowMs: Math.min(options.replyWindowMs, replyWakeMs), // a window can't outlast its wait
+  });
+
+  // one Date for every attempt, and the wait's ID, which the result gives back
+  return tx.send(toIntent(mail, input, { nowMs: tx.nowMs, replyWakeMs, wait }));
 },
 send: {
   retry: { kind: 'never' }, // a plain refusal still gets 5 tries. An uncertain one asks you
@@ -253,7 +258,11 @@ send: {
 ```
 
 - **The card** says "Send a mail to Sam" and shows the people, the subject, the text, each file with
-  its size, and how long an answer wakes the assistant. You can edit the subject and the text.
+  its size, such as `plan.pdf (1.2 MiB)`, and how long an answer wakes the assistant. That line adds
+  "the default" when the assistant named no length. You can edit the subject and the text.
+- **A reply** is refused when the original has no sender address that a mail can go to.
+- **A fast reply** always finds its thread and its wait, because both are stored before the mail
+  goes.
 - **Before it sends**, an attempt compares `intent.to` with `context.destinations`, reads each file,
   and checks that the original of a reply still stands. If one fails, it throws `SendRefusedError`,
   and nothing goes.

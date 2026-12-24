@@ -30,6 +30,13 @@ await act('models.choose', {
   contextWindows: { conversation: 300_000, task: 150_000 }, // NEW, in models. In tokens
 });
 
+// NEW, in models: a model that the provider's list doesn't have yet, or has wrong
+await act('models.set-model', {
+  provider: 'openrouter',
+  id: 'garden/thistle-2',
+  model: { contextWindow: 256_000, efforts: ['low', 'high'], prices: { input: 1.5, output: 6 } },
+});
+
 await act('models.read', {});
 // → { providers: [{ id: 'claude-plan', name, state: 'ended', connect: 'paste', signIn: null,
 //       account, fingerprint, lastDay, asks, pricesFrom,
@@ -55,6 +62,8 @@ const models = createModels({
       adjust: { 'garden/moss-mini': { pictures: { count: 4, bytes: 8 * MiB } } },
     }),
     createDeploymentProvider({ profile, contextWindow, within, readKey }), // a model at home
+    // id and name are NEW, in the adapter, so that you can have more than one
+    createDeploymentProvider({ id: 'attic', name: 'Attic server', profile: other, contextWindow }),
   ],
   first: { choice, readKey }, // optional: a key and a model that the deployment gives
   copies: createRequestCopies({ storage, days: 7, bytes: 2 * GiB, scrubText }), // optional
@@ -64,23 +73,32 @@ const models = createModels({
 ```ts
 // What others take from it, wired in the distribution
 models.readModel; // the agent: the model a request goes to, or why it waits
-models.listTaskModels; // tasks: the names, what each is for, and which ask first
+models.listTaskModels; // tasks, and the assistant's list: the names, what for, and which ask first
 models.readWaiting; // notifications: one notice when a provider needs you
 models.findPrice; // spending
 models.noteRequestEnded; // the agent: a request that the provider refused for its key
 models.check; // health: a key file that is missing or empty
 ```
 
-Only you, in the app, may call the operations. The assistant and its tasks may call none, so this
-feature has no tools and puts up no card. `models.connect` widens what nixie can reach, so the rules
-ask for a tap, and a recent one counts.
+```ts
+// NEW, in models. The assistant's one operation here, found by a search
+await act('models.list-for-tasks', {});
+// → { models: [{ name: 'careful', about: 'Slow and thorough. …', asksFirst: true }] }
+
+surfaces: [createToolSurface({ startsLoaded: [] })];
+```
+
+The assistant and a task that may start tasks may call `models.list-for-tasks`. Only you, in the
+app, may call the others. `models.connect` widens what nixie can reach, so the rules ask for a tap,
+and a recent one counts. Nothing here puts up a card.
 
 ## What changes from v1, and why
 
 - **You choose models on a page.** v1 reads them from its config, so each change needs an edit and a
   restart.
 - **Each provider brings its own list of models, windows and prices.** v1 has you type each model's
-  address, window and prices, which are the same for everyone.
+  address, window and prices, which are the same for everyone. You can still type in a model that is
+  too new for the list.
 - **You sign in to a ChatGPT plan with a button and a code.** v1 needs a command on the host.
 - **A task waits when the model's sign-in has ended, and goes on after you fix it.** v1 fails it
   after three tries, though nothing is wrong with the task.
@@ -89,7 +107,9 @@ ask for a tap, and a recent one counts.
 - **You set the window for the conversation and for tasks apart from the model.** In v1 the window
   is part of a model's entry, so a smaller one for tasks takes a second entry for the same model.
 - **The warning before a key's last day comes 14 days ahead.** v1 gives three, which is short when
-  you are away.
+  you are away. The distribution can set another number, as v1's config can.
+- **A model has no second name.** In v1 you name an entry for each model, and pick by that name.
+  Here you pick the model itself, and only a task model has a name of yours.
 - **A model with no price may do a task that has no dollar limit.** v1 refuses to start with one on
   the task list. A model at home costs nothing for a request, so there is no price to give.
 
@@ -97,6 +117,9 @@ Everything else stays as in v1. These are easy to overlook:
 
 - You can give each named task model a description that the assistant reads, and mark one to ask you
   first.
+- The assistant can list the task models before it starts a task.
+- A model can be used on the day it comes out, before nixie's list has it.
+- You can have several models at home.
 - You can pin a model to one provider behind OpenRouter, for its price or its speed.
 - You can set how long the provider keeps the prompt cache.
 - The page shows a key's fingerprint and never the key.
@@ -111,12 +134,8 @@ Everything else stays as in v1. These are easy to overlook:
 
 - **The model gateway.** nixie holds the plan sign-ins and renews them itself, so there is no second
   program to install, back up and sign in to.
-- **The gateway's spending caps, and the limits on turns for each day and month.** The provider's
-  own account has a cap that holds even when nixie is wrong. A task keeps its own limits in nixie.
-- **The `model.list` tool.** The tool that starts a task names the task models and says what each is
-  for, so the assistant needs no second call. Image models belong to the images feature.
-- **Named profiles.** You pick a model by its own name, so there is nothing to name twice. A task
-  model has a name of yours because the assistant picks it by that name.
+
+The caps on all spending and all turns belong to [spending](./spending.md).
 
 ## The detail a builder needs
 
@@ -137,6 +156,32 @@ In `models.choose`, what you leave out stays as it is, and `null` for a name in 
 it. A name is a lowercase word, such as `careful` or `deep-work`. You may choose a model whose
 provider isn't connected yet, and the role then waits for it.
 
+Two more are NEW, in models:
+
+| Operation               | Input                                 | Output                               | Refuses                             |
+| ----------------------- | ------------------------------------- | ------------------------------------ | ----------------------------------- |
+| `models.set-model`      | `provider`, `id`, `model` (or `null`) | `null`                               | `no-provider`, `no-model`, `in-use` |
+| `models.list-for-tasks` | none                                  | `name`, `about`, `asksFirst` of each |                                     |
+
+### A model that isn't on the list (NEW)
+
+```ts
+model: {
+  contextWindow: number;
+  efforts: Effort[];
+  prices?: { input; output; cachedInput?; cacheWrite?; cacheWrite1h? }; // dollars a million tokens
+  pictures?: { count; bytes } | null; // null for a model that sees none
+  canLoadTools?: boolean; // false for one that can't load a tool in mid-conversation
+}
+```
+
+- The provider sets the address, the API and the key, so you type none of them.
+- An entry for a listed model replaces what the list says of it. `null` goes back to the list, or
+  removes a model that the list doesn't have, and is refused as `in-use` while a choice names it.
+- With no price it is like a model at home: a dollar limit can't hold it.
+- The entries are in the settings of `models`. The provider adapter takes them, builds the request
+  for an unlisted model as it does for the model at home, and counts its cost from your prices.
+
 ### The context window (NEW, in models)
 
 - `contextWindows` has a number or `null` for `conversation` and for `task`. `null` is the model's
@@ -155,6 +200,8 @@ are NEW:
 
 - **Task models.** Add, change and remove each one, with its name, its model and effort, what it is
   for, and "Ask me before a task uses it". Removing one says that a task already on it waits.
+- **Another model.** Under each provider, "Add a model" takes the ID, the window, the efforts and
+  the prices, with the pictures and tools folded away. The same form changes a listed one.
 - **More settings, folded away under each choice.** The prompt cache is kept for minutes or for an
   hour. "Only from" pins the one provider behind OpenRouter, and shows only where `canPinUpstream`
   is set. Both go when you change the model, because they belong to it.
@@ -202,7 +249,11 @@ parts are built. These steps are left:
 2. Add `contextWindows` to `models.choose`, `models.read` and `readModel`, and to the page.
 3. Add the form for task models.
 4. Add the cache time and the pinned provider to each choice.
-5. Show the coming last day as a warning.
+5. Show the coming last day as a warning, and let `createModels` take `warnDays`, which is 14 when
+   left out.
+6. Add `models.set-model`, with what the provider adapter needs for it, and the form.
+7. Let `createDeploymentProvider` take an `id` and a `name`, with `home` when left out.
+8. Add `models.list-for-tasks`, and grant it to the assistant and to tasks that start tasks.
 
 `listTaskModels`, `readWaiting`, the small role and `findPrice` are built and wait for tasks,
 notifications, activity and spending to use them.
@@ -215,6 +266,8 @@ Tests:
   `apps/server/src/connection/pick-model-credential-expiry.test.ts`,
   `apps/server/src/conversation/build-model-list-tool.test.ts`, for the descriptions and the entries
   that ask, and `apps/model-gateway/src/login/run-chatgpt-login.test.ts`.
+- Add tests that a model you typed in answers and is priced, that one in use isn't removed, and that
+  the assistant's list has a model that asks first.
 - Add tests that a window above the model's gives the model's own, that a named task model takes the
   one for tasks, and that stored choices from before the setting still open.
 - Add page tests to `apps/web/src/features/models/models-page.test.tsx` for each new part.

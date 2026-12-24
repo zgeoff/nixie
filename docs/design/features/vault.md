@@ -10,7 +10,8 @@ without a tap of your passkey.
 ```ts
 // The assistant, on a page it has read. nixie types and presses the control in one step.
 await assistant.act('vault.sign-in', { viewID: 'vue_3k9a', entryID: 'acc_7k2d', submit: 'E9' });
-// → { status: 'signed-in' | 'next-step' | 'stayed', page: { text } }
+// → { status: 'signed-in' | 'next-step' | 'stayed', filled: ['username', 'password'],
+//     page: { address, text }, message?, fields? }  the last two when the page stayed
 
 await assistant.act('vault.sign-up', {
   viewID: 'vue_3k9a',
@@ -22,6 +23,7 @@ await assistant.act('vault.sign-up', {
 // → { status, entryID: 'acc_9m4t', isPending: false, page }
 
 await assistant.act('vault.change-password', { viewID, entryID, submit: 'E9' });
+// → { status: 'changed' | 'stayed', … }
 await assistant.act('vault.add-site', { viewID, entryID }); // always asks you
 
 // You, on the Vault page.
@@ -70,7 +72,8 @@ export interface VaultOptions {
   // Which secrets another feature's operation opens, for the key that a tap brings.
   readonly opens: Readonly<Record<string, WiredReadPort<[input: unknown], readonly string[]>>>;
 
-  readonly takesCards: boolean; // whether there is a wallet to use them
+  readonly takesCards: boolean; // false while the wallet is off. Stored cards are then listed and nothing else
+  readonly defaultGroup?: string; // the group a new vault starts with, named 'default' when left out
   readonly passkeys: PasskeyPorts; // isPasskeyLive, readAskedAction and readActionWork, as secrets takes them today
   readonly pendingNoticeAfterMs?: number; // 7 days
   readonly failedPagesKept?: number; // 50
@@ -147,12 +150,10 @@ tapLevels: {
 - **Changing a password makes the new one before anything is typed.** nixie stores it sealed beside
   the old one for the length of the fill, because secrets makes the value and the vault never holds
   it. The entry has one password before the fill and one after.
-- **A forget erases the entry at once, and the site's cookies go before the computer's next act.**
-  In v1 the whole forget stayed open until a browser had cleared them.
+- **A forget erases the entry's words at once.** The computer then clears the site's cookies, and
+  tries again until it has. In v1 the whole forget stayed open until then.
 - **A rule names the sites that a task may sign up on,** as one of the task's own rules. v1 read
   them from a list in the task's definition, named `@task`.
-- **A nixie without the vault has no locks.** v1 kept a passkey from being removed while the vault
-  was switched off. Leaving the vault out now leaves nothing to guard.
 
 Everything else stays as in v1. A builder could overlook these:
 
@@ -164,24 +165,14 @@ Everything else stays as in v1. A builder could overlook these:
 - A password shorter than 8 characters is saved, and stays readable in results. The entry carries a
   warning that says so. A locked one says that its length is unknown.
 - Moving an entry into a group whose rules allow more takes a tap.
+- With the wallet off, your cards stay listed and take no changes until it is back on.
+- With the vault off, a passkey can't be removed while a locked entry is stored, because it may be
+  the one that opens it.
 
 ### What shouldn't come along
 
 - **The locks of single passkeys, and their move to the shared lock.** They exist only in old
   stores.
-- **Rows for forgotten entries.** v1's page lists "Forgotten entry" with nothing in it. Activity
-  already says what you forgot.
-- **Cards that stay listed but frozen while the wallet is off.** A distribution without the wallet
-  offers no cards at all, so the page never shows one that nothing can use.
-- **The hourly look for unfinished sign-ups.** A timer set at the sign-up wakes once, when it is
-  due.
-- **The default group as a setting in a file.** You pick it on the page.
-
-## Choices only you can make
-
-- **Does the page show groups before you have a second one?** My pick is no. With one group, the
-  picker on each entry chooses nothing. The page shows "Add a group", and the pickers appear with
-  the second group.
 
 ## The detail
 
@@ -258,13 +249,17 @@ send: {
 },
 ```
 
-| The page after the press                      | Status      | Sign-up                 | Password change             |
-| --------------------------------------------- | ----------- | ----------------------- | --------------------------- |
-| moved, and asks for no password               | `signed-in` | the entry is ready      | the entry takes the new one |
-| moved, and asks for a password or a next step | `next-step` | the entry is ready      | the entry takes the new one |
-| stayed                                        | `stayed`    | the entry stays pending | the entry keeps the old one |
-| nothing was typed                             | refused     | the entry goes          | the entry keeps the old one |
+| The page after the press        | Status      | Sign-up                 | Password change             |
+| ------------------------------- | ----------- | ----------------------- | --------------------------- |
+| moved, and asks for no password | `signed-in` | the entry is ready      | the entry takes the new one |
+| moved, and asks for a password  | `next-step` | the entry is ready      | the entry takes the new one |
+| stayed                          | `stayed`    | the entry stays pending | the entry keeps the old one |
+| nothing was typed               | refused     | the entry goes          | the entry keeps the old one |
 
+- A change of a password answers `changed` in both cases where the page moved. A page that then asks
+  for a code from your mail or phone counts as `signed-in`.
+- When the page stayed, `message` says what to do next, and `fields` says what became of each field
+  on the page.
 - A change types the old password when the page has a field for it, and the new one in every field
   for a new password. So it also works on a page that a reset mail opens.
 - A page can move on and still have refused the password, or stay and have taken it. The next
@@ -309,6 +304,9 @@ interface SecretsOptions {
   // Asked before a fill or a reveal opens a sealed value. null opens nothing, and asks for a tap.
   readonly readSealKey?: (asked: { ref: string; actionID: ActionID }) => Uint8Array | null;
 }
+
+// How many sealed values are stored. An app with the vault off gives devices this for its passkeys.
+secretsService.countSealed; // WiredReadPort<[], number>
 ```
 
 - A lock covers one entry. For a card that is its three values, so one tap opens all three.
@@ -332,9 +330,8 @@ apply: async (tx, { entryID }) => {
 },
 ```
 
-- The computer clears the cookies and storage of those sites before its next act of any kind, so the
-  assistant is signed out by then. Until then the cookies can stay on a sleeping desktop, where
-  nothing uses them.
+- The computer clears the cookies and storage of those sites as soon as it can, and before any other
+  act. A sleeping desktop with nothing left to open it by clears them when it is next opened.
 - It clears a site that another entry also has. The assistant signs in again with that one.
 - A card has no site, so nothing is cleared for it.
 
@@ -356,7 +353,8 @@ of its lock. No table and no event holds a value.
 
 - **Entries** show the label, group, sites and username, with a mark for a card, a locked entry and
   a pending one. Each row has Reveal, Lock or Unlock, Forget, a group picker and New password.
-  Forget asks you to confirm.
+  Forget asks you to confirm. A forgotten entry stays in the list as "Forgotten entry", with its ID
+  and no words.
 - **Reveal** shows the value until you hide it or leave the page. The page keeps no copy.
 - **Add an entry** and **Add a card** are two forms. The card form asks for a label, the number, the
   expiry and the code, and says to set a spending limit at your bank.
@@ -402,7 +400,7 @@ Secrets, page fills, locks and the tap keys are built. The feature isn't. The
 [computer](computer.md) comes first, up to its ports for other features.
 
 1. Move the locks from secrets to the vault, with the events, the tables, the web server's option
-   and the hooks of devices. Stop and bring the shape back if secrets needs more than the four
+   and the hooks of devices. Stop and bring the shape back if secrets needs more than the five
    additions above.
 2. Entries, groups and the page, with add, edit, forget and reveal.
 3. Sign-in, inspect and the page of a failed fill.

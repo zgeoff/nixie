@@ -14,8 +14,8 @@ What is marked `NEW` isn't built. Instructions owns it, unless the comment names
 ```ts
 await act('instructions.read', { prompt: 'session' }); // NEW: prompt. Today it reads all at once
 // → { prompt: 'session', version: 6, isUsed: true, issues: [],
-//     parts: [{ name: 'conversation', text, isBuiltIn: false }, …],
-//     template: { text, isBuiltIn: true }, values: ['owner.name', …] }
+//     parts: [{ name: 'conversation', builtIn, yours, values: ['owner.name'] }, …],
+//     template: { builtIn, yours: null, values: ['parts.safety', …] } }
 
 await act('instructions.edit', {
   // NEW, in place of instructions.change
@@ -95,8 +95,8 @@ renderCompaction: async (_tx, _threadID, { words }) =>
 - **A changed prompt opens a new transcript at the next turn.** v1 changes the prompt under a
   conversation that goes on. A transcript keeps the prompt it opened with, so you can always see
   what the assistant was told.
-- **The card and the page say when a change replaces or leaves out the safety part.** v1 writes a
-  line in the operator's log, which you see only after the change, if at all.
+- **The card and the page also say when a change replaces or leaves out the safety part.** v1 says
+  it only in the operator's log, after the change.
 - **A part that a feature needs says so itself,** through `places`, `safetyDelivered` and `prompts`.
   A nixie without the notebook has no line about notes.
 
@@ -107,14 +107,14 @@ Everything else stays as in v1. These behaviours are easy to miss:
   prompt, so a second edit from an old version is refused.
 - A change is refused when it names a part or a value that the prompt doesn't have.
 - A task made without the persona has none, whatever its prompt says.
+- The operator's log gets a `prompts.safety_missing` line at each start and after each change, with
+  every prompt whose safety part is replaced or left out.
 - The persona has no built-in text to go back to. An empty one removes it.
 
 ### What shouldn't come along
 
 - **The pull request, its pending state, and the host's commands that list, approve and reject
   one.** A card does all of it.
-- **The log line for a missing safety part.** The card and the page say it to the person who
-  decides.
 - **The value `task.reportTargetSentence` and the list of retired names.** They serve only a prompt
   that you bring from v1, so the import takes them out as it converts the text.
 
@@ -142,9 +142,9 @@ Everything else stays as in v1. These behaviours are easy to miss:
   isUsed: boolean; // false when it has issues, and the built-in prompt serves
   issues: { path: string[]; message: string }[];
   safety: 'built-in' | 'replaced' | 'left-out' | null; // null: the prompt has no safety part
-  parts: { name: string; text: string; isBuiltIn: boolean }[]; // your text, else the built-in
-  template: { text: string; isBuiltIn: boolean };
-  values: string[]; // what {{ … }} may name
+  // The built-in text stays beside yours. values is what {{ … }} may name there
+  parts: { name: string; builtIn: string; yours: string | null; values: string[] }[];
+  template: { builtIn: string; yours: string | null; values: string[] };
 }
 
 // instructions.edit: TextEdit is the shared one that the notebook page shows
@@ -227,6 +227,9 @@ no event.
 
 - **The prompt changes while a card waits.** The card closes, because it was made from an older
   version. The assistant reads the prompt and asks again.
+- **The assistant edits the same prompt again while a card waits.** The new card takes the place of
+  the old one, and the assistant is told that the first edit didn't happen. When it still wants that
+  one, it asks again after your answer.
 - **You approve a card during a pause.** The change waits for the pause to end, and is checked again
   then.
 - **nixie stops during an edit.** The old version or the new one is in force, because a change is

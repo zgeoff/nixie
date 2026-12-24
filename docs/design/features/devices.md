@@ -71,20 +71,32 @@ const signedIn = createDevices({
   onSessionEnd: [notifications.handleSessionEnd, screens.handleSessionEnd, calls.handleSessionEnd],
   onLockByHand: [calls.handleLock],
   whileLocked: [{ operation: 'calls.hang-up', by: 'idle' }],
+
+  tapMinutes: 10, // NEW, in devices: how long a recent tap covers. Ten when left out
 });
 ```
 
 | Who                     | May call                                                                                                                         |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | You, in the app         | `issue-code`, `list`, `rename`, `revoke`, `sign-out`, `list-passkeys`, `revoke-passkey`, `read-lock`, `lock` and `set-auto-lock` |
-| The host's command line | `issue-operator-code`, which `nixie enrol-code` calls, and `sign-out-all`                                                        |
+| The host's command line | `issue-operator-code`, `sign-out-all`, and NEW: `list`, `rename`, `list-passkeys`, `revoke-passkey`                              |
 | A browser not signed in | `enrol`, with a code                                                                                                             |
 | A read-only token       | none of them                                                                                                                     |
 | The assistant or a task | none of them, so this feature has no tools and puts up no card                                                                   |
 
 The starter rules let a browser enrol (`allow-sign-in`) and the host make a code
 (`allow-host-codes`). The distribution's `tapLevels` ask a fresh tap for `devices.revoke-passkey`
-and `devices.set-auto-lock`, and no tap for `devices.issue-code`. You can change each of these.
+and `devices.set-auto-lock`, and no tap for `devices.issue-code`. You can change each of these. The
+host is asked for no tap.
+
+```sh
+# On the machine that runs nixie
+nixie enrol-code                        # a code that signs a browser in, or adds a passkey to one
+nixie sessions                          # NEW: the list, as JSON
+nixie session-label <session_id> <name> # NEW
+nixie passkeys                          # NEW: the list, as JSON
+nixie passkeys revoke <passkey_id>      # NEW: with no tap, for when every passkey is lost
+```
 
 ## What changes from v1, and why
 
@@ -94,8 +106,9 @@ and `devices.set-auto-lock`, and no tap for `devices.issue-code`. You can change
   on the host for the name, and its page makes a code only for a screen.
 - **The page says when a browser was last used, whether it is locked, and which browser signed it
   in.** With several laptops, those are what tell you which one to sign out.
-- **One code from the host signs you in and lets you add a first passkey.** v1 asks for a second
-  code, which proves the same thing again.
+- **One kind of code from the host signs you in and lets you add a passkey.** v1 has a second
+  command, `passkey-code`. A browser that is signed in already takes a code from `nixie enrol-code`
+  for a passkey too, so you needn't sign out first.
 - **A passkey works at `http://localhost`.** nixie on your own machine can then have one with no
   domain name.
 - **A call ends when any browser signs out the one it is on.** v1 ends it only when that browser
@@ -112,17 +125,9 @@ Everything else stays as in v1. These are easy to overlook:
 - A message keeps the name that its browser had when you sent it.
 - Two browsers with the same name also show their short IDs.
 
-### What shouldn't come along
+## A choice only you can make
 
-- **The host commands that list and rename browsers.** The page does both. The host keeps only what
-  you need when no browser is signed in.
-- **The host commands that list and remove passkeys, and the one that makes a passkey code.** After
-  you lose them all, sign in with `nixie enrol-code` and add a new passkey. The page then offers to
-  remove the old ones. No command removes a passkey while every browser is out of reach.
-
-## Choices only you can make
-
-**1. When you sign out of the browser you are using, should the browsers that it signed in stay?**
+**When you sign out of the browser you are using, should the browsers that it signed in stay?**
 Today they all end, as they do when you sign a browser out from another one.
 
 - **They stay (my pick).** Signing yourself out is tidying up. If your laptop set up a tablet in the
@@ -134,14 +139,6 @@ Today they all end, as they do when you sign a browser out from another one.
 
 This page describes the second, which is built. The first changes `devices.sign-out` alone: it ends
 its own session and that session's unused codes.
-
-**2. Should your nixie be able to set how long a tap lasts?** v1 has a setting for it. v2 is built
-with ten minutes for everyone.
-
-- **Yes (my pick).** `createDevices` takes `tapMinutes` (NEW, in devices), and leaving it out gives
-  ten. How often you tap is a matter of taste, and the number is already in one place.
-- **No.** The rules already say which actions take a fresh tap, a recent one or none, so ten minutes
-  matters less.
 
 ## The detail a builder needs
 
@@ -200,8 +197,8 @@ browser made its code. A session of a kind other than the first shows its kind.
 **Passkeys.** Each row has its label, whether it is synced between your devices, how it was allowed,
 when it was added and when it was last used. Removed ones are at the end, with the day they ended.
 
-- "Add a passkey" asks for a label, then a tap of one you have. With none, it says to sign in with a
-  code from `nixie enrol-code`.
+- "Add a passkey" asks for a label, then a tap of one you have. With none, it asks for a code from
+  `nixie enrol-code`.
 - A passkey with something in `neededFor` has no "Remove", and says what needs it.
 - "Remove" on a passkey that is synced says that this doesn't delete it from your password manager.
 - After you add a passkey in a session from a host code, the page offers to remove the others. When
@@ -242,7 +239,11 @@ steps are left:
    Move it beside the passkey dialog, where this page can call it, and leave the copy of the lock's
    key to the vault.
 4. Move the automatic lock form here.
-5. Give `createDevices` its three passkey hooks from the vault when the locks move there.
+5. Grant the host the four operations and add the commands. They go to the running nixie over its
+   local socket, as `nixie enrol-code` does. A removal that something locked still needs is refused
+   there too, and the command prints what needs it.
+6. Add `tapMinutes`, in place of the constant.
+7. Give `createDevices` its three passkey hooks from the vault when the locks move there.
 
 Each `onSessionEnd`, `onLockByHand` and `whileLocked` entry comes with its own feature.
 
@@ -251,7 +252,10 @@ Tests:
 - Port what these v1 tests prove: `apps/web/src/device/add-device-page.test.tsx`,
   `apps/web/src/passkey/passkey-list.test.tsx`, the `passkey-add-form` tests beside it, and
   `apps/web/src/routes/passkeys.browser.test.ts`.
-- The rules behind the operations are proven in `modules/devices/src`, so add nothing there.
+- Port the v1 tests of the commands: `create-session-commands.heavy.test.ts` and
+  `create-passkey-commands.heavy.test.ts` in `apps/server/src/cli/`.
+- The rules behind the operations are proven in `modules/devices/src`, so add there only a test of
+  `tapMinutes`.
 - Add page tests for a sign-out that names two levels of browsers, one that ended a browser the page
   hadn't seen, `reused`, a removal refused with `needed`, and two rows with one name.
 

@@ -57,14 +57,15 @@ export function createGoogle(options: GoogleOptions) {
     },
   });
 
-  const workers = [pollMail, dropOldCopies];
+  const workers = [pollMail, checkAccounts, dropOldCopies];
   const feature = kit.feature({ about, operations, projections, workers });
 
-  return { feature, readOwnPlaces, readAccounts, check };
+  return { feature, readOwnPlaces, readAccounts, statusContext, check };
 }
 
 interface GoogleOptions {
   news: { threadID: string }; // who hears that an account broke, as the rules feature takes it
+  runType: SubjectType; // 'tasks.run', so the news can count the task runs that went without
   returnURL: string | null; // buildSignInReturnURL(origin), for the page to show
   tagLinks: WiredPort<[action: ActionOrigin, text: string], string>; // web fetch's link IDs
   htmlImage: string;
@@ -84,7 +85,8 @@ interface GoogleOptions {
 | `threads`         | `drive-search`, `drive-read`, `drive-create`, `drive-change`, `drive-trash`                                                                                         |
 
 `threads` is the conversation and tasks, as in the capabilities table. `NIXIE_TRIGGERS` lists the
-trigger too. The distribution also writes the rules:
+trigger too. Only the `context` caller may use `google.read-status`, and no model sees it as a tool.
+The distribution also writes the rules:
 
 ```ts
 // apps/nixie, the starter rules. The existing allow-reads covers every search and read.
@@ -105,12 +107,14 @@ trigger too. The distribution also writes the rules:
 // apps/nixie, build-nixie-features.ts
 const google = createGoogle({
   news: { threadID: CONVERSATION_THREAD_ID },
+  runType: 'tasks.run',
   returnURL: origin === null ? null : buildSignInReturnURL(origin),
   tagLinks: web.tagLinks,
   // …the image and the four times
 });
 createPlaces({ own: [google.readOwnPlaces, …] }); // your Google addresses count as yours
 createHealth({ checks: [google.check, …] });
+makeContextReader({ …, googleStatus: google.statusContext }); // beside memory's and the skills'
 ```
 
 ## What changes from v1, and why
@@ -127,8 +131,12 @@ createHealth({ checks: [google.check, …] });
   done when the file is in the trash.
 - **The passkey tap for a new account comes before you leave for Google.** The return from Google is
   no action of yours, so it can't take a tap. v1 opened a page to finish the connection.
-- **What has begun finishes when you turn an account off.** Nothing new starts. v1 stopped a job of
-  several requests halfway, which left it half done.
+- **An event with guests uses the same tool as one without.** v1 had two for each change, because a
+  tool's effect was fixed. In v2 each action says whom it reaches, so the card and the rules stay as
+  they were.
+- **Gmail's three wake tools are the ones that every trigger shares.** With several accounts, a wait
+  has to name one, as in v1. A wait you set while you had one account names none, so it also hears
+  an account you connect later, where v1 fixed it to the one you had.
 - **Mail that hasn't gone 24 hours after your yes is dropped**, and whoever asked hears so. v1 sent
   it however late. The time counts from the request when no card was needed. A calendar change has
   no end time, as in v1.
@@ -142,24 +150,15 @@ Everything else stays as in v1. These are easy to miss:
 - An arrival fires only for mail that Gmail puts outside sent, drafts, spam and trash. An approved
   reply still goes after you move its original to spam.
 - The first poll of an account reads no old mail.
+- Turning an account off stops the next request, so a job of several stops halfway.
+- An API that is off in your Google project hides its tools, and they come back within a day of you
+  switching it on.
+- When an account works again, the assistant hears how many calls failed and how many task runs went
+  without it.
+- When somebody shares a file during a change of it, the result says that they may see the new text.
 - Signing in again keeps the account's ID, and Google's answer for another account is refused.
 - The card of a mail shows that an answer will wake whoever sent it, so one yes covers both.
 - A label that doesn't exist is made when added, and skipped when removed.
-
-### What shouldn't come along
-
-- **Separate tools for an event with guests.** v1 needed two for each change, because a tool's
-  effect was fixed. In v2 each action says whom it reaches, so one tool does both.
-- **The daily check of each permission.** It made four requests for each account to see whether an
-  API was switched on in your Google project. A call to an API that is off now says so, with
-  Google's link, and works once you switch it on.
-- **Counts of the calls and task runs that a broken account cost.** Each of them already heard its
-  own refusal. So the news when an account works again is one sentence.
-- **The list of broken accounts at the start of every conversation and task run.** The assistant
-  hears of a break when it happens, and a call to a broken account says what to do.
-- **Three wake tools of Gmail's own.** Every trigger shares one set.
-- **IDs with the account inside**, such as an account, a dot and Gmail's ID. A short ID already
-  belongs to one account.
 
 ## Choices only you can make
 
@@ -185,14 +184,15 @@ settles the account in this order, and `apply` does it again after a card:
 | `no-account`     | none is connected that this work may use                                                  |
 | `choose-account` | several fit. Also after a card, when you connected a second account while the card waited |
 | `account-off`    | you turned it off                                                                         |
-| `sign-in-again`  | the grant ended                                                                           |
-| `not-granted`    | you left this permission out on Google's page                                             |
+| `sign-in-again`  | the grant ended. A read hears it from its attempt, a change from `check`, before any card |
+| `not-granted`    | you left this permission out on Google's page, or its API is off. The refusal says which  |
 | `unknown-item`   | nixie never showed it, dropped its copy, or you forgot it. The assistant searches again   |
 | `mixed-accounts` | the items belong to two accounts                                                          |
 
 Each action names its account in `uses`, so an account outside a task's own is denied, and no
 refusal lists it. `isOffered` hides a tool until an account that is on has its permission. An
-attempt reads the account's state again, and throws `SendRefusedError` when it is off or gone.
+attempt reads the account's state again before each request, and throws `SendRefusedError` when it
+is off or gone.
 
 ### Gmail
 
@@ -254,7 +254,7 @@ const mailSend = {
 ```ts
 const mailArrivedTrigger = {
   match: z.strictObject({
-    accountID: field.id('google.account').optional(), // left out: each account the waiter may use
+    accountID: field.id('google.account').optional(), // needed once you have several
     from: z.array(z.string()).min(1).optional(), // an address, or @library.example for its domain
     subject: z.string().min(1).optional(), // part of it, in any case
     threadID: field.id('google.thread').optional(),
@@ -283,7 +283,9 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 
 - `checkWait` refuses a wait on an account or a thread that nixie doesn't know or that you forgot,
   on an account that is off, needs a new sign-in or has no Gmail permission, and when no account
-  could fire it. The check happens again when you approve a card for the wait.
+  could fire it. With several accounts, the match has to name one, and the refusal points at
+  `google.list-accounts`, because `checkWait` can't tell which accounts the task may know of. The
+  check happens again when you approve a card for the wait.
 - `readCopies` returns the account and the thread of the match, so forgetting either ends the wait.
 - A wait returns no list of recent mail, as in v1, because nixie has none. The assistant searches.
 - A wait hears only the accounts that its thread was held to when it was set. A task that was given
@@ -350,7 +352,8 @@ you have two private copies.
 - **Turning on** widens access. **Turning off** keeps the waits.
 - **Forgetting an account** removes the sign-in, which tells Google, and erases the account, the
   saved copies of its items, its waits and the messages of its wakes. Queued sends of it end. The
-  page shows whether Google confirmed, from `accounts.list`.
+  page shows the erasure apart from Google's answer, which is confirmed, waiting, refused, unknown
+  or never asked, from `accounts.list`.
 
 ```ts
 // in the apply of google.connect
@@ -378,6 +381,9 @@ await kit.uses.accounts.begin(tx, {
 | `google.seen`                                | an item | account, digest of Google's ID, version                  | Google's IDs, and what a card needs |
 | `google.mail-queued`, `google.mail-sent`     | message | account, digest of Google's ID                           | Google's IDs                        |
 | `google.polled`                              | account | the place in the history, when it moves                  |                                     |
+| `google.checked`                             | account | each permission: granted, left out or its API off        |                                     |
+| `google.call-failed`                         | account | time                                                     |                                     |
+| `google.run-without`                         | account | time, the task run's ID                                  |                                     |
 
 `google.seen` copies its account, and is appended only for an item that is new or has changed. A
 read is a send with `retry: { kind: 'repeatable' }` and `contacts` alone. It lists `google.seen` in
@@ -393,12 +399,31 @@ hears. An action that names it gets `unknown-item`. Showing an item again starts
 
 One page at `/google`, a `WebModule` that needs `google.list-accounts`. Until a client is set, it
 lists the steps in Google's console: a project, the three APIs, the consent screen, publishing the
-app, and a web client with nixie's return address to copy. Then it lists each account with its
-address, permissions and state, and the buttons to sign in again, turn off or on, and forget.
+app, and a web client with nixie's return address to copy. The page shows its web origin too. Then
+it lists each account with its address, permissions, state and last success, and the buttons to sign
+in again, turn off or on, and forget. For a permission that is missing, it says why and which tools
+that holds back.
 
 The thread in `news` gets one message, with no wake, when an account breaks, 2 days later if it is
 still broken, when it works again, when a grant has 3 days left, and when you turn an account off or
-on. When you forget one, the message says that a Google account was removed, and not which.
+on. The first says why it broke, when it last worked, which tools stop and where to sign in again.
+When you forget one, the message says that a Google account was removed, and not which.
+
+- **When an account works again,** the message counts the calls that failed and the task runs that
+  went without it. The `record` of a failed call appends `google.call-failed` while the account is
+  broken. `check` lets a read of a broken account through, and its attempt refuses it, so that read
+  counts too. A change that `check` refuses appends nothing, so the count leaves it out.
+- **As a transcript opens, and at the first turn of each task run,** `statusContext` adds a status
+  line for each account that is broken, off or about to end, and nothing while all work. It is a
+  `ContextSource`, as memory's is, and runs `google.read-status` for the thread, so a task reads
+  only of its own accounts. It runs at each turn, because a task that repeats keeps its transcript
+  open between task runs. When the cause holds a `runType` subject and one of those accounts is
+  broken, the operation appends `google.run-without` once for that subject and account, and lists it
+  in `recordsUse`.
+- **Once a day, and right after a sign-in,** `checkAccounts` makes one cheap read for each
+  permission of each account that is on. A quota or server error keeps the last result.
+- **The last success** of an account is kept in memory, and written with the event that says it
+  broke. After a restart, it starts from the last daily check.
 
 ### What arrives in the middle
 
@@ -419,7 +444,7 @@ failing.
 Nothing is built yet. The core has everything the feature needs. Build it in this order, each step
 working alone:
 
-1. **Accounts:** the client, the sign-in, the page, the news and `check`.
+1. **Accounts:** the client, the sign-in, the page, the news, the status lines and the two checks.
 2. **Gmail:** the reads, then the changes, then the trigger and the poll.
 3. **Calendar**, then **Drive**.
 
@@ -435,7 +460,8 @@ These v1 tests move over with their cases, and with `fake-gmail`, `fake-calendar
   `run-calendar-cancel`, `run-calendar-respond` and `pick-event-refusal`;
 - `modules/google/src/drive`, mainly `run-drive-create`, `run-drive-change`, `run-drive-trash` and
   `is-same-trash-file`;
-- `modules/connections/src`, for forgetting, turning off and the news;
+- `modules/connections/src`, for forgetting, turning off, the daily check, the counts and the news;
+- `apps/server/src/connection`, for the words of the status lines and the news;
 - `apps/server/e2e`: `journey-google-off.browser`, `recover-connection-forget`,
   `runtime-gmail-card-edit`, `runtime-gmail-wake-forget` and `runtime-drive-trash`.
 

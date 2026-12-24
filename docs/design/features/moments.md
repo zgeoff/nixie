@@ -246,14 +246,19 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
 
 - `/moments` lists the moments, newest first, with a search and "Show retired moments".
 - `/moments/<momentID>` shows the title with Rename, your note, the reflections with Remove, the
-  linked memories with Remove, and the conversation. A tool use is one line with its name and
-  outcome. It opens to the kept words and links to its record in the activity.
+  linked memories, each with a link to it and Remove, and the conversation. A tool use is one line
+  with its name and outcome. It opens to the kept words and links to its record in the activity.
+- "Link a memory" searches with `memory.recall` and links the one you pick.
+- "Move the edges" reads the conversation around the moment with `threads.read`. You mark the first
+  message and the last.
 - Each message has the shared Forget, so you can forget one from here. It then shows as a gap.
 - A turn that kept a moment ends with "Kept a moment: How the garden gets watered", a link to open
   it, and an offer to add a note. The browser remembers when you skip the offer. This is the
   module's `useTimelineNotes`.
-- Forgetting a moment uses the shared confirmation. It says that the conversation keeps its
-  messages, and that a message quoting the moment stays.
+- Forgetting a moment uses the shared confirmation. It lists the title, your note, each reflection
+  with its model and date, and the number of links. It says that the 12 records of the conversation
+  stay, as does a message that quotes the moment. Then it says what the backups still hold, with
+  "Back to the moments".
 - The module's `describeForget` adds a line to the forget of a message or an action, from
   `moments.list-holding`: "It is part of 2 moments. Each keeps its place and loses these words."
 
@@ -263,9 +268,9 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
   tasks (Garden plan) kept a moment: "How the garden gets watered". Moment mom_7q3n. Moments kept
   this week: 3." It copies the moment, so it goes when the moment does.
 - When you forget a moment, the conversation gets "Alex forgot moment mom_7q3n." with `wake: false`,
-  under your configured name. `moments.forget` reads the short ID first and delivers the message in
-  the same transaction. The message copies nothing, so it outlives the moment, and it holds no words
-  of it.
+  under your configured name. `moments.forget` takes the short ID from the version it read and
+  delivers the message in the same transaction. The message copies nothing, so it outlives the
+  moment, and it holds no words of it.
 - When the conversation's context opens, its status lines include `readWeekLine`. The week is the
   last 7 days, retired moments included.
 

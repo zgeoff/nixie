@@ -15,6 +15,7 @@ const mcp = createMCP({
   clock: parts.clock,
   news: { threadID: CONVERSATION_THREAD_ID }, // NEW, mcp: where a change of tools is told
   returnURL: origin === null ? null : buildSignInReturnURL(origin), // NEW, mcp: shown on the page
+  limits: { listingMs: 10_000, textChars: 100_000 }, // NEW, mcp: optional, and these are the defaults
 });
 
 // The capabilities table. A server's tools need no row, because usableBy covers them.
@@ -62,7 +63,7 @@ server do everything without asking, you write a rule that allows the destinatio
 `{ kind: 'server', in: ['garden'] }`.
 
 A server's tools never start loaded. The assistant finds them by search in the regular tools, and
-calls them by name in `execute`. Neither surface needs a line for MCP.
+calls them by name in `execute`. Neither way of acting needs a line for MCP.
 
 ## What changes from v1, and why
 
@@ -72,12 +73,13 @@ calls them by name in `execute`. Neither surface needs a line for MCP.
 - **You hear of every change.** A line in the conversation names the tools that are new, changed or
   gone. v1 tells only the assistant, and leaves out new tools.
 - **You connect a server on its page,** and its tools load at once. v1 reads servers from the config
-  file and needs a restart.
+  file and needs a restart. See the choices below.
 - **A server can take a key.** v1 connects only by signing in. See the choices below.
 - **A call that waited while its tool changed is refused,** and the assistant makes it again. v1
   puts a second card up.
-- **nixie looks for changed tools every 10 minutes,** and at each start. v1 looks before each task
-  run, so the work waits for the server first.
+- **nixie looks for changed tools as the assistant or a task starts work,** as v1 does, but the work
+  no longer waits for the server. A new tool can therefore miss the first step and come with the
+  next. nixie looks every hour too, so you hear of a change when nothing is at work.
 - **A server on nixie's own machine works** when its origin is in `NIXIE_LOCAL_ORIGINS`, as a model
   at home does.
 
@@ -86,20 +88,21 @@ Everything else stays as in v1. These are easy to overlook:
 - nixie speaks both the protocol's current form and the older one that starts with a handshake. The
   code built so far speaks only the current one, so a server that hasn't moved yet fails.
 - nixie never repeats a call by itself, and never follows a redirect.
-- A tool with no hints counts as one that changes things.
+- A tool with no hints counts as one that changes things and can't be undone. A tool whose hints say
+  that it destroys nothing counts as undoable, so a rule can tell the two apart.
+- A tool that the server dropped stays on the page, marked as gone.
+- A change of address, client or scopes keeps the server's name, your rules and its place in tasks.
 - A server's error reply is a refusal in the server's words, and asks you nothing.
 - Your own one-line description of a server heads its tools in the assistant's list.
 
 ### What shouldn't come along
 
-- **Servers in the config file.** Two places to add one would need a rule for which wins.
-- **The override files.** With one, you could correct what a tool says it does, name its recipient
-  argument, fill in a key that makes a repeat safe, or name a tool that checks whether a lost call
-  arrived. A rule on the tool replaces the first. The rest rarely earn a file for each server.
+- **The override files.** With one, you could correct what a tool says it does, name the arguments
+  that hold a recipient or an amount, fill in a key that makes a repeat safe, or name a tool that
+  checks whether a lost call arrived. No server has needed one so far. A rule on the tool does the
+  first, and nixie asks you once when an answer is lost.
 - **The two host commands,** `mcp allow` and `mcp notices`. The first has nothing left to allow, and
   the conversation shows the changes.
-- **Bringing your servers over from v1.** You connect each one again, because its sign-in has to be
-  made again anyway.
 
 ## Choices only you can make
 
@@ -110,7 +113,10 @@ Everything else stays as in v1. These are easy to overlook:
    page of its own. Pick: none of them now, because v1 works without them and each one can be added
    later without changing the rest. Events would come first, as one more trigger that a task can
    wait for.
-3. **Which server does CI test against?** Pick: `@modelcontextprotocol/server-everything`, the
+3. **Does the config file still name servers?** Pick: no, only the page. Connecting there needs no
+   restart, and two places to add a server would need a rule for which wins. What you lose is a list
+   of your servers beside the rest of your deployment's settings.
+4. **Which server does CI test against?** Pick: `@modelcontextprotocol/server-everything`, the
    protocol project's own test server, pinned as a development dependency. Without it, CI tests only
    against a stand-in that nixie wrote, which can share nixie's own mistakes.
 
@@ -118,23 +124,24 @@ Everything else stays as in v1. These are easy to overlook:
 
 ### The operations
 
-| Operation          | Input                                                                                    | Output                                              | Impact                                                                     |
-| ------------------ | ---------------------------------------------------------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------- |
-| `mcp.connect`      | `server`, `url`, `about?`, `within?`, and either `key` or `signIn: { clientID, scopes }` | `server`, and `state`: `listing` or `needs-sign-in` | Widens access. Contacts the server's origin, with its range. Sends nothing |
-| `mcp.find-sign-in` | `server`                                                                                 | `site`, the host you sign in at                     | A read and a send to the server's origin                                   |
-| `mcp.sign-in`      | `server`                                                                                 | `authorizeURL`, a secret output, and `expiresAtMs`  | Widens access. Contacts the token site, and the site that ends a sign-in   |
-| `mcp.disconnect`   | `server`                                                                                 | whether it was connected                            | Changes data, can't be undone, stays inside nixie                          |
-| `mcp.list-servers` | nothing                                                                                  | each server, as below                               | A read inside nixie                                                        |
+| Operation          | Input                                                                                                 | Output                                              | Impact                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------- |
+| `mcp.connect`      | `server`, `url`, `about?`, `within?`, `replaces?`, and either `key` or `signIn: { clientID, scopes }` | `server`, and `state`: `listing` or `needs-sign-in` | Widens access. Contacts the server's origin, with its range. Sends nothing |
+| `mcp.find-sign-in` | `server`                                                                                              | `site`, the host you sign in at                     | A read and a send to the server's origin                                   |
+| `mcp.sign-in`      | `server`                                                                                              | `authorizeURL`, a secret output, and `expiresAtMs`  | Widens access. Contacts the token site, and the site that ends a sign-in   |
+| `mcp.disconnect`   | `server`                                                                                              | whether it was connected                            | Changes data, can't be undone, stays inside nixie                          |
+| `mcp.list-servers` | nothing                                                                                               | each server, as below                               | A read inside nixie                                                        |
 
-`mcp.connect` and `mcp.disconnect` are built. `mcp.connect` gains `about`, `within` and `signIn`:
+`mcp.connect` and `mcp.disconnect` are built. `mcp.connect` gains four fields:
 
 - `about` is one line of 200 characters at most. It becomes the `about` of the server's feature.
 - `within` is one private range, such as `192.168.1.0/24`, that the server's address may be in. It
   is refused when it holds a loopback, link-local or unspecified address. The range goes with the
   origin in every contact, reach and sign-in of the server. The address stays https inside a range.
 - Exactly one of `key` and `signIn` is given.
-- To change an address, a key, a client ID or a scope, disconnect the server and connect it again.
-  Rules and task limits name the tool, so they go on working.
+- `replaces: true` changes a connected server of that name. One commit drops the old connection with
+  its key or token and keeps the new one, and the tools come back with the next listing. Rules and
+  task limits name the tool, so they go on working. Without it, the name is taken.
 
 Refusals: `name-taken` is built. `mcp.find-sign-in`, `mcp.sign-in` and `mcp.disconnect` take the
 name of a connected server. The first two refuse `not-connected`, and `takes-a-key` for a server
@@ -152,6 +159,7 @@ interface ListedServer {
   isUnhealthy: boolean; // the third failure in a row, until a listing works
   tools: { name: string; isReadOnly: boolean }[] | null; // null until the first listing
   leftOut: { name: string; reason: string }[]; // each tool that nixie can't offer
+  gone: string[]; // each tool that this connection listed once and the server has dropped
 }
 // Each tool's name is field.outsideText().
 ```
@@ -171,7 +179,8 @@ Built, apart from the lines marked `NEW`, which are all mcp's own:
   }),
   refusal: unavailable, // NEW: { kind: 'unavailable', why: 'needs-sign-in' | 'unreachable', nextTryAtMs }
   check: () => findTrouble(server), // NEW: refuses before anybody is asked to approve
-  impact, // the server and its host as destinations, its origin and range as the contact
+  impact, // the server and its host as destinations, its origin and range as the contact.
+  // NEW: undoable is true for a read, and when destructiveHint is false
   describe, // basis: tool.version. NEW: in place of the connection's ID
   apply: (tx, given) => tx.send({ version: tool.version, input: given, actionID: tx.action.id }), // NEW
   send: { intent, retry: { kind: 'never' }, waitMs: 30_000, attempt, record },
@@ -212,9 +221,10 @@ pictures. The action's ID comes from the intent, because `record` gets no action
 One worker, `mcp.list-tools`, lists each server on its own schedule. It is built for the first
 listing of a server. Three things are left:
 
-- **Look again.** A listed server is due 10 minutes after its last listing, and every server is due
-  when nixie starts. A server that needs a sign-in isn't due. A listing that changed nothing appends
-  nothing.
+- **Look again.** The worker wakes on `threads.thread` too, which the start of any work writes to. A
+  server is then due when its last listing is more than a minute old. Every server is due when nixie
+  starts, and an hour after its last listing. A server that needs a sign-in isn't due. A listing
+  that changed nothing appends nothing.
 - **Go on during a pause,** with `runsWhileHeld: 'paused'`, so a server you connect then still
   lists. In a restored store it waits until you resume.
 - **Say why a tool was left out.** `buildListedTools` returns the reason for each: a name that the
@@ -312,8 +322,9 @@ All are about `mcp.server`, whose ID is new each time you connect. Everything th
 
 - Each server shows its name, your description, its address, how it is connected and its trouble
   with the next try. Its tools follow, each marked "only reads" or "changes things", and then those
-  left out, with why.
-- Each has "Disconnect". A server with a sign-in has "Sign in", or "Sign in again" once it ended.
+  left out, with why, and those the server dropped.
+- Each has "Disconnect" and "Change", which opens the form below with all but the key filled in. A
+  server with a sign-in has "Sign in", or "Sign in again" once it ended.
 - "Connect a server" asks for the name, the address, the description and the private range, and then
   for a key, or for a client ID and scopes. Beside the client ID it shows the return address to
   register, which is `returnURL`. With no return address it says that a sign-in needs nixie to have
@@ -339,12 +350,16 @@ with a text reply. No app has it yet.
 1. **Calls and forms.** The older protocol, `version`, `content`, output forms, pictures, and the
    reasons for tools left out.
 2. **Listing again.** The schedule, the change message, health, `check`, and `mcp.list-servers`.
-3. **Signing in.** `signIn` and `within` on connect, the two operations and the three hooks.
+3. **Signing in.** The new fields of connect, the two operations and the three hooks.
 4. **The app.** The wiring above, the page, and a verify map with a stand-in server.
+5. **The import.** `buildMCPImportEvents` writes an `mcp.connected` for each server that v1 has
+   added, with its name, address, range, client ID and scopes. It arrives as `needs-sign-in`, so you
+   press "Sign in" once for each. The sign-in then stands in for your answer to its listings, as
+   connecting does for a new server.
 
 **A server that somebody else wrote, in CI.** Today that test is skipped unless a variable names a
 running server, and nothing sets it. It moves to `apps/nixie/e2e/`, which runs after each merge, and
-starts the server from the third choice. It lists, calls a text tool and a picture tool, and
+starts the server from the fourth choice. It lists, calls a text tool and a picture tool, and
 disconnects, in the current form and in the older one. The first thing to check is that the package
 serves both, and runs under Bun. When it serves only one, the stand-in server covers the other.
 

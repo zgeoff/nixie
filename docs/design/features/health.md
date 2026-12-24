@@ -58,16 +58,15 @@ nixie health        the whole report on the host, with exit 0 only when it is re
 - **`/health/live` passes whenever nixie answers.** v1 asked the database, so a slow one could get
   nixie restarted. In v2, nixie exits when the thread of its store ends, and the deployment starts
   it again.
-- **The plan sign-ins and the last good backup move.** Each now sits beside the button that fixes
-  it, on the [Models](models.md) and [Backups](backups.md) pages.
 - **The checks of the model gateway and the definitions sync go**, because v2 has neither.
 
-Everything else stays as in v1. A builder could overlook these four:
+Everything else stays as in v1. A builder could overlook these five:
 
 - A part that hasn't been checked yet counts as not ready, and so does an answer older than three of
   its intervals. A check that died can't leave a green light on.
 - Failing turns and failing background work are advice. They show on the page and never change the
   word.
+- The page shows the last good backup and each plan's sign-in, as v1's does.
 - The checks go on during a pause.
 - Health sends no notification. A late backup sends its own, and so does a sign-in that ended.
 
@@ -98,6 +97,10 @@ tables, and a restart checks every part again.
   has. That page gives the reasons and the places your rules refuse.
 - No event says that a part changed, so the page reads again each minute while its tab is visible,
   as "What keeps failing" does.
+- Under the parts, the page says when the last good backup was, from `backups.read`. It also says
+  how each plan's sign-in stands, from `models.read`. Each line links to its own page,
+  [Backups](backups.md) or [Models](models.md), and goes when a distribution leaves that feature
+  out.
 - When nixie doesn't answer, the page says that, and never shows the last report as if it were now.
 
 ### What arrives in the middle

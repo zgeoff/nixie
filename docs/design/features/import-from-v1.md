@@ -69,22 +69,33 @@ comes over as it was, including what you forgot, which stays forgotten.
 | Your rules, from files, the app and cards   | They are the starter rules of your own distribution. An agent translates them before the move, and you read them there once. No card asks you about an old rule |
 | Persona, prompts and skills in a repository | They are items in nixie, which you change in the app or through the assistant. nixie no longer reads the repository                                             |
 | Model profiles and roles                    | Each role keeps its model when v2 has the provider. You connect each provider again, because the import brings no model key                                     |
-| Signed-in browsers and passkeys             | You sign in with a code from the host and add your passkeys again, because the old ones belong to the old server                                                |
-| Locked passwords and cards                  | They stay locked. You open them once with your recovery code, and then with a passkey that you added in v2                                                      |
-| Browsers that get notifications             | Each one asks you again                                                                                                                                         |
+| Signed-in browsers                          | Each browser signs in once more, because its session belongs to the old server                                                                                  |
+| Browsers that get notifications             | You turn notifications on again in each browser, because nixie makes its own push keys                                                                          |
 | Backups                                     | v2 backs up to a new place. v1's backups stay where they are                                                                                                    |
+
+These are easy to overlook, and today's importers leave most of them out:
+
+- **Your passkeys keep working**, and still open your locked passwords and cards, as long as nixie
+  keeps its address. At another address, you add them again and use your recovery code once.
+- **Old pictures and recordings still show** in the message that brought them.
+- **A task keeps its model, its skills, its limits and how it reports.** One that was turned off
+  arrives paused.
+- **A note keeps its links** to memories and moments, and those that start at one item of a list.
+- **The assistant can still open a link**, such as `L12`, that it saw in its last v1 session.
+- **Your own words for the summary and for calls** come over with your other prompts.
 
 ## What shouldn't come along
 
-- **The recorded bodies of model requests.** They are v1's optional debugging log. v2 keeps its own
-  copies of requests, in another shape.
-- **The numbered links and stored pages of web fetch, and the counts of searches.** They serve a
-  model session that ends with v1. The words that the assistant read stay in the history.
+- **The copies of model requests.** v1 deletes each one within 30 days at most. v2 makes such copies
+  too, so you lose the old ones a little early.
+- **The stored pages of web fetch, and the counts of searches.** They are a cache and a daily count.
+  The words that the assistant read stay in the history.
 - **The records of exports to Git, and the list of v1's backups.** v2 has no such repository, and
   can't open those backups.
-- **The holds, raises and stops of v1's model gateway.** v2 has no gateway to apply them to.
-- **v1's suggested rules, and the counts of how often a rule fired.** They speak of rules that v2
-  doesn't have. The changes you made to your rules stay readable in the history.
+- **The holds, raises and stops of v1's model gateway.** Each belongs to one day or month, and v2
+  has no gateway to apply it to.
+- **v1's suggested rules, and the counts of how often a rule fired.** The rules in v2 are new ones,
+  so their counts start again. The changes you made to your rules stay readable in the history.
 
 Each one stays in the report with its count of rows and this reason.
 
@@ -138,23 +149,38 @@ doesn't know stays in the history, and the report lists it too.
 
 "Built" means that the importer exists. Every other importer comes with its feature's port.
 
-| Area of v1                                                 | How it comes over                                                                                                    | State                 |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| Every record                                               | an old event with its ID, its time and its place in the order                                                        | built                 |
-| Conversation and model turns, memory, notebook, reminders  | old events of the v2 feature, tied to the records they came from, so a forget takes both                             | built                 |
-| Skills the assistant wrote                                 | the same                                                                                                             | built                 |
-| Code files                                                 | the same, with their bytes in the files folder                                                                       | bytes go in the store |
-| Persona, prompts and your skills                           | `instructions.change` and the skills operations, as you                                                              | built                 |
-| Tasks with a schedule                                      | `tasks.create`, as whoever made it. It counts on from the last time v1 handled, and keeps the ID of its last v1 task | built                 |
-| Tasks without a schedule                                   | history alone, because their work is over                                                                            | built                 |
-| Model profiles and roles                                   | `models.choose`, as you                                                                                              | built                 |
-| Rules                                                      | history alone. The report lists the ID and last change of each rule in force                                         | to change             |
-| Kept keys and sign-ins                                     | `secrets.importKept`, which is built, called for the feature that uses each one                                      | with their features   |
-| The vault's entries                                        | the same, through the vault's `./import`. A locked entry stays locked, and the import never sees its value           | with the vault        |
-| Mail and its wake rules, texts, calls, Google, MCP servers | old events of the v2 feature                                                                                         | with their features   |
-| Images, moments, projects, coding sessions                 | the same, with bytes in the files folder                                                                             | with their features   |
-| Places, wallet, spending, wall screens                     | the same                                                                                                             | with their features   |
-| Leases, read models, search indexes                        | nothing. v2 builds its own                                                                                           | built                 |
+| Area of v1                                                 | How it comes over                                                                                                                                               | State                         |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Every record                                               | an old event with its ID, its time and its place in the order                                                                                                   | built                         |
+| Conversation and model turns, memory, notebook, reminders  | old events of the v2 feature, tied to the records they came from, so a forget takes both                                                                        | built, but for the gaps below |
+| Skills the assistant wrote                                 | the same                                                                                                                                                        | built                         |
+| Code files                                                 | the same, with their bytes in the files folder                                                                                                                  | bytes go in the store         |
+| Persona, prompts and your skills                           | `instructions.change` and the skills operations, as you                                                                                                         | built, but for the gaps below |
+| Tasks with a schedule                                      | `tasks.create`, as whoever made it. It counts on from the last time v1 handled, and keeps the ID of its last v1 task                                            | built, but for the gaps below |
+| Tasks that are turned off                                  | the same, then `tasks.pause`                                                                                                                                    | to build                      |
+| Tasks without a schedule                                   | history alone, because their work is over                                                                                                                       | built                         |
+| Model profiles and roles                                   | `models.choose`, as you                                                                                                                                         | built                         |
+| Rules                                                      | history alone. The report lists the ID and last change of each rule in force                                                                                    | to change                     |
+| Kept keys and sign-ins                                     | `secrets.importKept`, which is built, called for the feature that uses each one                                                                                 | with their features           |
+| The vault's entries                                        | the same, through the vault's `./import`. A locked entry stays locked, and the import never sees its value. Each passkey's copy of the lock's key comes with it | with the vault                |
+| Passkeys                                                   | old events of the devices service, with their public keys, when the address is the same                                                                         | to build                      |
+| Web fetch links                                            | the numbered links of the conversation's last session                                                                                                           | with web fetch                |
+| Mail and its wake rules, texts, calls, Google, MCP servers | old events of the v2 feature                                                                                                                                    | with their features           |
+| Images, moments, projects, coding sessions                 | the same, with bytes in the files folder                                                                                                                        | with their features           |
+| Places, wallet, spending, wall screens                     | the same                                                                                                                                                        | with their features           |
+| Leases, read models, search indexes                        | nothing. v2 builds its own                                                                                                                                      | built                         |
+
+The gaps in the importers that exist:
+
+- The conversation importer leaves pictures and recordings in the history, where nothing shows them.
+  Save each as a file, opened to the conversation, and name it on its message.
+- The tasks importer drops a task's model, its skills, how it reports, and the connections that each
+  tool was held to. The first three have a field in [tasks](tasks.md). Without the last, a tool
+  could use more accounts than you allowed. So bring such a task over paused, and name the accounts
+  in the report. You resume it once a rule of yours holds it to them.
+- The notebook importer drops links to memories and moments, and those from one item of a list.
+- The definitions importer drops your words for the summary, which [instructions](instructions.md)
+  has a prompt for.
 
 A port brings its importer as one package, `migration/v1-<feature>`, and changes the entries of its
 tables in `v1-tables.ts`. The feature exports what the importer writes with from `./import`, as
@@ -191,7 +217,7 @@ hold, what waits for your yes, and what to do by hand. You see things by ID, wit
 content. What to do by hand is:
 
 - set your name, your zone and the addresses nixie must not reach, each under its v2 setting;
-- connect each model provider, sign in on each device, and allow notifications there;
+- connect each model provider, sign in on each device, and turn notifications on there;
 - delete the sandboxes that v1 left on the sandbox host, such as those whose names start with
   `code-run-`, because nixie removes only sandboxes that it labelled;
 - keep v1 stopped. Two running copies would both answer your mail and use up each other's sign-ins;
@@ -222,7 +248,8 @@ report, and the importers marked "built".
 5. **Trial.** Import a copy of a real v1 store. Read the report, and settle each line that surprises
    you. Start the result only on a machine with no way out to the network, because it holds your
    real reminders and tasks. Delete it afterwards.
-6. Each port adds its importer. Repeat the trial after the last one, with your translated rules.
+6. Each port adds its importer, and closes the gaps listed above for its feature. Repeat the trial
+   after the last one, with your translated rules.
 7. **Move.** Settle what is open in v1, stop it, take the fingerprint, run the import, read the
    report, start v2 and take a first backup.
 8. **Delete the code**, once you say that the move is good:
@@ -245,6 +272,9 @@ The tests of converted v1 rules go with that code. Add these:
 - `it reads an imported file from the files folder after a start`
 - `it removes the files it wrote when the import refuses`
 - `it lists each v1 rule in force and writes none`
+- `it signs in with a v1 passkey, and opens a locked entry with it`
+- `it shows a v1 picture in the message that brought it`
+- `it brings a task over with its model, skills and report, and one that was off as paused`
 
 No journey in `bun verify` starts from an imported store. After the last trial, drive the main ones
 on it by hand: read an old message, find an old memory, open an old file, cancel an imported

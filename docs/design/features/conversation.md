@@ -98,13 +98,19 @@ assistant forgets anything, and one rule of yours can allow it with no card.
   you press again for the rest.
 - **nixie scales a picture and removes its location.** v1 did it in the browser, so another client
   could skip it.
+- **You can forget even when a list can't load.** The page names the feature that it couldn't check.
+  v1 hid the button, so one feature that failed kept you from erasing your own words.
 
 Everything else stays as in v1. These behaviours are easy to miss:
 
 - An unsent message, with its files, survives a reload. One older than 2 minutes waits until you
-  press Send or Discard.
+  press Send or Discard. It survives a sign-out too, and goes out only when you press Send.
 - Your messages, the replies and the tools stand in the order they happened, during a turn and after
   a reload.
+- The line for a turn says what each tool worked on, how many memories came up, how full the context
+  is and how long the turn took.
+- A card for something the assistant wants to do pops up over the page, and you answer it there. The
+  [approvals page](./rules.md#the-approvals-page) describes it.
 - A new message while the assistant works joins the turn that is open, once the model's current
   answer ends.
 - A line tells the assistant when you forget a message, and a setting turns that line off.
@@ -119,11 +125,6 @@ Everything else stays as in v1. These behaviours are easy to miss:
 
 - **The notice of a stuck forget, with its Finish button.** The words now go in one step, so no
   forget can stop halfway.
-- **A forget that stays off until every list has loaded.** One feature that can't answer would keep
-  you from erasing your own words. The page names the feature that it couldn't check, and still
-  offers the forget.
-- **Unsent messages that outlive a sign-out.** They sit in plain browser storage. The page says how
-  many there are, and signing out removes them.
 
 ## Choices only you can make
 
@@ -194,7 +195,9 @@ apply: async (tx, input) => {
 ### The composer
 
 - It takes 4 pictures and 1 recording, from a picker, the camera, a paste or a drop. A file over a
-  limit, or one that doesn't decode, is left out with the reason beside the box.
+  limit, or one that doesn't decode, is left out with the reason beside the box. Each attached
+  picture shows small above the box, a recording shows its name, and you can take either off again.
+- A photo that a phone names `.heic` but gives no type still counts as a picture.
 - It offers a recording only while something can listen to it, which the [voice feature](./voice.md)
   decides.
 - It reads from the browser's input events what you pasted and what you dropped, and moves each span
@@ -211,24 +214,34 @@ apply: async (tx, input) => {
 await nixie.act('agent.turns', { threadID, sinceMs }); // since the oldest message on the page
 // → [{ turnID, outcome, replyID, tools: [{ name, outcome, actionID }], context, compaction, … }]
 await nixie.act('agent.transcript', { threadID }); // the newest 200 records, in order
+await nixie.act('kernel.activity', { about: thread, newestFirst: true, limit: 200 });
 ```
 
-- The page folds tools that follow each other into one line, such as "Used 3 tools", and puts it
-  between the messages where they happened. The transcript gives that order.
+- The page folds tools that follow each other into one line, and puts it between the messages where
+  they happened. The transcript gives that order.
+- The line names each tool with what it worked on, and ends with the turn's totals, such as "Read
+  the page example.com/seeds; Search the notebook for tomatoes · 2 memories · 41k / 200k · 12.3s".
+  `kernel.activity` gives the words for each tool. A tool with no words there, such as a private
+  one, shows its name.
+- A turn that failed says why on its line, and one that ended in silence says "ended with no reply".
 - A turn older than the transcript's 200 records has one line, above its reply. `agent.turns` holds
   the newest 200 turns, and a message before those shows no tools.
 - A tool opens in place with its input, its result and a control to forget them, from the same
   component as [the activity page](./activity.md). A tool that began no action shows its name and
   outcome only.
-- The last line of a turn says how full the context is. A turn that opened with a summary says why,
-  with the tokens before and after.
-- A turn that was shown memories says how many. The memory feature's web module names them.
+- A turn that opened with a summary has a line across the page, with why, and the tokens before and
+  after. A line also marks where the assistant's context was built again, and says why, such as
+  after a forget.
+- A turn that was shown memories lists them when you open it, each with its ID, its score and its
+  first line, and opens to the whole text as it was then. Memory's web module draws them.
 - The words of a reply that was cut off stay on the open page, greyed and marked as unfinished. A
   reload drops them, because nixie stores whole replies only.
 - Before a stop, the page reads `kernel.activity({ about, state: 'open' })`, and says which sends
-  the stop cancels and which go on to their end.
+  the stop cancels and which go on to their end. A line then stays in the conversation, such as
+  "Stopped, and cancelled mail.send".
 - The switch "Show what the model was sent" draws the transcript's records in their places.
-- A link to `/?message=<messageID>` loads earlier pages until it holds that message.
+- A link to `/?message=<messageID>` loads earlier pages until it holds that message. When it doesn't
+  load, the page says so and offers to try again.
 - The page says which thread is on screen with `useShownThread`, which
   [the activity page](./activity.md#what-nixie-knows-is-on-screen) describes.
 
@@ -269,17 +282,20 @@ trigger, search, unsent messages, Stop and the failure notice are built. These s
 4. Add `actionID` and the assistant to `conversation.forget`. Add `tellsForgets`, and hold back the
    line about you when the assistant forgets.
 5. Add the link to a message, the line about backups and the switch.
-6. Update the chat journey of `bun verify`, which today says that tools go after a reload and that
+6. Keep unsent messages when you sign out. The web client removes them today.
+7. Update the chat journey of `bun verify`, which today says that tools go after a reload and that
    only you can forget.
 
 These v1 tests say what must still hold:
 
 - `apps/web/src/components/composer.test.tsx`, `outbox-item.test.tsx`, `step-group.test.tsx`,
+  `step-memories.test.tsx`, `stop-marker.test.tsx`, `rebuild-marker.test.tsx`,
   `summary-marker.test.tsx`, `transcript-switch.test.tsx` and `forget-control.test.tsx`
 - `apps/web/src/components/conversation-scroller.browser.test.ts` and
   `build-trimmed-message.test.ts`
 - `apps/server/src/config/forget-notices-config-schema.test.ts`
-- `apps/web/src/conversation/parse-linked-message.test.ts` and `format-compaction.test.ts`
+- `apps/web/src/conversation/parse-linked-message.test.ts`, `format-step-summary.test.ts` and
+  `format-compaction.test.ts`
 - `libs/contract/src/span/build-span-state.test.ts` and `pick-span-source.test.ts`
 - `apps/server/src/forget/build-log-forget-tool.heavy.test.ts`
 

@@ -92,6 +92,8 @@ small model on [the models page](./models.md).
   record, so you couldn't look at your own. nixie notes each time you open them.
 - **You can forget any action from its row, a task's too.** v1 offered it only on a result in the
   conversation.
+- **You can forget an action that hasn't happened yet.** The forget withdraws its card and drops a
+  send that hasn't left. v1 made you cancel the action first.
 - **The working line uses the model that you pick for all small requests.** v1 gave the line a model
   of its own, which was one more thing to set.
 - **No spending stop silences the line,** because nixie has
@@ -106,11 +108,6 @@ Everything else stays as in v1. These behaviours are easy to miss:
 - It's written only while a tab shows the thread. When you leave and come back to the same work,
   nixie asks the model nothing new.
 - The line is never stored, and the assistant never sees it.
-
-### What shouldn't come along
-
-- **The refusal to forget an action that hasn't happened yet.** The forget withdraws the action's
-  card and drops a send that hasn't left. v1 made you cancel the action first.
 
 ## The detail a builder needs
 

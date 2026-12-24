@@ -32,7 +32,7 @@ await you.act('texts.disconnect', {});
 
 ```ts
 // modules/texts. Everything on this page is NEW unless a comment names its owner.
-export function createTexts(options: { provider: TextProvider; sendWithinMs: number }) {
+export function createTexts(options: TextsOptions) {
   const kit = defineFeature<TextsTables>()({
     name: 'texts',
     subjects: {
@@ -56,9 +56,15 @@ export function createTexts(options: { provider: TextProvider; sendWithinMs: num
   return { feature, readOwnPlaces, check };
 }
 
+interface TextsOptions {
+  provider: TextProvider;
+  pollEveryMs: number; // 20 seconds
+  sendWithinMs: number; // 24 hours
+}
+
 // The port. Its one adapter is adapters/texts-twilio, and tests bring one that lives in memory.
 interface TextProvider {
-  origin: string; // 'https://api.twilio.com'
+  origin: string; // 'https://api.twilio.com', unless the deployment names another
   placeKey: (keyID: string) => Placement; // HTTP Basic, with the key's ID as the user
   sendText: (out: Outside, text: OutgoingText) => Promise<{ providerID: string }>;
   findSentTexts: (out: Outside, text: OutgoingText, sinceMs: number) => Promise<SentText[]>;
@@ -93,7 +99,11 @@ type Outside = Pick<AttemptContext, 'network' | 'signal'> & {
 // arrives with the lists of the places feature. Any other number asks.
 
 // apps/nixie, build-nixie-features.ts
-const texts = createTexts({ provider: createTwilioTexts(), sendWithinMs: 24 * HOUR_MS });
+const texts = createTexts({
+  provider: createTwilioTexts({ origin: settings.texts.origin }), // NEW in NixieSettings
+  pollEveryMs: settings.texts.pollEveryMs,
+  sendWithinMs: 24 * HOUR_MS,
+});
 createPlaces({ own: [texts.readOwnPlaces, …] }); // the assistant's number counts as yours
 createHealth({ checks: [texts.check, …] });
 ```
@@ -105,6 +115,7 @@ createHealth({ checks: [texts.check, …] });
   request when no card was needed.
 - **Each text arrives as a message of its own**, at once, and the window holds back only the wake.
   Forgetting one then removes only that one. v1 joined the later ones into one text.
+- **The three wake tools are the ones that every trigger shares.**
 - **You connect the number on a page.** v1 read it from the deployment's files, and in v2 only the
   secrets service holds a key.
 
@@ -115,13 +126,6 @@ Everything else stays as in v1. These are easy to miss:
 - After an outage, a text that is over an hour old is kept and wakes nobody.
 - The assistant may forget a text without asking. The provider keeps its own copy, and the next poll
   doesn't bring the text back.
-
-### What shouldn't come along
-
-- **Three wake tools of its own.** Every trigger shares one set.
-- **The setting for how often to poll.** Nothing gains from another time than 20 seconds.
-- **The setting for the provider's address.** It served the tests, which bring a provider of their
-  own.
 
 ## Choices only you can make
 
@@ -204,7 +208,7 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
   text, so forgetting a text ends none.
 - A task that was given only some tools hears a text when its list names `texts.arrived`. It needs
   no other tool to read the text that woke it, because the message holds the words.
-- **The poll** is a worker with `everyMs: 20_000` and
+- **The poll** is a worker with `everyMs: options.pollEveryMs` and
   `backOffMs: { first: 60_000, longest: 3_600_000 }`, or as long as the provider asks. It uses
   `runsWhileHeld: 'paused'`, so it goes on in a pause and waits in a restored store. Its `reaches`
   is the provider, `coveredBy` the action that connected the number. New texts, their firings and

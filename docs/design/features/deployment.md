@@ -23,14 +23,14 @@ services:
       NIXIE_ORIGIN: ${NIXIE_ORIGIN:-http://localhost:8080} # the address your browser opens
       NIXIE_FILES_DIR: /data/files
       NIXIE_BACKUP_DIR: /data/backup
-    ports: ['127.0.0.1:8080:8080'] # your own HTTPS proxy goes in front
+    ports: ['${NIXIE_BIND:-127.0.0.1}:${NIXIE_PORT:-8080}:8080'] # your own HTTPS proxy goes in front
     volumes: [data:/data, secrets:/run/secrets:ro] # holds nixie-root-key, which the image looks for
     healthcheck: { test: [CMD, nixie, health, --live] }
     restart: unless-stopped # nixie exits when its store's thread ends
     stop_grace_period: 45s
   backup:
     image: ghcr.io/zgeoff/nixie-backup:<version>@<digest>
-    command: [loop] # NEW, from the backups feature: looks for a backup to ship every five minutes
+    command: [loop] # NEW, from the backups feature: looks every minute for a backup to ship
     env_file: backup.env # the storage's addresses and passwords, which nixie never gets
     volumes:
       - { type: volume, source: data, target: /backup, volume: { subpath: backup } }
@@ -53,7 +53,7 @@ const nixie = createNixie('nixie', {
   storageClassName, // a local filesystem, because nixie refuses a network one
   settings: { NIXIE_OWNER_ZONE: 'Europe/Lisbon', NIXIE_IMPD_URL: impd.url },
   secretFiles: { NIXIE_IMPD_TOKEN_PATH: impd.token }, // mounted, and the setting gets the path
-  backup: { image: backupImage, environment, schedule: '*/5 * * * *' },
+  backup: { environment }, // every five minutes, with the image of the component's own release
 });
 nixie.service; // your ingress points here, at port 8080
 ```
@@ -68,13 +68,12 @@ and the assistant can do none of it.
 
 ## What changes from v1, and why
 
-- **nixie serves the web client itself.** The web image goes, and so does the Caddy proxy, whose job
-  was to put two servers at one address. Compose publishes nixie's port on the host's loopback.
+- **nixie serves the web client itself.** Compose publishes nixie's port, on the host's loopback
+  unless you set `NIXIE_BIND`, and there is one server to start.
 - **Settings are `NIXIE_*` variables, and there is no `config.yaml`.** nixie refuses to start on a
   `NIXIE_` name it doesn't know, so a typo can't switch something off unseen.
-- **Secrets are mounted files.** SOPS and the age key go, and you choose how to encrypt the files at
-  rest. The files are the root key, the sandbox host's token and a first model key. You paste every
-  other key in the app, and nixie seals it.
+- **Secrets are mounted files.** The files are the root key, the sandbox host's token and a first
+  model key. You paste every other key in the app, and nixie seals it.
 - **Installing is a step of its own.** When a volume goes missing, `nixie start` refuses, and never
   comes up as an empty nixie that looks well.
 - **The image names its own sandbox images.** v1 carried a list in the image and checked the
@@ -86,27 +85,36 @@ and the assistant can do none of it.
   is the way back, so no release has to read the next one's data.
 - **The plain Kubernetes files and the upgrade guide go.** The component covers Kubernetes, and the
   release notes say what an upgrade does.
-- **The host commands that a page or the assistant covers go**, such as `task-stop`. The ones that
-  run the machine stay.
 
-Everything else stays as in v1. A builder could overlook these four:
+Everything else stays as in v1. A builder could overlook these seven:
 
 - A tag never moves to another digest, and the sandbox images get their tags before nixie's, so a
   release never names an image that is missing.
 - One writer holds a data folder. A second one fails to start.
 - A changed setting or secret restarts nixie by itself in the Pulumi component.
 - A feature that a release leaves out keeps its data, and its queued work waits.
+- Each image gets an attestation of where it was built, with three attempts, because the public log
+  that takes them fails now and then.
+- `nixie sandbox-manifest` prints the sandbox images that a release needs, so a script can load them
+  onto the sandbox host before nixie rolls.
+- The Pulumi component can run a backup script of your own in place of nixie's job.
 
 ### What shouldn't come along
 
-- **The attestation of each image.** Nothing in either recipe checks it, and the digest already pins
-  what you run.
-- **The API contract as an npm package.** The web client is built from the same commit and imports
-  the source, and neither recipe needs the package.
-- **The component's `backup.script` and `pullSecret`.** They run a backup program of your own in
-  place of nixie's. The images are public, and the job ships to any storage that restic knows.
+- **The web image and the Caddy proxy.** The proxy put two servers at one address, and kept the
+  tickets in an address out of its own log. With one server it has nothing left to do.
 - **The component's aliases for a stack that declared nixie by hand.** v2 starts with a new store,
   so no resource has to keep its old name.
+
+## Choices only you can make
+
+- **Which host commands come back?** v1 has a command on the host for nearly everything, such as
+  pausing nixie, stopping a task and editing a memory. v2 has the ones that run the machine. My pick
+  is to bring back the ones you need when no browser can sign in: `pause`, `resume`, `recovery`,
+  `sessions` and the `task-` commands. Pages do the rest.
+- **Should nixie go on decrypting a SOPS file itself?** v1 reads one encrypted file, which can sit
+  in your deployment's repository. My pick is no, because three files are left, and Pulumi and SOPS
+  each write them without nixie's help. The cost is a decrypt step of your own with Compose.
 
 ## The detail
 
@@ -159,21 +167,25 @@ Everything else stays as in v1. A builder could overlook these four:
 - The pod gets 45 seconds to stop. nixie waits 30 for the steps under way to commit. A rollout may
   take 30 minutes, because the first start waits for the sandbox host to pull its images.
 - Each secret and the settings get a generated name, so a change restarts the pod.
+- `backup` also takes `image`, `pullSecret`, `schedule`, `timeZone` and `script`, as in v1. A
+  `script` runs on the whole data volume, in place of the image's job. `createNixie` also takes
+  `dependsOn`, which every resource waits for.
 - The backup pod runs on nixie's node, because both mount one claim. One backup job runs at a time,
   and a failed one waits for the next. An init container makes both folders in each pod.
 
 ### A release
 
 1. release-please keeps one release pull request open. Merging it starts the release.
-2. The images job builds all three images from that commit, by digest, and puts the sandbox images'
-   digests into nixie's.
+2. The images job builds all three images from that commit, by digest, puts the sandbox images'
+   digests into nixie's, and attests each one.
 3. The recipe job starts the Compose recipe on those digests. It installs, signs a browser in with a
    code, ships a backup to a folder, and restarts. It also checks that nixie's container holds none
    of the backup's passwords.
 4. The release job tags the code image, then the backup image, then nixie's. It refuses a tag that
    already names another digest, and checks that each image can be pulled with no sign-in.
-5. The same job publishes the Pulumi component to npm, then writes the release notes. They list each
-   image with its digest, each new migration, and each setting that came or went.
+5. The same job publishes the Pulumi component and the API contract to npm, then writes the release
+   notes. They list each image with its digest, each new migration, and each setting that came or
+   went. It uploads `release.json` last, which gives a script the same facts.
 
 A step that fails can start again, because each one finds what it already did. Before you merge a
 release, run the [tests on a real sandbox host](../../runbooks/imp-isolation-tests.md), because CI
@@ -188,6 +200,7 @@ has none.
 | `doctor`, errors    | the log's lines at `error`, from the last hour or since a later start | There are none                                    |
 | `prod health`       | the same word, and each part that is down with its reason             | The word is `ready`                               |
 | `prod conversation` | `conversation.read`                                                   | nixie answers. It prints a count and no text      |
+| `prod mail`         | the mailbox's read, once the mail feature lands                       | nixie answers. It prints no mail                  |
 | `prod tasks`        | `tasks.list`                                                          | nixie answers. It prints a count and no text      |
 
 - `/health/ready` answers one word, so the check takes each part from its last `health.part_unready`
@@ -211,16 +224,16 @@ has none.
 
 ## How it's built
 
-nixie's image, the code image, their checks in CI and every host command are built. These steps are
-left:
+nixie's image, the code image, their checks in CI and the host commands that run the machine are
+built. These steps are left:
 
-1. Set the two sandbox images as defaults in nixie's image, and drop the refusal of a code image on
-   its own.
+1. Set the two sandbox images as defaults in nixie's image, print them with `sandbox-manifest`, and
+   drop the refusal of a code image on its own.
 2. Add the backup image, from v1's `apps/backup-job/Dockerfile`.
 3. Add `deploy/compose` and the recipe job, with v1's checks in `scripts/compose/`.
 4. Add `deploy/pulumi-k8s`, tested on Pulumi's mocks as in v1.
-5. Add the release jobs, with v1's `scripts/release/tag-images.ts` and `write-release-notes.ts`, and
-   the setup guides for Compose and Kubernetes.
+5. Add the release jobs, with v1's `scripts/release/` and its `attest-image` action, and the setup
+   guides for Compose and Kubernetes.
 6. Add the `prod` target to `bun verify`, with its reference page.
 
 Port these v1 tests:
@@ -228,7 +241,8 @@ Port these v1 tests:
 - `deploy/pulumi-k8s/src/create-nixie.test.ts`
 - `check-backup-credentials`, `check-backup-published`, `check-pinned-digests` and
   `check-sign-in-code` in `scripts/compose/`
-- `tag-images` and `write-release-notes` in `scripts/release/`
+- `tag-images`, `write-release-notes`, `publish-release-assets` and `publish-release-json` in
+  `scripts/release/`
 - `build-prod-endpoints`, `collect-error-events`, `pick-health-refusal` and `pick-version-refusal`
   in `verify/src/verify/prod/`
 

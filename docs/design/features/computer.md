@@ -22,7 +22,7 @@ await assistant.act('computer.browser-click', { viewID, control: 'E7' });
 // → a new view. refused: { kind: 'page-changed' | 'tab-closed' | 'card-held' | … }
 
 await assistant.act('computer.run', { command: 'pdftotext form.pdf -', timeoutSeconds: 60 });
-// → { exitCode: 0, stdout, stderr, isCut: false }
+// → { exitCode: 0, stdout, stderr, isStdoutCut: false, isStderrCut: false, seconds: 1.2 }
 
 await assistant.act('computer.hand-over', { reason: 'The bank wants a code from your phone' });
 
@@ -134,12 +134,16 @@ Everything else stays as in v1. A builder could overlook these:
   there for you.
 - An address that you typed yourself is opened without the check for the public shapes of keys.
 - A solved challenge is never mentioned to the assistant.
+- The first result on a new, empty disk says that the disk is new. A disk that moved to a new image
+  doesn't.
+- Every result of a screen tool names the window in front, with its tab and address, and says
+  whether you are watching.
+- A scroll says when it reached the end, a command how many seconds it took and which output was
+  cut, and a take-back how long you held the computer.
 
 ### What shouldn't come along
 
 - **The one-time ticket of the live view,** with its store and its limits.
-- **The mark on every result that says you are watching.** The assistant already hears when a watch
-  opens and closes.
 
 ## Choices only you can make
 
@@ -390,6 +394,7 @@ interface BrowserView {
 
 interface Landing {
   readonly origin: string;
+  readonly address: string; // without what follows a ? or a #, where a form can put a password
   readonly hasMoved: boolean;
   readonly hasPasswordField: boolean;
   readonly hasCardField: boolean;
@@ -406,8 +411,11 @@ computer.readIsActing; // for the places page, which takes no change while the a
 computer.waiting; // the open ask to take over, for notifications
 ```
 
-`readLanding` gives no address and no text, so a page that repeats a locked password hands the
-caller nothing. The text of the page comes from the fill's report, which secrets has scrubbed.
+`readLanding` gives no text, so a page that repeats a locked password hands the caller nothing. The
+text of the page comes from the fill's report, which secrets has scrubbed.
+
+The worker `clear-sites` clears the noted sites at once, through the last opening, and tries again
+until it has. Any opening of the desktop does it first, so nobody meets a forgotten sign-in.
 
 ### Events, files and tables
 

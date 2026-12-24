@@ -52,6 +52,9 @@ interface ImagesOptions {
   readonly profiles: Readonly<Record<string, ImageProfile>>;
   readonly defaultProfile: string;
   readonly assistantActorID: string;
+
+  // Whether a file is a picture that the assistant made, so an edit of its import never asks.
+  readonly isMadeByCode: (madeWith: SubjectRef | null) => boolean;
   readonly paid: PaidPort; // the port that spending fills
 }
 
@@ -71,11 +74,14 @@ interface ImageProvider {
   readonly draw: (request: DrawRequest, context: DrawContext) => Promise<DrawReply>;
 }
 
-// A rate limit, or a failure that cost nothing, throws SendRefusedError with canClear.
 type DrawReply =
   | { readonly kind: 'image'; readonly bytes: Uint8Array }
-  | { readonly kind: 'refused'; readonly message: string; readonly isBilled: boolean }
-  | { readonly kind: 'failed'; readonly message: string }; // the provider billed it
+  | {
+      readonly kind: 'rate-limited';
+      readonly retryAfterMs: number | null;
+      readonly message: string;
+    }
+  | { readonly kind: 'refused' | 'failed'; readonly message: string; readonly isBilled: boolean };
 ```
 
 ```ts
@@ -87,6 +93,7 @@ const drawing = images({
   },
   defaultProfile: 'openai',
   assistantActorID: actors.assistant.id,
+  isMadeByCode: (madeWith) => madeWith?.type === RUN_SUBJECT_TYPE, // from @heynixie/code
   paid: spending.paid,
 });
 
@@ -107,7 +114,7 @@ const drawing = images({
   name: 'allow-images',
   ruling: 'allow',
   effects: ['images.draw', 'images.forget'],
-  note: 'Drawing never asks, and neither does forgetting a drawing. Sending a picture of yours to a provider does.',
+  note: 'Drawing never asks, and neither does forgetting a drawing. Sending a photo of yours to a provider does.',
 },
 ```
 
@@ -124,38 +131,27 @@ assistant.
 - **A forget leaves the words of the request that drew the picture,** by the
   [decision on forgetting](../../decisions/0072-forget-is-narrow.md). It still takes the picture,
   its prompt in the library, its name and each result that showed them.
-- **A closer look at part of a picture is `files.look`,** for a stored picture as for any other
-  file. v1 had it twice.
+- **You can forget a picture that a waiting action uses.** v1 refused until you cancelled the
+  action. In v2 the forget withdraws the question itself, as it does for every other item, and a
+  draw that hasn't left fails with no charge.
 
-Everything else stays as in v1. Five behaviours are easy to miss:
+Everything else stays as in v1. These behaviours are easy to miss:
 
 - The assistant sees a new picture at once, and you see it once the assistant sends it.
 - An edit takes the size nearest its source's and pads the source to fit.
 - nixie never draws again after a draw that may have cost money.
-- A forgotten picture keeps its place in the chain of edits, with no prompt and no name.
+- A rate limit, or a failure that cost nothing, is tried again within seconds, inside the same call.
+- The library stores every picture as a PNG, so a chain of edits loses no quality.
+- A forgotten picture keeps its place in the chain of edits, with no prompt and no name. The
+  assistant's list still shows it, marked as forgotten, and your page leaves it out.
 - The assistant forgets only what it drew, and you can forget any picture.
 
-### What shouldn't come along
+## A choice only you can make
 
-- **A retry loop inside the draw.** The kernel already tries a refused send again. A rate limit then
-  waits at least 30 seconds, and the wait survives a restart.
-- **Turning every picture into a PNG.** Both providers take a JPEG, and a photo is larger as a PNG.
-  The library keeps what `fitPicture` returns, a PNG or a JPEG.
-- **Forgotten pictures in the assistant's list.** They have no name and no prompt, so the assistant
-  can't use them. Your page already leaves them out.
-- **The refusal to forget a picture that a waiting action uses.** A forget in v2 withdraws the
-  question, and a draw that hasn't left fails with no charge, so you needn't cancel anything first.
-
-## Choices only you can make
-
-1. **Does an edit of a picture that came from a code run ask you first?** My pick is yes: every
-   import asks before it goes to a provider. v1 asked about a photo from your messages, and not
-   about a picture from a code run. A code run's file can hold your data just as well, and one rule
-   is easier to trust than two. The cost is a card for an edited chart, until you press "Always
-   allow".
-2. **May a task import a photo that you sent in the conversation?** My pick is no, unless the
-   conversation gave the task that file. v1 let any thread take any photo. In v2 each thread opens
-   only the files that it made or was given, so a task never reads your photos by itself.
+- **May a task import a photo that you sent in the conversation?** v1 let any thread take any photo.
+  In v2 each thread opens only the files that it made or was given. My pick is to keep that: the
+  conversation gives the task the file, or imports the photo and gives the task the picture's ID,
+  which every thread can use. The cost is that a task can't fetch an old photo by itself.
 
 ## The detail a builder needs
 
@@ -165,9 +161,9 @@ Everything else stays as in v1. Five behaviours are easy to miss:
 const draw = kit.operation({
   input: drawInput, // prompt, size, fromImageID, profile, referenceImageIDs
   content: ['prompt'],
-  output: drawOutput, // fileID is field.file({ types: ['image/png', 'image/jpeg'], isShown: true })
+  output: drawOutput, // fileID is field.file({ types: ['image/png'], isShown: true })
   refusal: drawRefusal,
-  effects: ['images.draw', 'images.send-import'],
+  effects: ['images.draw', 'images.send-photo'],
   isOffered: (tx) => readHasAnyKey(tx),
   check: checkDraw, // each refusal below, then paid.readRoom
   impact: async (input, tx) => {
@@ -178,7 +174,7 @@ const draw = kit.operation({
       undoable: false,
       widensAccess: false,
       destinations: [{ kind: 'host', id: plan.host }],
-      effects: plan.hasImport ? ['images.draw', 'images.send-import'] : ['images.draw'],
+      effects: plan.hasPhoto ? ['images.draw', 'images.send-photo'] : ['images.draw'],
       price: plan.dollars,
     };
   },
@@ -190,18 +186,22 @@ const draw = kit.operation({
     intent: drawIntent,
     retry: { kind: 'never' }, // after no answer
     whenUnknown: 'fail',
-    tries: () => 3, // after a refusal that cost nothing
     timeLimitMs: 120_000,
     waitMs: 130_000,
     lane: () => ({ name: 'draws', atOnce: 2 }),
     attempt: async (intent, context) => {
       const pictures = await readSources(kit.uses.files, intent, context); // readOwn, then padPicture
 
-      const reply = await pickProvider(options, intent).draw(toDrawRequest(intent, pictures), {
-        network: context.network,
-        secret: kit.uses.keys.seal(intent.keyRef),
-        signal: context.signal,
-      });
+      // Up to 3 tries. One that still fails with no charge throws SendRefusedError.
+      const reply = await drawWithRetries(
+        pickProvider(options, intent),
+        toDrawRequest(intent, pictures),
+        {
+          network: context.network,
+          secret: kit.uses.keys.seal(intent.keyRef),
+          signal: context.signal,
+        },
+      );
 
       return reply.kind === 'image' ? stageDrawn(kit.uses.files, reply, context) : reply;
     },
@@ -219,21 +219,24 @@ const draw = kit.operation({
 | `prompt`            | 1 to 4,000 characters                                                                      |
 | `size`              | `1024x1024`, `1536x1024` or `1024x1536`. Left out, the first. Refused beside `fromImageID` |
 | `fromImageID`       | The picture to edit                                                                        |
-| `profile`           | One of the profiles that the app sets, as an enum. Left out, the default                   |
+| `profile`           | One of the profiles that the app sets. The tool's schema names them. Left out, the default |
 | `referenceImageIDs` | Up to 4 pictures that the provider sees beside the prompt                                  |
 
-- **Refused before any charge:** a picture that is unknown or forgotten, by its ID; a profile whose
-  provider has no key; an edit or a reference that the provider doesn't take; an allowance with no
-  room. The second and third also list the profiles that would work, with their models.
+- **Refused before any charge:** a picture that is unknown or forgotten, by its ID; a profile that
+  is unknown, or whose provider has no key; an edit or a reference that the provider doesn't take;
+  an allowance with no room. The second and third also list the profiles, with their models.
+- **Tried again:** a rate limit, or a failure that cost nothing, up to 3 tries in all. nixie waits
+  the time that the provider names, or else 1 second and then 2, and starts no wait that would end
+  more than 15 seconds after the call began. nixie never tries again after a charge or a refusal.
 - **The card** shows the provider, the prompt, the size and each picture that would go. "Always
-  allow" on it lets later draws from any import go to that provider, at up to the same price.
-- **A picture counts as an import** when it was imported, and when it was drawn from one or with one
-  as a reference. `has_import` stores this with each picture, so a long chain of edits needs no
-  walk.
+  allow" on it lets later draws from any photo go to that provider, at up to the same price.
+- **A picture counts as your photo** when it was imported from any file that a code run didn't make,
+  and when it was drawn from one or with one as a reference. `has_photo` stores this with each
+  picture, so a long chain of edits needs no walk.
 - **An edit's size** is its source's own when the provider draws that size. Otherwise it is the size
   with the nearest ratio, and the source is centred on transparent pixels.
-- **What the provider returns** goes through `fitPicture` at 2,048 pixels and 8 MiB. One that
-  doesn't decode or stays too big is refused, and its charge stands.
+- **What the provider returns** is stored as a PNG in its own size. One that doesn't decode, or that
+  passes 8 MiB, fails, and its charge stands.
 - **When a provider refuses the prompt,** the result gives its words and lists the profiles. The
   assistant decides whether to try another.
 - **No result shows a price.**
@@ -247,28 +250,29 @@ says `mayHaveGone`, which keeps the charge. The port and its allowances belong t
 
 ### The other operations
 
-| Operation                    | Input                                           | Result, and what it refuses                                                                                                              | Impact                     |
-| ---------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| `images.import`              | `fileID`                                        | `{ imageID, size, fileID }` with the picture shown. Refuses a file that the thread can't open, and one that isn't a picture              | changes data, undoable     |
-| `images.list`                | `isPinned?`, `fromImageID?`, `limit?`, `after?` | Newest first, 20 a page and at most 50. Each has its ID, file ID, name, prompt, pin, source picture, origin and time                     | read                       |
-| `images.read`                | `imageID`                                       | The same facts for one picture, and the picture shown. A forgotten one has `isForgotten: true`, its source picture's ID and nothing else | read                       |
-| `images.name`                | `imageID`, `name` up to 200 characters, or null | Refuses an unknown or forgotten picture                                                                                                  | changes data, undoable     |
-| `images.pin`, `images.unpin` | `imageID`                                       | The same                                                                                                                                 | changes data, undoable     |
-| `images.forget`              | `imageID`                                       | The same. When the assistant asks, it also refuses an import                                                                             | changes data, not undoable |
-| `images.providers`           | none                                            | Each provider's ID, name and `hasKey`                                                                                                    | read                       |
-| `images.set-key`             | `provider`, `key` as a secret input             | Replaces an older key. A wrong key shows at the first draw                                                                               | widens access              |
+| Operation                    | Input                                                           | Result, and what it refuses                                                                                                                                                               | Impact                     |
+| ---------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `images.import`              | `fileID`                                                        | `{ imageID, size, fileID }` with the picture shown. Refuses a file that the thread can't open, and one that isn't a picture                                                               | changes data, undoable     |
+| `images.list`                | `isPinned?`, `isForgotten?`, `fromImageID?`, `limit?`, `after?` | Newest first, 20 a page and at most 50. Each has its ID, file ID, name, prompt, pin, source picture, origin, time and `isForgotten`. The page passes `isForgotten: false`                 | read                       |
+| `images.read`                | `imageID`, `region?`                                            | The same facts for one picture, and the picture shown, whole or the part that `region` names, enlarged. A forgotten one has `isForgotten: true`, its source picture's ID and nothing else | read                       |
+| `images.name`                | `imageID`, `name` up to 200 characters, or null                 | Refuses an unknown or forgotten picture                                                                                                                                                   | changes data, undoable     |
+| `images.pin`, `images.unpin` | `imageID`                                                       | The same                                                                                                                                                                                  | changes data, undoable     |
+| `images.forget`              | `imageID`                                                       | The same. When the assistant asks, it also refuses an import                                                                                                                              | changes data, not undoable |
+| `images.providers`           | none                                                            | Each provider's ID, name and `hasKey`                                                                                                                                                     | read                       |
+| `images.set-key`             | `provider`, `key` as a secret input                             | Replaces an older key. A wrong key shows at the first draw                                                                                                                                | widens access              |
 
-`images.import` fits the file to 2,048 pixels and 8 MiB in `prepare`, then saves its own copy.
+`images.import` makes a PNG of at most 2,048 pixels and 8 MiB in `prepare`, and shrinks it further
+until it fits. It then saves its own copy.
 
 ### What is stored
 
-| Event                              | Clear                                                                    | Sealed     |
-| ---------------------------------- | ------------------------------------------------------------------------ | ---------- |
-| `images.drawn`                     | file, source, references, profile, model, size, whether it has an import | the prompt |
-| `images.imported`                  | file, size                                                               | none       |
-| `images.named`                     | none                                                                     | the name   |
-| `images.pinned`, `images.unpinned` | none                                                                     | none       |
-| `images.key-set`                   | provider, the secret's ref                                               | none       |
+| Event                              | Clear                                                                        | Sealed     |
+| ---------------------------------- | ---------------------------------------------------------------------------- | ---------- |
+| `images.drawn`                     | file, source, references, profile, model, size, whether it counts as a photo | the prompt |
+| `images.imported`                  | file, size, whether it counts as a photo                                     | none       |
+| `images.named`                     | none                                                                         | the name   |
+| `images.pinned`, `images.unpinned` | none                                                                         | none       |
+| `images.key-set`                   | provider, the secret's ref                                                   | none       |
 
 `images_images` holds the clear facts, the pin, and the IDs of the events that hold the prompt and
 the name. `images_keys` holds each provider's ref. Neither table holds your words.
@@ -292,21 +296,23 @@ interface FileInfo {
 const copies = [image, { type: 'files.file', id: input.fileID }, ...(madeWith ? [madeWith] : [])];
 ```
 
-Without that field, an import goes only with the file itself, and the forget of a message or a code
-run has to say that the import stays. A drawing made from a forgotten picture always stays.
+Without that field, an import goes only with the file itself, the forget of a message or a code run
+has to say that the import stays, and an edit of a code run's picture asks you. A drawing made from
+a forgotten picture always stays.
 
 ### The page
 
 - `/images` shows a grid of the pinned pictures, 30 at a time, with more on scroll. "Show all" sets
   `?all=true`.
-- A tile shows the thumbnail, the name, and "Pinned", "Edit" or "Imported".
+- A tile shows the thumbnail, the name, and "Pinned", "Edit", "Imported file" or "Imported photo".
 - `?image=<id>` opens the picture in full size with its name, its prompt, when it was made, and
-  "Edited from" as a link. The link follows the chain through a forgotten picture, which shows
-  "Forgotten".
-- Forget asks once: "Forget this picture? The photo or file it came from stays." When the picture
-  goes, the tile goes.
-- With nothing pinned: "No picture is pinned. Ask the assistant to pin one, or show all." With no
-  pictures: "No pictures yet."
+  "Edited from" as a link, or "Imported from a file" or "Imported from a photo". The link follows
+  the chain through a forgotten picture, which shows "Forgotten".
+- Forget asks once: "Forget this picture? It leaves the images page and the assistant's image tools.
+  A photo or file you sent stays in the conversation." When the picture goes, the tile goes.
+- With nothing pinned: "No image is pinned. The assistant pins an image when you ask it to. Tick
+  Show all to see every image." With no pictures: "No images yet. Images appear here when the
+  assistant draws or imports one."
 - A closed part lists the providers, each with a field for its key. It is open while no provider has
   one.
 
@@ -337,7 +343,8 @@ Nothing of the feature is built. The files service, sends, secrets and the thumb
 1. In `modules/files`: return `madeWith` from `readInfo`, and export
    `padPicture(bytes, { width, height })` beside `fitPicture`. Both are new. The PNG code that
    padding needs is private to that package today.
-2. The library: import, list, read, name, pin, unpin and forget, with its tables.
+2. The library, with v1's `convert-to-png.ts`: import, list, read, name, pin, unpin and forget, with
+   its tables.
 3. The two adapters, `adapters/image-openai` and `adapters/image-gemini`, then draw, the keys and
    the starter rule. This step needs `paid` from [spending](spending.md).
 4. The page, with the `Thumbnail` that the [Files page](files.md) also uses.
@@ -347,7 +354,7 @@ Carry these v1 tests across:
 - `modules/connectors/src/image/`: `build-image-draw-tool.test.ts`,
   `build-image-import-tool.test.ts`, `build-image-list-tool.test.ts`,
   `build-image-name-tool.test.ts`, `build-image-pin-tool.test.ts`, `build-image-read-tool.test.ts`,
-  `image-size.test.ts` and `pad-png.test.ts`.
+  `convert-to-png.test.ts`, `image-size.test.ts` and `pad-png.test.ts`.
 - `adapters/image-openai/src/build-openai-images.test.ts` and
   `adapters/image-gemini/src/build-gemini-images.test.ts`.
 - `apps/server/src/forget/build-image-forget-tool.heavy.test.ts`,
@@ -355,14 +362,17 @@ Carry these v1 tests across:
   `apps/server/e2e/runtime-images-off.test.ts`.
 - `apps/web/src/routes/images.test.tsx`.
 
-Write one more test for each part of the rule on imports: a draw from an import asks, a draw that
-has one as a reference asks, and so does a draw from the picture that either made.
+Write one more test for each part of the rule on photos: a draw from a photo asks, a draw that has
+one as a reference asks, and so does a draw from the picture that either made. A draw from a code
+run's picture doesn't ask.
 
 `bun verify` proves it on the local build, with a stub provider and v1's `script-reply --draw`
 brought over:
 
 1. Draw a heron, then edit it. Open `/images`, tick "Show all", open the edit, and follow "Edited
    from" to the first picture. Forget it, and see the edit stay.
-2. Import a code run's picture and edit it. See the card with the picture on it, approve it, and see
-   the edit arrive. Then forget the code run, and see the import go and the edit stay.
-3. Start with no key. See that the page asks for one, add it, and draw.
+2. Send a photo, once the conversation takes uploads, then import it and edit it. See the card with
+   the photo on it, approve it, and see the edit arrive.
+3. Import a code run's picture and edit it, with no card. Then forget the code run, and see the
+   import go and the edit stay.
+4. Start with no key. See that the page asks for one, add it, and draw.

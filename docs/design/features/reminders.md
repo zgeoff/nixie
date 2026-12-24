@@ -21,7 +21,7 @@ await you.act('reminders.edit', { reminderID, note: 'Bins, and the green one' })
 await you.act('reminders.skip', { reminderID }); // { skippedAtMs, nextAtMs }
 await you.act('reminders.snooze', { reminderID, untilMs }); // { nextAtMs }
 await you.act('reminders.cancel', { reminderID });
-await you.act('reminders.list', {});
+await you.act('reminders.list', {}); // { reminders, next }, the one set last first
 await you.act('reminders.forget', { reminderID });
 ```
 
@@ -55,7 +55,7 @@ await ('at' in when
 // When a time comes, in the timer's own commit.
 await kit.uses.messages.deliver(tx.wired, options.threadID, 'due', {
   key: `${due.key}/${due.dueAtMs}`, // a key delivers once, so each time of a repeat needs its own
-  value: { name, note, setFor, late },
+  value: { name, note, setFor, setForMs: due.dueAtMs }, // `setFor` is that time in words
   copies: [reminder],
   wake: true,
   dueAtMs: due.dueAtMs,
@@ -130,8 +130,10 @@ still wake the conversation. The assistant needs the same grant to start a task 
   forget it. v1 leaves it out without a word.
 - **A single time that the clocks skip or repeat is refused.** v1 moves it without a word. The
   assistant can ask you, or [add an offset](../../architecture/times.md#the-users-zone).
-- **Lateness counts to when the reminder reaches the conversation.** v1 counts to when the assistant
-  reads it. A message that waited after it arrived already shows its own time.
+- **An app turns reminders off by
+  [not wiring them](../../decisions/0057-every-optional-feature-has-a-switch.md),** and v1 by a
+  setting. In v1, a time that came due while they were off is skipped. Here a one-time reminder
+  comes late once they are back, and says how late, so none is lost.
 
 Everything else stays as in v1. These are easy to overlook:
 
@@ -141,23 +143,17 @@ Everything else stays as in v1. These are easy to overlook:
 - A reminder interrupts. None waits for a quiet moment.
 - A pause of all of nixie holds a reminder back. A pause of the conversation alone lets it arrive.
 - A one-time reminder that came stays on the list for 24 hours.
+- The list starts with the reminder that was set last, and an edit doesn't move one.
+- The assistant reads a long list in pages. The page in the web client shows it whole.
+- Lateness counts to when the assistant reads the reminder, because one that comes on time still
+  waits while the conversation can't take a turn.
+- One press on the page cancels a reminder, with no second question.
+- The least time between two times of a repeat stays an option of the app, 15 minutes by default.
 
 ### What shouldn't come along
 
-- **The setting that turns reminders off,** with the rules for times that came due meanwhile. An app
-  leaves reminders out by
-  [not wiring them](../../decisions/0057-every-optional-feature-has-a-switch.md).
-- **Reading the list in pages.** v1 cuts the assistant's list by size and hands out a cursor. The
-  list holds only what is still to come and the last day, so it goes out whole, as the list of tasks
-  does.
 - **The move of old scheduled definitions into reminders at each start.** It served one upgrade of
   v1.
-
-## Choices only you can make
-
-**What comes first on the list?** v1 puts the reminder that was set last at the top. My pick is the
-one that comes soonest, because the list is there to tell you what is next. The page and the
-assistant would both get that order.
 
 ## The detail a builder needs
 
@@ -189,7 +185,7 @@ type Listed = {
 | `reminders.skip`   | `reminderID`                         | `Changed`, and `skippedAtMs`          | no       |
 | `reminders.snooze` | `reminderID`, `untilMs`              | `Changed`                             | no       |
 | `reminders.cancel` | `reminderID`                         | `{ reminderID }`                      | no       |
-| `reminders.list`   | nothing                              | `{ reminders: Listed[] }`             | a read   |
+| `reminders.list`   | `after`, for a later page            | `{ reminders: Listed[], next }`       | a read   |
 | `reminders.forget` | `reminderID`                         | `mayLeaveQuotes`, as it returns today | no       |
 
 - No operation has a destination. Each one that takes a `reminderID` names it in `uses`.
@@ -198,7 +194,9 @@ type Listed = {
 - The name and the note need at least one character that isn't a space. Both are
   `field.modelText()`, in the input, the list and the message, because the assistant writes them.
 - `list` returns the reminders still to come and the one-time ones that came in the last 24 hours.
-  It leaves out the cancelled ones.
+  It leaves out the cancelled ones. It sorts by `set_seq`, the highest first. `pickPageEntries` from
+  `@heynixie/threads` cuts a page at 20,000 bytes and always gives at least one reminder. `next` is
+  the last one's `set_seq`, or null on the last page, and the next call passes it as `after`.
 - Every caller sees every reminder. The option `seesAll` and the stored `ownerID` go, because the
   conversation and the tasks act as one actor, so the two only hide your own reminders from the
   assistant.
@@ -250,6 +248,7 @@ interface ReminderItemsTable {
   repeats: 0 | 1;
   state: 'scheduled' | 'delivered' | 'cancelled'; // a repeat stays scheduled after each delivery
   created_at_ms: number;
+  set_seq: number; // of the first set, so an edit keeps the place on the list
   delivered_at_ms: number | null; // of a one-time reminder
   recent_ms: string; // JSON: the last 3 times it came
 }
@@ -262,18 +261,23 @@ today's shape stays.
 ### What the assistant is told
 
 The message holds the note and the name, each a `field.modelText()`, so neither passes for your
-words. It then says what time the reminder was set for, how late it came when that is over a minute,
+words. It then says what time the reminder was set for, how late it is when that is over a minute,
 and that the assistant can handle it now, hand it to a task, set another for later, or snooze or
 skip it. In your own view, `formatUserWords` leaves that last part out. When the words can't be
 read, the reminder still comes, and says so.
 
+How late it is counts from the time it was set for to the start of the turn that first reads it, and
+stays the same each time the message is read again. The message keeps `setForMs` for that sum as a
+plain number, because the words show a `field.time()` as text. `formatWords` doesn't get the turn's
+start today, and needs it for this.
+
 ### The page
 
 Each reminder shows its name, its note, its time in words, its next time and the last 3 times it
-came. One that waits has a cancel button, one that came says so, and every one can be forgotten. The
-page sets and edits nothing, as in v1: you ask in the conversation. It reads the list again on
-events that start with `reminders.` and `timers.repeat-`, because a skip or a change of your zone
-moves a next time.
+came. One that waits has a cancel button, which cancels at the first press. One that came says so,
+and every one can be forgotten. The page follows `next` until it has the whole list. It sets and
+edits nothing, as in v1: you ask in the conversation. It reads the list again on events that start
+with `reminders.` and `timers.repeat-`, because a skip or a change of your zone moves a next time.
 
 ### When something arrives in the middle
 
@@ -321,6 +325,8 @@ Write these first, each on a real store:
   `interval: 1`.
 - A forget between two times of a repeat leaves no timer, and takes the message that came.
 - A list with one damaged reminder shows the others.
+- A list too long for one page gives every reminder once over its pages, the newest first.
+- A reminder that waits an hour for the conversation says that it is an hour late.
 
 The `reminders` journey of `bun verify` proves it on the real screens. Its scripted reply takes a
 name and a note, with minutes or a schedule. Set a weekly reminder, see it on the page, move the

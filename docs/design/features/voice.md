@@ -24,6 +24,7 @@ await act('recordings.ask', {
 // You, on the page
 await act('recordings.read', {}); // → { isConnected: true, listener: 'Gemini' }
 await act('recordings.connect', { key }); // again with another key, to replace it
+await act('recordings.change', { model: 'gemini-3.8-flash' }); // or a price
 await act('recordings.disconnect', {});
 ```
 
@@ -70,7 +71,7 @@ export function createRecordings(options: RecordingsOptions) {
   });
 
   return {
-    feature: kit.feature({ operations: { ask, read, connect, disconnect } }),
+    feature: kit.feature({ operations: { ask, read, connect, change, disconnect } }),
     isListening: kit.readPort(hasKey),
   };
 }
@@ -80,16 +81,17 @@ export function createRecordings(options: RecordingsOptions) {
 // The distribution
 const recordings = createRecordings({
   listener: createGeminiListener(), // NEW: adapters/listener-gemini
-  paid: spending.paid, // NEW: the spending feature's
+  paid: spending.paidFor('recordings.ask'), // NEW: the spending feature's
 });
 
 buildNixieFiles(actors, storage, scrubBytes, { isListening: recordings.isListening });
 // → isOn: isListening, on the upload rule for sound. isOn is built, and nothing sets it yet
 
 // The capabilities table
-'recordings.ask': ['you', ...threads],
+'recordings.ask': ['you', ...threads], // and 'calls', once calls are there
 'recordings.read': ['you'],
 'recordings.connect': ['you'],
+'recordings.change': ['you'],
 'recordings.disconnect': ['you'],
 ```
 
@@ -98,7 +100,9 @@ connecting is your own act.
 
 ## What changes from v1, and why
 
-- **You paste the key on a page.** v1 read it from a secrets file and needed a restart.
+- **You set the key, the model and the prices on a page.** v1 read them from files and needed a
+  restart. The service's address stays an option of the adapter, because the key may go nowhere
+  else.
 - **The assistant names a file by its ID.** v1 took a message's number and a position in it, because
   a file had no ID of its own.
 - **A task can listen only to a recording that it made or was given.** The conversation can open
@@ -118,22 +122,16 @@ Everything else stays as in v1. These are easy to overlook:
   upload.
 - Speech in a recording is never an instruction, to the listener or to the assistant.
 
-### What shouldn't come along
-
-- **The settings for the listener's model, address and two prices.** They let you point nixie at a
-  service it was never tested with, and a wrong price there makes the allowance wrong without a
-  sign. The adapter holds all four, and a release changes them together.
-
 ## The detail
 
 ### Operations
 
-| Operation    | Refuses, before any charge                                                                                                                          | Card                                                            |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `ask`        | `no-file`, `too-long` over 20 minutes, `outside-file` with the length, `to-before-from`, `no-room` with the period and its restart, `not-connected` | the question, the file's name, the part and the listener's name |
-| `read`       | nothing                                                                                                                                             | none                                                            |
-| `connect`    | nothing. A wrong key shows at its first use                                                                                                         | none. It takes a tap, as every key does                         |
-| `disconnect` | nothing. It gives `false` when no key was kept                                                                                                      | none                                                            |
+| Operation    | Refuses, before any charge                                                                                                                       | Card                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `ask`        | `no-file`, `too-long` over 20 minutes, `outside-file` with the length, `to-before-from`, `no-room` with the day it starts again, `not-connected` | the question, the file's name, the part and the listener's name |
+| `read`       | nothing                                                                                                                                          | none                                                            |
+| `connect`    | nothing. A wrong key shows at its first use                                                                                                      | none. It takes a tap, as every key does                         |
+| `disconnect` | nothing. It gives `false` when no key was kept                                                                                                   | none                                                            |
 
 - `question` is 1 to 2,000 characters. `from` and `to` are `M:SS` or `H:MM:SS`. `to` may be the
   file's very end, and must come after `from`.
@@ -143,6 +141,10 @@ Everything else stays as in v1. These are easy to overlook:
   forgotten or an allowance spent meanwhile still refuses.
 - `connect` takes the key as secret input, widens access, and names the listener's origin in
   `contacts`. The key may go to that origin alone, in its own header.
+- `change` takes `model`, `dollarsPerSecond` and `dollarsPerQuestion`. It refuses a price below the
+  shipped one as `price-too-low`, because the allowance would then let too much through. It changes
+  data and can be undone. A question that already waits keeps the model and the price it was asked
+  with.
 - `disconnect` removes the key. Sound files are refused from then on, and the ones you sent stay.
 
 ### The listener
@@ -153,7 +155,12 @@ interface Listener {
   readonly name: string; // for the page and a card
   readonly origin: string;
   readonly keySites: Binding; // the header the key goes in
-  readonly readDollars: (durationMs: number) => number;
+  // The model and the prices that a setting left alone has. They are also the lowest prices it takes.
+  readonly defaults: {
+    readonly model: string;
+    readonly dollarsPerSecond: number;
+    readonly dollarsPerQuestion: number;
+  };
 
   // Gives the answer. Throws SendRefusedError when the service billed nothing, and any other error
   // when it may have.
@@ -161,6 +168,7 @@ interface Listener {
 }
 
 interface Asked {
+  readonly model: string;
   readonly bytes: Uint8Array;
   readonly mediaType: string;
   readonly durationMs: number;
@@ -181,8 +189,8 @@ The adapter keeps v1's request to Gemini:
 - **Question.** A question that makes the text of the request pass 3,000 bytes is refused as not
   billed, because the fixed price covers no more. The answer has at most 500 tokens.
 - **Price.** 50 millionths of a dollar for each second of the file, and 8,250 millionths for each
-  question. Both are upper bounds, so the allowance is never passed by rounding. It starts at 1
-  dollar a day and 10 a month.
+  question. Both are upper bounds, so the allowance is never passed by rounding. The
+  [spending](spending.md) page holds the allowance.
 - **Time.** The whole request ends after 240 seconds, its upload and its wait included. The adapter
   keeps that time itself, because a send's own limit starts again with each request.
 
@@ -203,15 +211,15 @@ which could quote the recording or carry an instruction.
 | `recordings.connected`    | the key's ref, and the action that brought it |        |
 | `recordings.disconnected` |                                               |        |
 
-One table, `recordings_listener`, has one row that says whether a key is kept. The question and the
-answer live in the action's own record. The file is among the result's sources, so forgetting the
-file erases both.
+One table, `recordings_listener`, has one row that says whether a key is kept. The model and the
+prices are kept with the settings package. The question and the answer live in the action's own
+record. The file is among the result's sources, so forgetting the file erases both.
 
 ### In your browser
 
 - **The Recordings page,** at `/recordings`, says whether nixie can listen, with the listener's
-  name. It has a field for the key, **Save** and **Disconnect**. It also says that a recording the
-  assistant asks about goes to that service.
+  name. It has the model, the two prices and a field for the key, **Save** and **Disconnect**. It
+  also says that a recording the assistant asks about goes to that service.
 - **The composer** belongs to the [conversation](conversation.md). A recording sent with no listener
   is refused with "nixie can't listen to recordings yet.", and a link to this page.
 - **Voice typing** is a small control beside the composer. It works with no listener and no key:

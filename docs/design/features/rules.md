@@ -57,13 +57,14 @@ await assistant.act('rules.propose-mandate', { title: 'Sort the calendar', expir
 
 // The capabilities table
 'rules.list': ['you'],
-'rules.change': ['you', 'conversation'], // NEW: 'conversation', if you make the third choice below
+'rules.change': ['you', 'conversation'], // NEW: 'conversation', if you make the second choice below
 'rules.history': ['you'],
 'rules.test': ['you'],
 'rules.list-standing': ['you', 'conversation'],
 'rules.propose-mandate': ['you', 'conversation'],
 'rules.end-mandate': ['you'],
 'rules.grant-task': ['you', 'conversation'],
+'rules.take-back-task': ['you'], // NEW
 'rules.suggest': [], // only the feature's own worker
 ```
 
@@ -81,7 +82,6 @@ await assistant.act('rules.propose-mandate', { title: 'Sort the calendar', expir
 - **The list of what always asks is configuration.** v1 fixes it in the code.
 - **nixie refuses to start when one of those lists has a wrong name.** Otherwise a renamed action
   would stop asking, and nobody would notice.
-- **"Approve all routine" takes only cards that need no tap,** so you look at each of the others.
 
 Everything else stays as in v1. Four things are easy to miss: a condition that fails skips an allow
 but holds for an ask or a deny, one rejection stops a suggestion for 30 days, ending a mandate takes
@@ -90,16 +90,10 @@ no tap, and a mandate's rules stop on time even while nixie is off.
 ## What shouldn't come along
 
 - **Rule files, and the page that settles their conflicts.** You change every rule in the client.
-- **Undo on a task's approved rules.** You can retire the rule, and nixie takes a task's rules back
-  when the task ends.
 - **Rules that depend on whether nixie read outside content.** They need every feature to track
   where each word came from. You write a rule about the place or the action in their place.
-- **"Approve selected".** Routine cards go in one press, and each other card deserves a look.
-- **Your own list of times to put a card off to.** An hour, this evening, tomorrow morning and a
-  time you pick cover it.
-- **The warning about a rule that lifts an "always ask".** No rule can lift one in v2.
-- **Headings, folded cards, a countdown and a second press to reject.** The built page has one
-  sorted list, and each card gives the date to answer by.
+- **The warning about a rule that lifts an "always ask".** It is dead in v1 too. v1 asks before it
+  reads any allow rule, so no such rule ever lets an action through.
 
 ## Choices only you can make
 
@@ -112,10 +106,7 @@ no tap, and a mandate's rules stop on time even while nixie is off.
 
    The other way is an empty list, where a rule can allow anything except more access.
 
-2. **How do you edit a rule?** I'd use a form with the usual fields, and one box for the rest as
-   JSON, as v1's mandate form does. The built page has only the JSON box, which costs nothing more
-   but makes you learn the format.
-3. **May the assistant propose a lasting rule?** I'd say yes. In v1 it proposes only a mandate, so
+2. **May the assistant propose a lasting rule?** I'd say yes. In v1 it proposes only a mandate, so
    you do the typing for a rule that stays. Each proposal is a card with the rule in words, and one
    that lets nixie do more takes a tap. No rule allows it to change a rule without the card.
 
@@ -137,7 +128,8 @@ lastDecidedAtMs: number | null, // from tx.readLastCredited
 mandateID: string | null, // 'man_4k2' while a mandate holds the rule
 ```
 
-**The form** makes a new rule at `/rules/new`, and edits one that is in force:
+**The form** makes a new rule at `/rules/new`, and edits one that is in force. It replaces the box
+of JSON on the built page, and works as v1's mandate form does:
 
 | Field           | Rule body             | How you fill it                                          |
 | --------------- | --------------------- | -------------------------------------------------------- |
@@ -179,7 +171,7 @@ v1.
 
 The page is `/approvals`, in the system half of the client, and the core owns what
 [a card holds](../../architecture/cards-and-answers.md). Reading, answering, editing text, putting
-off, "Always allow", taps and "Approve all routine" are built. These five are left:
+off, "Always allow", taps and "Approve all routine" are built. These are left:
 
 - **Offers.** Each entry of `detail.offers` is a button, such as "Mark shop.example known". It runs
   the offered operation as you, then approves the card. When the operation is refused, the card
@@ -195,12 +187,49 @@ off, "Always allow", taps and "Approve all routine" are built. These five are le
   your finger. Dismissing hides it in this tab, and it still waits on the page. It closes when you
   answer it on another device. A card that you put off pops up when it returns.
 
+**The list** is one flat run of whole cards today. It goes back to v1's parts, in this order:
+
+1. **Waiting for a tap**, for an approved action whose locked secret has to be opened again.
+2. **Did it happen?**, for an action whose outcome nixie can't tell.
+3. **Always asks.**
+4. **Routine**, with the cards of one task under its name. Each has a checkbox, for **Approve
+   selected** beside **Approve all routine**. Both send one answer for each card, and list each
+   answer that changed nothing.
+5. **Deferred**, folded, with a count.
+
+Each card in the last three parts is one line that opens. It folds again once you have answered it.
+
+**A card** gets back these touches of v1:
+
+- "Always asks" is marked on it.
+- It says when it lapses, as "Lapses in 3 days", with the date beside it.
+- **Reject** opens the note, and a second press sends it. **Keep it** goes back. A suggested rule
+  has **Not now** in its place, which takes one press and no note.
+- "How this came about" opens a list of each step, from your message to the task, by name.
+- When the card changes while you look at it, it shows each changed line before and after.
+- A field that lists many items folds under its count.
+- A card whose details are gone says so. It keeps **Reject** alone, so you can clear it.
+
+**After you press "Always allow"**, the card says "Rule added", with the rule in words. **Undo**
+retires it. **Edit** lets you untick places when it names more than one. Both use `rules.change`.
+
+**After you approve a new task's rules**, the card has **Undo**. It takes back what that approval
+wrote and leaves each rule that you changed since, by name:
+
+```ts
+await you.act('rules.take-back-task', { taskID }); // NEW. It wraps the built takeBackTask
+// → { takenBack: ['rul_3k9a'], left: ['rul_8d2c'] }
+```
+
+**The times to put a card off to** are the app's configuration, as in v1: 60 minutes, 18:00 and
+08:00 unless the app sets others.
+
 ## What the assistant is told
 
 - A held action says which rule holds it, and a refused one gives the rule's note. This is built.
 - An approval says what you edited, by field. A private field says only that it changed.
 - A mandate that starts or ends is a message that wakes nothing. This is built.
-- With the third choice, `rules.list-standing` also gives each rule's body and version, so the
+- With the second choice, `rules.list-standing` also gives each rule's body and version, so the
   assistant can propose an edit. A proposal made from an old version is refused with the current
   one. Deny rules stay out of that list, as in v1, so only you change one.
 
@@ -245,9 +274,10 @@ The engine, its tables, events and workers are built. Six steps are left:
 1. `findNameIssue`, and `rules.suggest` on the 14-day list.
 2. The new fields of `rules.list` and `rules.test`, everyone's mandates in `rules.list-standing`,
    and a policy that works out no problems.
-3. `rules.change` for the conversation, with the third choice.
+3. `rules.change` for the conversation, with the second choice.
 4. The rules page: words, the form, new, retire, restore and forget, the tester's fields, mandates.
-5. The approvals page: one card, pictures, the rule form, offers.
+5. The approvals page: one card, pictures, the rule form, offers, the parts of the list, the touches
+   on a card, and the two undos.
 6. The pop-up.
 
 Carry these v1 tests across:
@@ -255,7 +285,8 @@ Carry these v1 tests across:
 - `apps/web/src/mandate/`: `mandate-form.test.tsx` and `to-mandate-expiry.test.ts`
 - `apps/web/src/routes/`: `mandates.test.tsx` and `mandates.browser.test.ts`
 - `apps/web/src/rule/`: `rule-condition.test.tsx` and `rule-draft.test.ts`
-- `apps/web/src/approval/`: `approval-card.test.tsx`, `collect-toast-approvals.test.ts` and
+- `apps/web/src/approval/`: `approval-card.test.tsx`, `approval-controls.test.tsx`,
+  `approval-digest.test.tsx`, `build-batch-answers.test.ts`, `collect-toast-approvals.test.ts` and
   `use-thread-approvals.test.tsx`
 
 New tests cover a wrong name in each consent list, a name whose feature is left out, a tester that

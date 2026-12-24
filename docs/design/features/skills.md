@@ -100,6 +100,9 @@ code({ readSkill: skilling.readFolder, … });
   conversation gets.
 - **The card for an edit says what the edit does to the text.** Today one box holds the new text,
   and you can't tell whether it replaces the instructions or goes at the end.
+- **Undo takes back one change, and a second button does what v1's undo did.** That one puts your
+  skill back, or removes a skill that only the assistant wrote. Undo alone keeps the good versions
+  before a bad edit.
 - **`skills.restore` is a tool of its own.** A retirement and its reverse need different words on a
   card, and a flag that turns a tool around is easy to get wrong.
 - **Related memories after a change come from [memory](memory.md),** so skills knows nothing of it.
@@ -113,6 +116,8 @@ Everything else stays as in v1. These behaviours are easy to miss:
 - When a skill covers a tool, the first call of that tool shows the skill and doesn't run. It
   happens again after a compaction, in a task and inside a script. Reading the skill first counts.
 - What a skill says reaches the model marked as text from outside, and gives no right to act.
+- A rule that asks about `skills.write`, or denies it, covers an edit, a retirement and a restore
+  too.
 
 ### What shouldn't come along
 
@@ -120,8 +125,6 @@ Everything else stays as in v1. These behaviours are easy to miss:
   else's skill is adding one yourself. The page takes the folder and runs the same checks.
 - **The setting for the room that the list gets.** 2% serves every model, and past that the names
   still show.
-- **The rule on writing that also asks about, or denies, an edit and a retirement.** Each rule names
-  the tools it is for, and a rule you bring from v1 gets all of them.
 - **The repository, its lock file and the export back to it.** Nothing reads them once the page
   holds the skills.
 
@@ -137,8 +140,6 @@ Everything else stays as in v1. These behaviours are easy to miss:
 3. **When you change a skill that the assistant wrote, should it stay one skill?** My pick is yes,
    with one history. In v1 you would add your own under the same name, and the assistant's would
    still stand in front of it.
-4. **Should an undo put back the version before?** My pick is yes. v1's undo takes away the
-   assistant's whole skill, so one bad edit loses every good one before it.
 
 ## The detail a builder needs
 
@@ -239,6 +240,9 @@ with a name ask this one port. An operation finds its thread with
 - **Impact.** Every change stays inside nixie and closes an older card for the same skill. For your
   rules, a write and an edit are `undoable: false`: `skills.undo` brings the text back, and not what
   the assistant did by it meanwhile. A retirement and a restore are `undoable: true`.
+- **Effects.** `skills.edit`, `skills.retire` and `skills.restore` each declare their own name and
+  `skills.write`. A rule that asks or denies matches any effect of a call, so one on writing covers
+  them all. A rule that allows has to name both.
 - A card for any of them waits 14 days, and `skills.restore` joins that list.
 
 ### The card for an edit
@@ -300,8 +304,10 @@ assistant's.
   asks before it replaces a skill of the same name.
 - A forget goes through `kernel.forget`, takes every version of that one skill, and names the skill
   that then comes back.
-- **In the conversation,** a line says "The assistant changed the skill invoice-format". It opens to
-  the changed words, a link to the action, which names your rule, and Undo.
+- **In the conversation,** a line says "nixie saved a new version of the skill invoice-format,
+  version 9c1f02ab41d0, under your rule allow-skills". It opens to the changed words in each file,
+  with Undo and "Put yours back", or "Remove the skill" when you have none of that name. That second
+  button is `skills.retire`. Once a later version is in force, the line says so and offers neither.
 
 ### When something happens in the middle
 
@@ -329,8 +335,8 @@ conversation, and versions. The steps left:
 5. Turn on undo, let you change the skill in force, and add `skills.open`, `skills.switch`,
    `skills.notices` and `skills.undo`.
 6. Build the page and the line in the conversation.
-7. Let the import from v1 turn a rule that asks about or denies `skill.write` into one for all four
-   changes, and a rule on `skill.retire` into one for a retirement and a restore.
+7. Declare the effects, and let the import from v1 turn a rule on `skill.retire` into one for a
+   retirement and a restore, and add `skills.write` to a rule that allows any of the other three.
 
 These v1 tests on `main` hold behaviour to carry over:
 

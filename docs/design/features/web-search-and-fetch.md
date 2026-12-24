@@ -272,8 +272,8 @@ transcript fetched the page gets it. The [code feature](scripts.md) passes the t
 
 ## How it's built
 
-Nothing is built. The branch that makes surfaces stand by themselves comes first, because it makes a
-script count as the thread that started it.
+Nothing is built. The change that lets regular tools and scripts each stand alone comes first,
+because it makes a script count as the thread that started it.
 
 1. **Read a page:** port v1's `guests/fetch` as a program that takes a body, its type and its URL,
    and returns text and links. [Mail](mail.md) needs the same program for HTML.

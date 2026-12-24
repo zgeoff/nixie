@@ -44,14 +44,13 @@ export const backupsModule: WebModule = {
   needs: ['backups.read'],
   routes, // the page
   watches: [{ eventKindPrefix: 'backups.', operations: ['backups.read'] }],
-  describeForget: describeBackupForget, // one line in the forget dialog
   Provider: BackupNotice, // one line above every page while a backup has failed or is late
 };
 ```
 
 ```sh
 nixie-backup run                                            # ships what waits, once
-nixie-backup loop                                           # NEW: the same, every five minutes
+nixie-backup loop                                           # NEW: the same, every minute
 nixie-backup snapshots                                      # NEW: the backups you can go back to
 nixie-backup fetch --to <folder> [--data-snapshot <id>]     # brings one back
 nixie restore --from <folder> --yes                         # puts it in place
@@ -68,11 +67,10 @@ task can neither read the backups nor ask for one.
 - **A failed 30-day check counts as a failed backup, and you hear of it.** v1 told nobody.
 - **A restore never stops halfway.** nixie builds the restored store beside the old one, then swaps
   them with one rename.
-- **The forget dialog tells you about backups before you forget.** v1 showed a line after each
-  forget. The Backups page has the outcome.
+- **Backups have a page.** v1 showed only the last good one, and the notice when one was late.
 - **v2 starts two new repositories.** Its job reads no backup that v1 made.
 
-Everything else stays as in v1. A builder could overlook these five:
+Everything else stays as in v1. A builder could overlook these seven:
 
 - A forget stages a copy at once, even while another waits. A scheduled copy waits until the last
   one is shipped, so a job that is down can't fill the disk.
@@ -82,13 +80,9 @@ Everything else stays as in v1. A builder could overlook these five:
   keys. It refuses to keep both in one repository.
 - Every 30 days nixie has the job fetch the newest backup, and checks that it opens.
 - After a restore, every browser is signed out, and you sign in with a new code from the host.
-
-### What shouldn't come along
-
-- **The line after each forget that says how the key backups stand.** It answers a question about
-  storage at the moment you wanted words gone, and it is out of date a few minutes later.
-- **The key snapshots in the output of `nixie-backup snapshots`.** You choose a time to go back to,
-  and only the data has times.
+- After each forget, a line on the page where you forgot says how the backups stand.
+- After a restore, every page lists the tasks that were in the middle of something, each with a
+  link.
 
 ## A choice only you can make
 
@@ -153,24 +147,26 @@ From top to bottom, the page shows:
 - A backup turns late with no event, so the page and the notice read again each minute while the tab
   is visible.
 
-### The notice, the notification and the forget dialog
+### The notice, the notification and the line after a forget
 
 - `BackupNotice` shows while `notice` isn't `null`. It says what is wrong and since when, and links
   to the page. A module's `Provider` sits outside the router, so the link is a plain one.
 - `backups.waiting` gives one item for the same trouble, however many copies fail, so your phone
   buzzes once. It opens the Backups page.
 - You hear after one interval with nothing received. Health turns `degraded` after two.
-- The forget dialog already says that backups you've made keep the text until you delete them. The
-  module adds that a scheduled backup drops it with the next copy. With backups off, it adds
-  nothing.
+- After a forget, the page where you forgot reads `backups.read` once, and shows one line. It uses
+  the words of the table above, or says that backups are off and that a copy you made may still hold
+  it. The line shows for everything you can forget: a message, a note, a memory, an image, a moment,
+  an account or a vault entry.
 
 ### The job
 
-- `loop` makes a pass every five minutes, goes on after a failed one, and ends between passes when
-  it is told to stop. Compose uses it, because Compose has no schedule. The Pulumi component uses
-  `run`.
-- `snapshots` prints one line of JSON for each copy of the data, newest first: its ID, its time, and
-  whether the newest keys open it. You give the ID to `fetch`.
+- `loop` makes a pass every minute, or as often as `NIXIE_BACKUP_POLL_SECONDS` says. It goes on
+  after a failed pass, and ends between passes when it is told to stop. Compose uses it, because
+  Compose has no schedule. The Pulumi component uses `run`.
+- `snapshots` prints one line of JSON for each snapshot in both repositories, the data first: its
+  ID, its time, its copy's number and why it was made. You give the ID of a data snapshot to
+  `fetch`.
 - Both start from the settings that `run` reads, and `snapshots` needs only read access.
 
 ### Going back to an earlier time
@@ -180,11 +176,13 @@ From top to bottom, the page shows:
    replaces the store.
 3. Stop nixie, and restore from the folder that you fetched.
 4. Start nixie. It is paused, and the assistant is told that it was restored and from when.
-5. Sign in with a new code, check your tasks, and resume.
+5. Sign in with a new code, check the listed tasks, and resume.
 
-The newest keys open every older copy, so something you forgot since then stays forgotten. The Tasks
-page lists the tasks that were in the middle of something, from `threads.read-restored`. That list
-belongs to [tasks](tasks.md), and the read is built.
+The newest keys open every older copy, so something you forgot since then stays forgotten.
+
+The list says for each task whether a step was open and how many actions wait for an outcome. The
+[tasks](tasks.md) web module draws it above every page through its own `Provider`, from
+`threads.read-restored`, which is built. It goes when you resume, and the read still answers.
 
 ### What arrives in the middle
 
@@ -201,7 +199,7 @@ The schedule, both operations, the health check, the job's `run` and `fetch`, an
 built, with their tests. These steps are left:
 
 1. Add `notice` to `backups.read`.
-2. Add the web module: the page, the notice and the line in the forget dialog.
+2. Add the web module: the page, the notice and the line after a forget.
 3. Add `loop` and `snapshots` to the job. The [deployment](deployment.md) builds its image.
 4. Pass `backups.waiting` to [notifications](notifications.md) when that feature lands.
 5. Start the local nixie of `bun verify` with a backup folder, and add an action that has the job
@@ -209,7 +207,8 @@ built, with their tests. These steps are left:
 
 Port these v1 tests:
 
-- `apps/web/src/components/backup-notice.test.tsx` and `format-forget-backup.test.ts`
+- `backup-notice.test.tsx`, `format-forget-backup.test.ts` and `pause-banner.test.tsx` in
+  `apps/web/src/components/`
 - `apps/server/e2e/cli-backup-stage.test.ts` and `journey-backup-restore.test.ts`
 - `apps/backup-job/src/fetch/read-snapshot-lines.test.ts`
 
@@ -218,7 +217,7 @@ These `bun verify` journeys prove it:
 - You press "Back up now", and the page shows the copy that waits. You press again, and the page
   says that a copy already waits.
 - You ask the assistant for a backup and how the last ones went. It answers what the page shows.
-- You forget a message, and the page says `pending`. The job makes a pass, and the page says
-  `complete`.
+- You forget a message. A line under it says that older backups still hold it, and so does the
+  Backups page. The job makes a pass, and the page says that no backup can open it.
 - The clock moves past one interval with no job. Every page shows the notice, and it goes after the
   next pass.
