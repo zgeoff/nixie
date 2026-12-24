@@ -630,7 +630,7 @@ test('it refuses a public key whose base64url has spare bits set', async () => {
   // 422 bytes end in a character with 2 spare bits, and the next character sets one of them.
   const last = ctx.client.publicKey.codePointAt(-1 + ctx.client.publicKey.length);
 
-  invariant(last, 'the key is not empty');
+  invariant(last !== undefined, 'the key is not empty');
 
   const publicKey = `${ctx.client.publicKey.slice(0, -1)}${String.fromCodePoint(last + 1)}`;
 

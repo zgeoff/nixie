@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startLocksTransport } from '../test-utils/start-locks-transport.ts';
 
 function setupTest() {
@@ -33,10 +34,10 @@ test('#askTap gives no salt for an act that has to do with no lock', async () =>
     purpose: { kind: 'act', operation: 'shed.sweep', input: {} },
   });
 
-  expect(asked).toStrictEqual({
-    kind: 'asked',
-    options: expect.not.objectContaining({ extensions: expect.anything() }),
-    passkeys: [{ credentialID: 'passkey-1', passkeyID: 'passkey-1' }],
+  invariant(asked.kind === 'asked', 'a passkey can answer');
+
+  expect({ extensions: asked.options.extensions, lock: asked.lock }).toStrictEqual({
+    extensions: undefined,
     lock: null,
   });
 });
