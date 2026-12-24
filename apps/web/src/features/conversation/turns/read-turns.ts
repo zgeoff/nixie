@@ -1,6 +1,6 @@
 import { runRead } from '../../../system/act/run-read.ts';
+import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { NixieClient } from '../../../system/types.ts';
-import { conversationThreadID } from '../constants.ts';
 import type { Turn, TurnWindow } from './types.ts';
 
 // The most turns that one read answers, which are the newest.
@@ -16,7 +16,7 @@ export async function readTurns(nixie: NixieClient, window: TurnWindow): Promise
 
   while (isFull) {
     const read = await runRead(nixie, 'agent.turns', {
-      threadID: conversationThreadID,
+      threadID: CONVERSATION_THREAD_ID,
       sinceMs: window.sinceMs ?? 0,
       ...(untilMs === undefined ? {} : { untilMs }),
     });

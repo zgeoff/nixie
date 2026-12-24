@@ -1,7 +1,7 @@
 import { runRead } from '../../../system/act/run-read.ts';
 import type { ActionRecord } from '../../../system/activity/types.ts';
+import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { NixieClient } from '../../../system/types.ts';
-import { conversationThreadID } from '../constants.ts';
 import type { ActionRange } from './pick-action-range.ts';
 
 const pageSize = 200;
@@ -18,7 +18,7 @@ export async function readThreadActions(
 
   while (hasMore) {
     const page = await runRead(nixie, 'kernel.activity', {
-      about: { type: 'threads.thread', id: conversationThreadID },
+      about: { type: 'threads.thread', id: CONVERSATION_THREAD_ID },
       ...picked,
       limit: pageSize,
       ...(afterSeq === undefined ? {} : { afterSeq }),
