@@ -73,8 +73,8 @@ pre-push:
     # lefthook runs it before the baseline's jobs, so an uncommitted edit fails
     # here or at chex-uncommitted after it. A bunfig.toml reaches the job too,
     # because a change to it skips the related tests.
-    # With no budget diet allows the whole host, and one runaway test then
-    # stalls it. The whole unit lane peaks near 3.5 GB, so 6G fits any push.
+    # The tests stop at their lane's budget in rig.config.ts. This budget is for
+    # rig itself, because with none diet allows the whole host.
     # A v2 branch starts from v2/standard, and a comparison with main would run
     # nearly every unit test. GITHUB_BASE_REF names another base, and once
     # v2/standard is gone the script falls back to the default branch.
