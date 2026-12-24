@@ -56,6 +56,10 @@
           "lock-cipher": ["modules/secrets/src/lock/cipher/**"],
           // the passwords and the key pairs that nixie makes, and what the key pairs sign
           "made-secrets": ["modules/secrets/src/made/**"],
+          "script-engine": ["{libs/script-replay,adapters/script-process}/**"],
+          "script-syntax": ["libs/script-replay/src/check/**"],
+          // the entry that parses in the process that imports it
+          "script-check": ["libs/script-replay/pick-used-functions"],
           // the guest half of the model adapter runs inside the sandbox
           "provider-package": ["adapters/model-provider/src/guest/**"],
           "test-utils": ["**/test-utils", "**/test-utils/**"],
@@ -78,6 +82,7 @@
           "threads": ["modules/threads{,/**}"],
           "agent": ["modules/agent{,/**}"],
           "tool-surface": ["modules/tool-surface{,/**}"],
+          "script-surface": ["modules/script-surface{,/**}"],
           "search": ["modules/search{,/**}"],
           "timers": ["modules/timers{,/**}"],
           "adapter": ["adapters/**"],
@@ -193,6 +198,19 @@
             "reason": "the tool surface words the agent's tools and messages, and the distribution passes in every other service's words"
           },
           {
+            "name": "script-surface",
+            "from": ["script-surface"],
+            "to": ["tool-surface"],
+            "reason": "a distribution offers scripts with the regular tools or without them; take the tools as the AssistantTools that the agent declares"
+          },
+          {
+            "name": "script-check",
+            "from": ["product"],
+            "to": ["script-check"],
+            "ignore": ["adapters/script-process/src/check/**"],
+            "reason": "a script that nests deep crashes the process that parses it; call readFunctions of the ScriptProcess, which parses in a process of its own"
+          },
+          {
             "name": "adapter",
             "from": ["adapter"],
             "allow": ["core", "lib"],
@@ -290,6 +308,18 @@
             "modules": ["re2js"],
             "allow": ["key-shapes"],
             "reason": "only the scan in modules/secrets runs the shapes of keys, so its engine can change; call scanText of the secrets service"
+          },
+          {
+            "name": "script-engine",
+            "modules": ["quickjs-wasi", "quickjs-wasi/*"],
+            "allow": ["script-engine"],
+            "reason": "a script runs only in its sandbox, so nixie never loads the engine; take a ScriptProcess from @heynixie/script-replay"
+          },
+          {
+            "name": "script-syntax",
+            "modules": ["oxc-parser"],
+            "allow": ["script-syntax"],
+            "reason": "only the check in libs/script-replay reads a script's syntax, so its parser can change"
           },
           {
             "name": "cipher",

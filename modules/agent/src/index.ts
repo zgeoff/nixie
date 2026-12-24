@@ -26,6 +26,8 @@ export type { ModelWordsOptions } from './words/create-model-words.ts';
 export { renderOutsideFields } from './words/render/render-outside-fields.ts';
 export { renderOutsideLine } from './words/render/render-outside-line.ts';
 export { renderOutsideText } from './words/render/render-outside-text.ts';
+export { fillListing } from './words/schema/fill-listing.ts';
+export { hasTriggerField } from './words/schema/has-trigger-field.ts';
 export { buildReplacedValue } from './words/translate/build-replaced-value.ts';
 export { UnwordableError } from './words/unwordable-error.ts';
 
@@ -33,6 +35,7 @@ export type {
   DamagedFile,
   ModelWords,
   OutsideWords,
+  ReadTriggers,
   SchemaNode,
   ShownOutput,
   TranslatedInput,

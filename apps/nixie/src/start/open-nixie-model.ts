@@ -1,5 +1,6 @@
 import { createDeploymentProvider, createSandboxHarness } from '@heynixie/model-provider';
 import type { PinnedImage } from '@heynixie/sandbox-imp';
+import { createScriptProcess } from '@heynixie/script-process';
 import { systemClock } from '@zgeoff/std';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieRuntime } from '../types.ts';
@@ -14,6 +15,10 @@ export interface NixieSandboxImages {
   readonly code: PinnedImage | null;
 }
 
+// The programs that nixie runs in sandboxes: one sends each request to the model, and one replays the
+// scripts that the model writes.
+export type GuestProgram = 'model-guest' | 'script-guest';
+
 export interface NixieModelPorts {
   // Opens the one runtime that nixie's sandboxes run on, which holds each image under its name once
   // its host answers. It adds the host's token to the known secrets each time it reads it.
@@ -23,8 +28,8 @@ export interface NixieModelPorts {
     mounted: MountedFiles,
   ) => Promise<NixieRuntime>;
 
-  // Reads the bundled program that sends each model request from its sandbox.
-  readonly readGuestScript: () => Promise<Uint8Array<ArrayBuffer>>;
+  // Reads a bundled program.
+  readonly readGuestScript: (program: GuestProgram) => Promise<Uint8Array<ArrayBuffer>>;
 
   // Where the key and the host's token are read.
   readonly mounted: MountedFiles;
@@ -35,14 +40,15 @@ export interface NixieModelPorts {
 export async function openNixieModel(
   settings: NixieModelSettings,
   ports: NixieModelPorts,
-): Promise<Pick<NixieHostDeps, 'model' | 'code'>> {
+): Promise<Pick<NixieHostDeps, 'model' | 'code' | 'scripts'>> {
   const images: NixieSandboxImages = {
     model: toPinnedImage('nixie-model-guest', settings.image),
     code: settings.codeImage === null ? null : toPinnedImage('nixie-code', settings.codeImage),
   };
 
-  // read first, so a build without it fails before nixie reaches the sandbox runtime
-  const guestScript = await ports.readGuestScript();
+  // read first, so a build without one fails before nixie reaches the sandbox runtime
+  const guestScript = await ports.readGuestScript('model-guest');
+  const scriptProgram = await ports.readGuestScript('script-guest');
   const runtime = await ports.openRuntime(settings, images, ports.mounted);
 
   // A test's clock can jump hours ahead, and a request to the provider still takes real time.
@@ -63,6 +69,16 @@ export async function openNixieModel(
         : { first: { choice: settings.choice, ...(settings.home === null ? key : {}) } }),
       harness: sending.harness,
       sandboxes: { kind: sending.kind, runtime },
+    },
+    scripts: {
+      runtime,
+
+      // the image needs only Bun, which the model's has
+      process: createScriptProcess({
+        image: images.model.name,
+        guestScript: scriptProgram,
+        clock: systemClock,
+      }),
     },
     ...(images.code === null ? {} : { code: { runtime, image: images.code.name } }),
   };

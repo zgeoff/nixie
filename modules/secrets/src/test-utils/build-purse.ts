@@ -7,6 +7,7 @@ const CARD = z.object({ card: z.string() });
 const PAY = CARD.extend({ tab: z.string(), total: z.number() });
 const PAID = z.object({ page: z.string() });
 const NEW = z.object({ value: z.string(), label: z.string() });
+const NAMES = z.array(z.string().nullable());
 const NOTHING = z.null();
 const gone = z.object({ kind: z.literal('no-card') });
 const inside = { changesData: true, undoable: false, destinations: [], widensAccess: false };
@@ -44,6 +45,20 @@ export function buildPurse(fill: StandInFill) {
           const addedCard = await cards.put(tx, input);
 
           return done({ card: addedCard.ref });
+        },
+      }),
+      'purse.list': kit.operation({
+        description: 'Lists the names of the cards.',
+        input: z.object({}),
+        output: NAMES,
+        impact: () => ({ ...inside, changesData: false }),
+        describe: () => ({ sentence: 'List the cards', fields: [] }),
+        apply: async (tx) => {
+          const list = await cards.list(tx);
+
+          const names = list.kept.map((card) => card.label);
+
+          return done(names);
         },
       }),
       'purse.pay': kit.operation({

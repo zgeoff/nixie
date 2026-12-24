@@ -192,7 +192,8 @@ export async function writeSecretReplace<
   return { kind: 'applied', version };
 }
 
-// Moves the value to a version that only its last use reads, and forgets the one before it.
+// Moves the value to a version that only its last use reads, and forgets the one before it. The name
+// goes at once, because a provider can take days to answer the last use.
 export async function writeSecretWithdrawal<
   Owner extends string,
   Type extends string,
@@ -220,7 +221,7 @@ export async function writeSecretWithdrawal<
     await writeLockedVersion(
       tx,
       context,
-      { locked: null, label: sealed?.label ?? null, shortID: sealed?.shortID ?? null },
+      { locked: null, label: null, shortID: sealed?.shortID ?? null },
       { ref, version, change: 'withdrawn' },
     );
 
@@ -236,7 +237,7 @@ export async function writeSecretWithdrawal<
   await writeSecretVersion(
     tx,
     context,
-    { value, label: sealed.label, shortID: sealed.shortID },
+    { value, label: null, shortID: sealed.shortID },
     {
       ref,
       version,

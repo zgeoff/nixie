@@ -4,6 +4,7 @@
 
 - [sign-in](feature-sign-in.md): Enrol a browser with a code, and sign it in
 - [lock](feature-lock.md): Lock a browser, and open it with a passkey
+- [locked-secrets](feature-locked-secrets.md): Set up locks for secrets, and make a recovery code
 
 ## Conversation
 
@@ -23,5 +24,6 @@
 - [triggers](feature-triggers.md): Start a task at a time, on a schedule or when it is quiet
 - [models](feature-models.md): Connect a model provider, and choose a model
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
+- [failures](feature-failures.md): See what keeps failing, and that it recovered
 - [code](feature-code.md): Run a program in a sandbox, and see its card
 - [files](feature-files.md): Open a file that a code run made, and forget it

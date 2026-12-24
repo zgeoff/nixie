@@ -46,6 +46,7 @@ export function createTime(options: CreateTimeOptions) {
             nowMs: readFromMs(tx.nowMs),
             zone: await options.readZone(tx.wired),
           }),
+        pickTooLateAtMs: (asked) => (asked.name === 'at' ? asked.match.at : null),
         onWaitSet: (tx, wait) =>
           wait.on === 'time.at' ? writeAtArmed(tx, wait) : writeRepeatsArmed(tx, wait),
         readNextAtMs: (tx, wait) => readNextAtMs(tx, wait),

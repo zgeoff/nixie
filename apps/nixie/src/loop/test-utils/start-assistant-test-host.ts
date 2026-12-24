@@ -20,7 +20,7 @@ import type {
 } from '../../start/open-nixie-host.ts';
 import { startNixieHost } from '../../start/start-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
-import type { NixieModelDeps } from '../../start/types.ts';
+import type { NixieModelDeps, NixieScripts } from '../../start/types.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { readInstalledStore } from '../../test-utils/read-installed-store.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
@@ -51,6 +51,9 @@ export interface AssistantTestHostOptions {
 
   // Where the model's code runs. Left out, every code run refuses.
   readonly codeRunner?: NixieCodeRunner;
+
+  // Where the model's scripts replay. Left out, the model gets no execute.
+  readonly scripts?: NixieScripts;
 
   // The time the host's clock starts at, which then runs with the system's. Left out, it starts now.
   readonly startAtMs?: number;
@@ -145,6 +148,7 @@ export async function startAssistantTestHost(
     ...deps,
     model,
     ...(options.codeRunner === undefined ? {} : { code: options.codeRunner }),
+    ...(options.scripts === undefined ? {} : { scripts: options.scripts }),
   };
 
   const started =

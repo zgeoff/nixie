@@ -104,6 +104,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return read.value.map((message) => (message.state === 'present' ? message.text : null));
     },
+    readNowMs: () => testHost.clock.now(),
     advanceClock: (durationMs: number) => {
       testHost.advanceClock(durationMs);
     },
@@ -1528,6 +1529,90 @@ test('it tells a task once that its waiting call expired, and ends its run, when
     openQuestions,
   }).toStrictEqual({ noticesPerRequest: [0, 0, 1], isAsked: false, openQuestions: 0 });
 });
+
+test.each([
+  [
+    'a task whose one start time',
+    'tasks_create',
+    3_600_000,
+    (atMs: number) => ({
+      name: 'Water the figs',
+      brief: 'Water the figs.',
+      when: { on: 'time.at', match: { at: new Date(atMs).toISOString() } },
+    }),
+  ],
+  [
+    'a wait whose one time',
+    'threads_wait',
+    3_600_000,
+    (atMs: number) => ({ when: { on: 'time.at', match: { at: new Date(atMs).toISOString() } } }),
+  ],
+  [
+    'a wait whose end',
+    'threads_wait',
+    3_540_001,
+    (atMs: number) => ({
+      when: {
+        on: 'time.repeats',
+        match: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+      },
+      until: new Date(atMs).toISOString(),
+    }),
+  ],
+] as const)(
+  'it closes the card for %s passed, and tells the assistant why',
+  async (_title, tool, closesAfterMs, toInput) => {
+    const ctx = await setupTest([]);
+
+    ctx.pushReplies(
+      { toolUses: [{ name: tool, input: toInput(ctx.readNowMs() + 3_600_000) }] },
+      { text: 'I asked.' },
+      { text: 'The time has passed.' },
+    );
+
+    await ctx.writeRule({
+      name: 'ask first',
+      ruling: 'ask',
+      effects: ['tasks.create', 'threads.wait'],
+    });
+
+    await ctx.post('Water the figs in an hour.');
+
+    await waitFor(async () => {
+      const waiting = await ctx.readOpenQuestionCount();
+
+      expect(waiting).toBe(1);
+    });
+
+    ctx.advanceClock(closesAfterMs - 600_000);
+
+    await waitForQuiet();
+
+    const openBefore = await ctx.readOpenQuestionCount();
+
+    ctx.advanceClock(600_000);
+
+    await waitFor(() => {
+      expect(ctx.readHeardTexts()).toSatisfyAny((heard: string) => heard.includes('lapsed'));
+    });
+
+    await waitForQuiet();
+
+    const told = ctx.readHeardTexts().filter((heard) => heard.includes('lapsed'));
+
+    const openQuestions = await ctx.readOpenQuestionCount();
+
+    expect({ openBefore, told, openQuestions }).toStrictEqual({
+      openBefore: 1,
+      told: [
+        expect.stringContaining(
+          `(${tool}) lapsed. The time it was for passed before the owner answered, so it did not run.`,
+        ),
+      ],
+      openQuestions: 0,
+    });
+  },
+);
 
 test('it starts a task that waits for a quiet time once your conversation has been quiet long enough, across a restart', async () => {
   const ctx = await setupTest([

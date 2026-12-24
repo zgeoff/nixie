@@ -5,6 +5,7 @@ import type { FeatureTxScope } from '../kernel-parts.ts';
 import type { AnyScope, WriteTx } from '../types.ts';
 import { buildFeatureReadTx, collectCopied, refuseForeignSource } from './build-feature-read-tx.ts';
 import { mintShortID } from './mint-short-id.ts';
+import { refuseForeignAction } from './refuse-foreign-action.ts';
 
 export function buildFeatureWriteTx(
   tx: WriteTransaction,
@@ -61,10 +62,17 @@ export function buildFeatureWriteTx(
 
       return scope.stopCause(tx, cause);
     },
-    forget: (subject) => {
-      refuseForeign(scope.feature, 'subject type', subject.type);
+    forget: async (subject) => {
+      // The caller keeps its object, so what is checked is a copy, and the same copy is forgotten.
+      const target = { type: subject.type, id: subject.id };
 
-      return scope.forget(tx, subject);
+      if (target.type === 'kernel.action') {
+        await refuseForeignAction(tx, scope, target.id);
+      } else {
+        refuseForeign(scope.feature, 'subject type', target.type);
+      }
+
+      return scope.forget(tx, target);
     },
     dropWords: (subject) => {
       refuseForeign(scope.feature, 'subject type', subject.type);

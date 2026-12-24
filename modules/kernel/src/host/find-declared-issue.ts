@@ -4,14 +4,16 @@ import { pickTarget } from '../authoring/pick-target.ts';
 import type { AnyOperation } from '../types.ts';
 import { findRecordsUseIssue } from './find-records-use-issue.ts';
 
-// What is wrong with the kinds or the pins an operation declares, or null.
+// What is wrong with the kinds, the pins or the secret fields an operation declares, or null.
 export function findDeclaredIssue(
   feature: string,
   name: string,
   operation: AnyOperation,
 ): string | null {
   return (
-    findRecordsUseIssue(feature, name, operation.recordsUse ?? []) ?? findPinsIssue(name, operation)
+    findRecordsUseIssue(feature, name, operation.recordsUse ?? []) ??
+    findPinsIssue(name, operation) ??
+    findSecretIssue(name, operation)
   );
 }
 
@@ -87,4 +89,23 @@ function isTextNode(schema: unknown, root: unknown): boolean {
   });
 
   return branches.length > 0 && branches.every((branch) => isTextNode(branch, root));
+}
+
+// The log leaves out a secret field by its name, so one under a name that the input or the output
+// doesn't have would be kept whole.
+function findSecretIssue(name: string, operation: AnyOperation): string | null {
+  for (const io of ['input', 'output'] as const) {
+    const fields: readonly string[] = operation.secret?.[io] ?? [];
+
+    if (fields.length > 0) {
+      const schema = z.toJSONSchema(operation[io], { io, unrepresentable: 'any' });
+      const missing = fields.find((field) => collectArguments(schema, field, schema).length === 0);
+
+      if (missing !== undefined) {
+        return `${name} marks ${missing} as secret, which its ${io} doesn't have`;
+      }
+    }
+  }
+
+  return null;
 }

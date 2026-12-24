@@ -8,7 +8,6 @@ import type { ThreadsService, TriggerListing } from '@heynixie/threads';
 import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 import { createToolSurface } from '../create-tool-surface.ts';
-import { fillTriggerFields } from './fill-trigger-fields.ts';
 
 interface HomeScope extends Scope {
   readonly name: 'home';
@@ -445,103 +444,5 @@ test('it takes any trigger by name in a trigger field while the caller has nothi
   expect({ planned: ctx.planned, isError: outcome.isError }).toStrictEqual({
     planned: [{ on: 'bell.rang', match: {} }],
     isError: false,
-  });
-});
-
-test.each(['const', 'enum', 'default', 'examples'])(
-  '#fillTriggerFields leaves a value under %s as it is, though it looks like a trigger field',
-  (keyword) => {
-    const schema = {
-      type: 'object',
-      properties: { mode: { [keyword]: [{ field: 'trigger' }] } },
-    };
-
-    const filled = fillTriggerFields(schema, [
-      { on: 'bell.rang', description: 'The doorbell rings.', match: {} },
-    ]);
-
-    expect(filled).toStrictEqual({
-      type: 'object',
-      properties: { mode: { [keyword]: [{ field: 'trigger' }] } },
-    });
-  },
-);
-
-test.each(['const', 'enum', 'default', 'examples'])(
-  '#fillTriggerFields fills a trigger field whose property is named %s',
-  (name) => {
-    const schema = { type: 'object', properties: { [name]: { field: 'trigger' } } };
-
-    const filled = fillTriggerFields(schema, [
-      { on: 'bell.rang', description: 'The doorbell rings.', match: {} },
-    ]);
-
-    expect(filled).toStrictEqual({
-      type: 'object',
-      properties: {
-        [name]: {
-          anyOf: [
-            {
-              type: 'object',
-              description: 'The doorbell rings.',
-              properties: { on: { const: 'bell.rang' }, match: {} },
-              required: ['on', 'match'],
-              additionalProperties: false,
-            },
-          ],
-        },
-      },
-    });
-  },
-);
-
-test("#fillTriggerFields keeps the tool's own named part when a match's part would take its name", () => {
-  const schema = {
-    type: 'object',
-    properties: {
-      label: { $ref: '#/$defs/trigger:tide.turned:at' },
-      when: { field: 'trigger' },
-    },
-    $defs: { 'trigger:tide.turned:at': { type: 'number' } },
-  };
-
-  const filled = fillTriggerFields(schema, [
-    {
-      on: 'tide.turned',
-      description: 'The tide turns.',
-      match: {
-        type: 'object',
-        properties: { at: { $ref: '#/$defs/at' } },
-        $defs: { at: { type: 'string', field: 'time' } },
-      },
-    },
-  ]);
-
-  expect(filled).toStrictEqual({
-    type: 'object',
-    properties: {
-      label: { $ref: '#/$defs/trigger:tide.turned:at' },
-      when: {
-        anyOf: [
-          {
-            type: 'object',
-            description: 'The tide turns.',
-            properties: {
-              on: { const: 'tide.turned' },
-              match: {
-                type: 'object',
-                properties: { at: { $ref: '#/$defs/trigger-2:tide.turned:at' } },
-              },
-            },
-            required: ['on', 'match'],
-            additionalProperties: false,
-          },
-        ],
-      },
-    },
-    $defs: {
-      'trigger:tide.turned:at': { type: 'number' },
-      'trigger-2:tide.turned:at': { type: 'string', field: 'time' },
-    },
   });
 });

@@ -64,8 +64,8 @@ const settledClear = z.object({
   // The action was refused in a way that better evidence may lift, so its key acts anew.
   freesKey: z.literal(true).optional(),
 
-  // The kept result holds digests in place of secret fields, so nobody may read it as the result.
-  isDigested: z.literal(true).optional(),
+  // The kept result holds a mark in place of each secret field, so nobody may read it as the result.
+  omitsSecret: z.literal(true).optional(),
 
   // What the work that asked could ask for, on an action that a card or a send leaves unfinished.
   reach: z.array(z.string()).optional(),

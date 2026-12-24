@@ -16,8 +16,8 @@ function setupTest() {
   const listed = buildListedNixie();
 
   return {
-    build: (hasCode: boolean) =>
-      buildNixieCapabilities({ hasCode, features: listed.plan.features }),
+    build: (hasCode: boolean, hasScripts = false) =>
+      buildNixieCapabilities({ hasCode, hasScripts, features: listed.plan.features }),
     readTaskToolNames: () => listed.built.assistant.listTaskTools().map((tool) => tool.name),
     readTaskToolNamesWith: (rows: Readonly<Record<string, readonly string[]>>) =>
       buildTestNixie(
@@ -312,6 +312,9 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'memory_pin',
     'code_run',
     'file_send',
+    'execute',
+    'scripts_result',
+    'scripts_stop',
     'log_read',
     'threads_wait',
     'threads_list_waits',
@@ -475,7 +478,7 @@ test('it keeps the code operations from the conversation and a task with no code
   });
 });
 
-test('it keeps from you only what a task, the host command and sign-in do, taking back a question, reading back what tools returned, a rule that nixie suggests, the triggers a wait names, and the look at a picture, which only a model needs', () => {
+test('it keeps from you only what a task, the host command and sign-in do, starting a script, taking back a question, reading back what tools returned, a rule that nixie suggests, the triggers a wait names, and the look at a picture, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -485,6 +488,7 @@ test('it keeps from you only what a task, the host command and sign-in do, takin
     'time.at',
     'time.repeats',
     'conversation.quiet',
+    'scripts.run',
     'tasks.message',
     'tasks.send',
     'tasks.end',
@@ -549,4 +553,24 @@ test('it gives the conversation and a task each some rows of the table', () => {
     conversation: capabilities.forKind('conversation').length > 0,
     tasks: capabilities.forKind('tasks').length > 0,
   }).toStrictEqual({ conversation: true, tasks: true });
+});
+
+test('it gives the conversation and a task scripts only when scripts have a place to run', () => {
+  const ctx = setupTest();
+
+  const listScripts = (hasScripts: boolean) =>
+    ['conversation', 'tasks', 'you'].map((kind) =>
+      ctx
+        .build(false, hasScripts)
+        .forKind(kind)
+        .filter((name) => name.startsWith('scripts.')),
+    );
+
+  const reached = ['scripts.run', 'scripts.result', 'scripts.stop'];
+  const yours = ['scripts.result', 'scripts.stop'];
+
+  expect({ on: listScripts(true), off: listScripts(false) }).toStrictEqual({
+    on: [reached, reached, yours],
+    off: [[], [], yours],
+  });
 });

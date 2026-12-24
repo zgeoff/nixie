@@ -111,6 +111,12 @@ export const controlRoutes = {
     input: z.strictObject({ name: z.string().min(1) }),
     output: z.strictObject({ dueAt: z.string().nullable() }),
   },
+  updateSandboxHost: {
+    method: 'POST',
+    path: '/control/update-sandbox-host',
+    input: z.strictObject({ state: z.enum(['on', 'off']) }),
+    output: z.strictObject({ state: z.enum(['on', 'off']) }),
+  },
   modelReceived: {
     method: 'POST',
     path: '/control/model-received',

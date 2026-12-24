@@ -1,5 +1,5 @@
+import { hasTriggerField } from '@heynixie/agent';
 import type { Listing } from '@heynixie/kernel';
-import { hasTriggerField } from '../schema/has-trigger-field.ts';
 import type { ToolSurfaceOptions } from '../types.ts';
 
 // Whether a list that holds only some of the tools holds this one from the start. A tool with a

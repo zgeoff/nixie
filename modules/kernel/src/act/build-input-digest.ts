@@ -1,16 +1,17 @@
 import type { JsonValue } from '../core-tier/types.ts';
-import { toCanonicalJSON } from './to-canonical-json.ts';
+import type { InstalledOperation } from '../kernel-parts.ts';
+import { buildJSONDigest } from './build-json-digest.ts';
+import { buildOpenInput } from './build-open-input.ts';
 
-// The same input digests the same whatever its key order, so a policy rule and a keyed repeat can
-// match it. The key ring keys the digest, so a stored digest can't be matched against guesses.
+// What the log keeps to tell one input of an operation from another. It leaves out each secret field,
+// because code that holds the root key could match a short one, such as a card's code, by trying each.
+// So two inputs that differ only in a secret digest the same.
 export function buildInputDigest(
-  operation: string,
+  installed: Pick<InstalledOperation, 'name' | 'operation'>,
   input: JsonValue,
   fingerprint: (purpose: string, value: Uint8Array) => Uint8Array,
 ): string {
-  const bytes = new TextEncoder().encode(toCanonicalJSON([operation, input]));
+  const open = buildOpenInput(input, installed.operation.secret?.input ?? []);
 
-  return [...fingerprint('kernel.input', bytes)]
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
+  return buildJSONDigest(installed.name, open, fingerprint);
 }

@@ -1,7 +1,7 @@
+import { fillListing } from '@heynixie/agent';
 import type { ToolSpec, ToolStep } from '@heynixie/agent';
 import { buildToolSpecs } from '../list/build-tool-specs.ts';
 import { renderListingForm } from '../render/render-listing-form.ts';
-import { fillListing } from '../schema/fill-listing.ts';
 import type { SurfaceParts } from '../types.ts';
 
 // The form of a tool as text when it differs from the one the model holds, or null when it is the same

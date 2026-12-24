@@ -1,4 +1,4 @@
-import type { SchemaNode } from '@heynixie/agent';
+import type { SchemaNode } from '../types.ts';
 import { collectSchemaNodes } from './collect-schema-nodes.ts';
 
 // Whether the schema has a field that takes a trigger, whose form changes as triggers come and go.

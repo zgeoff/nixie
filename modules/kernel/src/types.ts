@@ -263,9 +263,12 @@ export interface WriteTx<S extends Scope> extends ReadTx<S> {
   readonly wired: WiredTx;
   readonly derived: DerivedAttachments;
 
-  // Erases the subject's events, each event that copies or quotes it and each event a copy came from,
-  // then the same for each action whose result came from any of them. It counts no action as undone.
-  readonly forget: (subject: OwnSubject<S>) => Promise<ForgetResult>;
+  // Erases the subject, its copies and quotes, and the results drawn from them. It also takes another
+  // action whose cause names one of this feature's own subjects, or shares one with the action whose
+  // apply forgets. Any other action throws.
+  readonly forget: (
+    subject: OwnSubject<S> | { readonly type: 'kernel.action'; readonly id: string },
+  ) => Promise<ForgetResult>;
 
   // Erases the words of the subject's own events to save room, and returns how many events lost
   // theirs. No forget: results, copies and quotes stay, no work is cut off, the subject still reads
@@ -416,8 +419,8 @@ interface OperationFields<
   // action read or wrote; by default it is all of them.
   readonly sources?: (output: Output, reads: readonly SubjectRef[]) => readonly SubjectRef[];
 
-  // Fields that the log never keeps, such as a token or a code. An input field is stored as a keyed
-  // digest, the same digest WriteTx.fingerprint gives, and an output field as a mark. A script cannot
+  // Fields that the log never keeps, such as a token or a code. A repeat under a key with another
+  // secret input is answered as the first try, so give each new secret a new key. A script cannot
   // call an operation with secret output.
   readonly secret?: {
     readonly input?: readonly (keyof Input & string)[];

@@ -1,4 +1,4 @@
-import { actOnce } from '@heynixie/agent';
+import { actOnce, fillListing } from '@heynixie/agent';
 import type {
   GateDecision,
   ToolOutcome,
@@ -10,7 +10,6 @@ import type { ActionResult, Listing } from '@heynixie/kernel';
 import type { OverLimit } from '@heynixie/threads';
 import { readShownZone } from '../read-shown-zone.ts';
 import { renderUserEdits } from '../render/render-user-edits.ts';
-import { fillListing } from '../schema/fill-listing.ts';
 import type { SurfaceParts } from '../types.ts';
 import { buildInvalidOutcome } from './build-invalid-outcome.ts';
 import { resolveToolOutcome } from './resolve-tool-outcome.ts';

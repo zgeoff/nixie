@@ -188,6 +188,9 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 - A key pair is only signed with. It has no sites, and its private half never leaves nixie. `sign`
   reads the key in one transaction, so it signs or refuses with `missing`.
 - A feature can seal, lock, sign with and remove only its own secrets.
+- Removing a secret forgets its name at once, in the action that brought it in and in each result
+  that listed it. The value stays only for its last use, such as telling a provider that a sign-in
+  is over.
 - Secrets never removes a made value by itself. Changing a password at a site keeps both values
   until a sign-in with the new one works, or you say which one is right.
 

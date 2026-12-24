@@ -1,10 +1,10 @@
 import { ERASED_KIND } from '@heynixie/events';
 import { toTagged } from '@zgeoff/std';
 import type { SubjectRef } from '../core-tier/types.ts';
-import type { ForgetRequest, KernelWriteTx } from '../kernel-parts.ts';
+import type { KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ForgetResult } from '../types.ts';
 import { readEventsAfter } from './read-events-after.ts';
-import type { ActDeps } from './types.ts';
+import type { ActDeps, ForgetRequest } from './types.ts';
 
 const NOTHING_FORGOTTEN: ForgetResult = {
   erasedEvents: 0,

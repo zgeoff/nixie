@@ -1,4 +1,5 @@
 import type { JsonObject, ShortIDs, SubjectRef, WiredRead } from '@heynixie/kernel';
+import type { TriggerListing } from '@heynixie/threads';
 import type { bindShortIDs } from './bind-short-ids.ts';
 
 export type SchemaNode = Readonly<Record<string, unknown>>;
@@ -36,7 +37,16 @@ export interface WordsPlace {
 export interface WordsReader extends WordsPlace {
   // The thread whose files the words may name, or null to show each file by its ID alone.
   readonly threadID: string | null;
+
+  // Shown, as a model reads them, unless a program reads the value: Date takes no weekday.
+  readonly times?: 'shown' | 'exact';
 }
+
+// What a thread may wait for now.
+export type ReadTriggers = (
+  wired: WiredRead,
+  threadID: string,
+) => Promise<readonly TriggerListing[]>;
 
 // Text that came from outside nixie, and where it sits in the value.
 export interface OutsideWords {

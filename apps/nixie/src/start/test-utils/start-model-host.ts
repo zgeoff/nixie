@@ -17,7 +17,7 @@ import { makePreviewWriter } from '../../loop/make-preview-writer.ts';
 import type { NixieModelSettings } from '../../model-guest/pick-model-settings.ts';
 import { serveWeb } from '../../serve/serve-web.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
-import { readModelGuest } from '../../test-utils/read-model-guest.ts';
+import { readGuestProgram } from '../../test-utils/read-guest-program.ts';
 import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { NixieModelPorts } from '../open-nixie-model.ts';
@@ -91,7 +91,7 @@ export async function startModelHost(plan: ModelHostPlan) {
           create: (id, spec, answer) =>
             plan.runtime.create(id, { ...spec, image: images.model.ref }, answer),
         }),
-      readGuestScript: plan.readGuestScript ?? readModelGuest,
+      readGuestScript: plan.readGuestScript ?? readGuestProgram,
       mounted: { readText: (path) => readFile(path, 'utf8'), secrets: mountedSecrets },
     },
   );
