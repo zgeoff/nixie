@@ -137,7 +137,8 @@ interface ImageProfile {
   readonly dollars: Readonly<Record<ImageSize, number>>;
 }
 
-// One adapter package fills this for each provider.
+// One adapter package fills this for each provider. An adapter imports no feature, so it writes the
+// types it needs itself, and the wiring in apps/nixie fails the type check when they differ.
 interface ImageProvider {
   readonly id: string;
   readonly name: string;
