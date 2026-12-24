@@ -29,6 +29,7 @@ export function RoleForm(props: RoleFormProps): ReactNode {
   const models = props.models;
   const role = props.role;
   const headingID = useId();
+  const windowHintID = useId();
   const current = models[role]?.choice ?? null;
   const waiting = models[role]?.waiting ?? null;
 
@@ -87,23 +88,26 @@ export function RoleForm(props: RoleFormProps): ReactNode {
         providers={models.providers}
       />
       {hasWindow ? (
-        <label className={fieldStyles.label}>
-          Most tokens in one request
-          <input
-            className={fieldStyles.field}
-            inputMode="numeric"
-            onChange={(event) => {
-              setWindowDraft(event.target.value);
-            }}
-            placeholder={String(most)}
-            type="text"
-            value={windowDraft ?? (kept === null ? '' : String(kept))}
-          />
-          <span className={pageStyles.muted}>
+        <div className={fieldStyles.group}>
+          <label className={fieldStyles.label}>
+            Most tokens in one request
+            <input
+              aria-describedby={windowHintID}
+              className={fieldStyles.field}
+              inputMode="numeric"
+              onChange={(event) => {
+                setWindowDraft(event.target.value);
+              }}
+              placeholder={String(most)}
+              type="text"
+              value={windowDraft ?? (kept === null ? '' : String(kept))}
+            />
+          </label>
+          <p className={pageStyles.muted} id={windowHintID}>
             From {formatCount(LEAST_WINDOW)} to {formatCount(most)}, all that the model can hold.
             Leave it empty for all of it. With fewer, a summary comes sooner.
-          </span>
-        </label>
+          </p>
+        </div>
       ) : null}
       {isSwitch ? (
         <p role="note">

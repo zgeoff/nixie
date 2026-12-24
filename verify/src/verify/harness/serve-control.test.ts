@@ -24,7 +24,7 @@ function setupTest() {
     advanceClock: (advance) => note('advanceClock', advance),
     advanceToTask: () => note('advanceToTask', { dueAt: null }),
     updateSandboxHost: (host) => note('updateSandboxHost', host),
-    updatePlanSignIn: (signIn) => signIn,
+    updatePlanSignIn: (signIn) => note('updatePlanSignIn', signIn),
     modelReceived: () => note('modelReceived', { requests: 0 }),
     modelInput: () => note('modelInput', { text: '', system: '' }),
     tasks: () => note('tasks', { tasks: [] }),

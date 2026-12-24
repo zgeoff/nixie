@@ -45,6 +45,8 @@ export function startSignInAPI(): SignInAPI {
           : new Response(null, { status: 403 }),
       '/oauth/token': answerToken,
     },
+
+    // It runs no model, so a request to the plan's own address ends here and never at the provider.
     fetch: () => new Response(null, { status: 404 }),
   });
 

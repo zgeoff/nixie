@@ -2,6 +2,7 @@ import { css } from '../../styled-system/css';
 
 // The look of a single field on the models page.
 export const fieldStyles = {
+  group: css({ display: 'flex', flexDirection: 'column', gap: '1' }),
   field: css({
     backgroundColor: 'surface',
     borderColor: 'borderStrong',

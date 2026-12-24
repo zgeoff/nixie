@@ -56,7 +56,7 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
     >
       {model === null ? (
         <label className={fieldStyles.label}>
-          ID
+          ID, as the provider writes it
           <input
             className={fieldStyles.field}
             onChange={(event) => {
@@ -65,7 +65,6 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
             type="text"
             value={typedID}
           />
-          <span className={pageStyles.muted}>As {provider.name} writes it.</span>
         </label>
       ) : null}
       {isTaken ? (

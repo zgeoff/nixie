@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -21,6 +21,8 @@ const NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/u;
 // Adds or changes a model that a task can ask for by name.
 export function TaskModelForm(props: TaskModelFormProps): ReactNode {
   const models = props.models;
+  const nameHintID = useId();
+  const aboutHintID = useId();
   const saved = props.named?.model ?? null;
   const [name, setName] = useState(props.named?.name ?? '');
   const [choice, setChoice] = useState(saved?.choice ?? null);
@@ -42,18 +44,23 @@ export function TaskModelForm(props: TaskModelFormProps): ReactNode {
       }}
     >
       {props.named === null ? (
-        <label className={fieldStyles.label}>
-          Name
-          <input
-            className={fieldStyles.field}
-            onChange={(event) => {
-              setName(event.target.value.trim());
-            }}
-            type="text"
-            value={name}
-          />
-          <span className={pageStyles.muted}>A lowercase word, such as careful or deep-work.</span>
-        </label>
+        <div className={fieldStyles.group}>
+          <label className={fieldStyles.label}>
+            Name
+            <input
+              aria-describedby={nameHintID}
+              className={fieldStyles.field}
+              onChange={(event) => {
+                setName(event.target.value.trim());
+              }}
+              type="text"
+              value={name}
+            />
+          </label>
+          <p className={pageStyles.muted} id={nameHintID}>
+            A lowercase word, such as careful or deep-work.
+          </p>
+        </div>
       ) : null}
       {isTaken ? <p role="alert">There is a model named {name} already. Change that one.</p> : null}
       <ChoiceFields
@@ -63,19 +70,24 @@ export function TaskModelForm(props: TaskModelFormProps): ReactNode {
         picked={choice}
         providers={models.providers}
       />
-      <label className={fieldStyles.label}>
-        What it is for
-        <input
-          className={fieldStyles.field}
-          onChange={(event) => {
-            setAbout(event.target.value);
-          }}
-          placeholder="Slow and thorough. For a plan or a review."
-          type="text"
-          value={about}
-        />
-        <span className={pageStyles.muted}>The assistant reads this to pick a model.</span>
-      </label>
+      <div className={fieldStyles.group}>
+        <label className={fieldStyles.label}>
+          What it is for
+          <input
+            aria-describedby={aboutHintID}
+            className={fieldStyles.field}
+            onChange={(event) => {
+              setAbout(event.target.value);
+            }}
+            placeholder="Slow and thorough. For a plan or a review."
+            type="text"
+            value={about}
+          />
+        </label>
+        <p className={pageStyles.muted} id={aboutHintID}>
+          The assistant reads this to pick a model.
+        </p>
+      </div>
       <label className={pageStyles.check}>
         <input
           checked={asksFirst}

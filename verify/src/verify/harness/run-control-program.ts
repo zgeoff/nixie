@@ -106,7 +106,11 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     standIns:
       signIn === null
         ? {}
-        : { 'https://auth.openai.com': signIn.url, 'https://openrouter.ai': model.url },
+        : {
+            'https://auth.openai.com': signIn.url,
+            'https://chatgpt.com': signIn.url,
+            'https://openrouter.ai': model.url,
+          },
     port: options.nixiePort,
     model: firstModel,
     onLine: writeLine,
