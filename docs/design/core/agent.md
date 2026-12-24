@@ -205,7 +205,7 @@ interface ModelWords {
 
 interface WordsReader {
   threadID: string | null; // whose files it may name
-  times: 'shown' | 'exact'; // a model reads shown times, and a script exact ones
+  times?: 'shown' | 'exact'; // a model reads shown times, the default, and a script exact ones
   zone?: string;
   wired?: WiredRead;
 }

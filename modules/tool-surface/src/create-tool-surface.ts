@@ -1,10 +1,10 @@
+import { hasTriggerField } from '@heynixie/agent';
 import type { AssistantTools, SurfaceHost } from '@heynixie/agent';
 import { createWordingFaults } from './create-wording-faults.ts';
 import { createFixedTools } from './fixed-list/create-fixed-tools.ts';
 import { createToolWords } from './list/create-tool-words.ts';
 import { makeMessageWording } from './messages/make-message-wording.ts';
 import { createStepTools } from './on-demand/create-step-tools.ts';
-import { hasTriggerField } from './schema/has-trigger-field.ts';
 import type { SurfaceParts, ToolSurfaceOptions } from './types.ts';
 
 // The operations a thread may use, as tools for its model, and the words of what became of each tool

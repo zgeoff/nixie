@@ -1,23 +1,26 @@
 import { join } from 'node:path';
+import { scriptCheckEntry } from '@heynixie/script-process';
+import { writeScriptGuest } from '@heynixie/script-process/write-guest';
 import { sqliteWorkerEntry } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
 import { buildModelGuest } from './build-model-guest.ts';
 import { collectForbiddenInputs } from './collect-forbidden-inputs.ts';
+import { writeParserBinding } from './write-parser-binding.ts';
 
 export interface ReleaseBundle {
   readonly files: readonly string[];
   readonly forbiddenInputs: readonly string[];
 }
 
-// Bundles the nixie command, its SQLite worker and the model guest into the files the image carries,
-// and names each test-only source file that reached them. The guest runs alone in each model
-// sandbox, so it is a file of its own.
+// Bundles the nixie command, its SQLite worker and its sandbox programs into the files the image
+// carries, and names each test-only source file that reached them. Each sandbox runs its program
+// alone, so each is a file of its own.
 export async function writeReleaseBundle(outdir: string): Promise<ReleaseBundle> {
-  const [command, guest] = await Promise.all([
+  const [command, guest, scriptGuest] = await Promise.all([
     Bun.build({
       // Bun's bundler does not follow a Worker's URL, so the store's SQLite worker is an entry of its
-      // own, which the store starts from beside the command
-      entrypoints: [join(import.meta.dir, '..', 'main.ts'), sqliteWorkerEntry],
+      // own, which the store starts from beside the command. So is the program that reads a script
+      entrypoints: [join(import.meta.dir, '..', 'main.ts'), sqliteWorkerEntry, scriptCheckEntry],
       outdir,
       naming: '[name].[ext]',
       target: 'bun',
@@ -30,17 +33,23 @@ export async function writeReleaseBundle(outdir: string): Promise<ReleaseBundle>
       metafile: true,
     }),
     buildModelGuest(outdir),
+    writeScriptGuest(outdir),
+    writeParserBinding(outdir),
   ]);
 
-  invariant(command.metafile && guest.metafile, 'bun build returned no metafile');
+  invariant(
+    command.metafile && guest.metafile && scriptGuest.metafile,
+    'bun build returned no metafile',
+  );
 
   return {
-    files: [...command.outputs, ...guest.outputs]
+    files: [...command.outputs, ...guest.outputs, ...scriptGuest.outputs]
       .map((output) => output.path.slice(outdir.length + 1))
       .toSorted(),
     forbiddenInputs: collectForbiddenInputs([
       ...Object.keys(command.metafile.inputs),
       ...Object.keys(guest.metafile.inputs),
+      ...Object.keys(scriptGuest.metafile.inputs),
     ]),
   };
 }

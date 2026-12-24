@@ -228,7 +228,9 @@ export function createThreadsService(
     readThread: kit.readPort(async (tx, threadID) => {
       const thread = await readThreadRow(tx, threadID);
 
-      return thread === null ? null : { kind: thread.kind, state: thread.state };
+      return thread === null
+        ? null
+        : { kind: thread.kind, state: thread.state, startedBy: thread.started_by };
     }),
     readDelivered: kit.readPort(readDelivered),
     readThreadsThatMay: kit.readPort((tx, operations) =>

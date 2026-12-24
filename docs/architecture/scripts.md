@@ -1,0 +1,129 @@
+# Scripts
+
+A script is a JavaScript program that the model writes in one tool, `execute`, to use nixie's
+operations as functions. Each call it makes is an ordinary action, under the same rules, cards and
+sends as a regular tool's. A script holds no process while it waits. nixie keeps what the script
+heard, and when an answer comes it runs the program again from the top, giving each call the answer
+it had. So a script waits for the user for days, and lives through a restart, at the cost of a few
+stored answers.
+
+```mermaid
+flowchart LR
+  model -->|"execute(code)"| start[scripts.run]
+  start --> thread["the script's own thread"]
+  thread -->|code and answers so far| engine[a replay in a sandbox]
+  engine -->|the calls it wants next| thread
+  thread -->|each call, once| kernel
+  kernel -->|results| thread
+  thread -->|the outcome| model
+```
+
+A replay is one run of the program from its first line, with every answer heard so far. The starter
+is the thread whose model wrote the script. The outcome is what the model reads at the end: the
+state, what the program returned or why it stopped, and one line for each operation it used.
+
+[Threads and triggers](../design/core/threads-and-triggers.md) own the thread that a script runs on.
+[Sandboxes](./sandboxes.md) own the sandbox that replays it, and
+[actions](../design/core/kernel-actions.md) own each call. The
+[choice of scripts beside regular tools](../decisions/0070-a-distribution-chooses-the-model-tools.md)
+belongs to a distribution.
+
+## The same path each time
+
+A replay hears its answers in the order that the script first heard them, so nixie stores an answer
+before any program hears it. The clock, the zone of its dates, the seed of its random numbers and
+the list of functions are fixed at the script's first step for the same reason. The engine gives a
+program nothing else that can change: no module, file, timer or network. A value that differed
+between two replays would send the program down another path, where it asks for calls that it never
+made. When a program does stop asking for something it heard, such as after an upgrade of the
+engine, the script ends and its outcome says so.
+
+A call's key is its operation and its count: the second `notebook.read` keeps its key whatever the
+script does between. nixie looks up every call that already has an action before any new call acts,
+so a crash between an action and its stored answer never makes the action run twice. A repeat gets
+the first action's result, even when the program now passes other input, because that action is what
+happened.
+
+nixie keeps its own copy of each answer, in the words the program heard, though the kernel keeps
+most results. An operation can go while a script waits, and an upgrade can word a result in another
+way, and either would change the program's path. The copy quotes the action, so a forget of the
+action takes the copy too.
+
+## What a script may do
+
+A script's thread follows its starter. It may use what the starter may use, its calls count against
+the starter's limits, and it ends with the starter's work, so a task gets no way round its limits by
+writing a program. The operations of scripts themselves, and those that only fill the model's
+context, are never functions, so no script starts another. Only the user and the starter may read or
+stop a script.
+
+nixie reads the program's syntax before it stores a script. It refuses a function that isn't there
+and any use of `nixie` that hides which function is called, so the operations a script names are
+known before one of them acts. A program can still change what its replay sends back, so nixie
+trusts none of it: a call to an operation that the code doesn't name, or a call out of turn, ends
+the script before anything acts. nixie can therefore give the model, once at the start, the
+instructions that every one of those operations needs read first, and nothing runs until the model
+has read them. The check parses in a process of its own, because a program that nests deep enough
+crashes its parser.
+
+Two operations can read as one function, because names go to camel case. A script gets neither,
+since either guess could act in the wrong place. Both stay regular tools.
+
+## Answers
+
+A call that waits for a card or a send keeps the script waiting. Every other end is an answer: a
+result, or an error that the program can catch, with the kind of refusal and its reason. A send
+whose end nobody knows is such an error, and its reason tells the program to look before it repeats.
+When that send settles later, the caller gets one message about it, because the script has gone on.
+
+Answers that come close together are stored and heard together, since each round costs one replay.
+Nothing depends on which ones arrive together, only on the order that was stored.
+
+A script ends once the program ended and every call it made has settled, also a call that it never
+waited for. Otherwise the outcome would leave out an action that still waits for the user.
+
+## The sandbox
+
+Every script replays in one sandbox with no network, and each replay gets a new process and a new
+engine. So a replay that dies, as one can when endless recursion crashes the engine, takes no other
+script with it. A replay leaves nothing behind that the next one could find. A flaw in the engine
+could still let one script read another's words there. Both belong to the user, and the sandbox
+reaches nothing else.
+
+nixie tells a fault of the script from a fault of the sandbox. A program that runs too long, uses
+too much memory or waits for something that never comes ends its script. A replay that dies is tried
+once more, and a second death with nothing new heard ends the script. A sandbox that can't open, or
+that stops answering, says nothing about any script, so its scripts wait and start again in the next
+one.
+
+## What the model hears
+
+The turn that calls `execute` waits a short while for the end. When a script takes longer, or a card
+waits, the turn goes on, and one message brings the end. Either the turn or the message tells the
+caller, never both: the commit that stores the outcome also settles which. After a restart no turn
+waits any more, so every end comes as a message. When the caller has ended, its own starter gets the
+message.
+
+An interrupt of the turn while it waits stops the script too: a step under way starts no further
+call, nixie calls off an action that the rules still judge, and open cards close. No message
+follows, because it would start another turn. When nixie dies in the moment before it stores that
+stop, the script goes on. A stop of nixie looks the same to a turn and leaves the script to go on,
+so only an interrupt by the user is told to the script. Once the turn has gone on, interrupting it
+leaves the script alone.
+
+A program can show the model up to 4 pictures that its starter may open. They go with the outcome,
+in the turn or in the message. When the user has forgotten one before the message goes, the message
+brings none.
+
+A program can put any answer into any text, so nixie can't tell which words of a result came from
+outside. The model reads the whole result as text from outside. When any answer was private, the
+whole outcome is, and the message gives the state and no words.
+
+## Forgetting
+
+The code copies the action that started the script, so a forget of that action takes the code, and
+the script ends. A forget of an answer that a script heard ends it as well, because no replay could
+reach the same place without it. The outcome goes with the action that started the script, with each
+action it heard and with each source of those answers. A forget of the message that asked for a
+script leaves the script, as it leaves any other action, because
+[a forget is narrow](../decisions/0072-forget-is-narrow.md).

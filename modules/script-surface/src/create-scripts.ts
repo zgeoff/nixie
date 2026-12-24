@@ -1,0 +1,198 @@
+import type { AssistantTools } from '@heynixie/agent';
+import { defineFeature } from '@heynixie/kernel';
+import type { ReadTx, WriteTx } from '@heynixie/kernel';
+import { sandboxes } from '@heynixie/sandboxes';
+import type { ScriptProcess } from '@heynixie/script-replay';
+import { threads } from '@heynixie/threads';
+import type { Step } from '@heynixie/threads';
+import { INTERRUPTED, OUTCOME_SUBJECT_TYPE } from './constants.ts';
+import { addExecute } from './execute/add-execute.ts';
+import type { AddToOptions } from './execute/types.ts';
+import { buildReadResult } from './operations/build-read-result.ts';
+import { buildRunScript } from './operations/build-run-script.ts';
+import { buildStopScript } from './operations/build-stop-script.ts';
+import { startMessage } from './operations/start-message.ts';
+import { endedMessage } from './outcome/ended-message.ts';
+import { readOutcome } from './outcome/read-outcome.ts';
+import { settledMessage } from './outcome/settled-message.ts';
+import { writeScriptEnd } from './outcome/write-script-end.ts';
+import type { Ending } from './outcome/write-script-end.ts';
+import { SCRIPTS_MIGRATIONS } from './schema/scripts-migrations.ts';
+import { readScript } from './state/read-script.ts';
+import type { StoredScript } from './state/read-script.ts';
+import { SCRIPTS_PROJECTION } from './state/scripts-projection.ts';
+import { readOutsideEnd } from './steps/read-outside-end.ts';
+import { runScriptStep } from './steps/run-script-step.ts';
+import type { StepParts } from './steps/run-script-step.ts';
+import type { CreateScriptsOptions, ScriptsScope, ScriptsTables } from './types.ts';
+import { createScriptWatch } from './watch/create-script-watch.ts';
+
+// How many scripts step at once, which is how many replays the sandbox runs side by side.
+const SLOTS = 4;
+
+// An interrupted turn stops its script within this time.
+const STOP_LOOK_MS = 1000;
+const ENDINGS_LOOK_MS = 60 * 60 * 1000;
+
+// Scripts that a model writes against nixie's operations. Each is a thread of its own, which acts
+// through the same path as a tool does, under the permissions of the thread that started it.
+export function createScripts(options: CreateScriptsOptions) {
+  const watch = createScriptWatch();
+  const engine = options.process === null ? null : createEngineUse(options.process);
+
+  const kit = defineFeature<ScriptsTables>()({
+    name: 'scripts',
+    subjects: { script: { shortIDPrefix: 'scr' }, outcome: { shortIDPrefix: 'sco' } },
+    migrations: SCRIPTS_MIGRATIONS,
+    uses: {
+      work: threads.runners.use<ScriptsScope>({
+        slots: SLOTS,
+        followsStarter: true,
+        runStep: (step: Step<ScriptsScope>) => runScriptStep(stepParts, step),
+      }),
+      messages: threads.messages.use({
+        start: startMessage,
+        ended: endedMessage,
+        settled: settledMessage,
+      }),
+      ...(engine === null ? {} : { engine }),
+    },
+  });
+
+  const ports = {
+    canRun: options.process !== null,
+    work: kit.uses.work,
+    messages: kit.uses.messages,
+    watch,
+  };
+
+  const stepParts: StepParts = {
+    ...ports,
+    engine:
+      engine === null || options.process === null
+        ? null
+        : { process: options.process, sandboxes: engine, given: new Set() },
+    words: options.words,
+    readZone: options.readZone,
+    clock: options.clock,
+    listHiddenOperations: options.listHiddenOperations,
+    triggers: options.triggers ?? null,
+    log: options.log,
+    retries: new Map(),
+  };
+
+  // Ends one that may have ended since it was listed.
+  const writeEnded = async (
+    tx: WriteTx<ScriptsScope>,
+    scriptID: string,
+    readEnd: (script: StoredScript) => Promise<Omit<Ending, 'script'> | null>,
+  ): Promise<void> => {
+    const script = await readScript(tx, scriptID);
+
+    const ending = script === null || script.row.state !== 'open' ? null : await readEnd(script);
+
+    if (script !== null && ending !== null) {
+      await writeScriptEnd(tx, ports, { script, ...ending });
+    }
+  };
+
+  const readForTurn = kit.readPort(async (tx, scriptID: string) => {
+    const script = await readScript(tx, scriptID);
+
+    if (script === null) {
+      throw new Error(`no script has the ID ${scriptID}`);
+    }
+
+    const row = script.row;
+
+    return {
+      outcome: await readOutcome(tx, script, watch.getPhase(scriptID)),
+      sources: row.outcome_id === null ? [] : [{ type: OUTCOME_SUBJECT_TYPE, id: row.outcome_id }],
+      isPrivate: script.heard.some((call) => call.isPrivate),
+      isMessage: row.state !== 'open' && row.is_told === 0,
+    };
+  });
+
+  const feature = kit.feature({
+    about: "programs that call nixie's operations as functions",
+    operations: {
+      'scripts.run': kit.operation(buildRunScript(ports)),
+      'scripts.result': kit.operation(buildReadResult(ports)),
+      'scripts.stop': kit.operation(buildStopScript(ports)),
+    },
+    projections: [kit.projection(SCRIPTS_PROJECTION)],
+    workers: [
+      kit.worker({
+        name: 'stops',
+        everyMs: STOP_LOOK_MS,
+        runsWhileHeld: true,
+        work: async (context) => {
+          for (const scriptID of watch.listStops()) {
+            // The turn already told its thread, and a message would start another.
+            await context.write((tx) =>
+              writeEnded(tx, scriptID, (script) =>
+                Promise.resolve({ end: INTERRUPTED, heardBy: script.row.starter_id }),
+              ),
+            );
+
+            watch.removeStop(scriptID);
+          }
+        },
+      }),
+
+      // A script that waits ends at once when something it heard was forgotten, or when the work that
+      // started it was stopped. No step of it runs any more by then.
+      kit.worker({
+        name: 'endings',
+        everyMs: ENDINGS_LOOK_MS,
+        wakesOn: { forgets: true, subjectTypes: ['kernel.stop'] },
+        runsWhileHeld: true,
+        work: async (context) => {
+          const openIDs = await context.read((tx) => readOpenIDs(tx));
+
+          for (const scriptID of openIDs) {
+            await context.write((tx) =>
+              writeEnded(tx, scriptID, (script) => readOutsideEnd(tx, script)),
+            );
+          }
+        },
+      }),
+    ],
+  });
+
+  return {
+    feature,
+
+    // Gives the model execute beside the regular tools, or alone.
+    addTo: (tools: AssistantTools, added: AddToOptions): AssistantTools =>
+      addExecute(tools, {
+        ...added,
+        listHiddenOperations: options.listHiddenOperations,
+        watch,
+        readFunctions: options.process?.readFunctions ?? null,
+        readOutcome: readForTurn,
+        clock: options.clock,
+      }),
+  };
+}
+
+// No network, so answer is the program's only way out, and nothing in it matters.
+function createEngineUse(process: ScriptProcess) {
+  return sandboxes.persistent({
+    name: 'engine',
+    image: process.image,
+    limits: process.limits,
+    answer: (_key, request) => process.answer(request),
+    carryOver: null,
+  });
+}
+
+async function readOpenIDs(tx: ReadTx<ScriptsScope>): Promise<readonly string[]> {
+  const rows = await tx.db
+    .selectFrom('scripts_scripts')
+    .select('script_id')
+    .where('state', '=', 'open')
+    .execute();
+
+  return rows.map((row) => row.script_id);
+}

@@ -1,0 +1,372 @@
+import { expect, test } from 'bun:test';
+import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import { waitFor } from '@zgeoff/testing';
+import { startScriptJourney } from './start-script-journey.ts';
+
+function setupTest(replies: readonly ScriptedReply[]) {
+  return startScriptJourney(replies);
+}
+
+test.each([
+  ['a regular tool', { name: 'notebook_find', input: { text: 'marrow' } }],
+  [
+    'a script',
+    {
+      name: 'execute',
+      input: { code: "return nixie.notebook.find({ text: 'marrow' })" },
+    },
+  ],
+])('it reads a note and answers through %s', async (_way, toolUse) => {
+  const ctx = await setupTest([{ toolUses: [toolUse] }, { text: 'Sow them in May.' }]);
+
+  await ctx.act('notebook.write', { title: 'Marrows', body: 'Sow each marrow in May.' });
+  await ctx.act('conversation.post', { text: 'When do I sow marrows?' });
+
+  const read = await ctx.waitForRequest(2);
+
+  expect(read).toContain('Marrows');
+});
+
+test.each([
+  [
+    'a regular tool',
+    { name: 'notebook_write', input: { title: 'Peas', body: 'Sow peas in March.' } },
+  ],
+  [
+    'a script',
+    {
+      name: 'execute',
+      input: {
+        code: "return nixie.notebook.write({ title: 'Peas', body: 'Sow peas in March.' })",
+      },
+    },
+  ],
+])(
+  'it writes a note once you approve its card, over a restart, through %s',
+  async (_way, toolUse) => {
+    const ctx = await setupTest([
+      { toolUses: [toolUse] },
+      { text: 'I asked you.' },
+      { text: 'It is written.' },
+    ]);
+
+    await ctx.writeRule('ask', 'notebook.write');
+    await ctx.act('conversation.post', { text: 'Note when I sow peas.' });
+    await ctx.waitForReply('I asked you.');
+    await ctx.restart();
+    await ctx.answer('approve');
+    await ctx.waitForReply('It is written.');
+
+    const notes = await ctx.readNotes('peas');
+
+    expect(notes).toMatchObject([{ title: 'Peas' }]);
+  },
+);
+
+test.each([
+  ['a regular tool', { name: 'post_send', input: { to: 'the allotment' } }],
+  [
+    'a script',
+    { name: 'execute', input: { code: "return nixie.post.send({ to: 'the allotment' })" } },
+  ],
+])('it hears of a send that settles late through %s', async (_way, toolUse) => {
+  const ctx = await setupTest([
+    { toolUses: [toolUse] },
+    { text: 'It is on its way.' },
+    { text: 'It arrived.' },
+  ]);
+
+  await ctx.writeRule('allow', 'post.send');
+  await ctx.act('conversation.post', { text: 'Post the seeds to the allotment.' });
+
+  await waitFor(() => {
+    expect(ctx.office.sent).toHaveLength(1);
+  });
+
+  // the time that a turn waits for a script
+  ctx.clock.advance(30_000);
+
+  await ctx.waitForRequest(2);
+
+  ctx.office.answer('receipt 14');
+
+  const told = await ctx.waitForRequest(3);
+
+  expect({ told, sent: ctx.office.sent }).toStrictEqual({
+    told: expect.stringContaining('receipt 14'),
+    sent: ['the allotment'],
+  });
+});
+
+test.each([
+  [
+    'a regular tool',
+    {
+      operation: 'notebook.write',
+      toolUse: { name: 'notebook_write', input: { title: 'Peas', body: 'Sow peas in March.' } },
+    },
+  ],
+  [
+    'a script',
+    {
+      operation: 'scripts.run',
+      toolUse: {
+        name: 'execute',
+        input: {
+          code: "return nixie.notebook.write({ title: 'Peas', body: 'Sow peas in March.' })",
+        },
+      },
+    },
+  ],
+])('it closes the card of %s when you forget what the assistant did', async (_way, asked) => {
+  const ctx = await setupTest([
+    { toolUses: [asked.toolUse] },
+    { text: 'I asked you.' },
+    { text: 'It is gone.' },
+  ]);
+
+  await ctx.writeRule('ask', 'notebook.write');
+  await ctx.act('conversation.post', { text: 'Note when I sow peas.' });
+  await ctx.waitForRequest(2);
+
+  const before = await ctx.listQuestions();
+  const actionID = await ctx.readActionID(asked.operation);
+
+  await ctx.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
+
+  await waitFor(async () => {
+    const open = await ctx.listQuestions();
+
+    expect({ before: before.length, open }).toStrictEqual({ before: 1, open: [] });
+  });
+});
+
+test('it stops the script when you interrupt the turn that waits for it', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        {
+          name: 'execute',
+          input: {
+            code: `await nixie.post.send({ to: 'the allotment' });
+              await nixie.notebook.write({ title: 'Seeds', body: 'They arrived.' });`,
+          },
+        },
+      ],
+    },
+  ]);
+
+  await ctx.writeRule('allow', 'post.send');
+  await ctx.act('conversation.post', { text: 'Post the seeds, then note it.' });
+
+  await waitFor(() => {
+    expect(ctx.office.sent).toHaveLength(1);
+  });
+
+  await ctx.act('agent.interrupt', { threadID: 'conversation' });
+
+  // how soon nixie stops the script of an interrupted turn
+  ctx.clock.advance(1000);
+
+  const outcome = await waitFor(async () => {
+    const read = await ctx.readScript();
+
+    expect(read).not.toMatchObject({ state: 'waits' });
+
+    return read;
+  });
+
+  expect(outcome).toMatchObject({
+    state: 'stopped',
+    why: expect.stringContaining('the user interrupted the turn that ran it'),
+  });
+});
+
+test('it goes on with the script when nixie restarts while a turn waits for it', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        {
+          name: 'execute',
+          input: {
+            code: `let became = 'sent';
+              try {
+                await nixie.post.send({ to: 'the allotment' });
+              } catch (error) {
+                became = error.kind;
+              }
+              const notes = await nixie.notebook.find({ text: 'peas' });
+              return became + ', with ' + notes.length + ' note';`,
+          },
+        },
+      ],
+    },
+    { text: 'Nobody knows whether it went.' },
+  ]);
+
+  await ctx.act('notebook.write', { title: 'Peas', body: 'Sow peas in March.' });
+  await ctx.writeRule('allow', 'post.send');
+  await ctx.act('conversation.post', { text: 'Post the seeds to the allotment.' });
+
+  await waitFor(() => {
+    expect(ctx.office.sent).toHaveLength(1);
+  });
+
+  // the stop cuts the send off, which no service can take back
+  await ctx.restart();
+
+  const told = await ctx.waitForRequest(2);
+
+  expect({ told, sent: ctx.office.sent }).toStrictEqual({
+    told: expect.stringContaining('unknown, with 1 note'),
+    sent: ['the allotment'],
+  });
+});
+
+test('it calls a connected tool, and hears that it went while a card waited', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        {
+          name: 'execute',
+          input: {
+            code: `const first = await nixie.florist.greet({});
+              await nixie.notebook.write({ title: 'Florist', body: first });
+              try {
+                await nixie.florist.greet({});
+              } catch (error) {
+                return first + ', then ' + error.kind;
+              }`,
+          },
+        },
+      ],
+    },
+    { text: 'I asked you.' },
+    { text: 'The florist has gone.' },
+  ]);
+
+  await ctx.writeRule('ask', 'notebook.write');
+  await ctx.act('market.open', { name: 'florist', words: ['greet'] });
+  await ctx.act('conversation.post', { text: 'Note what the florist says.' });
+  await ctx.waitForRequest(2);
+  await ctx.act('market.close', { name: 'florist', words: ['greet'] });
+  await ctx.answer('approve');
+
+  const told = await ctx.waitForRequest(3);
+
+  expect(told).toContain('hello, then unreachable');
+});
+
+test('it reads a time in the zone that the script started in, after nixie moves to another', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        {
+          name: 'execute',
+          input: {
+            code: `await nixie.reminders.set({ text: 'Sow', dueAtMs: '2027-01-06T09:00' });
+              await nixie.notebook.write({ title: 'Peas', body: 'Sow peas in March.' });
+              await nixie.reminders.set({ text: 'Water', dueAtMs: '2027-01-06T09:00' });`,
+          },
+        },
+      ],
+    },
+    { text: 'I asked you.' },
+    { text: 'Both are set.' },
+  ]);
+
+  await ctx.writeRule('ask', 'notebook.write');
+  await ctx.act('conversation.post', { text: 'Remind me to sow and to water.' });
+  await ctx.waitForReply('I asked you.');
+  await ctx.restart('Europe/Lisbon');
+  await ctx.answer('approve');
+  await ctx.waitForReply('Both are set.');
+
+  const reminders = await ctx.act('reminders.list', {});
+
+  expect(reminders).toMatchObject([
+    { text: 'Sow', dueAtMs: Date.parse('2027-01-05T22:00:00Z') },
+    { text: 'Water', dueAtMs: Date.parse('2027-01-05T22:00:00Z') },
+  ]);
+});
+
+test('it shows the model a picture that a script asks to show, with its result', async () => {
+  const ctx = await setupTest([{ text: 'Beans.' }]);
+  const picture = await ctx.postPicture();
+
+  await ctx.waitForReply('Beans.');
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'execute',
+          input: { code: `await nixie.scripts.show({ file: '${picture.shortID}' })` },
+        },
+      ],
+    },
+    { text: 'Still beans.' },
+  );
+
+  await ctx.act('conversation.post', { text: 'Look again.' });
+  await ctx.waitForRequest(3);
+
+  expect(ctx.readLastPictures()).toStrictEqual([
+    { mediaType: 'image/png', data: expect.stringMatching(/^iVBORw0KGgo/u) },
+  ]);
+});
+
+test('it shows the model the picture of a script that ended after the turn went on', async () => {
+  const ctx = await setupTest([{ text: 'Beans.' }]);
+  const picture = await ctx.postPicture();
+
+  await ctx.waitForReply('Beans.');
+
+  const code = `await nixie.scripts.show({ file: '${picture.shortID}' });
+    await nixie.notebook.write({ title: 'Beans', body: 'They grow.' });`;
+
+  ctx.script(
+    { toolUses: [{ name: 'execute', input: { code } }] },
+    { text: 'I asked you.' },
+    { text: 'Noted.' },
+  );
+
+  await ctx.writeRule('ask', 'notebook.write');
+  await ctx.act('conversation.post', { text: 'Note that they grow.' });
+  await ctx.waitForReply('I asked you.');
+  await ctx.answer('approve');
+  await ctx.waitForReply('Noted.');
+
+  expect(ctx.readLastPictures()).toStrictEqual([
+    {
+      marker: expect.stringContaining(picture.shortID),
+      mediaType: 'image/png',
+      data: expect.stringMatching(/^iVBORw0KGgo/u),
+    },
+  ]);
+});
+
+test('it tells the model how a script ended whose picture you forgot by then', async () => {
+  const ctx = await setupTest([{ text: 'Beans.' }]);
+  const picture = await ctx.postPicture();
+
+  await ctx.waitForReply('Beans.');
+
+  const code = `await nixie.scripts.show({ file: '${picture.shortID}' });
+    await nixie.notebook.write({ title: 'Beans', body: 'They grow.' });`;
+
+  ctx.script(
+    { toolUses: [{ name: 'execute', input: { code } }] },
+    { text: 'I asked you.' },
+    { text: 'Noted.' },
+  );
+
+  await ctx.writeRule('ask', 'notebook.write');
+  await ctx.act('conversation.post', { text: 'Note that they grow.' });
+  await ctx.waitForReply('I asked you.');
+  await ctx.act('kernel.forget', { subject: { type: 'files.file', id: picture.fileID } });
+  await ctx.answer('approve');
+  await ctx.waitForReply('Noted.');
+
+  expect(ctx.readLastPictures()).toStrictEqual([]);
+});

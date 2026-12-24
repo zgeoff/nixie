@@ -1,0 +1,26 @@
+{
+  "name": "@heynixie/script-surface",
+  "version": "0.0.0",
+  "private": true,
+  "description": "scripts that a model writes against nixie's operations, and the tool that takes them",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/agent": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/sandbox": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
+    "@heynixie/script-replay": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

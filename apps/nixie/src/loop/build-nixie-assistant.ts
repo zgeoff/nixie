@@ -12,6 +12,7 @@ import { createReminders } from '@heynixie/reminders';
 import type { createRules } from '@heynixie/rules';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { SandboxHost } from '@heynixie/sandboxes';
+import { createScripts } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
 import { threads } from '@heynixie/threads';
@@ -46,8 +47,8 @@ export interface NixieReach {
   readonly forKind: (kind: string) => readonly string[];
   readonly isKindNamed: (kind: string) => boolean;
 
-  // The tasks column with a code runner set: every tool a task may be given, so an imported task
-  // keeps its choice whether or not a runner is set.
+  // The tasks column with a code runner and scripts: every tool a task may be given, so an imported
+  // task keeps its choice whether or not they are set.
   readonly listGrantable: () => readonly string[];
 
   // Every feature installed, some of which bring tools of their own.
@@ -160,6 +161,16 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     onFailure: needs.onCodeFailure,
   });
 
+  const scripting = createScripts({
+    process: parts.scripts?.process ?? null,
+    words,
+    readZone,
+    clock: parts.clock,
+    listHiddenOperations: listContextOperations,
+    triggers: threading.readTriggers,
+    log: needs.log,
+  });
+
   const listTools = () => {
     const features = reach.listFeatures();
 
@@ -233,6 +244,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
     buildSurface: makeSurfaceBuilder({
       skilling,
+      scripting,
       ownerName,
       readTriggers: threading.readTriggers,
       readTaskName: tasked.readTaskName,
@@ -264,6 +276,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       telling.feature,
       reminding.feature,
       coding,
+      scripting.feature,
       tasked.feature,
     ] as const,
   };

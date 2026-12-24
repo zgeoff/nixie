@@ -1,5 +1,5 @@
 # The nixie image: Bun on a slim base, the standard distribution bundled with bun build into the
-# command, the store's SQLite worker beside it and the model guest, the web client's build, and the
+# command, the store's SQLite worker and the sandbox programs beside it, the web client's build, and the
 # memory encoder's pinned model files with the ONNX Runtime package the bundle leaves external. It
 # holds no other node_modules, no tests and no importer, and runs as a non-root user on a read-only
 # root filesystem, with /data its one writable mount, a tmpfs at /tmp for SQLite's temp files, and
