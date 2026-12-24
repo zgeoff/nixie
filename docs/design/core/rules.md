@@ -133,9 +133,9 @@ interface ConsentOptions {
   // An action of anyone but you with one of these effects asks, whatever an allow rule says.
   alwaysAsk: readonly Effect[];
 
-  // The operations of the reads that nixie makes by itself, such as the memory a turn opens with. A rule
-  // that asks doesn't hold one, and a deny stops it. One that changes data, widens access or always
-  // asks still asks. The assistant can't choose an operation listed here.
+  // Reads that nixie makes by itself, such as the memory a turn opens with, by operation: only a deny
+  // stops one. The list does nothing for an action that changes data or widens access, and alwaysAsk
+  // wins over it. The assistant can't choose an operation listed here.
   neverAsk: readonly string[];
 
   // No card offers a standing rule for these effects, and no suggestion covers them.
@@ -259,8 +259,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - A deny refuses an action on the `alwaysAsk` list, with no question.
 - A read on the `neverAsk` list runs unless a deny refuses it, or a deny can't be checked. An ask, a
   rule that can't be read and a missing allow don't hold it, and its record credits none of them.
-- Put an action on the `neverAsk` list by the name of its operation, never by an effect. An action
-  that changes data, widens access or is on the `alwaysAsk` list still asks.
+- Put an action on the `neverAsk` list by the name of its operation, never by an effect. The list
+  does nothing for an action that changes data or widens access, and `alwaysAsk` wins over it.
 - `alwaysAsk` is checked against the effects of the one action, not against all that its operation
   lists.
 - Your own action never meets a rule or the `alwaysAsk` list. It takes the tap that approving it

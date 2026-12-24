@@ -47,7 +47,7 @@ test.each<{ readonly title: string; readonly ruled: RulesRuling }>([
 });
 
 test("it refuses a read that never asks when a deny can't be checked, and credits no rule that asks", () => {
-  const rule = buildMockStoredRule({ name: 'no late reads', ruling: 'deny' });
+  const rule = buildMockStoredRule({ name: 'no late reads', ruling: 'deny', note: 'Dawn only.' });
 
   const ruled: RulesRuling = {
     kind: 'ask',
@@ -65,7 +65,7 @@ test("it refuses a read that never asks when a deny can't be checked, and credit
     ),
   ).toStrictEqual({
     kind: 'deny',
-    text: "the rule no late reads may refuse garden.read-beds, and can't be checked",
+    text: "the rule no late reads may refuse garden.read-beds, and can't be checked (Dawn only.)",
     credits: [rule],
     conditionErrors: [{ rule: 'no late reads', ruling: 'deny', code: 'place_list_unreadable' }],
   });

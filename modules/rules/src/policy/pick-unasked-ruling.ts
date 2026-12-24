@@ -1,5 +1,5 @@
 import type { RulesRuling } from '../match/pick-ruling.ts';
-import type { RuledAction } from '../types.ts';
+import type { RuledAction, StoredRule } from '../types.ts';
 import { isDenyUnchecked } from './is-deny-unchecked.ts';
 import type { ConsentOptions } from './types.ts';
 
@@ -28,9 +28,7 @@ export function pickUnaskedRuling(
 
     return {
       kind: 'deny',
-      text: denies
-        .map((rule) => `the rule ${rule.body?.name} may refuse ${operation}, and can't be checked`)
-        .join('; '),
+      text: denies.map((rule) => renderUncheckedDeny(rule, operation)).join('; '),
       credits: denies,
       ...(ruled.conditionErrors === undefined ? {} : { conditionErrors: ruled.conditionErrors }),
     };
@@ -41,4 +39,10 @@ export function pickUnaskedRuling(
     text: `nixie never asks before ${operation}, and no rule refuses it`,
     credits: [],
   };
+}
+
+function renderUncheckedDeny(rule: StoredRule, operation: string): string {
+  const sentence = `the rule ${rule.body?.name} may refuse ${operation}, and can't be checked`;
+
+  return rule.body?.note === undefined ? sentence : `${sentence} (${rule.body.note})`;
 }
