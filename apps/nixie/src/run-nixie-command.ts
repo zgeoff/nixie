@@ -30,11 +30,15 @@ import type { NixieSettings } from './start/pick-nixie-settings.ts';
 import { runNixieStart } from './start/run-nixie-start.ts';
 import type { NixieStartDeps } from './start/start-nixie-host.ts';
 import { systemIDs } from './start/system-ids.ts';
+import type { MountedFiles } from './start/types.ts';
 import type { NixieEnv } from './types.ts';
 
 export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGuestScript'> {
   readonly argv: readonly string[];
   readonly env: NixieEnv;
+
+  // Reads the text of a file that a setting names, such as the model's key.
+  readonly readText: MountedFiles['readText'];
 
   // the platform's fetch, which each command that asks a running nixie sends through
   readonly fetch: typeof fetch;

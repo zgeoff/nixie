@@ -65,8 +65,8 @@ async function setupTest() {
         ...scripted,
         ports: {
           ...scripted.ports,
-          openRuntime: async (settings, images, mountedSecrets) => {
-            const runtime = await scripted.ports.openRuntime(settings, images, mountedSecrets);
+          openRuntime: async (settings, images, mounted) => {
+            const runtime = await scripted.ports.openRuntime(settings, images, mounted);
 
             invariant(!('connect' in runtime), 'the scripted runtime waits for no host');
 
@@ -112,7 +112,7 @@ async function setupTest() {
         ...scripted,
         ports: {
           ...scripted.ports,
-          openRuntime: (settings, images, mountedSecrets) =>
+          openRuntime: (settings, images, mounted) =>
             Promise.resolve({
               reason: 'the host refused the connection',
               connect: async () => {
@@ -122,7 +122,7 @@ async function setupTest() {
                   await port.readFeatures();
                 }
 
-                const runtime = await scripted.ports.openRuntime(settings, images, mountedSecrets);
+                const runtime = await scripted.ports.openRuntime(settings, images, mounted);
 
                 invariant(!('connect' in runtime), 'the scripted runtime waits for no host');
 

@@ -11,6 +11,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
@@ -86,6 +87,7 @@ function setupTest() {
         lines.push(line);
       },
       stopRequested: Promise.resolve(),
+      readText: (path) => readFile(path, 'utf8'),
       openRuntime: openImpdRuntime,
       readGuestScript: () => Promise.resolve(new Uint8Array(8)),
       ...io,
@@ -1688,10 +1690,10 @@ test('it reads the sandbox host token and the root key into the secrets that the
     ['start'],
     { ...ctx.modelEnv, NIXIE_IMPD_URL: imp.impd.url },
     {
-      openRuntime: async (settings, images, mountedSecrets) => {
-        await openImpdRuntime(settings, images, mountedSecrets).catch(() => null);
+      openRuntime: async (settings, images, mounted) => {
+        await openImpdRuntime(settings, images, mounted).catch(() => null);
 
-        read.push(...mountedSecrets);
+        read.push(...mounted.secrets);
         throw new Error('the test opens no runtime');
       },
     },

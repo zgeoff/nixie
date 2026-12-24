@@ -1,5 +1,5 @@
 import { onTestFinished } from 'bun:test';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
@@ -88,7 +88,7 @@ export async function startModelHost(plan: ModelHostPlan) {
             plan.runtime.create(id, { ...spec, image: images.model.ref }, answer),
         }),
       readGuestScript: plan.readGuestScript ?? readModelGuest,
-      mountedSecrets,
+      mounted: { readText: (path) => readFile(path, 'utf8'), secrets: mountedSecrets },
     },
   );
 

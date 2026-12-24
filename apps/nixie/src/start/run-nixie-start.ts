@@ -33,6 +33,7 @@ import { pickNixieEncoder } from './pick-nixie-encoder.ts';
 import type { NixieSettings } from './pick-nixie-settings.ts';
 import { readReaderTokens } from './read-reader-tokens.ts';
 import type { NixieStartDeps } from './start-nixie-host.ts';
+import type { MountedFiles } from './types.ts';
 
 export interface StartSettings extends NixieSettings {
   readonly webDir: string | null;
@@ -176,9 +177,10 @@ async function openHost(
 ): Promise<OpenHost | null> {
   const mountedSecrets = new Set<string>();
 
+  const mounted: MountedFiles = { readText: io.readText, secrets: mountedSecrets };
   const deps = { ...startDeps, mountedSecrets };
 
-  const readers = await readReaderTokens(settings.readerTokensPath, mountedSecrets);
+  const readers = await readReaderTokens(settings.readerTokensPath, mounted);
 
   if (readers.kind === 'refused') {
     logRefusal(deps.log, readers);
@@ -199,7 +201,7 @@ async function openHost(
 
   // The model can take long to open, and nothing reads the store meanwhile.
   const started = await Promise.race([
-    openModel(io, settings, mountedSecrets),
+    openModel(io, settings, mounted),
     opened.store.ended.then(() => null),
   ]);
 
@@ -282,7 +284,7 @@ type Opened<T> =
 async function openModel(
   io: CommandIO,
   settings: NixieSettings,
-  mountedSecrets: Set<string>,
+  mounted: MountedFiles,
 ): Promise<Opened<{ model: Awaited<ReturnType<typeof openNixieModel>> }>> {
   if (settings.model === null) {
     return { kind: 'open', model: {} };
@@ -292,7 +294,7 @@ async function openModel(
     const model = await openNixieModel(settings.model, {
       openRuntime: io.openRuntime,
       readGuestScript: io.readGuestScript,
-      mountedSecrets,
+      mounted,
     });
 
     return { kind: 'open', model };

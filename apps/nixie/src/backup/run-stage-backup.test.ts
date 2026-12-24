@@ -8,6 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseManifest } from '@heynixie/backup-set';
@@ -52,6 +53,7 @@ async function setupTest() {
         lines.push(line);
       },
       stopRequested: stopped,
+      readText: (path) => readFile(path, 'utf8'),
       openRuntime: openImpdRuntime,
       readGuestScript: () => Promise.resolve(new Uint8Array(8)),
     });

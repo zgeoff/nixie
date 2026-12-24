@@ -1,6 +1,7 @@
-import { readFile } from 'node:fs/promises';
 import { digestFixedToken } from '@heynixie/devices';
+import { toSettledResult } from '@zgeoff/std';
 import { parseReaderTokens } from './parse-reader-tokens.ts';
+import type { MountedFiles } from './types.ts';
 
 type ReadTokens =
   | { readonly kind: 'read'; readonly digests: readonly string[] }
@@ -10,30 +11,28 @@ type ReadTokens =
 // known secrets, so the scrub finds it in whatever nixie keeps.
 export async function readReaderTokens(
   path: string | null,
-  mountedSecrets: Set<string>,
+  mounted: MountedFiles,
 ): Promise<ReadTokens> {
   if (path === null) {
     return { kind: 'read', digests: [] };
   }
 
-  let text: string;
+  const read = await toSettledResult(mounted.readText(path));
 
-  try {
-    text = await readFile(path, 'utf8');
-  } catch (error) {
-    const issue = error instanceof Error ? error.message : String(error);
+  if (read.status === 'rejected') {
+    const issue = read.reason instanceof Error ? read.reason.message : String(read.reason);
 
     return refuse(path, issue);
   }
 
-  const parsed = parseReaderTokens(text);
+  const parsed = parseReaderTokens(read.value);
 
   if (parsed.kind === 'invalid') {
     return refuse(path, parsed.issue);
   }
 
   for (const token of parsed.tokens) {
-    mountedSecrets.add(token);
+    mounted.secrets.add(token);
   }
 
   return { kind: 'read', digests: parsed.tokens.map((token) => digestFixedToken(token)) };
