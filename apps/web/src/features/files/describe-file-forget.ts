@@ -15,28 +15,20 @@ import {
   MESSAGE_SUBJECT_TYPE,
 } from './constants.ts';
 
-type ActionResult = OutputOf<'kernel.result'>['result'];
-
 // What a forget means for nixie's files. A file that a code run wrote goes with its whole run, and so
 // does the action that ran it. A message takes only the files it brought.
 export async function describeFileForget(
   subject: SubjectRef,
   read: ReadAct,
-
-  // what came back from the action, when you opened its private words on the page
-  openedResult: ActionResult = null,
 ): Promise<ForgetDescription | null> {
   if (subject.type === FILE_SUBJECT_TYPE) {
-    const [file, hasImported] = await Promise.all([
-      readFile(subject.id, read),
-      mayHaveImportedRuns(read),
-    ]);
+    const file = await readFile(subject.id, read);
 
-    return describeOneFile(file?.madeWith ?? null, hasImported, read);
+    return describeOneFile(file?.madeWith ?? null, read);
   }
 
   if (subject.type === ACTION_SUBJECT_TYPE) {
-    return describeCodeRunAction(subject.id, openedResult, read);
+    return describeCodeRunAction(subject.id, read);
   }
 
   return subject.type === MESSAGE_SUBJECT_TYPE ? describeMessageFiles(subject.id, read) : null;
@@ -50,16 +42,8 @@ async function readFile(fileID: string, read: ReadAct): Promise<FileFacts | null
   return listed.files[0] ?? null;
 }
 
-// A read that fails counts as yes, so the line never goes unsaid.
-async function mayHaveImportedRuns(read: ReadAct): Promise<boolean> {
-  const imported = await toSettledResult(read('code.read-imported', {}));
-
-  return imported.status === 'rejected' || imported.value.hasImported;
-}
-
 function describeOneFile(
   madeWith: SubjectRef | null,
-  hasImported: boolean,
   read: ReadAct,
 ): Promise<ForgetDescription | null> {
   if (madeWith?.type !== CODE_RUN_SUBJECT_TYPE) {
@@ -69,7 +53,6 @@ function describeOneFile(
     const sentences = [
       'Each message in which nixie sent it goes too.',
       'If a code run read it, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
-      ...(hasImported ? ['A code run from version 1 that read it may keep what it printed.'] : []),
       ...(madeWith === null ? [] : [`${source} stays.`]),
     ];
 
@@ -80,29 +63,16 @@ function describeOneFile(
 
   return describeWholeRun(
     madeWith,
-    {
-      sentence:
-        'A code run wrote this file, so nixie forgets the whole run: its output, each message that sent one of its files, and every file it wrote:',
-      hasImported,
-    },
+    'A code run wrote this file, so nixie forgets the whole run: its output, each message that sent one of its files, and every file it wrote:',
     read,
   );
 }
 
-const IMPORTED_RUN_LINE: ForgetLine = {
-  sentence: 'A code run from version 1 that read one of them may keep what it printed.',
-  items: [],
-};
-
-interface WholeRunWords {
-  // stands above the names of the files it wrote
-  readonly sentence: string;
-  readonly hasImported: boolean;
-}
-
 async function describeWholeRun(
   madeWith: SubjectRef,
-  words: WholeRunWords,
+
+  // stands above the names of the files it wrote
+  sentence: string,
   read: ReadAct,
 ): Promise<ForgetDescription> {
   // The run is known, so a list that fails still leaves the right forget, and says so.
@@ -113,18 +83,18 @@ async function describeWholeRun(
 
   // The list leaves out the full copy of a long output, which another code run may have read.
   if (listed.status === 'fulfilled' && made.files.length === 0) {
-    const sentences = [
+    const lines = [
       'nixie forgets the whole code run: its output, with the full copy of a long output.',
       'If another code run read that copy, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
     ];
 
-    return { lines: sentences.map((sentence) => ({ sentence, items: [] })), forget };
+    return { lines: lines.map((line) => ({ sentence: line, items: [] })), forget };
   }
 
   return {
     lines: [
       {
-        sentence: words.sentence,
+        sentence,
         items: made.files.map((file) => formatName(file)),
       },
       ...(made.next === null ? [] : [{ sentence: 'It wrote more files than these.', items: [] }]),
@@ -136,7 +106,6 @@ async function describeWholeRun(
           'If another code run read one of them, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
         items: [],
       },
-      ...(words.hasImported ? [IMPORTED_RUN_LINE] : []),
     ],
     forget,
   };
@@ -150,15 +119,12 @@ function formatName(file: Pick<FileFacts, 'name'>): string {
 // one, takes nothing more with it.
 async function describeCodeRunAction(
   actionID: string,
-  openedResult: ActionResult,
   read: ReadAct,
 ): Promise<ForgetDescription | null> {
-  // You can open private words before the code run ends, so an opened result may name no code run.
-  const openedRun = pickRunID(openedResult);
-
+  // The page answers from the private result that you opened, where it holds one.
   const [activity, contents] = await Promise.all([
     read('kernel.activity', { actionID }),
-    openedRun === null ? toSettledResult(read('kernel.result', { actionID })) : null,
+    toSettledResult(read('kernel.result', { actionID })),
   ]);
 
   const [record] = activity.records;
@@ -177,18 +143,20 @@ async function describeCodeRunAction(
     return null;
   }
 
-  if (contents?.status === 'rejected') {
-    return describeActionAlone(
-      "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
-    );
-  }
-
-  const result = contents?.value.result ?? null;
-  const runID = openedRun ?? pickRunID(result);
+  const result = contents.status === 'fulfilled' ? contents.value.result : null;
+  const runID = pickRunID(result);
 
   if (runID === null && isMatching({ isPrivate: true }, result)) {
     return describeActionAlone(
       'The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. To take those too, choose Keep, press Show private, and then forget it.',
+    );
+  }
+
+  // A result that names no run and didn't fail is from before the run ended, so it can't say that
+  // anything is gone.
+  if (runID === null && result?.kind !== 'failed') {
+    return describeActionAlone(
+      "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
     );
   }
 
@@ -200,25 +168,19 @@ async function describeCodeRunAction(
 
   return describeWholeRun(
     { type: CODE_RUN_SUBJECT_TYPE, id: runID },
-    {
-      sentence:
-        'nixie forgets the whole code run: its output, each message that sent one of its files, and every file it wrote:',
-
-      // An imported code run ended before this one began, so it never read a file of this one.
-      hasImported: false,
-    },
+    'nixie forgets the whole code run: its output, each message that sent one of its files, and every file it wrote:',
     read,
   );
 }
 
-function pickRunID(result: ActionResult): string | null {
+function describeActionAlone(sentence: string): ForgetDescription {
+  return { lines: [{ sentence, items: [] }] };
+}
+
+function pickRunID(result: OutputOf<'kernel.result'>['result']): string | null {
   return isMatching({ kind: 'done', value: { kind: 'ran', run: P.string } }, result)
     ? result.value.run
     : null;
-}
-
-function describeActionAlone(sentence: string): ForgetDescription {
-  return { lines: [{ sentence, items: [] }] };
 }
 
 async function describeMessageFiles(
@@ -235,10 +197,7 @@ async function describeMessageFiles(
     return null;
   }
 
-  const [found, hasImported] = await Promise.all([
-    Promise.all(fileIDs.map((fileID) => readFile(fileID, read))),
-    mayHaveImportedRuns(read),
-  ]);
+  const found = await Promise.all(fileIDs.map((fileID) => readFile(fileID, read)));
 
   const files = found.filter((file) => file !== null);
   const brought = files.filter((file) => file.madeWith?.id === messageID);
@@ -258,7 +217,6 @@ async function describeMessageFiles(
             'If a code run read one of them, what that run printed goes too. The files it wrote stay, and so does the full copy of a long output. They may still hold the words. To take the full copy too, forget the file first, on the Files page.',
           items: [],
         },
-    brought.length > 0 && hasImported ? IMPORTED_RUN_LINE : null,
     buildLine(
       'A code run wrote these files, and they stay with the run. To forget the run, forget one of them on the Files page:',
       written,

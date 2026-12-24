@@ -25,7 +25,6 @@ function setupTest() {
       ],
       next: null,
     },
-    'code.read-imported': { hasImported: false },
     'code.forget': { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 1 },
   });
 
