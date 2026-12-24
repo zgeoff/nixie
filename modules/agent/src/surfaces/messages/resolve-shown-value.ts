@@ -16,6 +16,11 @@ export interface ShownValue {
   readonly refs: FileRefs;
 }
 
+export interface ShownReader extends PlacedReader {
+  // own keeps each field's own name, for a type that words its value itself.
+  readonly names: 'shown' | 'own';
+}
+
 // A message's value as a model reads it. What a file is called leaves the value, since the loop marks
 // each file itself. Text from outside stays in place, fenced, and so does text a model wrote. The
 // user's own page needs no block around what a model wrote.
@@ -23,7 +28,7 @@ export async function resolveShownValue(
   parts: SurfaceParts,
   type: z.ZodType,
   value: unknown,
-  reader: PlacedReader,
+  reader: ShownReader,
 ): Promise<ShownValue> {
   const schema = buildFieldSchema(type, 'output');
 

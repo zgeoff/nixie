@@ -5,7 +5,9 @@ export const listRemindersInput = z.strictObject(
     include: z
       .enum(['upcoming', 'all'], { error: "set include to 'upcoming' or 'all'" })
       .optional()
-      .describe('upcoming (the default) for reminders still to come, or all.'),
+      .describe(
+        'upcoming (the default) for reminders still to come, or all to add those that came or were cancelled.',
+      ),
   },
   {
     error: (issue) =>

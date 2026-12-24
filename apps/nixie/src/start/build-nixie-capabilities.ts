@@ -44,6 +44,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'skills.write': ['you', ...threads],
     'skills.edit': ['you', ...threads],
     'skills.retire': ['you', ...threads],
+    'skills.restore': ['you', ...threads],
     'time.now': ['you', ...threads],
     'time.skip': ['you', 'conversation'],
     'time.postpone': ['you', 'conversation'],

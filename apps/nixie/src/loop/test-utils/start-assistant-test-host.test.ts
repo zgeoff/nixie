@@ -158,12 +158,12 @@ test('it offers the conversation and a task the code tools when it is given a co
     testHost.scripted.requests
       .filter((request) => request.system.includes('Compare kettles') === isTask)
       .flatMap((request) => request.tools.map((tool) => tool.name))
-      .filter((name) => /^(?:code|file)_/u.test(name))
+      .filter((name) => /^(?:code_|files_send)/u.test(name))
       .toSorted();
 
   expect({ conversation: readCodeTools(false), task: readCodeTools(true) }).toStrictEqual({
-    conversation: ['code_run', 'file_send'],
-    task: ['code_run', 'file_send'],
+    conversation: ['code_run', 'files_send'],
+    task: ['code_run', 'files_send'],
   });
 });
 
@@ -195,7 +195,7 @@ test('it offers no code tools with no code runner, even to a task you gave code_
     testHost.scripted.requests
       .filter((request) => request.system.includes('Compare kettles') === isTask)
       .flatMap((request) => request.tools.map((tool) => tool.name))
-      .filter((name) => /^(?:code|file)_/u.test(name))
+      .filter((name) => /^(?:code_|files_send)/u.test(name))
       .toSorted();
 
   expect({

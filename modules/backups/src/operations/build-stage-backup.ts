@@ -24,7 +24,7 @@ export function buildStageBackup(
 ): Operation<BackupsScope, z.infer<typeof stageInput>, z.infer<typeof stageOutput>, StageRefusal> {
   return {
     description:
-      'Asks for a backup now, ahead of the schedule, and returns at once. Use it when {{ owner.name }} asks for a backup, or before a risky change. To see how it went, use backups_read. Backups already run on a schedule and after each forget. It refuses while an earlier backup still waits to be sent, while nixie waits to be resumed after a restore, and when backups are off.',
+      'Asks for a backup now, and returns before it is made. Use it when {{ owner.name }} asks for a backup, or before a risky change. To see how it went, use backups_read. Backups already run on a schedule and after each forget, so you rarely need it. It refuses when backups are off, while an earlier one waits to be sent, and while nixie waits to be resumed after a restore.',
     toolName: 'backups_stage',
     input: stageInput,
     output: stageOutput,

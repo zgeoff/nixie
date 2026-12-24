@@ -13,6 +13,7 @@ import { openSqliteStore } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { buildListedNixie } from '../start/build-listed-nixie.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
@@ -232,13 +233,13 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       coder(threadID).act('code.run', {
         language: 'bash',
         program: 'cat in.txt',
-        files: [{ path: 'in.txt', file: fileID }],
+        files: [{ path: 'in.txt', fileID }],
       }),
     sendCodeFile: (
       threadID: string,
       fileID: Awaited<ReturnType<typeof writeCodeFile>>,
       caption: string,
-    ) => coder(threadID).act('code.send-file', { file: fileID, caption }),
+    ) => coder(threadID).act('code.send-file', { fileID, caption }),
     restart: async (model: NixieModelDeps = testHost.model) => {
       await nixie.stop({ graceMs: 0 });
 
@@ -450,7 +451,11 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       return remembered.value.itemID;
     },
     unpin: async (item: SubjectID<'memory.item'>) => {
-      const unpinned = await readYou().act('memory.pin', { item, version: 1, isPinned: false });
+      const unpinned = await readYou().act('memory.pin', {
+        itemID: item,
+        version: 1,
+        isPinned: false,
+      });
 
       invariant(unpinned.kind === 'done', `the unpin ended ${unpinned.kind}`);
     },
@@ -698,7 +703,7 @@ A message that one of your tasks or a reminder delivers is never your human's ow
   );
 });
 
-test("it offers the model the skills, time and code tools, and keeps skills_list, instructions and the owner's code tools from it", async () => {
+test("it offers the model the skills, time, trigger and code tools, and keeps skills_list, instructions and the owner's code tools from it", async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);
 
   await ctx.post('Plant the garlic in March.');
@@ -710,17 +715,23 @@ test("it offers the model the skills, time and code tools, and keeps skills_list
   const names = ctx.requests[0]?.tools.map((tool) => tool.name) ?? [];
 
   expect(
-    names.filter((name) => /^(?:skills|time|instructions|code|file)_/u.test(name)).toSorted(),
+    names
+      .filter((name) => /^(?:skills|time|triggers|instructions|code|files_send)/u.test(name))
+      .toSorted(),
   ).toStrictEqual([
     'code_run',
-    'file_send',
+    'files_send',
     'skills_edit',
     'skills_read',
+    'skills_restore',
     'skills_retire',
     'skills_write',
     'time_now',
-    'time_postpone',
-    'time_skip',
+    'triggers_list',
+    'triggers_postpone',
+    'triggers_set',
+    'triggers_skip',
+    'triggers_stop',
   ]);
 });
 
@@ -796,7 +807,7 @@ test('it shows the model what a code run that waited for you printed once you ap
   const heard = ctx.readLastUserText(2);
   const fileID = ctx.readShortID(2, /"file":"(?<shortID>fle_\w+)"/u);
 
-  sendCalls.push({ name: 'file_send', input: { file: fileID, caption: 'The bed count' } });
+  sendCalls.push({ name: 'files_send', input: { fileID, caption: 'The bed count' } });
   sendGate.resolve();
 
   await waitFor(() => {
@@ -809,7 +820,7 @@ test('it shows the model what a code run that waited for you printed once you ap
     ),
     sent: expect.objectContaining({
       role: 'result',
-      name: 'file_send',
+      name: 'files_send',
       isError: false,
       text: expect.stringContaining('"kind":"sent"'),
     }),
@@ -1162,11 +1173,11 @@ test('it gives the model the refusal of a mandate that ends in the past, in its 
     {
       toolUses: [
         {
-          name: 'rule_propose_mandate',
+          name: 'rules_propose_mandate',
           input: {
             title: 'Notes today',
             rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-            expires: '2000-01-01T00:00:00Z',
+            until: '2000-01-01T00:00:00Z',
           },
         },
       ],
@@ -1182,8 +1193,56 @@ test('it gives the model the refusal of a mandate that ends in the past, in its 
   });
 
   expect(JSON.stringify(ctx.requests[1]?.messages.at(-1))).toMatch(
-    /The mandate was refused: expires_past\. now: [\d:T+-]+\. Propose again with expires after now, or leave expires out for the next midnight\./u,
+    /The mandate was refused: expires_past\. now: [\d:T+-]+\. Propose again with until after now, or leave until out for the next midnight\./u,
   );
+});
+
+test('it takes the end of a mandate in local time, with no offset, and lists the mandate with that end', async () => {
+  const ctx = await setupTest([]);
+
+  const until = new Date(Date.now() + 3_600_000).toISOString().slice(0, 16);
+
+  await ctx.callTool('rules_propose_mandate', {
+    title: 'Notes today',
+    rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
+    until,
+  });
+
+  const listed = await ctx.callTool('rules_list', {});
+
+  expect(listed).toContain(`"title":"Notes today","state":"pending","expiresAt":"${until}`);
+});
+
+test('it skips and then moves the next time of a task by the triggerID that its list shows', async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.callTool('tasks_create', {
+    name: 'Compare kettles',
+    brief: 'Compare three kettles.',
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+    },
+  });
+
+  const created = await ctx.callTool('tasks_list', {});
+
+  const triggerID = /"triggerID":"(?<triggerID>\w+)"/u.exec(created)?.groups?.['triggerID'] ?? '';
+
+  const skipped = await ctx.callTool('triggers_skip', { triggerID });
+
+  const nextAt =
+    z.object({ nextAt: z.array(z.string()) }).parse(JSON.parse(skipped)).nextAt[0] ?? '';
+
+  const until = nextAt.slice(0, 16).replace('T09:00', 'T11:00');
+
+  const moved = await ctx.callTool('triggers_postpone', { triggerID, until });
+  const listed = await ctx.callTool('tasks_list', {});
+
+  expect({ moved, listed }).toStrictEqual({
+    moved: expect.stringContaining(`"nextAt":["${until}`),
+    listed: expect.stringContaining(`"nextAt":"${until}`),
+  });
 });
 
 test('it sends the conversation to the profile you choose for it, from the next request on', async () => {
@@ -1236,7 +1295,7 @@ test('it lets the model list your notes and shows each note by its short ID', as
 
 test('it lets the model read what nixie did, with each summary fenced as text from outside', async () => {
   const ctx = await setupTest([
-    { toolUses: [{ name: 'kernel_activity', input: { newestFirst: true } }], stop: 'tool_uses' },
+    { toolUses: [{ name: 'actions_list', input: { newestFirst: true } }], stop: 'tool_uses' },
     { text: 'You wrote a shopping note.' },
   ]);
 
@@ -1250,7 +1309,7 @@ test('it lets the model read what nixie did, with each summary fenced as text fr
   expect(ctx.requests[1]?.messages.at(-1)).toStrictEqual(
     expect.objectContaining({
       role: 'result',
-      name: 'kernel_activity',
+      name: 'actions_list',
       isError: false,
       text: expect.stringMatching(
         /<tool-result source="untrusted" field="records\.\d+\.summary\.fields\.0\.value" fence="[0-9a-f-]+">\nShop\n/u,
@@ -1366,7 +1425,7 @@ test('it asks the model for a readable time only in the fields that carry a time
       .map((tool) => tool.name)
       .toSorted(),
   ).toStrictEqual([
-    'kernel_activity',
+    'actions_list',
     'log_read',
     'memory_edit',
     'memory_remember',
@@ -1374,9 +1433,10 @@ test('it asks the model for a readable time only in the fields that carry a time
     'notebook_list',
     'reminders_reschedule',
     'reminders_set',
+    'rules_propose_mandate',
     'tasks_create',
-    'threads_wait',
-    'time_postpone',
+    'triggers_postpone',
+    'triggers_set',
   ]);
 });
 
@@ -1391,14 +1451,14 @@ test('it shows the model a time field as ISO text read in your zone', async () =
 
   const set = ctx.requests[0]?.tools.find((tool) => tool.name === 'reminders_set');
 
-  const dueAtMs = {
+  const dueAt = {
     type: 'string',
     description:
-      'When the reminder comes. Write an ISO 8601 date and time, such as 2027-01-01T09:00, which is local time unless it ends in a UTC offset, such as +10:00.',
+      'When the reminder comes, which must be later than now. Write an ISO 8601 date and time, such as 2027-01-01T09:00, which is local time unless it ends in a UTC offset, such as +10:00.',
   };
 
   expect(set?.inputSchema).toStrictEqual(
-    expect.objectContaining({ properties: expect.objectContaining({ dueAtMs }) }),
+    expect.objectContaining({ properties: expect.objectContaining({ dueAt }) }),
   );
 });
 
@@ -1407,7 +1467,7 @@ test("it refuses the conversation's code a file that a task's code wrote", async
   const fileID = await ctx.writeCodeFile('tasks/gardenrun1', 'out/beet.txt', 'beet');
   const sent = await ctx.sendCodeFile('conversation', fileID, 'The beet count');
 
-  expect(sent).toMatchObject({ kind: 'invalid', issues: [{ path: ['file'] }] });
+  expect(sent).toMatchObject({ kind: 'invalid', issues: [{ path: ['fileID'] }] });
 });
 
 test('it posts a file that a task sends to the conversation, under its caption', async () => {
@@ -1483,9 +1543,9 @@ test('it lets a task be granted the code tools with no code runner, so a job kee
     .built.assistant.listTaskTools()
     .map((tool) => tool.name);
 
-  expect(names.filter((name) => /^(?:code|file)_/u.test(name)).toSorted()).toStrictEqual([
+  expect(names.filter((name) => /^(?:code_|files_send)/u.test(name)).toSorted()).toStrictEqual([
     'code_run',
-    'file_send',
+    'files_send',
   ]);
 });
 
@@ -1779,7 +1839,7 @@ test('it remembers a fact from your message and a note it wrote, citing both by 
           input: {
             text: 'Plants garlic in March',
             subject: 'owner',
-            from: [messageShortID, noteShortID],
+            sourceIDs: [messageShortID, noteShortID],
           },
         },
       ],
@@ -1846,7 +1906,7 @@ test('it shows the ID of your message in the request for a summary, and opens th
 
   invariant(shortID !== undefined, 'the request for a summary shows the ID of a message');
 
-  const opened = await ctx.callTool('log_read', { message: shortID });
+  const opened = await ctx.callTool('log_read', { messageID: shortID });
 
   expect({ shown: shortIDs.length, asked: messages.at(-1), opened }).toStrictEqual({
     shown: 2,
@@ -1880,7 +1940,7 @@ test('it adds a note to the sources a memory keeps, citing the note by short ID 
       toolUses: [
         {
           name: 'memory_remember',
-          input: { text: 'Plants garlic in March', subject: 'owner', from: [messageShortID] },
+          input: { text: 'Plants garlic in March', subject: 'owner', sourceIDs: [messageShortID] },
         },
       ],
     },
@@ -1898,7 +1958,10 @@ test('it adds a note to the sources a memory keeps, citing the note by short ID 
   ctx.reply(
     {
       toolUses: [
-        { name: 'memory_edit', input: { item: itemShortID, version: 1, from: [noteShortID] } },
+        {
+          name: 'memory_edit',
+          input: { itemID: itemShortID, version: 1, sourceIDs: [noteShortID] },
+        },
       ],
     },
     { text: 'Updated.' },
@@ -1931,7 +1994,7 @@ test('it refuses a memory from a short ID nixie never gave, and remembers nothin
       toolUses: [
         {
           name: 'memory_remember',
-          input: { text: 'Plants garlic in March', subject: 'owner', from: ['m9zzz'] },
+          input: { text: 'Plants garlic in March', subject: 'owner', sourceIDs: ['m9zzz'] },
         },
       ],
     },
@@ -1975,7 +2038,7 @@ test('it refuses a memory from a message you forgot, and remembers nothing', asy
       toolUses: [
         {
           name: 'memory_remember',
-          input: { text: 'Plants garlic in March', subject: 'owner', from: [messageShortID] },
+          input: { text: 'Plants garlic in March', subject: 'owner', sourceIDs: [messageShortID] },
         },
       ],
     },
@@ -2042,7 +2105,7 @@ test('it edits a memory to come from your message and a note together, citing bo
       toolUses: [
         {
           name: 'memory_edit',
-          input: { item: itemShortID, version: 1, from: [messageShortID, noteShortID] },
+          input: { itemID: itemShortID, version: 1, sourceIDs: [messageShortID, noteShortID] },
         },
       ],
     },
@@ -2158,7 +2221,7 @@ test('it keeps the words of a message and of its answer out of every data file w
 test.each([
   { name: 'log_read', input: {}, shows: /"text":null.*"text":"Noted\."/u },
   {
-    name: 'kernel_activity',
+    name: 'actions_list',
     input: { newestFirst: true },
     shows: /"operation":"notebook\.write"/u,
   },
@@ -2196,11 +2259,11 @@ test('it keeps no result with the words of a subject that was forgotten, written
 
   await ctx.forgetSubject('models.settings', settingsID);
 
-  const first = await ctx.callTool('kernel_activity', { newestFirst: true });
+  const first = await ctx.callTool('actions_list', { newestFirst: true });
 
   await ctx.writeTaskModel('marker-quince');
 
-  const second = await ctx.callTool('kernel_activity', { newestFirst: true });
+  const second = await ctx.callTool('actions_list', { newestFirst: true });
   const rewrittenID = await ctx.readModelSettingsID();
 
   await ctx.forgetSubject('models.settings', rewrittenID);

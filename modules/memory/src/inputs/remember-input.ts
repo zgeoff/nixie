@@ -4,15 +4,21 @@ import { contentFields } from './content-fields.ts';
 export const rememberInput = z.strictObject({
   text: contentFields.text,
   subject: contentFields.subject,
-  from: contentFields.from.optional(),
-  until: contentFields.until.optional(),
+  sourceIDs: contentFields.sourceIDs.optional(),
+  until: contentFields.until
+    .optional()
+    .describe(
+      'When the fact stops being true, which must be later than now. After it, the item no longer comes to mind or shows in a search. Leave it out for a fact with no end.',
+    ),
   gist: contentFields.gist.optional(),
   topic: contentFields.topic.optional(),
   triggers: contentFields.triggers.optional(),
   isPinned: z
     .boolean()
     .optional()
-    .describe('Pin the item into every turn. Leave it out to leave the item unpinned.'),
+    .describe(
+      'true pins the item, so it is in front of you on every turn. Leave it out for most facts.',
+    ),
 });
 
 export type RememberInput = z.infer<typeof rememberInput>;

@@ -85,6 +85,8 @@ async function setupTest() {
 
   return {
     attempts,
+    questionLimitsMs: buildNixieConsent(actors, { canTap: true, isPresent: () => true })
+      .questionLimitByOperationMs,
     stopRefusing: () => {
       isRefusing = false;
     },
@@ -165,6 +167,15 @@ test('it gives a question about an action 72 hours to wait for an answer', async
   expect(question?.expiry).toStrictEqual({
     atMs: 1_800_000_000_000 + 72 * 60 * 60 * 1000,
     source: 'policy',
+  });
+});
+
+test('it gives a question about restoring a skill as long as one about retiring it, 14 days', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.questionLimitsMs).toMatchObject({
+    'skills.retire': 14 * 24 * 60 * 60 * 1000,
+    'skills.restore': 14 * 24 * 60 * 60 * 1000,
   });
 });
 

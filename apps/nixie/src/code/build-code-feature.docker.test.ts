@@ -131,7 +131,7 @@ test('it copies a file of an earlier run into a javascript program that reads it
   const second = await ctx.run.act('code.run', {
     language: 'javascript',
     program: "console.log(require('node:fs').readFileSync('data/orders.csv', 'utf8'));",
-    files: [{ path: 'data/orders.csv', file: written }],
+    files: [{ path: 'data/orders.csv', fileID: written }],
   });
 
   expect(second).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: 'apples,3\n' } });

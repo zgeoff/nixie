@@ -133,7 +133,7 @@ async function setupTest() {
       const asked = await running.assistant.act('rules.propose-mandate', {
         title: 'Evening notes',
         rules: effects.map((effect) => ({ ruling: 'allow' as const, effects: [effect] })),
-        ...(expires === undefined ? {} : { expires }),
+        ...(expires === undefined ? {} : { until: Date.parse(expires) }),
       });
 
       await approve();
@@ -154,7 +154,7 @@ async function setupTest() {
       running.assistant.act('rules.propose-mandate', {
         title: 'Evening notes',
         rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-        ...(expires === undefined ? {} : { expires }),
+        ...(expires === undefined ? {} : { until: Date.parse(expires) }),
       }),
     readRule,
     editRule: async (effect: string) => {

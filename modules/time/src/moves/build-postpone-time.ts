@@ -11,15 +11,15 @@ import { readMovedTimer } from './read-moved-timer.ts';
 import type { MovedTimer } from './read-moved-timer.ts';
 import { readTimeFields } from './read-time-fields.ts';
 import { toMoveImpact } from './to-move-impact.ts';
+import { triggerIDField } from './trigger-id-field.ts';
 import type { MovePorts } from './types.ts';
-import { waitIDField } from './wait-id-field.ts';
 
 const postponeInput = z.strictObject({
-  waitID: waitIDField,
-  untilMs: field
+  triggerID: triggerIDField,
+  until: field
     .time()
     .describe(
-      'When the next time should come instead, after that time and before the one after it.',
+      'When the next time comes instead. It must be later than the next time and before the one after it.',
     ),
 });
 
@@ -32,10 +32,8 @@ export function buildPostponeTime(
 ): Operation<TimeScope, PostponeInput, z.infer<typeof postponeOutput>, PostponeRefused> {
   return {
     description:
-      'Moves the next time of a wait that repeats to a later time, before the time after it, and ' +
-      'returns the next 3 times, as nextAtMs. Use it when {{ owner.name }} says "later" to something that ' +
-      'repeats. The schedule stays as it is. To drop the next time instead, use time_skip. A wait ' +
-      'for one time, and one that has stopped, comes back as refused.',
+      'Moves the next time of a trigger that repeats to a later time, and returns the next 3 times. Use it when {{ owner.name }} says "later" to something that repeats. The times after it stay as they are. To drop the next time instead, use triggers_skip. It refuses a trigger for one time, and one that has stopped.',
+    toolName: 'triggers_postpone',
     input: postponeInput,
     content: [],
     output: postponeOutput,
@@ -47,10 +45,10 @@ export function buildPostponeTime(
       return found.kind === 'refused' ? found : undefined;
     },
     sources: () => [],
-    impact: (input) => toMoveImpact(input.waitID),
+    impact: (input) => toMoveImpact(input.triggerID),
     describe: async (input, tx) => {
       const zone = await ports.readZone(tx.wired);
-      const fields = await readTimeFields(tx, ports, input.waitID);
+      const fields = await readTimeFields(tx, ports, input.triggerID);
 
       return {
         sentence: 'Move the next time',
@@ -58,13 +56,13 @@ export function buildPostponeTime(
           ...fields,
           {
             label: 'New time',
-            value: buildTimeReading(input.untilMs, zone).local,
-            edit: { path: ['untilMs'], kind: 'time' },
+            value: buildTimeReading(input.until, zone).local,
+            edit: { path: ['until'], kind: 'time' },
           },
         ],
       };
     },
-    expiresAtMs: (input) => input.untilMs,
+    expiresAtMs: (input) => input.until,
     apply: async (tx, input) => {
       const found = await readPostponedTimer(tx, ports, input, tx.action);
 
@@ -72,8 +70,8 @@ export function buildPostponeTime(
         return refuse(found.refusal);
       }
 
-      await ports.due.postpone(tx.wired, found.timerKey, input.untilMs);
-      await tx.withdrawQuestions({ type: TIMER_SUBJECT_TYPE, id: input.waitID });
+      await ports.due.postpone(tx.wired, found.timerKey, input.until);
+      await tx.withdrawQuestions({ type: TIMER_SUBJECT_TYPE, id: input.triggerID });
 
       return done({
         nextAtMs: [...(await ports.due.readNext(tx.wired, found.timerKey, SHOWN_TIMES))],
@@ -93,13 +91,13 @@ async function readPostponedTimer(
   input: PostponeInput,
   by: Pick<ActionOrigin, 'actor' | 'cause' | 'holds'>,
 ): Promise<PostponedTimer> {
-  const found = await readMovedTimer(tx, ports, input.waitID, by);
+  const found = await readMovedTimer(tx, ports, input.triggerID, by);
 
   if (found.kind === 'refused') {
     return found;
   }
 
-  const refusal = await ports.due.checkPostpone(tx.wired, found.timerKey, input.untilMs);
+  const refusal = await ports.due.checkPostpone(tx.wired, found.timerKey, input.until);
 
   if (refusal === null) {
     return found;

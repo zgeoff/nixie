@@ -34,7 +34,7 @@ see and edit all of them on one page.
 { name: 'invoice-format', version: '9c1f', changes: [{ find: 'net 30', replace: 'net 14' }] }
 // => { kind: 'applied', name: 'invoice-format', version: '41d0' }
 
-// Your page also calls skills.write, skills.edit, skills.retire, and:
+// Your page also calls skills.write, skills.edit, skills.retire and skills.restore. It has two more:
 // skills.versions { name, layer } => each version with its time, writer and files
 // skills.undo { name, version } => puts back the version before, or refuses 'changed-since'
 ```
@@ -49,10 +49,11 @@ const isUserWorded = isUser(tx.action.actor) || tx.action.edits.length > 0;
 await skills.write(tx, body, { clear: { isUserWorded } });
 ```
 
-- `skills.retire` from the assistant refuses when the current version is user-worded. It refuses to
-  restore a skill that you undid or retired.
+- `skills.retire` from the assistant refuses when you chose the words of the current version.
+- `skills.restore` from the assistant refuses a skill that you undid or retired.
 - The card of an edit closes when the skill changes, and the assistant hears why.
-- `skills.retire` says that it can be undone, because a restore undoes it.
+- Give `skills.retire` `undoable: true`, because `skills.restore` brings the skill back. The code
+  still has `undoable: false`.
 
 ## Who sees which skills
 

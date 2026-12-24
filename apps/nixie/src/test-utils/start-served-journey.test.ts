@@ -587,7 +587,7 @@ test('it brings a pinned memory into the model request after a restart, and leav
 
   invariant(item !== undefined, 'the pinned memory did not survive the restart');
 
-  await you.act('memory.forget', { item: item.itemID, version: item.version });
+  await you.act('memory.forget', { itemID: item.itemID, version: item.version });
   await you.act('conversation.post', { text: 'And now, where are my bees?' });
 
   await waitFor(() => {

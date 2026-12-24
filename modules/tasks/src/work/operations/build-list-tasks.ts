@@ -23,7 +23,9 @@ const listTasksInput = z.strictObject({
   include: z
     .enum(['open', 'all'], { error: 'set include to open or all, or leave it out' })
     .exactOptional()
-    .describe('open (the default) for the tasks that have not ended, or all.'),
+    .describe(
+      'open (the default) for the tasks that have not ended, or all to add those that have.',
+    ),
 });
 
 const taskView = z.object({
@@ -36,6 +38,9 @@ const taskView = z.object({
   // The trigger that starts it, or null for none, and when that comes next, where nixie knows.
   startsOn: z.string().nullable(),
   nextAtMs: field.time().nullable(),
+
+  // The trigger behind startsOn, whose next time can be skipped or moved.
+  triggerID: field.id('threads.wait').nullable(),
 
   // What its last run reported, or why it ended itself.
   // It can repeat what the task read outside, so a surface marks it.
@@ -54,7 +59,7 @@ export function buildListTasks(
 ): Operation<TasksScope, z.infer<typeof listTasksInput>, z.infer<typeof listTasksOutput>> {
   return {
     description:
-      'Lists tasks, each with its ID, name, state, tools, what starts it, when that comes next, and its last report, which for one that ended itself is the reason it gave. problem says what keeps a task from working. Use it before you create a task that may already be there, or to read a report again. To send a task a message, use tasks_message.',
+      'Lists your tasks, each with its ID, name, state, tools, what starts it, when that comes next and its last report. Use it to find a task that already covers some work, to see how your tasks are doing, or to read a report again. To send a task a message, use tasks_message. problem says what keeps a task from working. For a task that ended itself, the report is the reason it gave.',
     toolName: 'tasks_list',
     input: listTasksInput,
     content: [],
@@ -134,6 +139,7 @@ async function readTaskView(
     tools: pickGivenTools(tools, parseActions(task.actions)).map((tool) => tool.name),
     startsOn: wait?.on ?? null,
     nextAtMs: wait?.nextAtMs ?? null,
+    triggerID: wait === null ? null : toSubjectID(wait.waitID, 'threads.wait'),
     report: (endingID === null ? reply?.text : ending?.reason) ?? null,
     problem: renderTaskProblem({
       meter,

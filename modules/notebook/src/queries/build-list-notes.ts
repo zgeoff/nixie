@@ -10,8 +10,7 @@ export function buildListNotes(context: NotebookContext) {
   return context.kit.operation({
     toolName: 'notebook_list',
     description:
-      'Lists your notes, the most recently edited first, each with its ID, title, tags and ' +
-      'version. Use it to see what the notebook holds. To search, use notebook_find.',
+      'Lists your notes, the most recently edited first, each with its ID, title, tags and version. Use it to see what the notebook holds. To search, use notebook_find.',
     input: listNotesInput,
     output: z.array(noteSummarySchema),
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),

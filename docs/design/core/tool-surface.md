@@ -37,7 +37,7 @@ flowchart LR
 | Searches the waiting tools alone                                                                             | changed         | It also finds loaded tools, and answers with their names and no form                                                                                                            |
 | Refuses a call of a tool that no search has loaded, and says what to do                                      | kept            | `it gives a call of a deferred tool that no search loaded an error result, and never runs the tool`                                                                             |
 | Keeps a loaded tool callable after a compaction                                                              | kept            | `it opens a compaction with each loaded tool unflagged and the same tools hash, so a loaded tool stays callable`                                                                |
-| Puts the search tool last, and never defers it                                                               | kept            | `it flags each deferred tool and ends with the search tool when tool search is on`                                                                                              |
+| Puts the search tool last, and never defers it                                                               | kept            | `it flags each deferred tool and ends with the search tool when tool search is on`. A fixed list, below, ends with `tool_call`                                                  |
 | Gives every tool in full when tool search is off for a model                                                 | kept            | `it flags no tool and offers no search tool when tool search is off`                                                                                                            |
 | Shows one line for each group of tools, in the system prompt                                                 | changed         | The line moves to the opening block, so a server that connects doesn't change the prompt. `it gives no line for a feature that has no tool in the list` still holds             |
 | Uses a connected server's own description as its line                                                        | kept            | `it uses the description of an MCP server from the config`                                                                                                                      |
@@ -45,9 +45,9 @@ flowchart LR
 | Keeps a newly registered tool out until the next transcript                                                  | changed         | The model hears of it on its next turn, and a search finds it                                                                                                                   |
 | Cuts the error of an outside request to 1,000 characters                                                     | kept, not built | `it cuts the text of a server error the same way`                                                                                                                               |
 | Shows the model a picture that a tool returned                                                               | kept, built     | `it stores a result's images as blocks with their bytes attached, sends them in base64`, up to 4 a result                                                                       |
-| Names most tools in the singular, such as `skill_read` and `reminder_set`                                    | changed, built  | A tool has the name of its operation, such as `skills_read`, which a rule and the log use too. A few keep v1's name, such as `log_read`                                         |
-| Shows a late result with a message number and an attempt, and marks your own data as if it came from outside | changed, built  | A late result shows the action's short ID and who approved it. Only words from outside are marked                                                                               |
-| Writes a tool's name with a dot in the words of another tool, such as `rule.propose_mandate`                 | changed, built  | The words use the name that the assistant calls, such as `rule_propose_mandate`                                                                                                 |
+| Names most tools in the singular, such as `skill_read` and `reminder_set`                                    | changed, built  | A tool has the name of its operation, such as `skills_read`, which a rule and the log use too. A few have a name of their own, such as `log_read` and `triggers_set`            |
+| Shows a late result with a message number and an attempt, and marks your own data as if it came from outside | changed, built  | A late result shows the action's short ID and who approved it. Only words from outside are marked as from outside                                                               |
+| Writes a tool's name with a dot in the words of another tool, such as `rule.propose_mandate`                 | changed, built  | The words use the name that the assistant calls, such as `rules_propose_mandate`                                                                                                |
 | Reads what was said and what a tool returned with one tool, `log_read`                                       | changed, built  | `log_read` gives what was said, and marks the words of others and of another thread's assistant as text from outside. `results_read` gives what the thread's own tools returned |
 
 v2 already has the forms, the short IDs, the markers around text from outside, the times and the
@@ -68,7 +68,7 @@ const running = agent.create({
   ],
   // The words of tools and messages, the same for every tool set. The agent keeps these options to
   // itself, apart from ownerName.
-  toolWording: { 'kernel.withdraw': { description, fields } }, // name: too, to rename a tool
+  toolWording: { 'kernel.withdraw': { description, fields, alongside } }, // name: too, to rename a tool
   gate: skills.gate, // left out: nothing has instructions to read first
   threadNames, // what to call a thread in a sentence. left out: its short ID
   wordRuling: rules.renderHeld, // left out: the reason's own text
@@ -242,14 +242,20 @@ already began with input that reads differently, it answers what became of the f
   goes meanwhile never makes them disagree.
 - A time field's form says that a time is local unless it ends in an offset, and never names the
   zone. A refusal of a time may name it.
+- The assistant reads the name of a time field without its unit, such as `dueAt` for `dueAtMs`, in
+  forms, results and refusals, and may write either name. An operation, a rule and a stored event
+  keep the field's own name.
 - A tool with a trigger field never starts loaded, and the start refuses a `startsLoaded` that names
   one. A trigger that comes or goes then opens no transcript. With `canLoadTools: false`, every tool
   starts loaded, these too, and a trigger that comes or goes opens a transcript at the next turn.
 - Two tools with one name stop the start when both come from features, and leave the later one out
   when either is brought. The report names both operations.
 - A name in `toolWording` belongs to its operation. Another operation whose tool has that name is
-  left out and reported. The start refuses `toolWording` with an operation that isn't installed, a
-  field that the operation lacks, a name that a model API refuses, or one name twice.
+  left out and reported. The start refuses `toolWording` with a field that the operation lacks, a
+  name that a model API refuses, or one name twice. Words for an operation that isn't installed
+  count for nothing, so a distribution can leave a feature out and keep its `toolWording`.
+- In `toolWording`, `alongside` holds a sentence by another operation's name. The sentence ends the
+  tool's description while the thread has that operation's tool too.
 
 ### On demand
 

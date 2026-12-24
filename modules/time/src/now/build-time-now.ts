@@ -27,7 +27,7 @@ export function buildTimeNow(
 > {
   return {
     description:
-      'Returns the current time: utc and local in ISO 8601, local with its UTC offset, the local weekday, the IANA zone as timeZone, and nowMs in milliseconds. Use it whenever an answer depends on the date or the time, such as today, tomorrow, or how long until a time, and before you set a reminder. timeZoneFrom is message when the zone is that of the newest message {{ owner.name }} sent, and settings when no message carried one, so {{ owner.name }} may be elsewhere.',
+      "Returns the current time in UTC and in local time, with the weekday and the time zone. Use it whenever an answer depends on the date or the time, such as today, tomorrow or how long until a time. The zone is the one from {{ owner.name }}'s newest message, so it follows them when they travel. When timeZoneFrom is settings, no message carried a zone, so {{ owner.name }} may be elsewhere.",
     input: z.strictObject({}),
     output: timeNowOutputSchema,
     refusal: timeNowRefusalSchema,

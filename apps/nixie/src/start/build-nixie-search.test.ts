@@ -114,7 +114,7 @@ async function setupTest(encoder: Encoder | null) {
       return remembered.value.itemID;
     },
     forgetItem: (itemID: SubjectID<'memory.item'>) =>
-      host.capability().act('memory.forget', { item: itemID, version: 1 }),
+      host.capability().act('memory.forget', { itemID, version: 1 }),
     runMemoryEncodeWork: async () => {
       await host.runWorker('search.memory-encode-search');
       await host.runWorker('search.memory-encode-search-phrases');

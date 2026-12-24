@@ -71,6 +71,7 @@ export const LONG_QUESTION_OPERATIONS = [
   'skills.write',
   'skills.edit',
   'skills.retire',
+  'skills.restore',
   'rules.change',
   'rules.grant-task',
   'instructions.change',

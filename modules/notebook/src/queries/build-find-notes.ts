@@ -11,10 +11,7 @@ export function buildFindNotes(context: NotebookContext) {
   return context.kit.operation({
     toolName: 'notebook_find',
     description:
-      'Finds notes whose title, body or tags hold the text, in any case, and returns each with ' +
-      'its ID, title, tags and version, the most recently edited first. Use it to find a note ' +
-      'before you read or edit it, and before you write one that may exist. To list notes ' +
-      'without a search, use notebook_list.',
+      'Finds the notes whose title, body or tags hold your text, the most recently edited first, and returns each with its ID, title, tags and version. Use it to find a note before you read or edit it, and before you write one that may exist. To list notes without a search, use notebook_list.',
     input: findNotesInput,
     content: ['text', 'tag'],
     output: z.array(noteSummarySchema),

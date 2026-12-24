@@ -1152,7 +1152,7 @@ test('it asks before the assistant forgets a memory, because no starter rule all
   invariant(remembered.kind === 'done', `the memory write ended ${remembered.kind}`);
 
   const forgotten = await ctx.actAsAssistant('memory.forget', {
-    item: remembered.value.itemID,
+    itemID: remembered.value.itemID,
     version: remembered.value.version,
   });
 

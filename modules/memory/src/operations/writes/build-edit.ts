@@ -29,7 +29,7 @@ export function buildEdit(
 ): Operation<MemoryScope, EditInput, z.infer<typeof writtenOutput>, z.infer<typeof memoryRefusal>> {
   return {
     description:
-      "Writes a new version of a memory item, keeping each field you leave out, and returns its new version. Use it when a remembered fact changes or was wrong. To stop using an item without changing it, use memory_retire. It refuses a version other than the item's current one, so recall the item first. It also refuses a from that names something it cannot read, or that was forgotten. The new version keeps the sources the item already cites.",
+      'Writes a new version of a memory item and keeps the old one in its history. Use it when a fact changed, was wrong or sits under the wrong subject or topic. A field you leave out stays as it is. To drop a fact that no longer holds in any form, use memory_retire. To split an item that holds 2 facts, edit it down to one and remember the other.',
     toolName: 'memory_edit',
     input: editInput,
     output: writtenOutput,
@@ -43,7 +43,7 @@ export function buildEdit(
     },
     impact: (input) => ({
       ...CHANGES_MEMORY,
-      uses: [{ type: MEMORY_ITEM_TYPE, id: input.item }, ...(input.from ?? [])],
+      uses: [{ type: MEMORY_ITEM_TYPE, id: input.itemID }, ...(input.sourceIDs ?? [])],
     }),
     expiresAtMs: async (input, tx) => {
       const found = await readEditable(tx, parts, input);
@@ -103,12 +103,12 @@ async function readEditable(
   parts: MemoryParts,
   input: EditInput,
 ): Promise<Editable> {
-  const lookup = await readMemoryItem(tx, parts.items, input.item);
+  const lookup = await readMemoryItem(tx, parts.items, input.itemID);
 
-  const stale = pickItemRefusal(input.item, lookup, input.version, parts.ownerName);
+  const stale = pickItemRefusal(input.itemID, lookup, input.version, parts.ownerName);
 
   if (stale !== null || lookup.kind !== 'found') {
-    return refuse(stale ?? { code: 'NOT_FOUND', message: `no item ${input.item}` });
+    return refuse(stale ?? { code: 'NOT_FOUND', message: `no item ${input.itemID}` });
   }
 
   const item = lookup.item;
@@ -125,7 +125,7 @@ async function readEditable(
 
   const refusal = await readContentRefusal(tx, parts.items, {
     body: next,
-    sources: input.from ?? [],
+    sources: input.sourceIDs ?? [],
     core: isPinnedCore ? { budgetTokens: parts.pinnedCoreTokens, itemID: item.item.id } : null,
   });
 
@@ -134,7 +134,7 @@ async function readEditable(
 
 function buildEditedBody(
   current: StoredBody,
-  input: Omit<EditInput, 'item' | 'version'>,
+  input: Omit<EditInput, 'itemID' | 'version'>,
 ): StoredBody {
   return {
     text: input.text ?? current.text,
@@ -143,7 +143,7 @@ function buildEditedBody(
     triggers: input.triggers ?? current.triggers,
     subject: input.subject ?? current.subject,
     untilMs: input.until === undefined ? current.untilMs : input.until,
-    sources: collectUniqueSources([...current.sources, ...(input.from ?? [])]),
+    sources: collectUniqueSources([...current.sources, ...(input.sourceIDs ?? [])]),
   };
 }
 

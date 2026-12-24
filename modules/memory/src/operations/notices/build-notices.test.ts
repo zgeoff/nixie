@@ -14,7 +14,7 @@ test('it gives one notice, with the text and the cited source, for an item the a
     ctx.assistant.act('memory.remember', {
       text: 'Cycles to work',
       subject: 'owner',
-      from: [letter],
+      sourceIDs: [letter],
     }),
   );
 
@@ -51,15 +51,15 @@ test('it gives a notice for each kind of change the assistant makes, newest firs
   );
 
   await ctx.assistant.act('memory.edit', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     text: 'Likes heavy rain',
   });
 
-  await ctx.assistant.act('memory.pin', { item: written.itemID, version: 2, isPinned: true });
-  await ctx.assistant.act('memory.pin', { item: written.itemID, version: 2, isPinned: false });
-  await ctx.assistant.act('memory.retire', { item: written.itemID, version: 2 });
-  await ctx.assistant.act('memory.restore', { item: written.itemID, version: 2 });
+  await ctx.assistant.act('memory.pin', { itemID: written.itemID, version: 2, isPinned: true });
+  await ctx.assistant.act('memory.pin', { itemID: written.itemID, version: 2, isPinned: false });
+  await ctx.assistant.act('memory.retire', { itemID: written.itemID, version: 2 });
+  await ctx.assistant.act('memory.restore', { itemID: written.itemID, version: 2 });
 
   const listed = await ctx.owner.act('memory.notices', {});
 
@@ -83,7 +83,7 @@ test('it gives each notice the short ID and the state of its own item', async ()
     ctx.assistant.act('memory.remember', { text: 'Likes snow', subject: 'owner' }),
   );
 
-  await ctx.owner.act('memory.retire', { item: rain.itemID, version: 1 });
+  await ctx.owner.act('memory.retire', { itemID: rain.itemID, version: 1 });
 
   const listed = await ctx.owner.act('memory.notices', {});
 

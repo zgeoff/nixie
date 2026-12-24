@@ -32,18 +32,29 @@ export interface ProposeMandateDeps {
 
 type ProposeMandateOutput = z.output<typeof proposeMandateOutputSchema>;
 
+const DESCRIPTION = [
+  'Proposes a mandate, a set of allow rules that end on their own at a set time, such as full authority over calendar invites today.',
+  'Use it when {{ owner.name }} wants you to act without asking for a while.',
+  'Check rules_list first, because a mandate may already cover the calls.',
+  '{{ owner.nameAtSentenceStart }} approves it on a card before any rule takes effect, and a message then brings its ID, when it ends and each rule in words.',
+].join(' ');
+
 // A mandate goes on one card, and writes its rules only on a yes, all of them or none. Each rule
 // takes the mandate's end as its own, so it stops at the end whether or not anything runs then.
 export function buildProposeMandate(
   deps: ProposeMandateDeps,
 ): Operation<RulesScope, MandateInput, ProposeMandateOutput, MandateRefusal> {
   const pickEnd = (input: MandateInput, nowMs: number, zone: string | null) =>
-    pickMandateEnd({ expires: input.expires, nowMs, zone, maxHours: deps.maxHours });
+    pickMandateEnd({ untilMs: input.until, nowMs, zone, maxHours: deps.maxHours });
 
   return {
-    description: buildMandateDescription(deps.maxHours),
-    toolName: 'rule_propose_mandate',
-    input: mandateInputSchema,
+    description: DESCRIPTION,
+    toolName: 'rules_propose_mandate',
+    input: mandateInputSchema.extend({
+      until: mandateInputSchema.shape.until.describe(
+        `When the mandate ends, at most ${String(deps.maxHours)} hours from now. Leave it out to end it at the next midnight, which is refused when that is further off than the limit.`,
+      ),
+    }),
     output: proposeMandateOutputSchema,
     refusal: mandateRefusalSchema,
     check: async (input, tx) => {
@@ -150,10 +161,6 @@ export function buildProposeMandate(
       return done({ mandate, expiresAtMs: end.expiresAtMs, rules });
     },
   };
-}
-
-function buildMandateDescription(maxHours: number): string {
-  return `Proposes a mandate, a set of allow rules that end on their own at a set time, such as full authority over calendar invites today. {{ owner.nameAtSentenceStart }} approves it on a card before any rule takes effect, and a message then brings its ID, its expiry and each rule in words. Use it when {{ owner.name }} wants you to act without asking for a while. Check rule_list first, because a mandate may already cover the calls. A mandate lasts at most ${String(maxHours)} hours, and ends at the next midnight when expires is left out. When that midnight is further off than the limit, give expires.`;
 }
 
 // One fault for each rule whose condition fails the check, named by the rule's place, from 1.

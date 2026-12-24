@@ -88,7 +88,7 @@ test('it finds nothing by meaning for an item forgotten before its encode worker
     ctx.owner.act('memory.remember', { text: 'Takes the train to work', subject: 'owner' }),
   );
 
-  await ctx.owner.act('memory.forget', { item: written.itemID, version: 1 });
+  await ctx.owner.act('memory.forget', { itemID: written.itemID, version: 1 });
 
   await waitFor(async () => {
     await ctx.runWorker('search.memory-encode-search');

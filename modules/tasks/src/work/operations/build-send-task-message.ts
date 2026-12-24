@@ -22,7 +22,7 @@ export function buildSendTaskMessage(
 ): Operation<TasksScope, z.infer<typeof sendTaskMessageInput>, MessageSent, MessageRefusal> {
   return {
     description:
-      "Sends a message to another task by its ID, or to the conversation with to set to conversation. The receiver reads it during its turn, or wakes for it; set wake to false to leave it for its next turn. A task that starts fresh each time takes a message only while it works. Your final answer reaches the conversation anyway, so send a message only for what can't wait for it, such as a question. Messages passed back and forth without {{ owner.name }} are limited; past the limit, a message wakes nobody.",
+      "Sends a message to another task or to the conversation, and returns the message's ID. Use it for what can't wait for your report, such as a question, because your final answer reaches the conversation anyway. The receiver reads it during its turn, or wakes for it. A task that starts fresh each time takes a message only while it works. When you have passed many messages with none from {{ owner.name }}, the next one arrives without waking anyone.",
     toolName: 'tasks_message',
     input: sendTaskMessageInput,
     content: ['text'],

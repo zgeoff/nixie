@@ -1,11 +1,13 @@
 import type { JsonObject, JsonValue } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
+import { pickShownNames } from '../names/pick-shown-names.ts';
 import type { SchemaNode } from '../types.ts';
 
 // The input schema the model reads: the operation's schema without zod's bookkeeping, with each
-// time field taking text in the user's zone and each subject field taking a short ID.
+// time field taking text in the user's zone, under a name with no unit, and each subject field taking
+// a short ID.
 export function buildModelSchema(schema: SchemaNode): JsonObject {
-  return buildCleanObject(schema);
+  return buildCleanObject(schema, schema);
 }
 
 // Keys zod writes for nixie's own use, which the model never needs.
@@ -18,7 +20,7 @@ const BOOKKEEPING_KEYS: ReadonlySet<string> = new Set([
   'isShown',
 ]);
 
-function buildCleanObject(node: SchemaNode): JsonObject {
+function buildCleanObject(node: SchemaNode, root: SchemaNode): JsonObject {
   if (node['field'] === 'time') {
     return buildTimeField(node);
   }
@@ -27,6 +29,8 @@ function buildCleanObject(node: SchemaNode): JsonObject {
     return buildSubjectField(node);
   }
 
+  const shownNames = pickShownNames(node['properties'], root);
+
   const entries = Object.entries(node).flatMap(([key, value]): [string, JsonValue][] => {
     if (BOOKKEEPING_KEYS.has(key) || isSafeIntegerBound(key, value)) {
       return [];
@@ -34,10 +38,14 @@ function buildCleanObject(node: SchemaNode): JsonObject {
 
     // The keys of a properties map are field names, never zod's bookkeeping.
     if (key === 'properties' && isRecord(value)) {
-      return [[key, buildFieldMap(value)]];
+      return [[key, buildFieldMap(value, shownNames, root)]];
     }
 
-    const clean = buildCleanValue(value);
+    if (key === 'required' && Array.isArray(value)) {
+      return [[key, value.map((name) => shownNames.get(String(name)) ?? String(name))]];
+    }
+
+    const clean = buildCleanValue(value, root);
 
     return clean === undefined ? [] : [[key, clean]];
   });
@@ -77,25 +85,29 @@ function isSafeIntegerBound(key: string, value: unknown): boolean {
   );
 }
 
-function buildFieldMap(fields: SchemaNode): JsonObject {
+function buildFieldMap(
+  fields: SchemaNode,
+  shownNames: ReadonlyMap<string, string>,
+  root: SchemaNode,
+): JsonObject {
   return Object.fromEntries(
     Object.entries(fields).flatMap(([name, field]): [string, JsonValue][] =>
-      isRecord(field) ? [[name, buildCleanObject(field)]] : [],
+      isRecord(field) ? [[shownNames.get(name) ?? name, buildCleanObject(field, root)]] : [],
     ),
   );
 }
 
-function buildCleanValue(value: unknown): JsonValue | undefined {
+function buildCleanValue(value: unknown, root: SchemaNode): JsonValue | undefined {
   if (Array.isArray(value)) {
     return value.flatMap((item: unknown) => {
-      const clean = buildCleanValue(item);
+      const clean = buildCleanValue(item, root);
 
       return clean === undefined ? [] : [clean];
     });
   }
 
   if (isRecord(value)) {
-    return buildCleanObject(value);
+    return buildCleanObject(value, root);
   }
 
   if (
