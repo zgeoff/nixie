@@ -21,7 +21,7 @@ const SENTENCES = {
   locked: 'That secret is locked. Open it with a passkey that has a copy of the lock’s key.',
 } as const;
 
-// Shows one value to the page that asked. The log keeps a digest of it alone, so a lost answer takes
+// Shows one value to the page that asked. The log keeps nothing of it, so a lost answer takes
 // another press.
 export function buildReveal(kit: LocksKit, readRevealed: ReadRevealed) {
   return kit.operation({

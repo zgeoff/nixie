@@ -530,17 +530,22 @@ test('it keeps a revealed value and the key of its tap in no row, event or log l
   const tap = await ctx.readTap(ctx.client, 'fern', act);
   const revealed = await ctx.actWithTap(ctx.client, 'fern', act.operation, act.input);
   const everything = await ctx.readEverything();
+  const settled = await ctx.testHost.readKindPayloads('kernel.action-settled');
 
   expect({
     revealed: revealed.result,
     hasAction: everything.includes('secrets.reveal'),
     hasValue: everything.includes('sow-deep-at-dawn'),
     hasKey: everything.includes(tap.given.key),
+    kept: settled.at(-1),
   }).toMatchObject({
     revealed: { kind: 'done', value: { value: 'sow-deep-at-dawn' } },
     hasAction: true,
     hasValue: false,
     hasKey: false,
+
+    // not even a digest, which a short value could be found by
+    kept: { payload: { result: { value: { value: '[not kept]' } } } },
   });
 });
 

@@ -35,6 +35,10 @@ export async function readTapKey(
 
   const isHeldBack = await readIsHeldBack(tx, held.options, actionID, entry.heldAtMs);
 
+  if (isHeldBack) {
+    return null;
+  }
+
   // Its time may have run out during the reads.
-  return isHeldBack ? null : (held.keys.findKey(actionID, lockID)?.key ?? null);
+  return held.keys.findKey(actionID, lockID)?.key ?? null;
 }

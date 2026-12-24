@@ -78,10 +78,13 @@ export function createTapKeys(now: () => number): TapKeys {
     findKey: (actionID, lockID) => {
       dropLapsed();
 
-      return (
-        [...entries].findLast((entry) => entry.actionID === actionID && entry.lockID === lockID) ??
-        null
+      const found = [...entries].findLast(
+        (entry) => entry.actionID === actionID && entry.lockID === lockID,
       );
+
+      // A drop fills the held key with zeros, and a value sealed under zeros would open for anyone, so
+      // whoever uses the key gets a copy.
+      return found === undefined ? null : { ...found, key: new Uint8Array(found.key) };
     },
     drop: (actionID) => {
       dropWhere((entry) => entry.actionID === actionID);

@@ -55,10 +55,22 @@ test('it shows no recovery code when nixie holds no lock', async () => {
   await expect(confirmed).rejects.toMatchObject({ name: 'LockStepError' });
 });
 
-test('it shows no recovery code after a lost answer, and says to make a new one', async () => {
+test('it gives the recovery code after a lost answer, once nixie turns out to hold its copy', async () => {
   const ctx = setupTest();
 
   ctx.updateHeldCopy('copy-this-page-sent');
+
+  const lost = Promise.reject(new NoAnswerError('secrets.set-up-lock'));
+
+  const code = await readConfirmedCode(ctx.stub.nixie, lost, ctx.made);
+
+  expect(code.text).toStartWith('AAAA AAAA');
+});
+
+test('it shows no recovery code after a lost answer, and says to make a new one', async () => {
+  const ctx = setupTest();
+
+  ctx.updateHeldCopy('copy-from-before');
 
   const lost = Promise.reject(new NoAnswerError('secrets.set-up-lock'));
   const confirmed = readConfirmedCode(ctx.stub.nixie, lost, ctx.made);

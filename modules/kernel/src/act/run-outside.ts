@@ -2,7 +2,6 @@ import { OutsideWaitError } from '@heynixie/storage';
 import type { InstalledOperation, KernelWriteTx, OutsideApply } from '../kernel-parts.ts';
 import type { ActionID, ActionResult, Presence } from '../types.ts';
 import { checkApplied } from './apply-action.ts';
-import { buildTextDigest } from './build-text-digest.ts';
 import { describeError } from './describe-error.ts';
 import { POLICY_WAITED, judgeAction } from './judge-action.ts';
 import { OutsideDeniedError } from './outside-denied-error.ts';
@@ -29,11 +28,7 @@ export async function runOutside(deps: ActDeps, request: OutsideRequest): Promis
   const ran = await readOutsideResult(deps, request);
 
   const result = ran.result;
-
-  const digest = (text: string) =>
-    buildTextDigest(deps.env.fingerprint, request.installed.feature, text);
-
-  const stored = pickStoredForm(request.installed, result, digest);
+  const stored = pickStoredForm(request.installed, result);
 
   return deps.context.write((ktx) =>
     writeSettledAs(ktx, {
