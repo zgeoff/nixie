@@ -4372,7 +4372,7 @@ test('it says which messages between threads woke nobody, until you forget one',
     .parse(shown);
 
   const messageIDs = read.map((message) => message.messageID);
-  const quiet = read.find((message) => message.text?.includes('Peas are in.'));
+  const quiet = read.find((message) => message.text?.includes('Peas are in.') === true);
 
   const before = await ctx.act('tasks.read-unwoken', { messageIDs });
 
