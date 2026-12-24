@@ -12,7 +12,9 @@ export const textArrived = threads.messages.type({
     from: field.outsideText(),
     body: field.outsideText(),
   }),
-  pickShownAs: () => 'events',
+
+  // Never events: a turn that hears only events has nothing to answer, so none opens.
+  pickShownAs: () => 'text-message',
   formatWords: (text) =>
     `A text arrived (${text.textID}) from:\n${text.from}\n\nIt says:\n${text.body}`,
 });

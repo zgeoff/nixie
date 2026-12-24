@@ -2,12 +2,14 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { startStandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { systemIDs } from './system-ids.ts';
@@ -34,9 +36,16 @@ async function setupTest() {
     connect: () => Promise.reject<never>(new Error('a socket opened')),
   };
 
+  const scripted = buildScriptedProvider([{ text: 'The gate code is 5521.' }]);
+
   const started = await startTestNixie({
     config: { ...installed, homeZone: 'UTC' },
-    deps: { clock: systemClock, ids: systemIDs, log: throwHookFailure },
+    deps: {
+      clock: systemClock,
+      ids: systemIDs,
+      log: throwHookFailure,
+      model: { ...buildScriptedModels(), harness: () => scripted.provider },
+    },
     network: buildStandInNetwork(nowhere, { 'https://api.twilio.com': twilio.origin }),
   });
 
@@ -64,6 +73,7 @@ async function setupTest() {
 
   return {
     twilio,
+    modelRequests: scripted.requests,
     assistant,
     connect,
     you: nixie.you,
@@ -217,6 +227,31 @@ test('it gives a new wait the matching texts that came in a moment ago', async (
     kind: 'done',
     value: { isNew: true, recent: [{ text: expect.stringContaining('The gate code is 5521') }] },
   });
+});
+
+test('it wakes the assistant for a text that it waits for, whose words the model reads as outside text', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('threads.wait', {
+    when: { on: 'texts.arrived', match: { body: 'gate code' } },
+  });
+
+  ctx.twilio.deliver({ from: '+15550100001', body: 'Lunch?' });
+  ctx.twilio.deliver({ from: '+15550100001', body: 'The gate code is 5521' });
+
+  await ctx.connect();
+
+  await waitFor(() => {
+    expect(ctx.modelRequests).toHaveLength(1);
+  });
+
+  const read = JSON.stringify(ctx.modelRequests[0]?.messages.at(-1));
+
+  expect({
+    isMarked: /source=\\"untrusted\\" fence=\\"[^"]+\\">\\nThe gate code is 5521/u.test(read),
+    hasOther: read.includes('Lunch?'),
+    isFromYou: read.includes('owner-message'),
+  }).toStrictEqual({ isMarked: true, hasOther: false, isFromYou: false });
 });
 
 test('it lets the assistant forget a text without asking', async () => {
