@@ -529,8 +529,6 @@ test.each([
     const narrowings = drawn.filter((one) => one.isNarrowing);
 
     expect(narrowings.filter((one) => one.loosened.length > 0)).toStrictEqual([]);
-
-    // Enough of each kind for the check above to say something.
     expect(narrowings.length).toBeGreaterThan(30);
     expect(drawn.filter((one) => one.loosened.length > 0).length).toBeGreaterThan(20);
   },
