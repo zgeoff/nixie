@@ -1,0 +1,106 @@
+import { gridPayload, idlePayload, shownPayload } from '../events/constants.ts';
+import type { Block, GridPayload, GridRegion } from '../events/constants.ts';
+import type { ScreensRead } from '../types.ts';
+import { pickRegionContent } from './pick-region-content.ts';
+import type { RegionContent } from './pick-region-content.ts';
+import { readInstances } from './read-instances.ts';
+import type { Instance } from './read-instances.ts';
+import type { ScreenRow } from './read-screen-row.ts';
+import { readWords } from './read-words.ts';
+
+export interface RegionPage extends RegionContent {
+  readonly instance: Instance;
+}
+
+export interface ShownRegion extends GridRegion {
+  readonly page: RegionPage | null;
+}
+
+export interface ShownLayout extends Pick<GridPayload, 'columns' | 'rows'> {
+  readonly regions: readonly ShownRegion[];
+}
+
+export interface ShownScreen {
+  readonly row: ScreenRow;
+  readonly show: {
+    readonly shownID: string;
+    readonly block: Block;
+    readonly endsAtMs: number | null;
+  } | null;
+  readonly layout: ShownLayout | null;
+  readonly idle: { readonly shownID: string; readonly blocks: readonly Block[] } | null;
+
+  // when something on it ends by itself next, or null
+  readonly nextEndAtMs: number | null;
+}
+
+// Everything a screen shows at a time, the parts that something else covers too. A show or a grid whose
+// words were forgotten is gone.
+export async function readShownScreen(
+  tx: ScreensRead,
+  row: ScreenRow,
+  nowMs: number,
+): Promise<ShownScreen> {
+  const hasShowEnded = row.show_ends_at_ms !== null && row.show_ends_at_ms <= nowMs;
+  const show = hasShowEnded ? null : await readWords(tx, shownPayload, row.show_event_id);
+
+  const idle = await readWords(tx, idlePayload, row.idle_event_id);
+  const layout = await readLayout(tx, row, nowMs);
+
+  const ends = [
+    ...(show === null ? [] : [row.show_ends_at_ms]),
+    ...(layout?.regions ?? []).map((region) => region.page?.endsAtMs ?? null),
+  ].filter((endsAtMs) => endsAtMs !== null);
+
+  return {
+    row,
+    show:
+      show === null || row.show_event_id === null
+        ? null
+        : { shownID: row.show_event_id, block: show.block, endsAtMs: row.show_ends_at_ms },
+    layout,
+    idle:
+      idle === null || row.idle_event_id === null
+        ? null
+        : { shownID: row.idle_event_id, blocks: idle.blocks },
+    nextEndAtMs: ends.length === 0 ? null : Math.min(...ends),
+  };
+}
+
+async function readLayout(
+  tx: ScreensRead,
+  row: ScreenRow,
+  nowMs: number,
+): Promise<ShownLayout | null> {
+  const grid = await readWords(tx, gridPayload, row.layout_event_id);
+
+  if (grid === null) {
+    return null;
+  }
+
+  const rows = await tx.db
+    .selectFrom('screens_regions')
+    .selectAll()
+    .where('screen_id', '=', row.screen_id)
+    .execute();
+
+  const contents = new Map(
+    rows.map((region) => [region.region_id, pickRegionContent(region, nowMs)]),
+  );
+
+  const instances = await readInstances(tx, {
+    instanceIDs: [...contents.values()].flatMap((content) => content?.instanceID ?? []),
+  });
+
+  const regions: ShownRegion[] = [];
+
+  for (const region of grid.regions) {
+    const content = contents.get(region.regionID) ?? null;
+    const instance = instances.find((entry) => entry.instanceID === content?.instanceID);
+    const page = content === null || instance === undefined ? null : { ...content, instance };
+
+    regions.push({ ...region, page });
+  }
+
+  return { columns: grid.columns, rows: grid.rows, regions };
+}

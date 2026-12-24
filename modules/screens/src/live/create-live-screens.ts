@@ -1,0 +1,108 @@
+import { VIEW_TIMES } from '@heynixie/screen-page';
+import { ONLINE_GRACE_MS, PAGE_MEMORY } from '../constants.ts';
+import type { LiveScreens, LiveTab, LiveView, PageError, SizeReport } from './types.ts';
+
+interface TabState {
+  readonly size: { readonly report: SizeReport; readonly atMs: number } | null;
+  readonly views: readonly LiveView[];
+}
+
+// How many shown things have errors in memory at once, over every screen.
+const MAX_SHOWN_WITH_ERRORS = 200;
+
+export function createLiveScreens(): LiveScreens {
+  const tabs = new Map<LiveTab, TabState>();
+
+  // when the last tab of a screen closed
+  const closedAtMs = new Map<string, number>();
+  const errors = new Map<string, readonly PageError[]>();
+  const listeners = new Set<() => void>();
+
+  const notify = () => {
+    for (const listener of listeners) {
+      listener();
+    }
+  };
+
+  const listTabs = (screenID: string) =>
+    [...tabs.keys()].filter((tab) => tab.screenID === screenID);
+
+  const updateTab = (tab: LiveTab, changes: Partial<TabState>) => {
+    const state = tabs.get(tab);
+
+    if (state !== undefined) {
+      tabs.set(tab, { ...state, ...changes });
+    }
+  };
+
+  return {
+    addTab: (tab) => {
+      tabs.set(tab, { size: null, views: [] });
+
+      notify();
+    },
+    removeTab: (tab, nowMs) => {
+      if (tabs.delete(tab)) {
+        closedAtMs.set(tab.screenID, nowMs);
+
+        notify();
+      }
+    },
+    listTabs,
+    isOnline: (screenID, nowMs) => {
+      const closed = closedAtMs.get(screenID);
+
+      return (
+        listTabs(screenID).length > 0 || (closed !== undefined && nowMs - closed < ONLINE_GRACE_MS)
+      );
+    },
+    wasSeen: (screenID) => closedAtMs.has(screenID) || listTabs(screenID).length > 0,
+    pickSize: (screenID) => {
+      const sizes = listTabs(screenID).flatMap((tab) => tabs.get(tab)?.size ?? []);
+
+      const newest = sizes.toSorted(
+        (size, other) =>
+          Number(other.report.isDrawn) - Number(size.report.isDrawn) || other.atMs - size.atMs,
+      );
+
+      return newest[0]?.report ?? null;
+    },
+    setSize: (tab, report, nowMs) => {
+      updateTab(tab, { size: { report, atMs: nowMs } });
+    },
+    setViews: (tab, views, nowMs) => {
+      updateTab(tab, { views: views.map((view) => ({ ...view, atMs: nowMs })) });
+    },
+    listViews: (shownID, nowMs) =>
+      [...tabs.values()]
+        .flatMap((state) => state.views)
+        .filter((view) => view.shownID === shownID && nowMs - view.atMs < VIEW_TIMES.forgetMs)
+        .slice(0, PAGE_MEMORY.views),
+    addError: (shownID, error) => {
+      const kept = [...(errors.get(shownID) ?? []), error].slice(-PAGE_MEMORY.errors);
+
+      errors.delete(shownID);
+      errors.set(shownID, kept);
+
+      const [oldest] = errors.keys();
+
+      if (errors.size > MAX_SHOWN_WITH_ERRORS && oldest !== undefined) {
+        errors.delete(oldest);
+      }
+    },
+    listErrors: (shownID) => errors.get(shownID) ?? [],
+    removeScreen: (screenID) => {
+      closedAtMs.delete(screenID);
+
+      notify();
+    },
+    subscribe: (onChange) => {
+      listeners.add(onChange);
+
+      return () => {
+        listeners.delete(onChange);
+      };
+    },
+    notify,
+  };
+}

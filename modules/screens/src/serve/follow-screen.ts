@@ -1,0 +1,161 @@
+import type { ConnectionHandlers, ConnectionSocket } from '@heynixie/http-surface';
+import type { Scene, ScreenMessage } from '@heynixie/screen-page';
+import { pageMessage } from '@heynixie/screen-page';
+import { match } from 'ts-pattern';
+import type { LiveTab } from '../live/types.ts';
+import { viewOutput } from '../operations/build-view.ts';
+import { readScreenRow } from '../state/read-screen-row.ts';
+import { readScene } from './read-scene.ts';
+import type { BuiltScene } from './read-scene.ts';
+import { sendData } from './send-data.ts';
+import { startUpdates } from './start-updates.ts';
+import type { ServeParts } from './types.ts';
+
+// Sends one tab what its screen shows, now and after each change, and keeps what the tab reports.
+export function followScreen(
+  parts: ServeParts,
+  value: unknown,
+  socket: ConnectionSocket,
+): ConnectionHandlers {
+  const screenID = viewOutput.parse(value).screenID;
+  const live = parts.screens.live;
+
+  const closed = new AbortController();
+
+  const send = (message: ScreenMessage): void => {
+    socket.send(JSON.stringify(message));
+  };
+
+  const tab: LiveTab = { screenID, sessionID: socket.sessionID, send };
+
+  // what the browser was last sent, and as text
+  const last: { scene: Scene | null; text: string } = { scene: null, text: '' };
+
+  // Ends the wait for the next thing on the screen that is over by itself.
+  const timer = { stop: new AbortController() };
+
+  const update = startUpdates(async () => {
+    const built = closed.signal.aborted ? null : await readBuilt(parts, screenID);
+
+    if (built === null) {
+      socket.close();
+
+      return;
+    }
+
+    const text = JSON.stringify(built.scene);
+
+    if (text !== last.text) {
+      last.text = text;
+      last.scene = built.scene;
+
+      send({ kind: 'scene', scene: built.scene });
+    }
+
+    timer.stop.abort();
+
+    timer.stop = new AbortController();
+
+    if (built.nextEndAtMs !== null) {
+      const signal = AbortSignal.any([timer.stop.signal, closed.signal]);
+
+      void runAt(parts, built.nextEndAtMs, signal, update);
+    }
+  });
+
+  const unsubscribe = live.subscribe(update);
+
+  live.addTab(tab);
+
+  return {
+    receive: (data) => {
+      const message = parseMessage(data);
+
+      if (message?.kind === 'read-data') {
+        const page = findPage(last.scene, message.shownID);
+
+        void sendData(parts, { socket, send, signal: closed.signal }, message, page);
+      } else if (message !== null) {
+        writeReport(parts, tab, last.scene, message);
+      }
+    },
+    closed: () => {
+      closed.abort();
+
+      unsubscribe();
+
+      live.removeTab(tab, parts.clock.now());
+    },
+  };
+}
+
+// Null once the screen is gone, and when the store closed. The page connects again after that.
+async function readBuilt(parts: ServeParts, screenID: string): Promise<BuiltScene | null> {
+  try {
+    return await parts.read(async (tx) => {
+      const row = await readScreenRow(tx, { screenID });
+
+      return row === null ? null : readScene(tx, parts.screens, parts.tickets, row);
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function runAt(
+  parts: Pick<ServeParts, 'clock'>,
+  atMs: number,
+  signal: AbortSignal,
+  work: () => void,
+): Promise<void> {
+  try {
+    await parts.clock.sleep(Math.max(0, atMs - parts.clock.now()), signal);
+  } catch {
+    return;
+  }
+
+  if (!signal.aborted) {
+    work();
+  }
+}
+
+// Null for anything but a message of the page's.
+function parseMessage(data: string | Uint8Array) {
+  try {
+    return pageMessage.parse(JSON.parse(String(data)));
+  } catch {
+    return null;
+  }
+}
+
+function findPage(scene: Scene | null, shownID: string) {
+  const pages = (scene?.layout?.regions ?? []).flatMap((region) => region.page ?? []);
+
+  return pages.find((page) => page.shownID === shownID) ?? null;
+}
+
+type Report = Exclude<NonNullable<ReturnType<typeof parseMessage>>, { readonly kind: 'read-data' }>;
+
+// Keeps a report of the tab. One that names a page which the screen doesn't show counts for nothing.
+function writeReport(parts: ServeParts, tab: LiveTab, scene: Scene | null, message: Report): void {
+  const live = parts.screens.live;
+  const nowMs = parts.clock.now();
+
+  match(message)
+    .with({ kind: 'size' }, (report) => {
+      const { kind: _kind, ...size } = report;
+
+      live.setSize(tab, size, nowMs);
+    })
+    .with({ kind: 'views' }, (report) => {
+      const views = report.views.filter((view) => findPage(scene, view.shownID) !== null);
+
+      live.setViews(tab, views, nowMs);
+    })
+    .with({ kind: 'error' }, (report) => {
+      if (findPage(scene, report.shownID) !== null) {
+        live.addError(report.shownID, { atMs: nowMs, message: report.message });
+      }
+    })
+    .exhaustive();
+}

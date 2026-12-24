@@ -361,6 +361,13 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "libs/screen-page": {
+      "name": "@heynixie/screen-page",
+      "version": "0.0.0",
+      "dependencies": {
+        "zod": "catalog:",
+      },
+    },
     "libs/script-replay": {
       "name": "@heynixie/script-replay",
       "version": "0.0.0",
@@ -760,7 +767,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
-        "@heynixie/text-edit": "workspace:*",
         "@heynixie/versions": "workspace:*",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
@@ -909,6 +915,24 @@
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
+      },
+    },
+    "modules/screens": {
+      "name": "@heynixie/screens",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/files": "workspace:*",
+        "@heynixie/http-surface": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/screen-page": "workspace:*",
+        "@heynixie/text-edit": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/versions": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
       },
     },
     "modules/script-surface": {
@@ -1441,6 +1465,10 @@
     "@heynixie/sandbox-imp": ["@heynixie/sandbox-imp@workspace:adapters/sandbox-imp"],
 
     "@heynixie/sandboxes": ["@heynixie/sandboxes@workspace:modules/sandboxes"],
+
+    "@heynixie/screen-page": ["@heynixie/screen-page@workspace:libs/screen-page"],
+
+    "@heynixie/screens": ["@heynixie/screens@workspace:modules/screens"],
 
     "@heynixie/script-process": ["@heynixie/script-process@workspace:adapters/script-process"],
 

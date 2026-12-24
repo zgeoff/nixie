@@ -1,0 +1,181 @@
+import { done, field, invalid, refuse } from '@heynixie/kernel';
+import { z } from 'zod';
+import { INSTANCE_TYPE, READ_IMPACT, WIDGET_TYPE } from '../constants.ts';
+import type { ScreensKit } from '../define-screens-kit.ts';
+import { readOpenViews } from '../instances/read-open-views.ts';
+import { readShownIDs } from '../instances/read-shown-ids.ts';
+import { instanceIDField, refusals, widgetIDField } from '../operations/constants.ts';
+import { describeScreensRefusal } from '../operations/describe-screens-refusal.ts';
+import { readProjectFile } from '../project/read-project-file.ts';
+import { readInstanceRows } from '../state/read-instance-rows.ts';
+import type { ScreensParts } from '../types.ts';
+import { widgetManifest } from './constants.ts';
+import { readRevision } from './read-revision.ts';
+
+const input = z.strictObject({
+  widgetID: widgetIDField.optional(),
+  revision: z.int().min(1).describe('An older revision. The newest when left out.').optional(),
+  path: z.string().max(230).describe('One file, such as index.html, to read its text.').optional(),
+  history: z.literal(true).describe('true lists every revision instead.').optional(),
+  instanceID: instanceIDField
+    .describe('An instance, in place of a widget, for its open pages and their errors.')
+    .optional(),
+});
+
+const listedFile = z.object({ path: z.string(), mediaType: z.string(), bytes: z.int() });
+
+const filesRead = z.object({
+  kind: z.literal('files'),
+  name: field.modelText(),
+  revision: z.int(),
+  manifest: widgetManifest,
+  files: z.array(listedFile),
+});
+
+// A text is null for a file that holds none, such as a picture.
+const fileRead = z.object({
+  kind: z.literal('file'),
+  path: z.string(),
+  revision: z.int(),
+  text: field.modelText().nullable(),
+});
+
+const historyEntry = z.object({ revision: z.int(), atMs: field.time(), isPublished: z.boolean() });
+const historyRead = z.object({ kind: z.literal('history'), revisions: z.array(historyEntry) });
+const openPage = z.object({ isCurrent: z.boolean(), handlers: z.array(z.string()) });
+const pageError = z.object({ atMs: field.time(), message: field.outsideText() });
+
+const instanceRead = z.object({
+  kind: z.literal('instance'),
+  name: field.modelText(),
+  inputs: z.record(z.string(), z.json()),
+  pages: z.array(openPage),
+  errors: z.array(pageError),
+});
+
+export function buildReadWidget(kit: ScreensKit, parts: ScreensParts) {
+  return kit.operation({
+    description:
+      'Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, its open pages and the last errors that they reported. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.',
+    input,
+    output: z.discriminatedUnion('kind', [filesRead, fileRead, historyRead, instanceRead]),
+    refusal: refusals.missing,
+    describeRefusal: describeScreensRefusal,
+    check: (given) =>
+      (given.widgetID === undefined) === (given.instanceID === undefined)
+        ? invalid([], 'give widgetID or instanceID, and not both')
+        : undefined,
+    impact: (given) => ({
+      ...READ_IMPACT,
+      uses: [
+        ...(given.widgetID === undefined ? [] : [{ type: WIDGET_TYPE, id: given.widgetID }]),
+        ...(given.instanceID === undefined ? [] : [{ type: INSTANCE_TYPE, id: given.instanceID }]),
+      ],
+    }),
+    describe: () => ({ sentence: 'Read a widget', fields: [] }),
+    prepare: async (given, context) => {
+      const widgetID = given.widgetID;
+      const path = given.path;
+
+      if (widgetID === undefined || path === undefined) {
+        return null;
+      }
+
+      const found = await context.read((tx) =>
+        readRevision(tx, parts.versions, widgetID, given.revision),
+      );
+
+      if (found === null) {
+        return null;
+      }
+
+      const read = await readProjectFile(context, parts, {
+        widgetID,
+        revision: found.revision,
+        path,
+      });
+
+      return read.kind === 'read'
+        ? { revision: found.revision, text: parseText(read.bytes) }
+        : null;
+    },
+    apply: async (tx, given, file) => {
+      if (given.instanceID !== undefined) {
+        const [instance] = await readInstanceRows(tx, { instanceIDs: [given.instanceID] });
+
+        if (instance === undefined) {
+          return refuse({ kind: 'missing' });
+        }
+
+        const views = await readOpenViews(tx, parts, instance.instanceID);
+        const shownIDs = await readShownIDs(tx, instance.instanceID);
+
+        const errors = shownIDs.flatMap((shownID) => parts.live.listErrors(shownID));
+
+        return done({
+          kind: 'instance',
+          name: instance.name,
+          inputs: instance.inputs,
+          pages: views.map((view) => ({
+            isCurrent: view.inputKey === instance.eventID,
+            handlers: view.handlers,
+          })),
+          errors,
+        } as const);
+      }
+
+      const widgetID = given.widgetID ?? '';
+
+      const found = await readRevision(tx, parts.versions, widgetID, given.revision);
+
+      if (found === null) {
+        return refuse({ kind: 'missing' });
+      }
+
+      if (given.history === true) {
+        const history = await parts.versions.history(tx, { type: WIDGET_TYPE, id: widgetID });
+
+        const published = await tx.db
+          .selectFrom('screens_widgets')
+          .select('revision')
+          .where('widget_id', '=', widgetID)
+          .executeTakeFirst();
+
+        return done({
+          kind: 'history',
+          revisions: history.map((entry) => ({
+            revision: entry.version,
+            atMs: entry.atMs,
+            isPublished: entry.version === published?.revision,
+          })),
+        } as const);
+      }
+
+      if (given.path !== undefined) {
+        return file === null
+          ? refuse({ kind: 'missing' })
+          : done({ kind: 'file', path: given.path, ...file } as const);
+      }
+
+      return done({
+        kind: 'files',
+        name: found.body.name,
+        revision: found.revision,
+        manifest: found.body.manifest,
+        files: found.body.files.map((one) => ({
+          path: one.path,
+          mediaType: one.mediaType,
+          bytes: one.bytes,
+        })),
+      } as const);
+    },
+  });
+}
+
+function parseText(bytes: Uint8Array): string | null {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
