@@ -34,11 +34,11 @@ export function sendRetryUpdate(run: StepRun, known: KnownTurn, facts: RetryFact
     return;
   }
 
-  if (known.retryAtMs === step.untilMs) {
+  if (known.retry?.nextAtMs === step.untilMs && known.retry.reason === step.reason) {
     return;
   }
 
-  known.retryAtMs = step.untilMs;
+  known.retry = { reason: step.reason, nextAtMs: step.untilMs };
   known.waitsFor = null;
 
   sendUpdate(run.runtime, {

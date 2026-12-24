@@ -2,10 +2,24 @@ import { DEFAULT_LOOP_SETTINGS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { ModelRetry } from '../types.ts';
 import { collectOpenTurn, pickStep } from './pick-step.ts';
+import type { KnownTurn } from './types.ts';
 
 // Why the thread's open turn waits to try its model again, and when it does, or null when it doesn't.
-export function pickRetry(records: readonly LoopRecord[], nowMs: number): ModelRetry | null {
-  const turn = collectOpenTurn(records)?.records ?? [];
+// What this process knows of the turn comes first, because the records don't say which provider the
+// turn goes to next.
+export function pickRetry(
+  records: readonly LoopRecord[],
+  nowMs: number,
+  known: Pick<KnownTurn, 'turnID' | 'retry'> | null,
+): ModelRetry | null {
+  const open = collectOpenTurn(records);
+  const turn = open?.records ?? [];
+  const retry = known !== null && known.turnID === open?.turnID ? known.retry : null;
+
+  if (retry !== null && retry.nextAtMs > nowMs) {
+    return retry;
+  }
+
   const opening = turn.find((record) => record.kind === 'input');
   const scopeID = opening?.kind === 'input' ? (opening.scopeID ?? null) : null;
 

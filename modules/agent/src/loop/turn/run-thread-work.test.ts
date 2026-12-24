@@ -1682,6 +1682,8 @@ test('it goes on at once with another provider that the user chooses, while the 
     await ctx.settle();
   }
 
+  const refusedAtMs = ctx.clock.now();
+
   const retry = await ctx.readRetry();
 
   const refused = ctx.requests.length;
@@ -1691,9 +1693,70 @@ test('it goes on at once with another provider that the user chooses, while the 
   await ctx.connect('orchard');
   await ctx.settle();
 
-  expect({ refused, reason: retry?.reason, log: await ctx.readLog() }).toStrictEqual({
+  const records = await ctx.readRecords();
+
+  expect({
+    refused,
+    retry,
+    sentTo: records.flatMap((record) =>
+      record.kind === 'request-started' ? [record.choice.provider] : [],
+    ),
+    log: await ctx.readLog(),
+  }).toStrictEqual({
     refused: 6,
-    reason: 'auth',
+    retry: { reason: 'auth', nextAtMs: refusedAtMs + 8000 },
+    sentTo: [...Array.from({ length: 6 }, () => 'greenhouse'), 'orchard'],
+    log: ['said: High tide is at noon.', 'turn finished'],
+  });
+});
+
+test('it stays off the refused provider once the user chose another, until that one is connected', async () => {
+  const forgets = { refusal: () => {} };
+
+  const ctx = await setupTest({
+    onRequestPriced: () => {
+      forgets.refusal();
+    },
+  });
+
+  forgets.refusal = () => {
+    ctx.model.refused.clear();
+  };
+
+  ctx.script(
+    { fail: { error: 'auth', detail: 'the reply was a 401' } },
+    { fail: { error: 'auth', detail: 'the reply was a 401' } },
+    { text: 'High tide is at noon.' },
+  );
+
+  await ctx.say('When is high tide?');
+  await ctx.settle();
+
+  ctx.model.provider = 'orchard';
+
+  ctx.model.refused.add('orchard');
+
+  // The wait after the refusals is over by then, and the orchard still has no key.
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  const whileWaiting = ctx.requests.length;
+
+  await ctx.connect('orchard');
+  await ctx.settle();
+
+  const records = await ctx.readRecords();
+
+  expect({
+    whileWaiting,
+    sentTo: records.flatMap((record) =>
+      record.kind === 'request-started' ? [record.choice.provider] : [],
+    ),
+    log: await ctx.readLog(),
+  }).toStrictEqual({
+    whileWaiting: 2,
+    sentTo: ['greenhouse', 'greenhouse', 'orchard'],
     log: ['said: High tide is at noon.', 'turn finished'],
   });
 });

@@ -141,7 +141,10 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
       held.reads = {
         readOpenTurnID: (threadID) =>
           readTranscript(threadID, (records) => collectOpenTurn(records)?.turnID ?? null),
-        readRetry: (threadID) => readTranscript(threadID, pickRetry),
+        readRetry: (threadID) =>
+          readTranscript(threadID, (records, nowMs) =>
+            pickRetry(records, nowMs, knownTurns.get(threadID) ?? null),
+          ),
         readTurnsReport: () =>
           context.read((tx) =>
             loop.readPort(tx.wired, async (ltx) => {
@@ -241,7 +244,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           return opened;
         };
 
-        const readModel: LoopRuntime['readModel'] = async (inTurn, isHeldBack) => {
+        const readModel: LoopRuntime['readModel'] = async (inTurn, hearsChanges) => {
           waiting.add(threadID, running.lookAgain);
 
           const kept = await readChosen(inTurn);
@@ -253,7 +256,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
             return chosen;
           }
 
-          if (!isHeldBack) {
+          if (!hearsChanges) {
             waiting.remove(threadID);
           }
 
