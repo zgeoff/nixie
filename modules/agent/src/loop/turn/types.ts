@@ -13,7 +13,6 @@ import type {
   IdleWake,
   ModelChoice,
   PictureLimit,
-  QuotingText,
   RequestEnded,
   RequestVerdict,
   ThreadFiles,
@@ -55,9 +54,6 @@ export interface SentDefinitions {
 // A thread's prompt and tools as they are now.
 export interface Definitions extends ToolList {
   readonly system: string;
-
-  // What the prompt quotes. The tools quote nothing that can be forgotten.
-  readonly sources: readonly SubjectRef[];
 }
 
 export interface LoopRuntime {
@@ -97,7 +93,7 @@ export interface LoopRuntime {
   readonly readsQuoted: boolean;
 
   // The feature's own words that ask for a summary of about so many words, or null for the loop's.
-  readonly readCompactionBody: (words: number) => Promise<QuotingText | null>;
+  readonly readCompactionBody: (words: number) => Promise<string | null>;
   readonly sleep: Clock['sleep'];
   readonly settings: LoopSettings;
 
@@ -232,9 +228,6 @@ export interface SentIDs {
 
   // The files whose picture or name it shows.
   readonly files: readonly string[];
-
-  // What its words quote that no record of the thread names, such as those that ask for a summary.
-  readonly quoted: readonly SubjectRef[];
 }
 
 export type AnsweredRequest = Extract<SentRequest, { readonly kind: 'answer' }>;

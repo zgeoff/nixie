@@ -148,7 +148,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     });
 
     const chat = createConversation({
-      renderSystem: () => Promise.resolve({ text: 'You help your human.', sources: [] }),
+      renderSystem: () => Promise.resolve('You help your human.'),
       ownerName: 'your human',
       readZone,
       wordForUser: (wired, message) => {
@@ -209,8 +209,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
             canRun: true,
           })),
       ],
-      renderSystem: (_wired, task) =>
-        Promise.resolve({ text: `You are the task "${task.name}".`, sources: [] }),
+      renderSystem: (_wired, task) => Promise.resolve(`You are the task "${task.name}".`),
       ownerName: 'your human',
       findPrice: () => Promise.resolve(prices.dollarsEach),
       hasPrices: () => Promise.resolve(prices.dollarsEach !== null),
@@ -256,9 +255,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
           threadNames: async (wired, threadID) => {
             const taskName = await tasks.readTaskName(wired, threadID);
 
-            return taskName === null
-              ? { other: `the ${threadID}`, sources: [] }
-              : { other: `"${taskName.text}"`, sources: taskName.sources };
+            return { other: taskName === null ? `the ${threadID}` : `"${taskName}"` };
           },
           wordRuling: renderHeld,
           ownerName: 'your human',

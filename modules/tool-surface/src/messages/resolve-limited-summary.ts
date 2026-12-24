@@ -1,4 +1,3 @@
-import type { QuotingText } from '@heynixie/agent';
 import type { WiredRead } from '@heynixie/kernel';
 import { findMessageType } from '@heynixie/threads';
 import type { Message } from '@heynixie/threads';
@@ -11,7 +10,7 @@ export async function resolveLimitedSummary(
   parts: SurfaceParts,
   message: Message,
   wired: WiredRead,
-): Promise<QuotingText | null> {
+): Promise<string | null> {
   const limited = message.pastLimit;
 
   if (limited === undefined || message.from.kind !== 'thread') {
@@ -19,17 +18,13 @@ export async function resolveLimitedSummary(
   }
 
   const sender = await parts.options.threadNames(wired, message.from.threadID);
-  const cause = await readCause(parts, limited.wokenBy, wired);
 
-  return {
-    text: renderLimitedSummary({
-      sender: sender.other,
-      count: limited.count,
-      cause: cause.text,
-      canReplyWake: limited.canReplyWake,
-    }),
-    sources: [...sender.sources, ...cause.sources],
-  };
+  return renderLimitedSummary({
+    sender: sender.other,
+    count: limited.count,
+    cause: await readCause(parts, limited.wokenBy, wired),
+    canReplyWake: limited.canReplyWake,
+  });
 }
 
 const OWNER_ELEMENT = 'owner';
@@ -41,9 +36,9 @@ async function readCause(
   parts: SurfaceParts,
   waker: Message | null,
   wired: WiredRead,
-): Promise<QuotingText> {
+): Promise<string> {
   if (waker === null) {
-    return { text: 'work you continued', sources: [] };
+    return 'work you continued';
   }
 
   const from = waker.from;
@@ -51,14 +46,14 @@ async function readCause(
 
   // A brief stands for the user's words.
   if (from.kind === 'user' || (from.kind === 'feature' && shownAs === OWNER_ELEMENT)) {
-    return { text: `a message from ${parts.options.ownerName}`, sources: [] };
+    return `a message from ${parts.options.ownerName}`;
   }
 
   if (from.kind === 'thread') {
     const sender = await parts.options.threadNames(wired, from.threadID);
 
-    return { text: `a message from ${sender.other}`, sources: sender.sources };
+    return `a message from ${sender.other}`;
   }
 
-  return { text: shownAs === REMINDER_ELEMENT ? 'a timer' : 'an outside event', sources: [] };
+  return shownAs === REMINDER_ELEMENT ? 'a timer' : 'an outside event';
 }

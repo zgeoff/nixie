@@ -1,4 +1,4 @@
-import type { JsonObject, ReadTx, SubjectRef, WiredTx } from '@heynixie/kernel';
+import type { JsonObject, ReadTx, WiredTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
@@ -469,26 +469,6 @@ export async function startGarden(options: GardenOptions = {}) {
       testHost
         .capability()
         .act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } }),
-
-    // Opens a gate, which a prompt can then quote.
-    openGate: async (): Promise<SubjectRef> => {
-      const opened: SubjectRef[] = [];
-
-      await testHost.write(parts.feature, async (tx) => {
-        const gate = tx.newSubject('garden.gate');
-
-        opened.push(gate);
-
-        await tx.append({ kind: 'garden.opened', subject: gate });
-      });
-
-      const [gate] = opened;
-
-      invariant(gate !== undefined, 'the gate was opened');
-
-      return gate;
-    },
-    forgetSubject: (subject: SubjectRef) => testHost.capability().act('kernel.forget', { subject }),
     forgetAndCrash: async (messageID: string) => {
       await write((wired) => parts.work.forgetMessage(wired, 'bed', messageID));
       await crash();

@@ -16,10 +16,9 @@ flowchart LR
 ```
 
 The sources of a copy are the records that its body quotes, such as messages, replies and tool
-results, and what those records quote in turn. The record that opens a transcript quotes whatever
-its system prompt quotes, such as the persona. The code that renders a prompt must also say what the
-prompt quotes. A summary that the model wrote names no sources, because nixie itself keeps a summary
-when a message before it is forgotten. A copy that holds only the summary stays too.
+results, and what the tool results quote in turn. A summary that the model wrote names no sources,
+because nixie itself keeps a summary when a message before it is forgotten. A copy that holds only
+the summary stays too.
 
 The model providers feature owns the copies, and the agent's `onRequestSent` hook, which
 [asks and reads](./asks-and-reads.md#hooks) describes, hands it each request.

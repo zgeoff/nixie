@@ -169,9 +169,6 @@ export type LoopRecord = RecordBase &
 
         // The names of the tools it carried in from the transcript before.
         readonly carried: readonly string[];
-
-        // What the prompt quotes. Left out by a version that didn't record it.
-        readonly sources?: readonly SubjectRef[];
       } & ShownTime)
     | ({ readonly kind: 'heads-up'; readonly turnID: string } & ShownTime)
     | {

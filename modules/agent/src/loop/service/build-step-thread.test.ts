@@ -59,7 +59,7 @@ async function setupTest(forStep: (step: ToolStep) => ToolSurface) {
 
   const built = buildStepThread(
     step,
-    { slots: 1, renderSystem: () => Promise.resolve({ text: '', sources: [] }) },
+    { slots: 1, renderSystem: () => Promise.resolve('') },
     {
       forStep,
       hiddenOperations: [],

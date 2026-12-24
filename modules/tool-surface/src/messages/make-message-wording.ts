@@ -124,8 +124,7 @@ async function resolveSaid(
     return { from: 'sender', ...words };
   }
 
-  const lead = `${summary.text}\n\n`;
-  const named = [...(words.named ?? []), ...summary.sources];
+  const lead = `${summary}\n\n`;
 
   // The words now start after the summary, and so does each part of them that was pasted.
   const pasted = words.pasted?.map((span) => ({
@@ -139,7 +138,6 @@ async function resolveSaid(
     ...words,
     text: `${lead}${words.text ?? ''}`,
     ...(pasted === undefined ? {} : { pasted }),
-    ...(named.length === 0 ? {} : { named }),
   };
 }
 

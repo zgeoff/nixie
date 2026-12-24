@@ -6,7 +6,6 @@ import type {
   ModelProvider,
   PictureLimit,
   PricedRequest,
-  QuotingText,
   RequestVerdict,
   ThreadMessage,
 } from '../../types.ts';
@@ -74,7 +73,7 @@ export interface GardenOptions extends Partial<GardenStart> {
   readonly secret?: string;
   readonly onTranscriptOpened?: (opened: OpenedTranscript) => void;
   readonly onRequestSent?: (sent: SentCopy) => void;
-  readonly renderCompaction?: (threadID: string, words: number) => QuotingText;
+  readonly renderCompaction?: (threadID: string, words: number) => string;
 
   // The operations the user is asked about first.
   readonly asks?: readonly string[];
@@ -121,9 +120,6 @@ export interface GardenHooks {
 
   // The garden's prompt from now on, in place of the one the host started with.
   persona?: string;
-
-  // What the garden's prompt quotes.
-  promptSources?: readonly SubjectRef[];
 }
 
 // The model that each step finds.
