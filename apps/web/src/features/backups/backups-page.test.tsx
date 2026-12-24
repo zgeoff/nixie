@@ -93,6 +93,58 @@ test('it says that nothing is backed up while a restore waits, and not what stor
   expect(lines).toStrictEqual(['Nothing is backed up until you resume nixie after the restore.']);
 });
 
+test('it says of a new nixie that storage has received no backup, and none was checked', async () => {
+  const ctx = setupTest(buildMockBackups({ lastReceivedAtMs: null }));
+
+  const received = await ctx.readText('Last backup');
+  const checked = await ctx.readText('Last check');
+
+  expect({ received, checked }).toStrictEqual({
+    received: ['Storage has received no backup yet.'],
+    checked: ['nixie has checked no stored backup yet. It checks the newest one every 30 days.'],
+  });
+});
+
+test('it says after a resume which copy nixie came back from, and that nothing was stored or checked since', async () => {
+  const restored = { lastReceivedAtMs: null, restoredCopyAtMs: 1_800_000_000_000 };
+  const ctx = setupTest(buildMockBackups({ ...restored, waitsForResume: true }));
+
+  await ctx.rendered.findByText('Nothing is backed up until you resume nixie after the restore.');
+
+  ctx.update(buildMockBackups(restored), 'kernel.released');
+
+  await ctx.rendered.findByText(/^Storage has received no backup since nixie was restored\./u);
+
+  const received = await ctx.readText('Last backup');
+  const checked = await ctx.readText('Last check');
+
+  expect({ received, checked }).toStrictEqual({
+    received: [
+      expect.stringMatching(
+        /^Storage has received no backup since nixie was restored\. nixie came back from a copy taken on .*2027.*\.$/u,
+      ),
+    ],
+    checked: [
+      'nixie has checked no stored backup since it was restored. It checks the newest one every 30 days.',
+    ],
+  });
+});
+
+test('it gives the time of the first backup after a restore, and no longer names the copy', async () => {
+  const ctx = setupTest(
+    buildMockBackups({
+      lastReceivedAtMs: 1_800_000_000_000,
+      restoredCopyAtMs: 1_700_000_000_000,
+    }),
+  );
+
+  const lines = await ctx.readText('Last backup');
+
+  expect(lines).toStrictEqual([
+    expect.stringMatching(/^Storage last received a backup on [^.]+\.$/u),
+  ]);
+});
+
 test('it says when storage last received a backup, what waits, and why the newest failed', async () => {
   const ctx = setupTest(
     buildMockBackups({
