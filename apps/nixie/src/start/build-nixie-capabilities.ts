@@ -72,6 +72,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'tasks.create': ['you', 'conversation'],
     'tasks.list': ['you', 'conversation', 'reader'],
     'tasks.stop': ['you', 'conversation'],
+
+    // Only what starts a task picks its model.
+    'models.list-for-tasks': ['conversation'],
     'tasks.message': ['conversation'],
     'tasks.questions': ['you', 'conversation'],
 
@@ -119,6 +122,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // The memory each turn starts with, which no model sees as a tool.
     'memory.context': ['you', 'context'],
 
+    // Whether the key of its model ends soon, which no model sees as a tool either.
+    'models.context': ['you', 'context'],
+
     'agent.interrupt': ['you'],
     'agent.transcript': ['you'],
     'agent.turns': ['you'],
@@ -147,9 +153,14 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'models.connect': ['you'],
     'models.disconnect': ['you'],
     'models.choose': ['you'],
+    'models.set-model': ['you'],
     'models.keep-copies': ['you'],
     'models.read-copies': ['you'],
     'models.read-copy': ['you'],
+    'spending.read': ['you', 'host'],
+    'spending.list-charges': ['you', 'host'],
+    'spending.set-allowance': ['you'],
+    'spending.show-in': ['you'],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you'],

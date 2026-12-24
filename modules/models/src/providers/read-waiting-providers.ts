@@ -2,13 +2,15 @@ import type { ReadTx, SubjectRef } from '@heynixie/kernel';
 import { readChoices } from '../choices/read-choices.ts';
 import { PROVIDER_SUBJECT_TYPE } from '../constants.ts';
 import type { Choices, ModelsDeps, ModelsScope } from '../types.ts';
+import { findCap } from './find-cap.ts';
 import { pickProviderWait } from './pick-provider-wait.ts';
+import type { ProviderWait } from './pick-provider-wait.ts';
 import { readConnection } from './read-connection.ts';
 
 interface WaitingItem {
   readonly subject: SubjectRef;
   readonly sinceMs: number;
-  readonly level: 'alert';
+  readonly level: ProviderWait['level'];
 }
 
 export interface WaitingProviders {
@@ -41,7 +43,9 @@ export async function readWaitingProviders<Profile>(
         state: connection.state,
         connectedAtMs: row.connected_at_ms ?? 0,
         refusedAtMs: row.refused_at_ms ?? 0,
+        cappedAtMs: findCap(row, read.choices)?.atMs ?? null,
         lastDay: row.last_day,
+        warnDays: deps.warnDays,
       },
       tx.nowMs,
     );
@@ -50,7 +54,7 @@ export async function readWaitingProviders<Profile>(
       items.push({
         subject: { type: PROVIDER_SUBJECT_TYPE, id: row.subject_id },
         sinceMs: wait.sinceMs,
-        level: 'alert',
+        level: wait.level,
       });
     }
 

@@ -97,6 +97,13 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host
         .capability(nixie.actors.owner, ['models.choose'])
         .act('models.choose', { task: { provider: 'shed', model: 'orchard-small' } }),
+    readSearchAllowances: async () => {
+      const read = await nixie.you.act('spending.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value.tools.find((tool) => tool.tool === 'web.search')?.allowances;
+    },
     readLimits: () =>
       nixie.host.capability(nixie.actors.owner, ['tasks.limits']).act('tasks.limits', {}),
     listTasks: () =>
@@ -320,10 +327,29 @@ test('it writes the starter rules first, then converts the models, the task sche
   expect(Object.keys(ctx.outcome.manifest.conversions)).toStrictEqual([
     'starter rules',
     'models',
+    'spending',
     'tasks',
     'rules',
     'definitions',
   ]);
+});
+
+test("it keeps v1's limit on web search as its allowance, and names it in the report", async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.fixture.budgets).toStrictEqual([
+    { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
+  ]);
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  expect({
+    allowances: await ctx.readSearchAllowances(),
+    applied: ctx.outcome.manifest.conversions['spending']?.applied,
+  }).toStrictEqual({
+    allowances: { day: 2.5, week: null, month: 50 },
+    applied: [{ what: 'budgets.web.search-day', detail: 'the allowance of web.search for a day' }],
+  });
 });
 
 test("it carries a v1 quiet-time task schedule over as a task that keeps the newest v1 task's ID and waits for the same quiet", async () => {
@@ -1596,12 +1622,15 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'memory.undo',
     'models.choose',
     'models.connect',
+    'models.context',
     'models.disconnect',
     'models.keep-copies',
+    'models.list-for-tasks',
     'models.read',
     'models.read-copies',
     'models.read-copy',
     'models.read-sign-in',
+    'models.set-model',
     'reminders.forget',
     'rules.change',
     'rules.end-mandate',
@@ -1615,6 +1644,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'scripts.stop',
     'secrets.reveal',
     'skills.list',
+    'spending.list-charges',
+    'spending.read',
+    'spending.set-allowance',
+    'spending.show-in',
     'tasks.end',
     'tasks.forget',
     'tasks.limits',

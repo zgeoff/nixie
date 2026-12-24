@@ -2,6 +2,9 @@ import type { OfferedModel, Provider } from '../types.ts';
 
 export interface TestProfile {
   readonly provider: string;
+
+  // The window of the user's own entry for the model.
+  readonly addedWindow?: number;
   readonly model: string;
   readonly effort: string;
 }
@@ -11,6 +14,7 @@ interface TestProviderOptions {
   readonly connect?: Provider<TestProfile>['connect'];
   readonly models?: readonly OfferedModel[];
   readonly origin?: string;
+  readonly canPinUpstream?: true;
 }
 
 // A provider with one model, pear-1. It takes a pasted key, unless the test says how it connects.
@@ -41,13 +45,16 @@ export function buildTestProvider(options: TestProviderOptions): Provider<TestPr
     },
     reaches: { origin },
     models,
-    buildProfile: (choice) => ({
+    ...(options.canPinUpstream === undefined ? {} : { canPinUpstream: true }),
+    buildProfile: (choice, added) => ({
       provider: options.id,
       model: choice.model,
       effort: choice.effort,
+      ...(added === undefined ? {} : { addedWindow: added.contextWindow }),
     }),
-    findPrice: (model, usage) => {
-      const prices = models.find((candidate) => candidate.id === model)?.prices ?? null;
+    findPrice: (model, usage, added) => {
+      const listed = models.find((candidate) => candidate.id === model)?.prices ?? null;
+      const prices = added === undefined ? listed : (added.prices ?? null);
 
       return prices === null
         ? null

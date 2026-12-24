@@ -17,6 +17,7 @@ import { conversationThreadID } from './constants.ts';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
 import { isWorking } from './is-working.ts';
+import { NoRoomNotice } from './no-room-notice.tsx';
 import { pickWaitIdentity } from './pick-wait-identity.ts';
 import { RetryWaitContext } from './retry-wait-context.ts';
 import { StartFreshControl } from './start-fresh-control.tsx';
@@ -166,6 +167,7 @@ export function Conversation(): ReactNode {
         />
       </ConversationScroller>
       <TurnTroubleNotice retryWait={retryWait} trouble={records.trouble} />
+      <NoRoomNotice refusedActionID={records.refusedActionID} />
       <HeldCallsNotice />
       <PressWait press={stopPress} />
       {interrupt.isError ? (

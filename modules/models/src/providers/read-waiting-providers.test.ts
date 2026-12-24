@@ -28,6 +28,8 @@ async function setupTest() {
       testHost.host.writePorts((wired) =>
         models.noteRequestEnded(wired, {
           provider: 'orchard',
+          model: 'pear-1',
+          startedAtMs: testHost.clock.now(),
           startedSeq: Number.MAX_SAFE_INTEGER,
           error: 'auth',
         }),

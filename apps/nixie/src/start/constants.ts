@@ -41,7 +41,7 @@ export const TASKS_FEATURE = 'tasks';
 export const CONTEXT_CALLER = 'context';
 
 // Those reads. They never ask, so a rule that asks before reads takes no memory away from a turn.
-export const CONTEXT_OPERATIONS = ['memory.context'] as const;
+export const CONTEXT_OPERATIONS = ['memory.context', 'models.context'] as const;
 
 // What a task may wait for.
 export const NIXIE_TRIGGERS = ['time.at', 'time.repeats', 'conversation.quiet'] as const;
@@ -55,6 +55,15 @@ export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 
 // What sign-in does, as a rule's effects, before a client has a session.
 export const SIGN_IN_OPERATIONS = ['devices.enrol'] as const;
+
+// The tools that cost money for every use, each with the dollars it may cost until you change them.
+// A tool shows on the page with its allowance before its feature is in.
+export const PAID_TOOLS = {
+  'web.search': { label: 'Web search', day: 5, month: 50 },
+  'images.draw': { label: 'Drawing', day: 2, month: 20 },
+  'recordings.ask': { label: 'Listening to recordings', day: 1, month: 10 },
+  'calls.minute': { label: 'Calls', day: 5, month: 50 },
+} as const;
 
 // The longest a mandate the conversation proposes may last.
 export const MAX_MANDATE_HOURS = 24;

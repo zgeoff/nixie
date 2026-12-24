@@ -1,0 +1,50 @@
+import { parseStored } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
+import { z } from 'zod';
+import { SPENDING_KINDS } from '../constants.ts';
+
+const charged = z.object({
+  tool: z.string(),
+  key: z.string(),
+
+  // In the user's zone, as the charge was made.
+  date: z.iso.date(),
+  micros: z.int().positive(),
+});
+
+const credited = z.object({ tool: z.string(), key: z.string() });
+
+const requested = z.object({
+  date: z.iso.date(),
+  provider: z.string(),
+  model: z.string(),
+
+  // null for a request that nixie knows no price for.
+  micros: z.int().nonnegative().nullable(),
+});
+
+type SpendingClear =
+  | { readonly kind: typeof SPENDING_KINDS.charged; readonly clear: z.infer<typeof charged> }
+  | { readonly kind: typeof SPENDING_KINDS.credited; readonly clear: z.infer<typeof credited> }
+  | { readonly kind: typeof SPENDING_KINDS.requested; readonly clear: z.infer<typeof requested> };
+
+// The one reader of what the events of spending keep in the clear.
+export function parseSpendingClear(kind: string, clear: unknown): SpendingClear {
+  return match(kind)
+    .returnType<SpendingClear>()
+    .with(SPENDING_KINDS.charged, (named) => ({
+      kind: named,
+      clear: parseStored(named, charged, clear),
+    }))
+    .with(SPENDING_KINDS.credited, (named) => ({
+      kind: named,
+      clear: parseStored(named, credited, clear),
+    }))
+    .with(SPENDING_KINDS.requested, (named) => ({
+      kind: named,
+      clear: parseStored(named, requested, clear),
+    }))
+    .otherwise(() => {
+      throw new Error(`${kind} is not a spending event kind`);
+    });
+}
