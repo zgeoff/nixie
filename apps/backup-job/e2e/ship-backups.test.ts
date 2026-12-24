@@ -349,9 +349,14 @@ test.skipIf(isResticMissing)(
   async () => {
     const ctx = await setupTest();
 
-    ctx.stage(1, 100);
+    // Real ones, because no other test here has restic make a repository.
+    await Promise.all([ctx.repositories.data.create(), ctx.repositories.keys.create()]);
 
-    await ctx.runJob(['run']);
+    await seedPublishedSet(ctx.repositories, {
+      publish: 1,
+      logSeq: 100,
+      folder: join(ctx.folder, 'earlier'),
+    });
 
     ctx.stage(2, 200);
 
