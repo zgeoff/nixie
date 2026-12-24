@@ -171,6 +171,9 @@ export interface TaskKeptRow {
   task_id: string;
   from_task_id: string | null;
   sent_by: 'task' | 'thread' | 'user';
+
+  // null for the user.
+  from_thread_id: string | null;
   actor_id: string;
   action_id: string;
   at_ms: number;

@@ -155,6 +155,7 @@ export const WORK_MIGRATIONS: readonly Migration[] = [
         task_id TEXT NOT NULL,
         from_task_id TEXT,
         sent_by TEXT NOT NULL CHECK (sent_by IN ('task', 'thread', 'user')),
+        from_thread_id TEXT,
         actor_id TEXT NOT NULL,
         action_id TEXT NOT NULL,
         at_ms INTEGER NOT NULL

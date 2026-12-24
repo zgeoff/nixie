@@ -5345,7 +5345,8 @@ declare module '@heynixie/contract' {
         }[];
         readonly unread: readonly {
           readonly messageID: string;
-          readonly from: 'user' | 'conversation' | string;
+          readonly from: 'user' | 'conversation' | 'task';
+          readonly taskID: string | null;
           readonly text: string | null;
 
           // field: time

@@ -153,7 +153,7 @@ const skipped = threads.messages.type({
   pickShownAs,
   value: z.object({ name: z.string() }),
   formatWords: (shown) =>
-    `The task "${shown.name}" ended without running, because its only start time passed while it was paused. If it should still run, create it again.`,
+    `The task "${shown.name}" ended, because its only start time passed while it was paused. If it should still run, create it again.`,
 });
 
 // The messages tasks sends, by the name each is delivered under.

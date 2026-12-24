@@ -31,20 +31,21 @@ export async function writeRunEnded(
 
   await writeRunClosed(tx, parts, run, { ...end, isThreadOver });
 
+  // What each task whose question is still open hears of the run.
+  const asked = end.outcome === 'failed' ? 'failed' : 'finished';
+
   if (isOver) {
     const state = isEnding ? 'ended' : end.outcome;
 
     await writeTaskEnded(tx, parts, run.task_id, state);
   } else if (isThreadOver) {
     // The next start is on a thread that never heard the question.
-    await writeAskedEnded(tx, parts, run.task_id, 'finished');
+    await writeAskedEnded(tx, parts, run.task_id, asked);
   } else {
     // A question that the run never read stays open for the next one, which is on the same thread.
     const asks = await readAsksByHearing(tx, parts, run);
 
-    const state = end.outcome === 'failed' ? 'failed' : 'finished';
-
-    await writeAsksEnded(tx, parts, [...asks.heard, ...asks.gone], state);
+    await writeAsksEnded(tx, parts, [...asks.heard, ...asks.gone], asked);
   }
 }
 

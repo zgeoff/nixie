@@ -45,6 +45,7 @@ export async function writeTurnEnded(
 
   if (task.ending_event_id !== null) {
     await writeEndReason(tx, parts, task, run);
+    await writeAsksReplied(tx, parts, task, run);
     await writeRunEnded(tx, parts, run, { outcome: 'done', failure: null });
 
     return;

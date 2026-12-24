@@ -213,9 +213,15 @@ test('it lists what a resting task was sent, with who sent each', async () => {
   const ctx = setupTest(
     buildMockWholeTask({
       unread: [
-        { messageID: 'kept-1', from: 'user', text: 'Skip the moss.', atMs: 100 },
-        { messageID: 'kept-2', from: 'conversation', text: 'Bring a cloth.', atMs: 200 },
-        { messageID: 'kept-3', from: 'task-9', text: null, atMs: 300 },
+        { messageID: 'kept-1', from: 'user', taskID: null, text: 'Skip the moss.', atMs: 100 },
+        {
+          messageID: 'kept-2',
+          from: 'conversation',
+          taskID: null,
+          text: 'Bring a cloth.',
+          atMs: 200,
+        },
+        { messageID: 'kept-3', from: 'task', taskID: 'task-9', text: null, atMs: 300 },
       ],
     }),
   );

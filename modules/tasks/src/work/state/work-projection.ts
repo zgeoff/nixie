@@ -193,6 +193,7 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
           task_id: id,
           from_task_id: kept.clear.from,
           sent_by: kept.clear.by,
+          from_thread_id: kept.clear.threadID,
           actor_id: event.actorID,
           action_id: kept.clear.actionID,
           at_ms: event.atMs,

@@ -46,7 +46,7 @@ test.each<Extract<WorkClear, { readonly clear: unknown }>>([
   { kind: TASK_KINDS.askClosed, clear: { asked: 'task-2', why: 'ended', isUnheard: false } },
   {
     kind: TASK_KINDS.messageKept,
-    clear: { from: 'task-2', by: 'task', actionID: 'action-1' },
+    clear: { from: 'task-2', by: 'task', threadID: 'thread-2', actionID: 'action-1' },
   },
   { kind: TASK_KINDS.waitSet, clear: { waitID: 'wait-1' } },
   { kind: TASK_KINDS.replied, clear: { runID: 'run-1' } },

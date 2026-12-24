@@ -22,7 +22,7 @@ export function UnreadList(props: UnreadListProps): ReactNode {
         {props.messages.map((message) => (
           <li key={message.messageID}>
             <strong>
-              <Sender from={message.from} />
+              <Sender from={message.from} taskID={message.taskID} />
             </strong>{' '}
             <span className={pageStyles.muted}>
               <ShownTime atMs={message.atMs} />
@@ -41,19 +41,20 @@ export function UnreadList(props: UnreadListProps): ReactNode {
   );
 }
 
+type UnreadMessage = WholeTask['unread'][number];
+
 interface SenderProps {
-  readonly from: string;
+  readonly from: UnreadMessage['from'];
+  readonly taskID: string | null;
 }
 
 function Sender(props: SenderProps): ReactNode {
-  if (props.from === 'user') {
-    return 'You';
+  if (props.taskID === null) {
+    return props.from === 'user' ? 'You' : 'The conversation';
   }
 
-  return props.from === 'conversation' ? (
-    'The conversation'
-  ) : (
-    <Link className={pageStyles.link} params={{ taskID: props.from }} to="/tasks/$taskID">
+  return (
+    <Link className={pageStyles.link} params={{ taskID: props.taskID }} to="/tasks/$taskID">
       Another task
     </Link>
   );

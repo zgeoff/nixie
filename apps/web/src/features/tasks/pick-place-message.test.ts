@@ -4,7 +4,7 @@ import { pickPlaceMessage } from './pick-place-message.ts';
 test.each([
   ['at-200', 'm-2'],
   ['at-250', 'm-2'],
-  ['at-50', null],
+  ['at-50', 'm-3'],
   ['at-soon', null],
   ['at-', null],
   ['', null],

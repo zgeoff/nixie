@@ -1841,7 +1841,7 @@ test('it ends a one-off whose only time came while you had it paused, and tells 
     requests: 0,
     heard: 1,
     told: expect.stringContaining(
-      'The task "Sow" ended without running, because its only start time passed while it was paused. If it should still run, create it again.',
+      'The task "Sow" ended, because its only start time passed while it was paused. If it should still run, create it again.',
     ),
   });
 });
@@ -2833,6 +2833,37 @@ test('it gives the last words of a one-off to the task that asked it as it worke
   });
 });
 
+test('it gives the last words of a task that ends itself to the task that asked it', async () => {
+  const ctx = await startTaskHost();
+  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+  const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: keeperID, text: 'Is it dry?', asks: true } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+    {
+      toolUses: [{ name: 'tasks_end', input: { reason: 'The shed is sold.' } }],
+      when: ctx.isFor('Keeper'),
+    },
+    { text: 'It is dry.', when: ctx.isFor('Keeper') },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const after = await ctx.readTask(sow);
+
+  expect({ heard: ctx.readTaskInputs('Sow').slice(1), report: after.report }).toStrictEqual({
+    heard: [expect.stringContaining('Message from the task "Keeper":\n\nIt is dry.')],
+    report: 'Sown.',
+  });
+});
+
 test('it leaves a question open for the next run of an ongoing task when this one never read it', async () => {
   const ctx = await startTaskHost({ wakeLimit: 1 });
 
@@ -2967,7 +2998,7 @@ test('it tells a task that asked a repeating one-off once the run that heard it 
 
   expect({ heard: ctx.readTaskInputs('Sow').at(-1), state: after.state }).toStrictEqual({
     heard: expect.stringContaining(
-      'The task "Count" that you asked finished without answering, so no answer will come. Go on without it.',
+      'The task "Count" that you asked failed, so no answer will come. Go on without it.',
     ),
     state: 'done',
   });
@@ -4845,6 +4876,7 @@ test('it shows what you wrote to a resting one-off until its next start reads it
         {
           messageID: expect.any(String),
           from: 'user',
+          taskID: null,
           text: 'Skip the long bed.',
           atMs: ctx.startMs,
         },
@@ -4852,6 +4884,47 @@ test('it shows what you wrote to a resting one-off until its next start reads it
     },
     started: { unread: [] },
     record: { entries: [{ who: 'user', text: 'Skip the long bed.' }, { text: 'Sown.' }] },
+  });
+});
+
+test('it keeps which task wrote to a resting one-off, before its next start and after', async () => {
+  const ctx = await startTaskHost();
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  const sowID = await ctx.readShortID({ type: 'tasks.task', id: sow });
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: sowID, text: 'The shed is dry.' } }],
+      when: ctx.isFor('Keeper'),
+    },
+    { text: 'Told it.', when: ctx.isFor('Keeper') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.' });
+  const resting = await ctx.act('tasks.read', { taskID: sow });
+
+  ctx.script(
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+
+  const started = await ctx.act('tasks.read', { taskID: sow });
+
+  const threadID = z.looseObject({ threadID: z.string() }).parse(started).threadID;
+
+  const read = await ctx.act('threads.read', { threadID, include: ['others'] });
+
+  const told = expect.objectContaining({
+    text: 'The shed is dry.',
+    sentBy: { thread: expect.toStartWith(`tasks/${keeper}`) },
+  });
+
+  expect({ resting, read }).toMatchObject({
+    resting: { unread: [{ from: 'task', taskID: keeper, text: 'The shed is dry.' }] },
+    read: { entries: expect.arrayContaining([told]) },
   });
 });
 

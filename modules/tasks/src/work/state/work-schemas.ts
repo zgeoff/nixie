@@ -56,6 +56,9 @@ export const WORK_SCHEMAS = {
   messageKept: z.object({
     from: text.nullable(),
     by: z.enum(['task', 'thread', 'user']),
+
+    // The thread that wrote, or null for the user.
+    threadID: text.nullable(),
     actionID: text,
   }),
 

@@ -29,6 +29,17 @@ export async function writeKeptDelivered(
     const sender =
       message.row.from_task_id === null ? null : await readTask(tx, message.row.from_task_id);
 
+    const from =
+      message.row.sent_by === 'user'
+        ? {
+            action: {
+              id: message.row.action_id,
+              actor: { id: message.row.actor_id, label: '' },
+              cause: [],
+            },
+          }
+        : { thread: message.row.from_thread_id ?? parts.options.threadID };
+
     const shared = {
       key: `kept/${message.row.event_id}`,
       copies: [
@@ -36,6 +47,7 @@ export async function writeKeptDelivered(
         ...(sender === null ? [] : [toTaskRef(sender.task_id)]),
       ],
       wake: false,
+      from,
     };
 
     if (sender !== null) {
@@ -50,16 +62,6 @@ export async function writeKeptDelivered(
     await parts.messages.deliver(tx.wired, delivery.threadID, 'text', {
       ...shared,
       value: { ...words },
-      from:
-        message.row.sent_by === 'user'
-          ? {
-              action: {
-                id: message.row.action_id,
-                actor: { id: message.row.actor_id, label: '' },
-                cause: [],
-              },
-            }
-          : { thread: parts.options.threadID },
     });
   }
 }

@@ -65,7 +65,7 @@ async function writeKept(
   message: TaskMessage,
   task: TaskItem,
 ): Promise<MessageSent> {
-  const isFromUser = findAskingThread(tx.action.cause) === null;
+  const threadID = findAskingThread(tx.action.cause);
 
   const kept = await tx.append({
     kind: TASK_KINDS.messageKept,
@@ -73,7 +73,8 @@ async function writeKept(
     references: toTaskRefs(message.from).map((target) => ({ role: 'copies', target })),
     clear: {
       from: message.from?.task_id ?? null,
-      by: message.from === null ? pickSenderKind(isFromUser) : 'task',
+      by: message.from === null ? pickSenderKind(threadID === null) : 'task',
+      threadID,
       actionID: tx.action.id,
     },
     payload: {

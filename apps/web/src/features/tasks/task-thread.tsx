@@ -1,7 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
 import type { ReactNode, RefCallback } from 'react';
-import { Fragment, useCallback } from 'react';
+import { Fragment, useCallback, useRef } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
@@ -67,9 +67,18 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
   const placeID = pickPlaceMessage(entries, hash);
 
   // Once for each link, so what comes later doesn't move the page again.
-  const showPlace = useCallback((item: HTMLLIElement | null) => {
-    item?.scrollIntoView({ block: 'center' });
-  }, []);
+  const shownHash = useRef<string | null>(null);
+
+  const showPlace = useCallback(
+    (item: HTMLLIElement | null) => {
+      if (item !== null && shownHash.current !== hash) {
+        shownHash.current = hash;
+
+        item.scrollIntoView({ block: 'center' });
+      }
+    },
+    [hash],
+  );
 
   const unwoken = new Set<string>(marks.data?.unwoken);
 

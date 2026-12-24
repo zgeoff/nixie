@@ -179,7 +179,7 @@ test('it keeps a forgotten task and its runs gone live and after a rebuild, and 
   await ctx.appendTask(
     TASK_KINDS.messageKept,
     'task-1',
-    { from: null, by: 'user', actionID: 'action-1' },
+    { from: null, by: 'user', threadID: null, actionID: 'action-1' },
     4400,
   );
 
