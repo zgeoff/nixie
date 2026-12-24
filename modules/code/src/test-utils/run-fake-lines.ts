@@ -9,7 +9,7 @@ const PNG_OF_ONE_PIXEL =
 export function runFakeLines(program: string, files: ReadonlyMap<string, string>): FakeRun {
   const printed: string[] = [];
   const writes: Record<string, string> = {};
-  let exitCode = 0;
+  let exitCode: number | null = null;
 
   for (const line of program.split('\n')) {
     const [verb = '', first = '', ...rest] = line.split(' ');
@@ -40,5 +40,5 @@ export function runFakeLines(program: string, files: ReadonlyMap<string, string>
     }
   }
 
-  return { stdout: printed.join(''), writes, exitCode };
+  return { stdout: printed.join(''), writes, ...(exitCode === null ? {} : { exitCode }) };
 }
