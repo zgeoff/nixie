@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { act, waitFor, waitForElementToBeRemoved, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 import { LiveProvider } from '../live/live-provider.tsx';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
@@ -87,6 +88,48 @@ test('it shows the latest reason of a worker within a minute, though no event te
   const row = await rendered.findByText(/the key is lost/u);
 
   expect(row).not.toHaveTextContent('the disk is full');
+});
+
+test('it takes the list away when nixie does not answer, and shows the next one it gives', async () => {
+  const user = userEvent.setup();
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'kernel.status': {
+      holds: [],
+      failing: [
+        { worker: 'kernel.due', times: 2, sinceMs: 1_800_000_000_000, reason: 'the disk is full' },
+      ],
+      leftOut: [],
+      refusedPlaces: [],
+    },
+  });
+
+  const rendered = render(<FailuresPage />, {
+    nixie: { ...stub.nixie, startTimer: timer.startTimer },
+  });
+
+  await rendered.findByText(/the disk is full/u);
+
+  stub.loseAnswer('kernel.status');
+
+  act(() => {
+    timer.advance(60_000);
+  });
+
+  const alert = await rendered.findByRole('alert');
+
+  const silent = { alert: alert.textContent, list: rendered.queryByText(/the disk is full/u) };
+
+  await user.click(rendered.getByRole('button', { name: 'Load it again' }));
+
+  const row = await rendered.findByText(/the disk is full/u);
+
+  expect({ silent, row: row.textContent, alert: rendered.queryByRole('alert') }).toStrictEqual({
+    silent: { alert: expect.stringContaining('nixie doesn’t answer'), list: null },
+    row: expect.stringContaining('kernel.due keeps failing'),
+    alert: null,
+  });
 });
 
 test('it lists each refused place on one line, apart from what fails, with the work it stopped', async () => {

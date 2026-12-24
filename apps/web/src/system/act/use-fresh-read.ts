@@ -1,18 +1,18 @@
+import type { InputOf, OperationName, OutputOf } from '@heynixie/contract';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { match } from 'ts-pattern';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { useEachMinute } from '../../system/utils/use-each-minute.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import type { HealthRead } from './types.ts';
+import { useEachMinute } from '../utils/use-each-minute.ts';
+import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { buildOperationQuery } from './build-operation-query.ts';
 
-type ShownHealth =
+type ShownRead<Value> =
   | { readonly kind: 'loading' }
   | { readonly kind: 'unanswered'; readonly error: Error | null }
-  | { readonly kind: 'read'; readonly report: HealthRead };
+  | { readonly kind: 'read'; readonly value: Value };
 
-export interface HealthReport {
-  readonly shown: ShownHealth;
+export interface FreshRead<Value> {
+  readonly shown: ShownRead<Value>;
   readonly readAgain: () => void;
 }
 
@@ -22,11 +22,15 @@ interface Lapse {
   readonly why: 'unanswered' | 'hidden';
 }
 
-// The report as nixie gives it now. A read that fails is tried again for minutes, and keeps the last
-// answer meanwhile, so an answer stops counting at the first failed try, until a new one comes.
-export function useHealthReport(): HealthReport {
+// What nixie answers now, for a value that can change with no event, read again each minute while the
+// page is on screen. A read that fails is tried again for minutes, and keeps the last answer
+// meanwhile, so an answer stops counting at the first failed try, until a new one comes.
+export function useFreshRead<Name extends OperationName>(
+  name: Name,
+  input: InputOf<Name>,
+): FreshRead<OutputOf<Name>> {
   const nixie = useNixieClient();
-  const read = useQuery(buildOperationQuery(nixie, 'health.read', {}));
+  const read = useQuery(buildOperationQuery(nixie, name, input));
   const [lapse, setLapse] = useState<Lapse | null>(null);
   const answeredAtMs = read.dataUpdatedAt;
 
@@ -41,7 +45,6 @@ export function useHealthReport(): HealthReport {
     setLapse({ answeredAtMs, why: 'unanswered' });
   }
 
-  // No event says that a part changed.
   useEachMinute(() => {
     if (!nixie.page.isShown()) {
       minuteStart.current = null;
@@ -60,8 +63,8 @@ export function useHealthReport(): HealthReport {
   });
 
   return {
-    shown: pickShown({
-      report: read.data,
+    shown: pickShown<OutputOf<Name>>({
+      value: read.data,
       why: isFailing ? 'unanswered' : why,
       error: read.failureReason ?? read.error,
     }),
@@ -71,18 +74,18 @@ export function useHealthReport(): HealthReport {
   };
 }
 
-interface HeldAnswer {
-  readonly report: HealthRead | undefined;
+interface HeldAnswer<Value> {
+  readonly value: Value | undefined;
   readonly why: Lapse['why'] | null;
   readonly error: Error | null;
 }
 
-function pickShown(held: HeldAnswer): ShownHealth {
-  return match<Lapse['why'] | null, ShownHealth>(held.why)
+function pickShown<Value>(held: HeldAnswer<Value>): ShownRead<Value> {
+  return match<Lapse['why'] | null, ShownRead<Value>>(held.why)
     .with('unanswered', () => ({ kind: 'unanswered', error: held.error }))
     .with('hidden', () => ({ kind: 'loading' }))
     .with(null, () =>
-      held.report === undefined ? { kind: 'loading' } : { kind: 'read', report: held.report },
+      held.value === undefined ? { kind: 'loading' } : { kind: 'read', value: held.value },
     )
     .exhaustive();
 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
+import { useFreshRead } from '../../system/act/use-fresh-read.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { BackupLine } from './backup-line.tsx';
@@ -7,12 +8,11 @@ import { formatHealthStatus } from './format-health-status.ts';
 import { PartList } from './part-list.tsx';
 import { ProviderLines } from './provider-lines.tsx';
 import type { HealthRead } from './types.ts';
-import { useHealthReport } from './use-health-report.ts';
 
 // Whether nixie is well, each part that isn't with its reason, and how the backups and the model
 // providers stand.
 export function HealthPage(): ReactNode {
-  const health = useHealthReport();
+  const health = useFreshRead('health.read', {});
 
   return (
     <main className={pageStyles.page}>
@@ -28,7 +28,7 @@ export function HealthPage(): ReactNode {
             </button>
           </p>
         ))
-        .with({ kind: 'read' }, (read) => <HealthDetail report={read.report} />)
+        .with({ kind: 'read' }, (read) => <HealthDetail report={read.value} />)
         .exhaustive()}
     </main>
   );

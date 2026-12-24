@@ -1,49 +1,51 @@
-import { useQuery } from '@tanstack/react-query';
+import type { OutputOf } from '@heynixie/contract';
 import type { ReactNode } from 'react';
-import { buildOperationQuery } from '../act/build-operation-query.ts';
+import { match } from 'ts-pattern';
+import { useFreshRead } from '../act/use-fresh-read.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
-import { useEachMinute } from '../utils/use-each-minute.ts';
-import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { FailureSentence } from './failure-sentence.tsx';
 import { RefusedPlaceSentence } from './refused-place-sentence.tsx';
 
 // Each thing nixie does in the background that keeps failing, whether or not it has failed for long
-// enough to show on every page, and each place that background work is kept from.
+// enough to show on every page, and each place that background work is kept from. A try that fails for
+// a new reason writes no event, and nor does a place that its work no longer names.
 export function FailuresPage(): ReactNode {
-  const nixie = useNixieClient();
-  const status = useQuery(buildOperationQuery(nixie, 'kernel.status', {}));
-  const failing = status.data?.failing ?? [];
-  const refusedPlaces = status.data?.refusedPlaces ?? [];
-
-  // A try that fails for a new reason writes no event, and nor does a place that its work no longer
-  // names, so the page in view reads both lists again.
-  useEachMinute(() => {
-    if (globalThis.document.visibilityState === 'visible') {
-      void status.refetch();
-    }
-  });
+  const status = useFreshRead('kernel.status', {});
 
   return (
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>What keeps failing</h1>
-      {status.isPending ? <p className={pageStyles.muted}>Loading what keeps failing…</p> : null}
-      {status.isError ? (
-        <p role="alert">
-          The list did not load. {describeCallError(status.error)}{' '}
-          <button
-            onClick={() => {
-              void status.refetch();
-            }}
-            type="button"
-          >
-            Load it again
-          </button>
-        </p>
-      ) : null}
-      {status.isSuccess && failing.length === 0 ? (
-        <p className={pageStyles.muted}>Nothing keeps failing.</p>
-      ) : null}
+      {match(status.shown)
+        .with({ kind: 'loading' }, () => (
+          <p className={pageStyles.muted}>Loading what keeps failing…</p>
+        ))
+        .with({ kind: 'unanswered' }, (unanswered) => (
+          <p role="alert">
+            nixie doesn’t answer, so this page can’t say what keeps failing.{' '}
+            {unanswered.error === null ? null : describeCallError(unanswered.error)}{' '}
+            <button className={pageStyles.button} onClick={status.readAgain} type="button">
+              Load it again
+            </button>
+          </p>
+        ))
+        .with({ kind: 'read' }, (read) => <FailureLists status={read.value} />)
+        .exhaustive()}
+    </main>
+  );
+}
+
+interface FailureListsProps {
+  readonly status: OutputOf<'kernel.status'>;
+}
+
+function FailureLists(props: FailureListsProps): ReactNode {
+  const failing = props.status.failing;
+  const refusedPlaces = props.status.refusedPlaces;
+
+  return (
+    <>
+      {failing.length === 0 ? <p className={pageStyles.muted}>Nothing keeps failing.</p> : null}
       <ul aria-label="What keeps failing" className={pageStyles.list}>
         {failing.map((entry) => (
           <li
@@ -66,6 +68,6 @@ export function FailuresPage(): ReactNode {
           </ul>
         </section>
       )}
-    </main>
+    </>
   );
 }
