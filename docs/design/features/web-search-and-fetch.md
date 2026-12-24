@@ -81,7 +81,7 @@ Everything else stays as in v1. A builder could overlook these behaviours:
 ### The definition and the wiring
 
 ```ts
-// modules/web. NEW
+// modules/web-pages. NEW, because @heynixie/web is the client
 export function createWeb(options: WebOptions) {
   const kit = defineFeature<WebTables>()({
     name: 'web',
@@ -94,6 +94,7 @@ export function createWeb(options: WebOptions) {
     uses: {
       files: files.use(), // a fetched picture is a file
       keys: secrets.use({ type: 'search-key' }),
+      // the image and the limits come from options.reader, and with no reader this is left out
       readers: sandboxes.disposable({ name: 'page', image, limits, network: 'none', slots: 1 }),
     },
   });
@@ -136,6 +137,8 @@ The app wires it and says who may call what:
 ```ts
 // apps/nixie
 const web = createWeb({
+  clock, // for the pauses, the waits between tries and the 15 seconds
+  reader, // adapters/page-reader (NEW), or null without sandboxes: each fetch then refuses and says why
   search: createKagiSearch({}), // adapters/search-kagi (NEW), which can take a price and an address
   wasTyped, // threads
   readTranscript, // agent
