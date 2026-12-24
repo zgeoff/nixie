@@ -185,7 +185,7 @@ const tasked = createTasks({
   listTriggers, // NEW. The triggers that a task may wait for
   listModels: models.listTaskModels, // NEW here. Models has built it
   pickSkills: skilling.pickNamed, // NEW, the skills feature's: checks the names a task is given
-  listAccounts, // NEW. The accounts that are on, from each feature that has some
+  accounts: { types, list }, // NEW. Each type of account, and the accounts that are on
   readPassed: telling.readPassed, // NEW here. Time has built it: the times that went by
   toToolName, // NEW. The tool that runs an operation, for tasks.questions
   renderCompaction, // NEW here, from instructions: the words that ask for a summary
@@ -342,14 +342,18 @@ type Passed = Omit<PassedTime, 'reason'> & { reason: PassedTime['reason'] | 'hel
   it remembered.
 - An undo that brings back a task, or other tools or accounts, takes back the rules that you allowed
   for the task, and its result has the new ones, for the page to offer on a card.
-- **`accounts`** become the `onlyUses` of each task run.
+- **`accounts`** become the `onlyUses` of each task run, with none of each type that the task got no
+  account of. Two accounts with one name go by their IDs.
 - **`ownNotes`** gives the effect `tasks.give-own-note`, which always asks. Without it, memory
   refuses a task's write to a note about the assistant.
 - A new brief and a new model apply from the next request of an ongoing task, and from the next
   start of a one-off. An ongoing task also gets the new brief as a message. New limits apply from
   the next task run. A new `when` replaces the wait in the same commit, and `null` takes it away.
 - A one-off that isn't working and gets `when: null` would never start again, so `tasks.change`
-  refuses that and names `tasks.stop`.
+  refuses that and names `tasks.stop`. A one-off with no `when` ends with the work it does now, so a
+  change of anything but `report` is refused as `no-next-start`.
+- When the only time of an ongoing task has come, a change of its tools sets no wait again, and an
+  undo of its stop brings it back without one.
 - When `tasks.create` meets the same name and brief with other settings, its sentence now names
   `tasks.change`. Today it says to stop the task and create it again.
 - **`tasks.message`, `tasks.send` and `tasks.post`** stay as built, except for a one-off between its
@@ -450,7 +454,8 @@ await parts.work.begin(tx.wired, threadID, {
 - A call past its cap comes back as `over-limit`, and the task run goes on. A call that a rule
   denied or that failed takes no place, and a call that you declined on a card takes one.
 - The caps, the skills and the model stay as the task has them. A skill or a tool that is gone by
-  the next start is left out, and the task is told which.
+  the next start is left out, and the task is told which. The cap on a tool that is away stays, and
+  holds once the tool is back.
 - What the starter gains later doesn't reach the task, with one exception: a task with no list of
   skills follows your switches, so a skill that you turn on later reaches it.
 - Skills keeps a task to its list, through `readTaskSkills`. The list holds names, so the task can
@@ -525,10 +530,11 @@ await parts.work.begin(tx.wired, threadID, {
   dollar limit holds, because the request may have cost something. After too many tries the task run
   fails, and the assistant hears why.
 - **You remove the task's model.** The task waits, and says which name is gone. It goes on once the
-  name is back or the task has another model.
+  name is back. An ongoing task also goes on once you give it another model, and a one-off takes
+  that at its next start.
 - **Your stored limits can't be read.** `tasks.create`, `tasks.change` and `tasks.raise-limits` are
-  refused. A start from a trigger opens held, as at a limit, and says why. It goes on by itself once
-  you set the limits, so no start is lost.
+  refused. A start from a trigger opens held, as at a limit, and says why. It goes on as soon as you
+  set the limits, so no start is lost.
 - **You forget a task.** It stops first. Its brief, transcripts and reports go, its trigger fires no
   more, and its asks close.
 - **The same create comes twice**, from a replayed script or a second try. With no `when`, it is
