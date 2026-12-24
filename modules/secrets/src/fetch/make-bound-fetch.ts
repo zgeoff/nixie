@@ -38,11 +38,12 @@ export function makeBoundFetch(plan: BoundFetchPlan): BoundFetch {
         throw new SecretRefusedError(picked.why);
       }
 
+      const body = await readRequestBody(request, request.signal);
+
+      // after the body, which can take its caller long enough for a forget of the secret
       const read = await plan.source.read(request.signal);
 
       const value = requireValue(read);
-
-      const body = await readRequestBody(request, request.signal);
 
       const sendWith = (secret: string): Promise<Response> => {
         plan.scrub.add(secret);

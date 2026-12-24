@@ -266,24 +266,45 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
     return held === undefined || isRenewalDue(held, plan.clock.now()) ? null : held;
   };
 
+  // Asked once the token is in hand, because a forget of the stored secret erases it in the store
+  // alone, also while a renewal that others wait for is ending.
+  const readKept = async (
+    ref: string,
+    grant: OAuthGrant,
+    read: SecretRead,
+  ): Promise<SecretRead> => {
+    const stored = await grant.slot.read();
+
+    if (stored.kind === 'missing') {
+      live.delete(ref);
+
+      return { kind: 'missing' };
+    }
+
+    return read;
+  };
+
   return {
-    read: (ref, grant) => {
+    read: async (ref, grant) => {
       const held = findLive(ref);
 
-      return held === null
-        ? readFresh(ref, grant)
-        : Promise.resolve({ kind: 'present', value: held.value });
+      const read: SecretRead =
+        held === null ? await readFresh(ref, grant) : { kind: 'present', value: held.value };
+
+      return readKept(ref, grant, read);
     },
-    readAfterRefusal: (ref, grant, refused) => {
+    readAfterRefusal: async (ref, grant, refused) => {
       const held = findLive(ref);
 
       if (held !== null && held.value !== refused) {
-        return Promise.resolve({ kind: 'present', value: held.value });
+        return readKept(ref, grant, { kind: 'present', value: held.value });
       }
 
       live.delete(ref);
 
-      return readFresh(ref, grant);
+      const read = await readFresh(ref, grant);
+
+      return readKept(ref, grant, read);
     },
     renew: async (ref, grant) => {
       live.delete(ref);

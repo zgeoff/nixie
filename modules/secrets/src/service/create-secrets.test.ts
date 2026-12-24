@@ -909,6 +909,40 @@ test('it tells a provider of a removal once, and erases a sign-in that it never 
   });
 });
 
+test('it sends no request with the live token of a sign-in once you forget its stored secret', async () => {
+  const ctx = await setupTest();
+
+  const added = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  const ref = added.ref;
+
+  await ctx.web.fetch('https://mail.test/inbox', { secret: ctx.signIn.seal(ref) });
+
+  const events = await ctx.host.readOpenedLog();
+
+  const kept = events.find((event) => event.envelope.kind === 'secrets.secret-stored');
+
+  invariant(kept !== undefined, 'the log holds the sign-in');
+
+  await ctx.host.capability().act('kernel.forget', { subject: kept.envelope.subject });
+
+  const later = ctx.web.fetch('https://mail.test/inbox', { secret: ctx.signIn.seal(ref) });
+
+  await expect(later).rejects.toThrow('no secret to send');
+
+  expect({
+    sent: ctx.sent,
+    renewed: ctx.provider.renewed,
+    told: ctx.provider.told,
+  }).toStrictEqual({
+    sent: ['Bearer access-parsnip-1'],
+    renewed: ['refresh-parsnip-1'],
+    told: [],
+  });
+});
+
 test.each([
   { status: 400, outcome: 'refused' },
   { status: 503, outcome: 'unknown' },
