@@ -52,8 +52,7 @@ await you.act('texts.disconnect', {});
 - **You connect the number on a page.** v1 read it from the deployment's files, and in v2 only the
   secrets service holds a key.
 - **An addition: the same page lists the texts that came in, so you can forget one.** v1 has no page
-  for texts. The mail page [asks you about its own list](mail.md#choices-only-you-can-make), and
-  this one follows your answer.
+  for texts. The mail page [asks you about its own list](mail.md), and this one follows your answer.
 
 Everything else stays as in v1. These are easy to miss:
 
