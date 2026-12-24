@@ -7,6 +7,7 @@ test('it pins a card with its text and no edit', async () => {
   const pinned: PinnedCard[] = [];
 
   const board = buildTestBoard({
+    check: () => {},
     prepare: () => Promise.resolve(),
     hidesText: () => false,
     onPinned: (card) => {

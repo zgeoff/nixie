@@ -10,6 +10,9 @@ export interface PinnedCard {
 
 export interface TestBoardOptions {
   readonly prepare: (signal: AbortSignal) => Promise<void>;
+
+  // Throws to fail the check of a card with the text.
+  readonly check: (text: string) => void;
   readonly onPinned: (card: PinnedCard) => void;
 
   // Whether the text of every card is private from now on.
@@ -43,6 +46,11 @@ export function buildTestBoard(options: TestBoardOptions) {
     input: z.object({ text, place, isPrivate }),
     content: ['text'],
     output: z.object({ card: z.string() }),
+    check: (input) => {
+      options.check(input.text);
+
+      return [];
+    },
     impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
     describe: (input) => ({
       sentence: 'Pin a card',

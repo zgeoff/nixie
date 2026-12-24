@@ -747,3 +747,51 @@ test('it leaves a routine card out of the press while you edit it', async () => 
 
   expect(rendered.getByRole('button', { name: 'Approve all 2 routine' })).toBeInTheDocument();
 });
+
+test('it lists a card you put off among those that wait once its time has passed, and approves it with the other routine ones', async () => {
+  const ctx = setupTest();
+
+  const reason = {
+    kind: 'ruling',
+    reason: { text: 'asks', credits: [], detail: { answerTakes: 'none' } },
+    sendID: null,
+  } as const;
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({
+      id: 'question-1',
+      reason,
+      laterUntilMs: 1_700_000_000_000,
+      description: {
+        kind: 'drawn',
+        value: { sentence: 'Water the tomato bed', fields: [] },
+        version: 'version-1',
+      },
+    }),
+    buildMockQuestion({
+      id: 'question-2',
+      reason,
+      raisedAtMs: 1_800_000_100_000,
+      description: {
+        kind: 'drawn',
+        value: { sentence: 'Water the bean bed', fields: [] },
+        version: 'version-1',
+      },
+    }),
+  ]);
+
+  const rendered = renderWithRouter(<QuestionsPage />, { nixie: ctx.nixie });
+
+  await rendered.findByText('Water the bean bed');
+
+  expect({
+    cards: rendered.getAllByRole('region').map((card) => card.textContent),
+    approvesBoth: rendered.queryByRole('button', { name: 'Approve all 2 routine' }) !== null,
+  }).toStrictEqual({
+    cards: [
+      expect.stringMatching(/^Water the tomato bed/u),
+      expect.stringMatching(/^Water the bean bed/u),
+    ],
+    approvesBoth: true,
+  });
+});
