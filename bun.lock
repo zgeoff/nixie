@@ -215,6 +215,7 @@
       },
       "devDependencies": {
         "@heynixie/backup-set": "workspace:*",
+        "@heynixie/mcp": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/web": "workspace:*",
         "@tanstack/react-router": "catalog:",
@@ -735,6 +736,17 @@
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
+      },
+    },
+    "modules/mcp": {
+      "name": "@heynixie/mcp",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
       },
     },
     "modules/memory": {
@@ -1296,6 +1308,8 @@
     "@heynixie/log-export": ["@heynixie/log-export@workspace:modules/log-export"],
 
     "@heynixie/logger": ["@heynixie/logger@workspace:libs/logger"],
+
+    "@heynixie/mcp": ["@heynixie/mcp@workspace:modules/mcp"],
 
     "@heynixie/memory": ["@heynixie/memory@workspace:modules/memory"],
 
