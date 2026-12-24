@@ -14,6 +14,9 @@ export interface BackupsHostOptions {
   // Off stages nothing. On by default.
   readonly isOff?: true;
 
+  // Every ask for a backup needs an answer. By default it goes through.
+  readonly asksForBackup?: true;
+
   // running starts the worker's loop. By default the test runs each round.
   readonly workers?: 'running';
 }
@@ -73,6 +76,16 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
       logged.push([event, fields]);
     },
     ...(options.workers === undefined ? {} : { workers: options.workers }),
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind:
+          options.asksForBackup === true &&
+          input.operation === 'backups.stage' &&
+          input.check.kind === 'new'
+            ? 'ask'
+            : 'allow',
+        reason: { text: 'the shed rules', credits: [] },
+      }),
   });
 
   const running = { ...first, host: started };
@@ -108,6 +121,23 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
       started.clock.advance(hours * HOUR_MS);
     },
     stage: () => running.host.capability().act('backups.stage', {}),
+    approve: async (actionID: string) => {
+      const you = running.host.capability();
+
+      const questions = await you.act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', 'the open questions are read');
+
+      const question = questions.value.find((one) => one.actionID === actionID);
+
+      invariant(question?.description.kind === 'drawn', 'the action has a card');
+
+      return you.act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+    },
     pause: () => running.host.capability().act('kernel.pause', {}),
     resume: () => running.host.capability().act('kernel.resume', {}),
     round: () => running.host.runWorker('backups.stage'),
