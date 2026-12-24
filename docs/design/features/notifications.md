@@ -337,6 +337,8 @@ The page is **Notifications**, at `/notifications`. It shows one of these:
 - Below, it shows your quiet hours as two times, with **Save** and **Clear**, and the two waits in
   seconds. It also shows what waits, which is each source's label and count, linked to its page.
   When nothing waits, it says "Nothing waits for you now."
+- When the browser fails to answer, it says "This browser did not say whether notifications are on.
+  Load the page again."
 - On each visit, the page sends nixie the registration that the browser holds. It says "on" only
   once nixie has taken it, so a write that failed never leaves you without notifications.
 - A registration works only with the key it was made with. When its `applicationServerKey` differs
