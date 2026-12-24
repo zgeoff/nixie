@@ -106,11 +106,11 @@ export function startStandInServer(options: StandInOptions): StandInServer {
   return { url: `${origin}/mcp`, origin, requests, countRefused: () => refused };
 }
 
-// JSON with each letter a as an escape, as a server may write it, so a value that a reader looks for in
+// JSON with each letter p as an escape, as a server may write it, so a value that a reader looks for in
 // the bytes is there in another form.
 function toEscapedJSON(value: unknown): string {
-  // 97 is the code of a.
-  const code = (97).toString(16).padStart(4, '0');
+  // 112 is the code of p, a letter that no word of JSON itself has.
+  const code = (112).toString(16).padStart(4, '0');
 
-  return JSON.stringify(value).replaceAll('a', `\\u${code}`);
+  return JSON.stringify(value).replaceAll('p', `\\u${code}`);
 }

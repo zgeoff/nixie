@@ -745,7 +745,6 @@
         "@heynixie/kernel": "workspace:*",
         "@heynixie/secrets": "workspace:*",
         "@zgeoff/std": "catalog:",
-        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },

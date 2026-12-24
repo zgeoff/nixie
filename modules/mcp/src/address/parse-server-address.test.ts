@@ -2,15 +2,15 @@ import { expect, test } from 'bun:test';
 import { parseServerAddress } from './parse-server-address.ts';
 
 test.each([
-  ['https://orchard.example/mcp', 'https://orchard.example', '/mcp'],
-  ['HTTPS://Orchard.Example:443/shed/../mcp', 'https://orchard.example', '/mcp'],
-  ['https://orchard.example', 'https://orchard.example', '/'],
-  ['http://127.1:8080/mcp', 'http://127.0.0.1:8080', '/mcp'],
-])('it reads %s as one origin and path, which the request uses too', (text, origin, path) => {
-  expect(parseServerAddress(text)).toStrictEqual({
-    kind: 'parsed',
-    address: { url: `${origin}${path}`, origin, path },
-  });
+  ['https://orchard.example/mcp', 'https://orchard.example/mcp'],
+  ['HTTPS://Orchard.Example:443/shed/../mcp', 'https://orchard.example/mcp'],
+  ['https://orchard.example', 'https://orchard.example/'],
+  ['http://127.1:8080/mcp', 'http://127.0.0.1:8080/mcp'],
+])('it reads %s in the one form that nixie uses, and reads that form as itself', (text, url) => {
+  expect([parseServerAddress(text), parseServerAddress(url)]).toStrictEqual([
+    { kind: 'parsed', url },
+    { kind: 'parsed', url },
+  ]);
 });
 
 test.each([

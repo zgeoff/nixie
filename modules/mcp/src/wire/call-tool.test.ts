@@ -73,17 +73,19 @@ test('it refuses a call that the server asks a question about', async () => {
 });
 
 test.each([
-  ['a wrong key', new Response('no', { status: 401 }), false],
+  ['a wrong key', new Response('no', { status: 401 })],
   [
     'another address',
     new Response(null, { status: 307, headers: { location: 'https://b.example' } }),
-    true,
   ],
-  ['a request that it does not take', new Response('no', { status: 400 }), true],
-])('it refuses %s, and says whether something may have changed', async (_name, response, may) => {
+  ['a request that it does not take', new Response('no', { status: 400 })],
+])('it refuses %s, and says that something may have changed', async (_name, response) => {
   const ctx = setupTest(response);
 
-  await expect(ctx.call()).rejects.toMatchObject({ name: 'SendRefusedError', mayHaveChanged: may });
+  await expect(ctx.call()).rejects.toMatchObject({
+    name: 'SendRefusedError',
+    mayHaveChanged: true,
+  });
 });
 
 test.each([

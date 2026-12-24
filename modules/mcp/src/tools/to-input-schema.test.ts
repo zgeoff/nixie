@@ -31,6 +31,12 @@ test("it leaves a server's pattern for the server to check, because one can keep
   expect(schema?.safeParse({ name: `${'a'.repeat(60)}!` }).success).toBe(true);
 });
 
+test('it takes an example that looks like a reference, because no check reads it', () => {
+  const schema = toInputSchema({ type: 'object', examples: [{ $ref: 'row 3' }] });
+
+  expect(schema).not.toBeNull();
+});
+
 test('it adds no default of the server to a call, and still wants an argument that is required', () => {
   const schema = toInputSchema({
     type: 'object',

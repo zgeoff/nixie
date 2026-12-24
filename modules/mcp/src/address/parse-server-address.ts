@@ -1,14 +1,14 @@
 import { parseContact } from '@heynixie/kernel';
-import type { ServerAddress } from '../types.ts';
 
 export type ParsedServerAddress =
-  | { readonly kind: 'parsed'; readonly address: ServerAddress }
+  | { readonly kind: 'parsed'; readonly url: string }
   | { readonly kind: 'invalid'; readonly reason: string };
 
 // A server on nixie's own machine, whose requests never leave it.
 const LOOPBACK = /^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])$/u;
 
-// The one reader of an address that the user typed. A reason never repeats a user name, a password or
+// The one reader of an address that the user typed. It gives the address in the one form that is
+// then kept, shown and used. A reason never repeats a user name, a password or
 // a query, which can hold a secret.
 export function parseServerAddress(text: string): ParsedServerAddress {
   const url = URL.parse(text);
@@ -38,10 +38,5 @@ export function parseServerAddress(text: string): ParsedServerAddress {
     return { kind: 'invalid', reason: contact.reason };
   }
 
-  const origin = contact.place.origin;
-
-  return {
-    kind: 'parsed',
-    address: { url: `${origin}${url.pathname}`, origin, path: url.pathname },
-  };
+  return { kind: 'parsed', url: `${contact.place.origin}${url.pathname}` };
 }

@@ -1,13 +1,14 @@
 import { RESERVED_NAMES, done, refuse } from '@heynixie/kernel';
 import type { Operation, WiredRead } from '@heynixie/kernel';
-import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { parseServerAddress } from '../address/parse-server-address.ts';
+import { toServerAddress } from '../address/to-server-address.ts';
 import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
 import type { ServerList } from '../servers/create-server-list.ts';
 import type { Keys, MCPScope } from '../types.ts';
 
-// The secrets service cuts a key out of what a server answers only from this length.
+// The secrets service cuts a key out of what a server answers only from this length. It looks in the
+// bytes, where a server can write a number in a form that reads as the key later, so a key can't be one.
 const MIN_KEY_CHARS = 8;
 
 const connectInput = z.strictObject({
@@ -15,12 +16,26 @@ const connectInput = z.strictObject({
     .string()
     .regex(/^[a-z][a-z0-9]{0,31}$/u, 'use up to 32 lowercase letters and digits, a letter first')
     .describe('What to call the server, such as garden. Its tools are then named garden.<tool>.'),
-  url: z.string().describe('The address of the server, such as https://garden.example/mcp.'),
+  url: z
+    .string()
+    .transform((text, ctx) => {
+      const parsed = parseServerAddress(text);
+
+      if (parsed.kind === 'invalid') {
+        ctx.addIssue({ code: 'custom', message: parsed.reason });
+
+        return z.NEVER;
+      }
+
+      return parsed.url;
+    })
+    .describe('The address of the server, such as https://garden.example/mcp.'),
   key: z
     .string()
     .trim()
     .min(MIN_KEY_CHARS)
     .regex(/^[!-~]+$/u, 'paste the key alone, with no space or line break in it')
+    .regex(/[^\d.+eE-]/u, 'paste a key that has more in it than a number')
     .describe('The key or token to paste.'),
 });
 
@@ -54,47 +69,28 @@ export function buildConnect(
     describeRefusal: (refusal) =>
       `nixie already has something called ${refusal.server}. Choose another name.`,
     secret: { input: ['key'] },
-    check: (input, tx) => {
-      const parsed = parseServerAddress(input.url);
-
-      if (parsed.kind === 'invalid') {
-        return { kind: 'invalid', path: ['url'], message: parsed.reason };
-      }
-
-      return isTaken(input.server, tx.wired.readInstalled())
+    check: (input, tx) =>
+      isTaken(input.server, tx.wired.readInstalled())
         ? refuse({ kind: 'name-taken' as const, server: input.server })
-        : undefined;
-    },
-    impact: (input) => {
-      const parsed = parseServerAddress(input.url);
-
-      return {
-        changesData: true,
-        undoable: false,
-        widensAccess: true,
-        destinations: [],
-        contacts: parsed.kind === 'parsed' ? [parsed.address.origin] : [],
-      };
-    },
-    describe: (input) => {
-      const parsed = parseServerAddress(input.url);
-
-      return {
-        sentence: `Connect the server ${input.server}`,
-        fields: parsed.kind === 'parsed' ? [{ label: 'Address', value: parsed.address.url }] : [],
-      };
-    },
+        : undefined,
+    impact: (input) => ({
+      changesData: true,
+      undoable: false,
+      widensAccess: true,
+      destinations: [],
+      contacts: [toServerAddress(input.url).origin],
+    }),
+    describe: (input) => ({
+      sentence: `Connect the server ${input.server}`,
+      fields: [{ label: 'Address', value: input.url }],
+    }),
     apply: async (tx, input) => {
-      const parsed = parseServerAddress(input.url);
-
-      invariant(parsed.kind === 'parsed', 'the check refused every address that nixie cannot read');
-
       // Another connect can have taken the name while this one waited for an answer.
       if (isTaken(input.server, tx.wired.readInstalled())) {
         return refuse({ kind: 'name-taken' as const, server: input.server });
       }
 
-      const address = parsed.address;
+      const address = toServerAddress(input.url);
 
       const keyRef = await keys.put(tx, {
         value: input.key,

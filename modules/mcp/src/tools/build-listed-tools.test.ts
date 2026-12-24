@@ -34,6 +34,8 @@ test('it leaves out each tool that it cannot check, and keeps the rest', () => {
     { name: 'count', inputSchema, annotations: { readOnlyHint: 'yes' } },
     { inputSchema },
     { inputSchema },
+    { name: '', inputSchema },
+    { name: '', inputSchema },
     { name: 'dig', inputSchema },
   ]);
 

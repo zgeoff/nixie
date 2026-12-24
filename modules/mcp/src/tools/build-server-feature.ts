@@ -1,5 +1,6 @@
 import { SendRefusedError, defineFeature, done, field } from '@heynixie/kernel';
 import type { Feature, JsonObject, JsonValue } from '@heynixie/kernel';
+import { P, match } from 'ts-pattern';
 import { z } from 'zod';
 import { jsonObjectSchema } from '../schema/json-object-schema.ts';
 import type { ConnectedServer, Keys, ListedTool } from '../types.ts';
@@ -51,7 +52,11 @@ export function buildServerFeature(server: ConnectedServer, keys: Pick<Keys, 'se
           return callTool(line, { tool: tool.name, input: intent.input, signal: context.signal });
         },
         record: (_tx, _intent, outcome) => {
-          const text = outcome.kind === 'done' ? outcome.sent : null;
+          const text = match(outcome)
+            .with({ kind: 'done' }, (sent) => sent.sent)
+            .with({ kind: P.union('failed', 'abandoned') }, () => null)
+            .exhaustive();
+
           const answer = text === null ? undefined : done({ text });
 
           return Promise.resolve(answer);

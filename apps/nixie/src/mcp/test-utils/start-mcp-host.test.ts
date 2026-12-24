@@ -108,7 +108,12 @@ test('it connects a server, uses its tool from the conversation and disconnects 
       isError: false,
       text: expect.stringContaining('twelve trees for'),
     },
-    disconnected: expect.objectContaining({ kind: 'done', value: true }),
+    disconnected: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: expect.any(Array),
+      value: true,
+    },
     after: expect.objectContaining({ kind: 'unreachable' }),
     tools: [],
     requests: [
@@ -127,7 +132,12 @@ test('it keeps a server connected over a restart, with its tools and its key', a
   const you = await ctx.restart();
   const called = await you.actByName('orchard.count_trees', { row: 5 });
 
-  expect(called).toMatchObject({ kind: 'done', value: { text: 'twelve trees for {"row":5}' } });
+  expect(called).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: { text: 'twelve trees for {"row":5}' },
+  });
 });
 
 test('it sends nothing to a server whose host a rule denies', async () => {
@@ -300,13 +310,19 @@ test('it sends the key only to the one path of the server, however the user wrot
 
   const called = await ctx.you.actByName('orchard.count_trees', { row: 1 });
 
-  expect(called).toMatchObject({ kind: 'done', value: { text: 'twelve trees for {"row":1}' } });
+  expect(called).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: { text: 'twelve trees for {"row":1}' },
+  });
 });
 
 test.each([
   ['a name that a feature has', { server: 'reminders' }, { kind: 'refused' }],
   ['a name that the kernel has', { server: 'kernel' }, { kind: 'refused' }],
   ['a name that the kernel keeps back', { server: 'sqlite' }, { kind: 'refused' }],
+  ['a key that a number can spell', { key: '40302010' }, { kind: 'invalid' }],
   ['a key with a line break in it', { key: 'pear-pear\nplum-plum' }, { kind: 'invalid' }],
   ['a query in the address', { url: 'https://orchard.example/mcp?key=pear' }, { kind: 'invalid' }],
   ['a key too short to keep out of a reply', { key: 'pear' }, { kind: 'invalid' }],
@@ -446,7 +462,12 @@ test.skipIf(HAS_NO_REAL_SERVER)(
         isError: false,
         text: expect.stringContaining('Echo: the pears are ripe'),
       }),
-      disconnected: expect.objectContaining({ kind: 'done', value: true }),
+      disconnected: {
+        kind: 'done',
+        actionID: expect.any(String),
+        sources: expect.any(Array),
+        value: true,
+      },
       left: [],
       seen: [
         { path: '/mcp', status: 200 },

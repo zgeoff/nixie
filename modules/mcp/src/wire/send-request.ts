@@ -1,6 +1,5 @@
 import { SendRefusedError } from '@heynixie/kernel';
 import type { JsonObject } from '@heynixie/kernel';
-import { match } from 'ts-pattern';
 import { PROTOCOL_VERSION } from '../constants.ts';
 import type { ServerLine } from '../types.ts';
 import { readReply } from './read-reply.ts';
@@ -70,27 +69,22 @@ export async function sendRequest(line: ServerLine, request: ServerRequest): Pro
   return { kind: 'result', result: reply.result };
 }
 
-// A server checks the key first, so a wrong one changed nothing. After any other refusal nobody can
-// tell, because a server can act before it says no.
+// Nobody can tell what a server did before it said no, so each refusal says that something may have
+// changed.
 function buildStatusError(status: number): Error {
-  return match(status)
-    .when(
-      (code) => code === 401 || code === 403,
-      () => new SendRefusedError('the server refused the key'),
-    )
-    .when(
-      (code) => code >= 300 && code < 400,
-      () =>
-        new SendRefusedError('the server sent nixie to another address, which it never follows', {
-          mayHaveChanged: true,
-        }),
-    )
-    .when(
-      (code) => code >= 400 && code < 500,
-      (code) =>
-        new SendRefusedError(`the server refused the request with status ${code}`, {
-          mayHaveChanged: true,
-        }),
-    )
-    .otherwise((code) => new Error(`the server answered with status ${code}`));
+  if (status >= 500) {
+    return new Error(`the server answered with status ${status}`);
+  }
+
+  return new SendRefusedError(pickRefusal(status), { mayHaveChanged: true });
+}
+
+function pickRefusal(status: number): string {
+  if (status === 401 || status === 403) {
+    return 'the server refused the key';
+  }
+
+  return status < 400
+    ? 'the server sent nixie to another address, which it never follows'
+    : `the server refused the request with status ${status}`;
 }
