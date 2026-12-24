@@ -234,6 +234,9 @@ types nothing, and the card asks for your passkey again.
   is back.
 - With the vault left out, nixie gives no warning when you remove the last passkey that opens a
   lock. The recovery code still opens the lock.
+- An app that has the vault and leaves out `passkeyHooks` doesn't compile. The vault needs
+  `isPasskeyLive` and `hasPasskeyEnded`, and `createDevices` gives them only to an app that passes
+  the hooks. An app without the vault passes none.
 - The distribution keeps each event of the vault out of the scrub and out of an export of the log,
   because a part of a lock opens nothing once a piece is cut.
 

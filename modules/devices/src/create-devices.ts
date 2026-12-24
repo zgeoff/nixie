@@ -43,14 +43,27 @@ import { writeRefusal } from './state/write-refusal.ts';
 import { writeSessionUse } from './state/write-session-use.ts';
 import { createTaps } from './taps/create-taps.ts';
 import { makeIsPresent } from './taps/make-is-present.ts';
-import type { CheckedSession, DeviceTables, DevicesOptions, DevicesService } from './types.ts';
+import type {
+  CheckedSession,
+  DeviceTables,
+  DevicesOptions,
+  DevicesService,
+  PasskeyHooks,
+  PasskeyReads,
+} from './types.ts';
 import { parsePasskeyAddress } from './webauthn/parse-passkey-address.ts';
 
 const LAPSE_EVERY_MS = 60 * 60 * 1000;
 
 // The devices service: who is signed in, on what device, and as which kind of session. It owns the
 // sign-in codes, the sessions with their tokens, the passkeys and their taps, and the end of each.
-export function createDevices(options: DevicesOptions): DevicesService {
+export function createDevices(
+  options: DevicesOptions & { readonly passkeyHooks: PasskeyHooks },
+): DevicesService & PasskeyReads;
+
+export function createDevices(options: DevicesOptions): DevicesService;
+
+export function createDevices(options: DevicesOptions): DevicesService & PasskeyReads {
   const kinds = resolveSessionKinds(options);
   const waits = createSessionWaits();
   const inputs = createInputTimes();

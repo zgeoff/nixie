@@ -5,7 +5,13 @@ import type { InputOf, OutputOf } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { SESSION_SUBJECT_TYPE } from '../constants.ts';
 import { createDevices } from '../create-devices.ts';
-import type { DeviceOperations, DevicesService, PasskeyAddition, PasskeyPort } from '../types.ts';
+import type {
+  DeviceOperations,
+  DevicesService,
+  PasskeyAddition,
+  PasskeyPort,
+  PasskeyReads,
+} from '../types.ts';
 import { createTestAuthenticator } from './create-test-authenticator.ts';
 import type { TestAuthenticator } from './create-test-authenticator.ts';
 
@@ -30,7 +36,7 @@ export async function startPasskeyHost(origin = 'https://nixie.example') {
   const askedNeeds: string[] = [];
   const failing: { on: 'added' | 'ended' | null } = { on: null };
 
-  const create = (address: string): DevicesService =>
+  const create = (address: string): DevicesService & PasskeyReads =>
     createDevices({
       passkeyHooks: {
         onAdded: async (wired: WiredTx, added: PasskeyAddition) => {
@@ -68,7 +74,7 @@ export async function startPasskeyHost(origin = 'https://nixie.example') {
       transport: 'http',
     });
 
-  let device: DevicesService = create(origin);
+  let device: DevicesService & PasskeyReads = create(origin);
 
   let testHost = await startTestHost({
     features: [],
