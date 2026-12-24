@@ -1,12 +1,12 @@
 import { parseStored } from '@heynixie/kernel';
 import type { JsonObject } from '@heynixie/kernel';
 import { z } from 'zod';
-import { bindingSchema } from '../binding/binding-schema.ts';
+import { sitesSchema } from '../binding/sites-schema.ts';
 import type { OwnSites } from './own-sites.ts';
 import { keptSignInSchema } from './sign-in-schema.ts';
 
 const sitesPayloadSchema = z.object({
-  sites: bindingSchema.exactOptional(),
+  sites: sitesSchema.exactOptional(),
   signIn: keptSignInSchema.exactOptional(),
 });
 

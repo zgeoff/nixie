@@ -2,14 +2,18 @@ import { EVENTS_OWNER } from '@heynixie/events';
 import { createKernelPorts, defineFeature, done } from '@heynixie/kernel';
 import type { ActionID, Ruling } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { TestLockClient } from '../lock/cipher/test-utils/create-test-lock-client.ts';
 import { secrets } from '../service/secrets.ts';
+import { createStandInBrowser } from './create-stand-in-browser.ts';
+import type { StandInFill } from './create-stand-in-browser.ts';
 
 const REF = z.object({ ref: z.string() });
 const NEW = z.object({ value: z.string(), label: z.string(), lockWith: z.string().optional() });
+const REFS = z.object({ refs: z.array(z.string()) });
 const TABLES = z.array(z.object({ name: z.string() }));
 const ROWS = z.array(z.record(z.string(), z.unknown()));
 const task = { type: 'safe.task', id: 'task-1' } as const;
@@ -28,7 +32,7 @@ export async function startLockHost() {
   const interruption: { run: (() => void) | null } = { run: null };
   const lines: string[] = [];
   const ports = createKernelPorts();
-  const safe = buildSafe();
+  const browser = createStandInBrowser();
 
   const service = secrets.create({
     alsoKnown: new Set(),
@@ -45,6 +49,7 @@ export async function startLockHost() {
       },
       opens: {
         'safe.unlock': (_wired, input) => Promise.resolve([REF.parse(input).ref]),
+        'safe.sign-in': (_wired, input) => Promise.resolve(REFS.parse(input).refs),
         'safe.put': (_wired, input) => {
           const lockWith = NEW.parse(input).lockWith;
           const refs = lockWith === undefined ? [] : [lockWith];
@@ -53,6 +58,17 @@ export async function startLockHost() {
         },
       },
     },
+  });
+
+  const fill = browser.takeSecrets(service.unsealing);
+  const filling = { isTwice: false };
+
+  const safe = buildSafe(async (request) => {
+    if (filling.isTwice) {
+      await fill(request);
+    }
+
+    return fill(request);
   });
 
   const testHost = await startTestHost({
@@ -113,6 +129,12 @@ export async function startLockHost() {
     service,
     testHost,
     you,
+    browser,
+
+    // Makes each sign-in fill its page twice in one attempt.
+    setFillTwice: () => {
+      filling.isTwice = true;
+    },
     readView,
     readTap,
     clock: testHost.clock,
@@ -155,6 +177,29 @@ export async function startLockHost() {
       return locked.value.lockID;
     },
 
+    // Signs in at the page with the key that a tap of the passkey opens, and gives how it ended.
+    signInWithTap: async (client: TestLockClient, passkeyID: string, refs: readonly string[]) => {
+      const tap = await readTap(client, passkeyID, { operation: 'safe.sign-in', input: { refs } });
+
+      const started: { actionID: ActionID | null } = { actionID: null };
+
+      await service.runWithTapKey(tap.given, tap.for, async (noteAction) => {
+        const result = await you.act(
+          'safe.sign-in',
+          { refs: [...refs] },
+          {
+            onStarted: noteAction,
+          },
+        );
+
+        started.actionID = 'actionID' in result ? result.actionID : null;
+
+        return result.kind === 'sending';
+      });
+
+      return started.actionID;
+    },
+
     // Acts with the key that a tap of the passkey opens, as the web server does.
     actWithTap: async (
       client: TestLockClient,
@@ -171,7 +216,7 @@ export async function startLockHost() {
 
         acted.result = result;
 
-        return result.kind === 'done' || result.kind === 'asked';
+        return result.kind !== 'refused' && result.kind !== 'failed';
       });
 
       return { run, result: acted.result };
@@ -189,6 +234,34 @@ export async function startLockHost() {
 
       return asked.actionID;
     },
+
+    // What an action came to, once no send of it is under way.
+    readEnded: (actionID: ActionID) =>
+      waitFor(async () => {
+        const read = await you.act('kernel.result', { actionID });
+
+        const ended = read.kind === 'done' ? read.value.result : null;
+
+        invariant(ended !== null && ended.kind !== 'sending', 'the action ended');
+
+        return ended;
+      }),
+
+    // The card that waits, as an approval of it names it.
+    readApproval: () =>
+      waitFor(async () => {
+        const read = await you.act('kernel.questions', { state: 'open' });
+
+        const question = read.kind === 'done' ? read.value.at(-1) : undefined;
+
+        invariant(question?.description.kind === 'drawn', 'a card waits');
+
+        return {
+          questionID: question.id,
+          choice: 'approve',
+          seenDescriptionVersion: question.description.version,
+        };
+      }),
 
     // Leaves the key of a tap with an action that goes on waiting, and answers whether it was taken.
     holdKey: async (client: TestLockClient, passkeyID: string, actionID: ActionID, ref: string) => {
@@ -247,11 +320,11 @@ export async function startLockHost() {
   };
 }
 
-const REFS = z.object({ refs: z.array(z.string()) });
+const LINE = z.object({ line: z.string().nullable() });
 const LOCK = z.object({ lockID: z.string() });
 const inside = { changesData: true, undoable: false, destinations: [], widensAccess: false };
 
-function buildSafe() {
+function buildSafe(fill: StandInFill) {
   const kit = defineFeature<object>()({
     name: 'safe',
     subjects: { task: { shortIDPrefix: 'tsk' } },
@@ -306,6 +379,36 @@ function buildSafe() {
           const locked = await passwords.lock(tx, input.refs);
 
           return done(locked);
+        },
+      }),
+      'safe.sign-in': kit.operation({
+        description: 'Types passwords into the page in tab t1.',
+        input: REFS,
+        output: LINE,
+        impact: () => ({ ...inside, destinations: [{ kind: 'host', id: 'shed.test' }] }),
+        describe: () => ({ sentence: 'Sign in at the shed', fields: [] }),
+        apply: (tx, input) => tx.send(input),
+        send: {
+          intent: REFS,
+          retry: { kind: 'never' },
+          attempt: async (intent, context) => {
+            const report = await fill({
+              attempt: context,
+              tab: 't1',
+              fields: intent.refs.map((ref, index) => ({
+                control: `E${String(index + 1)}`,
+                secret: passwords.seal(ref),
+              })),
+              submit: 'E9',
+            });
+
+            return report.kind;
+          },
+          record: (_tx, _intent, outcome) => {
+            const answer = outcome.kind === 'done' ? done({ line: outcome.sent }) : undefined;
+
+            return Promise.resolve(answer);
+          },
         },
       }),
       'safe.unlock': kit.operation({

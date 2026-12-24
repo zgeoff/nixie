@@ -19,7 +19,7 @@ function setupTest(socket: NetworkSocket | Error) {
           headers: new Headers(),
           request: requests.start('speech'),
           source: { read: () => Promise.resolve({ kind: 'present', value: 'socket-chard-7' }) },
-          use: { binding: { origins: [origin], methods: ['GET'], placement } },
+          use: { sites: { origins: [origin], methods: ['GET'], placement } },
           out: {
             mayGoPlain,
             connect: (url) => {

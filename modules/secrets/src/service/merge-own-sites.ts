@@ -1,4 +1,4 @@
-import { parseBinding } from '../binding/parse-binding.ts';
+import { parseSites } from '../binding/parse-sites.ts';
 import type { OwnSites, SitesRead } from './own-sites.ts';
 import { parseKeptSignIn } from './parse-kept-sign-in.ts';
 
@@ -9,7 +9,7 @@ export function mergeOwnSites(kept: SitesRead, given: OwnSites): OwnSites {
   const signIn = given.signIn ?? before.signIn;
 
   return {
-    ...(sites === undefined ? {} : { sites: parseBinding(sites) }),
+    ...(sites === undefined ? {} : { sites: parseSites(sites) }),
     ...(signIn === undefined ? {} : { signIn: parseKeptSignIn(signIn) }),
   };
 }

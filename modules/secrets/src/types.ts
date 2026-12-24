@@ -47,6 +47,16 @@ export interface Binding {
   readonly placement: Placement;
 }
 
+// A payment card, whose places the approved action names: the shop as its one host, and each payment
+// frame by its origin.
+interface ApprovedSites {
+  readonly approvedByAction: true;
+  readonly placement: { readonly kind: 'typed'; readonly cardPart: CardPart };
+}
+
+// Where a secret may go, and how it is placed there. Of a list, the first binding that fits is used.
+export type Sites = Binding | readonly Binding[] | ApprovedSites;
+
 export type SecretRead =
   | { readonly kind: 'present'; readonly value: string }
   | { readonly kind: 'missing' }

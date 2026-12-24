@@ -1,4 +1,4 @@
-import { defineFeature } from '@heynixie/kernel';
+import { checkAttempt, defineFeature } from '@heynixie/kernel';
 import type { ReadTx, SealedSecret } from '@heynixie/kernel';
 import { createLocks } from '../lock/create-locks.ts';
 import { LOCKS_MIGRATION, LOCKS_PROJECTION } from '../lock/locks-projection.ts';
@@ -28,6 +28,7 @@ import { createValueWrites } from './create-value-writes.ts';
 import { findCardPart } from './find-card-part.ts';
 import { isNarrower } from './is-narrower.ts';
 import { isWithinKept } from './is-within-kept.ts';
+import { listClientOrigins } from './list-client-origins.ts';
 import { makePayloadScrubber } from './make-payload-scrubber.ts';
 import { mergeOwnSites } from './merge-own-sites.ts';
 import { readAllOwnSites, readOwnSites, writeOwnSites } from './own-sites.ts';
@@ -186,7 +187,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     const read = await stored.readValue(tx, parseSecretRef(ref));
 
     return read.kind === 'present'
-      ? { ...read, origins: sites?.placement.kind === 'client' ? sites.origins : [] }
+      ? { ...read, origins: sites === null ? [] : listClientOrigins(sites) }
       : { kind: 'missing' };
   });
 
@@ -520,15 +521,27 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       fetch: (secret, url, init, out) => getRunning().door.fetch(unseal(secret), url, init, out),
       connect: (secret, url, request, out) =>
         getRunning().door.connect(unseal(secret), url, request, out),
-      fillPage: async (request, browser) => {
+      fillPage: async (request, fillPage) => {
+        const attempt = checkAttempt(request.attempt);
+
         const fields = request.fields.map((field) => ({
           control: field.control,
           held: unseal(field.secret),
         }));
 
-        const text = await getRunning().door.fillPage({ ...request, fields }, browser);
+        const report = await getRunning().door.fillPage(
+          {
+            attempt,
+            tab: request.tab,
+            values: request.values ?? [],
+            fields,
+            expect: request.expect ?? [],
+            submit: request.submit,
+          },
+          fillPage,
+        );
 
-        return text;
+        return report;
       },
       pageChecks: {
         findRequestRefusal: (request) => getRunning().door.pageChecks.findRequestRefusal(request),
@@ -536,7 +549,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       },
     },
     start: (uses, context) => {
-      const door = createSecretDoor({ clock: context.clock, scrub });
+      const door = createSecretDoor({ clock: context.clock, scrub, openLocked: locks.openLocked });
 
       const readKnown = async () => {
         await context.read(async (tx) => {

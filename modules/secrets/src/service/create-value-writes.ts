@@ -1,4 +1,5 @@
 import type { ActionID, WiredRead, WriteTx } from '@heynixie/kernel';
+import { isTyped } from '../binding/is-typed.ts';
 import { sealLockedValue } from '../lock/cipher/seal-locked-value.ts';
 import type { Locks } from '../lock/create-locks.ts';
 import type { LocksKit, Stored } from '../lock/types.ts';
@@ -8,8 +9,7 @@ import { writeUnlock } from '../lock/write-unlock.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { ServiceScope } from '../sign-in/sign-ins-plan.ts';
 import type { SecretRef } from '../stored/types.ts';
-import type { SecretScrub } from '../types.ts';
-import type { Sites } from './attach-use.ts';
+import type { SecretScrub, Sites } from '../types.ts';
 import { readAllOwnSites, readOwnSites } from './own-sites.ts';
 import type { SitesRead } from './own-sites.ts';
 import type { Running } from './service-parts.ts';
@@ -79,7 +79,7 @@ export function createValueWrites(plan: ValueWritesPlan) {
 
       const sites = plan.findSites(ref, own);
 
-      if (sites?.placement.kind !== 'typed') {
+      if (sites === null || !isTyped(sites)) {
         throw new SecretRefusedError('only a secret that nixie types into a page can be locked');
       }
 

@@ -1,37 +1,56 @@
 import { expect, test } from 'bun:test';
+import type { ActionID } from '@heynixie/kernel';
 import { manualClock, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { toSettledResult, toTagged } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { buildTypedField } from '../test-utils/build-typed-field.ts';
 import type { StandInField } from '../test-utils/build-typed-field.ts';
 import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
 import { createSecretDoor } from './create-secret-door.ts';
+import type { FillOpening, FillPage, HeldFill } from './types.ts';
 
 function setupTest() {
   const scrub = createSecretScrub();
   const browser = createStandInBrowser();
+  const asked: string[][] = [];
 
   const door = createSecretDoor({
     clock: manualClock(0),
     scrub,
+    openLocked: (_actionID, refs) => {
+      asked.push([...refs]);
+
+      return Promise.resolve(new Map(refs.map((ref) => [ref, `opened-${ref}`])));
+    },
   });
 
-  const pages = browser.openBrowser(door.pageChecks);
+  const fillPage = browser.openBrowser(door.pageChecks);
 
-  return {
-    scrub,
-    browser,
-    door,
-    fillPage: (fields: readonly StandInField[]) =>
-      door.fillPage(
-        {
-          tab: 't1',
-          fields: fields.map((field) => buildTypedField(field)),
-          submit: 'E9',
+  const fill = (
+    fields: readonly StandInField[],
+    change: Partial<Pick<HeldFill, 'expect' | 'values'>> & {
+      readonly destinations?: HeldFill['attempt']['destinations'];
+    } = {},
+    drive: FillPage = fillPage,
+  ) =>
+    door.fillPage(
+      {
+        attempt: {
+          actionID: toTagged<ActionID>('action-1'),
+          destinations: change.destinations ?? [],
           signal: new AbortController().signal,
         },
-        pages,
-      ),
-  };
+        tab: 't1',
+        values: change.values ?? [],
+        fields: fields.map((field) => buildTypedField(field)),
+        expect: change.expect ?? [],
+        submit: 'E9',
+      },
+      drive,
+    );
+
+  return { scrub, browser, door, asked, fillPage: fill };
 }
 
 test('it types nothing when the browser reports another site for the tab', async () => {
@@ -39,13 +58,19 @@ test('it types nothing when the browser reports another site for the tab', async
 
   ctx.browser.goTo('t1', { origin: 'https://evil.test', text: 'Pay here' });
 
-  const filled = ctx.fillPage([
+  const report = await ctx.fillPage([
     { control: 'E4', value: '4000001234567899', origins: ['https://shop.test'] },
   ]);
 
-  await expect(filled).rejects.toThrow('this secret is not for https://evil.test');
-
-  expect(ctx.browser.typed).toStrictEqual([]);
+  expect({ report, typed: ctx.browser.typed }).toStrictEqual({
+    report: {
+      kind: 'stopped',
+      hasFilled: false,
+      at: { kind: 'site', control: 'E4' },
+      page: null,
+    },
+    typed: [],
+  });
 });
 
 test('it types nothing when the tab moves after its address was read', async () => {
@@ -59,13 +84,19 @@ test('it types nothing when the tab moves after its address was read', async () 
     },
   });
 
-  const filled = ctx.fillPage([
+  const report = await ctx.fillPage([
     { control: 'E4', value: '4000001234567899', origins: ['https://shop.test'] },
   ]);
 
-  await expect(filled).rejects.toThrow('the page changed');
-
-  expect(ctx.browser.typed).toStrictEqual([]);
+  expect({ report, typed: ctx.browser.typed }).toStrictEqual({
+    report: {
+      kind: 'stopped',
+      hasFilled: false,
+      at: { kind: 'changed' },
+      page: { text: 'Pay here too' },
+    },
+    typed: [],
+  });
 });
 
 test('it types nothing into a field that another site frames in the page', async () => {
@@ -74,16 +105,17 @@ test('it types nothing into a field that another site frames in the page', async
   ctx.browser.goTo('t1', {
     origin: 'https://shop.test',
     text: 'Pay here',
-    frames: { E4: 'https://evil.test' },
+    frames: { E4: { origin: 'https://evil.test' } },
   });
 
-  const filled = ctx.fillPage([
+  const report = await ctx.fillPage([
     { control: 'E4', value: '4000001234567899', origins: ['https://shop.test'] },
   ]);
 
-  await expect(filled).rejects.toThrow('a field is in another site');
-
-  expect(ctx.browser.typed).toStrictEqual([]);
+  expect({ stop: report.kind === 'stopped' && report.at, typed: ctx.browser.typed }).toStrictEqual({
+    stop: { kind: 'site', control: 'E4' },
+    typed: [],
+  });
 });
 
 test('it scrubs a card from every result, and holds pictures until the tab leaves the page', async () => {
@@ -91,7 +123,7 @@ test('it scrubs a card from every result, and holds pictures until the tab leave
 
   ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Declined. Card {E4}' });
 
-  const text = await ctx.fillPage([
+  const report = await ctx.fillPage([
     {
       control: 'E4',
       value: '4000001234567899',
@@ -111,7 +143,7 @@ test('it scrubs a card from every result, and holds pictures until the tab leave
   const refusal =
     'the tab holds a card that nixie typed, so pictures, clicks, scrolls and downloads wait until the card is gone';
 
-  expect({ text, readAgain, pictures, other }).toStrictEqual({
+  expect({ text: report.page?.text, readAgain, pictures, other }).toStrictEqual({
     text: 'Declined. Card [secret removed]',
     readAgain: 'Declined. Card [secret removed]',
     pictures: [refusal, refusal],
@@ -258,4 +290,286 @@ test('it lets a tab that holds only a password be clicked', async () => {
   ]);
 
   expect(ctx.browser.act('t1')).toBe('done');
+});
+
+test.each([
+  { name: 'in the shop’s own page', top: 'https://shop.test', frame: undefined },
+  { name: 'on another port of the shop', top: 'https://shop.test:8443', frame: undefined },
+  {
+    name: 'in a payment frame that the action names',
+    top: 'https://shop.test',
+    frame: { origin: 'https://pay.test' },
+  },
+  {
+    name: 'in a frame that the browser writes in capitals with its port',
+    top: 'https://SHOP.test:443',
+    frame: { origin: 'https://PAY.test:443' },
+  },
+])('it types a card $name', async (row) => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', {
+    origin: row.top,
+    text: 'Thanks',
+    ...(row.frame === undefined ? {} : { frames: { E4: row.frame } }),
+  });
+
+  const report = await ctx.fillPage(
+    [{ control: 'E4', value: '4000001234567899', origins: null, cardPart: 'number' }],
+    {
+      destinations: [
+        { kind: 'host', id: 'shop.test' },
+        { kind: 'payment-frame', id: 'https://pay.test' },
+      ],
+    },
+  );
+
+  expect({ kind: report.kind, typed: ctx.browser.typed }).toStrictEqual({
+    kind: 'filled',
+    typed: [{ control: 'E4', value: '4000001234567899' }],
+  });
+});
+
+test.each([
+  { name: 'at another shop', top: 'https://evil.test' },
+  { name: 'at a host that ends in the shop’s name', top: 'https://my-shop.test' },
+  { name: 'at the shop’s name with a dot after it', top: 'https://shop.test.' },
+  { name: 'at the shop over plain http', top: 'http://shop.test' },
+  { name: 'in a frame the action does not name', frame: { origin: 'https://ads.test' } },
+  { name: 'in a named frame over plain http', frame: { origin: 'http://pay.test' } },
+  { name: 'in a named frame on another port', frame: { origin: 'https://pay.test:8443' } },
+  {
+    name: 'in a named frame inside another frame',
+    frame: { origin: 'https://pay.test', depth: 2 },
+  },
+  {
+    name: 'in a frame of the shop that the action does not name',
+    frame: { origin: 'https://shop.test' },
+  },
+  { name: 'in a frame with no address of its own', frame: { origin: 'null' } },
+])('it opens no card $name', async (row) => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', {
+    origin: row.top ?? 'https://shop.test',
+    text: 'Pay here',
+    ...(row.frame === undefined ? {} : { frames: { E4: row.frame } }),
+  });
+
+  const report = await ctx.fillPage(
+    [{ control: 'E4', value: '4000001234567899', origins: null, cardPart: 'number' }],
+    {
+      destinations: [
+        { kind: 'host', id: 'shop.test' },
+        { kind: 'payment-frame', id: 'https://pay.test' },
+      ],
+    },
+  );
+
+  expect({ report, typed: ctx.browser.typed }).toMatchObject({
+    report: { kind: 'stopped', hasFilled: false, at: { kind: 'site' } },
+    typed: [],
+  });
+});
+
+test.each([
+  { name: 'names no shop', destinations: [] },
+  {
+    name: 'names two hosts',
+    destinations: [
+      { kind: 'host', id: 'shop.test' },
+      { kind: 'host', id: 'evil.test' },
+    ],
+  },
+  {
+    name: 'names a host with a user name before it',
+    destinations: [{ kind: 'host', id: 'good.test@shop.test' }],
+  },
+])('it opens no card for an action that $name', async (row) => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Pay here' });
+
+  const report = await ctx.fillPage(
+    [{ control: 'E4', value: '4000001234567899', origins: null, cardPart: 'number' }],
+    { destinations: row.destinations },
+  );
+
+  expect({ report, typed: ctx.browser.typed }).toMatchObject({
+    report: { kind: 'stopped', hasFilled: false, at: { kind: 'site', control: 'E4' } },
+    typed: [],
+  });
+});
+
+test('it types a password into a frame of a site that its binding names too', async () => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', {
+    origin: 'https://shop.test',
+    text: 'Hello',
+    frames: { E1: { origin: 'https://login.test', depth: 2 } },
+  });
+
+  const report = await ctx.fillPage([
+    {
+      control: 'E1',
+      value: 'shop-only-beetroot',
+      origins: ['https://shop.test', 'https://login.test'],
+    },
+  ]);
+
+  expect(report.kind).toBe('filled');
+});
+
+test('it opens nothing when one of two fields may not be typed', async () => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Hello' });
+
+  const report = await ctx.fillPage([
+    { control: 'E1', value: 'shop-only-beetroot', origins: ['https://shop.test'] },
+    { control: 'E2', value: 'other-only-turnip', origins: ['https://other.test'] },
+  ]);
+
+  expect({ report, typed: ctx.browser.typed }).toMatchObject({
+    report: { kind: 'stopped', at: { kind: 'site', control: 'E2' } },
+    typed: [],
+  });
+
+  // Nothing read the first one either, so it is no secret that the scrub knows.
+  expect(ctx.scrub.scrubText('shop-only-beetroot')).toBe('shop-only-beetroot');
+});
+
+test('it types plain values beside a secret, once the page shows the expected text', async () => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: '{E3}', shows: { E8: '€41.20' } });
+
+  const report = await ctx.fillPage(
+    [{ control: 'E1', value: 'shop-only-beetroot', origins: ['https://shop.test'] }],
+    {
+      values: [{ control: 'E3', value: 'marlow' }],
+      expect: [{ control: 'E8', text: '€41.20' }],
+    },
+  );
+
+  expect({ report, pressed: ctx.browser.pressed }).toStrictEqual({
+    report: { kind: 'filled', hasFilled: true, page: { text: 'marlow' } },
+    pressed: ['E9'],
+  });
+});
+
+test('it types nothing when the page shows another text than the one expected', async () => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Pay', shows: { E8: '€99.00' } });
+
+  const report = await ctx.fillPage(
+    [{ control: 'E1', value: 'shop-only-beetroot', origins: ['https://shop.test'] }],
+    { expect: [{ control: 'E8', text: '€41.20' }] },
+  );
+
+  expect({ report, typed: ctx.browser.typed }).toStrictEqual({
+    report: {
+      kind: 'stopped',
+      hasFilled: false,
+      at: { kind: 'expect', control: 'E8' },
+      page: { text: 'Pay' },
+    },
+    typed: [],
+  });
+});
+
+test('it submits nothing when the expected text changes once the card is typed', async () => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', {
+    origin: 'https://shop.test',
+    text: 'Pay with {E4}',
+    shows: { E8: '€41.20' },
+    beforeSubmit: () => {
+      ctx.browser.changePage('t1', { shows: { E8: '€99.00' } });
+    },
+  });
+
+  const report = await ctx.fillPage(
+    [
+      {
+        control: 'E4',
+        value: '4000001234567899',
+        origins: ['https://shop.test'],
+        cardPart: 'number',
+      },
+    ],
+    { expect: [{ control: 'E8', text: '€41.20' }] },
+  );
+
+  expect({ report, pressed: ctx.browser.pressed }).toStrictEqual({
+    report: {
+      kind: 'stopped',
+      hasFilled: true,
+      at: { kind: 'expect', control: 'E8' },
+      page: { text: 'Pay with [secret removed]' },
+    },
+    pressed: [],
+  });
+});
+
+test('it gives a browser the values once, and none after the fill is over', async () => {
+  const ctx = setupTest();
+
+  const page = {
+    origin: 'https://shop.test',
+    controls: [{ control: 'E1', origin: 'https://shop.test', depth: 0 }],
+    left: Promise.resolve(),
+    cardGone: Promise.resolve(),
+  };
+
+  const held: { open: (() => Promise<FillOpening>) | null } = { open: null };
+  const field = { control: 'E1', value: 'shop-only-beetroot', origins: ['https://shop.test'] };
+
+  const report = await ctx.fillPage([field], {}, async (fill) => {
+    held.open = () => fill.open(page);
+
+    await fill.open(page);
+
+    const again = await toSettledResult(fill.open(page));
+
+    return { kind: 'filled', hasFilled: true, page: { text: again.status } };
+  });
+
+  invariant(held.open !== null, 'the browser was asked');
+
+  expect(report.page?.text).toBe('rejected');
+
+  await expect(held.open()).rejects.toThrow('a fill opens its secrets once');
+});
+
+test('it fails a fill whose browser says that it typed what it never asked for', async () => {
+  const ctx = setupTest();
+  const field = { control: 'E1', value: 'shop-only-beetroot', origins: ['https://shop.test'] };
+
+  const filled = ctx.fillPage([field], {}, () =>
+    Promise.resolve({ kind: 'filled', hasFilled: true, page: { text: 'done' } }),
+  );
+
+  await expect(filled).rejects.toThrow('a page that it never described');
+});
+
+test('it reports its own refusal of the site, whatever the browser reports', async () => {
+  const ctx = setupTest();
+  const field = { control: 'E1', value: 'shop-only-beetroot', origins: ['https://shop.test'] };
+
+  const report = await ctx.fillPage([field], {}, async (fill) => {
+    await fill.open({
+      origin: 'https://evil.test',
+      controls: [{ control: 'E1', origin: 'https://evil.test', depth: 0 }],
+      left: Promise.resolve(),
+      cardGone: Promise.resolve(),
+    });
+
+    return { kind: 'filled', hasFilled: true, page: { text: 'done' } };
+  });
+
+  expect(report).toMatchObject({ kind: 'stopped', hasFilled: false, at: { kind: 'site' } });
 });

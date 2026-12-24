@@ -1,7 +1,7 @@
-import type { FillPage, Unsealing } from '../sealed/types.ts';
-import type { Browser, PageChecks } from '../use/types.ts';
+import type { FillRequest, Unsealing } from '../sealed/types.ts';
+import type { FillPage, FillReport, FoundControl, OpenedFill, PageChecks } from '../use/types.ts';
 
-interface StandInPage {
+export interface StandInPage {
   readonly origin: string;
 
   // the text a read of the page gives, with {E4} where a control's value shows
@@ -10,31 +10,46 @@ interface StandInPage {
   // what a request carries once the page has encoded it
   readonly encode?: (text: string) => string;
 
-  // a control that sits in a frame of another site
-  readonly frames?: Readonly<Record<string, string>>;
+  // a control that sits in a frame, 1 deep when no depth is given
+  readonly frames?: Readonly<Record<string, { readonly origin: string; readonly depth?: number }>>;
+
+  // controls that the page doesn't have
+  readonly missing?: readonly string[];
+
+  // the text that a control shows, for what a fill expects to read
+  readonly shows?: Readonly<Record<string, string>>;
 
   // what the page tries to request once its controls are filled, with {E4} for a value
   readonly requests?: readonly { readonly url: string; readonly text: string }[];
 
-  // runs after the address was read and before anything is typed
+  // runs after the controls were found and before anything is typed
   readonly beforeTyping?: () => void;
+
+  // runs once the controls are filled and before the submit
+  readonly beforeSubmit?: () => void;
   readonly failure?: string;
 }
 
 interface LiveTab {
-  readonly page: StandInPage;
+  page: StandInPage;
   readonly values: Map<string, string>;
   readonly left: PromiseWithResolvers<undefined>;
   readonly cardGone: PromiseWithResolvers<undefined>;
 }
 
+// What a browser adapter gives features.
+export type StandInFill = (request: FillRequest) => Promise<FillReport>;
+
 export interface StandInBrowser {
-  // What a browser adapter gives features, once the distribution hands it the unsealing.
-  readonly takeSecrets: (unsealing: Pick<Unsealing, 'fillPage' | 'pageChecks'>) => FillPage;
-  readonly openBrowser: (checks: PageChecks) => Browser;
+  // What features get, once the distribution hands the browser the unsealing.
+  readonly takeSecrets: (unsealing: Pick<Unsealing, 'fillPage' | 'pageChecks'>) => StandInFill;
+  readonly openBrowser: (checks: PageChecks) => FillPage;
 
   // Shows a page in a tab, which leaves the one before it.
   readonly goTo: (tab: string, page: StandInPage) => void;
+
+  // Changes the page that the tab shows, which stays the same document.
+  readonly changePage: (tab: string, change: Partial<StandInPage>) => void;
   readonly readText: (tab: string) => string;
   readonly takePicture: (tab: string | null) => string;
 
@@ -44,17 +59,22 @@ export interface StandInBrowser {
   // The page empties its own fields, and the tab stays on it.
   readonly clearFields: (tab: string) => void;
 
-  // every value typed, and every request that left
+  // every value typed, every submit pressed, and every request that left
   readonly typed: readonly { readonly control: string; readonly value: string }[];
+  readonly pressed: readonly string[];
   readonly sent: readonly string[];
 }
 
-// Holds pages in memory and keeps the promises a real browser must: it compares the address and the
-// control's frame in the step that types, and asks before each request and picture.
+type FillStop = Extract<FillReport, { kind: 'stopped' }>['at'];
+
+// Holds pages in memory and keeps the promises a real browser must: it reads the expected texts
+// before it asks for a secret, checks again that the page and its frames are the ones it found, and
+// asks before each request and picture.
 export function createStandInBrowser(): StandInBrowser {
   const tabs = new Map<string, LiveTab>();
 
   const typed: { readonly control: string; readonly value: string }[] = [];
+  const pressed: string[] = [];
   const sent: string[] = [];
   const held: { checks: PageChecks | null } = { checks: null };
 
@@ -64,73 +84,100 @@ export function createStandInBrowser(): StandInBrowser {
     return live === undefined ? '' : fillIn(live.page.text, live.values);
   };
 
-  const openBrowser = (given: PageChecks): Browser => {
+  const openBrowser = (given: PageChecks): FillPage => {
     held.checks = given;
 
-    return {
-      readPage: (tab) => {
-        const live = tabs.get(tab);
+    const sendRequests = (live: LiveTab): void => {
+      for (const planned of live.page.requests ?? []) {
+        const leaving = {
+          url: fillIn(planned.url, live.values),
+          text: (live.page.encode ?? String)(fillIn(planned.text, live.values)),
+        };
 
-        if (live === undefined) {
-          return Promise.resolve(null);
+        if (given.findRequestRefusal(leaving) === null) {
+          sent.push(leaving.url);
         }
+      }
+    };
 
-        return Promise.resolve({
-          origin: live.page.origin,
-          left: live.left.promise,
-          cardGone: live.cardGone.promise,
-          type: (request) => {
-            live.page.beforeTyping?.();
+    return async (fill) => {
+      const live = tabs.get(fill.tab);
 
-            if (tabs.get(tab) !== live || live.page.origin !== request.origin) {
-              return Promise.resolve({ kind: 'refused', reason: 'the page changed' });
-            }
+      if (live === undefined) {
+        return { kind: 'stopped', hasFilled: false, at: { kind: 'site' }, page: null };
+      }
 
-            const strange = request.values.some(
-              (entry) =>
-                !entry.origins.includes(live.page.frames?.[entry.control] ?? live.page.origin),
-            );
+      const readStop = (hasFilled: boolean, at: FillStop): FillReport => ({
+        kind: 'stopped',
+        hasFilled,
+        at,
+        page: { text: readText(fill.tab) },
+      });
 
-            if (strange) {
-              return Promise.resolve({ kind: 'refused', reason: 'a field is in another site' });
-            }
+      const unmet = findUnmet(live.page, fill);
 
-            for (const entry of request.values) {
-              typed.push({ control: entry.control, value: entry.value });
-              live.values.set(entry.control, entry.value);
-            }
+      if (unmet !== null) {
+        return readStop(false, unmet);
+      }
 
-            for (const planned of live.page.requests ?? []) {
-              const leaving = {
-                url: fillIn(planned.url, live.values),
-                text: (live.page.encode ?? String)(fillIn(planned.text, live.values)),
-              };
+      const found = listControls(live.page, fill.fields);
 
-              if (given.findRequestRefusal(leaving) === null) {
-                sent.push(leaving.url);
-              }
-            }
+      const opening = await fill.open({
+        origin: live.page.origin,
+        controls: found,
+        left: live.left.promise,
+        cardGone: live.cardGone.promise,
+      });
 
-            if (live.page.failure !== undefined) {
-              return Promise.reject(new Error(fillIn(live.page.failure, live.values)));
-            }
+      if (opening.kind === 'stopped') {
+        return readStop(false, opening.at);
+      }
 
-            return Promise.resolve({ kind: 'typed', text: readText(tab) });
-          },
-        });
-      },
+      live.page.beforeTyping?.();
+
+      if (!isSame(tabs.get(fill.tab), live, fill.fields, found)) {
+        return readStop(false, { kind: 'changed' });
+      }
+
+      for (const entry of [...fill.values, ...opening.values]) {
+        typed.push({ control: entry.control, value: entry.value });
+        live.values.set(entry.control, entry.value);
+      }
+
+      if (live.page.failure !== undefined) {
+        throw new Error(fillIn(live.page.failure, live.values));
+      }
+
+      live.page.beforeSubmit?.();
+
+      if (!isSame(tabs.get(fill.tab), live, fill.fields, found)) {
+        return readStop(true, { kind: 'changed' });
+      }
+
+      const late = findUnmet(live.page, fill);
+
+      if (late !== null) {
+        return readStop(true, late);
+      }
+
+      pressed.push(fill.submit);
+
+      sendRequests(live);
+
+      return { kind: 'filled', hasFilled: true, page: { text: readText(fill.tab) } };
     };
   };
 
   return {
     typed,
+    pressed,
     sent,
     readText,
     openBrowser,
     takeSecrets: (unsealing) => {
-      const pages = openBrowser(unsealing.pageChecks);
+      const fillPage = openBrowser(unsealing.pageChecks);
 
-      return (request) => unsealing.fillPage(request, pages);
+      return (request) => unsealing.fillPage(request, fillPage);
     },
     goTo: (tab, page) => {
       tabs.get(tab)?.left.resolve(undefined);
@@ -142,6 +189,13 @@ export function createStandInBrowser(): StandInBrowser {
         left: Promise.withResolvers<undefined>(),
         cardGone: Promise.withResolvers<undefined>(),
       });
+    },
+    changePage: (tab, change) => {
+      const live = tabs.get(tab);
+
+      if (live !== undefined) {
+        live.page = { ...live.page, ...change };
+      }
     },
     clearFields: (tab) => {
       tabs.get(tab)?.values.clear();
@@ -156,5 +210,46 @@ function fillIn(text: string, values: ReadonlyMap<string, string>): string {
   return text.replaceAll(
     /\{(?<control>\w+)\}/gu,
     (_whole, control: string) => values.get(control) ?? '',
+  );
+}
+
+// The first control that is missing, or that shows another text than the fill expects.
+function findUnmet(page: StandInPage, fill: OpenedFill): FillStop | null {
+  const wanted = [...fill.values.map((entry) => entry.control), ...fill.fields];
+  const absent = wanted.find((control) => page.missing?.includes(control) === true);
+
+  if (absent !== undefined) {
+    return { kind: 'control', control: absent };
+  }
+
+  const wrong = fill.expect.find((entry) => page.shows?.[entry.control] !== entry.text);
+
+  if (wrong !== undefined) {
+    return { kind: 'expect', control: wrong.control };
+  }
+
+  return page.missing?.includes(fill.submit) === true
+    ? { kind: 'submit', control: fill.submit }
+    : null;
+}
+
+function listControls(page: StandInPage, controls: readonly string[]): readonly FoundControl[] {
+  return controls.map((control) => {
+    const frame = page.frames?.[control];
+
+    return frame === undefined
+      ? { control, origin: page.origin, depth: 0 }
+      : { control, origin: frame.origin, depth: frame.depth ?? 1 };
+  });
+}
+
+function isSame(
+  now: LiveTab | undefined,
+  live: LiveTab,
+  controls: readonly string[],
+  found: readonly FoundControl[],
+): boolean {
+  return (
+    now === live && JSON.stringify(listControls(live.page, controls)) === JSON.stringify(found)
   );
 }

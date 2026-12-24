@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
-import type { SignIn, Sites } from './attach-use.ts';
+import type { Binding } from '../types.ts';
+import type { SignIn } from './attach-use.ts';
 import { mergeOwnSites } from './merge-own-sites.ts';
 
 function setupTest() {
-  const sites: Sites = {
+  const sites: Binding = {
     origins: ['https://mail.test'],
     methods: ['GET'],
     placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },

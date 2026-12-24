@@ -69,12 +69,14 @@ async function setupTest() {
     },
     makeFetch: (ref: SecretRef) =>
       makeBoundFetch({
-        binding: {
-          origins: ['https://seeds.test'],
-          methods: ['GET'],
-          placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
-        },
-        findRefusal: () => null,
+        pickBinding: () => ({
+          kind: 'fits',
+          binding: {
+            origins: ['https://seeds.test'],
+            methods: ['GET'],
+            placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+          },
+        }),
         source: secrets.source(ref, (work) => testHost.read(locker, work)),
         send: recorded.send,
         scrub: createSecretScrub(),

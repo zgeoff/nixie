@@ -6,7 +6,7 @@ import type {
   SignInAccount,
   SignInHooks,
 } from '../sign-in/types.ts';
-import type { Binding } from '../types.ts';
+import type { Sites } from '../types.ts';
 import type { GrantSite, SignInTrouble } from '../use/types.ts';
 import type { RemovalOutcome } from './sites-projection.ts';
 
@@ -15,9 +15,6 @@ export const SECRETS_SERVICE = 'secrets';
 
 // Joins a use to the running service. Only this package holds the symbol.
 export const attachUse: unique symbol = Symbol('nixie.secrets.attach');
-
-// Where a secret may go, and how it is placed there.
-export type Sites = Binding;
 
 // What the provider of a renewing sign-in needs. The stored value is the refresh token.
 export type DefaultSignIn = Omit<GrantSite, 'openNetwork'>;

@@ -1,11 +1,13 @@
 import { parseSecretRef } from '../stored/secrets-for.ts';
-import type { CardPart } from '../types.ts';
+import type { CardPart, Sites } from '../types.ts';
 import type { HeldFill, SecretUse } from '../use/types.ts';
 
 export interface StandInField {
   readonly control: string;
   readonly value: string;
-  readonly origins: readonly string[];
+
+  // null for a card that goes where the approved action says
+  readonly origins: readonly string[] | null;
   readonly cardPart?: CardPart;
 }
 
@@ -16,18 +18,29 @@ export function buildTypedField(field: StandInField): HeldFill['fields'][number]
   const use: SecretUse = {
     ref: parseSecretRef(field.control),
     source: { read: () => Promise.resolve(read) },
-    binding: {
-      origins: field.origins,
-      methods: [],
-      placement: {
-        kind: 'typed',
-        ...(field.cardPart === undefined ? {} : { cardPart: field.cardPart }),
-      },
-    },
+    sites: buildSites(field),
   };
 
   return {
     control: field.control,
     held: { ref: use.ref, readUse: () => Promise.resolve(use) },
+  };
+}
+
+function buildSites(field: StandInField): Sites {
+  if (field.origins === null) {
+    return {
+      approvedByAction: true,
+      placement: { kind: 'typed', cardPart: field.cardPart ?? 'number' },
+    };
+  }
+
+  return {
+    origins: field.origins,
+    methods: [],
+    placement: {
+      kind: 'typed',
+      ...(field.cardPart === undefined ? {} : { cardPart: field.cardPart }),
+    },
   };
 }

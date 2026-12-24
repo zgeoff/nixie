@@ -1,7 +1,7 @@
-import { defineFeature, done, refuse } from '@heynixie/kernel';
+import { SendRefusedError, defineFeature, done, refuse } from '@heynixie/kernel';
 import { z } from 'zod';
-import type { FillPage } from '../sealed/types.ts';
 import { secrets } from '../service/secrets.ts';
+import type { StandInFill } from './create-stand-in-browser.ts';
 
 const CARD = z.object({ card: z.string() });
 const PAY = CARD.extend({ tab: z.string(), total: z.number() });
@@ -12,7 +12,7 @@ const gone = z.object({ kind: z.literal('no-card') });
 const inside = { changesData: true, undoable: false, destinations: [], widensAccess: false };
 
 // Keeps the user's cards, and pays with one at an open checkout. It never sees a card.
-export function buildPurse(fill: FillPage) {
+export function buildPurse(fill: StandInFill) {
   const kit = defineFeature<object>()({
     name: 'purse',
     subjects: {},
@@ -69,13 +69,24 @@ export function buildPurse(fill: FillPage) {
         send: {
           intent: PAY,
           retry: { kind: 'never' },
-          attempt: (intent, context) =>
-            fill({
+          attempt: async (intent, context) => {
+            const report = await fill({
+              attempt: context,
               tab: intent.tab,
               fields: [{ control: 'E4', secret: cards.seal(intent.card) }],
               submit: 'E9',
-              signal: context.signal,
-            }),
+            });
+
+            if (!report.hasFilled) {
+              throw new SendRefusedError(`the page stopped the payment at its ${report.at.kind}`);
+            }
+
+            if (report.kind === 'stopped') {
+              throw new Error('the card was typed, and the payment may have gone out');
+            }
+
+            return report.page.text;
+          },
           record: (_tx, _intent, outcome) => {
             const page = outcome.kind === 'done' ? outcome.sent : null;
             const answer = page === null ? undefined : done({ page });

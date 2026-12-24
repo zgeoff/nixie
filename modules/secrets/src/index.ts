@@ -11,7 +11,6 @@ export type {
   SecretOptions,
   SecretsList,
   SignIn,
-  Sites,
 } from './service/attach-use.ts';
 
 export type { SecretsService } from './service/types.ts';
@@ -32,3 +31,5 @@ export type {
   SignInReturn,
   SignedIn,
 } from './sign-in/types.ts';
+
+export type { Sites } from './types.ts';

@@ -1,24 +1,16 @@
 import { readRequestBody } from '@heynixie/kernel';
 import type { ValueForm } from '../scrub/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
-import type {
-  Binding,
-  BoundFetch,
-  HttpSend,
-  SecretRead,
-  SecretScrub,
-  SecretSource,
-} from '../types.ts';
+import type { BoundFetch, HttpSend, SecretRead, SecretScrub, SecretSource } from '../types.ts';
 import { buildPlacedRequest } from './build-placed-request.ts';
 import { buildScrubbedReply } from './build-scrubbed-reply.ts';
 import type { OutgoingRequest } from './find-binding-refusal.ts';
+import type { PickedBinding } from './pick-binding.ts';
 import { toCleanError } from './to-clean-error.ts';
 
 export interface BoundFetchPlan {
-  readonly binding: Binding;
-
-  // Why the request may not carry the secret, or null.
-  readonly findRefusal: (request: OutgoingRequest) => string | null;
+  // The binding that the request goes out by, or why it may not carry the secret.
+  readonly pickBinding: (request: OutgoingRequest) => PickedBinding;
   readonly source: SecretSource;
   readonly send: HttpSend;
   readonly scrub: SecretScrub;
@@ -40,10 +32,10 @@ export function makeBoundFetch(plan: BoundFetchPlan): BoundFetch {
         headers: request.headers,
       };
 
-      const refusal = plan.findRefusal(outgoing);
+      const picked = plan.pickBinding(outgoing);
 
-      if (refusal !== null) {
-        throw new SecretRefusedError(refusal);
+      if (picked.kind === 'refused') {
+        throw new SecretRefusedError(picked.why);
       }
 
       const read = await plan.source.read(request.signal);
@@ -58,7 +50,7 @@ export function makeBoundFetch(plan: BoundFetchPlan): BoundFetch {
         // the values before too, because the service may repeat the one it refused
         forms.push(...plan.scrub.buildForms(secret));
 
-        const placed = buildPlacedRequest(plan.binding.placement, secret, outgoing);
+        const placed = buildPlacedRequest(picked.binding.placement, secret, outgoing);
 
         // the secret may have been removed, or a site of it, while its value was read
         request.signal.throwIfAborted();
