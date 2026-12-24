@@ -295,7 +295,7 @@ async function runConversion(
     }
 
     const detail = isHeld
-      ? formatHeldDetail(outcome, task.lostHolds)
+      ? formatHeldDetail(outcome, task, options.readNowMs())
       : formatOutcomeDetail(outcome, {
           wait,
           afterMs: task.afterMs,
