@@ -39,8 +39,7 @@ export function createWorkingLine(options: WorkingLineOptions) {
 
   const readStep = async (context: LineContext, turn: OpenTurn): Promise<LineStep> => {
     const seen = await context.read(async (tx) => {
-      const start = turn.start === null ? await readStart(tx, options, turn) : turn.start;
-
+      const start = await (turn.start ?? readStart(tx, options, turn));
       const questions = await options.readWaitingQuestions(tx.wired);
       const lastForgetSeq = await tx.readLastForgetSeq();
 
