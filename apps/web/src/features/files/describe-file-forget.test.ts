@@ -278,7 +278,12 @@ test.each<{ name: string; sentence: string; result: OutputOf<'kernel.result'>['r
     name: 'is private',
     sentence:
       'The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. To take those too, choose Keep, press Show private, and then forget it.',
-    result: { kind: 'done', actionID: 'action-1', value: null, isPrivate: true },
+    result: {
+      kind: 'failed',
+      actionID: 'action-1',
+      reason: 'only whoever asked for this may read it',
+      isPrivate: true,
+    },
   },
 ])(
   'it takes the action alone, and says what stays, when the result of a code run $name',
