@@ -66,9 +66,13 @@ function renderEffect(ruling: RuleBody['ruling']): string {
 // as they are.
 const TURNING = /[\p{Bidi_Control}\p{Zl}\p{Zp}]/gu;
 
+// The marks that a reader takes for the double quote around the name.
+const QUOTE_LIKE =
+  /[\u{AB}\u{BB}\u{201C}-\u{201F}\u{2033}\u{2036}\u{275D}\u{275E}\u{301D}-\u{301F}\u{FF02}]/gu;
+
 // A name in quotes that nothing in it can close, and that shows in the order it was written.
 function renderQuoted(name: string): string {
-  return JSON.stringify(name).replaceAll(
+  return JSON.stringify(name.replaceAll(QUOTE_LIKE, '"')).replaceAll(
     TURNING,
     (mark) => `U+${(mark.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`,
   );
