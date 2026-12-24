@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
-import type { Clock, SubjectRef } from '@heynixie/kernel';
+import { allowAll } from '@heynixie/kernel';
+import type { ActionID, Clock, SubjectRef } from '@heynixie/kernel';
 import { forgetAndReadTraces, startTestHost } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
 import { threads } from '@heynixie/threads';
@@ -13,7 +14,12 @@ import { createFakeCodeRuntime } from '../test-utils/create-fake-code-runtime.ts
 import { runFakeLines } from '../test-utils/run-fake-lines.ts';
 import type { CodeInputPorts } from '../types.ts';
 
-async function setupTest(pickPorts?: (ports: Required<CodeInputPorts>) => CodeInputPorts) {
+interface SetupOptions {
+  readonly pickPorts?: (ports: Required<CodeInputPorts>) => CodeInputPorts;
+  readonly asksBeforeCode?: boolean;
+}
+
+async function setupTest(options: SetupOptions = {}) {
   const fake = createFakeCodeRuntime(runFakeLines);
   const desk = createDesk();
   const user = { id: 'user', label: 'you' };
@@ -29,7 +35,7 @@ async function setupTest(pickPorts?: (ports: Required<CodeInputPorts>) => CodeIn
     clock,
     threadID: 'conversation',
     onFailure: () => {},
-    ...(pickPorts?.(desk.ports) ?? desk.ports),
+    ...(options.pickPorts?.(desk.ports) ?? desk.ports),
   });
 
   const filing = files.create({
@@ -55,6 +61,14 @@ async function setupTest(pickPorts?: (ports: Required<CodeInputPorts>) => CodeIn
       }),
     ],
     actors: [user, assistant],
+    policy: (_wired, asked) =>
+      options.asksBeforeCode === true && asked.operation === 'code.run'
+        ? Promise.resolve({
+            kind: 'ask',
+            reason: { text: 'ask first', credits: [] },
+            expiresAtMs: 9_000_000,
+          })
+        : allowAll(),
   });
 
   const inThread = (threadID: string, operations: readonly ('code.run' | 'desk.read')[]) =>
@@ -62,7 +76,7 @@ async function setupTest(pickPorts?: (ports: Required<CodeInputPorts>) => CodeIn
       cause: [{ type: 'threads.thread', id: threadID }],
     });
 
-  const you = testHost.host.capability(user, ['kernel.forget', 'files.open']);
+  const you = testHost.host.capability(user, ['kernel.forget', 'kernel.questions', 'files.open']);
 
   return {
     fake,
@@ -79,6 +93,14 @@ async function setupTest(pickPorts?: (ports: Required<CodeInputPorts>) => CodeIn
         words,
         forget: () => you.act('kernel.forget', { subject }),
       }),
+    readCards: async () => {
+      const listed = await you.act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', `the questions read ended ${listed.kind}`);
+
+      return listed.value.map((question) => question.description);
+    },
+    readActionPayloads: (actionID: ActionID) => testHost.readActionPayloads(actionID),
     openFile: (file: string) => you.actByName('files.open', { file }),
   };
 }
@@ -342,8 +364,36 @@ test('it loses what a program printed of a note once the user forgets the note, 
   expect({ after: traces.after, opened: opened.kind }).toStrictEqual({ after: [], opened: 'done' });
 });
 
+test('it loses a stream kept whole once the user forgets the note it repeats, and keeps the program and its files', async () => {
+  const ctx = await setupTest();
+  const noteID = await ctx.write('desk.note', 'frost-marker-7712', {});
+
+  const ran = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'cat plan.md\nfill 40000\nwrite out/chart.csv bars',
+    files: [{ path: 'plan.md', noteID }],
+  });
+
+  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
+
+  const [chart] = ran.value.files;
+
+  await ctx.forget({ type: 'desk.note', id: noteID });
+
+  const stream = await ctx.openFile(ran.value.stdout.fileID ?? '');
+  const file = await ctx.openFile(chart?.fileID ?? '');
+  const payloads = await ctx.readActionPayloads(ran.actionID);
+
+  expect({
+    stream: stream.kind,
+    file: file.kind,
+    program: payloads.started?.kind,
+    result: payloads.settled?.kind,
+  }).toStrictEqual({ stream: 'refused', file: 'done', program: 'present', result: 'erased' });
+});
+
 test('it leaves a refused code run open to you where nothing lends notes', async () => {
-  const ctx = await setupTest((ports) => ({ readSkill: ports.readSkill }));
+  const ctx = await setupTest({ pickPorts: (ports) => ({ readSkill: ports.readSkill }) });
 
   const result = await ctx.conversation.act('code.run', {
     language: 'bash',
@@ -355,5 +405,70 @@ test('it leaves a refused code run open to you where nothing lends notes', async
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'refused', message: 'No skill pruning is on your skill list.' },
+  });
+});
+
+test('it names a note, a page and each skill on the card, by kind and never by title', async () => {
+  const ctx = await setupTest({ asksBeforeCode: true });
+  const noteID = await ctx.write('desk.note', 'Gift ideas', {});
+  const pageID = await ctx.write('desk.page', 'first frost: 9 May', { threadID: 'conversation' });
+
+  for (const name of ['garden-charts', 'pruning']) {
+    ctx.skills.set(name, {
+      threadID: 'conversation',
+      skill: { subject: null, files: new Map([['SKILL.md', 'Draw beds.']]) },
+    });
+  }
+
+  await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'echo 1',
+    files: [
+      { path: 'plan.md', noteID },
+      { path: 'frost.txt', pageID },
+    ],
+    skills: ['garden-charts', 'pruning'],
+  });
+
+  await ctx.conversation.act('code.run', { language: 'bash', program: 'echo 2' });
+
+  const cards = await ctx.readCards();
+
+  expect({ cards, words: JSON.stringify(cards).includes('Gift ideas') }).toMatchObject({
+    cards: [
+      {
+        value: {
+          fields: expect.arrayContaining([
+            { label: 'Input file plan.md', value: 'a note' },
+            { label: 'Input file frost.txt', value: 'a page it fetched' },
+            { label: 'Skills', value: 'garden-charts, pruning, read-only' },
+          ]),
+        },
+      },
+      {
+        value: {
+          fields: expect.arrayContaining([
+            { label: 'Input files', value: 'none' },
+            { label: 'Skills', value: 'none' },
+          ]),
+        },
+      },
+    ],
+    words: false,
+  });
+});
+
+test('it asks nobody about a code run that names a note it cannot read', async () => {
+  const ctx = await setupTest({ asksBeforeCode: true });
+
+  const result = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'echo 1',
+    files: [{ path: 'plan.md', noteID: 'no-such-note' }],
+  });
+
+  expect({ kind: result.kind, cards: await ctx.readCards() }).toStrictEqual({
+    kind: 'refused',
+    cards: [],
   });
 });
