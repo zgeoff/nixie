@@ -213,7 +213,8 @@ interface ListedServer {
   the same ones.
 - A call with an argument that the form doesn't name is refused, because no rule could tell what it
   holds. When a form allows others outright, the tool has no `content`. Every argument is then
-  hidden, and a condition such as `has(args.force)` is false when the argument was given.
+  hidden, and a condition such as `has(args.force)` is false when the argument was given. "Allow
+  from now on" then covers every call of the tool.
 - A tool is left out when a reference stands in place of its arguments, because the rules read the
   names of the arguments and follow no reference.
 - `toOutputSchema` checks the data as `toInputSchema` checks the input, and marks the whole value
@@ -271,8 +272,9 @@ The agent already tells each thread which tools came and went, so the second mes
 out. A message names 10 tools of each kind at most, and counts the rest.
 
 nixie keeps each listing that differs from the last, up to 1 MiB, whatever order the tools come in.
-A server that keeps changing its tools therefore fills the log until you disconnect it. Each such
-change puts a line in the conversation, so you see it happen.
+A server that keeps changing its tools therefore fills the log until you disconnect it. A changed
+tool puts a line in the conversation. A change to the tools left out shows only on the page, and
+nixie stores it without a line.
 
 **When a listing fails,** the next one waits a minute, then twice as long each time, up to an hour,
 as built. Until one works, `check` refuses each call of the server's tools as `unreachable` with the
