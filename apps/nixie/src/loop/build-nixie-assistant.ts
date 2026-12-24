@@ -145,7 +145,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readDeviceName: (wired, cause) => readCauseDevice(needs.readDeviceName, wired, cause),
     readCalls: (wired, query) => running.readCalls(wired, query),
     readActionWork: needs.readActionWork,
-    tellsForgets: parts.tellsForgets ?? true,
+    tellsForgets: true,
     ...(wakeAfterMs === null
       ? {}
       : {
