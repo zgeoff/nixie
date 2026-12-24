@@ -339,9 +339,10 @@ The importer reads v1's config file, and makes each choice as you would. It brin
   profile that nothing in v1 named becomes a task model that asks first, because no task could use
   it.
 - A model that the shipped list lacks comes across first, as one that you typed in, with v1's
-  window, prices, pictures and effort. A listed one takes the list's facts. When two of v1's
-  profiles give one model different prices, no price comes across, and the report says so. Give the
-  price on the page, because a dollar limit can't hold a model without one.
+  window, prices, pictures and effort. A listed one takes the list's facts. When v1's profiles for
+  one model don't share one price, no price comes across, and the report says so. A profile with no
+  price counts too, such as one pinned to a provider behind OpenRouter. Give the price on the page,
+  because a dollar limit can't hold a model without one.
 - A role whose window in v1 is smaller than the model's sets `contextWindows`. One below 50,000
   doesn't come across, and the report says so.
 
