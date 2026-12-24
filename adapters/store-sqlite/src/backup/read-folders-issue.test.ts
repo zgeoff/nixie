@@ -20,6 +20,7 @@ function setupTest() {
         backupDir: join(folder, 'backups'),
         dataPath: join(folder, 'nixie.db'),
         rootKeyPath: join(folder, 'root.key'),
+        requestCopiesDir: null,
         sources: [],
         ...more,
       }),
@@ -65,6 +66,25 @@ test('it refuses a backup folder that reaches the files folder through a symlink
   const issue = ctx.readIssue({ backupDir: join(ctx.folder, 'linked', 'backups') });
 
   expect(issue?.reason).toBe('folders-overlap');
+});
+
+test.each(['files', 'files/copies', 'other/../files/copies', 'backups/copies', 'linked/copies'])(
+  'it refuses to keep copies of requests at %s, inside a folder that a backup takes',
+  (name) => {
+    const ctx = setupTest();
+
+    symlinkSync(join(ctx.folder, 'files'), join(ctx.folder, 'linked'));
+
+    const issue = ctx.readIssue({ requestCopiesDir: `${ctx.folder}/${name}` });
+
+    expect(issue?.reason).toBe('request-copies-dir');
+  },
+);
+
+test('it takes a folder for the copies of requests beside the others', () => {
+  const ctx = setupTest();
+
+  expect(ctx.readIssue({ requestCopiesDir: join(ctx.folder, 'files-copies') })).toBeNull();
 });
 
 test.each(['backups/nixie.db', 'backups/000000000041/nixie.db', 'linked/nixie.db'])(

@@ -477,6 +477,60 @@ test("it sends the profile's maxTokens as the answer's output limit", async () =
 });
 
 test.each([
+  { profile: 256, request: 64, sent: 64 },
+  { profile: 64, request: 256, sent: 64 },
+])(
+  "it sends the smaller of the profile's limit of $profile and the request's of $request",
+  async (row) => {
+    const ctx = setupTest([
+      buildMessagesStream({ blocks: [{ type: 'text', text: 'Peas.' }], stopReason: 'end_turn' }),
+    ]);
+
+    await ctx.readRequestEvents(
+      { ...ctx.messagesProfile({ kind: 'api_key' }), maxTokens: row.profile },
+      {
+        cacheKey: 'ask-1',
+        system: 'Name a vegetable.',
+        tools: [],
+        messages: [{ role: 'user', text: 'One word.' }],
+        maxTokens: row.request,
+      },
+    );
+
+    const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? '{}');
+
+    expect(body).toMatchObject({ max_tokens: row.sent });
+  },
+);
+
+test.each([
+  { limit: 64, sent: { max_tokens: 64, thinking: { type: 'disabled' } } },
+  { limit: 4096, sent: { max_tokens: 4096, thinking: { type: 'enabled', budget_tokens: 3072 } } },
+])(
+  "it keeps a model's thinking inside a request's limit of $limit when the model thinks to a budget",
+  async (row) => {
+    const ctx = setupTest([
+      buildMessagesStream({ blocks: [{ type: 'text', text: 'Peas.' }], stopReason: 'end_turn' }),
+    ]);
+
+    await ctx.readRequestEvents(
+      { ...ctx.messagesProfile({ kind: 'api_key' }), model: 'claude-haiku-4-5' },
+      {
+        cacheKey: 'ask-1',
+        system: 'Name a vegetable.',
+        tools: [],
+        messages: [{ role: 'user', text: 'One word.' }],
+        maxTokens: row.limit,
+      },
+    );
+
+    const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? '{}');
+
+    expect(body).toMatchObject(row.sent);
+  },
+);
+
+test.each([
   {
     credential: { kind: 'api_key' as const },
     stopReason: 'max_tokens',

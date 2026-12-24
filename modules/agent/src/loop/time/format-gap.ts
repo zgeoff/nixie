@@ -3,8 +3,8 @@ const MINUTE_MS = 60 * SECOND_MS;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
-// A gap in at most two units, largest first and rounded down: "40 s", "12 min",
-// "3 h 12 min", "2 days 4 h". A clock that stepped back shows as no time.
+// A gap in at most two units, largest first and rounded down: "40 s", "12 min", "3 h 12 min", "2
+// days 4 h". A clock that stepped back shows as no time.
 export function formatGap(gapMs: number): string {
   const lengthMs = Math.max(0, gapMs);
 

@@ -90,7 +90,7 @@ and the sign-in would stay.
 - [Model providers](../core/model-providers.md): the providers, the choices, the waits and prices.
   This feature adds the page.
 - [Signing in with a code](../core/model-code-sign-in.md): the address and the code of a plan.
-- [Request copies](../core/request-copies.md): what you can keep, and for how long.
+- [Request copies](../../architecture/request-copies.md): what you can keep, and for how long.
 - [Agent](../core/agent.md): the turn that waits, and its limits on tries.
 - [Outside access](../core/outside-access.md): plain http, for the model at home alone.
 - [Rules](../core/rules.md): the tap that a new connection takes.

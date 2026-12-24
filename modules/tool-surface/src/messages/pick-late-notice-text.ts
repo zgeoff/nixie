@@ -22,8 +22,8 @@ export interface LateSettledText {
   readonly mayHaveGone?: true;
 }
 
-// The words a thread reads; an end that reads as a settled action; a result that only the
-// regular tools have words for; or a wait for an action that has not settled, which the outbox offers
+// The words a thread reads; an end that reads as a settled action; a result that only the regular
+// tools have words for; or a wait for an action that has not settled, which the outbox offers
 // again.
 export type LateNoticeText =
   | { readonly kind: 'text'; readonly text: string; readonly type: LateNoticeType }

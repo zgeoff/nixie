@@ -97,6 +97,23 @@ test('it starts with the encoder folder set, which nixie check-encoder reads in 
   });
 });
 
+test('it starts with a folder for the copies of requests', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_FILES_DIR: '/data/files',
+      NIXIE_REQUEST_COPIES_DIR: '/data/files-copies',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { filesDir: '/data/files', requestCopiesDir: '/data/files-copies' },
+  });
+});
+
 test('it starts with the files folder set, so the files keep their bytes there', () => {
   const picked = pickNixieSettings(
     readNixieSettings({

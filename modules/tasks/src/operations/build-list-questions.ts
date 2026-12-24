@@ -64,8 +64,8 @@ export interface ListQuestionsOptions {
   ) => Promise<readonly StartedTask[]>;
 }
 
-// The questions that wait on the caller's own thread, and on each task
-// that thread started. Only tasks knows which tasks those are, so the kernel learns nothing of them.
+// The questions that wait on the caller's own thread, and on each task that thread started. Only
+// tasks knows which tasks those are, so the kernel learns nothing of them.
 export function buildListQuestions(
   options: ListQuestionsOptions,
 ): Operation<TasksScope, ListQuestionsInput, z.infer<typeof listQuestionsOutput>> {

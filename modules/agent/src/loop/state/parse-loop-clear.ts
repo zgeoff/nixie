@@ -7,6 +7,7 @@ import type { ToolUseOutcome } from '../types.ts';
 import { KEPT_FILES_SCHEMA } from './kept-files-schema.ts';
 import type {
   ClearReason,
+  CompactionCause,
   LoopRecord,
   OpeningReason,
   RecordBase,
@@ -17,6 +18,7 @@ import type {
 
 const STOPS = ['end', 'tool_uses', 'output_cap', 'refusal'] as const satisfies readonly Stop[];
 const PURPOSES = ['turn', 'compaction'] as const satisfies readonly RequestPurpose[];
+const COMPACTION_CAUSES = ['threshold'] as const satisfies readonly CompactionCause[];
 const REQUEST_CUTS = ['restart', 'forget', 'user'] as const satisfies readonly RequestCut[];
 
 const RENEWAL_REASONS = [
@@ -43,7 +45,7 @@ const TURN_OUTCOMES = [
   'limit',
 ] as const satisfies readonly TurnOutcome[];
 
-const TOOL_USE_OUTCOMES = [
+export const TOOL_USE_OUTCOMES = [
   'done',
   'refused',
   'denied',
@@ -58,7 +60,6 @@ const TOOL_USE_OUTCOMES = [
   'revoked',
   'failed',
   'stopped',
-  'over-limit',
   'diverged',
   'over-limit',
   'gated',
@@ -122,6 +123,7 @@ const requestStarted = z.object({
   requestID: z.string(),
   purpose: z.enum(PURPOSES),
   cutBy: z.string().exactOptional(),
+  isFull: z.literal(true).exactOptional(),
   contextWindow: z.number(),
   choice,
 });
@@ -179,6 +181,8 @@ const compacted = z
     turnID: z.string().nullable(),
     requestID: z.string().nullable(),
     zone: zone.nullable(),
+    cause: z.enum(COMPACTION_CAUSES).exactOptional(),
+    tokensBefore: z.number().exactOptional(),
   })
   .refine((summary) => summary.zone !== null || summary.turnID === null, { path: ['zone'] });
 

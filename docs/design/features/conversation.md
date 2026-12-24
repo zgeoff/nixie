@@ -131,13 +131,14 @@ restarts before it answers.
 
 - [Threads](../core/thread-steps.md): the runner, and any message by its ID.
 - [The agent](../core/agent.md), [what a message shows the model](../core/agent-pictures.md) and
-  [its reads](../core/agent-asks-and-reads.md).
+  [its reads](../../architecture/asks-and-reads.md).
 - [Files](../core/files.md): uploads, and `opensUploads` for the conversation's thread.
 - [The web client](../core/web-client.md): unsent messages, and the confirmation of a forget.
 - [The web server](../core/web-server.md): one press, one action.
 - [Events and forgetting](../core/events-and-forgetting.md), and
   [backup](../core/backup-and-health.md) for when a forget has left storage.
-- [Request copies](../core/request-copies.md), for the records of what the model was sent.
+- [Request copies](../../architecture/request-copies.md), for the records of what the model was
+  sent.
 
 ## Open choices
 

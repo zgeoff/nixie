@@ -124,8 +124,8 @@ function collectBranches(schema: SchemaNode | null): readonly SchemaNode[] {
   return branches.filter((branch) => isRecord(branch));
 }
 
-// zod writes a field that may be null as an anyOf of the field and null. The issue's words read it as the
-// field with a list of types, so its pattern, constant and options stay in reach.
+// zod writes a field that may be null as an anyOf of the field and null. The issue's words read it
+// as the field with a list of types, so its pattern, constant and options stay in reach.
 function mergeNullable(schema: SchemaNode): SchemaNode {
   const branches = collectBranches(schema);
   const [field, empty] = branches;

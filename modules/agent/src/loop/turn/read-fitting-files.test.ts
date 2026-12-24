@@ -161,3 +161,58 @@ test("it opens the next turn with a message that wakes nobody when its pictures 
 
   expect(ctx.readShown()).toStrictEqual([['a', 'b'], ['a', 'b'], ['c']]);
 });
+
+test('it opens the next turn with a message that wakes nobody behind pictures that are for later', async () => {
+  const ctx = await setupTest();
+
+  const held = ctx.scriptHeld({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] });
+
+  ctx.script({ text: 'Dug.' }, { text: 'Ferns.' });
+
+  await ctx.show('Dig here', 'ab');
+
+  await held.entered;
+
+  await ctx.show('Tomorrow', 'c', { atMs: 86_400_000 });
+  await ctx.say('By the way.', false);
+
+  held.release();
+
+  await ctx.settle();
+
+  expect(ctx.readShown()).toStrictEqual([['a', 'b'], ['a', 'b'], ['c']]);
+});
+
+test('it opens the next turn after a crash too with a message that wakes nobody and whose pictures had no room', async () => {
+  const ctx = await setupTest();
+
+  const held = ctx.scriptHeld({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] });
+  const last = ctx.scriptHeld({ text: 'Dug.' });
+
+  ctx.script({ text: 'Ferns.' });
+
+  await ctx.show('Dig here', 'ab');
+
+  await held.entered;
+
+  await ctx.show('And this', 'c', false);
+
+  held.release();
+
+  await last.entered;
+
+  // The next read of what waits comes once the turn has ended.
+  ctx.hooks.reading = () => {
+    delete ctx.hooks.reading;
+
+    return ctx.crash();
+  };
+
+  last.release();
+
+  await ctx.settle();
+  await ctx.waitForStart();
+  await ctx.settle();
+
+  expect(ctx.readShown()).toStrictEqual([['a', 'b'], ['a', 'b'], ['c']]);
+});

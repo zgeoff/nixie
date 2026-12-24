@@ -135,8 +135,8 @@ test('it keeps a value known while another hold of the same one lasts', () => {
   expect(scrub.scrubText('the beetroot-key')).toBe('the [secret removed]');
 });
 
-// The leak tests of a settled result. The scrub reads the text of a result, so each row's content is
-// the JSON a result keeps.
+// The leak tests of a settled result. The scrub reads the text of a result, so each row's content
+// is the JSON a result keeps.
 test.each([
   {
     title: 'cuts a value from the content and the typed reply, down to nested lists and keys',

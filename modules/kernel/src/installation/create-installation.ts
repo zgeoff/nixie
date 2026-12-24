@@ -57,7 +57,8 @@ export interface Creation<
     actors: Readonly<Record<Role, Actor>>,
   ) => BuiltInstallation<Role, Features, Services>;
 
-  // Actors to keep with these IDs, such as those of an imported log. Every other role gets a new ID.
+  // Actors to keep with these IDs, such as those of an imported log. Every other role gets a new
+  // ID.
   readonly importedActors?: readonly ImportedActor[];
 
   // What activation keeps beside the installation, read once in the activation commit after every

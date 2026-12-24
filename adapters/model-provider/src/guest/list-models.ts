@@ -15,7 +15,7 @@ export function listModels(): Readonly<Record<string, readonly ListedModel[]>> {
     anthropic: collectModels(anthropicProvider()),
     openai: collectModels(openaiProvider()),
     chatgpt: collectModels(openaiCodexProvider()),
-    openrouter: collectModels(openrouterProvider()),
+    openrouter: collectModels(openrouterProvider()).filter((model) => canAnswer(model.id)),
   };
 }
 
@@ -47,4 +47,19 @@ function toListed(model: Model<Api>): ListedModel {
     rates: toListedRates(model),
     ...(model.input.includes('image') ? {} : { pictures: null }),
   };
+}
+
+// The provider package still lists these. OpenRouter serves the first four no more, and the last one
+// picks models that refuse its request.
+const GONE: ReadonlySet<string> = new Set([
+  'google/gemini-2.5-pro-preview',
+  'inclusionai/ling-3.0-flash',
+  'nvidia/nemotron-3-nano-30b-a3b',
+  'scaledown/toolcall-fast:free',
+  'openrouter/pareto-code',
+]);
+
+// A batch model takes only requests whose answers come hours later.
+function canAnswer(id: string): boolean {
+  return !id.endsWith(':batch') && !GONE.has(id);
 }

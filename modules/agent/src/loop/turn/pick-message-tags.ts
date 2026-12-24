@@ -8,8 +8,8 @@ export interface MessageTags {
   readonly messageType?: string;
 }
 
-// The message's short ID and type, for the input record's clear part, which holds no words: a
-// value that is not a plain token is left out, and the message shows without it.
+// The message's short ID and type, for the input record's clear part, which holds no words: a value
+// that is not a plain token is left out, and the message shows without it.
 export function pickMessageTags(message: ThreadMessage): MessageTags {
   const shortID = message.shortID;
   const messageType = message.messageType;

@@ -12,8 +12,8 @@ export interface NixieTasksOptions extends Omit<
   readonly prices: NixieTaskPrices;
 }
 
-// The family each question lists under for the assistant. Every other operation's
-// question is an action.
+// The family each question lists under for the assistant. Every other operation's question is an
+// action.
 const QUESTION_FAMILY: Readonly<Record<string, QuestionFamily>> = {
   'skills.write': 'skill',
   'skills.edit': 'skill',

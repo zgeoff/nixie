@@ -1,7 +1,7 @@
 import type { ToolSurfaceOptions } from '@heynixie/tool-surface';
 
-// How the assistant and its tasks read the tools of the kernel's operations, whose own words name no
-// conversation or task.
+// How the assistant and its tasks read the tools of the kernel's operations, whose own words name
+// no conversation or task.
 export const TOOL_WORDING = {
   'kernel.withdraw': {
     name: 'proposal_withdraw',

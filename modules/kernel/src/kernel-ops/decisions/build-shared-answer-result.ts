@@ -1,4 +1,5 @@
 import { match } from 'ts-pattern';
+import { PRIVATE_REASON } from '../../act/constants.ts';
 import type { ActionResult, AnswerResult } from '../../types.ts';
 
 // An answer reaches whoever answered and stays in the answer's own record. A private result is shown
@@ -14,8 +15,6 @@ export function buildSharedAnswerResult(answer: AnswerResult): AnswerResult {
 
   return answer;
 }
-
-const PRIVATE_REASON = 'The reason is private.';
 
 function buildSharedResult(result: ActionResult): ActionResult {
   if (!('isPrivate' in result) || !result.isPrivate) {

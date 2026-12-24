@@ -191,6 +191,8 @@ still name the file to look at it again.
   limit, so you know what to leave out.
 - A message whose pictures don't fit beside those of the turn ends the request's batch, as a full
   one does in [the agent](agent.md). It opens the next turn, with what came after it.
+- A request names each picture's file among what it quotes, so a forget of the picture removes
+  [the copy](../../architecture/request-copies.md) that you kept of the request.
 - A forget of a file cuts a request that shows its picture or its name, as [the agent](agent.md)
   says. The transaction that keeps the answer looks for each file once more.
 - A message with a file and no words starts a turn, and context sources get an empty text.

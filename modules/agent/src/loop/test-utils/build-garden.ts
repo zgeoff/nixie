@@ -2,7 +2,7 @@ import { defineFeature, done } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { z } from 'zod';
 import { agent } from '../service/agent.ts';
-import type { ModelRequestEnd, ModelTurnEnd } from '../service/types.ts';
+import type { ModelRequestEnd, ModelTurnEnd, SummaryTarget } from '../service/types.ts';
 import type { GardenHooks, GardenOptions, GardenStart } from './types.ts';
 
 export interface GardenParts {
@@ -36,12 +36,19 @@ export function buildGarden(parts: GardenParts) {
   const dug = parts.dug;
   const facts = parts.facts;
   const onRequestEnded = options.onRequestEnded;
+  const renderCompaction = options.renderCompaction;
 
   const work = agent.modelThreads.use<GardenScope>({
     slots: options.slots ?? 1,
     renderSystem: () => Promise.resolve(hooks.persona ?? facts.persona),
     ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
     ...(options.runsWhileHeld === undefined ? {} : { runsWhileHeld: options.runsWhileHeld }),
+    ...(renderCompaction === undefined
+      ? {}
+      : {
+          renderCompaction: (_tx: unknown, threadID: string, summary: SummaryTarget) =>
+            Promise.resolve(renderCompaction(threadID, summary.words)),
+        }),
     onReplied: async (tx, reply) => {
       await tx.append({
         kind: 'garden.logged',
@@ -74,6 +81,7 @@ export function buildGarden(parts: GardenParts) {
   // Work for the garden that a request reads with nothing behind it.
   const chore = threads.messages.type({ endsBatch: true, value: z.object({ text: z.string() }) });
   const messages = threads.messages.use({ chore });
+  const questions = agent.asks.use<GardenScope>();
 
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
@@ -93,7 +101,7 @@ export function buildGarden(parts: GardenParts) {
             .execute(),
       },
     ],
-    uses: { messages, work },
+    uses: { messages, questions, work },
   });
 
   const dig = kit.operation({
@@ -204,7 +212,7 @@ export function buildGarden(parts: GardenParts) {
     projections: [log],
   });
 
-  return { feature, work, messages };
+  return { feature, work, messages, questions };
 }
 
 function pickImpact() {

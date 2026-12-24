@@ -10,8 +10,8 @@ export const REMINDER_EVENT_KINDS = [
 
 export const REMINDER_SUBJECT_TYPE = 'reminders.reminder';
 
-// The timers service keeps each key under the name of the feature that set it. The import
-// writes the same key.
+// The timers service keeps each key under the name of the feature that set it. The import writes
+// the same key.
 export const REMINDER_TIMER_TOPIC = 'reminders';
 
 // Reminders stay inside nixie: a delivery goes into the conversation, never out.

@@ -1,5 +1,5 @@
-// The time a reminder was set for as the model reads it, in the owner's zone, with the year
-// only when it is not the current one there: "Sat 8 May, 18:00, Sydney".
+// The time a reminder was set for as the model reads it, in the owner's zone, with the year only
+// when it is not the current one there: "Sat 8 May, 18:00, Sydney".
 export function formatDueTime(dueAtMs: number, zone: string, nowMs: number): string {
   const due = splitParts(dueAtMs, zone);
   const year = due.year === splitParts(nowMs, zone).year ? '' : ` ${due.year}`;

@@ -47,7 +47,12 @@ const describedPayload = z.object({ sentence: z.string(), fields: z.array(summar
 // A routine read keeps no result, and an action whose operation keeps its results to itself holds
 // only that.
 const settledPayload = z.union([
-  z.object({ result: KERNEL_OP_SCHEMAS.actionResult }),
+  z.object({
+    result: KERNEL_OP_SCHEMAS.actionResult,
+
+    // The same result with the private words it leaves out.
+    opened: KERNEL_OP_SCHEMAS.actionResult.exactOptional(),
+  }),
   z.object({ routine: z.literal(true) }),
   z.object({ kept: z.literal('kind') }),
 ]);

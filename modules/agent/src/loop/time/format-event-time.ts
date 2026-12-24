@@ -1,8 +1,8 @@
 import { formatZoneCity } from './format-zone-city.ts';
 import { pickMessageZone } from './pick-message-zone.ts';
 
-// When something happened outside the conversation: "Tue 14 Oct, 10:03, Sydney". It
-// uses British names, which shorten September to "Sept", and never gives the year.
+// When something happened outside the conversation: "Tue 14 Oct, 10:03, Sydney". It uses British
+// names, which shorten September to "Sept", and never gives the year.
 export function formatEventTime(atMs: number, timeZone: string): string {
   const zone = pickMessageZone(timeZone, 'UTC');
 

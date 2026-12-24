@@ -41,6 +41,17 @@ export type {
   WordsReader,
 } from './words/types.ts';
 
+export type { AgentReads } from './loop/service/create-agent-reads.ts';
+export type { Answered, Ask, Asks, NoAnswer } from './loop/asks/types.ts';
+
+export type {
+  CallQuery,
+  ThreadCall,
+  ThreadCalls,
+  TranscriptRef,
+  TurnView,
+} from './loop/reads/types.ts';
+
 export type { Outage } from './loop/turn/types.ts';
 export { formatClockText } from './loop/time/format-clock-text.ts';
 export { formatMessageTime } from './loop/time/format-message-time.ts';
@@ -57,4 +68,7 @@ export type {
   TranscriptEntry,
   TranscriptInput,
   WriteUpdate,
+  HookTransactions,
+  OpenedTranscript,
+  SentCopy,
 } from './loop/types.ts';

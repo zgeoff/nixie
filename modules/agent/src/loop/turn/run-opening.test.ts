@@ -500,3 +500,49 @@ test('it shows a block that opens a transcript with its title when a later turn 
     text: expect.stringContaining('\n## Rules\n\nShut the gate.\n'),
   });
 });
+
+test.each([
+  { name: 'a block', isStatus: {} },
+  { name: 'a status line', isStatus: { isStatus: true } as const },
+])(
+  'it erases $name that quotes what a late result changed, once the result is forgotten',
+  async (row) => {
+    const ctx = await setupTest({
+      readContext: () => [
+        (query) =>
+          Promise.resolve(
+            query.changed.map((change) => ({
+              title: 'Set before',
+              text: `You set "${change.text}" on Sunday too.`,
+              sources: [],
+              ...row.isStatus,
+            })),
+          ),
+      ],
+    });
+
+    ctx.hooks.changed = { operation: 'reminders.set', text: 'Post the letter' };
+
+    ctx.script({ text: 'It is set.' }, { text: 'Still here.' });
+
+    const late = await ctx.tell('The reminder is set.');
+
+    await ctx.settle();
+
+    const before = await ctx.readRecordTexts();
+
+    await ctx.forget(late);
+    await ctx.say('Are you there?');
+    await ctx.settle();
+
+    const after = await ctx.readRecordTexts();
+
+    expect({
+      before: before.filter((text) => text.includes('on Sunday too')).length,
+      after: after.filter((text) => text.includes('on Sunday too')).length,
+      sent: ctx.requests.map((request) =>
+        JSON.stringify(request.messages).includes('on Sunday too'),
+      ),
+    }).toStrictEqual({ before: 1, after: 0, sent: [true, false] });
+  },
+);

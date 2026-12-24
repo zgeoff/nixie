@@ -118,6 +118,22 @@ async function setupTest() {
         }),
       ),
 
+    // Opens a thread with a message that wakes nobody.
+    openQuiet: async (key: string) => {
+      await testHost.write(bench.feature, (tx) =>
+        bench.work.open(tx.wired, { id: 'call', cause: [{ type: 'bench.job', id: 'job-1' }] }),
+      );
+
+      await testHost.write(post, (tx) =>
+        kit.uses.messages.deliver(tx.wired, 'call', 'text', {
+          key,
+          value: { text: key },
+          copies: [],
+          wake: false,
+        }),
+      );
+    },
+
     // Opens a thread and wakes it, and returns once nothing moves.
     call: async () => {
       await testHost.write(bench.feature, (tx) =>
@@ -469,4 +485,58 @@ test("it steps at once for the user's message that came as the step of a full tu
   await ctx.call();
 
   expect(steps).toStrictEqual([1, 1]);
+});
+
+test('it steps again for a waking message that a step left behind one that wakes nobody', async () => {
+  const ctx = await setupTest();
+
+  const steps: string[] = [];
+
+  ctx.script.runStep = async (step) => {
+    const [oldest] = await step.unread();
+
+    steps.push(JSON.stringify(oldest?.value));
+
+    const messages = oldest === undefined ? [] : [oldest];
+
+    await step.commit((tx) => tx.take(messages));
+  };
+
+  await ctx.openQuiet('by the way');
+  await ctx.ring('ring');
+
+  await waitForQuiet();
+
+  expect(steps).toStrictEqual(['{"text":"by the way"}', '{"text":"ring"}']);
+});
+
+test('it steps again at once when a step finished an earlier turn, left a waking message and asked for a time that is due', async () => {
+  const ctx = await setupTest();
+
+  const steps: number[] = [];
+
+  ctx.script.runStep = async (step) => {
+    const unread = await step.unread();
+
+    steps.push(unread.length);
+
+    if (steps.length !== 2) {
+      await step.commit((tx) => tx.take(unread));
+    }
+
+    if (steps.length === 1) {
+      return { nextAtMs: ctx.clock.now() + 60_000, isTurnOpen: true, isTurnFull: true };
+    }
+
+    return steps.length === 2 ? { nextAtMs: ctx.clock.now() } : undefined;
+  };
+
+  await ctx.call();
+  await ctx.ring('again');
+
+  ctx.clock.advance(60_000);
+
+  await waitForQuiet();
+
+  expect(steps).toStrictEqual([1, 1, 1]);
 });

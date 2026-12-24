@@ -4,6 +4,7 @@ import type { NewsItem } from '../render/render-news.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
+import { collectLeftBehind } from './collect-left-behind.ts';
 import { collectNews } from './collect-news.ts';
 import type { ToldNews } from './collect-news.ts';
 import { collectOfferedNames } from './collect-offered-names.ts';
@@ -11,6 +12,7 @@ import { collectRetriedTurns } from './collect-retried-turns.ts';
 import { collectToldHolds } from './collect-told-holds.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
 import { pickRestore } from './pick-restore.ts';
+import { pickTurnRoom } from './pick-turn-room.ts';
 import { pickWords } from './pick-words.ts';
 import { readToldTools } from './read-told-tools.ts';
 import { toNewsWords } from './to-news-words.ts';
@@ -19,6 +21,10 @@ import type { Definitions, StepRun, UnreadMessage } from './types.ts';
 export interface NewTurn {
   readonly turnID: string;
   readonly messages: readonly UnreadMessage[];
+
+  // Every message that waited as the turn took its own, those too. A hold is told once, at the first
+  // turn after it, so it counts one that it kept back and that the turn had no room for.
+  readonly unread: readonly UnreadMessage[];
 }
 
 // Tells the turn what happened outside the conversation, in the transaction that keeps its messages,
@@ -39,7 +45,8 @@ export async function writeNews(
 
   const toldTools = await readToldTools(tx, run.allRecords);
 
-  const dueAtMs = collectDueTimes(run.records, turn);
+  const waited = collectWaited(run.allRecords, turn.unread);
+  const dueAtMs = collectDueTimes(run.records, turn, waited);
   const events = turn.messages.filter((message) => message.messageType === EVENTS_TYPE);
 
   const pastHolds = await readPastHolds(tx, run);
@@ -65,7 +72,7 @@ export async function writeNews(
       holds: pastHolds,
       records: run.records,
       turnID: turn.turnID,
-      messages: turn.messages,
+      messages: waited,
       runsWhileHeld: step.runsWhileHeld,
     }),
     restore,
@@ -138,9 +145,30 @@ async function readRetried(tx: WriteTx<LoopScope>, records: readonly LoopRecord[
   }));
 }
 
+// The unread messages, where one that a full turn left behind is due from the end of that turn, though it
+// wakes nobody: the next turn was to open for it.
+function collectWaited(
+  records: readonly LoopRecord[],
+  unread: readonly UnreadMessage[],
+): readonly UnreadMessage[] {
+  const left = new Set(collectLeftBehind(unread, pickTurnRoom(records).leftBeforeSeq));
+
+  const ended = records.findLast((record) => record.kind === 'turn-ended');
+
+  return unread.map((message) =>
+    left.has(message) && ended !== undefined
+      ? { ...message, wakesAtMs: ended.atMs, dueAtMs: ended.atMs }
+      : message,
+  );
+}
+
 // When each message that wakes the thread was due, and when the turn took each it already holds.
-function collectDueTimes(records: readonly LoopRecord[], turn: NewTurn): readonly number[] {
-  const due = turn.messages.flatMap((message) =>
+function collectDueTimes(
+  records: readonly LoopRecord[],
+  turn: NewTurn,
+  waited: readonly UnreadMessage[],
+): readonly number[] {
+  const due = waited.flatMap((message) =>
     message.wakesAtMs === null || message.text === null
       ? []
       : [message.dueAtMs ?? message.wakesAtMs],

@@ -24,7 +24,12 @@ const choicesSchema = z.object({
   taskModels: z.record(nameSchema, taskModelSchema),
 });
 
+const untilSchema = z.object({ untilMs: z.int().nonnegative() });
+
 export const modelsValuesSchema = z.object({
   // null until the user first chooses.
   choices: choicesSchema.nullable(),
+
+  // Whether each request leaves a copy: always, until a time, or null for never.
+  keepCopies: z.union([z.literal('always'), untilSchema]).nullable(),
 });

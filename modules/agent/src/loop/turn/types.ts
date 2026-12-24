@@ -33,6 +33,7 @@ import type {
   LoopSettings,
   ModelRetry,
   ModelWait,
+  OpenedTranscript,
   WriteUpdate,
 } from '../types.ts';
 import type { SentRequest } from './run-model-request.ts';
@@ -81,6 +82,18 @@ export interface LoopRuntime {
   // Hears each request's end in the transaction that records it, whatever the thread itself does.
   // It never throws.
   readonly hearPriced: (wired: WiredTx, end: RequestEnded) => Promise<void>;
+
+  // Hears of a transcript in the transaction that opens it. It never throws.
+  readonly hearOpened: (
+    wired: WiredTx,
+    opened: Pick<OpenedTranscript, 'opened' | 'endedID'>,
+  ) => Promise<void>;
+
+  // Whether somebody hears what each request quotes.
+  readonly readsQuoted: boolean;
+
+  // The feature's own words that ask for a summary of about so many words, or null for the loop's.
+  readonly readCompactionBody: (words: number) => Promise<string | null>;
   readonly sleep: Clock['sleep'];
   readonly settings: LoopSettings;
 
@@ -101,10 +114,19 @@ export interface ReadBlock {
   readonly startSeq: number;
 }
 
+// What a record repeats, as the log follows it.
+export interface Reference {
+  readonly role: string;
+  readonly target: SubjectRef;
+}
+
 // What the context sources gave a turn, with the messages it was read for.
 export interface TurnContext {
   readonly inputs: readonly LoopRecord[];
   readonly blocks: readonly ReadBlock[];
+
+  // The late results whose change the sources heard, which any block may quote with no source for it.
+  readonly repeated: readonly Reference[];
 }
 
 // A turn under way when nixie begins to stop goes on until its signal aborts, so it hears no closing.
@@ -141,6 +163,9 @@ export interface ThreadStep {
   // The user ended the turn that this step ran. The step hears one interrupt, so it opens no other
   // turn: the next step does, and can be interrupted afresh.
   readonly isInterrupted: () => boolean;
+
+  // A pause leaves the thread to the user, so a turn opens only for a message of theirs that is due.
+  readonly isForUser: boolean;
 
   // Aborts at the first forget of anything after this place in the log.
   readonly forgotten: (sinceSeq: number) => AbortSignal;
@@ -285,8 +310,9 @@ export interface StepRun {
   // Every record of the thread.
   readonly allRecords: readonly LoopRecord[];
 
-  // The place in the log before which a message that is still unread had no room in a full request.
-  readonly leftBeforeSeq: number;
+  // The open turn takes no more messages before its next request. The request keeps it, so what waits as
+  // it goes out opens the next turn, after a restart too.
+  readonly isTurnFull: boolean;
 
   // The log's last forget as the step read the records.
   readonly forgetSeq: number;
@@ -298,9 +324,6 @@ export type Moved =
   | 'continue'
   | 'wait'
   | 'recheck'
-
-  // Go on, and run another turn in this step: the one that opened took no message that was due.
-  | 'owe-turn'
 
   // The rules refuse the place of the step's model, so nothing was sent.
   | { readonly blockedBy: ModelWait };

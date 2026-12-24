@@ -15,10 +15,12 @@ import { buildInputDigest } from './build-input-digest.ts';
 import { buildPolicyFacts } from './build-policy-facts.ts';
 import { FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
+import { isPrivateEnd } from './is-private-end.ts';
 import { judgeAction } from './judge-action.ts';
 import type { Judgement } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
 import type { ActInput } from './parse-act-input.ts';
+import { readHeldPrivacy } from './read-action-privacy.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { readKeptEdits } from './read-kept-edits.ts';
@@ -28,6 +30,7 @@ import type { ActDeps, CardContacts, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { writeAnsweredAsk } from './write-answered-ask.ts';
 import { writeEditedInput } from './write-edited-input.ts';
+import { writeFailed } from './write-failed.ts';
 import { ActionStoppedError } from './write-new-action.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeSettled } from './write-settled.ts';
@@ -121,9 +124,19 @@ async function runApproval(
   }
 
   if (judged.kind === 'failed') {
+    const failed = {
+      kind: 'failed',
+      actionID: request.actionID,
+      reason: judged.reason,
+    } as const;
+
+    const privacy = await deps.context.read((ktx) =>
+      readHeldPrivacy(deps, ktx, request.actionID, [request.input]),
+    );
+
     return {
       kind: 'not-run',
-      result: { kind: 'failed', actionID: request.actionID, reason: judged.reason },
+      result: isPrivateEnd(failed, privacy) ? { ...failed, isPrivate: true } : failed,
     };
   }
 
@@ -185,12 +198,14 @@ async function runApproval(
 
   if (prepared.kind === 'failed') {
     return writeResume(deps, request, { isClaimed: true, approved }, (ktx) =>
-      writeSettled(
-        ktx,
-        request.actionID,
-        { kind: 'failed', actionID: request.actionID, reason: prepared.reason },
-        prepared.reads,
-      ),
+      writeFailed(deps, ktx, {
+        actionID: request.actionID,
+        isShared: true,
+        installed,
+        value: input.value,
+        reason: prepared.reason,
+        reads: prepared.reads,
+      }),
     );
   }
 
@@ -480,12 +495,14 @@ async function writeApproved(
   }
 
   if (judged.kind === 'failed') {
-    return writeSettled(
-      ktx,
-      request.actionID,
-      { kind: 'failed', actionID: request.actionID, reason: judged.reason },
-      [...approved.prepared.reads, ...judged.reads],
-    );
+    return writeFailed(deps, ktx, {
+      actionID: request.actionID,
+      isShared: true,
+      installed: approved.installed,
+      value: approved.value,
+      reason: judged.reason,
+      reads: [...approved.prepared.reads, ...judged.reads],
+    });
   }
 
   if (judged.ruling.kind === 'deny' && judged.ruling.canRetry === true && !approved.isClaimed) {

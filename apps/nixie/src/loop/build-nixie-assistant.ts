@@ -12,6 +12,7 @@ import { createReminders } from '@heynixie/reminders';
 import type { createRules } from '@heynixie/rules';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { SandboxHost } from '@heynixie/sandboxes';
+import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
 import { threads } from '@heynixie/threads';
 import { createTime } from '@heynixie/time';
@@ -29,6 +30,7 @@ import { makeFenceSource } from '../start/make-fence-source.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import { pickTaskTools } from '../tasks/pick-task-tools.ts';
+import { buildNixieAsks } from './build-nixie-asks.ts';
 import { collectFeatureNames } from './collect-feature-names.ts';
 import { IDLE_WAKE_SENTENCE } from './constants.ts';
 import { makeContextReader } from './make-context-reader.ts';
@@ -53,6 +55,7 @@ export interface NixieReach {
 
 export interface NixieAssistantNeeds {
   readonly files: FilesService;
+  readonly vault: Pick<SecretsService, 'scrubText' | 'scanText'>;
   readonly ruling: Pick<ReturnType<typeof createRules>, 'readTaskProposal' | 'takeBackTask'>;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
@@ -194,6 +197,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   const guest = parts.model?.sandboxes?.kind;
+  const copies = needs.modelChoice.copies;
 
   // With no model the service still owns the transcript and agent.thread, which install and import
   // need, and each turn waits for a model.
@@ -208,6 +212,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     watchedThreadID: CONVERSATION_THREAD_ID,
     modelWakesOn: ['models.provider', 'models.settings', 'secrets.secret', 'rules.rule'],
     onRequestPriced: needs.modelChoice.noteRequestEnded,
+    ...(copies === null ? {} : { onRequestSent: copies.keepCopy }),
+    asks: buildNixieAsks({
+      readSandboxHost: needs.readSandboxHost,
+      readModel: needs.modelChoice.readModel,
+    }),
+    scrubText: needs.vault.scrubText,
+    scanText: needs.vault.scanText,
     readContext: makeContextReader({
       nowMs: () => parts.clock.now(),
       ownerName,
@@ -239,8 +250,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     // Opens the conversation's thread when nothing has yet.
     openConversation: chatting.open,
 
-    // The tools a task may hold, each with the operation it runs, which an import checks each carried
-    // task against.
+    // The tools a task may hold, each with the operation it runs, which an import checks each
+    // carried task against.
     listTaskTools: () =>
       listTools().map((tool) => ({ name: tool.name, operation: tool.operation })),
     features: [

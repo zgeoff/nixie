@@ -14,10 +14,19 @@ import type { Moved, StepRun } from './types.ts';
 import { writeForgottenAnswer } from './write-forgotten-answer.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
-// Sends the transcript with the summary instruction after it. A summary is text the model wrote,
-// so it copies nothing and a forget leaves it alone. A failed request or an answer that is no
-// summary leaves the transcript as it is. The turn's wakes stay out.
-export async function runCompaction(run: StepRun, turnID: string): Promise<Moved> {
+export interface AskedSummary {
+  readonly turnID: string;
+
+  // The tokens of the transcript, or null when its provider reported none.
+  readonly contextTokens: number | null;
+}
+
+// Sends the transcript with the summary instruction after it. A summary is text the model wrote, so
+// it copies nothing and a forget leaves it alone. A failed request or an answer that is no summary
+// leaves the transcript as it is. The turn's wakes stay out.
+export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<Moved> {
+  const turnID = asked.turnID;
+
   const built = await readModelRequest({
     ...run,
     records: run.records.filter(
@@ -30,9 +39,13 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
   }
 
   const settings = run.runtime.settings;
+  const words = pickSummaryWords(settings.summaryTokens);
+
+  const body = await run.runtime.readCompactionBody(words);
 
   const instruction = renderCompactionInstruction({
-    summaryTokens: settings.summaryTokens,
+    body,
+    words,
     ownerName: run.runtime.ownerName,
     blockID: toBlockID(turnID),
     at: formatMessageTime(run.ctx.atMs, run.runtime.timeZone, run.ctx.atMs),
@@ -72,7 +85,7 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
     startedSeq: sent.startedSeq,
     sentTo: sent.sentTo,
     purpose: 'compaction',
-    error: null,
+    error: isSummary ? null : 'unknown',
     usage: sent.event.usage ?? null,
     isFree: false,
   };
@@ -90,7 +103,7 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
     const kind = isSummary ? LOOP_KINDS.compacted : LOOP_KINDS.requestEnded;
 
     const parts = isSummary
-      ? buildCompacted(ended, summary, run.runtime.timeZone)
+      ? buildCompacted(ended, summary, { ...asked, zone: run.runtime.timeZone })
       : buildNoSummary(ended);
 
     if (isSummary) {
@@ -110,9 +123,24 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
   return 'continue';
 }
 
-function buildCompacted(ended: RequestEnded, summary: string, zone: string): EventParts {
+// About 0.7 words to a token keeps a summary under its token target.
+function pickSummaryWords(summaryTokens: number): number {
+  return Math.max(50, Math.round((summaryTokens * 0.7) / 50) * 50);
+}
+
+interface CompactedAt extends Pick<AskedSummary, 'contextTokens'> {
+  readonly zone: string;
+}
+
+function buildCompacted(ended: RequestEnded, summary: string, at: CompactedAt): EventParts {
   return {
-    clear: { turnID: ended.turnID, requestID: ended.requestID, zone },
+    clear: {
+      turnID: ended.turnID,
+      requestID: ended.requestID,
+      zone: at.zone,
+      cause: 'threshold',
+      ...(at.contextTokens === null ? {} : { tokensBefore: at.contextTokens }),
+    },
     payload: { summary },
   };
 }

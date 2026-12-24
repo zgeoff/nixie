@@ -5,7 +5,8 @@
   [0071](../../decisions/0071-a-narrow-agent-layer.md)
 - **Read with:** [outside access](outside-access.md),
   [events and forgetting](events-and-forgetting.md),
-  [what a message shows the model](agent-pictures.md), [asks and reads](agent-asks-and-reads.md)
+  [what a message shows the model](agent-pictures.md),
+  [asks and reads](../../architecture/asks-and-reads.md)
 
 The agent runs a model on a feature's threads. It keeps the transcript in the event log, builds each
 request from it, runs the tools that the answer asks for, and picks up after a crash. That loop is
@@ -96,7 +97,7 @@ clear part of each event, each field optional but zone
   agent.request-started  choice, the whole ModelChoice. The turn keeps the newest one
   agent.tool-use-ended   actionID, hasChanged, loads (the names of the tools it loaded)
   agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
-  agent.compacted        zone, null only in an import, cause 'threshold' | 'overflow', tokensBefore, tokensAfter
+  agent.compacted        zone, null only in an import, cause, only 'threshold' so far, and tokensBefore. A read derives what the summary left
 sealed part
   agent.opened           tools, as built: the whole form of each tool that started loaded or was carried in
   agent.opened           groups, each with its name, about, isFromOutside and waiting
@@ -299,7 +300,7 @@ sent with.
 
 - A request takes at most 64 messages, and ends at a message whose type has `endsBatch`. What is
   left unread opens the next turn, even when it wakes nobody, and nothing that came after it joins
-  the turn that is open.
+  the turn that is open. A pause, a hold or a stop keeps that turn back, as it does any other.
 - News and forgotten messages don't count toward the 64. News right behind a task's brief comes with
   it.
 - A brief that wakes nobody waits for its task's time. The request then takes the messages up to the
@@ -415,7 +416,7 @@ sent with.
 ## Out of scope
 
 - Questions with no thread, and what other features read, which
-  [asks and reads](agent-asks-and-reads.md) designs.
+  [asks and reads](../../architecture/asks-and-reads.md) describes.
 - Marks, files and pictures in a message, which [what a message shows the model](agent-pictures.md)
   designs.
 - How a request reaches a provider at home or through a plan, which model providers owns.

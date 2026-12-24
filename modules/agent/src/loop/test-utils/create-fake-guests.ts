@@ -14,6 +14,9 @@ export interface FakeGuests {
 
   // Runs as a sandbox opens, so a test can fail the open or never answer it.
   opening: (signal: AbortSignal | undefined) => Promise<void>;
+
+  // Runs as a sandbox closes.
+  closing: () => Promise<void>;
 }
 
 const SERVICE_KEY = 'guests';
@@ -29,40 +32,47 @@ export function createFakeGuests(): FakeGuests {
   const fake: FakeGuests = {
     log,
     opening: () => Promise.resolve(),
-    service: { key: SERVICE_KEY, start: () => ({}) },
-    guest: {
-      service: SERVICE_KEY,
-      [useKey]: { bind: () => () => {} },
-      open: async (key, options) => {
-        await fake.opening(options?.signal);
+    closing: () => Promise.resolve(),
 
-        if (!held.has(key)) {
-          made.count += 1;
+    // Both are built for each host that reads them, as a new process would.
+    get service() {
+      return { key: SERVICE_KEY, start: () => ({}) };
+    },
+    get guest(): GuestUse {
+      return {
+        service: SERVICE_KEY,
+        [useKey]: { bind: () => () => {} },
+        open: async (key, options) => {
+          await fake.opening(options?.signal);
 
-          held.set(key, made.count);
-        }
+          if (!held.has(key)) {
+            made.count += 1;
 
-        const name = `${key} ${String(held.get(key))}`;
+            held.set(key, made.count);
+          }
 
-        log.push(`open ${name}`);
+          const name = `${key} ${String(held.get(key))}`;
 
-        return {
-          ...buildIdleGuest(),
-          sandboxID: name,
-          close: () => {
-            log.push(`close ${name}`);
+          log.push(`open ${name}`);
 
-            return Promise.resolve();
-          },
-        };
-      },
-      remove: (_wired, key) => {
-        if (held.delete(key)) {
-          log.push(`remove ${key}`);
-        }
+          return {
+            ...buildIdleGuest(),
+            sandboxID: name,
+            close: async () => {
+              log.push(`close ${name}`);
 
-        return Promise.resolve();
-      },
+              await fake.closing();
+            },
+          };
+        },
+        remove: (_wired, key) => {
+          if (held.delete(key)) {
+            log.push(`remove ${key}`);
+          }
+
+          return Promise.resolve();
+        },
+      };
     },
   };
 

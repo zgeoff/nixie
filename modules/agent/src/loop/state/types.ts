@@ -23,6 +23,8 @@ export type RenewalReason = Exclude<OpeningReason, 'first' | 'fresh' | 'compacti
 // fresh starts a transcript that holds nothing of the one before, where the rest rebuild it.
 export type ClearReason = RenewalReason | 'fresh';
 
+export type CompactionCause = 'threshold';
+
 export interface ToolUseRef {
   readonly id: string;
   readonly name: string;
@@ -51,7 +53,18 @@ export interface KeptFiles {
   readonly pictures?: readonly KeptFile[];
 }
 
-// The loop's one table. Each row is a projection of one loop event and holds no words.
+// An ask that is out now.
+export interface AskRow {
+  request_id: string;
+  feature: string;
+  role: string;
+  provider: string;
+  model: string;
+  started_at_ms: number;
+  started_seq: number;
+}
+
+// Each row is a projection of the agent's events and holds no words.
 export interface LoopTables {
   readonly agent_records: {
     event_id: string;
@@ -61,7 +74,11 @@ export interface LoopTables {
     kind: string;
     clear_json: string;
     erased: number;
+
+    // The subjects whose words the event copies or quotes, as an array of references.
+    references_json: string;
   };
+  readonly agent_asks: AskRow;
 }
 
 export interface RecordBase {
@@ -159,6 +176,9 @@ export type LoopRecord = RecordBase &
         // The message that cut the retry's wait short before this request, so it cuts no other.
         readonly cutBy?: string;
 
+        // It had no room for a message that waited as it went out.
+        readonly isFull?: true;
+
         // The context window of the model it went to.
         readonly contextWindow: number;
 
@@ -247,6 +267,12 @@ export type LoopRecord = RecordBase &
 
         // null in a summary that an import wrote, which each transcript shows in the zone it opened in.
         readonly zone: string | null;
+
+        // Why nixie asked for the summary, left out by a summary that an import brought.
+        readonly cause?: CompactionCause;
+
+        // The tokens of the transcript that the summary took the place of.
+        readonly tokensBefore?: number;
       }
     | { readonly kind: 'interrupt'; readonly turnID: string }
 

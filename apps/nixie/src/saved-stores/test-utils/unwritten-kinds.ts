@@ -7,6 +7,8 @@ const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in thr
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
+  'agent.ask-ended': 'no feature of the story asks a model a question yet',
+  'agent.ask-started': 'no feature of the story asks a model a question yet',
   'agent.cursor': 'only the one-time import writes it, and the story starts from a new install',
   'code.run-imported':
     'only the one-time import writes it, straight into the log, and no operation or worker of a running nixie does',
@@ -31,6 +33,10 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
   'models.connect-failed': 'the story asks no provider for a code to sign in with',
   'models.connect-started': 'the story asks no provider for a code to sign in with',
+  'models.copy-dropped': 'the story sets no folder for copies of requests, so nixie keeps none',
+  'models.copy-kept': 'the story sets no folder for copies of requests, so nixie keeps none',
+  'models.copy-removed': 'the story sets no folder for copies of requests, so nixie keeps none',
+  'models.copy-staged': 'the story sets no folder for copies of requests, so nixie keeps none',
   'models.key-refused': 'the story sends no model request that a provider could refuse',
   'models.key-taken': 'the story sets up no key file',
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',

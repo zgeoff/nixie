@@ -41,8 +41,8 @@ export async function readActionResult(
   return result.kind === 'done' ? resolveChanged(deps, ktx, result) : result;
 }
 
-// Says that the text went because it grew old, and that this is no error, so that the model tells it
-// from one a forget erased.
+// Says that the text went because it grew old, and that this is no error, so that the model tells
+// it from one a forget erased.
 const EXPIRED_REASON =
   'the result of this action expired: it is old enough that it was removed, which is no error';
 

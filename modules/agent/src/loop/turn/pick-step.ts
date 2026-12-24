@@ -17,6 +17,7 @@ import { hasTooManyPictures } from './has-too-many-pictures.ts';
 import { isFailedCompaction } from './is-failed-compaction.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
 import { isUncountedEnd } from './is-uncounted-end.ts';
+import { pickOpenRequest } from './pick-open-request.ts';
 import { pickOpening } from './pick-opening.ts';
 import type { OpeningFacts } from './pick-opening.ts';
 
@@ -101,8 +102,8 @@ export interface StepFacts extends OpeningFacts {
   readonly hasContext: boolean;
 
   // The thread is there for good, as a conversation is. It is warned before compaction, and it
-  // retries a passing failure with no limit. A thread that works for a run is told of no compaction,
-  // and each of its failed requests counts toward the limit.
+  // retries a passing failure with no limit. A thread that works for a run is told of no
+  // compaction, and each of its failed requests counts toward the limit.
   readonly isLasting: boolean;
 
   // The newest message that waits behind the open turn, or null. On a lasting thread it cuts one
@@ -134,7 +135,7 @@ export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step
 
   const turnID = turn.turnID;
   const turnRecords = turn.records;
-  const open = findOpenRequest(turnRecords);
+  const open = pickOpenRequest(turnRecords);
 
   if (open !== null) {
     return { kind: 'close-request', turnID, ...open };
@@ -184,38 +185,6 @@ export function collectOpenTurn(records: readonly LoopRecord[]): OpenTurn | null
   }
 
   return { turnID: first.turnID, records: after };
-}
-
-type OpenRequest = Omit<Extract<Step, { readonly kind: 'close-request' }>, 'kind' | 'turnID'>;
-
-function findOpenRequest(records: readonly LoopRecord[]): OpenRequest | null {
-  const started = records.findLast((record) => record.kind === 'request-started');
-
-  if (started === undefined || started.kind !== 'request-started') {
-    return null;
-  }
-
-  const isClosed = records.some(
-    (record) =>
-      (record.kind === 'message' ||
-        record.kind === 'request-ended' ||
-        record.kind === 'compacted') &&
-      record.requestID === started.requestID,
-  );
-
-  if (isClosed) {
-    return null;
-  }
-
-  const choice = started.choice;
-
-  return {
-    requestID: started.requestID,
-    purpose: started.purpose,
-    startedAtMs: started.atMs,
-    startedSeq: started.seq,
-    sentTo: { provider: choice.provider, model: choice.model },
-  };
 }
 
 // The newest answer's tool uses, each answered before the next request goes.
@@ -303,9 +272,9 @@ function pickRefusalEnd(
   });
 }
 
-// rebuild: the model refused the newest request for its size. final: that request was also the first
-// one, cuts aside, on a transcript that a refusal for size rebuilt. The turn's
-// requests before its newest rebuild or summary went out on another transcript.
+// rebuild: the model refused the newest request for its size. final: that request was also the
+// first one, cuts aside, on a transcript that a refusal for size rebuilt. The turn's requests
+// before its newest rebuild or summary went out on another transcript.
 function pickOverflow(turn: readonly LoopRecord[]): 'rebuild' | 'final' | null {
   const index = turn.findLastIndex(
     (record) => record.kind === 'compacted' || record.kind === 'renewed',
