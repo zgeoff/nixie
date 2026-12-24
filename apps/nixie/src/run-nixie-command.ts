@@ -236,11 +236,12 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   });
 
   const webDir = settings.NIXIE_WEB_DIR ?? null;
+  const backupDir = settings.NIXIE_BACKUP_DIR ?? null;
 
   try {
     const deps = { clock, ids: systemIDs, log };
 
-    return await runNixieStart(io, { ...picked.settings, webDir }, deps);
+    return await runNixieStart(io, { ...picked.settings, webDir, backupDir }, deps);
   } catch (error) {
     // Left to the runtime, it would print the error's message.
     log('nixie.failed', { ...toErrorFields(error) }, 'error');

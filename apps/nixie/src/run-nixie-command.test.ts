@@ -979,26 +979,39 @@ test('it backs up the store itself when a crashed nixie left its socket behind',
   });
 });
 
+test('it refuses to back up a stopped nixie into the folder it shares with the backup job', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const shared = ctx.writeFilesFolder('shared', {});
+  const saved = join(shared, '202612240900');
+
+  const code = await ctx.run(['backup', '--to', saved], { NIXIE_BACKUP_DIR: shared });
+
+  expect({ code, line: ctx.lines.at(-1), isWritten: existsSync(saved) }).toStrictEqual({
+    code: 1,
+    line: expect.stringMatching(/^refused folder-reserved: .*202612240900 is in .*shared, /u),
+    isWritten: false,
+  });
+});
+
 test.each([
-  ['stopped', false],
-  ['running', true],
+  ['on', {}],
+  ['off', { NIXIE_BACKUP_EVERY: 'off' }],
 ])(
-  'it refuses to back up a %s nixie into the folder it shares with the backup job',
-  async (_case, isRunning) => {
+  'it refuses to back up a running nixie into the folder it shares with the backup job, with scheduled backups %s',
+  async (_case, schedule) => {
     const ctx = setupTest();
 
     await ctx.writeInstalledStore();
 
     const shared = ctx.writeFilesFolder('shared', {});
-    const settings = { NIXIE_BACKUP_DIR: shared };
-
-    if (isRunning) {
-      await ctx.startRunning(settings);
-    }
-
     const saved = join(shared, '202612240900');
 
-    const code = await ctx.run(['backup', '--to', saved], settings);
+    await ctx.startRunning({ NIXIE_BACKUP_DIR: shared, ...schedule });
+
+    const code = await ctx.run(['backup', '--to', saved]);
 
     expect({ code, line: ctx.lines.at(-1), isWritten: existsSync(saved) }).toStrictEqual({
       code: 1,

@@ -267,12 +267,12 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
   address would get new keys, and the old ones would stay with nobody told. Unfinished data doesn't
   count, because withdrawing the first set can leave some at the right address with no keys.
 - It ships nothing while the key repository holds keys whose store shares no line of history with
-  the set, because they are the only keys to another nixie's backups. Two such stores can sit on one
-  storage when you install nixie again and start it before you restore, or when a second nixie has a
-  copy of the settings. A restored store keeps its earlier lines, so its sets still replace the
-  keys. The job looks again before it removes older keys, in case another nixie wrote its first keys
-  meanwhile. Keys with no line in their tags count as another nixie's. The failure says to restore
-  the newest of those backups, or to give both repositories new addresses to start afresh.
+  the set, because they are the only keys to another nixie's backups. Two such stores can share the
+  repositories when you install nixie again and start it before you restore, or when a second nixie
+  has a copy of the settings. A restored store keeps its earlier lines, so its sets still replace
+  the keys. The job looks again before it removes older keys, in case another nixie wrote its first
+  keys meanwhile. Keys with no line in their tags count as another nixie's. The failure says to
+  restore the newest of those backups, or to give both repositories new addresses to start afresh.
 - The keys of a removed snapshot count as gone only when storage holds no pack that the key
   repository's index leaves out, because restic reports success when storage refuses to delete a
   pack. Until the keys go, each set fails, and its forget stays open. Leftover bytes of the data
@@ -310,8 +310,8 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 ### Folders you name
 
 - `nixie backup` refuses a folder inside the shared folder with `folder-reserved`, because nixie
-  removes sets from there. It refuses one inside the files folder in the same way, because the job
-  would ship the backup's keys beside the data.
+  removes sets from there, or does once you turn scheduled backups on. It refuses one inside the
+  files folder in the same way, because the job would ship the backup's keys beside the data.
 - `nixie export` refuses a file inside the files folder with `path-reserved`, because the job would
   ship the log in clear text.
 - Each looks at the real path, with every link resolved, and writes to that same path.
@@ -422,6 +422,9 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - **A restored nixie refuses to start when its sign-out failed, or its result expired after a year
   under the hold.** Its key gives the same answer at each start. The refusal says to back the store
   up and restore that backup, which loses nothing.
+- **Two copies of one store that both run can remove each other's keys.** The job can't tell a
+  second copy from a store that you restored from an older backup, which must replace the keys. The
+  runbook says to give each its own repositories.
 - **Storage that keeps deleted files keeps forgotten keys.** nixie can't see that, and says
   `complete`. The runbook says to turn that setting off for the keys.
 - **The 30-day check reads the names of the files, and no bytes.** Only a fetch finds out that
