@@ -31,11 +31,16 @@ export function formatRetryWait(wait: RetryWait): string {
 }
 
 function formatModelWait(waitsFor: ModelWait['waitsFor']): string {
-  return match(waitsFor.kind)
+  return match(waitsFor)
     .with(
-      'sandbox-host',
+      { kind: 'sandbox-host' },
       () =>
         'nixie can’t answer yet, because the sandbox host that it reaches the model through isn’t ready. nixie goes on by itself once the host is ready.',
+    )
+    .with(
+      { kind: 'model' },
+      { kind: 'place' },
+      (wait) => `nixie can’t answer yet. ${wait.text} nixie goes on by itself once that changes.`,
     )
     .exhaustive();
 }

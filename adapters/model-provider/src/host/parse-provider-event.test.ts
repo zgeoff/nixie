@@ -22,7 +22,13 @@ function setupTest() {
     kind: 'answer',
     message,
     stop: 'tool_uses',
-    usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 5, outputTokens: 3 },
+    usage: {
+      inputTokens: 10,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 5,
+      cacheWriteHourTokens: 2,
+      outputTokens: 3,
+    },
   } as const;
 
   return { answer };
@@ -31,7 +37,7 @@ function setupTest() {
 test.each([
   { kind: 'text-delta', text: 'Pe' },
   { kind: 'reasoning-delta', text: 'Th' },
-  { kind: 'failed', error: 'rate_limit', detail: 'slow down' },
+  { kind: 'failed', error: 'rate_limit', detail: 'slow down', retryAtMs: 1_700_000_000_000 },
   { kind: 'failed', error: 'sandbox', detail: 'the guest failed: out of file handles' },
 ])('it accepts a well-formed $kind frame as it is', (frame) => {
   expect(parseProviderEvent(frame)).toStrictEqual(frame);
@@ -51,6 +57,14 @@ test.each([
     name: 'a memory kill that the guest claims',
     frame: { kind: 'failed', error: 'out_of_memory', detail: 'the guest ran out of memory' },
   },
+  {
+    name: 'a retry time that is not a whole number',
+    frame: { kind: 'failed', error: 'rate_limit', detail: '', retryAtMs: 'soon' },
+  },
+  {
+    name: 'a cost that is no mark of a free request',
+    frame: { kind: 'failed', error: 'rate_limit', detail: '', isFree: 'yes' },
+  },
   { name: 'an unknown failure kind', frame: { kind: 'failed', error: 'teapot', detail: '' } },
 ])('it refuses $name', (row) => {
   expect(parseProviderEvent(row.frame)).toBeNull();
@@ -61,6 +75,19 @@ test.each([
   {
     name: 'a negative token count',
     patch: { usage: { inputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: -1 } },
+    messagePatch: {},
+  },
+  {
+    name: 'more cache writes for an hour than cache writes',
+    patch: {
+      usage: {
+        inputTokens: 1,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 4,
+        cacheWriteHourTokens: 5,
+        outputTokens: 1,
+      },
+    },
     messagePatch: {},
   },
   { name: 'a message from the user', patch: {}, messagePatch: { role: 'user' } },

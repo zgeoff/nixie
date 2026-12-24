@@ -1,7 +1,7 @@
 import { onTestFinished } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { streamModelAnswer } from '@heynixie/model-provider';
+import { createDeploymentProvider, streamModelAnswer } from '@heynixie/model-provider';
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
@@ -128,17 +128,20 @@ export async function writeJourneyModel(
       readGuestScript: readModelGuest,
     },
     direct: {
-      bootstrap: {
-        profile: {
-          api: 'anthropic-messages',
-          model: MODEL,
-          baseURL: origin,
-          credential: { kind: 'api_key' },
-          effort: 'medium',
-          cacheLifetime: 'short',
-        },
-        contextWindow: CONTEXT_WINDOW,
-      },
+      providers: [
+        createDeploymentProvider({
+          profile: {
+            api: 'anthropic-messages',
+            model: MODEL,
+            baseURL: origin,
+            credential: { kind: 'api_key' },
+            effort: 'medium',
+            cacheLifetime: 'short',
+          },
+          contextWindow: CONTEXT_WINDOW,
+        }),
+      ],
+      first: { choice: { provider: 'home', model: MODEL, effort: 'medium' } },
       harness: (profile) => ({
         stream: (request, signal) =>
           streamModelAnswer(

@@ -427,6 +427,41 @@ test('it drops an answer that a hook refused when a message it read is forgotten
   });
 });
 
+test('it drops an answer that a hook refused once a message from before the summary, which it read, is forgotten', async () => {
+  const ctx = await setupTest({ contextWindow: 1000 });
+
+  ctx.script(
+    {
+      text: 'Noted.',
+      usage: { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+    },
+    { text: 'We talked about the garden.' },
+    { text: 'The spare key is under the oak.' },
+    { text: 'Hello.' },
+  );
+
+  const forgotten = await ctx.say('The spare key is under the oak.');
+
+  await ctx.settle();
+
+  ctx.hooks.replied = () => Promise.reject(new Error('the shelf is full'));
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  delete ctx.hooks.replied;
+
+  await ctx.forget(forgotten);
+
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
+  const log = await ctx.readLog();
+
+  expect(log).toStrictEqual(['said: Noted.', 'turn finished', 'said: Hello.', 'turn finished']);
+});
+
 test('it tries a hook that throws again with the same answer, and asks the model for no other', async () => {
   const ended: string[] = [];
 
@@ -1228,6 +1263,44 @@ test('#readModelWait gives what a turn waits for in place of its retry, and noth
       { kind: 'model-wait', ...about, waitsFor: { kind: 'sandbox-host' } },
       { kind: 'retry-wait-ended', ...about },
     ],
+  });
+});
+
+test('#healthCheck is not ready from the first refused credential, a restart included, until the model answers again', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } }, { text: 'Hello.' });
+
+  const before = await ctx.checkHealth();
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  const refused = await ctx.checkHealth();
+
+  await ctx.restart();
+
+  const restarted = await ctx.checkHealth();
+
+  await ctx.connect('greenhouse');
+  await ctx.settle();
+
+  // A restarted turn looks for its model again within a minute.
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  const notReady = {
+    isReady: false,
+    reason:
+      "The conversation's last model request failed, the last because the provider refused the credential.",
+  };
+
+  expect({ before, refused, restarted, after: await ctx.checkHealth() }).toStrictEqual({
+    before: { isReady: true },
+    refused: notReady,
+    restarted: notReady,
+    after: { isReady: true },
   });
 });
 

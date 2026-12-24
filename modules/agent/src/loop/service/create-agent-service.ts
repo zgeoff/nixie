@@ -1,11 +1,12 @@
-import type { Scope, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { PartReport, Scope, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { Step } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { AGENT_SERVICE } from '../../constants.ts';
-import type { ThreadMessage } from '../../types.ts';
+import type { ModelChoice, ThreadMessage } from '../../types.ts';
 import { bindShortIDs } from '../../words/bind-short-ids.ts';
 import { buildLoopFeature } from '../build-loop-feature.ts';
 import { DEFAULT_LOOP_SETTINGS } from '../constants.ts';
+import { readRecordsSinceAnswer } from '../state/read-records-since-answer.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import { removeGuests } from '../state/remove-guests.ts';
 import { removeTranscript } from '../state/remove-transcript.ts';
@@ -14,21 +15,24 @@ import { buildSilentEndTool } from '../turn/build-silent-end-tool.ts';
 import { pickCurrentTranscript } from '../turn/pick-current-transcript.ts';
 import { pickRetry } from '../turn/pick-retry.ts';
 import { collectOpenTurn } from '../turn/pick-step.ts';
+import { pickTurnsReport } from '../turn/pick-turns-report.ts';
 import { runThreadWork } from '../turn/run-thread-work.ts';
 import type { KnownTurn, LoopRuntime, ProcessStart, WorkContext } from '../turn/types.ts';
 import { writeInterrupt } from '../turn/write-interrupt.ts';
+import type { LoopModel, ModelWait } from '../types.ts';
 import { attachKey, isAttachable } from './attach-key.ts';
 import type { AgentPorts, RunningThreads } from './attach-key.ts';
 import { buildStepThread } from './build-step-thread.ts';
 import { createGuestHolder } from './create-guest-holder.ts';
+import { createWaitingThreads } from './create-waiting-threads.ts';
 import { openChosenProvider } from './open-chosen-provider.ts';
 import { runUntilHeard } from './run-until-heard.ts';
-import type { AgentOptions, AgentService, MessageReader } from './types.ts';
+import type { AgentOptions, AgentService, ChosenModel, MessageReader } from './types.ts';
 
 // What the rules know a model's request by.
 const MODEL_WORK = 'models.step';
 
-// The agent as a service: it owns the transcript and agent.thread, and runs no worker of its own. A
+// The agent as a service: it owns the transcript and agent.thread, and its one worker only wakes turns that wait for a model. A
 // feature's runner, which the threads service steps, calls it for each step.
 export function createAgentService<Profile>(options: AgentOptions<Profile>): AgentService {
   const active = new Map<string, AbortController>();
@@ -56,7 +60,16 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
   const knownTurns = new Map<string, KnownTurn>();
 
-  type Reads = Pick<AgentService, 'readOpenTurnID' | 'readRetry' | 'wordForUser'>;
+  const waiting = createWaitingThreads();
+
+  const settings = {
+    ...DEFAULT_LOOP_SETTINGS,
+    silentAfterMs: options.silentAfterMs ?? DEFAULT_LOOP_SETTINGS.silentAfterMs,
+  };
+
+  type Reads = Pick<AgentService, 'readOpenTurnID' | 'readRetry' | 'wordForUser'> & {
+    readonly readTurnsReport: () => Promise<PartReport>;
+  };
 
   const held: { reads: Reads | null } = { reads: null };
   const contextOperations = options.contextOperations ?? [];
@@ -64,6 +77,15 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
   return {
     key: AGENT_SERVICE,
     owner: loop.feature,
+    healthCheck: {
+      part: 'turns',
+      weight: 'advice',
+      check: () => {
+        invariant(held.reads !== null, 'the agent has not started');
+
+        return held.reads.readTurnsReport();
+      },
+    },
     readOpenTurnID: (threadID) => {
       invariant(held.reads !== null, 'the agent has not started');
 
@@ -120,6 +142,14 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
         readOpenTurnID: (threadID) =>
           readTranscript(threadID, (records) => collectOpenTurn(records)?.turnID ?? null),
         readRetry: (threadID) => readTranscript(threadID, pickRetry),
+        readTurnsReport: () =>
+          context.read((tx) =>
+            loop.readPort(tx.wired, async (ltx) => {
+              const records = await readRecordsSinceAnswer(ltx, options.watchedThreadID);
+
+              return pickTurnsReport(records);
+            }),
+          ),
         wordForUser: async (wired, message, threadID) => {
           const worded = await surface.wordMessage(wired, message, {
             threadID,
@@ -175,32 +205,87 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           },
         };
 
-        const runtime: LoopRuntime = {
-          readModel: async () => {
-            const chosen = await read((wired) => options.readModel(wired, feature, threadID));
+        const readChosen = (inTurn: ModelChoice | null) =>
+          read((wired) =>
+            options.readModel(wired, {
+              feature,
+              threadID,
+              ...(inTurn === null ? {} : { inTurn }),
+            }),
+          );
 
-            return chosen === null || 'waitsFor' in chosen
-              ? chosen
-              : {
-                  openProvider: (signal) =>
-                    openChosenProvider(chosen, {
-                      harness: options.harness,
-                      openGuest: guests.open,
-                      openNetwork: () =>
-                        context.openNetwork({
-                          feature,
-                          work: MODEL_WORK,
-                          reaches: [chosen.reach],
-                          runsWhileHeld: running.options.runsWhileHeld !== undefined,
-                          signal,
-                        }),
-                    }),
-                  model: chosen.model,
-                  contextWindow: chosen.contextWindow,
-                  ...(chosen.isCurrent === undefined ? {} : { isCurrent: chosen.isCurrent }),
-                };
-          },
+        const openProvider = async (
+          chosen: ChosenModel<Profile>,
+          signal: AbortSignal,
+        ): ReturnType<LoopModel['openProvider']> => {
+          // Before the look at the rules, so a rule that changes meanwhile is heard.
+          waiting.add(threadID, running.lookAgain);
+
+          const opened = await openChosenProvider(chosen, {
+            harness: options.harness,
+            openGuest: guests.open,
+            openNetwork: () =>
+              context.openNetwork({
+                feature: chosen.owner ?? feature,
+                work: MODEL_WORK,
+                reaches: chosen.reaches,
+                runsWhileHeld: running.options.runsWhileHeld !== undefined,
+                signal,
+              }),
+          });
+
+          if (opened.kind === 'open') {
+            waiting.remove(threadID);
+          }
+
+          return opened;
+        };
+
+        const readModel = async (inTurn: ModelChoice | null): Promise<LoopModel | ModelWait> => {
+          waiting.add(threadID, running.lookAgain);
+
+          const kept = await readChosen(inTurn);
+
+          // A turn that can't go on with the model it began with takes whatever is chosen now.
+          const chosen = kept.kind === 'ready' || inTurn === null ? kept : await readChosen(null);
+
+          if (chosen.kind !== 'ready') {
+            return chosen;
+          }
+
+          waiting.remove(threadID);
+
+          return {
+            kind: 'ready',
+            openProvider: (signal) => openProvider(chosen, signal),
+            choice: chosen.choice,
+            provider: chosen.provider,
+            model: chosen.model,
+            contextWindow: chosen.contextWindow,
+          };
+        };
+
+        const runtime: LoopRuntime = {
+          readModel,
           guests,
+          sleep: (durationMs, signal) => context.clock.sleep(durationMs, signal),
+          hearPriced: async (wired, end) => {
+            const { scopeID: _scopeID, sentTo, ...ended } = end;
+
+            if (options.onRequestPriced !== undefined) {
+              const failure = await loop.hearPriced(wired, options.onRequestPriced, {
+                ...ended,
+                ...sentTo,
+                feature,
+                threadID,
+                run: step.thread.run,
+              });
+
+              if (failure !== null) {
+                context.log('agent.request_hook_failed', { threadID, error: failure }, 'warn');
+              }
+            }
+          },
 
           // Read for each turn, since a step may run several, and the user may change either between them.
           readDefinitions: async () => {
@@ -231,7 +316,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
             return step.act(`context/${readID}`, operation, input);
           },
           onUpdate: options.onUpdate ?? (() => {}),
-          settings: DEFAULT_LOOP_SETTINGS,
+          settings,
           timeZone: zone,
           ownerName: options.ownerName,
           active,
@@ -276,8 +361,11 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
         return [use[attachKey].attach(ports)];
       });
 
+      const lookAgain = loop.buildLookWorker(options.modelWakesOn ?? [], waiting.lookAgain);
+
       return {
         works: [MODEL_WORK],
+        workers: lookAgain === null ? [] : [lookAgain],
         stop: () => {
           for (const release of releases) {
             release();

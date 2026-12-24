@@ -6,8 +6,11 @@ import type { AnsweredRequest } from './types.ts';
 function setupTest() {
   const answer: AnsweredRequest = {
     kind: 'answer',
+    sentIDs: new Set(),
     requestID: 'r-1',
     startedAtMs: 1,
+    startedSeq: 1,
+    sentTo: { provider: 'scripted', model: 'scripted' },
     event: {
       kind: 'answer',
       message: {
@@ -30,6 +33,7 @@ function setupTest() {
       requestID: 'r-1',
       purpose: 'turn',
       contextWindow: 1000,
+      choice: { provider: 'greenhouse', model: 'greenhouse-1', effort: 'high' },
     },
     {
       seq: 2,

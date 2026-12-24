@@ -2,7 +2,6 @@ import { createModelWords, formatClockText, renderOutsideText } from '@heynixie/
 import type {
   AgentService,
   AgentSurface,
-  ChosenModel,
   Harness,
   Outage,
   SurfaceHost,
@@ -12,10 +11,10 @@ import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversati
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
 import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
-import type { Clock, Log, Reach, SubjectRef, WiredRead } from '@heynixie/kernel';
+import type { Clock, HealthCheck, Log, SubjectRef, WiredRead } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
-import type { ModelRole, RoleProfile } from '@heynixie/models';
+import type { createModels } from '@heynixie/models';
 import { createReminders } from '@heynixie/reminders';
 import type { PersistentKind, SandboxHost } from '@heynixie/sandboxes';
 import { skills } from '@heynixie/skills';
@@ -32,12 +31,11 @@ import { IDLE_WAKE_SENTENCE } from './constants.ts';
 import { SESSION_PARTS } from './session-parts.ts';
 import { TOOL_WORDING } from './tool-wording.ts';
 
-// Where each request's model comes from: the role's effective profile in the models feature, and
-// how a request on that profile goes out.
-interface NixieModelSource {
-  readonly readRole: (wired: WiredRead, role: ModelRole) => Promise<RoleProfile<ProviderProfile>>;
-  readonly send: ChosenModel<ProviderProfile>['send'];
-  readonly pickReach: (profile: ProviderProfile) => Reach;
+// Where each request's model comes from, and how the request goes out.
+interface NixieModelSource extends Pick<
+  ReturnType<typeof createModels<ProviderProfile>>,
+  'readModel' | 'noteRequestEnded'
+> {
   readonly harness: Harness<ProviderProfile>;
 
   // The kind of sandbox the harness sends from, or null for a harness that opens none.
@@ -100,7 +98,7 @@ export interface NixieAssistantOptions {
 // What is built after these features: the agent that words a message for the user, and the features
 // that the conversation reaches, which the capabilities table names once these are built.
 interface HeldAssistant {
-  agent: Pick<AgentService, 'wordForUser'> | null;
+  agent: Pick<AgentService, 'wordForUser' | 'healthCheck'> | null;
   features: readonly string[];
 }
 
@@ -236,8 +234,19 @@ export function buildNixieAssistantFeatures(
       log: options.log,
     });
 
+  const turnsCheck: HealthCheck = {
+    part: 'turns',
+    weight: 'advice',
+    check: (signal) => {
+      invariant(held.agent !== null, 'the assistant was used before its service was built');
+
+      return held.agent.healthCheck.check(signal);
+    },
+  };
+
   return {
     held,
+    turnsCheck,
     chatting,
     instructing,
     skilling,

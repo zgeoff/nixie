@@ -50,18 +50,23 @@ export function createTestConversation(options: TestConversationOptions) {
 
   const modelRead =
     replies === undefined
-      ? null
-      : {
+      ? ({ kind: 'model', provider: null, text: 'No model is chosen yet.' } as const)
+      : ({
+          kind: 'ready',
+          provider: 'orchard',
+          choice: { provider: 'orchard', model: 'orchard-large', effort: 'high' },
           profile: null,
+          isPriced: true,
           model: 'orchard-large',
           contextWindow: 200_000,
-          reach: { origin: 'https://models.orchard.test' },
+          reaches: [{ origin: 'https://models.orchard.test' }],
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
-        };
+        } as const);
 
   const running = agent.create({
     harness: () => scripted.provider,
     readModel: () => Promise.resolve(modelRead),
+    watchedThreadID: CONVERSATION_THREAD_ID,
     buildSurface: () => ({
       forStep: () => ({
         readTools: () => Promise.resolve({ loaded: [] }),

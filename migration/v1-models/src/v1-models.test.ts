@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ConversionResult } from '@heynixie/v1-import/extension';
 import { createV1TestSource } from '@heynixie/v1-import/test-utils';
-import { isRecord } from '@zgeoff/std';
 import { v1Models } from './v1-models.ts';
 
 function setupTest() {
@@ -15,8 +14,7 @@ function setupTest() {
   });
 
   const acts: { operation: string; input: unknown }[] = [];
-
-  const answers = new Map<string, ConversionResult>();
+  const answers: ConversionResult[] = [];
 
   // The importer never reads v1's store, so the source is empty.
   const v1 = createV1TestSource({ records: [], extraSQL: [] });
@@ -37,7 +35,9 @@ function setupTest() {
       return path;
     },
     missingPath: join(folder, 'missing.yaml'),
-    answer: (key: string, result: ConversionResult) => answers.set(key, result),
+    answerNext: (result: ConversionResult) => {
+      answers.push(result);
+    },
     check: (v1ConfigFile: string | null) => v1Models({ v1ConfigFile }).check(source),
     convert: (v1ConfigFile: string | null) => {
       const importer = v1Models({ v1ConfigFile });
@@ -46,19 +46,14 @@ function setupTest() {
         act: (_role, operation, input) => {
           acts.push({ operation, input });
 
-          const profileID =
-            isRecord(input) && typeof input['profileID'] === 'string' ? input['profileID'] : '';
-
-          return Promise.resolve(
-            answers.get(`${operation}:${profileID}`) ?? { kind: 'done', value: {} },
-          );
+          return Promise.resolve(answers.shift() ?? { kind: 'done', value: {} });
         },
       });
     },
   };
 }
 
-test('it sets each v1 profile, then the roles, as the owner, and lists a profile with no prices', async () => {
+test('it chooses the model of each role as the owner, and names each provider to connect', async () => {
   const ctx = setupTest();
 
   const path = ctx.writeConfig(`
@@ -66,19 +61,16 @@ models:
   profiles:
     daily:
       api: anthropic-messages
-      base_url: https://models.orchard.test/v1
+      base_url: https://api.anthropic.com
       credential: deployment:orchard
       model: orchard-large
       effort: high
-      context_window: 200000
-      prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 }
     quick:
-      api: anthropic-messages
-      base_url: https://models.orchard.test/v1
+      api: openai-responses
+      base_url: https://api.openai.com/v1
       credential: deployment:orchard
       model: orchard-small
       effort: low
-      context_window: 50000
   roles:
     conversation: daily
     task: quick
@@ -86,97 +78,71 @@ models:
 
   const report = await ctx.convert(path);
 
-  expect(report).toStrictEqual({
-    applied: [
-      {
-        what: 'models.profiles.daily',
-        detail: "on the deployment's model binding; its v1 credential reference was not read",
-      },
-      {
-        what: 'models.profiles.quick',
-        detail: "on the deployment's model binding; its v1 credential reference was not read",
-      },
-      { what: 'models.roles', detail: 'set conversation and task' },
-    ],
-    pending: [],
-    unrepresentable: [
-      {
-        what: 'models.limits',
-        detail:
-          "v1's day and month turn limits, unanswered request limit and model calls per turn, written or default, don't come over: v2 has no setting for them. Its task run limits convert through the tasks importer",
-      },
-      {
-        what: 'models.profiles.quick.prices',
-        detail:
-          'came over with no prices, so v2 prices none of its replies and a task with a dollar limit cannot run on it: set its prices in the app',
-      },
-    ],
+  expect({ report, operations: ctx.acts.map((act) => act.operation) }).toStrictEqual({
+    report: {
+      applied: [
+        { what: 'models.roles.conversation', detail: 'on the provider anthropic-key' },
+        { what: 'models.roles.task', detail: 'on the provider openai-key' },
+      ],
+      pending: [
+        {
+          what: 'models.connect.anthropic-key',
+          detail: 'the import brings no key: connect this provider in the app',
+        },
+        {
+          what: 'models.connect.openai-key',
+          detail: 'the import brings no key: connect this provider in the app',
+        },
+      ],
+      unrepresentable: [expect.objectContaining({ what: 'models.limits' })],
+    },
+    operations: ['models.choose', 'models.choose'],
   });
-
-  expect(ctx.acts.map((act) => act.operation)).toStrictEqual([
-    'models.set-profile',
-    'models.set-profile',
-    'models.set-roles',
-  ]);
 });
 
-test('it lists a profile on another route as unrepresentable, and leaves its role to the fallback', async () => {
+test.each([
+  {
+    name: 'waits for approval',
+    result: { kind: 'asked', questionShortID: 'q7' },
+    pending: ['models.roles.conversation', 'models.connect.anthropic-key'],
+    unrepresentable: ['models.limits', 'spendStop'],
+  },
+  {
+    name: 'is refused',
+    result: { kind: 'refused', detail: 'Claude, with an API key offers no orchard-large.' },
+    pending: [],
+    unrepresentable: ['models.limits', 'spendStop', 'models.roles.conversation'],
+  },
+] as const)('it lists a choice that $name, and v1 gateway pricing as not carried', async (row) => {
   const ctx = setupTest();
 
   const path = ctx.writeConfig(`
+spendStop:
+  gateway: orchard-gateway
 models:
   profiles:
     daily:
       api: anthropic-messages
-      base_url: https://models.orchard.test/v1
+      base_url: https://api.anthropic.com
       credential: deployment:orchard
       model: orchard-large
       effort: high
-      context_window: 200000
-      prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 }
-    elsewhere:
-      api: openai-responses
-      base_url: https://models.elsewhere.test/v1
-      credential: deployment:elsewhere
-      model: elsewhere-large
-      effort: high
-      context_window: 200000
   roles:
     conversation: daily
-    task: elsewhere
 `);
 
-  ctx.answer('models.set-profile:elsewhere', {
-    kind: 'refused',
-    detail: "A profile runs only on the deployment's model binding, and its api differs.",
-  });
+  ctx.answerNext(row.result);
 
   const report = await ctx.convert(path);
 
-  expect(report).toStrictEqual({
-    applied: [
-      {
-        what: 'models.profiles.daily',
-        detail: "on the deployment's model binding; its v1 credential reference was not read",
-      },
-      { what: 'models.roles', detail: 'set conversation' },
-    ],
-    pending: [],
-    unrepresentable: [
-      {
-        what: 'models.limits',
-        detail:
-          "v1's day and month turn limits, unanswered request limit and model calls per turn, written or default, don't come over: v2 has no setting for them. Its task run limits convert through the tasks importer",
-      },
-      {
-        what: 'models.profiles.elsewhere',
-        detail: "A profile runs only on the deployment's model binding, and its api differs.",
-      },
-      {
-        what: 'models.roles.task',
-        detail: "the profile it names didn't come over, so the role runs on its v2 fallback",
-      },
-    ],
+  expect({
+    applied: report?.applied,
+    pending: report?.pending.map((item) => item.what),
+    unrepresentable: report?.unrepresentable.map((item) => item.what),
+  }).toStrictEqual({
+    applied: [],
+    pending: [...row.pending],
+    unrepresentable: [...row.unrepresentable],
   });
 });
 
@@ -190,7 +156,7 @@ models:
   profiles:
     daily:
       api: anthropic-messages
-      base_url: https://models.orchard.test/v1
+      base_url: https://api.anthropic.com
       credential: deployment:plum-orchard-reference
       model: orchard-large
       effort: high
@@ -218,8 +184,7 @@ test('it reports that nothing was read when no v1 config file was given, and act
       unrepresentable: [
         {
           what: 'models',
-          detail:
-            'no v1 config file was read, so no model profile, role or price came over: set them in the app',
+          detail: 'no v1 config file was read, so no model came over: choose them in the app',
         },
       ],
     },
@@ -251,152 +216,6 @@ test('it refuses a v1 config file that is not YAML', async () => {
     {
       code: 'v1-config-unreadable',
       detail: "the v1 config file isn't YAML v1 could read: give the config.yaml v1 started with",
-    },
-  ]);
-});
-
-test('it lists the images and tool search of an applied profile as not carried over', async () => {
-  const ctx = setupTest();
-
-  const path = ctx.writeConfig(`
-models:
-  profiles:
-    daily:
-      api: anthropic-messages
-      base_url: https://models.orchard.test/v1
-      credential: deployment:orchard
-      model: orchard-large
-      effort: high
-      context_window: 200000
-      prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 }
-      images: { count: 10, bytes: 1000000 }
-      tool_search: false
-`);
-
-  const report = await ctx.convert(path);
-
-  expect(report?.unrepresentable).toStrictEqual([
-    {
-      what: 'models.limits',
-      detail:
-        "v1's day and month turn limits, unanswered request limit and model calls per turn, written or default, don't come over: v2 has no setting for them. Its task run limits convert through the tasks importer",
-    },
-    {
-      what: 'models.profiles.daily.images',
-      detail: 'v2 has no per-profile image limits',
-    },
-    {
-      what: 'models.profiles.daily.tool_search',
-      detail: 'v2 has no per-profile tool search setting',
-    },
-  ]);
-});
-
-test('it lists v1 gateway pricing as not carried, and each profile it left unpriced', async () => {
-  const ctx = setupTest();
-
-  const path = ctx.writeConfig(`
-spendStop:
-  gateway: orchard-gateway
-models:
-  profiles:
-    daily:
-      api: anthropic-messages
-      base_url: https://models.orchard.test/v1
-      credential: deployment:orchard
-      model: orchard-large
-      effort: high
-      context_window: 200000
-  roles:
-    conversation: daily
-`);
-
-  const report = await ctx.convert(path);
-
-  expect(report?.unrepresentable).toStrictEqual([
-    {
-      what: 'models.limits',
-      detail:
-        "v1's day and month turn limits, unanswered request limit and model calls per turn, written or default, don't come over: v2 has no setting for them. Its task run limits convert through the tasks importer",
-    },
-    {
-      what: 'spendStop',
-      detail:
-        "v2 has no model gateway to price replies, so each reply is priced from its profile's own prices",
-    },
-    {
-      what: 'models.profiles.daily.prices',
-      detail:
-        'came over with no prices, so v2 prices none of its replies and a task with a dollar limit cannot run on it: set its prices in the app',
-    },
-  ]);
-});
-
-test('it lists a role as pending when the profile it names waits for approval', async () => {
-  const ctx = setupTest();
-
-  const path = ctx.writeConfig(`
-models:
-  profiles:
-    daily:
-      api: anthropic-messages
-      base_url: https://models.orchard.test/v1
-      credential: deployment:orchard
-      model: orchard-large
-      effort: high
-      context_window: 200000
-      prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 }
-  roles:
-    conversation: daily
-`);
-
-  ctx.answer('models.set-profile:daily', { kind: 'asked', questionShortID: 'q7' });
-
-  const report = await ctx.convert(path);
-
-  expect(report?.pending).toStrictEqual([
-    { what: 'models.profiles.daily', detail: 'waits for the owner to approve it' },
-    {
-      what: 'models.roles.conversation',
-      detail:
-        'its profile waits for the owner to approve it: choose that profile for the role once it is approved',
-    },
-  ]);
-});
-
-test('it lists only the refusal of a refused profile, not the settings it would have dropped', async () => {
-  const ctx = setupTest();
-
-  const path = ctx.writeConfig(`
-models:
-  profiles:
-    elsewhere:
-      api: openai-responses
-      base_url: https://models.elsewhere.test/v1
-      credential: deployment:elsewhere
-      model: elsewhere-large
-      effort: high
-      context_window: 200000
-      images: { count: 10, bytes: 1000000 }
-      tool_search: false
-`);
-
-  ctx.answer('models.set-profile:elsewhere', {
-    kind: 'refused',
-    detail: "A profile runs only on the deployment's model binding, and its api differs.",
-  });
-
-  const report = await ctx.convert(path);
-
-  expect(report?.unrepresentable).toStrictEqual([
-    {
-      what: 'models.limits',
-      detail:
-        "v1's day and month turn limits, unanswered request limit and model calls per turn, written or default, don't come over: v2 has no setting for them. Its task run limits convert through the tasks importer",
-    },
-    {
-      what: 'models.profiles.elsewhere',
-      detail: "A profile runs only on the deployment's model binding, and its api differs.",
     },
   ]);
 });

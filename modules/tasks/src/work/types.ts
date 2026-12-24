@@ -1,7 +1,7 @@
 import type { ModelThreads } from '@heynixie/agent';
 import type { SubjectRef, WiredPort, WiredRead, WiredReadPort } from '@heynixie/kernel';
 import type { Threads, Waits } from '@heynixie/threads';
-import type { PriceAnswer, QuestionFamily, TaskTool } from '../types.ts';
+import type { FindPrice, QuestionFamily, TaskTool } from '../types.ts';
 import type { TASK_MESSAGE_TYPES } from './messages/task-message-types.ts';
 
 // What a task's prompt shows of nixie's own context. Each part is on unless the task was created
@@ -77,9 +77,9 @@ export interface CreateTasksOptions {
 
   // The user's configured name, such as your human.
   readonly ownerName: string;
-  readonly priceAnswer: PriceAnswer;
+  readonly findPrice: FindPrice;
 
-  // false while no prices are stored for the tasks' model, so no dollar limit can be kept.
+  // false while nixie knows no price for the tasks' model, so no dollar limit can be kept.
   readonly hasPrices: WiredReadPort<[], boolean>;
 
   // How many messages in a row threads may wake each other with, as the threads service counts them.

@@ -43,11 +43,12 @@ function renderMeter(meter: RunMeter): string {
     .with(
       'unpriced',
       () =>
-        `It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or the answer didn't say what it used. Make sure the model has a price, then raise the limit to let it go on. ${AT_MAXIMUM}`,
+        `It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or it ended without saying what it used. Choose a model with a known price, then raise the limit to let it go on. ${AT_MAXIMUM}`,
     )
     .with(
       'no-price',
-      () => 'It has a dollar limit, and its model has no price. Set a price to let it go on.',
+      () =>
+        "It has a dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to let it go on.",
     )
     .exhaustive();
 }

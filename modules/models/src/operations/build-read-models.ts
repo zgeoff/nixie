@@ -1,74 +1,75 @@
-import { done, field } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { ModelChoice } from '@heynixie/agent';
+import { done } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
+import { readChoices } from '../choices/read-choices.ts';
+import { readChosenModel } from '../choices/read-chosen-model.ts';
 import { READS_MODELS } from '../constants.ts';
-import { modelsSettings } from '../settings/models-settings.ts';
-import { readModelsState } from '../state/read-models-state.ts';
-import type { EffectiveProfile, ModelsOptions, ModelsScope, RouteProfile } from '../types.ts';
+import { readConnection } from '../providers/read-connection.ts';
+import type { AskedFor, ModelsDeps, ModelsScope, OfferedModel, Provider } from '../types.ts';
 
-const setEffectiveOutput = z.object({
-  kind: z.literal('set'),
-  from: z.enum(['stored', 'bootstrap', 'fallback']),
-  profileID: z.string().nullable(),
-  model: z.string(),
+const modelOutput = z.object({
+  id: z.string(),
+  name: z.string(),
   contextWindow: z.int(),
-  isPriced: z.boolean(),
-  issue: z.string().nullable(),
+  efforts: z.array(z.string()).describe('The usual one first.'),
+  prices: z
+    .object({ input: z.number(), output: z.number() })
+    .nullable()
+    .describe('Dollars for each million tokens, or null when nixie knows no price.'),
+  canPinUpstream: z.boolean(),
 });
 
-const invalidEffectiveOutput = z.object({ kind: z.literal('invalid'), issue: z.string() });
+const providerOutput = z.object({
+  id: z.string(),
+  name: z.string(),
+  state: z.enum(['connected', 'not-connected', 'ended', 'key-refused']),
+  fingerprint: z.string().nullable().describe('Tells one key from another. It shows none of it.'),
+  lastDay: z.string().nullable(),
+  asks: z
+    .string()
+    .nullable()
+    .describe('What to paste to connect it, or null when it takes no key here.'),
+  models: z.array(modelOutput),
+});
 
-const effectiveOutput = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('none') }),
-  invalidEffectiveOutput,
-  setEffectiveOutput,
-]);
-
-const bindingOutput = z.object({ api: z.string(), baseURL: z.string(), credential: z.string() });
-const pricesOutput = z.record(z.string(), z.json()).nullable();
-
-const profileOutput = z.object({
-  profileID: z.string(),
+const choiceOutput = z.object({
+  provider: z.string(),
   model: z.string(),
   effort: z.string(),
-  cacheLifetime: z.string().nullable(),
-  maxTokens: z.int().nullable(),
-  contextWindow: z.int(),
-  prices: pricesOutput,
-  issue: z.string().nullable(),
+  cacheFor: z.enum(['minutes', 'hour']).optional(),
+  upstream: z.string().optional(),
 });
 
-const rolesOutput = z.object({ conversation: z.string().nullable(), task: z.string().nullable() });
-const issueOutput = z.object({ key: z.string(), message: z.string() });
-const keysOutput = z.array(z.string());
+const waiting = z.string().nullable().describe('Why no request can go out now, or null.');
+const roleOutput = z.object({ choice: choiceOutput.nullable(), waiting });
 
-const changeOutput = z.object({
-  version: z.int(),
-  atMs: field.time(),
-  actorID: z.string(),
-  keys: keysOutput,
+const taskModelOutput = z.object({
+  choice: choiceOutput,
+  about: z.string(),
+  asksFirst: z.boolean(),
+  waiting,
 });
 
 const readModelsOutput = z.object({
-  version: z.int(),
-  binding: bindingOutput.nullable(),
-  profiles: z.array(profileOutput),
-  roles: rolesOutput,
-  effective: z.object({ conversation: effectiveOutput, task: effectiveOutput }),
-  issues: z.array(issueOutput),
-  changes: z.array(changeOutput),
+  providers: z.array(providerOutput),
+  conversation: roleOutput,
+  task: roleOutput.describe("With no choice, tasks run on the conversation's model."),
+  small: roleOutput.nullable(),
+  taskModels: z.record(z.string(), taskModelOutput),
+  issues: z.array(z.string()).describe("Stored choices that nixie can't read, so it ignores them."),
 });
 
-type ReadModelsOutput = z.infer<typeof readModelsOutput>;
+const readModelsInput = z.strictObject({});
 
-// Everything the owner's model settings page shows. It holds no key and no key path: the binding
-// names its route only.
-export function buildReadModels<Profile extends RouteProfile, Prices>(
-  options: ModelsOptions<Profile, Prices>,
-): Operation<ModelsScope, Record<string, never>, ReadModelsOutput> {
+// Everything the page for models shows. It holds no key, and nothing a key could be read from.
+export function buildReadModels<Profile>(
+  deps: ModelsDeps<Profile>,
+): Operation<ModelsScope, z.infer<typeof readModelsInput>, z.infer<typeof readModelsOutput>> {
   return {
-    description: 'Reads the model profiles, the profile each role runs on, and their prices.',
-    input: z.strictObject({}),
+    description:
+      'Reads the model providers, how each stands, the models it offers, and what everything runs on.',
+    input: readModelsInput,
     output: readModelsOutput,
     impact: () => READS_MODELS,
     describe: () => ({
@@ -77,65 +78,106 @@ export function buildReadModels<Profile extends RouteProfile, Prices>(
     }),
     sources: () => [],
     apply: async (tx) => {
-      const state = await readModelsState(tx, options);
-      const changes = await modelsSettings.audit(tx);
+      const read = await readChoices(tx, deps);
 
-      const route = options.bootstrap?.profile ?? null;
+      const choices = read.choices;
+
+      const readWait = async (asked: AskedFor) => {
+        const model = await readChosenModel(tx, deps, asked);
+
+        return model?.kind === 'waiting' ? model.text : null;
+      };
+
+      const readRole = async (role: 'conversation' | 'task' | 'small') => ({
+        choice: toChoiceOutput(choices[role]),
+        waiting: await readWait({ role }),
+      });
+
+      const taskModels = [];
+
+      for (const [name, model] of Object.entries(choices.taskModels)) {
+        taskModels.push([
+          name,
+          { ...model, choice: { ...model.choice }, waiting: await readWait({ taskModel: name }) },
+        ] as const);
+      }
 
       return done({
-        version: state.version,
-        binding:
-          route === null
-            ? null
-            : { api: route.api, baseURL: route.baseURL, credential: route.credential.kind },
-        profiles: Object.entries(state.values.profiles).map(([profileID, stored]) => {
-          const read = state.profiles.get(profileID);
-
-          return {
-            profileID,
-            model: stored.model,
-            effort: stored.effort,
-            cacheLifetime: stored.cacheLifetime,
-            maxTokens: stored.maxTokens,
-            contextWindow: stored.contextWindow,
-            prices: stored.prices,
-            issue: read?.kind === 'invalid' ? read.issue : null,
-          };
-        }),
-        roles: {
-          conversation: state.values.roles.conversation,
-          task: state.values.roles.task,
-        },
-        effective: {
-          conversation: toEffectiveSummary(state.effective('conversation')),
-          task: toEffectiveSummary(state.effective('task')),
-        },
-        issues: [...state.issues],
-        changes: changes.map((line) => ({
-          version: line.version,
-          atMs: line.atMs,
-          actorID: line.actorID,
-          keys: [...line.keys],
-        })),
+        providers: await readProviders(tx, deps),
+        conversation: await readRole('conversation'),
+        task: await readRole('task'),
+        small: choices.small === null ? null : await readRole('small'),
+        taskModels: Object.fromEntries(taskModels),
+        issues: read.issues.map((issue) => issue.message),
       });
     },
   };
 }
 
-function toEffectiveSummary<Profile extends RouteProfile, Prices>(
-  effective: EffectiveProfile<Profile, Prices>,
-): z.infer<typeof effectiveOutput> {
-  if (effective.kind !== 'set') {
-    return effective;
+function toChoiceOutput(choice: ModelChoice | null) {
+  return choice === null ? null : { ...choice };
+}
+
+type ProviderOutput = z.infer<typeof providerOutput>;
+
+async function readProviders<Profile>(
+  tx: ReadTx<ModelsScope>,
+  deps: ModelsDeps<Profile>,
+): Promise<ProviderOutput[]> {
+  const shown: ProviderOutput[] = [];
+
+  for (const provider of deps.providers) {
+    const connection = await readConnection(tx, provider, deps.credentials);
+
+    const isConnected = connection.row?.is_connected === 1;
+
+    shown.push({
+      id: provider.id,
+      name: provider.name,
+      state: connection.state,
+      fingerprint: isConnected ? (connection.row?.fingerprint ?? null) : null,
+      lastDay: isConnected ? (connection.row?.last_day ?? null) : null,
+      asks: pickAsks(provider),
+      models: provider.models.map(toModelOutput),
+    });
   }
 
+  // One that this release lacks stays by its ID until the user disconnects it.
+  const gone = await tx.db
+    .selectFrom('models_providers')
+    .select(['provider', 'fingerprint', 'last_day'])
+    .where('is_connected', '=', 1)
+    .orderBy('provider')
+    .execute();
+
+  for (const row of gone) {
+    if (!deps.providers.some((provider) => provider.id === row.provider)) {
+      shown.push({
+        id: row.provider,
+        name: row.provider,
+        state: 'not-connected',
+        fingerprint: row.fingerprint,
+        lastDay: row.last_day,
+        asks: null,
+        models: [],
+      });
+    }
+  }
+
+  return shown;
+}
+
+function pickAsks<Profile>(provider: Provider<Profile>): string | null {
+  return provider.connect.kind === 'paste' ? provider.connect.asks : null;
+}
+
+function toModelOutput(model: OfferedModel): z.infer<typeof modelOutput> {
   return {
-    kind: 'set',
-    from: effective.from,
-    profileID: effective.profileID,
-    model: effective.profile.model,
-    contextWindow: effective.contextWindow,
-    isPriced: effective.prices !== null,
-    issue: effective.issue,
+    id: model.id,
+    name: model.name,
+    contextWindow: model.contextWindow,
+    efforts: [...model.efforts],
+    prices: model.prices,
+    canPinUpstream: model.canPinUpstream === true,
   };
 }

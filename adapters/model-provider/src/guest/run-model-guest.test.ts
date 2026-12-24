@@ -140,7 +140,7 @@ test('it ends an aborted request with a failure', async () => {
   });
 });
 
-test('it holds back an answer that would carry the stand-in out of the guest', async () => {
+test('it carries no reply that repeats the stand-in out of the guest', async () => {
   const ctx = setupTest([
     {
       kind: 'error',
@@ -163,7 +163,7 @@ test('it holds back an answer that would carry the stand-in out of the guest', a
         request: 4,
         kind: 'failed',
         error: 'auth',
-        detail: 'the guest held back an answer that holds the stand-in credential',
+        detail: 'the model API answered 401 (auth)',
       },
     ],
     leaked: false,

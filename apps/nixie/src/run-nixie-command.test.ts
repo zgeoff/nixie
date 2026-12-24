@@ -67,6 +67,9 @@ function setupTest() {
 
   writeFileSync(rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
 
+  // the key file that modelEnv names
+  writeFileSync(join(folder, 'model.key'), 'orchard-key-1');
+
   const dataPath = join(folder, 'nixie.db');
   const lines: string[] = [];
 
@@ -630,7 +633,7 @@ test('it refuses a start whose model settings are incomplete, before it opens th
 
   expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
     code: 1,
-    line: 'refused model: NIXIE_MODEL_API is set, so set NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
+    line: 'refused model: NIXIE_MODEL_API is set, so set NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
   });
 });
 
@@ -1959,7 +1962,7 @@ test.each([
       NIXIE_MODEL_IMAGE: 'Secret-Marker-91',
     },
     1,
-    /^refused model: set effort to low, medium, high or xhigh; api, model, baseURL, effort and credential are NIXIE_MODEL_API, NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT and NIXIE_MODEL_CREDENTIAL$/u,
+    /^refused model: set effort to low, medium, high, xhigh or max; api, model, baseURL, effort, credential and within are NIXIE_MODEL_API, NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL and NIXIE_MODEL_WITHIN$/u,
   ],
 ] as const)(
   'it refuses a start over a bad %s with its own refusal, printing no setting value',
@@ -2495,6 +2498,8 @@ test('it answers health with each part once a start has checked it', async () =>
         { part: 'store', isReady: true },
         { part: 'disk', isReady: true },
         { part: 'backups', isReady: true, note: 'backups are off' },
+        { part: 'turns', isReady: true },
+        { part: 'models', isReady: true },
         { part: 'work', isReady: true },
       ],
     },
@@ -2539,6 +2544,8 @@ test('it names the sandboxes in its health when their host is away as nixie star
       { part: 'disk', isReady: true },
       { part: 'sandboxes', isReady: false, reason: 'The sandbox host does not answer.' },
       { part: 'backups', isReady: true, note: 'backups are off' },
+      { part: 'turns', isReady: true },
+      { part: 'models', isReady: true },
       { part: 'work', isReady: true },
     ],
   });

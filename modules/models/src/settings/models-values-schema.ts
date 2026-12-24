@@ -1,29 +1,30 @@
 import { z } from 'zod';
-import { PROFILE_ID_PATTERN } from '../constants.ts';
+import { TASK_MODEL_NAME_PATTERN } from '../constants.ts';
 
-const profileIDSchema = z.string().regex(PROFILE_ID_PATTERN);
+const nameSchema = z.string().regex(TASK_MODEL_NAME_PATTERN);
 
-export const storedProfileSchema = z.object({
+const choiceSchema = z.object({
+  provider: z.string().min(1),
   model: z.string().min(1),
   effort: z.string().min(1),
-  cacheLifetime: z.string().min(1).nullable(),
-  maxTokens: z.int().positive().nullable(),
-  contextWindow: z.int().positive(),
-  prices: z.record(z.string(), z.json()).nullable(),
-
-  // when the profile's own fields last changed, so a request priced from it knows its rates held
-  changedAtMs: z.int().nonnegative(),
+  cacheFor: z.enum(['minutes', 'hour']).exactOptional(),
+  upstream: z.string().min(1).exactOptional(),
 });
 
-export const storedRolesSchema = z.object({
-  conversation: profileIDSchema.nullable(),
-  task: profileIDSchema.nullable(),
+const taskModelSchema = z.object({
+  choice: choiceSchema,
+  about: z.string(),
+  asksFirst: z.boolean(),
+});
 
-  // when either role last moved to another profile; null before the first choice
-  changedAtMs: z.int().nonnegative().nullable(),
+const choicesSchema = z.object({
+  conversation: choiceSchema.nullable(),
+  task: choiceSchema.nullable(),
+  small: choiceSchema.nullable(),
+  taskModels: z.record(nameSchema, taskModelSchema),
 });
 
 export const modelsValuesSchema = z.object({
-  profiles: z.record(profileIDSchema, storedProfileSchema),
-  roles: storedRolesSchema,
+  // null until the user first chooses.
+  choices: choicesSchema.nullable(),
 });

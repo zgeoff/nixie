@@ -21,6 +21,7 @@ import type {
 } from '../../start/open-nixie-host.ts';
 import { startNixieHost } from '../../start/start-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
+import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { readInstalledStore } from '../../test-utils/read-installed-store.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 
@@ -125,17 +126,7 @@ export async function startAssistantTestHost(
   };
 
   const model: NixieModelDeps = {
-    bootstrap: {
-      profile: {
-        api: 'anthropic-messages',
-        model: 'orchard-large',
-        baseURL: 'https://models.orchard.test/v1',
-        credential: { kind: 'api_key' },
-        effort: 'medium',
-        cacheLifetime: 'short',
-      },
-      contextWindow: 200_000,
-    },
+    ...buildScriptedModels(),
     harness: (profile) => ({
       stream: (request, signal) => {
         usedModels.push(profile.model);

@@ -1,6 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { writeFile } from 'node:fs/promises';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
+import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
 import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -8,16 +10,24 @@ import { setupProcessSandboxes } from '../test-utils/setup-process-sandboxes.ts'
 import type { InstalledStore } from '../test-utils/write-installed-store.ts';
 import { startModelHost } from './test-utils/start-model-host.ts';
 
-// Each text is the model's next answer, and null is one that never comes.
-async function setupTest(texts: readonly (string | null)[]) {
+// Each text is the next answer of the model at home, null is one that never comes, and a scripted one
+// goes out as it is. The shed, a second provider, gives the other answers.
+async function setupTest(
+  texts: readonly (string | ScriptedAnswer | null)[],
+  shedAnswers: readonly ScriptedAnswer[] = [],
+) {
   const processes = setupProcessSandboxes();
 
   const api = serveScriptedModelAPI(
-    texts.map((text) =>
-      text === null
-        ? { kind: 'stream', events: [{ type: 'ping' }], isHeldOpen: true }
-        : buildMessagesStream({ blocks: [{ type: 'text', text }], stopReason: 'end_turn' }),
-    ),
+    texts.map((text) => {
+      if (text === null) {
+        return { kind: 'stream', events: [{ type: 'ping' }], isHeldOpen: true };
+      }
+
+      return typeof text === 'string'
+        ? buildMessagesStream({ blocks: [{ type: 'text', text }], stopReason: 'end_turn' })
+        : text;
+    }),
   );
 
   onTestFinished(() => api.stop());
@@ -46,13 +56,23 @@ async function setupTest(texts: readonly (string | null)[]) {
     },
   };
 
-  const host = await startModelHost({ runtime, baseURL: api.baseURL });
+  const shed = serveScriptedModelAPI(shedAnswers);
+
+  onTestFinished(() => shed.stop());
+
+  const host = await startModelHost({
+    runtime,
+    baseURL: api.baseURL,
+    shedURL: `${shed.baseURL}/shed`,
+  });
 
   const encoder = new TextEncoder();
 
   return {
     ...host,
     requests: api.requests,
+    shedRequests: shed.requests,
+    shedOrigin: new URL(shed.baseURL).origin,
     made,
     woken,
     wakes,
@@ -255,5 +275,184 @@ test('it leaves no sandbox for a running task that you forget', async () => {
       before: [true],
       after: [false],
     });
+  });
+});
+
+test('it runs the conversation and a task on two providers at once, each with its own key, and keeps either key out of all it records', async () => {
+  const ctx = await setupTest(
+    ['Sow the peas in March.'],
+    [{ kind: 'stream', events: [{ type: 'ping' }], isHeldOpen: true }],
+  );
+
+  await ctx.you.act('models.choose', {
+    conversation: { provider: 'home', model: 'claude-haiku-5-5' },
+    task: { provider: 'shed', model: 'claude-sonnet-5-5' },
+  });
+
+  await ctx.you.act('tasks.create', {
+    name: 'Compare kettles',
+    brief: 'Compare three kettles and report the quietest.',
+  });
+
+  await ctx.post('When should I sow the peas?');
+
+  await waitFor(() => {
+    expect([ctx.requests.length, ctx.shedRequests.length]).toStrictEqual([1, 1]);
+  });
+
+  const texts = await ctx.waitForTexts(2);
+
+  const recorded = JSON.stringify([
+    await ctx.readTranscript(),
+    await ctx.you.act('kernel.activity', { newestFirst: true }),
+    await ctx.you.act('models.read', {}),
+    ctx.logLines,
+  ]);
+
+  expect({
+    answer: texts[1],
+    keys: [ctx.requests, ctx.shedRequests].map((requests) => requests[0]?.headers['x-api-key']),
+    models: [ctx.requests, ctx.shedRequests].map(
+      (requests) => /"model":"(?<model>[^"]+)"/u.exec(requests[0]?.body ?? '')?.groups?.['model'],
+    ),
+    holdsKey: ['orchard-secret-key', 'shed-secret-key'].filter((key) => recorded.includes(key)),
+  }).toStrictEqual({
+    answer: 'Sow the peas in March.',
+    keys: ['orchard-secret-key', 'shed-secret-key'],
+    models: ['claude-haiku-5-5', 'claude-sonnet-5-5'],
+    holdsKey: [],
+  });
+});
+
+test('it makes a turn wait and say so when the provider refuses the key, and goes on once another model is chosen', async () => {
+  const ctx = await setupTest(
+    ['Sow the peas in March.'],
+    [
+      {
+        kind: 'error',
+        status: 401,
+        body: { type: 'error', error: { type: 'authentication_error', message: 'invalid key' } },
+      },
+    ],
+  );
+
+  await ctx.you.act('models.choose', {
+    conversation: { provider: 'shed', model: 'claude-sonnet-5-5' },
+  });
+
+  await ctx.post('When should I sow the peas?');
+
+  const wait = await waitFor(async () => {
+    const previews = await ctx.readPreviews();
+
+    const found = previews.find((preview) => preview.kind === 'model-wait');
+
+    invariant(found !== undefined, 'the turn does not wait yet');
+
+    return found.waitsFor;
+  });
+
+  await ctx.you.act('models.choose', {
+    conversation: { provider: 'home', model: 'claude-haiku-5-5' },
+  });
+
+  const texts = await ctx.waitForTexts(2);
+
+  expect({ wait, tried: ctx.shedRequests.length, answer: texts[1] }).toStrictEqual({
+    wait: { kind: 'model', provider: 'shed', text: 'The shed refused its key.' },
+    tried: 1,
+    answer: 'Sow the peas in March.',
+  });
+});
+
+test('it says that a rule keeps the turn from its model, and goes on once the rule is gone', async () => {
+  const ctx = await setupTest(
+    [],
+    [
+      buildMessagesStream({
+        blocks: [{ type: 'text', text: 'Sow the peas in March.' }],
+        stopReason: 'end_turn',
+      }),
+    ],
+  );
+
+  await ctx.you.act('models.choose', {
+    conversation: { provider: 'shed', model: 'claude-sonnet-5-5' },
+  });
+
+  const written = await ctx.you.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'no shed',
+      ruling: 'deny',
+      impact: { destinations: [{ kind: 'origin', in: [ctx.shedOrigin] }] },
+    },
+  });
+
+  invariant(written.kind === 'done', `the rule ended ${written.kind}`);
+
+  await ctx.post('When should I sow the peas?');
+
+  const wait = await waitFor(async () => {
+    const previews = await ctx.readPreviews();
+
+    const found = previews.find((preview) => preview.kind === 'model-wait');
+
+    invariant(found !== undefined, 'the turn does not wait yet');
+
+    return found.waitsFor;
+  });
+
+  const before = ctx.shedRequests.length;
+
+  await ctx.you.act('rules.change', {
+    kind: 'retire',
+    rule: written.value.rule,
+    base: written.value.version,
+  });
+
+  const texts = await ctx.waitForTexts(2);
+
+  expect({ wait, before, answer: texts[1] }).toStrictEqual({
+    wait: {
+      kind: 'place',
+      origin: ctx.shedOrigin,
+      text: `nixie may not send to ${ctx.shedOrigin}: the rule no shed refuses models.step.`,
+    },
+    before: 0,
+    answer: 'Sow the peas in March.',
+  });
+});
+
+test('it goes on with a turn whose key was refused once the key file holds another key', async () => {
+  const ctx = await setupTest([
+    {
+      kind: 'error',
+      status: 401,
+      body: { type: 'error', error: { type: 'authentication_error', message: 'invalid key' } },
+    },
+    'Sow the peas in March.',
+  ]);
+
+  await ctx.post('When should I sow the peas?');
+
+  await waitFor(async () => {
+    const previews = await ctx.readPreviews();
+
+    expect(previews.map((preview) => preview.kind)).toContain('model-wait');
+  });
+
+  await writeFile(ctx.keyPath, 'orchard-new-key\n');
+
+  ctx.clock.advance(60_000);
+
+  const texts = await ctx.waitForTexts(2);
+
+  expect({
+    answer: texts[1],
+    keys: ctx.requests.map((request) => request.headers['x-api-key']),
+  }).toStrictEqual({
+    answer: 'Sow the peas in March.',
+    keys: ['orchard-secret-key', 'orchard-new-key'],
   });
 });

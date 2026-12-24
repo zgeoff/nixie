@@ -11,4 +11,4 @@ export type {
   WorkFrame,
 } from './work/types.ts';
 
-export type { PriceAnswer, QuestionFamily, TaskTool } from './types.ts';
+export type { FindPrice, QuestionFamily, TaskTool } from './types.ts';

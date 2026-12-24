@@ -685,7 +685,7 @@ test.each(
     expect(events.at(-1)).toStrictEqual({
       kind: 'failed',
       error: 'unknown',
-      detail: expect.stringContaining('message_stop'),
+      detail: 'the model API ended before its answer was whole',
       usage: { inputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 1 },
     });
   },
@@ -705,7 +705,7 @@ test.each([{ kind: 'api_key' as const }, { kind: 'claude_plan' as const }])(
     const events = await ctx.readEvents(ctx.messagesProfile(credential));
 
     expect(events).toStrictEqual([
-      { kind: 'failed', error: 'overloaded', detail: expect.any(String) },
+      { kind: 'failed', error: 'overloaded', detail: expect.any(String), isFree: true },
     ]);
   },
 );
@@ -902,42 +902,32 @@ test('it answers Responses reasoning with the item as its signature', async () =
 
 test.each(
   [
-    {
-      credential: { kind: 'api_key' as const },
-      promptDetail: 'invalid_prompt: Unsupported input',
-      imageDetail: 'invalid_image: Unsupported input',
-    },
+    { credential: { kind: 'api_key' as const } },
     {
       credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
-      promptDetail: 'Unsupported input',
-      imageDetail: 'Unsupported input',
     },
   ].flatMap((route) => [
     {
       credential: route.credential,
       code: 'invalid_prompt',
-      detail: route.promptDetail,
       lineName: 'LF',
       lineEnd: '\n' as const,
     },
     {
       credential: route.credential,
       code: 'invalid_prompt',
-      detail: route.promptDetail,
       lineName: 'CR',
       lineEnd: '\r' as const,
     },
     {
       credential: route.credential,
       code: 'invalid_prompt',
-      detail: route.promptDetail,
       lineName: 'CRLF',
       lineEnd: '\r\n' as const,
     },
     {
       credential: route.credential,
       code: 'invalid_image',
-      detail: route.imageDetail,
       lineName: 'LF',
       lineEnd: '\n' as const,
     },
@@ -970,7 +960,7 @@ test.each(
     expect(events.at(-1)).toStrictEqual({
       kind: 'failed',
       error: 'invalid_request',
-      detail: row.detail,
+      detail: 'the model API ended its answer with a failure (invalid_request)',
       usage: { inputTokens: 30, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 4 },
     });
   },
@@ -1053,7 +1043,8 @@ test.each([
   expect(events.at(-1)).toStrictEqual({
     kind: 'failed',
     error: 'rate_limit',
-    detail: expect.stringContaining('slow down'),
+    detail: 'the model API ended its answer with a failure (rate_limit)',
+    isFree: true,
   });
 });
 
@@ -1075,7 +1066,7 @@ test.each([
     expect(events.at(-1)).toStrictEqual({
       kind: 'failed',
       error: 'unknown',
-      detail: expect.stringContaining('terminal response event'),
+      detail: 'the model API ended before its answer was whole',
     });
   },
 );
@@ -1495,3 +1486,178 @@ test('it sends an OpenAI key request with the bearer stand-in, store false, the 
     hasServiceTier: false,
   });
 });
+
+test.each([
+  {
+    title: 'a refused key',
+    status: 401,
+    body: { error: { type: 'authentication_error', message: 'invalid x-api-key: fern-key-1234' } },
+    detail: 'the model API answered 401 (auth)',
+  },
+  {
+    title: 'one model that the key may not use',
+    status: 403,
+    body: { error: { type: 'permission_error', message: 'fern-key-1234 may not use it' } },
+    detail: 'the model API answered 403 (model_not_found)',
+  },
+])('it names the status and the kind of $title, and repeats none of the reply', async (row) => {
+  const ctx = setupTest([{ kind: 'error', status: row.status, body: row.body }]);
+
+  const events = await ctx.readEvents(ctx.messagesProfile({ kind: 'api_key' }));
+
+  expect(events).toMatchObject([{ kind: 'failed', detail: row.detail }]);
+});
+
+test('it says when the API takes another request', async () => {
+  const ctx = setupTest([
+    {
+      kind: 'error',
+      status: 429,
+      body: { error: { type: 'rate_limit_error', message: 'slow down' } },
+      headers: { 'retry-after': '90' },
+    },
+  ]);
+
+  const sentAtMs = Date.now();
+
+  const events = await ctx.readEvents(ctx.messagesProfile({ kind: 'api_key' }));
+
+  expect(events).toStrictEqual([
+    {
+      kind: 'failed',
+      error: 'rate_limit',
+      detail: 'the model API answered 429 (rate_limit)',
+      retryAtMs: expect.toBeWithin(sentAtMs + 90_000, Date.now() + 90_001),
+    },
+  ]);
+});
+
+test('it says why no answer came', async () => {
+  const ctx = setupTest([]);
+  const events: ModelEvent[] = [];
+
+  for await (const event of streamModelAnswer(
+    ctx.messagesProfile({ kind: 'api_key' }),
+    { cacheKey: 'thread-garden', system: '', tools: [], messages: [{ role: 'user', text: 'Hi' }] },
+    () => Promise.reject(new Error('the greenhouse line is down')),
+    ctx.abort.signal,
+  )) {
+    events.push(event);
+  }
+
+  expect(events).toStrictEqual([
+    {
+      kind: 'failed',
+      error: 'unknown',
+      detail: 'no answer came from the model API: the greenhouse line is down',
+    },
+  ]);
+});
+
+test('it reports the 1-hour cache writes of a mixed answer apart', async () => {
+  const ctx = setupTest([
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: 'Peas.' }],
+      stopReason: 'end_turn',
+      usage: { input: 40, output: 9, cacheRead: 0, cacheWrite5m: 300, cacheWrite1h: 700 },
+    }),
+  ]);
+
+  const events = await ctx.readEvents(ctx.messagesProfile({ kind: 'api_key' }));
+
+  expect(events.at(-1)).toMatchObject({
+    usage: {
+      inputTokens: 40,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 1000,
+      cacheWriteHourTokens: 700,
+      outputTokens: 9,
+    },
+  });
+});
+
+test('it takes every cache write of a request that keeps its cache for an hour as an hour write, when the API does not split them', async () => {
+  const ctx = setupTest([
+    {
+      kind: 'stream',
+      events: [
+        {
+          type: 'response.failed',
+          response: {
+            status: 'failed',
+            error: { code: 'server_error', message: 'down' },
+            usage: {
+              input_tokens: 530,
+              output_tokens: 4,
+              input_tokens_details: { cache_write_tokens: 500 },
+            },
+          },
+        },
+      ],
+    },
+  ]);
+
+  const events = await ctx.readEvents({
+    ...ctx.responsesProfile({ kind: 'api_key' }),
+    cacheLifetime: 'long',
+  });
+
+  expect(events.at(-1)).toMatchObject({
+    usage: { inputTokens: 30, cacheWriteTokens: 500, cacheWriteHourTokens: 500 },
+  });
+});
+
+test('it sends an OpenRouter request to the Messages API with the key in a bearer header and the named upstream', async () => {
+  const ctx = setupTest([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Peas.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const events = await ctx.readEvents({
+    ...ctx.messagesProfile({ kind: 'openrouter_key', upstream: 'greenhouse/fp8' }),
+    model: 'openai/gpt-4o-mini',
+    baseURL: 'https://model.test/api',
+  });
+
+  const [request] = ctx.scripted.requests;
+  const body: unknown = JSON.parse(request?.body ?? '{}');
+
+  expect({
+    url: request?.url,
+    authorization: request?.headers['authorization'],
+    key: request?.headers['x-api-key'],
+    provider: isRecord(body) ? body['provider'] : null,
+    last: events.at(-1)?.kind,
+  }).toStrictEqual({
+    url: expect.stringContaining('https://model.test/api/v1/messages'),
+    authorization: `Bearer ${CREDENTIAL_STAND_IN}`,
+    key: undefined,
+    provider: { order: ['greenhouse/fp8'], allow_fallbacks: false },
+    last: 'answer',
+  });
+});
+
+test.each(['anthropic-messages', 'openai-responses'] as const)(
+  'it asks a model at home that no list holds, over %s',
+  async (api) => {
+    const ctx = setupTest([
+      api === 'anthropic-messages'
+        ? buildMessagesStream({ blocks: [{ type: 'text', text: 'Peas.' }], stopReason: 'end_turn' })
+        : buildResponsesStream({
+            items: [{ type: 'message', id: 'msg_1', text: 'Peas.' }],
+            status: 'completed',
+          }),
+    ]);
+
+    const events = await ctx.readEvents({
+      ...ctx.messagesProfile({ kind: 'api_key' }),
+      api,
+      model: 'orchard-large',
+      unlisted: { contextWindow: 50_000 },
+    });
+
+    expect(events.at(-1)).toMatchObject({
+      kind: 'answer',
+      message: { content: [{ type: 'text', text: 'Peas.' }], source: { model: 'orchard-large' } },
+    });
+  },
+);

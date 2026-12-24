@@ -90,6 +90,7 @@
     "format:check": "oxfmt --check . && format-codemod --check --quiet .",
     "lint": "chex ci-only lint -- oxlint",
     "lint:full": "TSRS_FAST=1 oxlint --type-aware --type-check --report-unused-disable-directives-severity error",
+    "models:list": "bun adapters/model-provider/src/guest/write-model-list.ts",
     "package-map": "bun scripts/boundaries/run-package-map.ts",
     "prepare": "command -v git > /dev/null 2>&1 && lefthook install --force || true",
     "schema:revisions": "bun apps/nixie/src/schema/print-revision-lines.ts > apps/nixie/src/schema/revisions.txt",

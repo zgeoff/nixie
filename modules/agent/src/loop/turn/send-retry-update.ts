@@ -1,7 +1,9 @@
 import type { LoopRecord } from '../state/types.ts';
 import type { ModelWait } from '../types.ts';
 import type { Step } from './pick-step.ts';
+import { sendModelWait } from './send-model-wait.ts';
 import { sendUpdate } from './send-update.ts';
+import { sendWaitEnded } from './send-wait-ended.ts';
 import type { KnownTurn, StepRun } from './types.ts';
 
 export interface RetryFacts {
@@ -20,22 +22,15 @@ export function sendRetryUpdate(run: StepRun, known: KnownTurn, facts: RetryFact
   const waitsFor = facts.waitsFor;
 
   if (waitsFor !== null) {
-    if (known.waitsFor?.kind !== waitsFor.kind) {
-      known.waitsFor = waitsFor;
-      known.retryAtMs = null;
-
-      sendUpdate(run.runtime, { kind: 'model-wait', ...about, waitsFor });
-    }
+    sendModelWait(run, waitsFor);
 
     return;
   }
 
   if (step.kind !== 'wait') {
-    if (known.retryAtMs !== null || known.waitsFor !== null) {
-      known.retryAtMs = null;
-      known.waitsFor = null;
-
-      sendUpdate(run.runtime, { kind: 'retry-wait-ended', ...about });
+    // Only a request that begins shows that the rules allow the place again.
+    if (known.waitsFor?.kind !== 'place') {
+      sendWaitEnded(run);
     }
 
     return;

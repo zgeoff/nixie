@@ -233,7 +233,7 @@ test('it goes on from a summary once the transcript is too long, with every mess
 test('it tells the user why a turn failed, and never as words of the assistant', async () => {
   const ctx = await setupTest();
 
-  ctx.script({ fail: { error: 'auth', detail: 'HTTP 401' } }, { text: 'Here now.' });
+  ctx.script({ fail: { error: 'billing', detail: 'HTTP 402' } }, { text: 'Here now.' });
 
   await ctx.post({ text: 'Are you there?' });
 
@@ -252,7 +252,7 @@ test('it tells the user why a turn failed, and never as words of the assistant',
         atMs: ctx.startMs,
         author: { kind: 'sender', sender: 'conversation' },
         state: 'present',
-        text: 'nixie could not answer: the model provider refused the credential. Check the model key, then write again.',
+        text: 'nixie could not answer: the model provider refused the request for the account (billing, quota or account limits). Check the provider account, then write again.',
       },
     ],
     isTold: false,
@@ -262,7 +262,7 @@ test('it tells the user why a turn failed, and never as words of the assistant',
 test('it tries again after a failed turn once the user presses Retry, and adds no message', async () => {
   const ctx = await setupTest();
 
-  ctx.script({ fail: { error: 'auth', detail: 'HTTP 401' } }, { text: 'Here now.' });
+  ctx.script({ fail: { error: 'billing', detail: 'HTTP 402' } }, { text: 'Here now.' });
 
   await ctx.post({ text: 'Are you there?' });
   await ctx.act('conversation.retry', {});

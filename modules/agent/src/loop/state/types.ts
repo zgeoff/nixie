@@ -1,8 +1,12 @@
 import type { SubjectRef } from '@heynixie/kernel';
-import type { ContextQuery, FailureKind, Stop, TurnOutcome } from '../../types.ts';
+import type { ContextQuery, FailureKind, ModelChoice, Stop, TurnOutcome } from '../../types.ts';
 import type { ToolUseOutcome } from '../types.ts';
 
 export type RequestPurpose = 'turn' | 'compaction';
+
+// What cut a request off before it ended: a restart of nixie, a forget of something it held, or the
+// user's interrupt.
+export type RequestCut = 'restart' | 'forget' | 'user';
 
 // Why a transcript opened.
 export type OpeningReason = NonNullable<ContextQuery['opening']>;
@@ -97,6 +101,9 @@ export type LoopRecord = RecordBase &
 
         // The name of the model it opened on.
         readonly model: string;
+
+        // The ID of the model's provider.
+        readonly provider: string;
       } & ShownTime)
     | ({ readonly kind: 'heads-up'; readonly turnID: string } & ShownTime)
     | {
@@ -110,6 +117,9 @@ export type LoopRecord = RecordBase &
 
         // The context window of the model it went to.
         readonly contextWindow: number;
+
+        // What the user chose for it.
+        readonly choice: ModelChoice;
       }
     | {
         readonly kind: 'message';
@@ -158,6 +168,12 @@ export type LoopRecord = RecordBase &
         readonly purpose: RequestPurpose;
         readonly outcome: 'failed' | 'interrupted';
         readonly error: FailureKind | null;
+
+        // Left out for a request that failed, and by a version that recorded only that it was cut.
+        readonly cutBy?: RequestCut;
+
+        // The earliest time the provider takes another request, when it said one.
+        readonly retryAtMs?: number;
       }
     | {
         readonly kind: 'turn-ended';

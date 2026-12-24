@@ -25,7 +25,7 @@ interface GardenTables {
 interface GardenScope {
   readonly name: 'garden';
   readonly tables: GardenTables;
-  readonly subjects: 'garden.season' | 'garden.bed';
+  readonly subjects: 'garden.season' | 'garden.bed' | 'garden.gate';
 }
 
 // The garden's feature: it digs, plants, orders for and looks over beds, and keeps a line for each
@@ -75,7 +75,11 @@ export function buildGarden(parts: GardenParts) {
 
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { season: { shortIDPrefix: 'sea' }, bed: { shortIDPrefix: 'bed' } },
+    subjects: {
+      season: { shortIDPrefix: 'sea' },
+      bed: { shortIDPrefix: 'bed' },
+      gate: { shortIDPrefix: 'gat' },
+    },
     migrations: [
       {
         name: 'create-log',
@@ -172,11 +176,15 @@ export function buildGarden(parts: GardenParts) {
   const log = kit.projection({
     name: 'log',
     version: 1,
-    kinds: ['garden.logged'],
+    kinds: ['garden.logged', 'garden.opened'],
     reset: async (db) => {
       await db.deleteFrom('garden_log').execute();
     },
     apply: async (db, event) => {
+      if (event.kind === 'garden.opened') {
+        return;
+      }
+
       const logged = z.object({ line: z.string() }).parse(event.clear);
 
       await db.insertInto('garden_log').values({ seq: event.seq, line: logged.line }).execute();

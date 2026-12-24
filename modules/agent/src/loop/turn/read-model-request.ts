@@ -10,9 +10,16 @@ import { pickRequestRecords } from './pick-request-records.ts';
 import { MODEL_WORDED_KINDS, readPayloads } from './read-payloads.ts';
 import type { OpenedPayloads, StepRun } from './types.ts';
 
+export interface BuiltRequest {
+  readonly request: ModelRequest;
+
+  // The records whose words the request holds.
+  readonly sentIDs: ReadonlySet<string>;
+}
+
 // The thread's next request, or null when the transcript's opening would not open, since nothing else
 // holds the prompt and tools it began with.
-export async function readModelRequest(run: StepRun): Promise<ModelRequest | null> {
+export async function readModelRequest(run: StepRun): Promise<BuiltRequest | null> {
   const layout: RequestLayout = {
     threadID: run.thread.threadID,
     settings: run.runtime.settings,
@@ -26,7 +33,29 @@ export async function readModelRequest(run: StepRun): Promise<ModelRequest | nul
 
   return opened === undefined || definitions === null
     ? null
-    : buildModelRequest(run.records, payloads, { ...layout, ...definitions, zone: opened.zone });
+    : {
+        request: buildModelRequest(run.records, payloads, {
+          ...layout,
+          ...definitions,
+          zone: opened.zone,
+        }),
+        sentIDs: collectSentIDs(run.records, payloads, layout),
+      };
+}
+
+// A record that had lost its words before the step read it sent none.
+function collectSentIDs(
+  records: readonly LoopRecord[],
+  payloads: OpenedPayloads,
+  layout: RequestLayout,
+): ReadonlySet<string> {
+  const picked = pickRequestRecords(records);
+  const shown = picked.shown.filter((record) => !record.erased);
+
+  return new Set([
+    ...shown.map((record) => record.eventID),
+    ...collectRecent(picked.recent, payloads, layout).eventIDs,
+  ]);
 }
 
 const RECENT_PAGE = 50;

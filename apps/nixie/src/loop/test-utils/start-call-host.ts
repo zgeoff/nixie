@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { installNixieHost } from '../../start/install-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
+import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 
 export interface CallHostPlan {
   readonly dataPath: string;
@@ -59,17 +60,7 @@ export async function startCallHost(plan: CallHostPlan) {
     deps: {
       ...DEPS,
       model: {
-        bootstrap: {
-          profile: {
-            api: 'anthropic-messages',
-            model: 'orchard-large',
-            baseURL: 'https://models.orchard.test/v1',
-            credential: { kind: 'api_key' },
-            effort: 'medium',
-            cacheLifetime: 'short',
-          },
-          contextWindow: 200_000,
-        },
+        ...buildScriptedModels(),
         harness: () => plan.provider,
       },
     },
