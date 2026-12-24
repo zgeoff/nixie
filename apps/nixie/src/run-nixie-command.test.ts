@@ -20,7 +20,7 @@ import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { seedRecordedVersion } from '@heynixie/events/test-utils';
 import { createFolderStorage } from '@heynixie/files';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
-import { requestBackup } from '@heynixie/local-server';
+import { requestAction, requestBackup } from '@heynixie/local-server';
 import { parseLogLines } from '@heynixie/logger';
 import { startImpRuntime } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
@@ -879,7 +879,38 @@ test('it lists no passkey of a new nixie, and removes none it does not hold', as
   expect({ listed, revoked, lines: ctx.lines.slice(-2) }).toStrictEqual({
     listed: 0,
     revoked: 1,
-    lines: ['[]', 'refused not-found: No passkey has that ID.'],
+    lines: ['[]', 'refused: No passkey has that ID.'],
+  });
+});
+
+// The host's own capability holds the first two, and no command names them. It holds neither of the
+// next two. The last name is one that a command does run, spelt another way.
+test.each([
+  'devices.sign-out-all',
+  'devices.issue-operator-code',
+  'devices.revoke',
+  'rules.change',
+  'devices.list ',
+])('it refuses %p by name over the host socket, and changes nothing', async (operation) => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const served = await ctx.startServed();
+  const device = await served.enrolDevice();
+
+  const refused = await requestAction(ctx.socketPath, fetch, {
+    operation,
+    input: { sessionID: device.sessionID },
+  });
+
+  await ctx.run(['sessions']);
+
+  const sessions: unknown = JSON.parse(ctx.lines.at(-1) ?? '');
+
+  expect({ refused, sessions }).toStrictEqual({
+    refused: { kind: 'failed', detail: 'this nixie has no such command' },
+    sessions: [expect.objectContaining({ sessionID: device.sessionID })],
   });
 });
 

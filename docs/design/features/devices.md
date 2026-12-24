@@ -271,9 +271,10 @@ the browser is back online, the cover lifts, and the page offers to add a passke
 
 ## How it's built
 
-All of this page is built. The host commands go to the running nixie over its local socket, as
-`nixie enrol-code` does. nixie refuses to remove a passkey that something locked still needs there
-too, and the command prints what needs it.
+All of this page is built. Each host command names its operation to the running nixie over the local
+socket, in the one call that takes any feature's host command. The socket refuses any operation that
+isn't behind a host command. nixie refuses to remove a passkey that something locked still needs
+there too, and the command prints what needs it.
 
 Each `onSessionEnd`, `onLockByHand` and `whileLocked` entry comes with its own feature.
 
