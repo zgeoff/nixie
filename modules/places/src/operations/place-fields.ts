@@ -24,6 +24,7 @@ export const placeFields = {
   why: z
     .string()
     .overwrite(toOneLine)
+    .min(1)
     .max(WHY_LIMIT)
     .refine(hasVisibleText, { error: 'Give a reason with more than spaces in it.' })
     .describe('Why, in one short sentence that {{ owner.name }} reads on the card.'),

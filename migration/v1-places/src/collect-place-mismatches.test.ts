@@ -27,7 +27,7 @@ function setupTest() {
     actorID: 'assistant-1',
     subject: { type: 'places.place', id: 'p-1' },
     shortID: 'aa1',
-    references: [{ role: 'copied-from', target: { type: 'event', id: 'history-6' } }],
+    references: [],
     clear: { kind: 'address', level: 'blocked', key: 'places/16', addedBy: 'proposal' },
     payload: { place: 'sam@shop.example', name: 'Sam' },
   };
