@@ -219,7 +219,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Forgets one message of this conversation, or one tool call of yours with its input and its result. It erases the words for good, and what was copied from them. Use it when {{ owner.name }} asks you to forget something that was said or read here. It can't be undone, and a memory or a note that quotes the words keeps its own text.
+    // Forgets one message of this conversation, or the record and the result of one tool call of yours. It erases the words for good, and what was copied from them. Use it when {{ owner.name }} asks you to forget something that was said or read here. It can't be undone. What you wrote to make a call stays, and so does a memory or a note that quotes the words.
     // effects: conversation.forget
     readonly 'conversation.forget': {
       readonly input: {
