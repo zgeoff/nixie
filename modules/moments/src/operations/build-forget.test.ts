@@ -87,3 +87,31 @@ test('it forgets a moment whose words no longer open', async () => {
   expect(forgotten).toMatchObject({ kind: 'done' });
   expect(found.moments).toStrictEqual([]);
 });
+
+test.each([
+  ['your note', 'you', 'moments.note', 'text'],
+  ['a reflection', 'home', 'moments.reflect', 'text'],
+  ['a title that you gave', 'you', 'moments.edit', 'title'],
+  ['a title that the thread gave', 'home', 'moments.edit', 'title'],
+])(
+  'it erases %s from the record of the action that wrote it',
+  async (_words, caller, operation, field) => {
+    const ctx = await startMomentHost();
+    const message = await ctx.post('How is the bean bed?');
+    const kept = await ctx.keep(message, message);
+
+    const input = { momentID: kept.momentID, version: 1, [field]: 'the hidden spring' };
+
+    await (caller === 'you' ? ctx.you(operation, input) : ctx.actAs(caller, operation, input));
+
+    const traces = await forgetAndReadTraces(ctx.host(), {
+      words: 'the hidden spring',
+      forget: () => ctx.you('moments.forget', { momentID: kept.momentID, version: 2 }),
+    });
+
+    expect({ before: traces.before, after: traces.after }).toStrictEqual({
+      before: expect.arrayContaining(['log: kernel.action-started']),
+      after: [],
+    });
+  },
+);

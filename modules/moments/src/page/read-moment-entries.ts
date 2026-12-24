@@ -65,7 +65,8 @@ export async function readMomentEntries(
         return { entries, next: shown };
       }
 
-      const entry = isFitting ? whole : cutEntry(whole, room);
+      // Only a model's page has a limit it can't go past. The user reads and exports every word.
+      const entry = isFitting || request.readerID === null ? whole : cutEntry(whole, room);
 
       entries.push(entry);
 

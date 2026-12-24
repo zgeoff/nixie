@@ -45,7 +45,7 @@ const edge = z.strictObject({
 const reflection = z.strictObject({
   reflectionID: z.string(),
   model: z.string(),
-  text: z.string(),
+  text: field.outsideText(),
   atMs: field.time(),
 });
 

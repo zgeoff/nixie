@@ -5,7 +5,7 @@ import type { MomentScope } from '../types.ts';
 
 // Copies each tool use into the moment, but one it has a copy of. The copy names the action, so a
 // forget of the action takes its words, and an expiry of the result, which takes only quotes, leaves
-// them.
+// them. One that still runs names no action yet and may turn out private, so it keeps its name alone.
 export async function writeToolUses(
   tx: WriteTx<MomentScope>,
   moment: SubjectRef,
@@ -32,7 +32,10 @@ export async function writeToolUses(
         name: call.name,
         outcome: call.outcome,
       },
-      payload: { input: call.input, result: call.result },
+      payload:
+        call.outcome === null
+          ? { input: null, result: null }
+          : { input: call.input, result: call.result },
       references: [
         { role: 'copies', target: moment },
         ...(call.actionID === null

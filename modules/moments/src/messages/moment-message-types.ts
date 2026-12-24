@@ -8,12 +8,12 @@ const kept = threads.messages.type({
   pickShownAs: () => 'events',
   value: z.object({
     momentID: field.id('moments.moment'),
-    title: z.string(),
+    title: field.modelText(),
     taskName: z.string(),
     keptThisWeek: z.int(),
   }),
   formatWords: (shown) =>
-    `Another of your tasks (${shown.taskName}) kept a moment: "${shown.title}". Moment ${String(shown.momentID)}. Moments kept this week: ${String(shown.keptThisWeek)}.`,
+    `Another of your tasks (${shown.taskName}) kept a moment: ${shown.title}. Moment ${String(shown.momentID)}. Moments kept this week: ${String(shown.keptThisWeek)}.`,
 });
 
 // The user forgot a moment. ownerName is their name at the start of a sentence.

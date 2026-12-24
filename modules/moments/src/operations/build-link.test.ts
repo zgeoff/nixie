@@ -66,3 +66,19 @@ test('it loses the link once the item is forgotten, live and after a rebuild', a
 
   expect([live.itemIDs, rebuilt.itemIDs]).toStrictEqual([[], []]);
 });
+
+test('it closes the card of a held link once you made the same link', async () => {
+  const ctx = await startMomentHost();
+  const message = await ctx.post('How is the bean bed?');
+  const kept = await ctx.keep(message, message);
+  const plant = await ctx.plant();
+
+  const input = { momentID: kept.momentID, itemID: plant };
+
+  await ctx.holdForUser('home', 'moments.link', input);
+  await ctx.you('moments.link', input);
+
+  const open = await ctx.readOpenQuestions();
+
+  expect(open).toStrictEqual([]);
+});

@@ -15,6 +15,7 @@ import { resolveStretch } from '../stretch/resolve-stretch.ts';
 import { writeToolUses } from '../stretch/write-tool-uses.ts';
 import type { MomentParts, MomentScope } from '../types.ts';
 import { describeMomentRefusal, momentRefusal } from './moment-refusal.ts';
+import { pickTouchedMoments } from './pick-touched-moments.ts';
 import { readShownTitle } from './read-shown-title.ts';
 import { versionOutput } from './version-output.ts';
 import { writeMomentEdit } from './write-moment-edit.ts';
@@ -67,7 +68,7 @@ export function buildEdit(parts: MomentParts) {
         basis: shown.basis,
       };
     },
-    sources: () => [],
+    sources: pickTouchedMoments,
     apply: async (tx, input) => {
       const planned = await readPlannedEdit(tx, parts, input, tx.action.cause);
 

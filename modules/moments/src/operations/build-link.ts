@@ -98,6 +98,8 @@ export function buildLink(parts: MomentParts, change: keyof typeof CHANGES) {
         references: [{ role: 'copies', target: named.itemID }],
       });
 
+      await tx.withdrawQuestions({ type: MOMENT_TYPE, id: named.momentID });
+
       return done({});
     },
   });

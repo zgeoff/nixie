@@ -169,6 +169,15 @@ test('it cuts only a message that is too long for a page of its own, and goes on
   ]);
 });
 
+test('it gives you every word of a message that is too long for a page', async () => {
+  const ctx = await startMomentHost();
+  const message = await ctx.post('é'.repeat(15_000));
+  const kept = await ctx.keep(message, message);
+  const page = await ctx.read(kept.momentID, { reader: 'you' });
+
+  expect(page.entries).toMatchObject([{ text: 'é'.repeat(15_000), isCut: false }]);
+});
+
 test('it refuses a moment that is unknown, and one whose words no longer open', async () => {
   const ctx = await startMomentHost();
   const message = await ctx.post('How is the bean bed?');

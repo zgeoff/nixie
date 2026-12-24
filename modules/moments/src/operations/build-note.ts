@@ -7,6 +7,7 @@ import { readChangeableMoment } from '../reads/read-changeable-moment.ts';
 import type { MomentLookup } from '../reads/read-changeable-moment.ts';
 import type { MomentParts, MomentScope } from '../types.ts';
 import { describeMomentRefusal, momentRefusal } from './moment-refusal.ts';
+import { pickTouchedMoments } from './pick-touched-moments.ts';
 import { readShownTitle } from './read-shown-title.ts';
 import { versionOutput } from './version-output.ts';
 import { writeMomentEdit } from './write-moment-edit.ts';
@@ -39,7 +40,7 @@ export function buildNote(parts: MomentParts) {
         basis: shown.basis,
       };
     },
-    sources: () => [],
+    sources: pickTouchedMoments,
     apply: async (tx, input) => {
       const found = await readNotable(tx, parts, input);
 

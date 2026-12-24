@@ -3320,6 +3320,8 @@ declare module '@heynixie/contract' {
         readonly reflections: readonly {
           readonly reflectionID: string;
           readonly model: string;
+
+          // field: outside-text
           readonly text: string;
 
           // field: time

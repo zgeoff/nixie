@@ -47,8 +47,9 @@ const toolUse = z.strictObject({
   outcome: z.string().nullable(),
   atMs: field.time(),
 
-  // The input as JSON text, and what the tool returned. null when it was private or is forgotten.
-  input: z.string().nullable(),
+  // The input as JSON text, and what the tool returned. null when it was private,
+  // still ran or is forgotten.
+  input: field.outsideText().nullable(),
   result: field.outsideText().nullable(),
   isCut: z.boolean(),
 });

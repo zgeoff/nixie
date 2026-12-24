@@ -66,7 +66,7 @@ test('it reads a kept tool use whole after the result it was copied from expired
   });
 });
 
-test('it keeps a tool use that runs still or is private without the words it lacks', async () => {
+test('it keeps the name alone of a tool use that runs still or is private', async () => {
   const ctx = await startMomentHost();
   const first = await ctx.look('the pond', 'home', { outcome: null, result: null });
   const last = await ctx.look('the shed', 'home', { isPrivate: true, input: null, result: null });
@@ -74,7 +74,7 @@ test('it keeps a tool use that runs still or is private without the words it lac
   const page = await ctx.read(kept.momentID);
 
   expect(page.entries).toMatchObject([
-    { outcome: null, input: '{"bed":"the pond"}', result: null },
+    { outcome: null, input: null, result: null },
     { outcome: 'done', input: null, result: null },
   ]);
 });
@@ -125,7 +125,7 @@ test('it tells the conversation, and only it, of a moment that a task kept', asy
   const told = await ctx.readTold();
 
   expect(told).toStrictEqual([
-    `Another of your tasks (Garden plan) kept a moment: "The plan". Moment ${kept.momentID}. Moments kept this week: 1.`,
+    `Another of your tasks (Garden plan) kept a moment: The plan. Moment ${kept.momentID}. Moments kept this week: 1.`,
   ]);
 });
 
