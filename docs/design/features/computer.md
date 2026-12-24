@@ -10,7 +10,7 @@ sign-ins.
 ```ts
 // Every read saves a view, and every act names the view it was decided on.
 const shop = await assistant.act('computer.browser-open', { url: 'https://tide.example' });
-// → { viewID: 'vue_3k9a', tabID: 't2', address, title, text, controls: [{ control: 'E4', … }] }
+// → { viewID: 'vue_3k9a', tabID: 't2', address, title, text: '… [E4 textbox "Search"] …', part, parts }
 
 await assistant.act('computer.browser-fill', {
   viewID,
@@ -268,6 +268,10 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
 | `browser-click`      | `viewID`, `control`                                      | A link is plain when its address is in the page and no script handles it                                                                                                |
 | `browser-fill`       | `viewID`, `control`, `value`, `submit?: true`            | One field. An empty value clears it, and `submit` presses Enter in it. Refuses a value that holds a secret, and names `vault.sign-in` when the control takes a password |
 
+- The words mark each control in its place, such as `[E4 textbox "Search" = "lamp"]`, and
+  `as: 'text'` leaves the marks out. A list beside the words would repeat each name, fenced as
+  outside text once more.
+- nixie names a tab once and for all: a new guest counts on from the last tab that nixie knows.
 - Each of them answers with the page that follows. The view keeps the whole text, and a long one
   comes in parts: the result has `part` and `parts`, and `browser-read` gives the next.
 - When a site's bot protection answers in place of the page, `blocked` says why, and that trying
