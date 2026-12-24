@@ -13,7 +13,7 @@ interface PublicNamesOptions {
   // each file that the entries reach, by its path
   readonly modules: SourceModules;
 
-  // the types whose members stay out
+  // the types whose members stay out, each as its file and its name
   readonly closedTypes: ReadonlySet<string>;
 }
 
@@ -89,7 +89,7 @@ function findExport(modules: SourceModules, file: string, name: string): Declare
 function findLocal(modules: SourceModules, file: string, name: string): Declared | null {
   const sourceModule = modules.get(file);
 
-  if (sourceModule?.declarations.has(name)) {
+  if (sourceModule?.declarations.has(name) === true) {
     return { file, name };
   }
 
@@ -128,7 +128,7 @@ interface Place {
 function collectDeclared(declared: Declared, place: Place): string[] {
   const key = renderKey(declared);
 
-  if (place.open.has(key) || place.closedTypes.has(declared.name)) {
+  if (place.open.has(key) || place.closedTypes.has(key)) {
     return [];
   }
 
@@ -160,14 +160,14 @@ function collectMembers(node: unknown, place: Place): string[] {
   }
 
   const isMember = memberKinds.has(kind) && node['kind'] !== 'constructor';
-  const memberName = isMember ? pickMemberName(node) : null;
+  const memberPath = isMember ? pickMemberPath(node) : null;
 
   // a private member, or one under a computed key such as a symbol, is no name that others write
-  if (isMember && memberName === null) {
+  if (isMember && memberPath === null) {
     return [];
   }
 
-  const path = memberName === null ? place.path : `${place.path}.${memberName}`;
+  const path = memberPath === null ? place.path : `${place.path}${memberPath}`;
 
   const inside = {
     ...place,
@@ -179,7 +179,7 @@ function collectMembers(node: unknown, place: Place): string[] {
   const isOwn = reference !== null && !place.publicKeys.has(renderKey(reference));
 
   return [
-    ...(memberName === null ? [] : [path]),
+    ...(memberPath === null ? [] : [path]),
     ...(isOwn ? collectDeclared(reference, inside) : []),
     ...collectMembers(pickParts(node, kind), inside),
   ];
@@ -187,9 +187,9 @@ function collectMembers(node: unknown, place: Place): string[] {
 
 type SyntaxNode = Readonly<Record<string, unknown>>;
 
-// The name of a member, or null for one that no other package can write: a private one, or one
+// How code reaches a member, such as .hold, or null for one that no other package can write: a private one, or one
 // under a computed key, such as a symbol.
-function pickMemberName(node: SyntaxNode): string | null {
+function pickMemberPath(node: SyntaxNode): string | null {
   const key = node['key'];
 
   if (!isRecord(key) || node['computed'] === true || node['accessibility'] === 'private') {
@@ -198,10 +198,10 @@ function pickMemberName(node: SyntaxNode): string | null {
 
   if (key['type'] === 'Identifier' && typeof key['name'] === 'string') {
     // a brand, such as __action, marks a type and holds no value
-    return key['name'].startsWith('__') ? null : key['name'];
+    return key['name'].startsWith('__') ? null : `.${key['name']}`;
   }
 
-  return key['type'] === 'Literal' ? String(key['value']) : null;
+  return key['type'] === 'Literal' ? `['${String(key['value'])}']` : null;
 }
 
 // The type parameters of a node, which hide a declaration of the same name in the file.
@@ -232,7 +232,9 @@ const referenceKeys: Readonly<Record<string, string>> = {
 };
 
 function findReference(node: SyntaxNode, kind: string, place: Place): Declared | null {
-  const target = node[referenceKeys[kind] ?? ''];
+  // an annotation says what a value shows, so the value itself adds nothing
+  const isAnnotated = kind === 'VariableDeclarator' && pickAnnotation(node) !== null;
+  const target = isAnnotated ? null : node[referenceKeys[kind] ?? ''];
 
   if (!isRecord(target) || target['type'] !== 'Identifier' || typeof target['name'] !== 'string') {
     return null;
@@ -241,6 +243,13 @@ function findReference(node: SyntaxNode, kind: string, place: Place): Declared |
   return place.open.has(renderKey({ file: place.file, name: target['name'] }))
     ? null
     : findLocal(place.modules, place.file, target['name']);
+}
+
+// The type that a const is annotated with, or null for one with none.
+function pickAnnotation(node: SyntaxNode): unknown {
+  const id = node['id'];
+
+  return isRecord(id) ? id['typeAnnotation'] : null;
 }
 
 const functionKinds = new Set([
@@ -266,10 +275,7 @@ function pickParts(node: SyntaxNode, kind: string): readonly unknown[] {
   }
 
   if (kind === 'VariableDeclarator') {
-    const id = node['id'];
-    const annotation = isRecord(id) ? id['typeAnnotation'] : null;
-
-    return [annotation ?? node['init']];
+    return [pickAnnotation(node) ?? node['init']];
   }
 
   if (functionKinds.has(kind)) {

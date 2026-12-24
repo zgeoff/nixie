@@ -3,9 +3,10 @@ import { collectLockFaults } from './collect-lock-faults.ts';
 import { collectNameListFaults } from './collect-name-list-faults.ts';
 import { collectPackageFaults } from './collect-package-faults.ts';
 import { collectPublicNameFaults } from './collect-public-name-faults.ts';
+import { PUBLIC_NAMES_PATH } from './constants.ts';
 import { readLockFolders } from './read-lock-folders.ts';
 import { readPublicEntries } from './read-public-entries.ts';
-import { publicNamesPath, readPublicNames } from './read-public-names.ts';
+import { readPublicNames } from './read-public-names.ts';
 import { readUnusedNames } from './read-unused-names.ts';
 import { readWorkspacePackages } from './read-workspace-packages.ts';
 
@@ -29,7 +30,7 @@ const faults = [
     packages.map((workspacePackage) => workspacePackage.folder),
   ),
   ...collectPublicNameFaults(kernelEntries, { inProduct, anywhere }),
-  ...collectNameListFaults(publicNamesPath, kernelNames),
+  ...collectNameListFaults(PUBLIC_NAMES_PATH, kernelNames),
 ];
 
 for (const fault of faults) {

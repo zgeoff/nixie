@@ -87,7 +87,7 @@ async function readModule(
     const from = resolveFile(statement.moduleRequest.value);
 
     for (const entry of statement.entries) {
-      const name = entry.importName.kind === 'Default' ? 'default' : entry.importName.name;
+      const name = entry.importName.kind.startsWith('Default') ? 'default' : entry.importName.name;
 
       imports.set(entry.localName.value, { file: from, name });
     }
@@ -99,7 +99,7 @@ async function readModule(
 
   for (const entry of parsed.module.staticExports.flatMap((statement) => statement.entries)) {
     const from = entry.moduleRequest === null ? file : resolveFile(entry.moduleRequest.value);
-    const name = entry.exportName.kind === 'Default' ? 'default' : entry.exportName.name;
+    const name = entry.exportName.kind.startsWith('Default') ? 'default' : entry.exportName.name;
 
     if (name !== null) {
       exports.set(name, {
@@ -127,9 +127,10 @@ function collectDeclarations(body: readonly unknown[]): Map<string, unknown[]> {
     }
 
     const declarators = declaration['declarations'];
+    const nodes: readonly unknown[] = Array.isArray(declarators) ? declarators : [declaration];
 
-    for (const node of Array.isArray(declarators) ? declarators : [declaration]) {
-      const id: unknown = isRecord(node) ? node['id'] : undefined;
+    for (const node of nodes) {
+      const id = isRecord(node) ? node['id'] : undefined;
       const name = isRecord(id) ? id['name'] : undefined;
 
       if (typeof name === 'string') {

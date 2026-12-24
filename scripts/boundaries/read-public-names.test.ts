@@ -64,10 +64,10 @@ test('it says which entry a name comes from', async () => {
 
   const names = await ctx.readPublicNames();
 
-  expect(names.expected).toStrictEqual([
-    '@heynixie/kernel rake',
-    '@heynixie/kernel/test-utils hose',
-  ]);
+  expect(names).toStrictEqual({
+    listed: [],
+    expected: ['@heynixie/kernel rake', '@heynixie/kernel/test-utils hose'],
+  });
 });
 
 test('it lists a member under the type that declares it, once', async () => {
@@ -83,12 +83,15 @@ test('it lists a member under the type that declares it, once', async () => {
 
   const names = await ctx.readPublicNames();
 
-  expect(names.expected).toStrictEqual([
-    '@heynixie/kernel Read',
-    '@heynixie/kernel Read.nowMs',
-    '@heynixie/kernel Write',
-    '@heynixie/kernel Write.hold',
-  ]);
+  expect(names).toStrictEqual({
+    listed: [],
+    expected: [
+      '@heynixie/kernel Read',
+      '@heynixie/kernel Read.nowMs',
+      '@heynixie/kernel Write',
+      '@heynixie/kernel Write.hold',
+    ],
+  });
 });
 
 test('it lists the members of a type that no entry exports under the member that holds it', async () => {
@@ -109,13 +112,16 @@ test('it lists the members of a type that no entry exports under the member that
 
   const names = await ctx.readPublicNames();
 
-  expect(names.expected).toStrictEqual([
-    '@heynixie/kernel Kit',
-    '@heynixie/kernel Kit.feature',
-    '@heynixie/kernel Kit.feature.about',
-    '@heynixie/kernel Kit.feature.inner',
-    '@heynixie/kernel Kit.feature.name',
-  ]);
+  expect(names).toStrictEqual({
+    listed: [],
+    expected: [
+      '@heynixie/kernel Kit',
+      '@heynixie/kernel Kit.feature',
+      '@heynixie/kernel Kit.feature.about',
+      '@heynixie/kernel Kit.feature.inner',
+      '@heynixie/kernel Kit.feature.name',
+    ],
+  });
 });
 
 test('it follows a type through an export * and through another package', async () => {
@@ -138,11 +144,14 @@ test('it follows a type through an export * and through another package', async 
 
   const names = await ctx.readPublicNames();
 
-  expect(names.expected).toStrictEqual([
-    '@heynixie/kernel Sent',
-    '@heynixie/kernel Sent.note',
-    '@heynixie/kernel Sent.note.text',
-  ]);
+  expect(names).toStrictEqual({
+    listed: [],
+    expected: [
+      '@heynixie/kernel Sent',
+      '@heynixie/kernel Sent.note',
+      '@heynixie/kernel Sent.note.text',
+    ],
+  });
 });
 
 test('it lists a type exported under another name by that name', async () => {
@@ -160,21 +169,26 @@ test('it lists a type exported under another name by that name', async () => {
 
   const names = await ctx.readPublicNames();
 
-  expect(names.expected).toStrictEqual([
-    '@heynixie/kernel Outer',
-    '@heynixie/kernel Outer.depthCm',
-  ]);
+  expect(names).toStrictEqual({
+    listed: [],
+    expected: ['@heynixie/kernel Outer', '@heynixie/kernel Outer.depthCm'],
+  });
 });
 
 test.each([
   {
     title: 'the keys of an exported object, and no key inside a call',
     source: 'export const field = { time: () => build({ hidden: 1 }), "own-text": 1 } as const;',
-    members: ['field.own-text', 'field.time'],
+    members: ['field.time', "field['own-text']"],
   },
   {
     title: 'what an annotation says of a value, in place of the value',
     source: 'export const field: { readonly shown: number } = { shown: 1, ...{ hidden: 2 } };',
+    members: ['field.shown'],
+  },
+  {
+    title: 'what an annotation says of a value that another const holds',
+    source: 'const inner = { hidden: 1 }; export const field: { readonly shown: number } = inner;',
     members: ['field.shown'],
   },
   {
@@ -230,22 +244,40 @@ test.each([
 
   const names = await ctx.readPublicNames();
 
-  expect(names.expected).toStrictEqual(
-    ['field', ...row.members].map((name) => `@heynixie/kernel ${name}`),
-  );
+  expect(names).toStrictEqual({
+    listed: [],
+    expected: ['field', ...row.members].map((name) => `@heynixie/kernel ${name}`),
+  });
 });
 
-test('it leaves out the members of the store, which another package declares', async () => {
+test('it leaves out the members of the store, and lists those of a kernel type of that name', async () => {
   const ctx = await setupTest();
 
   await ctx.write(
     'modules/kernel/src/index.ts',
-    'interface Store { readonly hidden: string } export interface Plan { readonly store: Store }',
+    `import type { Store as Saved } from '@heynixie/storage';
+     interface Store { readonly shown: string }
+     export interface Plan { readonly saved: Saved; readonly store: Store }`,
   );
+
+  await ctx.write(
+    'modules/storage/package.json',
+    JSON.stringify({ name: '@heynixie/storage', exports: { '.': './src/types.ts' } }),
+  );
+
+  await ctx.write('modules/storage/src/types.ts', 'export interface Store { readonly hidden: 1 }');
 
   const names = await ctx.readPublicNames();
 
-  expect(names.expected).toStrictEqual(['@heynixie/kernel Plan', '@heynixie/kernel Plan.store']);
+  expect(names).toStrictEqual({
+    listed: [],
+    expected: [
+      '@heynixie/kernel Plan',
+      '@heynixie/kernel Plan.saved',
+      '@heynixie/kernel Plan.store',
+      '@heynixie/kernel Plan.store.shown',
+    ],
+  });
 });
 
 test('it refuses a file that does not parse', async () => {
