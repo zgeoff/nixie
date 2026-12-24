@@ -5,7 +5,7 @@ import type { GuestUse, ModelEvent, PricedRequest } from '../../types.ts';
 import type { BuiltLoop } from '../build-loop-feature.ts';
 import { createGuestHolder } from '../service/create-guest-holder.ts';
 import { openChosenProvider } from '../service/open-chosen-provider.ts';
-import type { AgentOptions, ChosenModel } from '../service/types.ts';
+import type { ChosenModel, LoopServiceOptions } from '../service/types.ts';
 import type { AskRow } from '../state/types.ts';
 import { waitForAbort } from '../turn/wait-for-abort.ts';
 import type { LoopScope } from '../types.ts';
@@ -27,7 +27,7 @@ import type { Answered, Ask, NoAnswer } from './types.ts';
 import { writeAskEnd } from './write-ask-end.ts';
 
 export interface AskerParts<Profile> {
-  readonly options: Pick<AgentOptions<Profile>, 'asks' | 'harness' | 'scanText' | 'scrubText'>;
+  readonly options: Pick<LoopServiceOptions<Profile>, 'harness' | 'models' | 'secrets'>;
   readonly guest: GuestUse | null;
   readonly loop: Pick<BuiltLoop, 'runPort'>;
   readonly context: ServiceContext;
@@ -60,7 +60,7 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
   const context = parts.context;
   const guest = parts.guest;
   const options = parts.options;
-  const slots = createAskSlots(options.asks?.atOnce ?? DEFAULT_ASKS_AT_ONCE);
+  const slots = createAskSlots(options.models.asks?.atOnce ?? DEFAULT_ASKS_AT_ONCE);
 
   const liveAsks = new Set<LiveAsk>();
 
@@ -68,7 +68,7 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
     context.write((tx) => parts.loop.runPort(tx.wired, work));
 
   const readModel = (feature: string, role: string): Promise<ChosenModel<Profile> | null> => {
-    const asks = options.asks;
+    const asks = options.models.asks;
 
     return asks === undefined || options.harness === null
       ? Promise.resolve(null)
@@ -168,9 +168,9 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
       const stream = opened.provider.stream(
         {
           cacheKey: toAskKey(row.request_id),
-          system: options.scrubText(ask.system),
+          system: options.secrets.scrubText(ask.system),
           tools: [],
-          messages: [{ role: 'user', text: options.scrubText(ask.prompt) }],
+          messages: [{ role: 'user', text: options.secrets.scrubText(ask.prompt) }],
           maxTokens: ask.maxTokens,
         },
         live.signal,
@@ -181,7 +181,7 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
       const picked = pickAskEnd(
         last,
         live.readCut(),
-        (text) => options.scanText(text, { shapes: false }) !== null,
+        (text) => options.secrets.scanText(text, { shapes: false }) !== null,
       );
 
       const isOpen = opening.isOver;

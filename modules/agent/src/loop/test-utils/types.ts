@@ -1,4 +1,5 @@
 import type { JsonObject, SubjectRef } from '@heynixie/kernel';
+import type { MessageReader } from '../../surfaces/types.ts';
 import type {
   Changed,
   ContextSource,
@@ -10,7 +11,7 @@ import type {
   ThreadMessage,
 } from '../../types.ts';
 import type { LOOP_KINDS } from '../constants.ts';
-import type { MessageReader, ModelRequestEnd } from '../service/types.ts';
+import type { ModelRequestEnd } from '../service/types.ts';
 import type { Outage } from '../turn/types.ts';
 import type { ModelWait, OpenedTranscript, SentCopy } from '../types.ts';
 import type { FakeFile } from './build-fake-files.ts';

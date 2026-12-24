@@ -1,0 +1,127 @@
+import type { ToolOutcome, ToolSpec, ToolStep, ToolSurface, ToolUse } from '../types.ts';
+import { createWordingFaults } from './create-wording-faults.ts';
+import { hideOperations } from './hide-operations.ts';
+import { listOthersOperations } from './list-others-operations.ts';
+import { buildToolSpecs } from './list/build-tool-specs.ts';
+import { createToolWords } from './list/create-tool-words.ts';
+import { readOffered } from './list/read-offered.ts';
+import { makeMessageWording } from './messages/make-message-wording.ts';
+import { renderListingForm } from './render/render-listing-form.ts';
+import { buildInvalidOutcome } from './results/build-invalid-outcome.ts';
+import { readInstructions } from './results/read-instructions.ts';
+import { runToolUse } from './results/run-tool-use.ts';
+import { runUncutUse } from './results/run-uncut-use.ts';
+import type {
+  AgentSurface,
+  OpenedSurfaces,
+  SurfaceHost,
+  SurfaceParts,
+  SurfaceStep,
+  ToolListOptions,
+  WordingOptions,
+  WordsHost,
+} from './types.ts';
+
+// Opens each surface as nixie starts, and joins their tools into one list in the same order. The
+// words, the instruction gate and the run of each tool use stay here, so every surface has the same.
+export function openSurfaces(
+  host: WordsHost,
+  options: WordingOptions,
+  surfaces: readonly AgentSurface[],
+): OpenedSurfaces {
+  const parts: SurfaceParts = {
+    host,
+    options,
+    faults: createWordingFaults(host.log),
+    tools: createToolWords(host, options),
+  };
+
+  const surfaceHost: SurfaceHost = {
+    findOperation: host.findOperation,
+    shortIDs: host.shortIDs,
+    clock: host.clock,
+    words: host.words,
+    newFence: host.newFence,
+    read: host.read,
+    ownerName: options.ownerName,
+    buildSpecs: (listings) => buildToolSpecs(parts, listings),
+    renderForm: (listing) => renderListingForm(parts, listing),
+  };
+
+  const opened = surfaces.map((surface) => ({
+    surface: surface.open(surfaceHost),
+    hidden: listOthersOperations(surfaces, surface),
+  }));
+
+  return {
+    wordMessage: makeMessageWording(parts),
+    forStep: (step, listOptions) =>
+      joinTools(
+        opened.map((one) =>
+          one.surface.forStep(
+            buildSurfaceStep(parts, hideOperations(step, one.hidden), listOptions),
+            listOptions,
+          ),
+        ),
+      ),
+  };
+}
+
+function joinTools(joined: readonly ToolSurface[]): ToolSurface {
+  const findOwner = (name: string) => joined.find((tools) => tools.has(name)) ?? null;
+
+  // The first surface refuses a name that none has, in its own words.
+  const useTool = (use: ToolUse): Promise<ToolOutcome> => {
+    const owner = findOwner(use.name) ?? joined[0];
+
+    return owner === undefined
+      ? Promise.resolve(buildInvalidOutcome(`You have no tool named ${use.name}.`))
+      : owner.use(use);
+  };
+
+  return {
+    has: (name) => findOwner(name) !== null,
+    readTools: async (asked) => {
+      const lists = await Promise.all(
+        joined.map(async (tools) => {
+          const list = await tools.readTools(asked);
+
+          // Of two tools under one name, the model gets the one that a use of the name reaches.
+          const isOwn = (tool: Pick<ToolSpec, 'name'>) => findOwner(tool.name) === tools;
+
+          return {
+            loaded: list.loaded.filter((tool) => isOwn(tool)),
+            carried: list.carried.filter((tool) => isOwn(tool)),
+            groups: list.groups,
+          };
+        }),
+      );
+
+      return {
+        loaded: lists.flatMap((list) => list.loaded),
+        carried: lists.flatMap((list) => list.carried),
+        groups: lists.flatMap((list) => list.groups),
+      };
+    },
+    use: useTool,
+    findOperation: (name) => findOwner(name)?.findOperation(name) ?? null,
+  };
+}
+
+function buildSurfaceStep(
+  parts: SurfaceParts,
+  step: ToolStep,
+  options: ToolListOptions | undefined,
+): SurfaceStep {
+  const run = options?.list === 'fixed' ? runUncutUse : runToolUse;
+
+  return {
+    thread: step.thread,
+    stopped: step.stopped,
+    listOperations: step.capability.listOffered,
+    readOffered: (wired) => readOffered(parts, step, wired),
+    findListing: (name) => parts.tools.findTool(step.capability, name),
+    readInstructions: (use, named) => readInstructions(parts.options.gate, use, named),
+    runToolUse: (use, runOptions) => run(parts, step, use, runOptions),
+  };
+}

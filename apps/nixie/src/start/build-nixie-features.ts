@@ -16,7 +16,7 @@ import type { SecretsService } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
-import type { NixieReach } from '../loop/build-nixie-assistant.ts';
+import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
@@ -43,7 +43,12 @@ export type NixieOperations = OperationsOf<NixieFeatures['features'], NixieFeatu
 // The features and services of the standard distribution, from top to bottom. A part that needs one
 // made further down names it inside a function, which nobody calls before the host runs. With no
 // model, each turn waits for one, and every feature's tables and operations are still there.
-export function buildNixieFeatures(actors: Actors, parts: NixieParts, reach: NixieReach) {
+export function buildNixieFeatures(
+  actors: Actors,
+  parts: NixieParts,
+  reach: NixieReach,
+  listSurfaces: NixieAssistantNeeds['listSurfaces'],
+) {
   const ports = createKernelPorts();
   const origin = parts.origin ?? null;
   const readerTokenDigests = parts.readerTokenDigests ?? [];
@@ -128,6 +133,7 @@ export function buildNixieFeatures(actors: Actors, parts: NixieParts, reach: Nix
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
     reach,
+    listSurfaces,
   });
 
   const backups = createBackups({

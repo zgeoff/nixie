@@ -1,10 +1,9 @@
-import { toSentenceStart } from '@heynixie/agent';
-import type { ToolOutcome, ToolStep, ToolSurface, ToolUse } from '@heynixie/agent';
+import { buildInvalidOutcome, toSentenceStart } from '@heynixie/agent';
+import type { SurfaceStep, ToolOutcome, ToolUse } from '@heynixie/agent';
 import { z } from 'zod';
-import { CODE_LIMIT_CHARACTERS, RUN_OPERATION, SCRIPT_SUBJECT_TYPE } from '../constants.ts';
+import { CODE_LIMIT_CHARACTERS, SCRIPT_SUBJECT_TYPE } from '../constants.ts';
 import { findUnknownFunction } from '../functions/find-unknown-function.ts';
 import { pickFunctions } from '../functions/pick-functions.ts';
-import { readInstructions } from './read-instructions.ts';
 import { readOutcomeText } from './read-outcome-text.ts';
 import type { ExecuteParts, ReadScriptOutcome } from './types.ts';
 
@@ -15,42 +14,34 @@ const started = z.object({ scriptID: z.string() });
 // that comes again after a restart finds the script that it started.
 export async function runExecute(
   parts: ExecuteParts,
-  step: ToolStep,
-  tools: ToolSurface,
+  step: SurfaceStep,
   use: ToolUse,
 ): Promise<ToolOutcome> {
   const code = executeInput.safeParse(use.input).data?.code;
+  const readFunctions = parts.readFunctions;
 
   // The operation refuses each of these, and says why.
-  if (code === undefined || code.length > CODE_LIMIT_CHARACTERS || parts.readFunctions === null) {
-    return tools.use(use);
-  }
-
-  const began = await step.findAction(use.toolUseID, RUN_OPERATION);
-
-  const refused =
-    began === null
-      ? await readRefusal({ ...parts, readFunctions: parts.readFunctions }, step, use, code)
-      : null;
-
-  if (refused !== null) {
-    return refused;
+  if (code === undefined || code.length > CODE_LIMIT_CHARACTERS || readFunctions === null) {
+    return step.runToolUse(use);
   }
 
   const starting = parts.watch.addStarting(step.thread.id, parts.host.clock.now());
 
   try {
-    const result = await step.act(use.toolUseID, RUN_OPERATION, { code });
+    // The code that is checked is the code that runs.
+    return await step.runToolUse(
+      { ...use, input: { code } },
+      {
+        check: () => readRefusal({ ...parts, readFunctions }, step, use, code),
+        wordDone: async (done) => {
+          const scriptID = started.parse(done.value).scriptID;
 
-    if (result.kind !== 'done') {
-      return await tools.use(use);
-    }
+          const read = await waitForScript(parts, step, use, { scriptID, starting });
 
-    const scriptID = started.parse(result.value).scriptID;
-
-    const read = await waitForScript(parts, step, use, { scriptID, starting });
-
-    return await resolveUseOutcome(parts, step, { scriptID, actionID: result.actionID, read });
+          return resolveUseOutcome(parts, step, { scriptID, actionID: done.actionID, read });
+        },
+      },
+    );
   } finally {
     starting.close();
   }
@@ -63,7 +54,7 @@ interface CheckedParts extends ExecuteParts {
 // What keeps the script from starting, or null when nothing does.
 async function readRefusal(
   parts: CheckedParts,
-  step: ToolStep,
+  step: SurfaceStep,
   use: ToolUse,
   code: string,
 ): Promise<ToolOutcome | null> {
@@ -73,7 +64,7 @@ async function readRefusal(
     return refuse(used.message);
   }
 
-  const listings = await parts.host.read((wired) => step.capability.listOffered(wired));
+  const listings = await parts.host.read((wired) => step.listOperations(wired));
 
   const picked = pickFunctions(listings, parts.listHiddenOperations());
   const unknown = findUnknownFunction(used.functions, picked);
@@ -89,17 +80,11 @@ async function readRefusal(
     return listing === undefined ? [] : [{ operation: listing.operation, name: `nixie.${path}` }];
   });
 
-  return parts.gate === undefined ? null : readInstructions(parts.gate, use, named);
+  return step.readInstructions(use, named);
 }
 
 function refuse(why: string): ToolOutcome {
-  return {
-    kind: 'invalid',
-    text: `Nothing of this script ran. It ${why}.`,
-    isError: true,
-    sources: [],
-    isPrivate: false,
-  };
+  return buildInvalidOutcome(`Nothing of this script ran. It ${why}.`);
 }
 
 // How long a turn waits for a script before it goes on.
@@ -116,7 +101,7 @@ interface BegunScript {
 // was interrupted, which stops the script. A stop of nixie leaves the script to go on.
 async function waitForScript(
   parts: ExecuteParts,
-  step: ToolStep,
+  step: SurfaceStep,
   use: ToolUse,
   begun: BegunScript,
 ): Promise<ReadScriptOutcome | 'interrupted'> {
@@ -165,7 +150,7 @@ interface ReadUse {
 
 async function resolveUseOutcome(
   parts: ExecuteParts,
-  step: ToolStep,
+  step: SurfaceStep,
   ended: ReadUse,
 ): Promise<ToolOutcome> {
   const read = ended.read;
@@ -176,7 +161,7 @@ async function resolveUseOutcome(
   if (read === 'interrupted') {
     return {
       kind: 'interrupted',
-      text: `${toSentenceStart(parts.ownerName)} interrupted this, so the script stops. What it did by then stays done.`,
+      text: `${toSentenceStart(parts.host.ownerName)} interrupted this, so the script stops. What it did by then stays done.`,
       isError: true,
       sources: [script],
       isPrivate: false,
@@ -203,7 +188,7 @@ async function resolveUseOutcome(
       wired,
       threadID: step.thread.id,
       fence: parts.host.newFence(),
-      ownerName: parts.ownerName,
+      ownerName: parts.host.ownerName,
     });
   });
 

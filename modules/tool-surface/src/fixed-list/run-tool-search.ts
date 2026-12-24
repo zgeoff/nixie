@@ -1,11 +1,10 @@
-import type { ToolOutcome, ToolStep } from '@heynixie/agent';
+import { buildInvalidOutcome } from '@heynixie/agent';
+import type { SurfaceStep, ToolOutcome } from '@heynixie/agent';
 import type { Listing } from '@heynixie/kernel';
-import { readOffered } from '../list/read-offered.ts';
-import { renderListingForm } from '../render/render-listing-form.ts';
-import { buildInvalidOutcome } from '../results/build-invalid-outcome.ts';
+import { readTools } from '../list/read-tools.ts';
 import { collectFoundTools } from '../search/collect-found-tools.ts';
 import { FIXED_SEARCH_INPUT, INVALID_SEARCH_TEXT, NO_MATCH_TEXT } from '../search/constants.ts';
-import type { SurfaceParts } from '../types.ts';
+import type { ToolParts } from '../types.ts';
 import { TOOL_CALL_NAME } from './constants.ts';
 
 export interface ToolSearch {
@@ -17,8 +16,8 @@ export interface ToolSearch {
 
 // Finds tools among those the thread is offered now, and answers with how to use each one.
 export async function runToolSearch(
-  parts: SurfaceParts,
-  step: ToolStep,
+  parts: ToolParts,
+  step: SurfaceStep,
   asking: ToolSearch,
 ): Promise<ToolOutcome> {
   const asked = FIXED_SEARCH_INPUT.safeParse(asking.input);
@@ -27,7 +26,7 @@ export async function runToolSearch(
     return buildInvalidOutcome(INVALID_SEARCH_TEXT);
   }
 
-  const offered = await parts.host.read((wired) => readOffered(parts, step, wired));
+  const offered = await parts.host.read((wired) => readTools(parts.startsLoaded, step, wired));
 
   const found = collectFoundTools(offered, asked.data);
 
@@ -42,7 +41,7 @@ export async function runToolSearch(
 
 // A tool whose form the model holds comes back as its name alone.
 function renderFound(
-  parts: SurfaceParts,
+  parts: ToolParts,
   found: readonly Listing[],
   held: ReadonlySet<string>,
 ): string {
@@ -54,7 +53,7 @@ function renderFound(
 
   const forms = found.map((listing) =>
     isWaiting(listing)
-      ? renderListingForm(parts, listing)
+      ? parts.host.renderForm(listing)
       : `${listing.toolName}: you already have this tool. Call it by its own name.`,
   );
 

@@ -374,6 +374,8 @@ export interface ToolsAsk {
 }
 
 export interface ToolSurface {
+  // Whether a use of this name is this surface's to answer.
+  readonly has: (name: string) => boolean;
   readonly readTools: (asked: ToolsAsk) => Promise<ToolList>;
   readonly use: (use: ToolUse) => Promise<ToolOutcome>;
 

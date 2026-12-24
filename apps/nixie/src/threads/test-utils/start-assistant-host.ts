@@ -29,8 +29,6 @@ import { z } from 'zod';
 import { TOOL_WORDING } from '../../loop/tool-wording.ts';
 import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
 import { RESULTS_KEPT_MS } from '../../start/constants.ts';
-import { makeFenceSource } from '../../start/make-fence-source.ts';
-import { systemIDs } from '../../start/system-ids.ts';
 import type { Actors } from '../../start/types.ts';
 import { pickLastInput } from './pick-last-input.ts';
 
@@ -237,33 +235,31 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       harness: () => scripted.provider,
       watchedThreadID: 'conversation',
       files: filing.readThreadFile,
-      readModel: () =>
-        Promise.resolve({
-          kind: 'ready',
-          provider: 'orchard',
-          choice: { provider: 'orchard', model: 'orchard-large', effort: 'medium' },
-          isPriced: true,
-          profile: null,
-          model: 'orchard-large',
-          contextWindow: model.contextWindow,
-          canLoadTools: options.startsLoaded !== undefined,
-          reaches: [{ origin: 'https://models.orchard.test' }],
-          send: () => Promise.reject(new Error('the scripted model sends nothing')),
-        }),
-      buildSurface: (host) =>
-        createToolSurface(host, {
-          startsLoaded: options.startsLoaded ?? 'all',
-          tools: TOOL_WORDING,
-          threadNames: async (wired, threadID) => {
-            const taskName = await tasks.readTaskName(wired, threadID);
+      secrets: { scrubText: (text) => text, scanText: () => null },
+      models: {
+        readModel: () =>
+          Promise.resolve({
+            kind: 'ready',
+            provider: 'orchard',
+            choice: { provider: 'orchard', model: 'orchard-large', effort: 'medium' },
+            isPriced: true,
+            profile: null,
+            model: 'orchard-large',
+            contextWindow: model.contextWindow,
+            canLoadTools: options.startsLoaded !== undefined,
+            reaches: [{ origin: 'https://models.orchard.test' }],
+            send: () => Promise.reject(new Error('the scripted model sends nothing')),
+          }),
+      },
+      surfaces: [createToolSurface({ startsLoaded: options.startsLoaded ?? 'all' })],
+      toolWording: TOOL_WORDING,
+      threadNames: async (wired, threadID) => {
+        const taskName = await tasks.readTaskName(wired, threadID);
 
-            return { other: taskName === null ? `the ${threadID}` : `"${taskName}"` };
-          },
-          wordRuling: renderHeld,
-          ownerName: 'your human',
-          triggers: service.readTriggers,
-          log: () => {},
-        }),
+        return { other: taskName === null ? `the ${threadID}` : `"${taskName}"` };
+      },
+      wordRuling: renderHeld,
+      triggers: service.readTriggers,
       readContext: () => Promise.resolve(options.contextSources ?? []),
       words: createModelWords({
         readZone,
@@ -279,9 +275,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
           },
         },
       }),
-      newFence: makeFenceSource(systemIDs),
-      scrubText: (text) => text,
-      scanText: () => null,
       ownerName: 'your human',
       appVersion: '2.0.0',
       outage: facts.outage,

@@ -90,6 +90,7 @@ test('it keeps the short ID of the question that a use waits on, when the surfac
     };
 
     return {
+      has: () => true,
       readTools: () => Promise.resolve({ loaded: [], carried: [], groups: [] }),
       use: useTool,
       findOperation: () => null,

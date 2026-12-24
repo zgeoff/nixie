@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { ToolSpec, ToolUse, ToolsAsk } from '@heynixie/agent';
-import { buildToolStep, createSurfaceHost } from '@heynixie/agent/test-utils';
+import { buildToolStep, createSurfaceHost, openSurfaces } from '@heynixie/agent/test-utils';
 import { defineFeature, done, invalid, toBroughtReach } from '@heynixie/kernel';
 import { buildMarket, startTestHost } from '@heynixie/kernel/test-utils';
 import { z } from 'zod';
@@ -55,7 +55,7 @@ async function setupTest() {
   // Each read of the store after readsLeft fails.
   const store = { readsLeft: Infinity };
 
-  const surface = createToolSurface(
+  const surface = openSurfaces(
     {
       ...surfaceHost,
       read: (work) => {
@@ -67,12 +67,11 @@ async function setupTest() {
       },
     },
     {
-      startsLoaded: ['garden.sow'],
-      tools: { 'garden.dig': { name: 'spade', description: 'Turns the garden over.' } },
+      toolWording: { 'garden.dig': { name: 'spade', description: 'Turns the garden over.' } },
       threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
-      log: () => {},
     },
+    [createToolSurface({ startsLoaded: ['garden.sow'] })],
   );
 
   // What a hostile server says of itself, which tries to end its own text and speak as nixie.

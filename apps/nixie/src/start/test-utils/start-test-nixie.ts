@@ -1,4 +1,5 @@
 import type { Network } from '@heynixie/network';
+import { listNixieSurfaces } from '../../loop/list-nixie-surfaces.ts';
 import { assembleNixie } from '../assemble-nixie.ts';
 import type { Nixie } from '../assemble-nixie.ts';
 import type { NixieCapabilities } from '../build-nixie-capabilities.ts';
@@ -57,6 +58,7 @@ export function buildTestNixie(actors: Actors, parts: NixieParts, add?: AddToNix
     actors,
     parts,
     makeNixieReach((): NixieTables => tables),
+    listNixieSurfaces,
   );
 
   const added = add(built.vault);

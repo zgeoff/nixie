@@ -4,8 +4,9 @@ import type {
   ToolOutcome,
   ToolSpec,
   ToolUse,
+  WordingOptions,
 } from '@heynixie/agent';
-import { createSurfaceHost } from '@heynixie/agent/test-utils';
+import { createSurfaceHost, openSurfaces } from '@heynixie/agent/test-utils';
 import type { ActionResult, Listing, ShortIDs, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { renderHeld } from '@heynixie/rules';
@@ -58,8 +59,7 @@ export async function startModelWords(listing: Listing) {
     nowMs: Date.parse('2027-06-01T09:00Z'),
   });
 
-  const surface = createToolSurface(host, {
-    startsLoaded: 'all',
+  const wording: WordingOptions = {
     threadNames: (_wired, threadID) =>
       Promise.resolve({ other: THREAD_NAMES[threadID] ?? threadID }),
     wordRuling: renderHeld,
@@ -72,8 +72,9 @@ export async function startModelWords(listing: Listing) {
           match: { type: 'object', properties: { at: { type: 'number', field: 'time' } } },
         },
       ]),
-    log: () => {},
-  });
+  };
+
+  const surface = openSurfaces(host, wording, [createToolSurface({ startsLoaded: 'all' })]);
 
   const openTools = (result: ActionResult) =>
     surface.forStep({

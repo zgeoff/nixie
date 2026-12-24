@@ -2,27 +2,37 @@ export type * from './types.ts';
 export { agent } from './loop/service/agent.ts';
 
 export type {
+  AgentModels,
   AgentOptions,
   AgentService,
-  AgentSurface,
-  AssistantTools,
   ChosenModel,
-  MessageReader,
   ModelReader,
   ModelReply,
   ModelRequestEnd,
   ModelThreads,
   ModelThreadsOptions,
   ModelTurnEnd,
-  SurfaceHost,
-  ToolListOptions,
 } from './loop/service/types.ts';
 
+export type {
+  AgentSurface,
+  ListShownItems,
+  OfferedOperation,
+  OpenedSurface,
+  SurfaceHost,
+  SurfaceStep,
+  ToolListOptions,
+  ToolWording,
+  WordingOptions,
+} from './surfaces/types.ts';
+
+export { buildInvalidOutcome } from './surfaces/results/build-invalid-outcome.ts';
 export { actOnce } from './act-once.ts';
 export { TOOL_SEARCH_NAME } from './constants.ts';
 export { OWN_TOOL_NAMES } from './loop/constants.ts';
 export { createModelWords } from './words/create-model-words.ts';
 export type { ModelWordsOptions } from './words/create-model-words.ts';
+export { makeFenceSource } from './words/make-fence-source.ts';
 export { fillOwnerText } from './words/render/fill-owner-text.ts';
 export { renderModelText } from './words/render/render-model-text.ts';
 export { renderOutsideFields } from './words/render/render-outside-fields.ts';

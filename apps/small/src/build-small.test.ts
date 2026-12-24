@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { countCalls, createTestIDs, manualClock, readOutside } from '@heynixie/kernel/test-utils';
 import { buildSmall } from './build-small.ts';
+import { listSmallSurfaces } from './surfaces/list-small-surfaces.ts';
 
 test('it builds the distribution with no file, process or network', () => {
   const before = readOutside();
@@ -24,6 +25,7 @@ test('it builds the distribution with no file, process or network', () => {
         backups: null,
         checks: [],
       },
+      listSmallSurfaces,
     );
   });
 

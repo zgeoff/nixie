@@ -1,7 +1,7 @@
 import type { Listing } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import type { z } from 'zod';
-import type { OfferedTool } from '../list/read-offered.ts';
+import type { OfferedTool } from '../types.ts';
 import { DEFAULT_SEARCH_LIMIT } from './constants.ts';
 import type { LOADING_SEARCH_INPUT } from './constants.ts';
 import { pickSearchMatches } from './pick-search-matches.ts';

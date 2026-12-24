@@ -8,3 +8,5 @@ export type {
 
 export { createSurfaceHost } from './create-surface-host.ts';
 export { buildToolStep } from './build-tool-step.ts';
+export { wordResult } from './word-result.ts';
+export { openSurfaces } from '../../surfaces/open-surfaces.ts';

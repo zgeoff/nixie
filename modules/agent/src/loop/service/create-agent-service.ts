@@ -2,8 +2,10 @@ import type { PartReport, Scope, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { Message, Step } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { AGENT_SERVICE } from '../../constants.ts';
+import type { MessageReader } from '../../surfaces/types.ts';
 import type { ModelChoice, ThreadMessage } from '../../types.ts';
 import { bindShortIDs } from '../../words/bind-short-ids.ts';
+import { makeFenceSource } from '../../words/make-fence-source.ts';
 import { ASK_WORK } from '../asks/constants.ts';
 import { createAsker } from '../asks/create-asker.ts';
 import { buildLoopFeature } from '../build-loop-feature.ts';
@@ -33,7 +35,7 @@ import { createWaitingThreads } from './create-waiting-threads.ts';
 import { openChosenProvider } from './open-chosen-provider.ts';
 import { runUntilHeard } from './run-until-heard.ts';
 import { toMessage } from './to-message.ts';
-import type { AgentOptions, AgentService, ChosenModel, MessageReader } from './types.ts';
+import type { AgentService, ChosenModel, LoopServiceOptions } from './types.ts';
 
 const NO_MODEL_WAIT: ModelWait = {
   kind: 'model',
@@ -46,7 +48,7 @@ const MODEL_WORK = 'models.step';
 
 // The agent as a service: it owns the transcript and agent.thread, and its own workers only wake turns that wait for a model and end asks. A
 // feature's runner, which the threads service steps, calls it for each step.
-export function createAgentService<Profile>(options: AgentOptions<Profile>): AgentService {
+export function createAgentService<Profile>(options: LoopServiceOptions<Profile>): AgentService {
   const active = new Map<string, AbortController>();
 
   const guest = options.guest ?? null;
@@ -68,7 +70,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
       return false;
     },
     guest,
-    options.scrubText,
+    options.secrets.scrubText,
   );
 
   const knownTurns = new Map<string, KnownTurn>();
@@ -125,8 +127,9 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
       return held.reads.wordMessage(wired, recent, threadID);
     },
-    ...createAgentReads(loop, options.scrubText),
+    ...createAgentReads(loop, options.secrets.scrubText),
     access: 'feature-code',
+    ...(options.findUsesIssue === undefined ? {} : { check: options.findUsesIssue }),
     start: (uses, context) => {
       const words = options.words;
 
@@ -135,16 +138,24 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
       const read = <T>(work: (wired: WiredRead) => Promise<T>) =>
         context.read((tx) => work(tx.wired));
 
-      const surface = options.buildSurface({
-        findOperation: context.findOperation,
-        shortIDs: context.shortIDs,
-        clock: context.clock,
-        words,
-        newFence: options.newFence,
-        read,
-      });
+      const surface = options.openSurfaces(
+        {
+          findOperation: context.findOperation,
+          shortIDs: context.shortIDs,
+          clock: context.clock,
+          words,
+          newFence: makeFenceSource(context.newID),
+          read,
+          log: context.log,
+        },
+        uses,
+      );
 
-      const hooks = createHooks(options, loop, context);
+      const hooks = createHooks(
+        { ...options.models, onTranscriptOpened: options.onTranscriptOpened },
+        loop,
+        context,
+      );
 
       const asker = createAsker({
         options,
@@ -258,7 +269,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           harness === null
             ? Promise.resolve(NO_MODEL_WAIT)
             : read((wired) =>
-                options.readModel(wired, {
+                options.models.readModel(wired, {
                   feature,
                   threadID,
                   ...(inTurn === null ? {} : { inTurn }),
@@ -356,7 +367,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
                 words: wordCount,
               });
 
-              return options.scrubText(body);
+              return options.secrets.scrubText(body);
             }),
 
           // Read for each turn, since a step may run several, and the user may change either between them.
@@ -465,7 +476,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
         return [use[attachKey].attach(ports)];
       });
 
-      const lookAgain = loop.buildLookWorker(options.modelWakesOn ?? [], waiting.lookAgain);
+      const lookAgain = loop.buildLookWorker(options.models.wakesOn ?? [], waiting.lookAgain);
 
       return {
         works: [MODEL_WORK, ASK_WORK],

@@ -49,6 +49,7 @@ export function buildScriptedSurface(scripted: readonly ScriptedTool[]): Scripte
       };
 
       return {
+        has: () => true,
         readTools: (asked) => {
           const isLoaded = (tool: ScriptedTool) => !asked.canLoad || tool.isWaiting !== true;
           const later = offered.filter((tool) => !isLoaded(tool));

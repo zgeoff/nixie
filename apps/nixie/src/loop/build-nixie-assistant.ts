@@ -1,5 +1,11 @@
-import { agent, createModelWords, formatClockText, renderOutsideText } from '@heynixie/agent';
-import type { AgentService } from '@heynixie/agent';
+import {
+  agent,
+  createModelWords,
+  formatClockText,
+  makeFenceSource,
+  renderOutsideText,
+} from '@heynixie/agent';
+import type { AgentService, AgentSurface } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
@@ -9,10 +15,11 @@ import { memory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { createModels } from '@heynixie/models';
 import { createReminders } from '@heynixie/reminders';
+import { renderHeld } from '@heynixie/rules';
 import type { createRules } from '@heynixie/rules';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { SandboxHost } from '@heynixie/sandboxes';
-import { createScripts } from '@heynixie/script-surface';
+import { createExecuteSurface } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
 import { threads } from '@heynixie/threads';
@@ -24,21 +31,19 @@ import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
 import {
   CONTEXT_CALLER,
   CONVERSATION_FEATURE,
-  MODEL_WAKES,
   TASKS_FEATURE,
   WAKE_LIMIT,
 } from '../start/constants.ts';
-import { makeFenceSource } from '../start/make-fence-source.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import { pickTaskTools } from '../tasks/pick-task-tools.ts';
-import { buildNixieAsks } from './build-nixie-asks.ts';
 import { collectFeatureNames } from './collect-feature-names.ts';
 import { IDLE_WAKE_SENTENCE } from './constants.ts';
+import type { NixieExecute } from './list-nixie-surfaces.ts';
 import { makeContextReader } from './make-context-reader.ts';
-import { makeModelReader } from './make-model-reader.ts';
-import { makeSurfaceBuilder } from './make-surface-builder.ts';
+import { makeThreadNames } from './make-thread-names.ts';
 import { SESSION_PARTS } from './session-parts.ts';
+import { TOOL_WORDING } from './tool-wording.ts';
 
 // What the capabilities table gives each caller, read at each use, because the table is made over the
 // features.
@@ -70,6 +75,9 @@ export interface NixieAssistantNeeds {
 
   // Gets each code run that broke partway.
   readonly onCodeFailure: CodeWiring['onFailure'];
+
+  // The surfaces that every model of nixie gets.
+  readonly listSurfaces: (execute: NixieExecute) => readonly AgentSurface[];
   readonly reach: NixieReach;
 }
 
@@ -80,7 +88,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const ownerName = parts.ownerName ?? DEFAULT_OWNER_NAME;
   const owner = { name: ownerName };
   const wakeAfterMs = parts.wakeAfterMs ?? null;
-  const newFence = makeFenceSource(parts.ids);
+  const newFence = makeFenceSource(() => parts.ids.uuid());
   const isOwner = (actor: Actor) => actor.id === actors.owner.id;
   const listContextOperations = () => reach.forKind(CONTEXT_CALLER);
   const readCarriedTask = parts.readCarriedTask;
@@ -163,7 +171,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     onFailure: needs.onCodeFailure,
   });
 
-  const scripting = createScripts({
+  const execute = createExecuteSurface({
     process: parts.scripts?.process ?? null,
     words,
     ownerName,
@@ -215,28 +223,19 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   const guest = parts.model?.sandboxes?.kind;
-  const copies = needs.modelChoice.copies;
 
   // With no model the service still owns the transcript and agent.thread, which install and import
   // need, and each turn waits for a model.
   const running: AgentService = agent.create<ProviderProfile>({
     harness: parts.model?.harness ?? null,
     ...(guest === undefined ? {} : { guest: sandboxes.persistent(guest) }),
-    readModel: makeModelReader({
+    models: needs.modelChoice.buildAgentModels({
+      tasks: { feature: TASKS_FEATURE, needsPrice: tasked.needsPrice },
       readSandboxHost: needs.readSandboxHost,
-      readModel: needs.modelChoice.readModel,
-      needsPrice: tasked.needsPrice,
+      alsoWakesOn: ['rules.rule'],
     }),
+    secrets: needs.vault,
     watchedThreadID: CONVERSATION_THREAD_ID,
-    modelWakesOn: MODEL_WAKES,
-    onRequestPriced: needs.modelChoice.noteRequestEnded,
-    ...(copies === null ? {} : { onRequestSent: copies.keepCopy }),
-    asks: buildNixieAsks({
-      readSandboxHost: needs.readSandboxHost,
-      readModel: needs.modelChoice.readModel,
-    }),
-    scrubText: needs.vault.scrubText,
-    scanText: needs.vault.scanText,
     readContext: makeContextReader({
       nowMs: () => parts.clock.now(),
       ownerName,
@@ -245,17 +244,15 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     }),
     listContextOperations,
     words,
-    newFence,
     ownerName,
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
-    buildSurface: makeSurfaceBuilder({
-      skilling,
-      scripting,
-      ownerName,
-      readTriggers: threading.readTriggers,
-      readTaskName: tasked.readTaskName,
-      log: needs.log,
-    }),
+    surfaces: needs.listSurfaces(execute),
+    toolWording: TOOL_WORDING,
+    gate: skilling.gate,
+    threadNames: makeThreadNames(tasked.readTaskName),
+    wordRuling: renderHeld,
+    triggers: threading.readTriggers,
+    listShownItems: skilling.listShownItems,
     files: needs.files.readThreadFile,
     appVersion: NIXIE_VERSION,
     outage: parts.outage ?? null,
@@ -282,7 +279,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       telling.feature,
       reminding.feature,
       coding,
-      scripting.feature,
+      execute.feature,
       tasked.feature,
     ] as const,
   };

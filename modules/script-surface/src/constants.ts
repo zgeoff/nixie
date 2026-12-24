@@ -10,6 +10,13 @@ export const SCRIPT_KINDS = {
 
 export const RUN_OPERATION = 'scripts.run';
 
+// What the model has beside its other tools, and no other surface shows.
+export const SURFACE_OPERATIONS: readonly string[] = [
+  RUN_OPERATION,
+  'scripts.result',
+  'scripts.stop',
+];
+
 // What the model calls it.
 export const EXECUTE_TOOL = 'execute';
 

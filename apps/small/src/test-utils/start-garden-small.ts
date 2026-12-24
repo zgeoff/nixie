@@ -16,6 +16,7 @@ import { ROLES } from '../constants.ts';
 import { decide } from '../decide.ts';
 import { installSmall } from '../install-small.ts';
 import { startOnStore } from '../start-small.ts';
+import { listSmallSurfaces } from '../surfaces/list-small-surfaces.ts';
 import { createAccountsStandIn } from './create-accounts-stand-in.ts';
 import { createGardenFeature } from './create-garden-feature.ts';
 
@@ -70,7 +71,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
       parts,
       { ...ROLES, screen: 'the garden screen' },
       (actors, options) => {
-        const small = buildSmall(actors, options);
+        const small = buildSmall(actors, options, listSmallSurfaces);
 
         const signedIn = createDevices({
           onPasskeyAdded: [],
