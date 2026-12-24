@@ -1,10 +1,13 @@
 import { isDeepStrictEqual } from 'node:util';
 import { isRecord } from '@zgeoff/std';
 
-// Whether every profile of a model that has a price has the same one. Two may differ when each is
-// pinned to a provider of its own, and nixie keeps one price for a model.
+// Whether one price holds for every profile of a model, because nixie keeps one for a model. A
+// profile with no price takes another's only while both go to the same provider behind the model.
 export function hasOnePrice(profiles: readonly Readonly<Record<string, unknown>>[]): boolean {
-  const prices = profiles.map((profile) => profile['prices']).filter((each) => isRecord(each));
+  const pins = new Set(profiles.map((profile) => profile['provider_pin']));
 
-  return prices.every((each) => isDeepStrictEqual(each, prices[0]));
+  const prices = profiles.map((profile) => profile['prices']);
+  const compared = pins.size > 1 ? prices : prices.filter((each) => isRecord(each));
+
+  return compared.every((each) => isDeepStrictEqual(each, compared[0]));
 }

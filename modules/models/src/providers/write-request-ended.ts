@@ -5,6 +5,7 @@ import { readChoices } from '../choices/read-choices.ts';
 import { PROVIDER_KINDS } from '../constants.ts';
 import type { ModelsDeps, ModelsScope } from '../types.ts';
 import { findCap } from './find-cap.ts';
+import { readConnection } from './read-connection.ts';
 import { writeKeyRefused } from './write-key-refused.ts';
 import { writeProviderEvent } from './write-provider-event.ts';
 
@@ -35,15 +36,19 @@ async function writeCapReached<Profile>(
   end: EndedRequest,
   by: 'billing' | 'quota',
 ): Promise<void> {
-  if (!deps.providers.some((provider) => provider.id === end.provider)) {
+  const provider = deps.providers.find((candidate) => candidate.id === end.provider);
+
+  if (provider === undefined) {
     return;
   }
 
-  const row = await readRow(tx, end.provider);
+  const connection = await readConnection(tx, provider, deps.credentials);
   const read = await readChoices(tx, deps);
 
+  const row = connection.row;
+
   // An earlier key's cap says nothing of the key that is there now, or of none.
-  if (row?.is_connected === 0 || (row?.connected_seq ?? 0) > end.startedSeq) {
+  if (connection.state === 'not-connected' || (row?.connected_seq ?? 0) > end.startedSeq) {
     return;
   }
 
@@ -57,25 +62,12 @@ async function writeCapReached<Profile>(
   });
 }
 
-async function readRow(tx: WriteTx<ModelsScope>, provider: string) {
+async function writeCapEnded(tx: WriteTx<ModelsScope>, end: EndedRequest): Promise<void> {
   const row = await tx.db
     .selectFrom('models_providers')
-    .select([
-      'provider',
-      'is_connected',
-      'connected_seq',
-      'capped_at_ms',
-      'capped_model',
-      'capped_by',
-    ])
-    .where('provider', '=', provider)
+    .select(['capped_at_ms', 'capped_model'])
+    .where('provider', '=', end.provider)
     .executeTakeFirst();
-
-  return row ?? null;
-}
-
-async function writeCapEnded(tx: WriteTx<ModelsScope>, end: EndedRequest): Promise<void> {
-  const row = await readRow(tx, end.provider);
 
   const cappedAtMs = row?.capped_at_ms ?? null;
 

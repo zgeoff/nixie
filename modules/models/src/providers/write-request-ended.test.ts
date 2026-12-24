@@ -17,6 +17,7 @@ async function setupTest() {
           { ...offered, id: 'fig-mini', name: 'Fig Mini' },
         ],
       }),
+      buildTestProvider({ id: 'meadow', connect: { kind: 'none' } }),
     ],
   });
 
@@ -149,4 +150,17 @@ test('it marks no provider that you disconnected while the request ran', async (
   const cap = await ctx.readCap();
 
   expect(cap).toBe('null');
+});
+
+test('it alerts again for a provider that takes no key, once it answered in between', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('models.choose', { conversation: { provider: 'meadow', model: 'pear-1' } });
+  await ctx.endRequest({ provider: 'meadow', error: 'quota' });
+  await ctx.endRequest({ provider: 'meadow' });
+  await ctx.endRequest({ provider: 'meadow', error: 'quota' });
+
+  const waiting = await ctx.readWaiting();
+
+  expect(waiting).toStrictEqual([{ level: 'urgent', sinceMs: 1_003_000 }]);
 });

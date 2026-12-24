@@ -54,7 +54,7 @@ export function collectOwnModels(profiles: V1Profile): ModelsConversion {
       .map((model) => ({
         what: model.what.replace(/model$/u, 'prices'),
         detail:
-          "v1's profiles of this model have different prices, and v2 keeps one for a model: set it in the app, because until then no task with a dollar limit runs on it",
+          "v1's profiles of this model don't share one price, and v2 keeps one for a model: set it in the app, because until then no task with a dollar limit runs on it",
       })),
   };
 }

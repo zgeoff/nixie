@@ -2,7 +2,7 @@ import { isRecord } from '@zgeoff/std';
 import { hasOnePrice } from './has-one-price.ts';
 
 // What v1 let a request carry when a profile set no number.
-const V1_PICTURES = { count: 100, bytes: 25_165_824 };
+const V1_PICTURES: Readonly<Record<string, unknown>> = { count: 100, bytes: 25_165_824 };
 
 // What v1's profiles of one model say of it, as models.set-model takes it. The efforts are the ones
 // that v1 used, because its config names no others.

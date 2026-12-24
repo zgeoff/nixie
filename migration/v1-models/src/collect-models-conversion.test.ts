@@ -338,3 +338,46 @@ test('it reports the smaller window of one model for tasks', () => {
     'models.limits',
   ]);
 });
+
+test('it takes no price for a pinned profile that has none from one pinned elsewhere', () => {
+  const ctx = setupTest();
+
+  const own = {
+    ...ctx.daily,
+    base_url: 'https://openrouter.ai/api',
+    model: 'garden/thistle-2',
+    context_window: 256_000,
+  };
+
+  const conversion = collectModelsConversion({
+    profiles: {
+      cheap: { ...own, provider_pin: 'plot-a', prices: { input: 0.1, output: 0.4 } },
+      dear: { ...own, provider_pin: 'plot-b' },
+    },
+    roles: { conversation: 'cheap' },
+  });
+
+  expect({
+    model: conversion.changes[0]?.input['model'],
+    unrepresentable: conversion.unrepresentable.map((item) => item.what),
+  }).toStrictEqual({
+    model: expect.not.objectContaining({ prices: expect.anything() }),
+    unrepresentable: ['models.profiles.cheap.prices', 'models.limits'],
+  });
+});
+
+test('it reports a window too small to keep for each model that had it', () => {
+  const ctx = setupTest();
+
+  const conversion = collectModelsConversion({
+    profiles: { daily: ctx.daily, short: { ...ctx.daily, context_window: 40_000 } },
+    roles: { conversation: 'daily', task: 'short' },
+    selectable: { short: { profile: 'short', description: 'For a note.' } },
+  });
+
+  expect(conversion.unrepresentable.map((item) => item.what)).toStrictEqual([
+    'models.roles.task.context_window',
+    'models.selectable.short.context_window',
+    'models.limits',
+  ]);
+});

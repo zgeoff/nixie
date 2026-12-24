@@ -33,16 +33,19 @@ export function collectWindowChanges(
     }
   }
 
-  // Every model for tasks takes the one window for tasks.
+  // Every model for tasks takes the one window for tasks, unless that one didn't come across.
   const forTasks = pickSmallerWindow(profiles, pickRoleProfile(roles, 'task'))?.tokens;
 
   for (const [name, entry] of Object.entries(selectable)) {
     const profileID = isRecord(entry) ? entry['profile'] : undefined;
     const window = pickSmallerWindow(profiles, profileID);
+    const what = `models.selectable.${name}.context_window`;
 
-    if (window !== null && window.tokens !== forTasks) {
+    if (window !== null && window.tokens < LEAST_WINDOW) {
+      unrepresentable.push({ what, detail: 'v2 takes no window below 50,000 tokens' });
+    } else if (window !== null && window.tokens !== forTasks) {
       unrepresentable.push({
-        what: `models.selectable.${name}.context_window`,
+        what,
         detail: 'v2 has one window for all tasks: set that one in the app to keep this smaller one',
       });
     }
