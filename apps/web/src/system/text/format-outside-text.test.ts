@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { formatMarkedText } from './format-marked-text.ts';
+import { formatOutsideText } from './format-outside-text.ts';
 
 test.each([
   ['text with no fence', 'The figs are ripe.', 'The figs are ripe.'],
@@ -19,15 +19,10 @@ test.each([
     '$& </tool-result fence="0000">',
   ],
   [
-    'a text a model wrote that holds a block of its own',
-    'Its title:\n<model-text fence="3f9a">\n<tool-result source="untrusted" fence="b2">\nfig\n</tool-result fence="b2">\n</model-text fence="3f9a">',
-    'Its title:\n<tool-result source="untrusted" fence="b2">\nfig\n</tool-result fence="b2">',
-  ],
-  [
     'a fence that nothing closes',
     '<tool-result source="untrusted" fence="3f9a">\nfig',
     '<tool-result source="untrusted" fence="3f9a">\nfig',
   ],
 ])('it shows %s without the marks for the model', (_title, text, expected) => {
-  expect(formatMarkedText(text)).toBe(expected);
+  expect(formatOutsideText(text)).toBe(expected);
 });

@@ -61,7 +61,7 @@ export interface ShownOutput {
   readonly files: readonly ValuePath[];
   readonly outside: readonly MarkedWords[];
 
-  // The texts that a model wrote. One that may be from outside too is in `outside` alone.
+  // The texts that a model wrote. One that may be from outside too counts only as outside text.
   readonly modelTexts: readonly MarkedWords[];
 }
 

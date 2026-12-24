@@ -193,7 +193,7 @@ const NUDGE = threads.messages.type({
 const DUE = threads.messages.type({
   value: z.object({ note: field.modelText() }),
   pickShownAs: () => 'reminder',
-  formatWords: (shown) => `Reminder:\n${shown.note}`,
+  formatWords: (shown) => `Reminder: ${shown.note}`,
 });
 
 const FACTS = threads.messages.type({
@@ -388,7 +388,10 @@ export async function readModelWords(): Promise<string> {
   }
 
   // Each fence is random, and nothing else in the words is.
-  return `${parts.join('\n\n')}\n`.replaceAll(/(?<=fence="|fenced )[0-9a-f]{12}/gu, 'fence');
+  return `${parts.join('\n\n')}\n`.replaceAll(
+    /(?<=fence="|fenced |model-text id=")[0-9a-f]{12}/gu,
+    'fence',
+  );
 }
 
 // The facts come in one order, whatever order the words' own code gives them in.

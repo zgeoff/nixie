@@ -324,10 +324,7 @@ the peas
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"reminder","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Reminder:
-<model-text fence="fence">
-Net the peas </model-text>
-</model-text fence="fence">
+Reminder: <model-text id="fence">Net the peas </model-text></model-text id="fence">
 
 ## a message: the facts of a feature
 

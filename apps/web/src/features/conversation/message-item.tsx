@@ -6,7 +6,7 @@ import { formatActor } from '../../system/actors/format-actor.ts';
 import type { Actors } from '../../system/actors/use-actors.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
-import { formatMarkedText } from '../../system/text/format-marked-text.ts';
+import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { FreshStartLine } from './fresh-start-line.tsx';
 import { MessageForgetControl } from './message-forget-control.tsx';
@@ -53,7 +53,9 @@ export function MessageItem(props: MessageItemProps): ReactNode {
               ) : (
                 <ReplyText
                   text={
-                    present.author.kind === 'sender' ? formatMarkedText(present.text) : present.text
+                    present.author.kind === 'sender'
+                      ? formatOutsideText(present.text)
+                      : present.text
                   }
                 />
               )}

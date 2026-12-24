@@ -9,7 +9,7 @@ export interface FencedText {
   readonly fence: string;
 }
 
-// Wraps text that nixie didn't write. The random fence stops the text from closing the element
+// Wraps text that came from outside nixie. The random fence stops the text from closing the element
 // early, so it can't pass as nixie's own words. It doesn't authenticate the element.
 export function renderFenced(fenced: FencedText): string {
   invariant(!('fence' in fenced.attributes), 'fenced attributes already hold the fence');

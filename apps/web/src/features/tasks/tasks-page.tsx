@@ -11,7 +11,7 @@ import { describePressError } from '../../system/errors/describe-press-error.ts'
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
-import { formatMarkedText } from '../../system/text/format-marked-text.ts';
+import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatTaskState, isStoppable } from './format-task-state.ts';
 
@@ -104,8 +104,8 @@ function TaskRow(props: TaskRowProps): ReactNode {
           </>
         )}
       </span>
-      {task.problem === null ? null : <p>{formatMarkedText(task.problem)}</p>}
-      {task.report === null ? null : <p>{formatMarkedText(task.report)}</p>}
+      {task.problem === null ? null : <p>{formatOutsideText(task.problem)}</p>}
+      {task.report === null ? null : <p>{formatOutsideText(task.report)}</p>}
       {canStop && !isOpen ? (
         <button
           className={pageStyles.button}

@@ -16,14 +16,13 @@ export const mandateNews = threads.messages.type({
     expiresAtMs: field.time(),
   }),
   formatWords: (shown) => {
-    // The title comes in a block of its own, so it stands last.
-    const title = shown.title === null ? '' : ` Its title:\n${shown.title}`;
+    const title = shown.title === null ? '' : `: ${shown.title}`;
     const mandate = String(shown.mandate);
     const endsAt = String(shown.expiresAtMs);
 
     return match(shown.event)
-      .with('started', () => `Mandate ${mandate} started, until ${endsAt}.${title}`)
-      .with('ended', 'expired', (event) => `Mandate ${mandate} ended (${event}).${title}`)
+      .with('started', () => `Mandate ${mandate} started${title}, until ${endsAt}.`)
+      .with('ended', 'expired', (event) => `Mandate ${mandate} ended (${event})${title}.`)
       .exhaustive();
   },
 });
