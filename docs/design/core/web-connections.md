@@ -73,7 +73,8 @@ interface ConnectionHandlers {
 // 4403 refused, 4423 locked, 4401 session ended, 1009 for a message past 1 MiB, and 1011 for a
 // feature that failed. After 4408, for a page that fell behind, and after any other code, such as
 // 1001 when nixie stops, the page opens the connection again. It also does so after a first message
-// of { kind: 'stopped' }, which nixie sends when it was stopping as the operation ran.
+// of { kind: 'stopped' }, which nixie sends when it was stopping as the operation ran. The wait
+// between tries grows until a connection has stayed open for 30 seconds.
 ```
 
 ### A page in a frame
