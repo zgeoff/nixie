@@ -91,8 +91,8 @@ tables, and a restart checks every part again.
   when it has one, such as that backups are off.
 - Each part has a plain name, such as "Disk" or "Sandbox host". A part with no name of its own shows
   the name the check gave it, so a new check needs no change here.
-- The part for background work links to the page "What keeps failing", which the web shell already
-  has. That page gives the reasons and the places your rules refuse.
+- The part for background work links to the page "What keeps failing" in the web shell. That page
+  gives the reasons and the places your rules refuse.
 - No event says that a part changed, so the page reads again each minute while its tab is visible,
   as "What keeps failing" does.
 - Under the parts, the page says when the last good backup was, from `backups.read`. While a restore
@@ -104,6 +104,8 @@ tables, and a restart checks every part again.
 - When nixie doesn't answer, the page says that, and never shows the last report as if it were now.
   The web client tries a failed read again for minutes and keeps the old answer meanwhile, so the
   page takes the report away at the first failed try, and when a read is still open a minute later.
+  It also leaves out an answer that the browser held from before you opened the page. "What keeps
+  failing" treats its list the same way, because this page links to it.
 
 ### What arrives in the middle
 
@@ -117,20 +119,20 @@ tables, and a restart checks every part again.
 ## How it's built
 
 The checks, the operation, both addresses, the host command and the log lines are built, with their
-tests. One step is left: the web module, with its page.
+tests. Only the web module, with its page, is left.
 
 Port `apps/web/src/admin/format-health.test.ts` from v1, for the parts that still exist.
 
-`bun verify` needs two stand-ins for this. An action makes nixie read its disk as 93% full, with no
-real disk filled, and a start with a backup folder and no backup job makes a backup late once the
+Give `bun verify` an action that makes nixie read its disk as 93% full, with no real disk filled.
+Let it also start nixie with a backup folder and no backup job, so that a backup is late once the
 clock moves.
 
-These `bun verify` journeys prove it:
+Prove it with these `bun verify` journeys:
 
 - You open Health, and `bun verify` fills the disk. The page names the disk and how full it is.
 - nixie keeps backups, and none is received for two intervals. The page says so under "Backups".
 - You open Health, and every part is ready. `bun verify` turns the sandbox host off. Within two
-  minutes the page names the host and its reason, and `/health/ready` answers `degraded`. It turns
-  the host on, and the page is well again.
-- You pause nixie and turn the host off. The page still notices.
+  minutes the page names the host and its reason, and `/health/ready` answers `degraded`.
+  `bun verify` turns the host on, and every part is ready again.
+- You pause nixie and turn the host off. The page still names the host.
 - You follow the link to "What keeps failing" and come back.
