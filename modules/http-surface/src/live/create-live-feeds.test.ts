@@ -208,20 +208,23 @@ test('it refuses to show a thread on a feed that has ended', () => {
   });
 });
 
-test('it forgets what a browser showed once it is locked, and not what another one shows', () => {
+test.each([
+  { title: 'locked', end: 'locked' as const },
+  { title: 'signed out', end: 'signed-out' as const },
+])('it forgets what a browser showed once it is $title, and not what another one shows', (row) => {
   const ctx = setupTest();
   const phone = ctx.open('session-1');
 
   ctx.open('session-1');
   ctx.show('feed-1', 'thread-1');
   ctx.show('feed-2', 'thread-1');
-  phone.end('locked');
+  phone.end(row.end);
 
   const alone = { count: ctx.live.watchers.read('thread-1'), at: ctx.live.readLastShownAtMs() };
 
   ctx.open('session-2');
   ctx.show('feed-3', 'thread-1', 'session-2');
-  phone.end('locked');
+  phone.end(row.end);
 
   const withLaptop = {
     count: ctx.live.watchers.read('thread-1'),
