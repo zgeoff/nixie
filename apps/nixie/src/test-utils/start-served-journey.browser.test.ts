@@ -1532,7 +1532,7 @@ test('it counts a tab as watching the conversation only while the conversation i
 
   await waitForWatchers(2);
 
-  await second.view.close();
+  second.view.close();
 
   await waitForWatchers(1);
 
