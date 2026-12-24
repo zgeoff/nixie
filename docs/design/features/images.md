@@ -279,6 +279,8 @@ const draw = kit.operation({
 - **Tried again:** a rate limit, or a failure that cost nothing, up to 3 tries in all. nixie waits
   the time that the provider names, or else 1 second and then 2, and starts no wait that would end
   more than 15 seconds after the call began. nixie never tries again after a charge or a refusal.
+  Google bills no request that it answers with an error. OpenAI doesn't say, so a server error from
+  it counts as billed, apart from a 503, which it answers before it draws.
 - **The card** shows the provider, the prompt, the size and each picture that would go. "Always
   allow" on it lets later draws from any photo go to that provider, at up to the same price.
 - **A picture counts as your photo** when it was imported from a file that no code run wrote, when
@@ -349,9 +351,9 @@ is forgotten.
 | `images.disconnected`              | provider                                                                     | none       |
 
 `images_images` holds the clear facts, the pin, and the IDs of the events that hold the prompt and
-the name. `images_sources` holds the file that each import came from, and the files behind a picture
-that another feature kept. `images_keys` holds each provider's ref. None of them holds your words.
-The profiles, their prices and the default are kept with `settingsFor`.
+the name. `images_sources` holds what each import came from, a file as a rule, and what is behind a
+picture that another feature kept. `images_keys` holds each provider's ref. None of them holds your
+words. The profiles, their prices and the default are kept with `settingsFor`.
 
 nixie saves each picture's file with `isShared: true` and `isListed: false`, and names the picture
 in `copies`. Every thread can then show it, and the [Files page](files.md) leaves it out.
@@ -371,13 +373,13 @@ kit.worker({
   everyMs: HOUR_MS,
   runsWhileHeld: true,
   wakesOn: { forgets: true },
-  work: forgetOrphans, // each row of images_sources whose file reads as erased: tx.forget(image)
+  work: forgetOrphans, // each row of images_sources whose source reads as erased: tx.forget(image)
 });
 ```
 
-The worker reads `tx.readIsErased` for each file in `images_sources`. It works through what is left
-after a restart, and a picture that has already gone is skipped. A drawing made from a forgotten
-picture always stays.
+The worker reads `tx.readIsErased` for each source in `images_sources`. It works through what is
+left after a restart, and a picture that has already gone is skipped. A drawing made from a
+forgotten picture always stays.
 
 ### What comes from v1
 
@@ -389,7 +391,8 @@ picture always stays.
 - A picture that v1 had forgotten stays out, and so does one whose key is lost. The report counts
   both. An edit of such a picture comes in without the link back.
 - A picture counts as your photo when it came from a photo, or was drawn from one that does. It also
-  counts as one when v1 doesn't say what it was drawn from, so nixie asks before it leaves.
+  counts as one when a code run made it from a file that it was given, and when v1 doesn't say what
+  it was made from, so nixie asks before it leaves.
 - Forgetting an imported picture erases the v1 records of its call, its result and its names.
 - No key, profile or setting comes over. You connect each provider again.
 
