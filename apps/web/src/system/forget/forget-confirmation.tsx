@@ -1,7 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { isRecord } from '@zgeoff/std';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
@@ -23,15 +22,16 @@ export interface ForgetConfirmationProps {
   // asks, and says what goes, such as: Forget this message for good? nixie erases its text.
   readonly question: string;
 
+  // what stays of the subject itself, ahead of the text elsewhere that may repeat it
+  readonly stays?: string | null;
+
   // the read that showed the subject, which keeps the forget off while it may be old
   readonly shownBy: OperationName;
   readonly onClosed: () => void;
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
-const general = css({ flexBasis: 'full' });
-
-// Says what a forget takes and leaves, the subject's own lines before the general ones, then forgets on a second press. The button waits for the
+// Says what a forget takes and leaves, then forgets on a second press. The button waits for the
 // answers, so you read them first, and a module that can't answer never keeps it off.
 export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
   const plan = useForgetPlan(props.subject).data;
@@ -50,11 +50,11 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
 
   return (
     <div aria-label={props.label} className={pageStyles.confirmation} role="group">
-      <span>{props.question}</span>
-      <ForgetLines plan={plan} />
-      <p className={general}>
+      <span>
+        {props.question} {typeof props.stays === 'string' ? `${props.stays} ` : null}
         {REPEATS_KEEP_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
-      </p>
+      </span>
+      <ForgetLines plan={plan} />
       <button
         disabled={plan === undefined || isCatchingUp || forget.isPending}
         onClick={() => {

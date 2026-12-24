@@ -55,7 +55,7 @@ test('it keeps the lines of a text inside a field, and leaves the rest of that f
   expect(contents).toStrictEqual({
     kind: 'parts',
     parts: [
-      { label: 'stdout.text', text: 'kale 4\nbeans 7\n' },
+      { label: 'stdout', text: 'kale 4\nbeans 7\n' },
       {
         label: 'Other values',
         text: JSON.stringify(
