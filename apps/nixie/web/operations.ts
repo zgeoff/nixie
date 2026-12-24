@@ -5184,7 +5184,15 @@ declare module '@heynixie/contract' {
           | {
               // field: id of threads.message
               readonly messageID: string;
-              readonly who: 'others';
+              readonly who: 'assistant' | 'others';
+              readonly sentBy:
+                | {
+                    // field: id of threads.thread
+                    readonly thread: string;
+                  }
+                | {
+                    readonly feature: string;
+                  };
 
               // field: time
               readonly atMs: number;
@@ -5196,14 +5204,6 @@ declare module '@heynixie/contract' {
               }[];
               readonly fileIDs?: readonly string[];
               readonly isCut: boolean;
-              readonly sentBy:
-                | {
-                    // field: id of threads.thread
-                    readonly thread: string;
-                  }
-                | {
-                    readonly feature: string;
-                  };
             }
         )[];
         readonly next: string | null;

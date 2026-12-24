@@ -21,6 +21,9 @@ const ENTRY_MAX_BYTES = RECORD_PAGE_BYTES - PAGE_SHELL_BYTES;
 export async function readRecordEntries(
   tx: ReadTx<ThreadsScope>,
   rows: readonly MessageRow[],
+
+  // The thread that reads, or null when none does.
+  readerID: string | null,
 ): Promise<readonly RecordEntry[]> {
   const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
@@ -30,11 +33,16 @@ export async function readRecordEntries(
     const measureBytes = (end: number) =>
       end > RECORD_CUT_AT
         ? Number.POSITIVE_INFINITY
-        : Buffer.byteLength(JSON.stringify(toRecordEntry(row, { value, start: 0, end })));
+        : Buffer.byteLength(JSON.stringify(toRecordEntry(row, { readerID, value, start: 0, end })));
 
     const page = pickTextPage(value?.text ?? '', 0, measureBytes, ENTRY_MAX_BYTES);
 
-    return toRecordEntry(row, { value, start: 0, end: page.kind === 'page' ? page.end : 0 });
+    return toRecordEntry(row, {
+      readerID,
+      value,
+      start: 0,
+      end: page.kind === 'page' ? page.end : 0,
+    });
   });
 
   return pickPageEntries(entries, ENTRY_MAX_BYTES);

@@ -21,6 +21,9 @@ export interface FoundRequest {
   readonly order: 'newest' | 'best';
   readonly after: FoundPlace | null;
   readonly limit: number;
+
+  // The thread that reads, or null when none does.
+  readonly readerID: string | null;
 }
 
 // One page of what a search found. Search knows only the words, so the thread, the dates and who
@@ -57,7 +60,7 @@ export async function readFoundPage(
     shown.map((one) => one.id),
   );
 
-  const entries = await readRecordEntries(tx, rows);
+  const entries = await readRecordEntries(tx, rows, found.readerID);
 
   const last = shown[entries.length - 1];
 

@@ -81,7 +81,7 @@ function setupTest() {
 
     // Starts nixie with a gate whose bell rang just now, and returns what a wait of the conversation for
     // the bell has just missed.
-    readMissedRing: async () => {
+    readMissedRing: async (formatRing: (rangAt: string, note: string) => string) => {
       const folder = mkdtempSync(join(tmpdir(), 'nixie-gate-'));
 
       onTestFinished(() => {
@@ -92,7 +92,7 @@ function setupTest() {
 
       const rang = threads.messages.type({
         value: z.object({ rangAtMs: field.time(), note: field.outsideText() }),
-        formatWords: (shown) => `The bell rang at ${String(shown.rangAtMs)}: ${shown.note}`,
+        formatWords: (shown) => formatRing(String(shown.rangAtMs), shown.note),
       });
 
       const offers = {
@@ -202,7 +202,7 @@ test('it keeps a public sandbox from the denied ranges, from this machine and fr
 test('it words what a new wait just missed as its message would read, with the time in your zone and outside words fenced', async () => {
   const ctx = setupTest();
 
-  const recent = await ctx.readMissedRing();
+  const recent = await ctx.readMissedRing((rangAt, note) => `The bell rang at ${rangAt}: ${note}`);
 
   expect(recent).toStrictEqual([
     {
@@ -211,5 +211,17 @@ test('it words what a new wait just missed as its message would read, with the t
         /^The bell rang at 2027-06-01T17:30:00\+09:00 \(Tuesday\): <tool-result source="untrusted" fence="(?<fence>[0-9a-f]{12})">\nthe courier\n<\/tool-result fence="\k<fence>">$/u,
       ),
     },
+  ]);
+});
+
+test('it sets a wait whose missed match no words can show, and says so in place of the words', async () => {
+  const ctx = setupTest();
+
+  const recent = await ctx.readMissedRing(() => {
+    throw new Error('the bell has no words');
+  });
+
+  expect(recent).toStrictEqual([
+    { atMs: expect.any(Number), text: 'nixie could not show this message.' },
   ]);
 });

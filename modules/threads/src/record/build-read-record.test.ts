@@ -697,6 +697,40 @@ test('it marks the pasted part of what the user wrote, counted from the text sho
   ]);
 });
 
+test('it names the thread that said an entry of assistant when another thread reads it, in a page, a search and whole', async () => {
+  const ctx = await setupTest();
+  const reader = await ctx.startJob('beans', 'plant the beans');
+
+  ctx.answers['the user: the bus times'] = { text: 'The bus leaves at noon' };
+
+  await ctx.say('the bus times');
+
+  const listed = await ctx.readPage({ thread: 'home', include: ['assistant'] }, reader);
+
+  const messageID = 'entries' in listed ? (listed.entries[0]?.messageID ?? '') : '';
+
+  const read = [
+    listed,
+    await ctx.readPage({ thread: 'home', query: 'noon' }, reader),
+    await ctx.readPage({ message: messageID }, reader),
+  ];
+
+  const page = {
+    entries: [
+      {
+        messageID,
+        who: 'assistant',
+        sentBy: { thread: 'home' },
+        text: 'The bus leaves at noon',
+        isCut: false,
+      },
+    ],
+    next: null,
+  };
+
+  expect(read).toStrictEqual([page, page, page]);
+});
+
 test("it marks the pasted part of the user's own message", async () => {
   const ctx = await setupTest();
 
