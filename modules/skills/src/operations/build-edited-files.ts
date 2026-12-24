@@ -1,6 +1,5 @@
 import { applyTextEdit } from '@heynixie/text-edit';
 import invariant from 'tiny-invariant';
-import { MAX_FILE_BYTES } from '../definitions/constants.ts';
 import type { EditInput } from '../schema/constants.ts';
 import type { Skill } from '../types.ts';
 
@@ -25,22 +24,14 @@ export function buildEditedFiles(skill: Skill, edit: EditInput): EditedFiles {
   const prefix = text.slice(0, text.length - original.length);
   const header = prefix === '' || prefix.endsWith('\n') ? prefix : `${prefix}\n`;
 
-  // A character takes a byte or more, so this refuses only what the check of the folder would.
-  const result = applyTextEdit(original, { body: edit.body, append: edit.append }, MAX_FILE_BYTES);
+  // The check of the whole skill refuses a file that is too long, with every other problem it finds.
+  const result = applyTextEdit(
+    original,
+    { body: edit.body, append: edit.append },
+    Number.POSITIVE_INFINITY,
+  );
 
-  if (result.kind === 'refused') {
-    invariant(
-      result.refusal.kind === 'too-long',
-      'the operation takes a body or an addition alone',
-    );
-
-    return {
-      kind: 'refused',
-      problems: [
-        `skills/${skill.name}/${path}: the file is past the ${String(MAX_FILE_BYTES)}-byte limit`,
-      ],
-    };
-  }
+  invariant(result.kind === 'edited', 'the operation takes a body or an addition alone');
 
   const edited = `${header}${result.text}`;
 
