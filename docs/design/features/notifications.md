@@ -237,7 +237,8 @@ feature's own events. Each round does this, in order:
   that waits for a busy service, or that a crash left for the next start. When a call is live, a
   page is on screen or your quiet hours began, the push ends as `held`. A notice that reached no
   browser, and had a push held, covers nothing, so its items are new again.
-- An alert ends as `nothing` when its attempt counts zero.
+- An alert ends as `nothing` when its attempt counts zero, and so does a push that a later notice to
+  the same browser came past.
 - Quiet hours hold while the next `until` comes before the next `from`. `pickNextFire` of the timers
   package gives both, clock changes included.
 
@@ -329,13 +330,16 @@ The page is **Notifications**, at `/notifications`. It shows one of these:
 - Above that, it says when nixie sends a notification, that automatic locking hides the count, and
   what a tap opens. When turning on fails, it says "Notifications did not turn on. Try again."
 - Below, it shows your quiet hours as two times, with **Save** and **Clear**, the two waits in
-  seconds, and what waits: each source's label and count, linked to its page.
+  seconds, and what waits: each source's label and count, linked to its page, or "Nothing waits for
+  you now."
 - On each visit, the page sends nixie the registration that the browser holds. It says "on" only
   once nixie has taken it, so a write that failed never leaves you without notifications.
 - A registration works only with the key it was made with. When its `applicationServerKey` differs
   from `publicKey`, as in a browser that used v1 at the same address, the page ends it and shows
   **Turn on**.
-- **Turn off** ends the browser's own registration first, then nixie's.
+- **Turn off** ends the browser's own registration first, then nixie's. When nixie doesn't answer,
+  the page says that nixie does not know that this browser is off. A push to it then finds no
+  registration, and nixie forgets the browser.
 
 The service worker is v1's file, in `apps/web/public`. It shows each push under one tag, so a new
 count replaces the last. A ring has a tag of its own. A tap closes the notification, then brings the
