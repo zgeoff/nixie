@@ -275,6 +275,22 @@ test('it refuses with the sequence while a set is staged', async () => {
   });
 });
 
+test('it shows no card for a backup that a waiting set would refuse', async () => {
+  const ctx = await setupTest({ asksForBackup: true });
+  const asked = await ctx.stage();
+
+  await ctx.round();
+
+  const answer = await ctx.stage();
+
+  expect(asked.kind).toBe('asked');
+
+  expect(answer).toMatchObject({
+    kind: 'refused',
+    refusal: { code: 'set-waits', set: 1 },
+  });
+});
+
 test('it stages nothing after a restore until the resume, then what is due', async () => {
   const ctx = await setupTest();
 

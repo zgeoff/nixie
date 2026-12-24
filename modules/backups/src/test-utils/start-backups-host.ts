@@ -14,6 +14,9 @@ export interface BackupsHostOptions {
   // Off stages nothing. On by default.
   readonly isOff?: true;
 
+  // Every ask for a backup needs an answer. By default it goes through.
+  readonly asksForBackup?: true;
+
   // running starts the worker's loop. By default the test runs each round.
   readonly workers?: 'running';
 }
@@ -73,6 +76,16 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
       logged.push([event, fields]);
     },
     ...(options.workers === undefined ? {} : { workers: options.workers }),
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind:
+          options.asksForBackup === true &&
+          input.operation === 'backups.stage' &&
+          input.check.kind === 'new'
+            ? 'ask'
+            : 'allow',
+        reason: { text: 'the shed rules', credits: [] },
+      }),
   });
 
   const running = { ...first, host: started };
