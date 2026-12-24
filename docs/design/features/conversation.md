@@ -103,7 +103,8 @@ Everything else stays as in v1. These behaviours are easy to miss:
 - Stop cancels mail and other sends that are queued.
 - Tools show however far back you scroll.
 - A message between the assistant and a task is one line that opens it on the task's page.
-- A line tells the assistant when you forget a message, and a setting turns that line off.
+- A line tells the assistant when you forget a message, and the app's code can turn that line off
+  with `tellsForgets`. Memory, moments and the notebook have the same option.
 - Blank space that you typed at either end of a message goes before it sends.
 - The page follows new messages only while you are at its end, and a link opens at its message.
 - The page says how full the context is, where a summary replaced older messages, and when a summary
@@ -200,11 +201,12 @@ apply: async (tx, input) => {
 - A forget of the action takes its record and its result. The agent keeps the call as the model
   wrote it in the transcript, and the forget leaves that, as
   [decision 0072](../../decisions/0072-forget-is-narrow.md) says. The confirmation says "What nixie
-  wrote to make this call stays in its own record of the conversation." The line comes before the
-  general one, which says that replies and memories can still repeat the text.
+  wrote to make this call stays in its own record." The line comes before the general one, which
+  says that replies and memories can still repeat the text.
 - The card shows the words of a message. For a tool call it shows the tool's name and the time,
-  since the result can be very long. It says too that what nixie wrote to make the call stays,
-  because the card is all you see before you allow the forget.
+  since the result can be very long. Under "Stays" it says "What nixie wrote to make this call, in
+  its own record" and "What the call made stays too, such as a file.", because the card is all you
+  see before you allow the forget. To take a code run with its files, you forget it yourself.
 
 ### What the assistant is told
 
@@ -329,14 +331,15 @@ outbox: chatting.guardOutbox(threads.outbox), // NEW: drops the late notice of a
   and gives it back changed. The marks around those letters stay. After a paste or a drop, the
   letters themselves count as pasted when no event came, and when they take the place of a marked
   part. So a fault can mark your word as pasted, and never pasted text as yours.
-- The page can't tell a phone keyboard's clipboard button from typing, because the browser reports
-  both as typed text. What you put in with that button counts as typed, as in v1.
+- What you put in with the clipboard button of a phone's keyboard counts as typed, because the
+  browser reports it as typed text and the page can't tell the two apart.
 - Sending trims the blank space you typed at either end, and moves the spans to match. It leaves the
   space inside a pasted or dropped part alone.
 - An unsent message, with its files, is still there after a reload. One older than 2 minutes goes
   out only when you press Send.
 - An unsent message keeps its spans beside its text and files, so a paste is still marked when it
-  goes out later. The [web client](../core/web-client.md) owns that record.
+  goes out later. When the page can't read the spans, all of the text counts as pasted. The
+  [web client](../core/web-client.md) owns that record.
 
 ### Turns on the page
 
