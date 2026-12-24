@@ -70,3 +70,47 @@ export interface PublicEntry {
   // whether a JSDoc tag in it makes knip leave a name out of its report
   readonly hasHidingTag: boolean;
 }
+
+// A name that a file imports or exports, and where it comes from
+export interface ImportedName {
+  // relative to the repo root, or null for a package from outside the workspace
+  readonly file: string | null;
+
+  // the name in that file, or null for the whole file, as a namespace import takes it
+  readonly name: string | null;
+}
+
+// What a file imports, exports and declares
+export interface SourceModule {
+  // relative to the repo root, such as modules/kernel/src/index.ts
+  readonly file: string;
+
+  // by the name this file reads each by
+  readonly imports: ReadonlyMap<string, ImportedName>;
+
+  // by the name other files read each by, and from this file itself for a name declared here
+  readonly exports: ReadonlyMap<string, ImportedName>;
+
+  // the files whose names an export * passes on
+  readonly stars: readonly string[];
+
+  // the syntax nodes that declare each name at the top of the file
+  readonly declarations: ReadonlyMap<string, readonly unknown[]>;
+}
+
+export interface ExportsMapEntry {
+  // the subpath in the exports map, such as . or ./test-utils
+  readonly key: string;
+
+  // relative to the repo root, such as modules/kernel/src/index.ts
+  readonly file: string;
+}
+
+// The checked-in list of a package's public names, beside what the code has
+export interface PublicNames {
+  // the lines of the list, none while it doesn't exist
+  readonly listed: readonly string[];
+
+  // the lines it holds once it matches the code
+  readonly expected: readonly string[];
+}
