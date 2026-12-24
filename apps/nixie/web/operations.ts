@@ -171,6 +171,18 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Returns which of the files named were sent to {{ owner.name }}, in the order you name them. A file that was never sent, or that nixie forgot, is left out.
+    // effects: code.read-sent
+    readonly 'code.read-sent': {
+      readonly input: {
+        readonly fileIDs: readonly string[];
+      };
+      readonly output: {
+        readonly sent: readonly string[];
+      };
+      readonly refusal: never;
+    };
+
     // Runs a short program, such as a calculation, a file conversion or a chart, and returns its exit code, its output and the files it wrote, each with a file ID. Use it when an answer needs exact numbers or a made file, and give the file to {{ owner.name }} with files_send. Each call starts in an empty sandbox with no network, no credentials and no way to call your other tools, so pass what it needs in files. It holds Python 3.13 with numpy, pandas, scipy, duckdb, matplotlib with Pillow, openpyxl, pdfplumber and python-docx, Bun, and bash, sqlite, jq, ripgrep, git and the common file and text tools. Nothing can be installed, and it has no ffmpeg, polars or ImageMagick. The program has 512 MiB of memory, so read a CSV over about 90 MB with duckdb and not pandas. It runs 60 s at most, and limit names a limit it reached, with the output so far. The result shows the first 32 KiB of each stream, with the rest as a file.
     // effects: code.run
     readonly 'code.run': {

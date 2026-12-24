@@ -1,9 +1,9 @@
 export { backupsModule } from '../features/backups/backups-module.ts';
 export { conversationModule } from '../features/conversation/conversation-module.tsx';
 export { devicesModule } from '../features/devices/devices-module.ts';
-export { filesModule } from '../features/files/files-module.ts';
-export { instructionsModule } from '../features/instructions/instructions-module.tsx';
+export { filesModule } from '../features/files/files-module.tsx';
 export { healthModule } from '../features/health/health-module.ts';
+export { instructionsModule } from '../features/instructions/instructions-module.tsx';
 export { memoryModule } from '../features/memory/memory-module.tsx';
 export { modelsModule } from '../features/models/models-module.ts';
 export { notebookModule } from '../features/notebook/notebook-module.tsx';

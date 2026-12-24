@@ -280,7 +280,7 @@ async function setupTest(contents: V1Contents) {
     const inThread = (actorID: string, threadID: string) =>
       host.capability(
         { id: actorID, label: actorID },
-        ['code.run', 'code.send-file', 'code.forget', 'files.open'],
+        ['code.run', 'code.send-file', 'code.read-sent', 'code.forget', 'files.open', 'files.list'],
         { cause: [{ type: 'threads.thread', id: threadID }] },
       );
 
@@ -499,6 +499,83 @@ test("it opens a task's file v1 sent to the conversation, and delivers nothing a
     read: { kind: 'done', value: { kind: 'ran', stdout: 'kale' } },
     messages: { kind: 'done', value: [] },
   });
+});
+
+test('it lists the newest code run first with its files in the order of their paths, and marks each file v1 sent', async () => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 10,
+        thread: 'conversation',
+        files: [
+          { fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'pea,3', mediaType: 'text/csv' },
+          { fileID: 'm8q2w4z1xb', path: 'out/kale.csv', text: 'kale,1', mediaType: 'text/csv' },
+        ],
+      },
+      {
+        sequence: 11,
+        thread: 'conversation',
+        files: [
+          { fileID: 'r5t7y9u1io', path: 'out/chard.csv', text: 'chard,2', mediaType: 'text/csv' },
+        ],
+      },
+    ],
+    sends: [{ sequence: 12, fileID: 'm8q2w4z1xb', thread: 'conversation' }],
+  });
+
+  await ctx.runImport();
+
+  const nixie = await ctx.startNixie();
+  const newest = await nixie.resolveFile('r5t7y9u1io');
+  const first = await nixie.resolveFile('k3x9m2p7qa');
+  const second = await nixie.resolveFile('m8q2w4z1xb');
+
+  invariant(
+    newest !== null && first !== null && second !== null,
+    'the v1 file IDs name the imported files',
+  );
+
+  const listed = await nixie.owner.act('files.list', { limit: 30 });
+  const read = await nixie.owner.act('code.read-sent', { fileIDs: [newest, first, second] });
+
+  invariant(listed.kind === 'done', 'nixie lists the imported files');
+  invariant(read.kind === 'done', 'nixie reads the marks');
+
+  expect({
+    files: listed.value.files.map((file) => file.file),
+    next: listed.value.next,
+    sent: read.value.sent,
+  }).toStrictEqual({ files: [newest, first, second], next: null, sent: [second] });
+});
+
+test('it drops the mark of an imported file with its code run', async () => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 10,
+        thread: 'conversation',
+        files: [
+          { fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'pea,3', mediaType: 'text/csv' },
+        ],
+      },
+    ],
+    sends: [{ sequence: 11, fileID: 'k3x9m2p7qa', thread: 'conversation' }],
+  });
+
+  await ctx.runImport();
+
+  const nixie = await ctx.startNixie();
+  const fileID = await nixie.resolveFile('k3x9m2p7qa');
+
+  invariant(fileID !== null, 'the v1 file ID names the imported file');
+
+  await nixie.owner.act('code.forget', { run: await ctx.readRunID(fileID) });
+
+  const read = await nixie.owner.act('code.read-sent', { fileIDs: [fileID] });
+
+  expect(read).toMatchObject({ kind: 'done', value: { sent: [] } });
 });
 
 test('it leaves out a file and its sends when v1 had forgotten the tool result', async () => {

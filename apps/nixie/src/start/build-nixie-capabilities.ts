@@ -176,6 +176,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'instructions.edit': ['you', 'conversation'],
     'reminders.forget': ['you'],
     'code.forget': ['you'],
+    'code.read-sent': ['you'],
     'tasks.forget': ['you'],
     'tasks.raise-limits': ['you'],
     'tasks.limits': ['you'],

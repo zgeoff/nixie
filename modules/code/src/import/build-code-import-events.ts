@@ -1,7 +1,8 @@
 import type { ImportRecord } from '@heynixie/events/import';
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { buildFileImport, buildOpenedImport } from '@heynixie/files/import';
-import { CODE_KINDS, RUN_SUBJECT_TYPE } from '../constants.ts';
+import invariant from 'tiny-invariant';
+import { CODE_KINDS, RUN_SUBJECT_TYPE, SEND_SUBJECT_TYPE } from '../constants.ts';
 
 export interface CodeImportFile {
   readonly fileID: string;
@@ -27,8 +28,8 @@ export interface CodeImportRun {
   readonly files: readonly CodeImportFile[];
 }
 
-// A file the earlier system already showed in a thread: only that the thread may open it, so
-// nothing is sent again.
+// A file the earlier system already showed in a thread: only that the thread may open it and that the
+// user was sent it, so nothing is sent again.
 export interface CodeImportSend {
   readonly fileID: string;
   readonly scope: string;
@@ -76,7 +77,8 @@ export function buildCodeImportEvents(plan: CodeImportPlan, newID: () => string)
       content: { kind: 'present', payload: {} },
     };
 
-    const files = run.files.flatMap((file) => {
+    // The Files page puts the last file saved first, so the last file of a run is saved first.
+    const files = run.files.toReversed().flatMap((file) => {
       const imported = buildFileImport(
         {
           fileID: file.fileID,
@@ -101,8 +103,16 @@ export function buildCodeImportEvents(plan: CodeImportPlan, newID: () => string)
     return [ran, ...files];
   });
 
-  const sends = plan.sends.map((send) =>
-    buildOpenedImport(
+  const runIDs = new Map(
+    plan.runs.flatMap((run) => run.files.map((file) => [file.fileID, run.runID] as const)),
+  );
+
+  const sends = plan.sends.flatMap((send) => {
+    const runID = runIDs.get(send.fileID);
+
+    invariant(runID !== undefined, `the plan sends ${send.fileID}, which none of its runs wrote`);
+
+    const opened = buildOpenedImport(
       {
         fileID: send.fileID,
         threadID: send.scope,
@@ -114,8 +124,23 @@ export function buildCodeImportEvents(plan: CodeImportPlan, newID: () => string)
         ],
       },
       newID,
-    ),
-  );
+    );
+
+    // It names no history event, because a forget of the run keeps the earlier system's record of the
+    // send.
+    const sent: ImportRecord = {
+      eventID: newID(),
+      atMs: send.atMs,
+      actorID: send.actorID,
+      kind: CODE_KINDS.fileSent,
+      subject: { type: SEND_SUBJECT_TYPE, id: newID() },
+      references: [{ role: 'copies', target: { type: RUN_SUBJECT_TYPE, id: runID } }],
+      clear: { file: send.fileID },
+      content: { kind: 'present', payload: {} },
+    };
+
+    return [opened, sent];
+  });
 
   return { records: [...runs, ...sends], contents };
 }

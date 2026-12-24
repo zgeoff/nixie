@@ -497,7 +497,7 @@ test('it keeps the code operations from the conversation and a task with no code
   }).toStrictEqual({
     conversation: [],
     tasks: [],
-    you: ['code.run', 'code.send-file', 'code.forget'],
+    you: ['code.run', 'code.send-file', 'code.forget', 'code.read-sent'],
   });
 });
 

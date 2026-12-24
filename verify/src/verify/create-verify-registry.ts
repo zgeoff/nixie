@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { browser } from '@wringer/browser';
 import { createHostUploader, createWringer, local } from '@wringer/core';
 import type { Wringer } from '@wringer/core';
@@ -107,6 +107,28 @@ export function createVerifyRegistry(): Wringer {
       input: controlRoutes.addReply.input,
       data: controlRoutes.addReply.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.addReply, input),
+    })
+    .action({
+      name: 'send-upload',
+      summary:
+        "Send the conversation a message with --text and the file at --path, as a user's client does, because the web client can't attach a file. Queue a reply first",
+      effect: 'write',
+      input: z.strictObject({ path: z.string().min(1), text: z.string().min(1) }),
+      data: controlRoutes.sendUpload.output,
+      run: async (input, ctx) => {
+        const file = Bun.file(input.path);
+
+        const bytes = await file.bytes();
+
+        const upload = {
+          name: basename(input.path),
+          mediaType: file.type,
+          bytes: bytes.toBase64(),
+          text: input.text,
+        };
+
+        return postControl(ctx.drivers.http, controlRoutes.sendUpload, upload);
+      },
     })
     .action({
       name: 'advance-clock',
