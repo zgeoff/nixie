@@ -193,11 +193,23 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
     },
     readSkippedMs: () => running.skippedMs,
     advanceClock: (skipMs) => {
-      invariant(running.child?.exitCode === null, 'nixie is starting, so its clock stays');
+      const child = running.child;
+
+      // a killed child has a signal and no exit code
+      invariant(
+        child?.exitCode === null && child.signalCode === null,
+        'nixie is starting, so its clock stays',
+      );
 
       // The file comes first, because nixie writes at the later time as soon as it hears of it.
       writeKept(running.skippedMs + skipMs);
-      advanceNixieClock(running, skipMs);
+
+      try {
+        advanceNixieClock(running, skipMs);
+      } catch (error) {
+        writeKept(running.skippedMs);
+        throw error;
+      }
     },
     updateSandboxHost: (state) =>
       state === 'off' ? writeFile(sandboxHostOffPath, '') : rm(sandboxHostOffPath, { force: true }),

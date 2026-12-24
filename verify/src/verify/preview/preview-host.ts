@@ -82,6 +82,10 @@ async function callPreview<Input extends z.ZodType, Output extends z.ZodType>(
     ...(signal === undefined ? {} : { signal }),
   });
 
+  if (!response.ok) {
+    throw new Error(`the preview answered ${String(response.status)}`);
+  }
+
   const answer: unknown = await response.json();
 
   return route.output.parse(answer);

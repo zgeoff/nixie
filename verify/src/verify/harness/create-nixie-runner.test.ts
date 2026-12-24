@@ -26,7 +26,6 @@ if (command === 'enrol-code') {
 
 if (command === 'start') {
   process.on('message', () => {});
-  process.once('SIGTERM', () => process.exit(0));
   console.log('skipped ' + process.env.NIXIE_TEST_SKIPPED_MS);
   console.log(JSON.stringify({ event: 'nixie.serving', url: 'http://localhost:43210' }));
   setInterval(() => {}, 1000);
@@ -141,7 +140,7 @@ test('it installs again when the last install never ended', async () => {
   expect(store).toBe('empty');
 });
 
-test('it moves no clock, and keeps no move, while nixie is down', async () => {
+test('it moves no clock, and keeps no move, after a signal ended nixie', async () => {
   const ctx = await setupTest();
   const runner = await ctx.createRunner();
 
