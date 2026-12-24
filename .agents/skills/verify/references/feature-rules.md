@@ -28,13 +28,15 @@ a while with a mandate, a set of allow rules that ends by itself.
 ## How to drive it
 
 Write a rule that lets the assistant forget a note without asking, and test it before you save. A
-new rule opens on its own page once nixie has it:
+new rule opens on its own page once nixie has it. Untick "Can be undone", because a forget can't be,
+and a starter rule allows a change that can:
 
 ```wringer
 bun verify browser goto /rules/new
 bun verify browser type --role textbox --name Name --value 'forget notes'
 bun verify browser type --role textbox --name 'Actions, one a line, such as mail.send or mail.*' --value 'notebook.forget'
 bun verify browser type --role textbox --name Operation --value 'notebook.forget'
+bun verify browser uncheck --role checkbox --name 'Can be undone'
 bun verify browser click --role button --name Test
 bun verify browser click --role button --name Save
 ```
