@@ -22,17 +22,14 @@ requests run on. The page is `/models`.
 ## How to drive it
 
 After the first snapshot, press "Connect" by its ref, on a provider that takes a key. Type a made-up
-key, because nixie sends it nowhere until a turn runs on that provider. The dialog "Add a passkey"
-opens only while nixie holds no passkey, as the [sign-in map](feature-sign-in.md) says, so leave out
-its two lines when nixie holds one:
+key, because nixie sends it nowhere until a turn runs on that provider. "Save the key" opens the
+dialog "Add a passkey" while nixie holds none, as the [sign-in map](feature-sign-in.md) says:
 
 ```wringer
 bun verify browser goto /models
 bun verify browser snapshot --until-text Providers
 bun verify browser type --label Key --value a-made-up-key
 bun verify browser click --role button --name 'Save the key'
-bun verify browser snapshot --until-text 'dialog "Add a passkey"'
-bun verify browser click --role button --name 'Add a passkey'
 bun verify browser snapshot --until-text 'Replace the key'
 bun verify db query "select provider, is_connected, fingerprint, last_day from models_providers"
 ```

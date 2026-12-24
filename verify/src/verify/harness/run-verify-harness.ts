@@ -119,6 +119,12 @@ export async function runVerifyHarness(): Promise<void> {
 
       return new Date(move.dueAtMs).toISOString();
     },
+    updateSandboxHost: async (state) => {
+      await nixie.updateSandboxHost(state);
+
+      // nixie asks the host about once a minute, so this makes it ask now
+      nixie.advanceClock(60_000);
+    },
     countModelRequests: (text) => countModelRequests(model, text),
     readTasks: async () => {
       const tasks = await app.readTasks();

@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
 import invariant from 'tiny-invariant';
@@ -23,6 +23,9 @@ export interface SpawnedNixie {
   // how far nixie's clock runs ahead of the real one
   readonly readSkippedMs: () => number;
   readonly advanceClock: (skipMs: number) => void;
+
+  // Stops the sandbox host from answering nixie, or lets it answer again. It holds across a restart.
+  readonly updateSandboxHost: (state: 'on' | 'off') => Promise<void>;
   readonly stop: () => Promise<void>;
 }
 
@@ -64,6 +67,7 @@ export async function spawnNixie(options: SpawnNixieOptions): Promise<SpawnedNix
 
   const env = await writeNixieEnv(options, webDir);
 
+  const sandboxHostOffPath = join(options.folder, 'sandbox-host-off');
   const running: RunningNixie = { child: null, port: 0, skippedMs: 0 };
 
   const spawn = (command: string, port: number) =>
@@ -73,6 +77,7 @@ export async function spawnNixie(options: SpawnNixieOptions): Promise<SpawnedNix
         ...env,
         NIXIE_PORT: String(port),
         NIXIE_TEST_SKIPPED_MS: String(running.skippedMs),
+        NIXIE_TEST_SANDBOX_HOST_OFF_PATH: sandboxHostOffPath,
       },
 
       // the channel that moves nixie's clock
@@ -125,6 +130,8 @@ export async function spawnNixie(options: SpawnNixieOptions): Promise<SpawnedNix
     advanceClock: (skipMs) => {
       advanceNixieClock(running, skipMs);
     },
+    updateSandboxHost: (state) =>
+      state === 'off' ? writeFile(sandboxHostOffPath, '') : rm(sandboxHostOffPath, { force: true }),
     stop: async () => {
       running.child?.kill('SIGTERM');
 

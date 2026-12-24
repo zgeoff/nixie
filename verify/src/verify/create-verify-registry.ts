@@ -112,6 +112,16 @@ export function createVerifyRegistry(): Wringer {
       run: (input, ctx) => runTaskAdvance(ctx.drivers.http, input),
     })
     .action({
+      name: 'sandbox-host',
+      summary:
+        "Stop the sandbox host from answering nixie with --state off, so nixie's background work fails, or let it answer again with --state on. It moves the clock a minute, so nixie notices at once",
+      effect: 'write',
+      targets: ['local'],
+      input: controlRoutes.updateSandboxHost.input,
+      data: controlRoutes.updateSandboxHost.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSandboxHost, input),
+    })
+    .action({
       name: 'reset-data',
       summary:
         'Empty the preview: nixie restarts on an empty store. It signs the browser out, so run `sign-in` again',
