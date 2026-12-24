@@ -133,7 +133,9 @@ type Room =
       label: 'Web search',
       allowances: { day: 5, week: null, month: 50 },
       used: { day: 1.2, week: 4.4, month: 9 },
-      full: null, // { period: 'day', resetsOn: '2026-11-04' } once a period is used up
+      // { period: 'day', resetsOn: '2026-11-04', isAfterLoss: false } once a period has no room.
+      // isAfterLoss: it waits because nixie can't read a charge
+      full: null,
     },
   ],
   models: [
@@ -151,6 +153,7 @@ type Room =
     currency: 'EUR', // or null, for dollars alone
     rate: { dollars: '1.084', date: '2026-11-03' }, // dollars for one euro. null with no rate
   },
+  lostThrough: null, // '2026-11-07' while an allowance waits after a charge that nixie can't read
   issues: [], // a sentence for each thing that nixie can't read, such as a damaged allowance
 }
 ```
@@ -195,7 +198,7 @@ They take the place of v1's `budgets list` and `budgets ledger`, and use the sam
 - When more than one period is full, the refusal names the one that ends last, because the tool
   works again only then.
 - When the charge alone is more than an allowance, such as one of 0, no new period helps. `resetsOn`
-  is then `null`, and the refusal says that the tool waits until you raise the allowance.
+  is then `null`.
 - When nixie can't read an allowance that you set, or can't read every charge, there is no room, and
   the page says why. Falling back to the app's list could raise an allowance that you lowered. Set
   an allowance again to go on. The other tools then start from the app's list, and the page shows
@@ -234,10 +237,12 @@ They take the place of v1's `budgets list` and `budgets ledger`, and use the sam
 - The app picks the tool's name, and the compiler refuses one that isn't in its list. So no paid
   feature can name the wrong allowance.
 
-The assistant reads the tool and the day it works again, such as "Web search has used today's
-allowance. It works again on 4 November." With no such day, it reads "Web search has stopped, and a
-new day won't start it again. The Spending page says why and what to do." It reads no figure, so it
-doesn't hold back while there is room. The words belong to the paid feature's refusal.
+The assistant reads the tool, the period and the day it works again, such as "Web search has stopped
+until 4 November, because of its allowance for the day. The Spending page says more." That holds
+when the allowance is used up, and also when it waits after a lost charge, so the refusal needs no
+field for the reason. With no such day, it reads "Web search has stopped, and a new day won't start
+it again. The Spending page says why and what to do." It reads no figure, so it doesn't hold back
+while there is room. The words belong to the paid feature's refusal.
 
 You see the same sentence above the conversation, as in v1, until a later call ends some other way.
 Every paid feature refuses with `kind: 'no-room'`, and the conversation's part of the client looks
