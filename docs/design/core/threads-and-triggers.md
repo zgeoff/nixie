@@ -92,7 +92,8 @@ threads.triggers.offer<MailScope, typeof OFFERS>({
 interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
   // …existing: offers, checkWait, readNextAtMs, onWaitStopped
 
-  // When checkWait starts to refuse this because its time has come, or null. The card closes then.
+  // The first time at which nobody can wait for this any more, such as one time once it comes, or null.
+  // A card that asks for the wait closes then.
   pickTooLateAtMs?(asked: AskedWait<Offers>): number | null;
 
   // Gets the wait with its copies. The feature puts them on what it keeps for the wait, such as a timer.

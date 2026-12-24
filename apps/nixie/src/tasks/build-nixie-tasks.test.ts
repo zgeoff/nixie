@@ -1534,6 +1534,7 @@ test.each([
   [
     'a task whose one start time',
     'tasks_create',
+    3_600_000,
     (atMs: number) => ({
       name: 'Water the figs',
       brief: 'Water the figs.',
@@ -1543,11 +1544,13 @@ test.each([
   [
     'a wait whose one time',
     'threads_wait',
+    3_600_000,
     (atMs: number) => ({ when: { on: 'time.at', match: { at: new Date(atMs).toISOString() } } }),
   ],
   [
     'a wait whose end',
     'threads_wait',
+    3_540_001,
     (atMs: number) => ({
       when: {
         on: 'time.repeats',
@@ -1558,7 +1561,7 @@ test.each([
   ],
 ] as const)(
   'it closes the card for %s passed, and tells the assistant why',
-  async (_title, tool, toInput) => {
+  async (_title, tool, closesAfterMs, toInput) => {
     const ctx = await setupTest([]);
 
     ctx.pushReplies(
@@ -1581,22 +1584,24 @@ test.each([
       expect(waiting).toBe(1);
     });
 
-    ctx.advanceClock(3_600_000);
+    ctx.advanceClock(closesAfterMs);
 
     const told = await waitFor(() => {
-      const text = ctx.readHeardTexts().find((heard) => heard.includes('lapsed'));
+      const lapsed = ctx.readHeardTexts().filter((heard) => heard.includes('lapsed'));
 
-      invariant(text !== undefined, 'the assistant hears that its call lapsed');
+      expect(lapsed).not.toBeEmpty();
 
-      return text;
+      return lapsed;
     });
 
     const openQuestions = await ctx.readOpenQuestionCount();
 
     expect({ told, openQuestions }).toStrictEqual({
-      told: expect.stringContaining(
-        `(${tool}) lapsed. The time it was for passed before the owner answered, so it did not run.`,
-      ),
+      told: [
+        expect.stringContaining(
+          `(${tool}) lapsed. The time it was for passed before the owner answered, so it did not run.`,
+        ),
+      ],
       openQuestions: 0,
     });
   },
