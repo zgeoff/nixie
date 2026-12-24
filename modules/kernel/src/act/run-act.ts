@@ -69,7 +69,7 @@ export async function runAct(
       installed,
       value: input.value,
       plain: input.plain,
-      inputDigest: buildInputDigest(installed.name, input.plain, deps.env.fingerprint),
+      inputDigest: buildInputDigest(installed, input.plain, deps.env.fingerprint),
       signal: buildSignal(deps, request, run.signal),
       run,
     });

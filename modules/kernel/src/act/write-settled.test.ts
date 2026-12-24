@@ -69,8 +69,6 @@ async function setupTest() {
     note: (text: string) => testHost.capability().act('garden.note', { text }),
     pairOnce: (code: string, timer: string) =>
       testHost.capability().act('garden.pair', { code, timer }, { once: 'thread-1/call-1' }),
-    readDigest: (text: string) =>
-      testHost.write(garden, (tx) => Promise.resolve(tx.fingerprint(text))),
     readPayloads: (result: ActionResult) => {
       invariant('actionID' in result, 'only a recorded action has records');
 
@@ -104,22 +102,23 @@ test('it returns secret output whole, and keeps nothing of it', async () => {
       result: {
         kind: 'done',
         actionID: expect.any(String),
-        value: { token: '[not kept]', timer: 'north' },
+        value: { token: expect.stringMatching(/^nixie-keeps-no-copy/u), timer: 'north' },
         sources: [],
       },
     },
   });
 });
 
-test('it keeps only the digest of a secret input field', async () => {
+test('it keeps a mark in place of a secret input field', async () => {
   const ctx = await setupTest();
   const result = await ctx.pair('4417', 'north');
   const payloads = await ctx.readPayloads(result);
-  const digest = await ctx.readDigest('4417');
 
   expect(payloads.started).toStrictEqual({
     kind: 'present',
-    payload: expect.objectContaining({ input: { code: digest, timer: 'north' } }),
+    payload: expect.objectContaining({
+      input: { code: expect.stringMatching(/^nixie-keeps-no-copy/u), timer: 'north' },
+    }),
   });
 });
 

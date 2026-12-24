@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
-import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { forgetAndReadTraces, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { withSecrets } from '../sealed/with-secrets.ts';
@@ -242,6 +242,36 @@ test('it keeps a card from an action whose record never holds it, then forgets t
       kept: [],
       removed: [{ ref: expect.stringContaining('purse/card/'), outcome: 'pending' }],
     },
+  });
+});
+
+test('it leaves the name of a forgotten card nowhere, also in a list of the cards', async () => {
+  const ctx = await setupTest();
+
+  const you = ctx.host.capability();
+
+  const added = await you.actByName(
+    'purse.add',
+    { value: '4000001234567899', label: 'plum orchard card' },
+    {},
+  );
+
+  invariant(added.kind === 'done', `the card ended ${JSON.stringify(added)}`);
+
+  await you.actByName('purse.list', {}, {});
+
+  const traces = await forgetAndReadTraces(ctx.host, {
+    words: 'plum orchard card',
+    forget: () => you.actByName('purse.forget', added.value, {}),
+  });
+
+  expect(traces).toStrictEqual({
+    before: [
+      'log: kernel.action-started',
+      'log: secrets.secret-stored',
+      'log: kernel.action-settled',
+    ],
+    after: [],
   });
 });
 

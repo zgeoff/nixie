@@ -233,7 +233,9 @@ type WirePreview =
 - An act needs a tap when it is `denied` with `canRetry`, or when `kernel.answer` is `done` with
   `not-run` around such a deny. Neither uses up the `clientActionID`.
 - The server looks up a repeated `clientActionID` before it takes a tap. When it finds an action, it
-  acts under the same key with no tap, so the kernel compares the input and answers.
+  acts under the same key with no tap, so the kernel compares the input and answers. The kernel
+  can't compare a [secret field](kernel-actions.md#keys), so a page sends a changed secret under a
+  new `clientActionID`.
 - Two acts of one session under one `clientActionID` go one after the other.
 - Only a session of the first kind asks for a tap or adds a passkey. Any other answers `FORBIDDEN`.
 - Evidence that fails refuses the act, also while a window is open.

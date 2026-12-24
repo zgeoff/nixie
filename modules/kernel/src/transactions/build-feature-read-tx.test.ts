@@ -40,8 +40,7 @@ async function setupTest() {
   });
 
   const plant = gardenKit.operation({
-    description:
-      'Plants a crop in a new bed behind the gate, whose code the log keeps as a digest.',
+    description: 'Plants a crop in a new bed behind the gate, whose code the log never keeps.',
     input: z.strictObject({ crop: z.string(), code: z.string() }),
     output: z.string(),
     secret: { input: ['code'] },
@@ -186,8 +185,6 @@ async function setupTest() {
     graft: (crop: string) => testHost.capability().act('garden.graft', { crop }),
     readOwnActions: (operation: string, limit: number) =>
       testHost.read(garden, (tx) => tx.readOwnActions(operation, { limit })),
-    fingerprint: (text: string) =>
-      testHost.write(garden, (tx) => Promise.resolve(tx.fingerprint(text))),
     readPayload: (eventID: string) => testHost.read(garden, (tx) => tx.readPayload(eventID)),
     readPayloads: (eventIDs: string[]) => testHost.read(garden, (tx) => tx.readPayloads(eventIDs)),
     readKernelEventID: async () => {
@@ -729,17 +726,16 @@ test('#readOwnActions gives an action that asked the short ID of the question it
   ]);
 });
 
-test('#readOwnActions gives a secret field as the digest the log keeps, never its value', async () => {
+test('#readOwnActions gives a mark in place of a secret field, never its value', async () => {
   const ctx = await setupTest();
 
   await ctx.plant('bean', '1111');
 
-  const digest = await ctx.fingerprint('1111');
   const [listed] = await ctx.readOwnActions('garden.plant', 1);
 
   expect(listed?.input).toStrictEqual({
     kind: 'present',
-    value: { crop: 'bean', code: digest },
+    value: { crop: 'bean', code: expect.stringMatching(/^nixie-keeps-no-copy/u) },
   });
 });
 

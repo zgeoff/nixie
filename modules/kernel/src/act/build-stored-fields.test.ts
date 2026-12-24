@@ -3,15 +3,16 @@ import { buildStoredFields } from './build-stored-fields.ts';
 
 test.each([
   {
-    name: 'a string field',
-    value: { token: 'abc', user: 'kim' },
-    stored: { token: '#abc', user: 'kim' },
+    name: 'a mark in place of each named field',
+    value: { token: 'abc', code: [1, 2], user: 'kim' },
+    stored: {
+      token: expect.stringMatching(/^nixie-keeps-no-copy/u),
+      code: expect.stringMatching(/^nixie-keeps-no-copy/u),
+      user: 'kim',
+    },
   },
-  { name: 'a field that is not a string', value: { code: [1, 2] }, stored: { code: '#[1,2]' } },
-  { name: 'a missing field', value: { user: 'kim' }, stored: { user: 'kim' } },
-  { name: 'a value that is not an object', value: 'abc', stored: 'abc' },
-])('#buildStoredFields digests $name', (row) => {
-  expect(buildStoredFields(row.value, ['token', 'code'], (text) => `#${text}`)).toStrictEqual(
-    row.stored,
-  );
+  { name: 'no mark for a missing field', value: { user: 'kim' }, stored: { user: 'kim' } },
+  { name: 'a value that is not an object as it is', value: 'abc', stored: 'abc' },
+])('#buildStoredFields keeps $name', (row) => {
+  expect(buildStoredFields(row.value, ['token', 'code'])).toStrictEqual(row.stored);
 });
