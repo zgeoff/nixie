@@ -117,7 +117,7 @@ test('it flags each name that no host can have, and never a pattern or another w
   ]);
 });
 
-test('it flags a payment frame that is no origin, and never one in capitals or a pattern', () => {
+test('it flags a payment frame that is no origin, and never one in capitals or a usual pattern', () => {
   const issues = collectRuleIssues(
     {
       name: 'no card at the skimmer',
@@ -131,6 +131,8 @@ test('it flags a payment frame that is no origin, and never one in capitals or a
               'skim.example',
               'https://SKIM.example',
               'https://*.skim.example',
+              'HTTPS://*.Skim.example:*',
+              'https://pay.example@*.skim.example',
             ],
           },
         ],
@@ -142,5 +144,6 @@ test('it flags a payment frame that is no origin, and never one in capitals or a
   expect(issues).toStrictEqual([
     'it names the payment frame https://skim.example/, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
     'it names the payment frame skim.example, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+    'it names the payment frame https://pay.example@*.skim.example, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
   ]);
 });

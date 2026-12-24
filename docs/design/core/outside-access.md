@@ -254,10 +254,11 @@ impact: async (input, tx) => ({
 
 - The kernel works out the contacts and parses them before the rules see them. A bad one fails the
   action. One that goes bad by a later attempt is a refusal that can't clear.
-- A destination that names a site is written in one form: lower case and ASCII, with no user name,
-  path, usual port, escape or dot at the end, and an IP address in its short form. The kernel fails
-  an action that writes a `host`, a `payment-frame` or a URL of the kind `origin` in any other form,
-  and never rewrites it. So the rules, the card, the record and the attempt compare the same text.
+- An action writes a destination that names a site in one form: lower case and ASCII, with no user
+  name, path, escape or dot at the end, and an IP address in its short form. A `host` has no port,
+  and the others leave out the usual one. The kernel fails an action that writes a `host`, a
+  `payment-frame` or a URL of the kind `origin` in any other form, and never rewrites the
+  destination. So the rules, the card, the record and the attempt all use the same text.
 - When an action names contacts and no destinations, those hosts are its destinations. So a rule
   about actions that go nowhere never covers it, nor one that says `'any'`.
 - A send needs a destination, or `contacts` written out, `[]` and `'any'` included. An operation

@@ -6,6 +6,7 @@ test.each([
   ['https://*.Shop.example:8443', undefined, 'https://*.shop.example:8443', null],
   ['https://*.shop.example:443', undefined, 'https://*.shop.example', null],
   ['https://*.bücher.example', undefined, 'https://*.xn--bcher-kva.example', null],
+  ['https://shop.*:443', undefined, 'https://shop.*:443', null],
   ['https://*:*', undefined, 'https://*:*', null],
   ['https://2130706433', undefined, 'https://127.0.0.1', null],
   ['http://nas.example', 'FD00::/64', 'http://nas.example', 'fd00::/64'],

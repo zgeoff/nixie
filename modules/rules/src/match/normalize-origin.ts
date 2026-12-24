@@ -35,8 +35,11 @@ function normalizePattern(name: string): string {
   }
 
   const port = parts['port'];
+
+  // Without its port, a host that ends in * would match every port.
+  const isOpenEnded = parts['host']?.endsWith('*') === true;
   const usual = parts['scheme'] === 'https' ? '443' : '80';
   const site = `${parts['scheme']}://${normalizeHost(parts['host'] ?? '')}`;
 
-  return port === undefined || port === usual ? site : `${site}:${port}`;
+  return port === undefined || (port === usual && !isOpenEnded) ? site : `${site}:${port}`;
 }

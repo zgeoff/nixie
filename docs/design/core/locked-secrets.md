@@ -210,13 +210,14 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 
 - nixie never receives the private half, and refuses a public key that isn't RSA of 3072 bits or
   more.
-- `set-up-lock` is refused while a key pair exists.
+- `set-up-lock` is refused while a key pair exists that something still needs.
 - The key pair and its recovery copy stay while anything is locked, with or without a passkey copy.
   They go when nothing is locked and no passkey has a copy.
-- When a passkey ends, or a feature removes or unlocks a secret, they go in the same write. When you
-  forget the last locked secret, a worker that the forget wakes ends them, and checks both
-  conditions in the write that does. The worker waits in a pause and in a restored store. A
-  `set-up-lock` ends an idle pair itself, so you can set up locks again without waiting for it.
+- When a passkey ends, or a feature removes or unlocks a secret, a pair that nothing needs any more
+  goes in the same write, with its recovery copy. When you forget the last locked secret, the forget
+  wakes a worker, which checks both conditions and ends the pair and its copy in one write. The
+  worker waits in a pause and in a restored store. `set-up-lock` ends a pair that nothing needs
+  itself, so you can set up locks again without waiting for the worker.
 - `add-lock-copy` takes a copy only for a live passkey. It and `replace-recovery-copy` name the
   public key's digest, and the second also names the version it replaces. A stale one changes
   nothing.
@@ -232,8 +233,9 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 ### Locking and opening
 
 - `lock` is refused with no key pair, and when no live passkey has a copy. Only a secret that is
-  typed into a page can be locked, and never one that a sign-in renews. The same holds for a `put`
-  with `lockWith`, for new sites of a locked secret, and for the import from v1.
+  typed into a page can be locked, and never one that a sign-in renews. Both limits hold for a `put`
+  with `lockWith` and for new sites of a locked secret. The import from v1 takes a locked secret
+  only when it is typed into a page.
 - All refs under one lock belong to one feature. Removing one removes its value alone, and the
   lock's key goes with the last.
 - Locking forgets the value that nixie could open, and takes it off the scrub's list.
@@ -266,8 +268,8 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - The tab's top address is `https`. For a password, its origin and the origin of the field's frame
   are both in the binding. For a card, it has the host of the action's one `host` destination, on
   any port. A card with sites of its own must match those too.
-- The shop and the frames are compared as the action wrote them, which is the text that the rules
-  judged and the card showed.
+- Secrets compares the shop and the frames as the action wrote them. The rules judged that same
+  text, and the card showed it.
 - A card field sits in the top page, or in an `https` frame directly under it whose origin the
   action names. A frame that changed since stops the fill with `changed`, and paying again asks you
   again.

@@ -118,6 +118,6 @@ function isHostName(name: string): boolean {
 function isOriginName(name: string): boolean {
   return (
     PLACE_LIST_NAME.test(name) ||
-    (name.includes('*') ? /^https?:\/\/[^/\s]+$/u.test(name) : parseContact(name).kind === 'parsed')
+    ['x', '1'].some((text) => parseContact(name.replaceAll('*', text)).kind === 'parsed')
   );
 }
