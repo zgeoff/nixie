@@ -2,12 +2,11 @@ import type {
   FeatureNetwork,
   ForgetResult,
   HealthCheck,
-  Listing,
+  InstalledUse,
   Reach,
   ReadTx,
   Scope,
   Service,
-  ServiceContext,
   SubjectRef,
   WiredRead,
   WiredTx,
@@ -15,6 +14,13 @@ import type {
 } from '@heynixie/kernel';
 import type { Message, OwnThreads, Recent, RunnerOptions } from '@heynixie/threads';
 import type { AGENT_SERVICE } from '../../constants.ts';
+import type {
+  AgentSurface,
+  OpenedSurfaces,
+  ToolListOptions,
+  WordingOptions,
+  WordsHost,
+} from '../../surfaces/types.ts';
 import type {
   ContextSource,
   GuestUse,
@@ -27,7 +33,6 @@ import type {
   RequestVerdict,
   SendOut,
   ThreadFiles,
-  ThreadMessage,
   ToolStep,
   ToolSurface,
   TurnEnded,
@@ -46,61 +51,6 @@ import type {
   WriteUpdate,
 } from '../types.ts';
 import type { AgentReads } from './create-agent-reads.ts';
-
-// The thread that reads a message.
-export interface MessageReader {
-  readonly threadID: string;
-
-  // The operation behind a late result, whether or not this thread may run it. null once no
-  // installed feature has it.
-  readonly findOperation: (operation: string) => Listing | null;
-
-  // The zone the message's times are shown in. Left out, it is the user's now.
-  readonly zone?: string;
-
-  // The words go to the user's own page.
-  readonly isForUser?: true;
-
-  // Nothing asks for the words again, so a read that fails says so at once, where a thread's own
-  // reader tries again.
-  readonly triesOnce?: true;
-}
-
-// What the words and the tools read of the host once it starts.
-export interface SurfaceHost extends Pick<ServiceContext, 'shortIDs' | 'findOperation'> {
-  readonly clock: Pick<ServiceContext['clock'], 'now'>;
-  readonly words: ModelWords;
-
-  // 12 random hex characters, which close a block of text that nixie didn't write.
-  readonly newFence: () => string;
-
-  // A transaction of its own, for a tool use, which runs outside any.
-  readonly read: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
-}
-
-// What the model reads and does through, such as the regular tools.
-export interface AgentSurface {
-  // The tools of one step of a thread.
-  readonly forStep: (step: ToolStep) => ToolSurface;
-
-  // Words a message as the model reads it. One with nothing left to read has null text, and one the
-  // thread itself said is from the assistant.
-  readonly wordMessage: (
-    wired: WiredRead,
-    message: Message,
-    reader: MessageReader,
-  ) => Promise<ThreadMessage>;
-}
-
-export interface ToolListOptions {
-  // For a model whose tools can't change once it opens, such as one on a phone call.
-  readonly list: 'fixed';
-}
-
-// The regular tools, for the agent and for a runner that isn't one.
-export interface AssistantTools extends AgentSurface {
-  readonly forStep: (step: ToolStep, options?: ToolListOptions) => ToolSurface;
-}
 
 // What a request goes out on now.
 export interface ChosenModel<Profile> extends Pick<
@@ -145,13 +95,8 @@ interface SecretScan {
   readonly shapes: boolean;
 }
 
-export interface AgentOptions<Profile> {
-  // null runs no model, and each turn waits for one.
-  readonly harness: Harness<Profile> | null;
-
-  // Left out, the harness has no sandbox to open, as one that answers from a script needs none.
-  readonly guest?: GuestUse;
-
+// What the agent needs of whoever knows the models, in one value.
+export interface AgentModel<Profile> {
   // The model for one of the feature's threads now, or what its turn waits for.
   readonly readModel: (
     wired: WiredRead,
@@ -160,18 +105,11 @@ export interface AgentOptions<Profile> {
 
   // The subjects whose events can end a wait for a model, such as a provider that the user connects or
   // a rule. Each turn that waits looks again as soon as one is written, and each minute besides.
-  readonly modelWakesOn?: readonly string[];
+  readonly wakesOn?: readonly string[];
 
   // Hears each request's end once, in the transaction that records it. When it throws, its own writes
   // are undone and the record is kept.
   readonly onRequestPriced?: (wired: WiredTx, end: PricedRequest) => Promise<void>;
-
-  // The thread whose failing turns the health check tells of, which is the conversation.
-  readonly watchedThreadID: string;
-
-  // Hears of each transcript that a thread opens, and of one that was erased, in the transaction that
-  // does it. When it throws, its own writes are undone and the record is kept.
-  readonly onTranscriptOpened?: (wired: WiredTx, opened: OpenedTranscript) => Promise<void>;
 
   // Gets each request of a thread before its bytes leave, and never an ask. The request leaves even
   // when it throws.
@@ -189,14 +127,37 @@ export interface AgentOptions<Profile> {
     // How many run at once. 4 when left out.
     readonly atOnce?: number;
   };
+}
 
-  // Both from the secrets service. scrubText cuts out every secret nixie knows, and scanText finds one.
+// What the agent needs of whoever knows the secrets.
+interface AgentVault {
+  // Cuts out every secret nixie knows.
   readonly scrubText: (text: string) => string;
+
+  // Finds one.
   readonly scanText: (text: string, options: SecretScan) => { readonly rule: string } | null;
+}
+
+// What the loop itself runs on.
+export interface LoopServiceOptions<Profile> {
+  // null runs no model, and each turn waits for one.
+  readonly harness: Harness<Profile> | null;
+
+  // Left out, the harness has no sandbox to open, as one that answers from a script needs none.
+  readonly guest?: GuestUse;
+
+  readonly model: AgentModel<Profile>;
+  readonly vault: AgentVault;
+
+  // The thread whose failing turns the health check tells of, which is the conversation.
+  readonly watchedThreadID: string;
+
+  // Hears of each transcript that a thread opens, and of one that was erased, in the transaction that
+  // does it. When it throws, its own writes are undone and the record is kept.
+  readonly onTranscriptOpened?: (wired: WiredTx, opened: OpenedTranscript) => Promise<void>;
 
   // A request fails once its model has sent nothing for this long. 15 minutes when left out.
   readonly silentAfterMs?: number;
-  readonly buildSurface: (host: SurfaceHost) => AgentSurface;
 
   // Where the files that a message or a result names are read. Left out, the model sees markers alone.
   readonly files?: ThreadFiles;
@@ -219,9 +180,6 @@ export interface AgentOptions<Profile> {
   // How IDs, times and files reach the model, which each other surface shares.
   readonly words: ModelWords;
 
-  // 12 random hex characters, for the fence of text that nixie didn't write.
-  readonly newFence: () => string;
-
   // The name the user's messages show as their sender.
   readonly ownerName: string;
   readonly onUpdate?: WriteUpdate;
@@ -231,6 +189,19 @@ export interface AgentOptions<Profile> {
 
   // The outage that ended as nixie came back, or null when none did.
   readonly outage: Outage | null;
+
+  // Why nixie can't start with these uses, or null.
+  readonly findUsesIssue?: (uses: readonly InstalledUse[]) => string | null;
+
+  // Opens what the threads read and act through, as nixie starts.
+  readonly openSurfaces: (host: WordsHost, uses: readonly InstalledUse[]) => OpenedSurfaces;
+}
+
+export interface AgentOptions<Profile>
+  extends Omit<LoopServiceOptions<Profile>, 'findUsesIssue' | 'openSurfaces'>, WordingOptions {
+  // The ways its models use the operations, such as the regular tools. Each stands by itself, so a line
+  // taken out is a surface that is gone.
+  readonly surfaces: readonly AgentSurface[];
 }
 
 export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature>, AgentReads {
@@ -248,6 +219,10 @@ export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature>
 
   // What the thread's open turn waits for before it can reach its model, or null.
   readonly readModelWait: (threadID: string) => ModelWait | null;
+
+  // The tools of one step for a feature that runs a model of its own, such as on a phone call, with
+  // the same instruction gate and words as any turn's.
+  readonly openTools: (step: ToolStep, options?: ToolListOptions) => ToolSurface;
 
   // What a new wait of the thread just missed, in the words that its message would have there. A read
   // that fails gives a sentence that says so, because the wait it came with stands either way.

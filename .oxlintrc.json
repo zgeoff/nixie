@@ -195,13 +195,13 @@
             "from": ["tool-surface"],
             "allow": ["kernel", "threads", "agent", "lib"],
             "allowWithin": "*/*",
-            "reason": "the tool surface words the agent's tools and messages, and the distribution passes in every other service's words"
+            "reason": "no surface knows another, and the agent runs each tool use and words its result; take what every surface needs from the agent"
           },
           {
             "name": "script-surface",
             "from": ["script-surface"],
             "to": ["tool-surface"],
-            "reason": "a distribution offers scripts with the regular tools or without them; take the tools as the AssistantTools that the agent declares"
+            "reason": "no surface knows another, so a distribution lists the ones it wants; take what every surface needs from the agent"
           },
           {
             "name": "script-check",

@@ -257,8 +257,11 @@ export interface GateQuery {
   readonly threadID: string;
   readonly operation: string;
 
-  // The name the surface shows the model for the operation.
+  // The operation as the model wrote it: a tool's name, or a function in a script.
   readonly name: string;
+
+  // The name of the operation's own tool, whichever surface the model used.
+  readonly toolName: string;
 
   // The sources of every result the thread's model has received since its last compaction.
   readonly seen: readonly SubjectRef[];
@@ -374,6 +377,8 @@ export interface ToolsAsk {
 }
 
 export interface ToolSurface {
+  // Whether a use of this name is this surface's to answer.
+  readonly has: (name: string) => boolean;
   readonly readTools: (asked: ToolsAsk) => Promise<ToolList>;
   readonly use: (use: ToolUse) => Promise<ToolOutcome>;
 

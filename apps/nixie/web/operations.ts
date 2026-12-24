@@ -4584,7 +4584,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Reads how a script that you started with execute stands: whether it still runs or waits, what it returned, and what it did. Use it only to look sooner, because a message comes by itself when the script ends. To end a script early, use scripts_stop.
+    // Reads how a script that you started with execute stands: whether it still runs or waits, what it returned, and what it did. Use it only to look sooner, because a message comes by itself when the script ends. To end a script early, use execute_stop.
     // effects: scripts.result
     readonly 'scripts.result': {
       readonly input: {

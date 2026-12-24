@@ -32,7 +32,8 @@ function pickGateDecision(options: SkillsGateOptions, query: GateQuery): GateDec
   const covering = options
     .list()
     .filter(
-      (skill) => skill.coveredTools.includes(query.name) && !held.has(`skills:${skill.item.id}`),
+      (skill) =>
+        skill.coveredTools.includes(query.toolName) && !held.has(`skills:${skill.item.id}`),
     );
 
   if (covering.length === 0) {

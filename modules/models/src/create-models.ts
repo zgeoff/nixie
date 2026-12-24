@@ -1,6 +1,8 @@
 import type { ModelChoice, ModelUsage } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
 import type { WiredRead, WiredTx } from '@heynixie/kernel';
+import { buildAgentModel } from './choices/build-agent-model.ts';
+import type { AgentModelOptions } from './choices/build-agent-model.ts';
 import { pickAskedChoice } from './choices/pick-asked-choice.ts';
 import { readChoices } from './choices/read-choices.ts';
 import { readChosenModel } from './choices/read-chosen-model.ts';
@@ -183,18 +185,31 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     },
   } as const;
 
+  // null when nixie keeps no copies.
+  const copyPorts = copies === null ? null : createCopyPorts(kit, copies);
+
   return {
     feature,
     readModel,
+
+    // All that the agent needs of this feature, in one value.
+    buildAgentModel: (needs: AgentModelOptions) =>
+      buildAgentModel<Profile>(
+        {
+          readModel,
+          wakesOn: readWaiting.wakesOn,
+          onRequestPriced: noteRequestEnded,
+          onRequestSent: copyPorts?.keepCopy ?? null,
+        },
+        needs,
+      ),
     hasPrices,
     listTaskModels,
     findPrice,
     noteRequestEnded,
     readWaiting,
     check,
-
-    // null when nixie keeps no copies.
-    copies: copies === null ? null : createCopyPorts(kit, copies),
+    copies: copyPorts,
   };
 }
 

@@ -1,9 +1,10 @@
 # Scripts and code
 
-Two things a model writes run as code. A **script** is one way to use nixie: the model gets a single
-tool, `execute`, and writes JavaScript against nixie's actions. **Running code** is one action,
-`code.run`, which runs a program in a sealed sandbox to calculate, convert or draw. A script can
-call `nixie.code.run`, and a program in the sandbox can never call nixie.
+Two things a model writes run as code. A **script** is one way to use nixie: the model gets
+`execute`, writes JavaScript in it against nixie's actions, and has one tool to look at a script and
+one to stop it. **Running code** is one action, `code.run`, which runs a program in a sealed sandbox
+to calculate, convert or draw. A script can call `nixie.code.run`, and a program in the sandbox can
+never call nixie.
 
 A distribution offers the regular tools, scripts or both
 ([decision 0070](../../decisions/0070-a-distribution-chooses-the-model-tools.md)). No feature needs
@@ -12,8 +13,8 @@ is how a distribution offers them, with a sketch of what `code.run` still lacks.
 
 ## Behaviours
 
-v1 has no scripts, and gives the model regular tools only. Scripts are new, and one distribution
-that offers both ways is the test of the whole architecture.
+v1 has no scripts, and gives the model regular tools only. Scripts are new. The standard
+distribution offers both ways, and the small one offers scripts alone.
 
 | What v1 does                                                                                    | v2                                                                                          |
 | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -49,7 +50,7 @@ return note.title;
 
 ```ts
 // the distribution
-const scripts = createScripts({
+const execute = createExecuteSurface({
   process: createScriptProcess({ image, guestScript, clock }),
   words,
   ownerName: config.ownerName,
@@ -62,17 +63,17 @@ const scripts = createScripts({
 
 agent.create({
   …
-  buildSurface: (host) =>
-    scripts.addTo(createToolSurface(host, toolOptions), { host, gate: skills.gate }),
-  // { host, gate: skills.gate, isAlone: true } offers execute and no regular tool
+  surfaces: [createToolSurface({ startsLoaded }), execute.surface], // [execute.surface] alone is enough
 });
+
+const features = [execute.feature, …];
 ```
 
 No feature adds anything for this. A connected server's tool is there as soon as the thread may use
 it, and each action meets the same rules as a tool call. When 2 names read the same after a dot, a
-script gets neither, and both stay regular tools. In the descriptions of nixie's own tools, the help
-that a script asks for calls you by `ownerName`, and names each tool that the script can call by its
-function, such as `nixie.tasks.create`.
+script gets neither, and the regular tools offer both. In the descriptions of nixie's own tools, the
+help that a script asks for calls you by `ownerName`, and names each tool that the script can call
+by its function, such as `nixie.tasks.create`.
 
 ## Running code
 
@@ -129,7 +130,7 @@ A script asks `code.run` for a chart of a note. The sandbox is open when somethi
 ## The core designs it uses
 
 - [Scripts](../../architecture/scripts.md): the replay, the waits and what the model hears.
-- The `tool-surface` design: what `scripts.addTo` adds to.
+- The `tool-surface` design: what a tool set is, and what the agent does for each.
 - [Kernel actions](../../architecture/actions.md): `holds`, and an action cut off in `prepare`.
 - [Files](../core/files.md) and [pictures](../core/agent-pictures.md): staged files, and pictures in
   a result.

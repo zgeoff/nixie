@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test';
-import type { GateDecision, GateQuery, ToolStep, ToolUse } from '@heynixie/agent';
-import { buildToolStep, createSurfaceHost } from '@heynixie/agent/test-utils';
+import type { GateDecision, GateQuery, ToolStep, ToolUse, WordingOptions } from '@heynixie/agent';
+import {
+  buildToolStep,
+  createSurfaceHost,
+  openSurfaces,
+  wordResult,
+} from '@heynixie/agent/test-utils';
 import { SendRefusedError, defineFeature, done, field, refuse } from '@heynixie/kernel';
 import type { ActionResult, Listing, Policy, Ruling } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
@@ -10,10 +15,6 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createToolSurface } from './create-tool-surface.ts';
-import { createWordingFaults } from './create-wording-faults.ts';
-import { createToolWords } from './list/create-tool-words.ts';
-import { resolveToolOutcome } from './results/resolve-tool-outcome.ts';
-import type { ToolSurfaceOptions } from './types.ts';
 
 interface GardenTables {
   readonly garden_notes: { readonly note_id: string };
@@ -343,11 +344,9 @@ async function setupTest() {
     findOperation: testHost.capability(['garden.make-bed']).findListing,
   });
 
-  const surfaceOptions: ToolSurfaceOptions = {
-    startsLoaded: 'all',
+  const surfaceOptions: WordingOptions = {
     threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
     ownerName: 'your human',
-    log: () => {},
     listShownItems: (operation, value) => {
       const made = z.object({ bedID: z.string() }).safeParse(value);
 
@@ -355,39 +354,33 @@ async function setupTest() {
     },
   };
 
-  const makeSurface = (decision: GateDecision | null, tools: ToolSurfaceOptions['tools'] = {}) =>
-    createToolSurface(surfaceHost, {
-      ...surfaceOptions,
-      tools,
-      ...(decision === null
-        ? {}
-        : {
-            gate: (query) => {
-              queries.push(query);
+  const makeSurface = (decision: GateDecision | null, tools: WordingOptions['toolWording'] = {}) =>
+    openSurfaces(
+      surfaceHost,
+      {
+        ...surfaceOptions,
+        toolWording: tools,
+        ...(decision === null
+          ? {}
+          : {
+              gate: (query) => {
+                queries.push(query);
 
-              return Promise.resolve(decision);
-            },
-          }),
-    }).forStep;
+                return Promise.resolve(decision);
+              },
+            }),
+      },
+      [createToolSurface({ startsLoaded: 'all' })],
+    ).forStep;
 
   // A result as it reads outside the tool use it came from.
   const readOutcome = (listing: Listing, result: ActionResult) =>
-    resolveToolOutcome(
-      {
-        host: surfaceHost,
-        options: surfaceOptions,
-        faults: createWordingFaults(surfaceOptions.log),
-        tools: createToolWords(surfaceHost, surfaceOptions),
-      },
-      {
-        key: 'late',
-        listing,
-        result,
-        threadID: 'thread-1',
-        zone: 'Australia/Sydney',
-        read: surfaceHost.read,
-      },
-    );
+    wordResult(surfaceHost, surfaceOptions, {
+      listing,
+      result,
+      threadID: 'thread-1',
+      zone: 'Australia/Sydney',
+    });
 
   const buildUse = (name: string, input: unknown): ToolUse => ({
     threadID: 'thread-1',
@@ -710,6 +703,7 @@ test('it asks the gate by the operation and the tool name, with what the thread 
       threadID: 'thread-1',
       operation: 'garden.dig',
       name: 'garden_dig',
+      toolName: 'garden_dig',
       seen: [{ type: 'garden.plant', id: 'plant-seen' }],
       seenItems: ['garden:bed-seen@2'],
     },
@@ -1185,12 +1179,14 @@ test('it shows the model a send that waits for the rules by the short ID of its 
 test('it names a sender as its distribution does, and words a ruling and a file with no rules and no files', async () => {
   const ctx = await setupTest();
 
-  const surface = createToolSurface(ctx.surfaceHost, {
-    startsLoaded: 'all',
-    threadNames: (_wired, threadID) => Promise.resolve({ other: `plot ${threadID}` }),
-    ownerName: 'Robin',
-    log: () => {},
-  });
+  const surface = openSurfaces(
+    ctx.surfaceHost,
+    {
+      threadNames: (_wired, threadID) => Promise.resolve({ other: `plot ${threadID}` }),
+      ownerName: 'Robin',
+    },
+    [createToolSurface({ startsLoaded: 'all' })],
+  );
 
   const denied = await surface
     .forStep(ctx.openThread(['garden.dig']))
@@ -1231,12 +1227,14 @@ test('it says at once that a read failed to a reader who asks once, and still ho
     files: { readInfo: () => Promise.reject(new Error('the shed is locked')) },
   });
 
-  const surface = createToolSurface(surfaceHost, {
-    startsLoaded: 'all',
-    threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
-    ownerName: 'your human',
-    log: () => {},
-  });
+  const surface = openSurfaces(
+    surfaceHost,
+    {
+      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      ownerName: 'your human',
+    },
+    [createToolSurface({ startsLoaded: 'all' })],
+  );
 
   const snapshot = threads.messages.type({
     value: z.object({ photo: field.file() }),
@@ -1265,12 +1263,14 @@ test('it says at once that a read failed to a reader who asks once, and still ho
 test('it words a message for the page of the user with the words its type has for them', async () => {
   const ctx = await setupTest();
 
-  const surface = createToolSurface(ctx.surfaceHost, {
-    startsLoaded: 'all',
-    threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
-    ownerName: 'your human',
-    log: () => {},
-  });
+  const surface = openSurfaces(
+    ctx.surfaceHost,
+    {
+      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      ownerName: 'your human',
+    },
+    [createToolSurface({ startsLoaded: 'all' })],
+  );
 
   const dry = threads.messages.type({
     value: z.object({ bed: z.string(), ownerName: z.string() }),
@@ -1303,12 +1303,14 @@ test('it words a message for the page of the user with the words its type has fo
 test('it puts each text a model wrote in a block that the text cannot close, and in none on the page of the user', async () => {
   const ctx = await setupTest();
 
-  const surface = createToolSurface(ctx.surfaceHost, {
-    startsLoaded: 'all',
-    threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
-    ownerName: 'your human',
-    log: () => {},
-  });
+  const surface = openSurfaces(
+    ctx.surfaceHost,
+    {
+      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      ownerName: 'your human',
+    },
+    [createToolSurface({ startsLoaded: 'all' })],
+  );
 
   const plainOrModel = z.union([z.string(), field.modelText()]);
 

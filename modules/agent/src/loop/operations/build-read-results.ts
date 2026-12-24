@@ -1,6 +1,6 @@
 import { done, field, invalid, refuse } from '@heynixie/kernel';
 import type { FeatureKit, ReadTx } from '@heynixie/kernel';
-import { THREAD_SUBJECT_TYPE } from '@heynixie/threads';
+import { findAskingThread } from '@heynixie/threads';
 import { z } from 'zod';
 import { readResultPage } from '../reads/read-result-page.ts';
 import { readWholeResult } from '../reads/read-whole-result.ts';
@@ -55,11 +55,9 @@ export function buildReadResults(kit: FeatureKit<LoopScope>, scrubText: (text: s
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: "Read the results of this thread's own tools", fields: [] }),
     apply: async (tx, request) => {
-      const threadID = tx.action.cause.findLast(
-        (subject) => subject.type === THREAD_SUBJECT_TYPE,
-      )?.id;
+      const threadID = findAskingThread(tx.action.cause);
 
-      if (threadID === undefined) {
+      if (threadID === null) {
         return refuse({ kind: 'no-thread' as const });
       }
 

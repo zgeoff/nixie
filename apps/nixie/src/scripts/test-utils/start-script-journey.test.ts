@@ -484,3 +484,109 @@ test.each([
     heard: expect.stringContaining(woken),
   });
 });
+
+test('it reads the conversation when a script that the conversation started leaves out the thread', async () => {
+  const ctx = await setupTest([
+    { toolUses: [{ name: 'execute', input: { code: 'return nixie.threads.read({})' } }] },
+    { text: 'You asked about marrows.' },
+  ]);
+
+  await ctx.act('conversation.post', { text: 'When do I sow marrows?' });
+
+  const read = await ctx.waitForResult(2);
+
+  expect(read).toContain('When do I sow marrows?');
+});
+
+test("it reads the task's own thread when a script that a task started leaves out the thread", async () => {
+  const code = "return nixie.threads.read({ include: ['user', 'assistant', 'others'] })";
+
+  const ctx = await setupTest([
+    { text: 'In May.' },
+    { toolUses: [{ name: 'execute', input: { code } }] },
+    { text: 'Done.' },
+  ]);
+
+  await ctx.act('conversation.post', { text: 'When do I sow marrows?' });
+  await ctx.waitForReply('In May.');
+  await ctx.act('tasks.create', { name: 'Peas', brief: 'Say when to sow peas.' });
+
+  const read = await ctx.waitForResult(3);
+
+  expect({
+    isOwn: read.includes('Say when to sow peas.'),
+    isConversation: read.includes('When do I sow marrows?'),
+  }).toStrictEqual({ isOwn: true, isConversation: false });
+});
+
+test('it lists what waits for you on the conversation and on its tasks, for a script that the conversation started', async () => {
+  const ctx = await setupTest([
+    { toolUses: [{ name: 'notebook_write', input: { title: 'Peas', body: 'In May.' } }] },
+    { text: 'The task waits.' },
+    { toolUses: [{ name: 'notebook_write', input: { title: 'Marrows', body: 'In May.' } }] },
+    { toolUses: [{ name: 'execute', input: { code: 'return nixie.tasks.questions({})' } }] },
+    { text: 'Two wait.' },
+  ]);
+
+  await ctx.writeRule('ask', 'notebook.write');
+  await ctx.act('tasks.create', { name: 'Pea watch', brief: 'Note when to sow peas.' });
+  await ctx.waitForRequest(2);
+  await ctx.act('conversation.post', { text: 'Note the marrows, and say what waits.' });
+
+  const listed = await ctx.waitForResult(5);
+
+  expect(listed.match(/"task":(?:null|"[^"]*")/gu)).toIncludeSameMembers([
+    '"task":null',
+    '"task":"Pea watch"',
+  ]);
+});
+
+test('it runs no script until the model has read the skill that covers a tool the script calls', async () => {
+  const code = "return nixie.notebook.write({ title: 'Peas', body: 'In May.' })";
+
+  const ctx = await setupTest([
+    { toolUses: [{ name: 'execute', input: { code } }] },
+    { toolUses: [{ name: 'execute', input: { code } }] },
+    { text: 'Noted.' },
+  ]);
+
+  await ctx.act('skills.write', {
+    name: 'garden',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: garden\ndescription: Keeps notes.\ncovered-tools: [notebook_write]\n---\nName each bed.\n',
+      },
+    ],
+  });
+
+  await ctx.act('conversation.post', { text: 'Note the peas.' });
+
+  const stopped = await ctx.waitForResult(2);
+
+  await ctx.waitForReply('Noted.');
+
+  const after = await ctx.readNotes('Peas');
+
+  expect({
+    isScriptStopped: stopped.startsWith('Nothing of this script ran.'),
+    isSkillShown: stopped.includes('Name each bed.'),
+    after: after.length,
+  }).toStrictEqual({ isScriptStopped: true, isSkillShown: true, after: 1 });
+});
+
+test('it proposes rules for a repeating task that let it stop the scripts it may run', async () => {
+  const ctx = await setupTest([]);
+
+  const made = await ctx.act('tasks.create', {
+    name: 'Sums',
+    brief: 'Add up the beds.',
+    actions: ['scripts.run'],
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { frequency: 'daily', at: ['14:00'] } } },
+    },
+  });
+
+  expect(JSON.stringify(made)).toContain('scripts.stop');
+});

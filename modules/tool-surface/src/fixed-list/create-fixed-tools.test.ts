@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { GateQuery, SurfaceHost, ToolStep, ToolSurface, ToolUse } from '@heynixie/agent';
-import { buildToolStep, createSurfaceHost } from '@heynixie/agent/test-utils';
+import type { GateQuery, ToolStep, ToolSurface, ToolUse } from '@heynixie/agent';
+import { buildToolStep, createSurfaceHost, openSurfaces } from '@heynixie/agent/test-utils';
 import { defineFeature, done, field, toBroughtReach } from '@heynixie/kernel';
 import type { Policy } from '@heynixie/kernel';
 import { buildMarket, startTestHost } from '@heynixie/kernel/test-utils';
@@ -123,7 +123,7 @@ async function setupTest(startsLoaded: ToolSurfaceOptions['startsLoaded']) {
   };
 
   const openTools = () => {
-    const failingHost: SurfaceHost = {
+    const failingHost: typeof surfaceHost = {
       ...surfaceHost,
       read: (work) => {
         shed.readsLeft -= 1;
@@ -134,18 +134,20 @@ async function setupTest(startsLoaded: ToolSurfaceOptions['startsLoaded']) {
       },
     };
 
-    const surface = createToolSurface(failingHost, {
-      startsLoaded,
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
-      ownerName: 'your human',
-      triggers: () => Promise.resolve(shed.triggers),
-      gate: (query) => {
-        gated.push(query);
+    const surface = openSurfaces(
+      failingHost,
+      {
+        threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+        ownerName: 'your human',
+        triggers: () => Promise.resolve(shed.triggers),
+        gate: (query) => {
+          gated.push(query);
 
-        return Promise.resolve({ kind: 'run' });
+          return Promise.resolve({ kind: 'run' });
+        },
       },
-      log: () => {},
-    });
+      [createToolSurface({ startsLoaded })],
+    );
 
     return surface.forStep(step, { list: 'fixed' });
   };

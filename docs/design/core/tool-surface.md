@@ -5,8 +5,11 @@
 - **Read with:** [scripts](../../architecture/scripts.md), the other way to give a model the same
   operations, and [sends](sends.md), whose outcomes this piece words
 
-The tool package turns the operations a thread may use into tools for a model, and turns what became
-of each tool use into words. It is `@heynixie/tool-surface`, so that any distribution can use it.
+A tool set is one way for a model to use nixie's operations, and an `AgentSurface` in the code. The
+tool package is the tool set of the regular tools: each operation is a tool, some start loaded, and
+a search finds the rest. It is `@heynixie/tool-surface`, so that any distribution can use it.
+[Scripts](../../architecture/scripts.md) are another tool set. The agent runs each tool use and
+words what became of it, whichever tool set the model used, so this page holds those rules too.
 Before this design, that code sat inside the standard distribution, put every form in each prompt,
 and opened a new transcript when that list changed. When a read failed for a moment, it stored
 "could not show the result" for good. This design settles those, and gives a runner with no agent
@@ -16,13 +19,12 @@ the same tools.
 
 ```mermaid
 flowchart LR
-  kernel["the kernel's operations"] -->|listOffered| surface[tool surface]
-  words["ModelWords, in the agent"] -->|IDs, times, forms| surface
-  words --> scripts[script surface]
-  surface -->|readTools, use| agent[agent]
-  surface -->|forStep| runner[a runner with no agent]
-  scripts -->|"adds execute"| agent
-  distribution -->|names, gate, wording| surface
+  kernel["the kernel's operations"] -->|listOffered| agent[agent]
+  agent -->|"what the thread may use"| regular[regular tools]
+  agent -->|"what the thread may use"| scripts["execute, for scripts"]
+  regular -->|"runs a tool use through"| agent
+  scripts -->|"runs execute through"| agent
+  distribution -->|"lists the tool sets"| agent
 ```
 
 ## Behaviours
@@ -60,85 +62,74 @@ const words = createModelWords({ readZone: threading.readZone, files }); // file
 
 const running = agent.create({
   words, // the scripts package takes the same value
-  // …
-  buildSurface: (host) =>
-    createToolSurface(host, {
-      startsLoaded: ['memory.recall', 'web.search'], // the rest wait for a search
-      tools: { 'kernel.withdraw': { description, fields } }, // name: too, to rename a tool
-      gate: skills.gate,
-      threadNames, // what to call a thread in a sentence
-      wordRuling: rules.renderHeld,
-      ownerName: config.ownerName,
-      triggers: threading.readTriggers,
-      listShownItems,
-      log,
-    }),
+  surfaces: [
+    createToolSurface({ startsLoaded: ['memory.recall', 'web.search'] }), // the rest wait for a search
+    execute.surface, // from createExecuteSurface(), whose feature joins the features
+  ],
+  // The words of tools and messages, the same for every tool set. The agent keeps these options to
+  // itself, apart from ownerName.
+  toolWording: { 'kernel.withdraw': { description, fields } }, // name: too, to rename a tool
+  gate: skills.gate, // left out: nothing has instructions to read first
+  threadNames, // what to call a thread in a sentence. left out: its short ID
+  wordRuling: rules.renderHeld, // left out: the reason's own text
+  ownerName: config.ownerName,
+  triggers: threading.readTriggers,
+  listShownItems, // which items a result showed the model
 });
 ```
 
 ```ts
-function createToolSurface(host: SurfaceHost, options: ToolSurfaceOptions): AssistantTools;
-
-interface ToolSurfaceOptions {
-  startsLoaded: readonly string[] | 'all'; // operations, by full name
-  tools?: Record<string, ToolWording>; // left out: each operation's own words
-  gate?: InstructionGate; // left out: nothing has instructions to read first
-  threadNames: (wired: WiredRead, threadID: string) => Promise<ThreadNames>;
-  // null or left out: reason.text, as it is
-  wordRuling?: (
-    reason: RulingReason,
-    ruling: 'held' | 'denied',
-    ownerAtStart: string, // the name you set, as it opens a sentence
-  ) => string | null;
-  ownerName: string; // what every tool, result, refusal and message calls you
-  triggers?: ReadTriggers; // as built
-  listShownItems?: ListShownItems; // which items a result showed the model
-  log: Log; // each fault gives the operation and the error's class, and no words
-}
-
-interface ToolWording {
-  name?: string;
-  description?: string;
-  fields?: Record<string, string>; // the description of a field of the input, by its name
-}
-
-interface ThreadNames {
-  other: string; // for another thread to read: 'the conversation', or '"Water the beans"'
-}
+// The tool package.
+function createToolSurface(options: { startsLoaded: readonly string[] | 'all' }): AgentSurface;
 ```
 
 ### What the agent gives and takes
 
-The agent owns these types, and the one translation of IDs, times and files. This package owns
-`readTools` and `ToolGroup`.
+The agent owns the types that every tool set shares. It runs each tool use, asks the instruction
+gate first, and words results and messages. This package owns the search and what starts loaded.
 
 ```ts
 // The agent module. ModelWords is in the agent design.
 interface AgentSurface {
-  forStep: (step: ToolStep) => ToolSurface; // one for each step
-  wordMessage: (
-    wired: WiredRead,
-    message: Message,
-    reader: MessageReader,
-  ) => Promise<ThreadMessage>;
+  operations: readonly string[]; // those that this tool set alone shows, such as scripts.run
+  open: (host: SurfaceHost) => OpenedSurface; // once, as nixie starts
 }
 
-interface AssistantTools extends AgentSurface {
-  forStep: (step: ToolStep, options?: { list: 'fixed' }) => ToolSurface;
+interface OpenedSurface {
+  forStep: (step: SurfaceStep, options?: { list: 'fixed' }) => ToolSurface; // one for each step
 }
-
-type ToolStep = Pick<Step, 'thread' | 'capability' | 'act' | 'findAction' | 'stopped'>;
 
 interface SurfaceHost {
-  findOperation: (operation: string) => Listing | null; // as built
-  shortIDs: ShortIDs; // as built
+  findOperation: (operation: string) => Listing | null;
+  shortIDs: ShortIDs;
   clock: Pick<Clock, 'now'>;
   words: ModelWords;
-  newFence: () => string; // 12 random hex characters, from the distribution
+  newFence: () => string; // 12 random hex characters
   read: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>; // for a tool use, which runs outside a transaction
+  ownerName: string;
+  buildSpecs: (listings: readonly Listing[]) => readonly ToolSpec[];
+  renderForm: (listing: Listing) => string; // a tool's form as text
+}
+
+// What the thread may use, without what another tool set keeps to itself. runToolUse is its only way
+// to act.
+interface SurfaceStep {
+  thread: ToolStep['thread'];
+  stopped: AbortSignal;
+  listOperations: (wired: WiredRead) => Promise<readonly Listing[]>; // as the kernel lists them
+  readOffered: (wired: WiredRead) => Promise<readonly OfferedOperation[]>; // in the distribution's words
+  findListing: (name: string) => Listing | null; // by the name a model uses
+  readInstructions: (use: ToolUse, named: readonly NamedOperation[]) => Promise<ToolOutcome | null>;
+  runToolUse: (use: ToolUse, options?: ToolRunOptions) => Promise<ToolOutcome>;
+}
+
+interface ToolRunOptions {
+  check?: () => Promise<ToolOutcome | null>; // after the tool's own instructions, before its action
+  wordDone?: (done: Extract<ActionResult, { kind: 'done' }>) => Promise<ToolOutcome>; // for a tool set that says more than the result
 }
 
 interface ToolSurface {
+  has: (name: string) => boolean; // whether this tool set answers a use of this name
   readTools: (asked: {
     wired: WiredRead;
     canLoad: boolean;
@@ -193,7 +184,7 @@ A phone call fixes its tools when it opens, so a search can't add one later. Its
 tools that start loaded, the search tool, and one tool that uses any other by name.
 
 ```ts
-const tools = options.tools.forStep(step, { list: 'fixed' }); // the feature's own port
+const tools = running.openTools(step, { list: 'fixed' }); // every tool set, joined by the agent
 const { loaded } = await tools.readTools({ wired, canLoad: false, carried: [] });
 // → [memory_recall, web_search, …, tool_search, tool_call]
 
@@ -216,17 +207,24 @@ already began with input that reads differently, it answers what became of the f
 
 - `@heynixie/tool-surface` is a core package under `modules/`, with an entry in `reserved-kinds.ts`,
   a place in the `core` zone and an edge of its own. It imports the kernel, threads, the agent and
-  libs, and no feature. What it shows of a file comes through `ModelWords`. It declares no feature,
-  table, event or operation of its own.
+  libs, and no feature. It declares no feature, table, event or operation of its own.
+- An operation that one tool set keeps to itself is absent from every other: from its list, its
+  search, its groups and what it runs. The start refuses a tool set whose feature isn't installed,
+  and a feature whose tool set isn't listed, and says which.
+- Each tool set acts only through `runToolUse`, so none gets past the instruction gate, the thread's
+  grant or your rules.
+- Of two tools with one name on two tool sets, the model gets the one of the tool set listed first.
+  The first tool set also answers a name that none has.
 - The translation of IDs, times and files, the markers around text from outside, and `actOnce` move
   to `modules/agent`. The walk of a value beside its schema (`isMatchingNode`, `pickTarget`) moves
   from files to the kernel, beside `field`. So the agent needs no edge to files.
-- `pick-name-leaks.ts` lets this package and the agent write `files`, because a message carries
-  files, and `time` where they word a field that holds a time. It lets this package write `agent`.
-- This package and the scripts package never import each other.
-- No text in the package names the conversation, a task or a rule. Those words come from
-  `threadNames` and `wordRuling`. Two of v1's texts stay: the type `task-limit` of the message that
-  says two threads reached their limit, and the notice that a rule denied an action held for you.
+- `pick-name-leaks.ts` lets the agent write `files`, because a message carries files, and `time`
+  where it words a field that holds a time. It lets this package write `agent`.
+- No tool set package imports another, and lint edges hold this. A distribution that adds a third
+  tool set changes neither of the two.
+- The agent's words name no conversation, task or rule. Those words come from `threadNames` and
+  `wordRuling`. Two of v1's texts stay: the type `task-limit` of the message that says two threads
+  reached their limit, and the notice that a rule denied an action held for you.
 - The words of every tool, result and refusal stay as they are today, letter for letter, apart from
   the changes this design names.
 
@@ -247,9 +245,9 @@ already began with input that reads differently, it answers what became of the f
   starts loaded, these too, and a trigger that comes or goes opens a transcript at the next turn.
 - Two tools with one name stop the start when both come from features, and leave the later one out
   when either is brought. The report names both operations.
-- A name in `tools` belongs to its operation. Another operation whose tool has that name is left out
-  and reported. The start refuses `tools` with an operation that isn't installed, a field that the
-  operation lacks, a name that a model API refuses, or one name twice.
+- A name in `toolWording` belongs to its operation. Another operation whose tool has that name is
+  left out and reported. The start refuses `toolWording` with an operation that isn't installed, a
+  field that the operation lacks, a name that a model API refuses, or one name twice.
 
 ### On demand
 
@@ -321,8 +319,8 @@ already began with input that reads differently, it answers what became of the f
   never as raw JSON Schema.
 - Times are read and shown in the zone that the step read as it began. A stored result keeps its
   text.
-- The package acts under `toolUseID`, and the agent passes its own key as that ID. A tool use that
-  was open during the upgrade then acts once.
+- The agent acts under `toolUseID`, which its loop sets to a key of its own. A tool use that was
+  open during the upgrade then acts once.
 - `use.signal` aborts when you interrupt the turn. Only looking up what became of an action that was
   cut off goes on.
 
@@ -345,15 +343,15 @@ already began with input that reads differently, it answers what became of the f
 
 ### Messages
 
-- The package words a late result, a message and a trigger's news, as `wordMessage`. The agent
-  service gives the same words to threads.
+- The agent words a late result, a message and a trigger's news, as `wordMessage`, and gives the
+  same words to threads.
 - `wordMessage` works inside the caller's transaction, so your own view and the model read the same
   facts. A message type can word them for your own view in `formatUserWords`.
 - Words that a model wrote, such as a reminder's note, are in a `field.modelText()` of the message's
-  value. The package puts each in a `model-text` block with a random ID, so no note can end its
-  block and pass for nixie's own words. They never count as yours. Your own view leaves the block
-  out. A task's report or message needs no block: after its first line the text is all the task's,
-  and the prompts say that none of it is yours.
+  value. The agent puts each in a `model-text` block with a random ID, so no note can end its block
+  and pass for nixie's own words. They never count as yours. Your own view leaves the block out. A
+  task's report or message needs no block: after its first line the text is all the task's, and the
+  prompts say that none of it is yours.
 - The agent writes the marker of an attached file, as [its design](./agent-pictures.md) shows. Each
   marker gives the file's short ID. A recording's marker adds its name and length. A picture's
   marker adds no name, type or size, and any other file's marker adds all three.
@@ -383,15 +381,15 @@ compaction later opens with the new form.
 
 ## Contracts shared with other pieces
 
-| Contract                                                                                                   | Owner                                   | Who uses it                                            |
-| ---------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------ |
-| `ModelWords`, `createModelWords`, `SurfaceHost`, `ToolSurface`, `AssistantTools`, `ToolOutcome`, `actOnce` | [agent](./agent.md)                     | this package, [scripts](../../architecture/scripts.md) |
-| Keeping `loads` with a result, carrying them over, and the opening block's place                           | agent                                   | this package gives the words                           |
-| Sending a form that loads later without a new prompt                                                       | each model provider's adapter           | the agent                                              |
-| `listOffered`, `Listing.group`, `about`, `isOffered`, `edits`, `field.file({ isShown })`                   | [kernel](../../architecture/actions.md) | this package, scripts, the prompt                      |
-| `readZone`                                                                                                 | [threads](../../architecture/times.md)  | `ModelWords`                                           |
-| `renderHeld`, for a held action and a denied one                                                           | [rules](./rules.md)                     | this package, as `wordRuling`                          |
-| `readInfo`, which answers `damaged`                                                                        | [files](./files.md)                     | `ModelWords`                                           |
+| Contract                                                                                                     | Owner                                   | Who uses it                                            |
+| ------------------------------------------------------------------------------------------------------------ | --------------------------------------- | ------------------------------------------------------ |
+| `ModelWords`, `createModelWords`, `AgentSurface`, `SurfaceHost`, `SurfaceStep`, `ToolSurface`, `ToolOutcome` | [agent](./agent.md)                     | this package, [scripts](../../architecture/scripts.md) |
+| Keeping `loads` with a result, carrying them over, and the opening block's place                             | agent                                   | this package gives the words                           |
+| Sending a form that loads later without a new prompt                                                         | each model provider's adapter           | the agent                                              |
+| `listOffered`, `Listing.group`, `about`, `isOffered`, `edits`, `field.file({ isShown })`                     | [kernel](../../architecture/actions.md) | this package, scripts, the prompt                      |
+| `readZone`                                                                                                   | [threads](../../architecture/times.md)  | `ModelWords`                                           |
+| `renderHeld`, for a held action and a denied one                                                             | [rules](./rules.md)                     | the agent, as `wordRuling`                             |
+| `readInfo`, which answers `damaged`                                                                          | [files](./files.md)                     | `ModelWords`                                           |
 
 ## Designer's calls and assumptions
 
@@ -446,7 +444,7 @@ The builder writes these tests first:
 - The standard distribution uses the package and holds none of its code.
 - The words for each kind of answer match the recorded ones, and each difference is one that this
   design names.
-- A second, small distribution uses it with other thread names, no rules, no files and no gate.
+- A test gives the small distribution the regular tools alone, with no rules, no files and no gate.
 - One distribution offers the regular tools and [scripts](../../architecture/scripts.md) together.
 - Mail hides its tools until it has a mailbox, and a connected server brings a group.
 - Each v1 test in the table passes on the new package.

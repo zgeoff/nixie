@@ -9,7 +9,7 @@ import type { PricedRequest } from '../../types.ts';
 import { createModelWords } from '../../words/create-model-words.ts';
 import type { Answered, Ask } from '../asks/types.ts';
 import type { CallQuery } from '../reads/types.ts';
-import { agent } from '../service/agent.ts';
+import { createAgentService } from '../service/create-agent-service.ts';
 import type { ChosenModel, ModelRequestEnd, ModelTurnEnd } from '../service/types.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import type { LoopRecord } from '../state/types.ts';
@@ -104,82 +104,86 @@ export async function startGarden(options: GardenOptions = {}) {
     const provider = options.provider ?? scripted.provider;
     const guests = options.guests;
 
-    const running = agent.create<unknown>({
+    const running = createAgentService<unknown>({
       harness: pickGardenHarness(options, provider),
       ...(guests === undefined ? {} : { guest: guests.guest }),
-      readModel: async (_wired, asked) => {
-        await hooks.choosing?.();
+      model: {
+        readModel: async (_wired, asked) => {
+          await hooks.choosing?.();
 
-        if (model.waitsFor !== null) {
-          return model.waitsFor;
-        }
+          if (model.waitsFor !== null) {
+            return model.waitsFor;
+          }
 
-        if (!model.isSet) {
-          return { kind: 'model', provider: null, text: 'No model is chosen yet.' };
-        }
+          if (!model.isSet) {
+            return { kind: 'model', provider: null, text: 'No model is chosen yet.' };
+          }
 
-        const choice = asked.inTurn ?? {
-          provider: model.provider,
-          model: model.name,
-          effort: 'high',
-        };
-
-        if (model.refused.has(choice.provider)) {
-          return {
-            kind: 'model',
-            provider: choice.provider,
-            text: `The ${choice.provider} refused its key.`,
+          const choice = asked.inTurn ?? {
+            provider: model.provider,
+            model: model.name,
+            effort: 'high',
           };
-        }
 
-        return {
-          kind: 'ready',
-          provider: choice.provider,
-          choice,
-          profile: null,
-          model: choice.model,
-          contextWindow: model.contextWindow,
-          canLoadTools: model.canLoadTools,
-          ...pickConnectedSeq(model.connectedSeqs, choice.provider),
-          isPriced: true,
-          ...(options.pictures === undefined ? {} : { pictures: options.pictures }),
-          reaches: [{ origin: toOrigin(choice.provider) }],
-          send: sendBytes,
-        };
+          if (model.refused.has(choice.provider)) {
+            return {
+              kind: 'model',
+              provider: choice.provider,
+              text: `The ${choice.provider} refused its key.`,
+            };
+          }
+
+          return {
+            kind: 'ready',
+            provider: choice.provider,
+            choice,
+            profile: null,
+            model: choice.model,
+            contextWindow: model.contextWindow,
+            canLoadTools: model.canLoadTools,
+            ...pickConnectedSeq(model.connectedSeqs, choice.provider),
+            isPriced: true,
+            ...(options.pictures === undefined ? {} : { pictures: options.pictures }),
+            reaches: [{ origin: toOrigin(choice.provider) }],
+            send: sendBytes,
+          };
+        },
+        ...(onRequestSent === undefined
+          ? {}
+          : {
+              onRequestSent: (sent: SentCopy) => {
+                onRequestSent(sent);
+
+                return Promise.resolve();
+              },
+            }),
+        wakesOn: ['garden.gate'],
+        onRequestPriced: (_wired, end) => {
+          priced.push(end);
+
+          if (end.error === 'auth') {
+            model.refused.add(end.provider);
+          }
+
+          options.onRequestPriced?.(end);
+
+          return Promise.resolve();
+        },
+        asks: buildGardenAsks({ model, send: sendBytes, atOnce: options.asksAtOnce }),
       },
       watchedThreadID: 'bed',
-      asks: buildGardenAsks({ model, send: sendBytes, atOnce: options.asksAtOnce }),
-      scrubText: (text) => (secret === undefined ? text : text.replaceAll(secret, '[secret]')),
-      scanText: (text) =>
-        secret !== undefined && text.includes(secret) ? { rule: 'known-secret' } : null,
+      vault: {
+        scrubText: (text) => (secret === undefined ? text : text.replaceAll(secret, '[secret]')),
+        scanText: (text) =>
+          secret !== undefined && text.includes(secret) ? { rule: 'known-secret' } : null,
+      },
       onTranscriptOpened: (_wired, opened) => {
         options.onTranscriptOpened?.(opened);
 
         return Promise.resolve();
       },
-      ...(onRequestSent === undefined
-        ? {}
-        : {
-            onRequestSent: (sent: SentCopy) => {
-              onRequestSent(sent);
-
-              return Promise.resolve();
-            },
-          }),
-      modelWakesOn: ['garden.gate'],
-      onRequestPriced: (_wired, end) => {
-        priced.push(end);
-
-        if (end.error === 'auth') {
-          model.refused.add(end.provider);
-        }
-
-        options.onRequestPriced?.(end);
-
-        return Promise.resolve();
-      },
       ...(options.silentAfterMs === undefined ? {} : { silentAfterMs: options.silentAfterMs }),
-      buildSurface: () =>
+      openSurfaces: () =>
         buildGardenSurface({
           hooks,
           scripted: surface,
@@ -193,7 +197,6 @@ export async function startGarden(options: GardenOptions = {}) {
       readContext: () => Promise.resolve(options.readContext?.() ?? []),
       listContextOperations: (): readonly string[] => contextOperations,
       words: createModelWords({ readZone: () => Promise.resolve(zone.name), files: null }),
-      newFence: () => 'c0ffee123456',
       ownerName: 'Robin',
       onUpdate: (update) => {
         updates.push(update);

@@ -100,7 +100,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     listTools: (): readonly TaskTool[] => pickTaskTools(capabilities, features),
     rules: { readProposal: rules.readTaskProposal, takeBack: rules.takeBackTask },
   });
-  const running = agent.create({ buildSurface /* …, below */ });
+  const running = agent.create({ surfaces /* …, below */ });
 
   const services = [
     signedIn,
@@ -192,25 +192,41 @@ export const LIMITS = {
 asks you, as [decision 0019](../../decisions/0019-never-retry-a-possibly-sent-action-blindly.md)
 says.
 
-### Regular tools and the script tool together
+### The tool sets a model uses
 
 ```ts
-// Both read the same operations of the thread's capability, so no feature writes a line for either.
-const buildSurface = (host: SurfaceHost) =>
-  scripts.addTo(createToolSurface(host, toolOptions), { host, gate: skills.gate });
+// Both tool sets use the same operations of the thread's capability, so no feature writes a line for either.
+const execute = createExecuteSurface({ process, words, ownerName, readZone, clock, … });
+
+agent.create({
+  surfaces: [createToolSurface({ startsLoaded: STARTS_LOADED }), execute.surface],
+  // …
+});
 ```
 
-`scripts.feature` joins the features. The table gets rows for `scripts.run`, `scripts.result` and
-`scripts.stop` alone, because a script reaches what the thread that started it reaches. Without
-`scripts.addTo`, the model has regular tools. The `tool-surface` design and
-[scripts](../../architecture/scripts.md) own the two calls. This design owns that one distribution
-uses both.
+A tool set is one way for a model to use nixie's operations: the regular tools, or `execute` for
+scripts. Each stands by itself, and none knows of another. To remove one, take it out of `surfaces`.
+For `execute`, add `execute.feature` to the features and `execute.surface` to `surfaces`. nixie
+refuses to start with only one of the two, and says which is missing.
+
+`execute` starts a script, `execute_result` reads one and `execute_stop` stops one. Only the execute
+tool set shows them, always loaded, so the search of the regular tools never finds them. To give a
+thread all three, add that thread to one row of the capabilities table, `scripts.run`. The two
+others come with it, because they declare `grantedWith: 'scripts.run'`. Rules, cards and the log
+keep the names `scripts.run`, `scripts.result` and `scripts.stop`. A script reaches what the thread
+that started it reaches. The `tool-surface` design and [scripts](../../architecture/scripts.md) own
+the tool sets.
+
+The standard distribution lists both, because it shows everything that nixie can do. The small one
+lists `execute` alone. A test starts each app with the regular tools alone, with `execute` alone,
+with both, and with a third tool set beside them.
 
 ### The small distribution
 
 ```text
 apps/small/
-  src/build-small.ts      the one function, with both kinds of tool and no rules feature
+  src/build-small.ts      the one function, with no rules feature
+  src/surfaces/           its tool sets: execute alone
   src/parcels/            a feature of its own: it reads a carrier's page and books a redirect with a key
   src/decide.ts           its policy, in about 20 lines
   src/main.ts             install, start, enrol-code
@@ -248,9 +264,8 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 - Ask for a reminder, and it arrives. Ask to redirect a parcel, and approve the card. The carrier's
   stand-in gets the key, and the model never does. Forget the message that asked. Back up, restore,
   and resume.
-- Ask for the redirect through `execute`, and approve one card for the script and one for the
-  redirect that it makes. Stop nixie before the carrier answers, start it again, and one redirect
-  went out.
+- Each change goes through `execute`, so approve one card for the script and one for the change that
+  it makes. Stop nixie before the carrier answers, start it again, and one redirect went out.
 
 ## Constraints
 
@@ -306,6 +321,7 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 | A root key that the vault never got, or a plan that scrubs with something else                 | the start refuses, and says what to pass                                         |
 | A port called while the parts are made                                                         | an error in the first test that builds the distribution                          |
 | Two features with one name, a tool name used twice for one caller, a wake on a type nobody has | the start refuses, and names both                                                |
+| A tool set without its feature, or a feature without its tool set                              | the start refuses, and names what is missing                                     |
 | An older store whose feature was left out                                                      | nothing. Its events stay, its waits go on when it is back, and a forget finishes |
 | A brought feature with a mistake                                                               | that one is left out, and health shows why                                       |
 
@@ -319,7 +335,7 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 | `signedIn.guard`, `isPresent` and the kinds of session                      | [devices and taps](devices-and-taps.md)                  | the plan's policy, and a column of the table for each kind |
 | `withSecrets`, `openNetwork` and the denied ranges                          | [outside access](outside-access.md)                      | the plan's network                                         |
 | `GuestProxies`                                                              | [sandbox network](../../architecture/sandbox-network.md) | the `scan` line of `sandboxes.create`                      |
-| `AgentSurface` and `wordMessage`                                            | the [agent](agent.md)                                    | the distribution, and threads for recent messages          |
+| `AgentSurface`, `agent.surfaces.use` and `wordMessage`                      | the [agent](agent.md)                                    | the distribution, each tool set, and threads               |
 | `createLiveFeeds`, `createHTTPTransport`                                    | [web server](web-server.md)                              | the last lines of the function                             |
 | Saved stores and the story                                                  | [stored shapes](stored-shapes.md)                        | the standard distribution's tests                          |
 
@@ -327,8 +343,8 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 
 - **The distribution is the switch for a feature.** You turn a feature on by wiring it in.
   [0057](../../decisions/0057-every-optional-feature-has-a-switch.md)
-- **One distribution offers regular tools and the script tool, from the same operations.** Neither
-  the distribution nor a feature writes much for it.
+- **The standard distribution offers the regular tools and `execute`, from the same operations, and
+  the small one offers `execute` alone.** Neither distribution writes much for it.
   [0070](../../decisions/0070-a-distribution-chooses-the-model-tools.md)
 - **A distribution is configuration and wiring.** It may be long, as long as it is thin.
 - **A second distribution proves the architecture.**

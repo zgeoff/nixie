@@ -1,3 +1,4 @@
+export { findAskingThread } from './find-asking-thread.ts';
 export { findMessageType } from './messages/find-message-type.ts';
 
 export {

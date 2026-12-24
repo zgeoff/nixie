@@ -239,6 +239,11 @@ test.each<{ from: string; specifier: string; names: string[] }>([
     specifier: '@heynixie/tool-surface',
     names: ['script-surface'],
   },
+  {
+    from: 'modules/tool-surface/src/a.ts',
+    specifier: '@heynixie/script-surface',
+    names: ['module', 'tool-surface'],
+  },
   { from: 'apps/unheard-of/src/a.ts', specifier: '@heynixie/kernel', names: ['unzoned'] },
 ])('it answers $names for an import of $specifier in $from', async (row) => {
   const ctx = await setupTest();

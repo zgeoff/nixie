@@ -1,5 +1,5 @@
 import { agent, createModelWords } from '@heynixie/agent';
-import type { ChosenModel, Harness, ModelWait, ReadTriggers } from '@heynixie/agent';
+import type { AgentSurface, ChosenModel, Harness, ModelWait, ReadTriggers } from '@heynixie/agent';
 import { createBackups } from '@heynixie/backups';
 import type { BackupSource } from '@heynixie/backups';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
@@ -14,17 +14,15 @@ import { createReminders } from '@heynixie/reminders';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { SandboxesOptions } from '@heynixie/sandboxes';
 import type { ScriptProcess } from '@heynixie/script-replay';
-import { createScripts } from '@heynixie/script-surface';
+import { createExecuteSurface } from '@heynixie/script-surface';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
-import { createToolSurface } from '@heynixie/tool-surface';
 import {
   APP_VERSION,
   CALLERS,
   LIMITS,
   OWNER_NAME,
-  STARTS_LOADED,
   SYSTEM_PROMPT,
   WAKE_LIMIT,
   WEB_TRANSPORT,
@@ -32,7 +30,7 @@ import {
 import { decide } from './decide.ts';
 import { buildParcels } from './parcels/build-parcels.ts';
 import { refuseFiles } from './refuse-files.ts';
-import type { Actors } from './types.ts';
+import type { Actors, SmallExecute } from './types.ts';
 
 // The one model that the assistant runs on, and where its requests and its scripts run.
 export interface SmallModel {
@@ -72,10 +70,12 @@ const NO_MODEL: ModelWait = {
   text: 'This nixie was started with no model.',
 };
 
-const FENCE_LENGTH = 12;
-
 // The small distribution, from top to bottom. An install and a start both call it.
-export function buildSmall(actors: Actors, options: SmallOptions) {
+export function buildSmall(
+  actors: Actors,
+  options: SmallOptions,
+  listSurfaces: (execute: SmallExecute) => readonly AgentSurface[],
+) {
   const ports = createKernelPorts();
 
   const signedIn = createDevices({
@@ -141,7 +141,7 @@ export function buildSmall(actors: Actors, options: SmallOptions) {
 
   const readTriggers: ReadTriggers = (wired, threadID) => threading.readTriggers(wired, threadID);
 
-  const scripting = createScripts({
+  const execute = createExecuteSurface({
     process: options.model?.scripts ?? null,
     words,
     ownerName: OWNER_NAME,
@@ -154,27 +154,15 @@ export function buildSmall(actors: Actors, options: SmallOptions) {
 
   const running = agent.create({
     harness: options.model?.harness ?? null,
-    readModel: () => Promise.resolve(options.model?.chosen ?? NO_MODEL),
+    model: { readModel: () => Promise.resolve(options.model?.chosen ?? NO_MODEL) },
+    vault,
     watchedThreadID: CONVERSATION_THREAD_ID,
     readContext: () => Promise.resolve([]),
     words,
-    newFence: () => options.ids.uuid().replaceAll('-', '').slice(0, FENCE_LENGTH),
     ownerName: OWNER_NAME,
-
-    // Both kinds of tool read the same operations.
-    buildSurface: (host) =>
-      scripting.addTo(
-        createToolSurface(host, {
-          startsLoaded: STARTS_LOADED,
-          threadNames: () => Promise.resolve({ other: 'the conversation', sources: [] }),
-          ownerName: OWNER_NAME,
-          triggers: readTriggers,
-          log,
-        }),
-        { host },
-      ),
-    scrubText: vault.scrubText,
-    scanText: vault.scanText,
+    surfaces: listSurfaces(execute),
+    threadNames: () => Promise.resolve({ other: 'the conversation' }),
+    triggers: readTriggers,
     appVersion: APP_VERSION,
     outage: null,
   });
@@ -199,7 +187,7 @@ export function buildSmall(actors: Actors, options: SmallOptions) {
     chatting.feature,
     reminding.feature,
     backups.feature,
-    scripting.feature,
+    execute.feature,
     health.feature,
     buildParcels(),
   ] as const;

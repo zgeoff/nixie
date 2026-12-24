@@ -31,4 +31,3 @@ export const PRICES_EVERY_MS = 60_000;
 
 // How often the transcripts of ended threads are erased.
 export const CLEANUP_EVERY_MS = 5000;
-export const THREAD_SUBJECT_TYPE = 'threads.thread';

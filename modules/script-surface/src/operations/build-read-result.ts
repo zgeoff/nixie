@@ -1,7 +1,7 @@
 import { done, field } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { SCRIPT_SUBJECT_TYPE } from '../constants.ts';
+import { RUN_OPERATION, SCRIPT_SUBJECT_TYPE } from '../constants.ts';
 import { outcomeSchema } from '../outcome/outcome-schema.ts';
 import { readOutcome } from '../outcome/read-outcome.ts';
 import { readScript } from '../state/read-script.ts';
@@ -26,7 +26,9 @@ export function buildReadResult(
 ): Operation<ScriptsScope, ResultInput, ResultOutput> {
   return {
     description:
-      'Reads how a script that you started with execute stands: whether it still runs or waits, what it returned, and what it did. Use it only to look sooner, because a message comes by itself when the script ends. To end a script early, use scripts_stop.',
+      'Reads how a script that you started with execute stands: whether it still runs or waits, what it returned, and what it did. Use it only to look sooner, because a message comes by itself when the script ends. To end a script early, use execute_stop.',
+    toolName: 'execute_result',
+    grantedWith: RUN_OPERATION,
     input: resultInput,
     output: resultOutput,
     isPrivate: (_input, output) => output.isPrivate,

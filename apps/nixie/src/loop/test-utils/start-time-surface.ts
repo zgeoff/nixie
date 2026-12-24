@@ -1,4 +1,4 @@
-import { buildToolStep, createSurfaceHost } from '@heynixie/agent/test-utils';
+import { buildToolStep, createSurfaceHost, openSurfaces } from '@heynixie/agent/test-utils';
 import type { Actor } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
@@ -36,13 +36,11 @@ export async function startTimeSurface() {
     chores.work.open(tx.wired, { id: 'home/1', cause: [] }),
   );
 
-  const surface = createToolSurface(createSurfaceHost({ host: testHost.host, zone }), {
-    startsLoaded: 'all',
-    threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
-    ownerName: 'your human',
-    triggers: service.readTriggers,
-    log: () => {},
-  });
+  const surface = openSurfaces(
+    createSurfaceHost({ host: testHost.host, zone }),
+    { ownerName: 'your human', triggers: service.readTriggers },
+    [createToolSurface({ startsLoaded: 'all' })],
+  );
 
   const tools = surface.forStep(
     buildToolStep({

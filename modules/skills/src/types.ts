@@ -80,8 +80,11 @@ export interface CatalogBlock {
 export interface GateQuery {
   readonly threadID: string;
 
-  // the name the model calls the tool by
+  // the use as the model wrote it: a tool's name, or a function in a script
   readonly name: string;
+
+  // the name of the tool that it reaches, which a skill covers
+  readonly toolName: string;
 
   // the shown items of every result the model's next request still carries
   readonly seenItems: readonly string[];

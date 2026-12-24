@@ -1,14 +1,10 @@
-import { TOOL_SEARCH_NAME } from '@heynixie/agent';
-import type { ToolOutcome, ToolStep, ToolSurface, ToolUse } from '@heynixie/agent';
-import { toSettledResult } from '@zgeoff/std';
+import { TOOL_SEARCH_NAME, buildInvalidOutcome } from '@heynixie/agent';
+import type { SurfaceStep, ToolOutcome, ToolSurface, ToolUse } from '@heynixie/agent';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { buildToolSpecs } from '../list/build-tool-specs.ts';
-import { readOffered } from '../list/read-offered.ts';
-import { buildInvalidOutcome } from '../results/build-invalid-outcome.ts';
-import { runToolUse } from '../results/run-tool-use.ts';
+import { readTools } from '../list/read-tools.ts';
 import { FIXED_SEARCH_INPUT } from '../search/constants.ts';
-import type { SurfaceParts } from '../types.ts';
+import type { ToolParts } from '../types.ts';
 import {
   FIXED_SEARCH_DESCRIPTION,
   TOOL_CALL_DESCRIPTION,
@@ -20,7 +16,7 @@ import { runToolSearch } from './run-tool-search.ts';
 // The tools of a model whose list can't change once it opens, such as one on a phone call: those that
 // start loaded, a search, and a tool that uses any other by name. A tool that arrives later is found
 // by the search, and works.
-export function createFixedTools(parts: SurfaceParts, step: ToolStep): ToolSurface {
+export function createFixedTools(parts: ToolParts, step: SurfaceStep): ToolSurface {
   const buildSchema = parts.host.words.buildSchema;
 
   const ownTools = [
@@ -45,12 +41,13 @@ export function createFixedTools(parts: SurfaceParts, step: ToolStep): ToolSurfa
   const useTool = (use: ToolUse) =>
     match(use.name)
       .with(TOOL_SEARCH_NAME, () => runToolSearch(parts, step, { input: use.input, held }))
-      .with(TOOL_CALL_NAME, () => runToolCall(parts, step, use))
-      .otherwise(() => runUncutUse(parts, step, use));
+      .with(TOOL_CALL_NAME, () => runToolCall(step, use))
+      .otherwise(() => step.runToolUse(use));
 
   return {
+    has: (name) => ownNames.has(name) || step.findListing(name) !== null,
     readTools: async (asked) => {
-      const offered = await readOffered(parts, step, asked.wired);
+      const offered = await readTools(parts.startsLoaded, step, asked.wired);
 
       // An operation whose tool shares a name with one of these is left to the search.
       const loaded = offered
@@ -64,67 +61,23 @@ export function createFixedTools(parts: SurfaceParts, step: ToolStep): ToolSurfa
       }
 
       return {
-        loaded: [...buildToolSpecs(parts, loaded), ...ownTools],
+        loaded: [...parts.host.buildSpecs(loaded), ...ownTools],
         carried: [],
         groups: [],
       };
     },
     use: useTool,
     findOperation: (name) =>
-      ownNames.has(name) ? null : (parts.tools.findTool(step.capability, name)?.operation ?? null),
+      ownNames.has(name) ? null : (step.findListing(name)?.operation ?? null),
   };
 }
 
 // Runs the tool that the call names as if the model had used it, so the gate, the rules and a card
 // see its operation.
-function runToolCall(parts: SurfaceParts, step: ToolStep, use: ToolUse): Promise<ToolOutcome> {
+function runToolCall(step: SurfaceStep, use: ToolUse): Promise<ToolOutcome> {
   const asked = TOOL_CALL_INPUT.safeParse(use.input);
 
   return asked.success
-    ? runUncutUse(parts, step, { ...use, name: asked.data.name, input: asked.data.input ?? {} })
+    ? step.runToolUse({ ...use, name: asked.data.name, input: asked.data.input ?? {} })
     : Promise.resolve(buildInvalidOutcome('Give the name of a tool, and its input as an object.'));
-}
-
-// Runs one tool use, unless its signal has aborted by the time it would act. An action that its key
-// already began still gives its result.
-async function runUncutUse(
-  parts: SurfaceParts,
-  step: ToolStep,
-  use: ToolUse,
-): Promise<ToolOutcome> {
-  const heard = { isCut: false };
-
-  const uncut: ToolStep = {
-    ...step,
-    act: async (key, operation, input) => {
-      if (!use.signal.aborted) {
-        return step.act(key, operation, input);
-      }
-
-      const began = await step.findAction(key, operation);
-
-      heard.isCut = began === null;
-
-      return began ?? { kind: 'stopped', hasBegun: false };
-    },
-  };
-
-  const settled = await toSettledResult(runToolUse(parts, uncut, use));
-
-  // Nothing ran, whether or not nixie could word that.
-  if (heard.isCut) {
-    return {
-      kind: 'interrupted',
-      text: 'This call did not run: it was interrupted.',
-      isError: true,
-      sources: [],
-      isPrivate: false,
-    };
-  }
-
-  if (settled.status === 'rejected') {
-    throw settled.reason;
-  }
-
-  return settled.value;
 }

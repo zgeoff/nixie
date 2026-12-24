@@ -16,3 +16,13 @@ export interface WiredRead {
 export interface NoIntent {
   readonly kind: 'no-intent';
 }
+
+export type WiredPort<Args extends readonly unknown[], R> = (
+  tx: WiredTx,
+  ...args: Args
+) => Promise<R>;
+
+export type WiredReadPort<Args extends readonly unknown[], R> = (
+  tx: WiredRead,
+  ...args: Args
+) => Promise<R>;

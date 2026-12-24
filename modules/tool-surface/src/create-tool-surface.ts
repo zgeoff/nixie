@@ -1,35 +1,32 @@
 import { hasTriggerField } from '@heynixie/agent';
-import type { AssistantTools, SurfaceHost } from '@heynixie/agent';
-import { createWordingFaults } from './create-wording-faults.ts';
+import type { AgentSurface, SurfaceHost } from '@heynixie/agent';
 import { createFixedTools } from './fixed-list/create-fixed-tools.ts';
-import { createToolWords } from './list/create-tool-words.ts';
-import { makeMessageWording } from './messages/make-message-wording.ts';
 import { createStepTools } from './on-demand/create-step-tools.ts';
-import type { SurfaceParts, ToolSurfaceOptions } from './types.ts';
+import type { ToolSurfaceOptions } from './types.ts';
 
-// The operations a thread may use, as tools for its model, and the words of what became of each tool
-// use and of each message. The list is read on each call, so an operation or a trigger added to a
-// thread's reach appears with no change here.
-export function createToolSurface(host: SurfaceHost, options: ToolSurfaceOptions): AssistantTools {
-  const triggered = collectTriggered(host, options.startsLoaded);
-
-  if (triggered.length > 0) {
-    throw new Error(
-      `startsLoaded names ${triggered.join(', ')}, which takes a trigger, so its form changes as triggers come and go: take it out of startsLoaded`,
-    );
-  }
-
-  const parts: SurfaceParts = {
-    host,
-    options,
-    faults: createWordingFaults(options.log),
-    tools: createToolWords(host, options),
-  };
-
+// The operations a thread may use, each as a tool for its model. The list is read on each call, so an
+// operation or a trigger added to a thread's reach appears with no change here.
+export function createToolSurface(options: ToolSurfaceOptions): AgentSurface {
   return {
-    forStep: (step, stepOptions) =>
-      stepOptions?.list === 'fixed' ? createFixedTools(parts, step) : createStepTools(parts, step),
-    wordMessage: makeMessageWording(parts),
+    operations: [],
+    open: (host) => {
+      const triggered = collectTriggered(host, options.startsLoaded);
+
+      if (triggered.length > 0) {
+        throw new Error(
+          `startsLoaded names ${triggered.join(', ')}, which takes a trigger, so its form changes as triggers come and go: take it out of startsLoaded`,
+        );
+      }
+
+      const parts = { host, startsLoaded: options.startsLoaded };
+
+      return {
+        forStep: (step, stepOptions) =>
+          stepOptions?.list === 'fixed'
+            ? createFixedTools(parts, step)
+            : createStepTools(parts, step),
+      };
+    },
   };
 }
 

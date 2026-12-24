@@ -46,14 +46,6 @@ export const CONTEXT_OPERATIONS = ['memory.context'] as const;
 // What a task may wait for.
 export const NIXIE_TRIGGERS = ['time.at', 'time.repeats', 'conversation.quiet'] as const;
 
-// What a turn that waits for a model looks again after: a provider, a choice, a key or a rule changes.
-export const MODEL_WAKES = [
-  'models.provider',
-  'models.settings',
-  'secrets.secret',
-  'rules.rule',
-] as const satisfies readonly `${NixieFeatureName | 'secrets'}.${string}`[];
-
 // How many messages in a row threads may wake each other with before one waits for you.
 export const WAKE_LIMIT = 20;
 

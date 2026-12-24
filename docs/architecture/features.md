@@ -54,6 +54,8 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
   to the model.
 - Leave `toolName` out unless the default name won't do. The default is the operation name with `.`
   and `-` turned into `_`, so `water.log` becomes `water_log`.
+- When an operation is of no use without another, such as one that stops what the other starts, name
+  the other in `grantedWith`. Whoever is granted the other may then use both.
 - List in `content` the input fields that hold content, such as a message's text, which a rule must
   not read. Leave `content` out, and the policy treats every field as content.
 - Read a record's content from its sealed event with `tx.readPayload`. To read several records, pass

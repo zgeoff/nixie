@@ -1,5 +1,6 @@
 import { done, field } from '@heynixie/kernel';
 import type { InvalidInput, Operation, SubjectRef } from '@heynixie/kernel';
+import { findAskingThread } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import {
@@ -10,7 +11,6 @@ import {
 } from '../constants.ts';
 import type { ScriptsScope } from '../types.ts';
 import { EXECUTE_DESCRIPTION } from './execute-description.ts';
-import { findCallingThread } from './find-calling-thread.ts';
 import type { ScriptPorts } from './types.ts';
 
 const runInput = z.strictObject({
@@ -43,7 +43,7 @@ export function buildRunScript(
       fields: [{ label: 'Script', value: input.code }],
     }),
     apply: async (tx, input) => {
-      const starterID = findCallingThread(tx.action.cause);
+      const starterID = findAskingThread(tx.action.cause);
 
       invariant(starterID !== null, 'the check lets only a thread start a script');
 
@@ -78,7 +78,7 @@ function findStartIssue(cause: readonly SubjectRef[], canRun: boolean): InvalidI
     return { kind: 'invalid', path: ['code'], message: 'nixie has nowhere to run a script' };
   }
 
-  return findCallingThread(cause) === null
+  return findAskingThread(cause) === null
     ? {
         kind: 'invalid',
         path: ['code'],

@@ -117,12 +117,11 @@ const exceptions = [
   },
   {
     where: 'modules/tool-surface/src',
-    names: ['agent', 'files'],
-    reason:
-      "the tool surface words the agent's tools and each message of a thread, with a line for each file it carries",
+    names: ['agent'],
+    reason: 'the tool surface is one way for a model of the agent to use operations',
   },
   {
-    where: 'modules/tool-surface/src/render',
+    where: 'modules/agent/src/surfaces/render',
     names: ['time'],
     reason: 'a time is one field mark, which the form of a tool words for a model',
   },

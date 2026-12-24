@@ -313,8 +313,6 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'code_run',
     'file_send',
     'execute',
-    'scripts_result',
-    'scripts_stop',
     'log_read',
     'threads_wait',
     'threads_list_waits',
@@ -566,11 +564,10 @@ test('it gives the conversation and a task scripts only when scripts have a plac
         .filter((name) => name.startsWith('scripts.')),
     );
 
-  const reached = ['scripts.run', 'scripts.result', 'scripts.stop'];
   const yours = ['scripts.result', 'scripts.stop'];
 
   expect({ on: listScripts(true), off: listScripts(false) }).toStrictEqual({
-    on: [reached, reached, yours],
+    on: [['scripts.run'], ['scripts.run'], yours],
     off: [[], [], yours],
   });
 });

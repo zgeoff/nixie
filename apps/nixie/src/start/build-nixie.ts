@@ -1,3 +1,4 @@
+import { listNixieSurfaces } from '../loop/list-nixie-surfaces.ts';
 import { assembleNixie } from './assemble-nixie.ts';
 import type { Nixie } from './assemble-nixie.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
@@ -14,6 +15,7 @@ export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
     actors,
     parts,
     makeNixieReach((): NixieTables => tables),
+    listNixieSurfaces,
   );
 
   const tables = buildNixieTables(parts, built.features);

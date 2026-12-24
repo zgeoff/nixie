@@ -2,7 +2,7 @@
   "name": "@heynixie/agent",
   "version": "0.0.0",
   "private": true,
-  "description": "the agent: the model loop that runs each thread, and the context, model tool and harness contracts that a distribution implements",
+  "description": "the agent: the model loop that runs each thread, the tool sets a model works through with the words of their results, and the contracts that a distribution implements",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

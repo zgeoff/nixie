@@ -13,6 +13,7 @@ import { toSettledResult } from '@zgeoff/std';
 import { buildSmall } from './build-small.ts';
 import type { SmallOptions } from './build-small.ts';
 import { BACKUP_EVERY_MS, DISK_FULL_PERCENT, ROLES } from './constants.ts';
+import { listSmallSurfaces } from './surfaces/list-small-surfaces.ts';
 
 export interface SmallParts extends Pick<
   SmallOptions,
@@ -32,7 +33,9 @@ const NO_FILES: KeptFolder = { filesDir: null, listKept: () => Promise.resolve([
 
 // Starts the small distribution on an installed store. A refusal leaves the store closed.
 export async function startSmall(parts: SmallParts) {
-  const started = await startOnStore(parts, ROLES, buildSmall);
+  const started = await startOnStore(parts, ROLES, (actors, options) =>
+    buildSmall(actors, options, listSmallSurfaces),
+  );
 
   if (started.kind === 'refused') {
     return started;

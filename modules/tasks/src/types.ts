@@ -33,6 +33,10 @@ export interface TaskTool {
   readonly name: string;
   readonly operation: string;
 
+  // The operations that come with this one, such as those that read and stop what it starts. Left out,
+  // none does.
+  readonly covers?: readonly string[];
+
   // The feature that brings the operation's own, as one does for each server's tools, or null.
   readonly broughtBy: string | null;
 

@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import { text } from '@heynixie/threads';
 import { buildMessage } from '@heynixie/threads/test-utils';
+import type { MessageReader } from '../../surfaces/types.ts';
 import type { ModelRequest } from '../../types.ts';
 import { startGarden } from '../test-utils/start-garden.ts';
 import type { GardenOptions } from '../test-utils/types.ts';
-import type { MessageReader } from './types.ts';
 
 async function setupTest(options: GardenOptions = {}) {
   const garden = await startGarden(options);
