@@ -41,7 +41,7 @@ export function pickConsent(consent: ConsentOptions, facts: ConsentFacts): Rulin
     .with({ kind: 'reach' }, () => pickReachRuling(facts))
     .with({ kind: 'answer' }, (answer) => {
       const answerer = answer.answeredBy.id === consent.you ? 'you' : answer.answeredBy.label;
-      const standing = pickAfterAnswer(consent, facts, answer.answeredSeq);
+      const standing = pickAfterAnswer(facts, answer.answeredSeq);
 
       return standing.kind === 'deny'
         ? standing
@@ -50,9 +50,11 @@ export function pickConsent(consent: ConsentOptions, facts: ConsentFacts): Rulin
             text: `${answerer} approved it`,
           });
     })
-    .with({ kind: 'attempt', answeredSeq: P.number }, (attempt) =>
-      pickAfterAnswer(consent, facts, attempt.answeredSeq),
-    )
+    .with({ kind: 'attempt', answeredSeq: P.number }, (attempt) => {
+      const deniedAfterSeq = consent.latestWordWins ? attempt.answeredSeq : null;
+
+      return pickAfterAnswer(facts, deniedAfterSeq);
+    })
     .with({ kind: 'new' }, { kind: 'attempt', answeredSeq: null }, () =>
       pickByRules(consent, facts),
     )
@@ -122,15 +124,10 @@ function pickReachRuling(facts: ConsentFacts): Ruling {
   return { kind: ruled.kind, reason: { text: ruled.text, credits } };
 }
 
-// An answer stands against every rule but a deny: with the latest word winning, only a deny changed
-// after the answer, and otherwise any. Such a deny that can't be checked stops the action too, because
-// it may never be taken back, and you can ask for it again.
-function pickAfterAnswer(
-  consent: ConsentOptions,
-  facts: ConsentFacts,
-  answeredSeq: number,
-): Ruling {
-  const deniedAfterSeq = consent.latestWordWins ? answeredSeq : null;
+// An answer stands against every rule but a deny that changed after the given place in the log, or any
+// deny for null. Such a deny that can't be checked stops the action too, because it may never be taken
+// back, and you can ask for it again.
+function pickAfterAnswer(facts: ConsentFacts, deniedAfterSeq: number | null): Ruling {
   const ruled = facts.ruleRuling(deniedAfterSeq);
 
   if (ruled.kind === 'deny' || isDenyUnchecked(ruled)) {

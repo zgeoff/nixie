@@ -515,6 +515,29 @@ test('it refuses a widening of the assistant that a deny rule matches, before as
   });
 });
 
+test('it lets an answer pass a deny that was there when the card asked, when the latest word does not win', () => {
+  const ctx = setupTest();
+  const deny = buildMockStoredRule({ name: 'older', ruling: 'deny' });
+
+  const ruling = ctx.pick(
+    {
+      input: buildMockPolicyInput({ check: buildMockAnswerCheck({ id: 'owner', label: 'you' }) }),
+      ruleRuling: (latestAfterSeq) =>
+        latestAfterSeq === null
+          ? {
+              kind: 'ask',
+              text: "the rule older can't be checked",
+              credits: [deny],
+              conditionErrors: [{ rule: 'older', ruling: 'deny', code: 'no_such_key' }],
+            }
+          : { kind: 'ask', text: 'no rule allows it', credits: [] },
+    },
+    { latestWordWins: false },
+  );
+
+  expect(ruling.kind).toBe('allow');
+});
+
 test('it refuses an attempt after an answer when any deny matches and the latest word does not win', () => {
   const ctx = setupTest();
   const asked: (number | null)[] = [];

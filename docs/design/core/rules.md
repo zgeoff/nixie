@@ -265,12 +265,12 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 | a place found on the way, such as a redirect | the same, and your answer doesn't stand in for it        |
 | the place of background work                 | the same, as the work's own name                         |
 
-- A later deny is one that changed after your answer, by the order of the log. The clock has no part
-  in it, because it can be set back.
-- A pause can hold your answer for hours. When a later deny then stops it, the card opens again.
+- A later deny is one that changed after your answer, in the order of the log. The clock plays no
+  part, because it can be set back.
+- A pause can hold your answer for hours. When a later deny then stops the action, the card opens
+  again.
 - A condition that reads an argument marked as free text fails when the action gives that argument.
-  So does one that asks whether it is there, or that counts the arguments. An operation that marks
-  nothing keeps all its arguments from conditions.
+  So does a condition that asks whether that argument is there, or that counts the arguments.
 - A deny refuses an action on the `alwaysAsk` list, with no question.
 - A read on the `neverAsk` list runs unless a deny refuses it, or a deny can't be checked. An ask, a
   rule that can't be read and a missing allow don't hold it, and its record credits none of them.
@@ -360,8 +360,7 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - Adding an `except` block to an allow narrows it, and so does removing one from an ask or a deny.
 - Any other change to what a rule matches widens, a condition and a check included.
 - Forgetting a rule in force widens when retiring it would. Forgetting one that can't be read always
-  widens, because it may be a deny. That stays possible, with a tap, because you can't edit or
-  retire such a rule.
+  widens, because it may be a deny.
 - When an ask or a deny rule reaches its end, nixie records it once for each version of the rule,
   because access widens at that moment. The rules page shows it.
 
@@ -452,10 +451,11 @@ The first three are the first tests to write.
   one.
 - A turn opens with its memory under a rule that asks before every read inside nixie, and a memory
   read that the assistant chooses still asks. A deny on the turn's own read keeps the memory out.
-- A deny you write after an approval stops the next attempt, also when the clock was set back in
+- A deny you write after an approval stops the next attempt, even when the clock was set back in
   between. One you write while a pause holds the approval stops the action, and its card opens
   again.
-- A deny that asks whether a free-text argument is there asks you when the argument was given.
+- With a deny that tests whether a free-text argument is there, nixie asks you when the action gives
+  that argument.
 - Forgetting a deny takes the tap that retiring it takes.
 - A tool that a server brings while nixie runs is judged at its first use.
 - An allow that lists hosts never covers `'any'`, another port or another range.
