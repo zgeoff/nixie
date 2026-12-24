@@ -485,10 +485,39 @@ test('it lets a signed-in device approve a held action after nixie restarts on t
 
   const listed = await after.act('notebook.list', { include: 'all' });
 
+  await waitFor(() => {
+    expect(model.requests).toHaveLength(4);
+  });
+
+  await waitFor(async () => {
+    const read = await after.act('conversation.read', {});
+
+    const last = read.kind === 'done' ? read.value.at(-1) : undefined;
+
+    expect(last).toMatchObject({ text: 'It is retired.' });
+  });
+
   expect({
-    answered: answered.kind === 'done' ? answered.value.kind : answered.kind,
+    port: second.port,
+    answered,
     notes: listed.kind === 'done' ? listed.value.map((one) => [one.title, one.state]) : null,
-  }).toStrictEqual({ answered: 'answered', notes: [['Leeks', 'retired']] });
+  }).toStrictEqual({
+    port: first.port,
+    answered: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: {
+        kind: 'answered',
+        result: {
+          kind: 'done',
+          actionID: held.actionID,
+          value: { kind: 'retired' },
+          sources: [{ type: 'notebook.note', id: note.id }],
+        },
+      },
+    },
+    notes: [['Leeks', 'retired']],
+  });
 });
 
 test('it brings a pinned memory into the model request after a restart, and leaves it out once you forget it', async () => {
