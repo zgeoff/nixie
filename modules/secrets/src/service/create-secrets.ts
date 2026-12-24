@@ -185,9 +185,9 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
     const read = await stored.readValue(tx, parseSecretRef(ref));
 
-    return read.kind === 'missing'
-      ? read
-      : { ...read, origins: sites?.placement.kind === 'client' ? sites.origins : [] };
+    return read.kind === 'present'
+      ? { ...read, origins: sites?.placement.kind === 'client' ? sites.origins : [] }
+      : { kind: 'missing' };
   });
 
   const troubles = createTroubleNotes({ kit, stored, hooks, getRunning });

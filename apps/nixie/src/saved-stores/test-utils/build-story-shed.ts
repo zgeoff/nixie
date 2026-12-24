@@ -11,6 +11,7 @@ import { STORY_ACCOUNTS, STORY_SECRETS } from './story-secrets.ts';
 
 const NAMED = z.object({ name: z.string() });
 const REF = z.object({ ref: z.string() });
+const LOCKED = z.object({ lockID: z.string() });
 const SAVED = z.object({ file: field.file() });
 const NOTHING = z.object({});
 
@@ -92,6 +93,18 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
           return done(isRemoved);
         },
       }),
+      'shed.lock': kit.operation({
+        description: 'Locks a kept secret.',
+        input: REF,
+        output: LOCKED,
+        impact: () => CHANGES,
+        describe: () => ({ sentence: 'Lock a key.', fields: [] }),
+        apply: async (tx, input) => {
+          const locked = await keys.lock(tx, [input.ref]);
+
+          return done(locked);
+        },
+      }),
       'shed.save-file': kit.operation({
         description: "Saves one of the story's files.",
         input: NAMED,
@@ -129,6 +142,8 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
             sites: entry.sites,
             isEnded: entry.isEnded,
             isTooShortToScrub: entry.isTooShortToScrub,
+            fingerprint: entry.fingerprint,
+            lockID: entry.lockID,
           }));
 
           return done(z.json().parse({ kept, removed: list.removed }));
@@ -144,6 +159,7 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
       'shed.replace': ['you'],
       'shed.remove': ['you'],
       'shed.list': ['you'],
+      'shed.lock': ['you'],
       'shed.save-file': ['you'],
     },
   };

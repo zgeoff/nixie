@@ -1125,7 +1125,7 @@ test('it renews an idle sign-in and tells a provider of a removal while nixie is
   );
 
   await ctx.host.capability().actByName('kernel.pause', {});
-  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, removed));
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, removed.ref));
 
   ctx.host.clock.advance(604_800_000);
 
@@ -1140,8 +1140,8 @@ test('it renews an idle sign-in and tells a provider of a removal while nixie is
     told: ctx.provider.told,
     renewed: ctx.provider.renewed,
   }).toStrictEqual({
-    kept: [kept],
-    removed: [{ ref: removed, outcome: 'confirmed' }],
+    kept: [kept.ref],
+    removed: [{ ref: removed.ref, outcome: 'confirmed' }],
     told: ['refresh-parsnip-2'],
     renewed: ['refresh-parsnip-1'],
   });
@@ -1150,18 +1150,18 @@ test('it renews an idle sign-in and tells a provider of a removal while nixie is
 test('it keeps a removal for the resume while nixie runs on a restored copy', async () => {
   const ctx = await setupTest();
 
-  const ref = await ctx.host.host.writePorts((wired) =>
+  const added = await ctx.host.host.writePorts((wired) =>
     ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
   );
 
   await ctx.host.writeRestored({ copyID: 'copy-1', takenAtMs: 0 });
-  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, added.ref));
   await ctx.host.runWorker('secrets.remove-secrets');
 
   const list = await ctx.host.host.readPorts((wired) => ctx.signIn.list({ wired }));
 
   expect({ removed: list.removed, told: ctx.provider.told }).toStrictEqual({
-    removed: [{ ref, outcome: 'pending' }],
+    removed: [{ ref: added.ref, outcome: 'pending' }],
     told: [],
   });
 });
