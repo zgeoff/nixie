@@ -1928,7 +1928,7 @@ test('it lets a rule on one card allow a payment with that card, and ask about o
               destinations: [{ kind: 'host', in: ['seeds.example'] }],
             },
           },
-          alwaysWords: expect.stringContaining(`\`wallet.card\` \`${otherShortID}\``),
+          alwaysWords: expect.stringContaining(`\`wallet.card\` it uses is \`${otherShortID}\``),
         },
       },
     },
@@ -1959,7 +1959,7 @@ test('it offers a rule that pins the card a payment used and its price as the mo
       uses: [{ type: 'wallet.card', in: [shortID] }],
       impact: { price: { atMost: 27 }, destinations: [{ kind: 'host', in: ['seeds.example'] }] },
     },
-    alwaysWords: `**Allow** \`wallet.pay\` when every place it reaches is host \`seeds.example\`, it costs at most $27, every thing it uses is \`wallet.card\` \`${shortID}\`, the actor is \`the assistant\`, \`page\` is \`${page}\` and \`card\` is \`${card}\`.`,
+    alwaysWords: `**Allow** \`wallet.pay\` when every place it reaches is host \`seeds.example\`, it costs at most $27, every \`wallet.card\` it uses is \`${shortID}\`, the actor is \`the assistant\`, \`page\` is \`${page}\` and \`card\` is \`${card}\`.`,
   });
 });
 

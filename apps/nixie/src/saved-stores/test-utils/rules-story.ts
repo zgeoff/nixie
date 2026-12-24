@@ -3,6 +3,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { HOUR_MS, STORY_MARK, STORY_START_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
+import { writeSuggestedRules } from './write-suggested-rules.ts';
 
 // A condition is code, so each one holds the story's mark as a value that changes nothing.
 const MARKED = `"${STORY_MARK}" != ""`;
@@ -36,8 +37,8 @@ const FULL_RULE = {
   note: 'once the shop is open',
 };
 
-// A rule that uses every field, one that lapsed, one put back, one forgotten, a mandate, and the
-// rules of a task that ended.
+// A rule that uses every field, one that lapsed, one put back, one forgotten, a mandate that was
+// ended and one that ran out, the rules of a task that ended, and a rule that nixie suggested.
 export const RULES_STORY: StoryPart = {
   feature: 'rules',
   write: async (nixie) => {
@@ -104,7 +105,15 @@ export const RULES_STORY: StoryPart = {
       expires: new Date(STORY_START_MS + 3 * HOUR_MS).toISOString(),
     });
 
+    // The first mandate is ended early, and the second runs out.
+    await writeMandateEnded(nixie, 'Seed notes today');
+
+    nixie.advance(3 * HOUR_MS);
+
+    await nixie.runWorker('rules.mandate-ends');
+
     await writeTaskRules(nixie);
+    await writeSuggestedRules(nixie);
   },
   reads: [
     { operation: 'rules.list', input: { state: 'any' } },
@@ -144,6 +153,25 @@ async function forgetRule(nixie: StoryNixie, written: WrittenRule): Promise<void
   invariant(rule !== undefined, 'the list holds the rule that was just written');
 
   await nixie.act('kernel.forget', { subject: { type: 'rules.rule', id: rule.item } });
+}
+
+const listedMandate = z.object({
+  mandate: z.string().nullable(),
+  title: z.string().nullable(),
+});
+
+const listedMandates = z.object({ mandates: z.array(listedMandate) });
+
+async function writeMandateEnded(nixie: StoryNixie, title: string): Promise<void> {
+  const listed = await nixie.act('rules.list-standing', {});
+
+  const opened = listedMandates
+    .parse(listed)
+    .mandates.find((one) => one.title?.includes(title) === true);
+
+  invariant(opened !== undefined, 'the list holds the mandate that was just opened');
+
+  await nixie.act('rules.end-mandate', { mandate: opened.mandate });
 }
 
 const createdTask = z.object({ taskID: z.string() });

@@ -1,5 +1,6 @@
 import type { Pin } from '@heynixie/kernel';
 import { normalizeHost } from '../match/normalize-host.ts';
+import { ruleBodySchema } from '../schema/rule-body-schema.ts';
 import type { RuleBody, RuleCheck, RuledPlace, RuledUse } from '../types.ts';
 import { pickFirstWords } from './pick-first-words.ts';
 
@@ -19,6 +20,9 @@ export interface AlwaysAllowFacts {
   // how the operation has each argument pinned; exact for one it leaves out
   readonly pins: Readonly<Partial<Record<string, Pin>>>;
 
+  // the arguments that a rule for several actions checks nothing of, because their values differ
+  readonly differing?: ReadonlySet<string>;
+
   // a feature that another brought, such as a connected server's tools, whose rule names its effect
   // alone, because nobody marked which of its arguments are free text
   readonly isBrought: boolean;
@@ -33,7 +37,7 @@ export type AlwaysAllowProposal =
   | { readonly kind: 'none'; readonly reason: string };
 
 // A rule reads * as any text, and a name that starts with @ as a list of places.
-const UNPINNABLE_PLACE = /[\s*]|^@/u;
+const UNPINNABLE_PLACE = /[\s*]|^@|^$/u;
 
 // The rule "allow from now on" proposes: this actor, each argument as the operation pins it, the
 // places reached or contacted, the things used, and the price as the most it may cost. A part that
@@ -90,18 +94,19 @@ export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowPropos
     ...(places === 'unnamed' ? {} : { destinations: buildDestinations(places) }),
   };
 
-  return {
-    kind: 'rule',
-    body: {
-      name: `always ${facts.operation}`,
-      ruling: 'allow',
-      effects: facts.effects.length === 0 ? [facts.operation] : [...facts.effects],
-      actors: [facts.actorID],
-      ...(checks.checks.length === 0 ? {} : { checks: [...checks.checks] }),
-      ...(uses.length === 0 ? {} : { uses }),
-      ...(Object.keys(impact).length === 0 ? {} : { impact }),
-    },
-  };
+  const body = ruleBodySchema.safeParse({
+    name: `always ${facts.operation}`,
+    ruling: 'allow',
+    effects: facts.effects.length === 0 ? [facts.operation] : [...facts.effects],
+    actors: [facts.actorID],
+    ...(checks.checks.length === 0 ? {} : { checks: [...checks.checks] }),
+    ...(uses.length === 0 ? {} : { uses }),
+    ...(Object.keys(impact).length === 0 ? {} : { impact }),
+  });
+
+  return body.success
+    ? { kind: 'rule', body: body.data }
+    : { kind: 'none', reason: 'no rule can hold every value of it' };
 }
 
 type PickedChecks =
@@ -137,9 +142,15 @@ function pickChecks(facts: AlwaysAllowFacts): PickedChecks {
 
   const given = new Set(entries.map(([name]) => name));
 
+  const isDiffering = (name: string): boolean => facts.differing?.has(name) === true;
+
   // An argument that this action left out would change a later one that gives it.
   const leftOut = facts.argumentNames.filter(
-    (name) => !given.has(name) && !contentArgs.has(name) && facts.pins[name] !== 'any',
+    (name) =>
+      !given.has(name) &&
+      !contentArgs.has(name) &&
+      !isDiffering(name) &&
+      facts.pins[name] !== 'any',
   );
 
   const checks: RuleCheck[] = leftOut.map((name) => ({ arg: name, op: 'left-out' }));
@@ -148,7 +159,7 @@ function pickChecks(facts: AlwaysAllowFacts): PickedChecks {
   for (const [name, value] of entries) {
     const pin = (Object.hasOwn(facts.pins, name) ? facts.pins[name] : undefined) ?? 'exact';
 
-    if (contentArgs.has(name)) {
+    if (contentArgs.has(name) || isDiffering(name)) {
       continue;
     }
 

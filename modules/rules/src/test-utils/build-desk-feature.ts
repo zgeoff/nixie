@@ -11,7 +11,7 @@ interface DeskPorts {
 
 const CHANGES = { changesData: true, undoable: false, widensAccess: false } as const;
 
-// A desk that runs commands, clicks on a page, and sends mail from one of its accounts through a
+// A desk that runs commands, prints, clicks on a page, and sends mail from one of its accounts through a
 // provider. Each argument is pinned in one of the three ways.
 export function buildDeskFeature(ports: DeskPorts) {
   const kit = defineFeature<object>()({
@@ -43,6 +43,20 @@ export function buildDeskFeature(ports: DeskPorts) {
     output: z.null(),
     impact: () => ({ ...CHANGES, destinations: [], contacts: 'any' }),
     describe: (input) => ({ sentence: `Run ${input.command}`, fields: [] }),
+    apply: () => done(null),
+  });
+
+  const print = kit.operation({
+    description: 'Prints pages, for a price.',
+    input: z.object({ printer: z.string(), pages: z.int(), paper: z.string().optional() }),
+    content: [],
+    output: z.null(),
+    impact: (input) => ({
+      ...CHANGES,
+      destinations: [],
+      price: input.pages / 10,
+    }),
+    describe: (input) => ({ sentence: `Print ${String(input.pages)} pages`, fields: [] }),
     apply: () => done(null),
   });
 
@@ -127,6 +141,7 @@ export function buildDeskFeature(ports: DeskPorts) {
       'desk.run': run,
       'desk.click': click,
       'desk.mail': mail,
+      'desk.print': print,
     },
   });
 }

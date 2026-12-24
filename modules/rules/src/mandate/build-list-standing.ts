@@ -2,7 +2,8 @@ import type { Operation, OwnAction, ReadTx, WiredReadPort } from '@heynixie/kern
 import { done } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READ_IMPACT } from '../constants.ts';
-import type { RulesScope } from '../schema/rules-tables.ts';
+import { readWordsZone } from '../policy/read-words-zone.ts';
+import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
 import type { StoredRule } from '../types.ts';
 import {
   MANDATE_LIST_LIMIT,
@@ -11,12 +12,11 @@ import {
   listStandingOutputSchema,
 } from './constants.ts';
 import { parseMandateInput } from './parse-mandate-input.ts';
-import { pickMandateEnd } from './pick-mandate-end.ts';
+import { parseRuleIDs } from './parse-rule-ids.ts';
 import { pickMandateState } from './pick-mandate-state.ts';
 import { toRuleWords } from './to-rule-words.ts';
 
 export interface ListStandingDeps {
-  readonly maxHours: number;
   readonly readZone: WiredReadPort<[], string>;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
 }
@@ -37,7 +37,7 @@ export function buildListStanding(
     impact: () => READ_IMPACT,
     describe: () => ({ sentence: 'List your mandates and standing rules', fields: [] }),
     apply: async (tx) => {
-      const zone = await deps.readZone(tx.wired);
+      const zone = await readWordsZone(deps.readZone, tx.wired);
 
       const caller = tx.action.actor.id;
 
@@ -45,54 +45,44 @@ export function buildListStanding(
         limit: MANDATE_READ_LIMIT,
       });
 
-      const written = await tx.db.selectFrom('rules_mandate_rules').selectAll().execute();
+      const opened = await tx.db.selectFrom('rules_mandates').selectAll().execute();
+
+      const written = await tx.db
+        .selectFrom('rules_mandate_rules')
+        .select(['item_id', 'version'])
+        .execute();
+
       const active = await deps.readActiveRules(tx);
 
-      const inForce = new Map(active.map((rule) => [rule.item.id, rule.version]));
+      const versions = new Map(written.map((row) => [row.item_id, row.version]));
 
-      const own = proposals.filter((action) => action.actorID === caller);
-
-      const keptIDs = new Set<string>(
-        own.filter((action) => parseMandateInput(action.input) !== null).map((action) => action.id),
+      // the rules in force that are still as a mandate wrote them
+      const heldIDs = new Set(
+        active
+          .filter((rule) => versions.get(rule.item.id) === rule.version)
+          .map((rule) => rule.item.id),
       );
 
-      const erasedIDs = new Set<string>(
-        own.filter((action) => parseMandateInput(action.input) === null).map((action) => action.id),
-      );
-
-      const erasedVersions = new Map(
-        written
-          .filter((row) => erasedIDs.has(row.action_id))
-          .map((row) => [row.item_id, row.version]),
-      );
+      const own = proposals
+        .filter((action) => action.actorID === caller)
+        .map((action) => ({
+          action,
+          input: parseMandateInput(action.input),
+          opened: opened.find((row) => row.action_id === action.id) ?? null,
+        }));
 
       const mandates = own
-        .flatMap((action) => {
-          const rows = written.filter((row) => row.action_id === action.id);
-
-          return collectMandate(action, rows, {
-            nowMs: tx.nowMs,
-            zone,
-            maxHours: deps.maxHours,
-            inForce,
-          });
-        })
+        .flatMap((proposal) => collectMandate(proposal, { nowMs: tx.nowMs, zone, heldIDs }))
         .slice(0, MANDATE_LIST_LIMIT);
 
-      // A rule lists under its mandate only while the whole mandate is in force and its proposal
-      // still holds what it asked. Every other rule in force lists as a standing rule, and a rule
-      // of a mandate whose proposal a forget erased lists with no name, since its name is the title.
-      const mandateVersions = new Map(
-        written
-          .filter(
-            (row) =>
-              keptIDs.has(row.action_id) &&
-              isMandateInForce(
-                written.filter((other) => other.action_id === row.action_id),
-                inForce,
-              ),
-          )
-          .map((row) => [row.item_id, row.version]),
+      // A rule lists under its mandate while the mandate holds it and its proposal still says what it
+      // asked. Every other rule in force lists as a standing rule.
+      const listedIDs = new Set(
+        own.flatMap((proposal) =>
+          proposal.input === null || proposal.opened === null || proposal.opened.ended === 'early'
+            ? []
+            : parseRuleIDs(proposal.opened.rule_ids).filter((ruleID) => heldIDs.has(ruleID)),
+        ),
       );
 
       const rules = active.flatMap((rule) => {
@@ -103,16 +93,12 @@ export function buildListStanding(
           body.ruling === 'deny' ||
           (body.expiresAtMs !== undefined && body.expiresAtMs <= tx.nowMs) ||
           (body.actors !== undefined && !body.actors.includes(caller)) ||
-          mandateVersions.get(rule.item.id) === rule.version
+          listedIDs.has(rule.item.id)
         ) {
           return [];
         }
 
         const words = toRuleWords(body, zone);
-
-        if (erasedVersions.get(rule.item.id) === rule.version) {
-          return [{ rule: rule.shortID, ruling: body.ruling, ...words }];
-        }
 
         return [{ rule: rule.shortID, name: body.name, ruling: body.ruling, ...words }];
       });
@@ -122,76 +108,59 @@ export function buildListStanding(
   };
 }
 
-interface MandateRuleRow {
-  readonly item_id: string;
-  readonly action_id: string;
-  readonly version: number;
-  readonly expires_at_ms: number;
+interface Proposal {
+  readonly action: OwnAction;
+  readonly input: ReturnType<typeof parseMandateInput>;
+
+  // null until you approve it
+  readonly opened: RulesTables['rules_mandates'] | null;
 }
 
 interface MandateContext {
   readonly nowMs: number;
   readonly zone: string;
-  readonly maxHours: number;
-  readonly inForce: ReadonlyMap<string, number>;
+  readonly heldIDs: ReadonlySet<string>;
 }
 
-// A forget that erased the proposal's input leaves its state, and its end once it wrote rules.
+// A forget that erased the proposal's input leaves its state, and its end once it wrote rules. While a
+// mandate is active it lists only the rules it still holds.
 function collectMandate(
-  action: OwnAction,
-  rows: readonly MandateRuleRow[],
+  proposal: Proposal,
   context: MandateContext,
 ): ListStandingOutput['mandates'] {
-  const input = parseMandateInput(action.input);
-  const expiresAtMs = rows[0]?.expires_at_ms ?? pickProposedEnd(input, action.askedAtMs, context);
+  const action = proposal.action;
+  const input = proposal.input;
+  const opened = proposal.opened;
+  const expiresAtMs = opened?.expires_at_ms ?? action.deadlineMs;
+  const ruleIDs = opened === null ? [] : parseRuleIDs(opened.rule_ids);
+  const holdsRule = ruleIDs.some((ruleID) => context.heldIDs.has(ruleID));
 
   const state = pickMandateState({
     state: action.state,
     hasAsked: action.questionShortID !== null,
     expiresAtMs,
     nowMs: context.nowMs,
-    isInForce: isMandateInForce(rows, context.inForce),
+    isInForce: opened?.ended === 'expired' || (opened?.ended === null && holdsRule),
   });
 
   if (state === null) {
     return [];
   }
 
+  const rules = (input?.rules ?? []).filter((_rule, index) => {
+    const ruleID = ruleIDs[index];
+
+    return state !== 'active' || (ruleID !== undefined && context.heldIDs.has(ruleID));
+  });
+
   return [
     {
-      mandate: action.shortID,
+      mandate: opened?.short_id ?? null,
       proposal: action.questionShortID,
       title: input?.title ?? null,
       state,
       expiresAtMs,
-      rules: input?.rules.map((rule) => toRuleWords(rule, context.zone)) ?? [],
+      rules: rules.map((rule) => toRuleWords(rule, context.zone)),
     },
   ];
-}
-
-function pickProposedEnd(
-  input: ReturnType<typeof parseMandateInput>,
-  askedAtMs: number,
-  context: MandateContext,
-): number | null {
-  if (input === null) {
-    return null;
-  }
-
-  const end = pickMandateEnd({
-    expires: input.expires,
-    nowMs: askedAtMs,
-    zone: context.zone,
-    maxHours: context.maxHours,
-  });
-
-  return end.kind === 'ends' ? end.expiresAtMs : null;
-}
-
-// Whether a mandate wrote rules and every one of them is still in force, unchanged.
-function isMandateInForce(
-  rows: readonly MandateRuleRow[],
-  inForce: ReadonlyMap<string, number>,
-): boolean {
-  return rows.length > 0 && rows.every((row) => inForce.get(row.item_id) === row.version);
 }

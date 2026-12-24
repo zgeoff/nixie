@@ -154,15 +154,30 @@ function renderUses(
   isAllow: boolean,
   renderValue: RenderValue,
 ): string {
-  const listed = joinOr(
-    uses.map((used) =>
+  if (!isAllow) {
+    const listed = uses.map((used) =>
       used.in === undefined
         ? `any ${renderValue(used.type)}`
         : `${renderValue(used.type)} ${joinOr(used.in.map((id) => renderValue(id)))}`,
-    ),
-  );
+    );
 
-  return isAllow ? `every thing it uses is ${listed}` : `it uses ${listed}`;
+    return `it uses ${joinOr(listed)}`;
+  }
+
+  // An allow holds the things of each type it names to those it lists, and says nothing of others.
+  const held = [...Map.groupBy(uses, (used) => used.type)].map(([type, entries]) => {
+    const ids = entries.flatMap((entry) => entry.in ?? []);
+
+    return entries.some((entry) => entry.in === undefined)
+      ? `it uses any ${renderValue(type)}`
+      : `every ${renderValue(type)} it uses is ${joinOr(ids.map((id) => renderValue(id)))}`;
+  });
+
+  return joinAnd(held);
+}
+
+function joinAnd(items: readonly string[]): string {
+  return joinList(items, 'and');
 }
 
 function renderChecks(checks: readonly RuleCheck[], renderValue: RenderValue): readonly string[] {
@@ -195,10 +210,6 @@ function renderCheck(check: ValueCheck, renderValue: RenderValue): string {
     .with({ op: 'lt' }, (below) => `${arg} is below ${below.value}`)
     .with({ op: 'gt' }, (above) => `${arg} is above ${above.value}`)
     .exhaustive();
-}
-
-function joinAnd(items: readonly string[]): string {
-  return joinList(items, 'and');
 }
 
 // Whether an allow holds a command to its first words and names no site, so it says nothing of where
