@@ -2,7 +2,7 @@
   "name": "@heynixie/tool-surface",
   "version": "0.0.0",
   "private": true,
-  "description": "the regular tools: a surface that gives a model each operation as a tool, with a search for the ones that wait",
+  "description": "the regular tools: the tool set that gives a model each operation as a tool, with a search for the ones that wait",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

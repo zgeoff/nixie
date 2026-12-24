@@ -192,7 +192,7 @@ export const LIMITS = {
 asks you, as [decision 0019](../../decisions/0019-never-retry-a-possibly-sent-action-blindly.md)
 says.
 
-### The surfaces a model uses
+### The tool sets a model uses
 
 ```ts
 // Both use the same operations of the thread's capability, so no feature writes a line for either.
@@ -204,20 +204,20 @@ agent.create({
 });
 ```
 
-Each surface stands by itself, and none knows of another. Take a line out, and that way to use nixie
-is gone. `execute.feature` joins the features, and the two go together: nixie refuses to start with
-the feature and without the surface, or the other way round, and says why.
+Each tool set stands by itself, and none knows of another. Take a line out, and that way to use
+nixie is gone. `execute.feature` joins the features, and the two go together: nixie refuses to start
+with the feature and without the tool set, or the other way round, and says why.
 
-`execute` starts a script, `execute_result` reads one and `execute_stop` stops one. The execute
-surface alone shows them, always loaded, and the regular tools and their search never do. Give a
-thread one row, `scripts.run`. The two others come with it, because they declare
+`execute` starts a script, `execute_result` reads one and `execute_stop` stops one. The execute tool
+set alone shows them, always loaded, and the regular tools and their search never do. Give a thread
+one row, `scripts.run`. The two others come with it, because they declare
 `grantedWith: 'scripts.run'`. Rules, cards and the log keep the names `scripts.run`,
 `scripts.result` and `scripts.stop`. A script reaches what the thread that started it reaches. The
-`tool-surface` design and [scripts](../../architecture/scripts.md) own the surfaces.
+`tool-surface` design and [scripts](../../architecture/scripts.md) own the tool sets.
 
 The standard distribution lists both, because it shows everything that nixie can do. The small one
 lists `execute` alone. A test starts each app with the regular tools alone, with `execute` alone,
-with both, and with a third surface beside them.
+with both, and with a third tool set beside them.
 
 ### The small distribution
 
@@ -319,7 +319,7 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 | A root key that the vault never got, or a plan that scrubs with something else                 | the start refuses, and says what to pass                                         |
 | A port called while the parts are made                                                         | an error in the first test that builds the distribution                          |
 | Two features with one name, a tool name used twice for one caller, a wake on a type nobody has | the start refuses, and names both                                                |
-| A surface without its feature, or a feature without its surface                                | the start refuses, and names what is missing                                     |
+| A tool set without its feature, or a feature without its tool set                              | the start refuses, and names what is missing                                     |
 | An older store whose feature was left out                                                      | nothing. Its events stay, its waits go on when it is back, and a forget finishes |
 | A brought feature with a mistake                                                               | that one is left out, and health shows why                                       |
 
@@ -333,7 +333,7 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 | `signedIn.guard`, `isPresent` and the kinds of session                      | [devices and taps](devices-and-taps.md)                  | the plan's policy, and a column of the table for each kind |
 | `withSecrets`, `openNetwork` and the denied ranges                          | [outside access](outside-access.md)                      | the plan's network                                         |
 | `GuestProxies`                                                              | [sandbox network](../../architecture/sandbox-network.md) | the `scan` line of `sandboxes.create`                      |
-| `AgentSurface`, `agent.surfaces.use` and `wordMessage`                      | the [agent](agent.md)                                    | the distribution, each surface, and threads                |
+| `AgentSurface`, `agent.surfaces.use` and `wordMessage`                      | the [agent](agent.md)                                    | the distribution, each tool set, and threads               |
 | `createLiveFeeds`, `createHTTPTransport`                                    | [web server](web-server.md)                              | the last lines of the function                             |
 | Saved stores and the story                                                  | [stored shapes](stored-shapes.md)                        | the standard distribution's tests                          |
 

@@ -24,8 +24,8 @@ state, what the program returned or why it stopped, and one line for each operat
 
 [Threads and triggers](../design/core/threads-and-triggers.md) own the thread that a script runs on.
 [Sandboxes](./sandboxes.md) own the sandbox that replays it, and [actions](actions.md) own each
-call. A script and the regular tools are two surfaces, and neither knows of the other. The
-[choice of surfaces](../decisions/0070-a-distribution-chooses-the-model-tools.md) belongs to a
+call. A script and the regular tools are two tool sets, and neither knows of the other. The
+[choice of tool sets](../decisions/0070-a-distribution-chooses-the-model-tools.md) belongs to a
 distribution.
 
 ## The same path each time

@@ -130,7 +130,7 @@ A script asks `code.run` for a chart of a note. The sandbox is open when somethi
 ## The core designs it uses
 
 - [Scripts](../../architecture/scripts.md): the replay, the waits and what the model hears.
-- The `tool-surface` design: what a surface is, and what the agent does for each.
+- The `tool-surface` design: what a tool set is, and what the agent does for each.
 - [Kernel actions](../../architecture/actions.md): `holds`, and an action cut off in `prepare`.
 - [Files](../core/files.md) and [pictures](../core/agent-pictures.md): staged files, and pictures in
   a result.

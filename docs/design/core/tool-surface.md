@@ -5,10 +5,10 @@
 - **Read with:** [scripts](../../architecture/scripts.md), the other way to give a model the same
   operations, and [sends](sends.md), whose outcomes this piece words
 
-A surface is one way for a model to use nixie's operations. The tool package is the surface that
+A tool set is one way for a model to use nixie's operations. The tool package is the tool set that
 gives a model each operation as a tool, with a search for the rest. It is `@heynixie/tool-surface`,
-so that any distribution can use it. [Scripts](../../architecture/scripts.md) are another surface.
-The agent runs each tool use and words what became of it, whichever surface the model used, so this
+so that any distribution can use it. [Scripts](../../architecture/scripts.md) are another tool set.
+The agent runs each tool use and words what became of it, whichever tool set the model used, so this
 page holds those rules too. Before this design, that code sat inside the standard distribution, put
 every form in each prompt, and opened a new transcript when that list changed. When a read failed
 for a moment, it stored "could not show the result" for good. This design settles those, and gives a
@@ -19,11 +19,11 @@ runner with no agent the same tools.
 ```mermaid
 flowchart LR
   kernel["the kernel's operations"] -->|listOffered| agent[agent]
-  agent -->|"what the thread may use"| surface[tool surface]
-  agent -->|"what the thread may use"| scripts[script surface]
-  surface -->|"runs a tool use through"| agent
+  agent -->|"what the thread may use"| regular[regular tools]
+  agent -->|"what the thread may use"| scripts["execute, for scripts"]
+  regular -->|"runs a tool use through"| agent
   scripts -->|"runs execute through"| agent
-  distribution -->|"lists the surfaces"| agent
+  distribution -->|"lists the tool sets"| agent
 ```
 
 ## Behaviours
@@ -83,8 +83,8 @@ function createToolSurface(options: { startsLoaded: readonly string[] | 'all' })
 
 ### What the agent gives and takes
 
-The agent owns the types that every surface shares, the run of a tool use, the instruction gate, and
-the words of results and messages. This package owns the search and what starts loaded.
+The agent owns the types that every tool set shares, the run of a tool use, the instruction gate,
+and the words of results and messages. This package owns the search and what starts loaded.
 
 ```ts
 // The agent module. ModelWords is in the agent design.
@@ -206,20 +206,20 @@ already began with input that reads differently, it answers what became of the f
 - `@heynixie/tool-surface` is a core package under `modules/`, with an entry in `reserved-kinds.ts`,
   a place in the `core` zone and an edge of its own. It imports the kernel, threads, the agent and
   libs, and no feature. It declares no feature, table, event or operation of its own.
-- An operation that one surface keeps to itself is absent from every other: from its list, its
-  search, its groups and what it runs. The start refuses a surface whose feature isn't installed,
-  and a feature whose surface isn't listed, and says which.
-- Each surface acts through `runToolUse` alone, so no surface has a way past the instruction gate,
+- An operation that one tool set keeps to itself is absent from every other: from its list, its
+  search, its groups and what it runs. The start refuses a tool set whose feature isn't installed,
+  and a feature whose tool set isn't listed, and says which.
+- Each tool set acts through `runToolUse` alone, so no tool set has a way past the instruction gate,
   the thread's grant or your rules.
-- Of two tools with one name on two surfaces, the model gets the one of the surface listed first.
-  The first surface also answers a name that none has.
+- Of two tools with one name on two tool sets, the model gets the one of the tool set listed first.
+  The first tool set also answers a name that none has.
 - The translation of IDs, times and files, the markers around text from outside, and `actOnce` move
   to `modules/agent`. The walk of a value beside its schema (`isMatchingNode`, `pickTarget`) moves
   from files to the kernel, beside `field`. So the agent needs no edge to files.
 - `pick-name-leaks.ts` lets the agent write `files`, because a message carries files, and `time`
   where it words a field that holds a time. It lets this package write `agent`.
-- No surface package imports another, and a lint edge holds this. A distribution that adds a third
-  surface changes neither of the two.
+- No tool set package imports another, and a lint edge holds this. A distribution that adds a third
+  tool set changes neither of the two.
 - The agent's words name no conversation, task or rule. Those words come from `threadNames` and
   `wordRuling`. Two of v1's texts stay: the type `task-limit` of the message that says two threads
   reached their limit, and the notice that a rule denied an action held for you.
