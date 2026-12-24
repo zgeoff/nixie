@@ -984,6 +984,23 @@
         "zod": "catalog:",
       },
     },
+    "modules/spending": {
+      "name": "@heynixie/spending",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/settings": "workspace:*",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+      },
+    },
     "modules/storage": {
       "name": "@heynixie/storage",
       "version": "0.0.0",
@@ -1447,6 +1464,8 @@
     "@heynixie/skills": ["@heynixie/skills@workspace:modules/skills"],
 
     "@heynixie/small": ["@heynixie/small@workspace:apps/small"],
+
+    "@heynixie/spending": ["@heynixie/spending@workspace:modules/spending"],
 
     "@heynixie/storage": ["@heynixie/storage@workspace:modules/storage"],
 
