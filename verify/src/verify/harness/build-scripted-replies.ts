@@ -39,13 +39,21 @@ export function buildScriptedReplies(
     toolUse: { name: 'skills_read', input: { name } },
   }));
 
-  const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
+  const calls: ScriptedReply[] = [];
 
-  return addToolSearches([
+  for (const call of reply.toolCalls?.calls ?? []) {
+    calls.push({ toolUse: call, ...forConversation });
+  }
+
+  const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
+  const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);
+
+  return addToolSearches(named, [
     ...memory,
     ...reminder,
     ...ruleCondition,
     ...notebook,
+    ...calls,
     ...skillRead,
     ...codeRun,
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
