@@ -138,6 +138,9 @@ export const controlRoutes = {
       // the ID of a message, or of a tool call, that the model asks to forget before its reply
       forget: forgottenSchema.optional(),
 
+      // what the model writes before its first tool call, in the same answer as the call
+      sayFirst: z.string().min(1).optional(),
+
       // how long the model keeps its reply open once it has sent the words
       holdSeconds: z.int().min(1).max(120).optional(),
     }),

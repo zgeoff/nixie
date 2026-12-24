@@ -127,6 +127,7 @@ function buildAnswer(
   try {
     return buildMessagesStream({
       blocks: [
+        ...(reply.sayFirst === undefined ? [] : [{ type: 'text' as const, text: reply.sayFirst }]),
         {
           type: 'tool_use',
           id: `toolu_${crypto.randomUUID().replaceAll('-', '')}`,

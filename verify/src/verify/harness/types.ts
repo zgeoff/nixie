@@ -21,6 +21,8 @@ export type ScriptedReply = ScriptedMatch &
         readonly holdMs?: number;
       }
     | {
+        // the words the model writes before the call, in the same answer
+        readonly sayFirst?: string;
         readonly toolUse: {
           readonly name: string;
 

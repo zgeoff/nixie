@@ -79,6 +79,23 @@ test('it answers from the script after a reset to the scripted model, and asks t
   expect(ctx.asked).toStrictEqual([]);
 });
 
+test('it writes the words of a reply before the call it makes', async () => {
+  const ctx = setupTest();
+
+  ctx.model.reset('scripted');
+
+  ctx.model.addReplies({
+    sayFirst: 'Let me look at the plums.',
+    toolUse: { name: 'orchard_look', input: {} },
+  });
+
+  const answer = await ctx.ask();
+  const text = await answer.text();
+
+  expect(text.indexOf('orchard_look')).toBeGreaterThan(text.indexOf('Let me look at the plums.'));
+  expect(text).toContain('Let me look at the plums.');
+});
+
 test('it forgets the requests and the waiting replies at a reset', async () => {
   const ctx = setupTest();
 
