@@ -28,9 +28,9 @@ import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import type { Nixie } from './assemble-nixie.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
-import type { Nixie, NixieHostDeps, NixieParts, NixiePlanOptions } from './build-nixie.ts';
 import { buildStoppableNetwork } from './build-stoppable-network.ts';
 import {
   APP_KIND,
@@ -43,7 +43,7 @@ import { findConsentIssue } from './find-consent-issue.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { resolveHostStart } from './resolve-host-start.ts';
-import type { Actors, NixieRole } from './types.ts';
+import type { Actors, NixieHostDeps, NixieParts, NixiePlanOptions, NixieRole } from './types.ts';
 
 export type { NixieOperations } from './build-nixie-features.ts';
 
@@ -61,7 +61,7 @@ type NotYoursOperation =
   | 'rules.suggest'
   | 'kernel.withdraw';
 
-export type { NixieHostDeps, NixiePlanOptions } from './build-nixie.ts';
+export type { NixieHostDeps, NixiePlanOptions } from './types.ts';
 
 export interface NixieHost {
   // The installation's own ID, which names what belongs to it outside the store, such as sandboxes.
@@ -228,7 +228,7 @@ async function resolveNixiePlan(
 
   const issue = findConsentIssue(
     LONG_QUESTION_OPERATIONS,
-    listOperations(nixie.features, nixie.services).map((listed) => listed.operation),
+    listOperations(nixie.plan.features, nixie.plan.services).map((listed) => listed.operation),
   );
 
   if (issue !== null) {
@@ -246,7 +246,7 @@ async function startNixie(
   deps: NixieHostDeps & { readonly stopNetwork: () => void },
 ): Promise<OpenedHost> {
   const started = await resolveHostStart(
-    startHost(installation, nixie, {
+    startHost(installation, nixie.plan, {
       stopTimeoutMs: NIXIE_STOP_TIMEOUT_MS,
     }),
     { search: nixie.built.search, stopNetwork: deps.stopNetwork },

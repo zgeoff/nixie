@@ -265,3 +265,58 @@ test.each([
 
   expect(reports).toStrictEqual([]);
 });
+
+test.each([
+  { what: 'a let', source: 'let tasks = null;\n\nexport const read = () => tasks;\n' },
+  {
+    what: 'an assignment to a property',
+    source: 'const held = {};\n\nheld.tasks = 1;\n\nexport const read = () => held.tasks;\n',
+  },
+  {
+    what: 'an assignment to a property',
+    source: 'export const bind = (held, tasks) => {\n  held.tasks ??= tasks;\n};\n',
+  },
+  {
+    what: 'an assignment to a property',
+    source: 'export const count = (held) => {\n  held.uses += 1;\n};\n',
+  },
+  {
+    what: 'an assignment to a property',
+    source: 'export const bind = (held, tasks) => {\n  [held.tasks] = [tasks];\n};\n',
+  },
+  {
+    what: 'an assignment to a property',
+    source:
+      'export const bind = (held, parts) => {\n  ({ tasks: held.tasks = null, ...held.rest } = parts);\n};\n',
+  },
+  {
+    what: 'an assignment to a property',
+    source: 'export const bind = (held, parts) => {\n  for (held.part of parts) {\n  }\n};\n',
+  },
+  {
+    what: 'an assignment to a property',
+    source:
+      'export const bind = (held: { part?: string }, part: string) => {\n  held.part! = part;\n};\n',
+  },
+])('it refuses $what where a distribution is built', async (row) => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('assemble-once', {
+    file: 'apps/nixie/src/start/build-nixie.ts',
+    source: row.source,
+  });
+
+  expect(reports).toStrictEqual([{ messageId: 'late', data: { what: row.what } }]);
+});
+
+test('it accepts a distribution whose part names one made further down inside a function', async () => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('assemble-once', {
+    file: 'apps/nixie/src/start/build-nixie.ts',
+    source:
+      'export function buildNixie(createRules, createTasks) {\n  const rules = createRules({ readTask: () => tasks.read() });\n  const tasks = createTasks({ rules });\n\n  return { rules, tasks };\n}\n',
+  });
+
+  expect(reports).toStrictEqual([]);
+});

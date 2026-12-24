@@ -2,29 +2,30 @@ import { expect, test } from 'bun:test';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { buildListedNixie } from './build-listed-nixie.ts';
 import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
-import { buildNixieFeatures } from './build-nixie-features.ts';
 import { systemIDs } from './system-ids.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
 import { buildTestNixie } from './test-utils/start-test-nixie.ts';
 
 function setupTest() {
   const actors = buildMockActors();
-  const built = buildNixieFeatures(actors);
+  const listed = buildListedNixie();
 
   return {
-    build: (hasCode: boolean) => buildNixieCapabilities({ hasCode, features: built.features }),
-    readTaskToolNames: () => built.assistant.taskToolNames,
+    build: (hasCode: boolean) =>
+      buildNixieCapabilities({ hasCode, features: listed.plan.features }),
+    readTaskToolNames: () => listed.built.assistant.listTaskTools().map((tool) => tool.name),
     readTaskToolNamesWith: (rows: Readonly<Record<string, readonly string[]>>) =>
       buildTestNixie(
         actors,
         { homeZone: 'UTC', ids: systemIDs, clock: systemClock, log: () => {} },
-        () => ({
-          features: [],
-          rows,
-        }),
-      ).built.assistant.taskToolNames,
+        () => ({ features: [], rows }),
+      )
+        .built.assistant.listTaskTools()
+        .map((tool) => tool.name),
     startHost: (withCodeRunner: boolean) => {
       const fake = createFakeCodeRuntime(runFakeLines);
 
@@ -319,6 +320,35 @@ test("it lets a task be granted a test feature's tool that the test's own row gi
   const ctx = setupTest();
 
   expect(ctx.readTaskToolNamesWith({ 'garden.read': ['tasks'] }).at(-1)).toBe('garden_read');
+});
+
+test('it lists no group of a feature that is off', async () => {
+  const ctx = setupTest();
+
+  const testHost = await ctx.startHost(false);
+
+  // The first model loads every tool, and the second gets the rest by group.
+  await testHost.nixie.you.act('models.choose', {
+    conversation: { provider: 'shed', model: 'orchard-small' },
+  });
+
+  await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic.' });
+
+  const request = await waitFor(() => {
+    const [first] = testHost.scripted.requests;
+
+    invariant(first !== undefined, 'the model has no request yet');
+
+    return first;
+  });
+
+  const listed = JSON.stringify(request);
+
+  expect({
+    notebook: listed.includes('- notebook: '),
+    code: listed.includes('- code: '),
+    names: ['code_run', 'file_send'].filter((name) => listed.includes(name)),
+  }).toStrictEqual({ notebook: true, code: false, names: [] });
 });
 
 test('it gives the conversation and a task their operations in order, the code ones included', () => {

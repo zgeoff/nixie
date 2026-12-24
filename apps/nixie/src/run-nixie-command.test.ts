@@ -318,7 +318,6 @@ function setupTest() {
         },
         key.keyRing,
         { homeZone: 'UTC', clock: systemClock, ids: systemIDs, log: () => {} },
-        () => [],
       );
 
       invariant(created.kind === 'created', `the store did not install: ${created.kind}`);

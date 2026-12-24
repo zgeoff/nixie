@@ -251,7 +251,7 @@ and resume.
 
 - `buildNixie` declares each part with `const`. It holds no `let`, no assignment to a property, and
   no function whose job is to set something later. A lint rule, `nixie/assemble-once`, refuses the
-  first two in the folder that builds a distribution.
+  first two in the files that build a distribution.
 - A package's create function never calls a port or a function it was given while it is being made.
   A break throws in the first test that builds the distribution, because the part it names isn't
   there.

@@ -8,7 +8,7 @@ import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { CommandIO } from '../run-nixie-command.ts';
-import type { NixieModelDeps } from '../start/build-nixie-features.ts';
+import type { NixieModelDeps } from '../start/types.ts';
 import { buildSplitRuntime } from './build-split-runtime.ts';
 import { readModelGuest } from './read-model-guest.ts';
 import { setupProcessSandboxes } from './setup-process-sandboxes.ts';

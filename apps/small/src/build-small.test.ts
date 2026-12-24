@@ -1,8 +1,6 @@
 import { expect, test } from 'bun:test';
-import { manualClock } from '@heynixie/kernel/test-utils';
+import { countCalls, manualClock, readOutside } from '@heynixie/kernel/test-utils';
 import { buildSmall } from './build-small.ts';
-import { countCalls } from './test-utils/count-calls.ts';
-import { readOutside } from './test-utils/read-outside.ts';
 
 test('it builds the distribution with no file, process or network', () => {
   const before = readOutside();
