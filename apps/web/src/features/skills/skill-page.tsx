@@ -31,6 +31,9 @@ export function SkillPage(props: SkillPageProps): ReactNode {
     enabled: forgotten === null,
   });
 
+  // The query keeps the last answer it had, so a skill forgotten elsewhere would stay on the page.
+  const isGone = readRefusalKind(opened.error) === 'not-found';
+
   if (forgotten !== null) {
     return (
       <main className={pageStyles.page}>
@@ -53,12 +56,12 @@ export function SkillPage(props: SkillPageProps): ReactNode {
       {opened.isPending ? <p className={pageStyles.muted}>Loading the skill…</p> : null}
       {opened.isError ? (
         <p role="alert">
-          {readRefusalKind(opened.error) === 'not-found'
+          {isGone
             ? 'No skill has this ID. It may be forgotten.'
             : `The skill did not load. ${describeCallError(opened.error)}`}
         </p>
       ) : null}
-      {opened.data === undefined ? null : (
+      {opened.data === undefined || isGone ? null : (
         <SkillView
           onForgotten={(mayLeaveQuotes) => {
             setForgotten({ mayLeaveQuotes });

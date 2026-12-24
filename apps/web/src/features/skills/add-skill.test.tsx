@@ -127,3 +127,48 @@ test('it asks again when a skill of the name came after the page read the list',
 
   expect(ctx.stub.calls.at(-1)).toMatchObject({ input: { name: 'tides', version: 'v-new' } });
 });
+
+test('it says so when the skill you meant to replace is gone', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('skills.write', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'stale', name: 'tides', version: null },
+  });
+
+  const rendered = render(
+    <AddSkill skills={[buildMockListedSkill({ name: 'tides', version: 'v-old' })]} />,
+    { nixie: ctx.stub.nixie },
+  );
+
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Name' }), 'tides');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add the skill' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Replace it' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('No skill of this name is in force any more');
+});
+
+test('it asks about, and then writes, the name without the spaces around it', async () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <AddSkill skills={[buildMockListedSkill({ name: 'tides', version: 'v-old' })]} />,
+    { nixie: ctx.stub.nixie },
+  );
+
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Name' }), ' tides ');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add the skill' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Replace it' }));
+  await rendered.findByRole('status');
+
+  expect(ctx.stub.calls).toStrictEqual([
+    {
+      operation: 'skills.write',
+      clientActionID: expect.any(String),
+      input: { name: 'tides', version: 'v-old', files: [{ path: 'SKILL.md', text: '' }] },
+    },
+  ]);
+});

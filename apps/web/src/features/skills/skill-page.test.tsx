@@ -309,3 +309,24 @@ test('it says that a skill is gone when no skill has the ID', async () => {
 
   expect(alert).toHaveTextContent('No skill has this ID. It may be forgotten.');
 });
+
+test('it takes the text off the page once the skill is forgotten elsewhere', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(<SkillPage skillID="skill-kites" />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  await rendered.findByDisplayValue('Check the wind.');
+
+  ctx.stub.updateResult('skills.open', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Retire' }));
+  await rendered.findByText('No skill has this ID. It may be forgotten.');
+
+  expect(rendered.queryByDisplayValue('Check the wind.')).toBeNull();
+});

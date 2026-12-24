@@ -58,7 +58,9 @@ export function SkillEditor(props: SkillEditorProps): ReactNode {
 
   const files = draft?.files ?? skill.contents;
   const isInForce = skill.state === 'in-force';
-  const isBehind = draft !== null && isInForce && draft.base !== skill.version;
+
+  // The page can read your own save before the save ends.
+  const isBehind = draft !== null && isInForce && !save.isPending && draft.base !== skill.version;
 
   return (
     <section aria-label="Edit the skill" className={pageStyles.stack}>

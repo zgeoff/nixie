@@ -167,6 +167,12 @@ export function AddSkill(props: AddSkillProps): ReactNode {
       <PressWait press={press} />
       {add.isSuccess ? <p role="status">Added {add.data.name}.</p> : null}
       {add.isError ? <WriteProblem error={add.error} /> : null}
+      {add.isError && asked === null && pickWriteRefusal(add.error).kind === 'stale' ? (
+        <p role="alert">
+          No skill of this name is in force any more, so nothing was saved. Add it again to make a
+          new one.
+        </p>
+      ) : null}
     </section>
   );
 }
