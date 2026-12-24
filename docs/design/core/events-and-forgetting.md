@@ -222,8 +222,8 @@ item, its own copies and the results that opened it hold.
   words left, makes it read as erased.
 - The feature says that dropped words were removed for room, and never that they were forgotten.
 - The secrets service drops the old value when it renews a sign-in by itself. It forgets the old
-  value when you change, lock, unlock or remove a secret, make a new recovery copy, or remove a
-  passkey's copy of the lock.
+  value when you change, seal, open or remove a secret. The vault forgets the old copy when you make
+  a new recovery copy or remove a passkey's copy of the lock.
 - `readLastForgetSeq` and `wakesOn.forgets` ignore an expiry and a drop. `readLastForgetSeq` reads
   one row, however long the log is.
 

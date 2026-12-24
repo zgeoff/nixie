@@ -53,30 +53,39 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
   const signedIn = createDevices({
     sessionKinds: listSessionKinds(actors),
     origin: parts.origin,
-    readPasskeyNeeds: (wired, passkeyID): Promise<readonly string[]> =>
-      vault.readPasskeyNeeds(wired, passkeyID), // made below
-    onPasskeyAdded: [(wired, added): Promise<void> => vault.handlePasskeyAdded(wired, added)],
-    onPasskeyEnd: [(wired, passkeyID): Promise<void> => vault.handlePasskeyEnd(wired, passkeyID)],
+    // The vault is made below.
+    passkeyHooks: {
+      onAdded: (wired, added): Promise<void> => vault.passkeyHooks.onAdded(wired, added),
+      onEnd: (wired, passkeyID): Promise<void> => vault.passkeyHooks.onEnd(wired, passkeyID),
+      readNeeds: (wired, passkeyID): Promise<readonly string[]> =>
+        vault.passkeyHooks.readNeeds(wired, passkeyID),
+    },
     ...DEVICES,
   });
-  const vault = secrets.create({
-    alsoKnown: parts.mountedSecrets, // the host's own, such as the root key. Nothing stores them
+  const vault = createVault({
+    clock: parts.clock,
+    isPasskeyLive: signedIn.isPasskeyLive,
     readAskedAction: ports.readAskedAction,
+    readActionWork: ports.readActionWork,
     opens: {}, // 'wallet.pay': (wired, input): Promise<readonly string[]> => wallet.readRefsToOpen(…)
+  });
+  const secretsService = secrets.create({
+    alsoKnown: parts.mountedSecrets, // the host's own, such as the root key. Nothing stores them
+    keyHolder: vault.keyHolder,
     browsers: {
       isSessionOpen: signedIn.isSessionOpen,
       sessionType: SESSION_SUBJECT_TYPE,
       returnURL: buildSignInReturnURL(parts.origin),
     },
   });
-  const log = scrubLog(parts.log, vault.scrubText);
+  const log = scrubLog(parts.log, secretsService.scrubText);
   const boxes = sandboxes.create({
     runtime: parts.sandboxRuntime,
     guestProxies: parts.guestProxies,
     scan: ({ url, headers, body, isPage }) =>
-      vault.scanText(url, { shapes: !isPage, isAddress: true }) ??
-      vault.scanText(headers, { shapes: !isPage }) ??
-      vault.scanText(body, { shapes: !isPage }),
+      secretsService.scanText(url, { shapes: !isPage, isAddress: true }) ??
+      secretsService.scanText(headers, { shapes: !isPage }) ??
+      secretsService.scanText(body, { shapes: !isPage }),
   });
   const threading = threads.create({
     operationsFor: (kind): readonly string[] => capabilities.forKind(kind),
@@ -104,7 +113,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
 
   const services = [
     signedIn,
-    vault,
+    secretsService,
     boxes,
     timers.create({ readZone }),
     threading,
@@ -114,7 +123,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     clock: parts.clock,
     checks: listChecks(parts, { boxes, running, models, ports }),
   });
-  const features = [rules.feature, tasks.feature, health.feature /* … */] as const;
+  const features = [rules.feature, tasks.feature, health.feature, vault.feature /* … */] as const;
 
   // One row for every operation installed. A missing or unknown row is a type error.
   const capabilities = defineCapabilities<OperationsOf<typeof features, typeof services>>(features)(
@@ -134,10 +143,10 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     policy: signedIn.guard(rules.policy),
     onAnswered: rules.recordAnswer,
     outbox: threading.outbox,
-    network: withSecrets(parts.network, vault.unsealing),
+    network: withSecrets(parts.network, secretsService.unsealing),
     log,
-    scrubText: vault.scrubText,
-    scrubPayload: vault.scrubPayload,
+    scrubText: secretsService.scrubText,
+    scrubPayload: secretsService.scrubPayload,
     ...LIMITS,
   };
   type Operations = OperationsOf<typeof features, typeof services>;
@@ -318,7 +327,7 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 | A feature's port left out                                                                      | a type error                                                                     |
 | A 14-day wait set for an operation that nothing has                                            | a type error. With its feature in, the start refuses too, and names it           |
 | `beforeUpgrade`, `endUpgrade` or `rootKeyTexts` left out                                       | a type error                                                                     |
-| A root key that the vault never got, or a plan that scrubs with something else                 | the start refuses, and says what to pass                                         |
+| A root key that the secrets service never got, or a plan that scrubs with something else       | the start refuses, and says what to pass                                         |
 | A port called while the parts are made                                                         | an error in the first test that builds the distribution                          |
 | Two features with one name, a tool name used twice for one caller, a wake on a type nobody has | the start refuses, and names both                                                |
 | A tool set without its feature, or a feature without its tool set                              | the start refuses, and names what is missing                                     |

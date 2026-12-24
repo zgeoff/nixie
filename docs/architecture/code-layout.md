@@ -176,7 +176,8 @@ Run each check from the repo root. CI runs every one of them on each pull reques
   whose package is in no zone;
 - `bun:sqlite` outside the SQLite store, storage's test helper and the v1 reader, and the Kysely
   SQLite dialect outside the first two;
-- `node:crypto` and `crypto.subtle` outside the event log and the v1 cipher files;
+- `node:crypto` and `crypto.subtle` outside the event log, the v1 cipher files, the vault's lock
+  cipher, and the files of the secrets service that seal a value or make one;
 - `@heynixie/store-sqlite` outside apps and migration;
 - the ONNX runtime and its tokenizer outside `adapters/encoder-onnx`, imp's client outside
   `adapters/sandbox-imp`, the provider package outside `adapters/model-provider/src/guest/`, the CEL

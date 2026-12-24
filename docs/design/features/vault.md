@@ -28,7 +28,7 @@ any page it reads back ever shows them.
 | The standard rules sign in at once. They sign up at once on a site you know or a task names, and ask elsewhere. They ask before changing the password of an account you made                                          | Kept. An entry says who made it, and a change to one of yours has an effect of its own for the rule                                                                     |
 | A group that holds entries, or is the default, can't be removed                                                                                                                                                       | Kept                                                                                                                                                                    |
 | The key a tap opens lives 2 minutes in memory, and goes on a pause, a stop, a denial or a restart                                                                                                                     | Kept. A resume doesn't bring it back                                                                                                                                    |
-| With the vault off, a passkey that holds a copy of a lock or an entry's key can't be removed                                                                                                                          | Kept. The secrets service owns the lock, so it holds without the vault                                                                                                  |
+| With the vault off, a passkey that holds a copy of a lock or an entry's key can't be removed                                                                                                                          | Changed: an app without the vault has no trace of a lock, so it gives no warning. The recovery code still opens what is locked                                          |
 
 ## The feature in code
 
@@ -53,15 +53,15 @@ const kit = defineFeature<VaultTables>()({
   subjects: { entry: { shortIDPrefix: 'acc' }, group: { shortIDPrefix: 'grp' } },
   migrations: VAULT_MIGRATIONS,
   uses: {
-    passwords: secrets.use({ type: 'password', isRevealable: true }),
-    cards: secrets.use({ type: 'card', isRevealable: true }), // the number, the expiry and the code are three secrets
+    // passwords and cards. A card's number, expiry and code are three secrets
+    entries: secrets.sealable.use({ type: 'entry', isRevealable: true }),
     files: files.use(),
     messages: threads.messages.use({}),
   },
 });
 
 // Sign-up, inside the operation's apply. The vault never holds the password it asks for.
-const { ref, isTooShortToScrub } = await kit.uses.passwords.put(tx, {
+const { ref, isTooShortToScrub } = await vault.entries.put(tx, {
   make: input.passwordRules, // { maxLength?, symbols? }
   label: input.label,
   sites: { origins: [view.origin], methods: [], placement: { kind: 'typed' } },
@@ -72,25 +72,25 @@ const report = await ports.fill({
   attempt: context, // names the action, and so the tap of a locked entry
   tab: view.tab,
   values: [{ control: 'E4', value: entry.username }],
-  fields: [{ control: 'E5', secret: kit.uses.passwords.seal(entry.ref) }],
+  fields: [{ control: 'E5', secret: vault.entries.seal(entry.ref) }],
   submit: intent.submit,
 });
 // → { kind: 'filled', hasFilled: true, page } or { kind: 'stopped', hasFilled, at, page }
 ```
 
-A changed password is a second secret, made in `apply` with `lockWith: entry.ref`, so it takes the
-lock of a locked entry. One fill types the old one and the new one. When nothing was typed, `record`
-removes the new one. After that the entry keeps both refs, and the assistant hears that both are
-kept. A sign-in with the new one that works removes the old one, and so does your answer on the
-Vault page. When you edited the entry's password meanwhile, `record` keeps your edit as the entry's
-password, keeps the made one beside it, and says so.
+A changed password is a second secret, made in `apply` with a put that names `entry.ref` as
+`lockWith`, so it takes the lock of a locked entry. One fill types the old one and the new one. When
+nothing was typed, `record` removes the new one. After that the entry keeps both refs, and the
+assistant hears that both are kept. A sign-in with the new one that works removes the old one, and
+so does your answer on the Vault page. When you edited the entry's password meanwhile, `record`
+keeps your edit as the entry's password, keeps the made one beside it, and says so.
 
 ```ts
-await kit.uses.passwords.lock(tx, [entry.ref]); // → { lockID }. nixie then can't open it
-await kit.uses.passwords.unlock(tx, entry.ref); // with the key that this action's tap opened
+await vault.entries.lock(tx, [entry.ref]); // → { lockID }. nixie then can't open it
+await vault.entries.unlock(tx, entry.ref); // with the key that this action's tap opened
 
 // The distribution.
-secrets.create({
+createVault({
   opens: {
     'vault.sign-in': vault.readRefsToOpen,
     'vault.change-password': vault.readRefsToOpen,
@@ -99,9 +99,7 @@ secrets.create({
   // …
 });
 createDevices({
-  readPasskeyNeeds: secrets.readPasskeyNeeds, // what stops the last passkey from going
-  onPasskeyAdded: [secrets.handlePasskeyAdded],
-  onPasskeyEnd: [secrets.handlePasskeyEnd],
+  passkeyHooks: vault.passkeyHooks, // what stops the last passkey from going
   // …
 });
 createRules({
@@ -122,9 +120,9 @@ createRules({
 - **Operations.** The assistant has `vault.list`, `vault.inspect`, `vault.sign-in`, `vault.sign-up`,
   `vault.change-password` and `vault.add-site`. You alone have `vault.add`, `vault.edit`,
   `vault.pick-password`, `vault.lock`, `vault.unlock`, `vault.forget` and the group operations.
-- **The page also calls the secrets service**, which owns `secrets.reveal`, `secrets.set-up-lock`,
-  `secrets.add-lock-copy` and `secrets.replace-recovery-copy`. The vault never sees a value or a
-  copy of the lock's key.
+- **The locks** are the vault's own: `vault.set-up-lock`, `vault.add-lock-copy` and
+  `vault.replace-recovery-copy`, which you alone run. The page also calls `secrets.reveal`, which
+  the secrets service owns. The vault never sees a value that it keeps.
 - **What a rule sees.** `uses` names the entry, its group and the desktop, and `destinations` names
   the site.
 - **Moving an entry** to another group has the effect `vault.widen-group` when
@@ -137,11 +135,12 @@ createRules({
 - **After a restart.** A sign-in that may have gone out has no probe: nixie asks, because a wrong
   guess can lock an account. A locked fill that hadn't started asks for your passkey again.
 
+[The vault's locks](vault-locks.md) holds the design of locks, recovery and the tap that opens one.
+
 ## The core designs it uses
 
 - [Secrets](../core/secrets.md): made values, their sites, and `secrets.reveal`.
-- [Locked secrets](../core/locked-secrets.md): locks, recovery, the tap that opens one, and page
-  fills.
+- [Page fills](../core/page-fills.md): typing a password or a card into a page.
 - [Devices and taps](../core/devices-and-taps.md): passkeys, and what stops the last one from going.
 - [Rules](../core/rules.md): `alwaysAsk` and `tapLevels`.
 - [Sends](../core/sends.md): the desktop's lane, and a clear that tries again.

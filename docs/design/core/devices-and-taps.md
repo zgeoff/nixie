@@ -75,9 +75,7 @@ const signedIn = createDevices({
   transport: 'http',
   onSessionEnd: [notifications.handleSessionEnd, screens.handleSessionEnd],
   onLockByHand: [calls.handleLock],
-  onPasskeyAdded: [secrets.handlePasskeyAdded],
-  onPasskeyEnd: [secrets.handlePasskeyEnd],
-  readPasskeyNeeds: secrets.readPasskeyNeeds,
+  passkeyHooks: vault.passkeyHooks,
 });
 const services = [signedIn /* …the rest */];
 const policy = signedIn.guard(rules.policy); // the rules hold tapLevels, and get isPresent from here
@@ -94,10 +92,16 @@ interface DevicesOptions {
   // Each of these runs in devices' own write, and gets it first.
   onSessionEnd?: readonly WiredPort<[sessionID: string, how: SessionEnd], void>[];
   onLockByHand?: readonly WiredPort<[sessionID: string], void>[]; // never for an idle lock
-  // The next three are required, because a lock would fail unseen without them. [] or null for none.
-  onPasskeyAdded: readonly WiredPort<[added: AddedPasskey], void>[]; // locked-secrets.md has its shape
-  onPasskeyEnd: readonly WiredPort<[passkeyID: string], void>[];
-  readPasskeyNeeds: WiredReadPort<[passkeyID: string], readonly string[]> | null; // ['2 locked secrets']
+  // For whatever only a passkey opens, such as the vault's locks. Left out, nothing needs a passkey.
+  passkeyHooks?: PasskeyHooks;
+}
+
+// All three come together, because a lock would fail unseen without one. The first two run in the
+// write that adds or ends the passkey.
+interface PasskeyHooks {
+  onAdded: WiredPort<[added: AddedPasskey], void>; // vault-locks.md has its shape
+  onEnd: WiredPort<[passkeyID: string], void>;
+  readNeeds: WiredReadPort<[passkeyID: string], readonly string[]>; // ['2 locked secrets']
 }
 
 type SessionEnd = 'signed-out' | 'lapsed' | 'restored';
@@ -385,8 +389,7 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
 3. Add passkeys, taps and the window, and then turn `tapLevels` on. A tap and a window already carry
    `lockNumber`.
 4. Build [the lock](browser-lock.md), with the purpose `unlock`.
-5. Add `salt`, `lockCopy`, `readPasskeyNeeds` and `neededFor`, with `onPasskeyAdded` and
-   `onPasskeyEnd`, once secrets has locks.
+5. Add `salt`, `lockCopy`, `neededFor` and `passkeyHooks`, once the vault has locks.
 
 **Write these tests first:**
 
