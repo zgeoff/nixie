@@ -1816,10 +1816,10 @@
       ]
     },
     {
-      "what": "v1 opens a transcript that a forget or a compaction shortened with a status line on moments, which v2 lacks, and lists the recent messages one to a line. v2 opens it with the recent messages as it first sent them, leaves out a result that held words of a forgotten message, words the memory index in its own way, and warns after a forget that the earlier tool calls and results are gone",
+      "what": "v1 opens a transcript that a forget or a compaction shortened with a status line on moments, which v2 lacks, and lists the recent messages one to a line. v2 opens it with the recent messages as it first sent them, leaves out the outcome of an action whose card showed words of a forgotten message, words the memory index in its own way, and warns after a forget that the earlier tool calls and results are gone",
       "why": {
         "kind": "feature",
-        "feature": "moments, until its port"
+        "feature": "moments, until its port, and the memory design, until its sign-off"
       },
       "parts": [
         {
