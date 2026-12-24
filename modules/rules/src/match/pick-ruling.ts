@@ -9,7 +9,7 @@ type HeldBy =
   | { readonly by: 'condition-error'; readonly rule: string }
   | { readonly by: 'no-rule' };
 
-export interface DeniedBy {
+interface DeniedBy {
   readonly rule: string;
   readonly note?: string;
 }
