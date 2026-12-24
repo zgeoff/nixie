@@ -4,7 +4,7 @@ import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import type { Delivered, Threads } from '@heynixie/threads';
 import { z } from 'zod';
-import { KEEPS_RUN, RUN_SUBJECT_TYPE } from '../constants.ts';
+import { CODE_KINDS, KEEPS_RUN, RUN_SUBJECT_TYPE, SEND_SUBJECT_TYPE } from '../constants.ts';
 import { sendFileInput } from '../inputs/send-file-input.ts';
 import { describeUnreadable } from '../run/describe-unreadable.ts';
 import type { CodeScope } from '../types.ts';
@@ -100,6 +100,15 @@ export function buildSendFile(
           message: `The conversation did not take the file, so nixie sent nothing: ${NOT_TAKEN[delivered.kind]}.`,
         } as const);
       }
+
+      // It copies what the message copies, so the mark on the Files page goes with the message.
+      await tx.append({
+        kind: CODE_KINDS.fileSent,
+        subject: tx.newSubject(SEND_SUBJECT_TYPE),
+        references: [{ role: 'copies', target: source }],
+        clear: { file: input.fileID },
+        payload: {},
+      });
 
       return done({ kind: 'sent', file: input.fileID } as const);
     },

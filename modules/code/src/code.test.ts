@@ -111,6 +111,7 @@ async function setupTest() {
   const capabilityOfUser = () =>
     testHost.host.capability(user, [
       'code.forget',
+      'code.read-sent',
       'files.open',
       'files.list',
       'files.upload',
@@ -294,7 +295,7 @@ async function setupTest() {
 
       const restarted = await testHost.restart();
 
-      return restarted.host.capability(user, ['code.forget', 'files.open']);
+      return restarted.host.capability(user, ['code.forget', 'code.read-sent', 'files.open']);
     },
     damageRun: async (run: string) => {
       const ran = await testHost.store.withReadTransaction((tx) =>
@@ -1098,7 +1099,7 @@ test('it forgets a run with its files and the messages that sent them, and count
       kind: 'done',
       actionID: expect.any(String),
       sources: [],
-      value: { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 2 },
+      value: { kind: 'forgotten', files: 1, erasedEvents: 4, erasedResults: 2 },
       changed: expect.any(String),
     },
     opened: {
@@ -1344,4 +1345,104 @@ test('it keeps the record of a send of a file that a run made, once the user for
   const payloads = await ctx.readActionPayloads(sent.actionID);
 
   expect([payloads.started?.kind, payloads.settled?.kind]).toStrictEqual(['present', 'present']);
+});
+
+test('it lists the files of the newest code run first, in the order of their paths, and returns them in that order', async () => {
+  const ctx = await setupTest();
+
+  const first = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'write out/beans.csv 1\nwrite out/kale.csv 2\nwrite out/leeks.csv 3',
+  });
+
+  invariant(first.kind === 'done', `the run ended ${first.kind}`);
+
+  const newest = await ctx.writeFile('out/chard.csv', '4');
+  const listed = await ctx.user.actByName('files.list', { limit: 30 });
+
+  const ordered = ctx.readRanFiles(first.value);
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: {
+      files: [
+        { file: newest, name: 'chard.csv' },
+        { file: ordered[0], name: 'beans.csv' },
+        { file: ordered[1], name: 'kale.csv' },
+        { file: ordered[2], name: 'leeks.csv' },
+      ],
+    },
+  });
+});
+
+test('it says which of the files it is asked about were sent to you', async () => {
+  const ctx = await setupTest();
+  const sent = await ctx.writeFile('out/leek.txt', 'leek');
+  const unsent = await ctx.writeFile('out/kale.txt', 'kale');
+  const gone = await ctx.writeFile('out/chard.txt', 'chard');
+  const picture = await ctx.paint();
+
+  await ctx.conversation.act('code.send-file', { fileID: sent, caption: 'Leeks' });
+  await ctx.conversation.act('code.send-file', { fileID: sent });
+  await ctx.conversation.act('code.send-file', { fileID: picture });
+  await ctx.forget({ type: 'files.file', id: gone });
+
+  const read = await ctx.user.actByName('code.read-sent', {
+    fileIDs: [unsent, sent, gone, picture],
+  });
+
+  expect(read).toMatchObject({ kind: 'done', value: { sent: [sent, picture] } });
+});
+
+test('it marks no file that the conversation did not take', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.writeFile('out/leek.txt', 'leek');
+
+  await ctx.endConversation();
+  await ctx.conversation.act('code.send-file', { fileID: file });
+
+  const read = await ctx.user.actByName('code.read-sent', { fileIDs: [file] });
+
+  expect(read).toMatchObject({ kind: 'done', value: { sent: [] } });
+});
+
+test('it keeps the mark of a sent file after a rebuild of its tables from the log', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.writeFile('out/leek.txt', 'leek');
+
+  await ctx.conversation.act('code.send-file', { fileID: file });
+
+  const user = await ctx.rebuildForUser();
+  const read = await user.actByName('code.read-sent', { fileIDs: [file] });
+
+  expect(read).toMatchObject({ kind: 'done', value: { sent: [file] } });
+});
+
+test('it drops the mark of a sent file with its code run, live and after a rebuild', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeRun('out/leek.txt', 'leek');
+
+  await ctx.conversation.act('code.send-file', { fileID: written.file });
+  await ctx.user.actByName('code.forget', { run: written.run });
+
+  const live = await ctx.user.actByName('code.read-sent', { fileIDs: [written.file] });
+  const user = await ctx.rebuildForUser();
+  const rebuilt = await user.actByName('code.read-sent', { fileIDs: [written.file] });
+
+  expect([live, rebuilt]).toMatchObject([
+    { kind: 'done', value: { sent: [] } },
+    { kind: 'done', value: { sent: [] } },
+  ]);
+});
+
+test('it drops the mark of a sent file that no code run wrote once you forget the file', async () => {
+  const ctx = await setupTest();
+  const picture = await ctx.paint();
+
+  await ctx.conversation.act('code.send-file', { fileID: picture });
+  await ctx.forget({ type: 'files.file', id: picture });
+
+  const read = await ctx.user.actByName('code.read-sent', { fileIDs: [picture] });
+
+  expect(read).toMatchObject({ kind: 'done', value: { sent: [] } });
 });

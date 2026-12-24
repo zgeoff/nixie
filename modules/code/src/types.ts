@@ -90,15 +90,22 @@ interface CodeOutputsTable {
   event_id: string;
 }
 
+// Each sending of a file to the user. A forget of what was sent takes the row.
+interface CodeSendsTable {
+  event_id: string;
+  file_id: string;
+}
+
 export interface CodeTables {
   code_runs: CodeRunsTable;
   code_outputs: CodeOutputsTable;
+  code_sends: CodeSendsTable;
 }
 
 export interface CodeScope {
   readonly name: 'code';
   readonly tables: CodeTables;
-  readonly subjects: 'code.run';
+  readonly subjects: 'code.run' | 'code.send';
 }
 
 export type CodeLanguage = 'python' | 'javascript' | 'typescript' | 'bash';

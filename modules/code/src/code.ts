@@ -2,8 +2,14 @@ import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
 import { sandboxes } from '@heynixie/sandboxes';
 import { threads } from '@heynixie/threads';
-import { CODE_RUN_LIMITS, CODE_RUN_SANDBOX_LIMITS, RUN_SHORT_ID_PREFIX } from './constants.ts';
+import {
+  CODE_RUN_LIMITS,
+  CODE_RUN_SANDBOX_LIMITS,
+  RUN_SHORT_ID_PREFIX,
+  SEND_SHORT_ID_PREFIX,
+} from './constants.ts';
 import { buildForgetRun } from './operations/build-forget-run.ts';
+import { buildReadSent } from './operations/build-read-sent.ts';
 import { buildRunCode } from './operations/build-run-code.ts';
 import { buildSendFile } from './operations/build-send-file.ts';
 import { fileSent } from './operations/file-sent.ts';
@@ -28,7 +34,10 @@ export function code(options: CodeOptions) {
 
   const kit = defineFeature<CodeTables>()({
     name: 'code',
-    subjects: { run: { shortIDPrefix: RUN_SHORT_ID_PREFIX } },
+    subjects: {
+      run: { shortIDPrefix: RUN_SHORT_ID_PREFIX },
+      send: { shortIDPrefix: SEND_SHORT_ID_PREFIX },
+    },
     migrations: CODE_MIGRATIONS,
     uses: {
       files: files.use(),
@@ -55,6 +64,7 @@ export function code(options: CodeOptions) {
           files: kit.uses.files,
         }),
       ),
+      'code.read-sent': kit.operation(buildReadSent()),
       'code.forget': kit.operation(buildForgetRun()),
     },
     projections: [kit.projection(codeProjection)],

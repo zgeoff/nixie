@@ -88,13 +88,14 @@ export function buildRunCode(
 
       const files = [];
 
-      for (const staged of prepared.staged) {
+      // The Files page puts the last file saved first, so the last path is saved first.
+      for (const staged of prepared.staged.toReversed()) {
         const saved = await plan.files.save(tx.wired, staged, {
           copies: [run],
           ...(staged.isStream ? { isListed: false } : {}),
         });
 
-        files.push(saved.id);
+        files.unshift(saved.id);
       }
 
       return done({
