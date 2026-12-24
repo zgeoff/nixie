@@ -202,13 +202,11 @@ function buildTool(
 }
 
 function buildFacts(server: ConnectedServer, tool: ListedTool, version: string) {
-  const content = collectTextArguments(tool.inputSchema);
-
   return {
     description: tool.description,
 
-    // A rule may read every argument but these, such as a number, and none when it is left out.
-    ...(content === null ? {} : { content }),
+    // A rule may read every argument but these, such as a number.
+    content: collectTextArguments(tool.inputSchema),
     impact: () => ({
       changesData: !tool.isReadOnly,
       undoable: tool.isUndoable,

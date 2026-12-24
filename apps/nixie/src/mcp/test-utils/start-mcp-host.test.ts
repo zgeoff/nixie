@@ -45,6 +45,7 @@ async function setupTest() {
           inputSchema: {
             type: 'object',
             properties: { tree: { type: 'string' }, force: { type: 'boolean' } },
+            additionalProperties: true,
           },
         },
         answer: () => ({ content: [{ type: 'text', text: 'felled' }] }),
@@ -234,6 +235,53 @@ test('it takes the rule that the card offers, which holds the tool to the addres
       { method: 'tools/list', tool: null },
       { method: 'tools/call', tool: 'prune_tree' },
     ],
+  });
+});
+
+test('it holds a tool whose form allows other arguments to the named ones, when the user always allows it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+  await ctx.runTurn([{ name: 'orchard_fell_tree', input: { tree: 'pear', force: false } }]);
+
+  const offered = await ctx.readOfferedRule();
+
+  await ctx.writeRule(offered);
+
+  const approve = await ctx.readApproval();
+
+  await approve();
+
+  await ctx.runTurn([
+    { name: 'orchard_fell_tree', input: { tree: 'plum', force: false } },
+    { name: 'orchard_fell_tree', input: { tree: 'plum', force: true } },
+  ]);
+
+  const questions = await ctx.readQuestions();
+
+  const force = expect.arrayContaining([{ label: 'Input force', value: 'true' }]);
+
+  expect({
+    checks: offered.checks,
+    calls: ctx.server.requests.filter((request) => request.method === 'tools/call').length,
+    asked: questions.map((question) => question.description),
+  }).toMatchObject({
+    checks: [{ arg: 'force', op: 'eq', value: false }],
+    calls: 2,
+    asked: [{ value: { fields: force } }],
+  });
+});
+
+test('it sends nothing for an argument that the form does not name, even when the form allows others', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const felled = await ctx.you.actByName('orchard.fell_tree', { tree: 'pear', root: true });
+
+  expect({ kind: felled.kind, requests: ctx.server.requests }).toStrictEqual({
+    kind: 'invalid',
+    requests: [{ method: 'tools/list', tool: null }],
   });
 });
 

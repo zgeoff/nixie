@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { z } from 'zod';
 import { toInputSchema } from './to-input-schema.ts';
 
-test('it checks a call against the form, and shows the form as it is', () => {
+test('it checks a call against the form, and shows the form with no room for other arguments', () => {
   const form = {
     type: 'object',
     properties: { row: { type: 'integer', minimum: 1 }, name: { type: 'string', pattern: '^p' } },
@@ -18,7 +18,7 @@ test('it checks a call against the form, and shows the form as it is', () => {
   }).toStrictEqual({
     fits: true,
     misses: false,
-    shown: expect.objectContaining(form),
+    shown: expect.objectContaining({ ...form, additionalProperties: false }),
   });
 });
 
@@ -86,8 +86,32 @@ test.each([
   expect(schema?.safeParse(input).success).toBe(fits);
 });
 
-test('it takes any other argument when the form says so', () => {
-  const schema = toInputSchema({ type: 'object', additionalProperties: { type: 'string' } });
+test.each([
+  ['any other argument', true],
+  ['any other argument of one form', { type: 'string' }],
+])('it refuses an argument that a form with room for %s does not name', (_name, other) => {
+  const schema = toInputSchema({
+    type: 'object',
+    properties: { row: { type: 'integer' } },
+    additionalProperties: other,
+  });
 
-  expect(schema?.safeParse({ note: 'pear' }).success).toBe(true);
+  expect({
+    named: schema?.safeParse({ row: 2 }).success,
+    unnamed: schema?.safeParse({ row: 2, note: 'pear' }).success,
+    shown: schema === null ? null : z.toJSONSchema(schema)['additionalProperties'],
+  }).toStrictEqual({ named: true, unnamed: false, shown: false });
+});
+
+test('it shows no closed form when a branch names an argument, because the form would then refuse it', () => {
+  const schema = toInputSchema({
+    type: 'object',
+    properties: { row: { type: 'integer' } },
+    anyOf: [{ properties: { depth: { type: 'integer' } } }],
+    additionalProperties: true,
+  });
+
+  const shown = schema === null ? null : z.toJSONSchema(schema);
+
+  expect([shown?.['type'], shown?.['additionalProperties']]).toStrictEqual(['object', undefined]);
 });

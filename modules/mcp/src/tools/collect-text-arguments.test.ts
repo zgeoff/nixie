@@ -65,15 +65,12 @@ test('it finds nothing in a form with no arguments', () => {
   expect(collectTextArguments({ type: 'object' })).toStrictEqual([]);
 });
 
-test.each([
-  ['any other argument', true],
-  ['any other argument of one form', { type: 'integer' }],
-])('it returns null for a form that takes %s, because nobody can name them all', (_name, other) => {
+test('it finds the named arguments of a form that takes others too', () => {
   const form = {
     type: 'object',
-    properties: { row: { type: 'integer' } },
-    additionalProperties: other,
+    properties: { row: { type: 'integer' }, note: { type: 'string' } },
+    additionalProperties: true,
   };
 
-  expect(collectTextArguments(form)).toBeNull();
+  expect(collectTextArguments(form)).toStrictEqual(['note']);
 });

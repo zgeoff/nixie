@@ -1,16 +1,10 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import { collectArgumentForms } from './collect-argument-forms.ts';
-import { isOpenForm } from './is-open-form.ts';
 
-// Each argument that can hold free text, at any depth, or null for a form that takes arguments it doesn't
-// name. A rule may read every other, such as a number or one of a few words that the form lists. An
-// argument with no type counts as text. The form's references end, because nixie can check it.
-export function collectTextArguments(form: JsonObject): readonly string[] | null {
-  if (isOpenForm(form)) {
-    return null;
-  }
-
+// Each argument that can hold free text, at any depth. A rule may read every other, such as a number or one
+// of a few words that the form lists. An argument with no type counts as text. The form's references end, because nixie can check it.
+export function collectTextArguments(form: JsonObject): readonly string[] {
   const parts = form['$defs'] ?? form['definitions'];
   const known = isRecord(parts) ? parts : {};
 
