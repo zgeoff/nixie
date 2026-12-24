@@ -301,7 +301,10 @@ interface SearchProvider {
 - **Charge:** `check` looks at the day's count and calls `paid.readRoom`. `apply` counts the search
   and charges it once under the action's ID, and `record` settles. The charge stays when nixie can't
   tell whether the provider billed.
-- **Send:** `waitMs` 15 seconds, and up to 3 tries under the one charge.
+- **Send:** the search ends after 15 seconds, and `waitMs` is 20, so the end reaches the assistant.
+  It gets up to 3 tries under the one charge, for a rate limit, a server error or no answer. An
+  answer that nixie can't read gets no other try, because the provider may bill it. When the kernel
+  sends a search again after a crash, that attempt gets 1 try.
 
 ### The search key
 
