@@ -1653,6 +1653,35 @@ test.each([
   },
 );
 
+test.each([{ threadID: 'bed' }, { threadID: 'ridge' }])(
+  'it sends at once with a new key while $threadID pauses after refusals that nothing marked',
+  async (row) => {
+    const ctx = await setupTest({
+      onRequestPriced: () => {
+        ctx.model.refused.clear();
+      },
+    });
+
+    const refused = { fail: { error: 'auth', detail: 'the reply was a 401' } } as const;
+
+    ctx.script(refused, refused, { text: 'Hello.' });
+
+    if (row.threadID === 'ridge') {
+      await ctx.plant('ridge');
+    }
+
+    await ctx.sayTo(row.threadID, 'Hi.');
+    await ctx.settle();
+
+    const paused = ctx.requests.length;
+
+    await ctx.connect('greenhouse');
+    await ctx.settle();
+
+    expect([paused, ctx.requests.length]).toStrictEqual([2, 3]);
+  },
+);
+
 test('it keeps a turn on the model it began with, and opens the next one on the new choice', async () => {
   const ctx = await setupTest({ tools: [buildNoteTool()] });
 

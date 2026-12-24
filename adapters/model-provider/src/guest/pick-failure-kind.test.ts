@@ -66,6 +66,8 @@ test.each([
   { status: 403, code: 'account_deactivated', message: '', kind: 'auth' },
   { status: 403, code: 'permission_error', message: '', kind: 'model_not_found' },
   { status: 403, code: null, message: 'your API key is fine', kind: 'model_not_found' },
+  { status: null, code: 'invalid_api_key', message: '', kind: 'auth' },
+  { status: null, code: 'teapot', message: 'your API key is fine', kind: 'unknown' },
   { status: 402, code: null, message: '', kind: 'billing' },
   { status: 404, code: 'not_found_error', message: '', kind: 'model_not_found' },
   { status: 429, code: 'rate_limit_error', message: '', kind: 'rate_limit' },
