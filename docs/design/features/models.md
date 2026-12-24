@@ -328,6 +328,21 @@ the conversation to another provider that a summary of it goes to that company.
 - **A new window is smaller than the transcript.** The next turn opens with a summary, as it does at
   any full window.
 
+### What comes across from v1
+
+The importer reads v1's config file, and makes each choice as you would. It brings no key.
+
+- The conversation's and the tasks' models come across. v1's activity model becomes the one for
+  small requests, because the activity line is one of those.
+- Each entry of v1's list becomes a task model with its description. It asks first where v1's `ask`
+  was set, a setting that keeps every task off the model in v1. It starts freely where it wasn't. A
+  profile that nothing in v1 named becomes a task model that asks first, because no task could use
+  it.
+- A model that the shipped list lacks comes across first, as one that you typed in, with v1's
+  window, prices, pictures and effort. A listed one takes the list's facts.
+- A role whose window in v1 is smaller than the model's sets `contextWindows`. One below 50,000
+  doesn't come across, and the report says so.
+
 ## How it's built
 
 The server half, the five providers, the model at home, the sign-ins, the copies and the page's main
