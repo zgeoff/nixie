@@ -35,7 +35,6 @@ const REFUSALS = {
 const DESCRIPTION = [
   'Lists what your own tools returned earlier on this thread, newest first, each with its actionID, the tool, the time and the first 2,000 characters.',
   'Use it when you need a result that a summary left out, such as a total you read last week.',
-  'To find what was said, use log_read, and to see what was done outside this thread, use actions_list.',
   'A forgotten or private result has a null text, and no search finds it.',
 ].join(' ');
 

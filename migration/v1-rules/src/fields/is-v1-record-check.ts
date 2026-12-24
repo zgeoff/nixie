@@ -6,6 +6,7 @@ const V1_RECORD_ARGUMENTS: Readonly<Record<string, readonly string[]>> = {
   'memory.edit': ['itemID', 'eventIDs'],
   'memory.retire': ['itemID'],
   'memory.pin': ['itemID'],
+  'code.send-file': ['file'],
 };
 
 // Whether a v1 check reads an argument whose values are v1 record IDs, on any operation the fields

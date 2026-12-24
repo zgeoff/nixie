@@ -63,8 +63,12 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     testHost.scripted.requests.filter((request) => isTaskRequest(request));
 
   return {
-    startTask: async (name: string, brief: string) => {
-      const created = await readYou().act('tasks.create', { name, brief });
+    startTask: async (name: string, brief: string, actions?: string[]) => {
+      const created = await readYou().act('tasks.create', {
+        name,
+        brief,
+        ...(actions === undefined ? {} : { actions }),
+      });
 
       invariant(created.kind === 'done', `the create ended ${created.kind}`);
 
@@ -889,6 +893,30 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'turn_end_silently',
     ],
   });
+});
+
+test('it names no tool to a task that the task was not given', async () => {
+  const ctx = await setupTest([
+    {
+      text: 'The kettles are compared.',
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.startTask('Compare kettles', 'Compare three kettles.', [
+    'reminders_set',
+    'reminders_list',
+  ]);
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(1);
+  });
+
+  const tools = ctx.readTaskRequests()[0]?.tools ?? [];
+
+  expect(tools.map((tool) => tool.name)).toIncludeAllMembers(['reminders_set', 'results_read']);
+  expect(JSON.stringify(tools)).not.toMatch(/triggers_|log_read|actions_list/u);
 });
 
 test("it passes a task's message for the conversation on without asking, under the starter rule allow-tasks", async () => {

@@ -52,7 +52,8 @@ await skills.write(tx, body, { clear: { isUserWorded } });
 - `skills.retire` from the assistant refuses when you chose the words of the current version.
 - `skills.restore` from the assistant refuses a skill that you undid or retired.
 - The card of an edit closes when the skill changes, and the assistant hears why.
-- `skills.retire` has `undoable: true`, because `skills.restore` brings the skill back.
+- Give `skills.retire` `undoable: true`, because `skills.restore` brings the skill back. The code
+  still has `undoable: false`.
 
 ## Who sees which skills
 

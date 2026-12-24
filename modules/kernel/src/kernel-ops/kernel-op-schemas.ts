@@ -472,7 +472,7 @@ export const KERNEL_OP_SCHEMAS = {
       ),
   }) satisfies z.ZodType<ActivityPage>,
   withdrawRequest: z.strictObject({
-    proposalID: z.string().describe('The short ID of the question.'),
+    proposalID: z.string().describe('The short ID of the proposal, such as qst_7k2m.'),
   }),
   withdrawResult: z.object({ status: z.enum(['withdrawn', 'closed']) }),
   withdrawRefusal: z.object({

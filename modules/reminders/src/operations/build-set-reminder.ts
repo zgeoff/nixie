@@ -27,7 +27,7 @@ export function buildSetReminder(
 > {
   return {
     description:
-      'Sets a one-time reminder, and returns its reminderID. You receive its text in the conversation when it comes due. Use it to remind someone, to resume something you intend to do, or to revisit a thought at a better time. For something that repeats, use triggers_set.',
+      'Sets a one-time reminder, and returns its reminderID. You receive its text in the conversation when it comes due. Use it to remind someone, to resume something you intend to do, or to revisit a thought at a better time.',
     toolName: 'reminders_set',
     input: setReminderInput,
     output: setReminderOutput,

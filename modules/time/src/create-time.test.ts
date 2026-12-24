@@ -889,7 +889,7 @@ test('#time.skip closes its card once the time it would drop has come', async ()
 
 test.each([
   ['time.skip', {}],
-  ['time.postpone', { untilMs: Date.parse('2027-06-01T12:00Z') }],
+  ['time.postpone', { until: Date.parse('2027-06-01T12:00Z') }],
 ])('it closes the card to move a next time once %s moved that time', async (operation, input) => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
@@ -901,7 +901,7 @@ test.each([
 
   const untilMs = Date.parse('2027-06-01T15:00Z');
 
-  const held = await ctx.hold('time.postpone', { triggerID: waitID, untilMs });
+  const held = await ctx.hold('time.postpone', { triggerID: waitID, until: untilMs });
 
   await ctx.act(operation, { triggerID: waitID, ...input });
 
@@ -944,7 +944,7 @@ test('#time.postpone moves the next time alone, and returns the next 3', async (
 
   const postponed = await ctx.act('time.postpone', {
     triggerID: waitID,
-    untilMs: Date.parse('2027-06-01T15:00Z'),
+    until: Date.parse('2027-06-01T15:00Z'),
   });
 
   await ctx.passTo('2027-06-01T09:00Z');
@@ -1001,7 +1001,7 @@ test.each([
 
     const refused = await ctx.act('time.postpone', {
       triggerID: waitID,
-      untilMs: Date.parse(until),
+      until: Date.parse(until),
     });
 
     await ctx.passTo('2027-06-01T07:00Z');
@@ -1024,7 +1024,7 @@ test.each([
 
 test.each([
   ['time.skip', {}],
-  ['time.postpone', { untilMs: Date.parse('2027-06-01T15:00Z') }],
+  ['time.postpone', { until: Date.parse('2027-06-01T15:00Z') }],
 ])('it refuses %s on a wait for one time, and says what to do instead', async (operation, more) => {
   const ctx = await setupTest('2027-06-01T00:00Z');
   const choreID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });
@@ -1043,7 +1043,7 @@ test.each([
 
 test.each([
   ['time.skip', {}],
-  ['time.postpone', { untilMs: Date.parse('2027-06-01T15:00Z') }],
+  ['time.postpone', { until: Date.parse('2027-06-01T15:00Z') }],
 ])('it refuses %s to whoever may not stop the wait, and moves nothing', async (operation, more) => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
@@ -1076,7 +1076,7 @@ test.each([
 
 test.each([
   ['time.skip', {}],
-  ['time.postpone', { untilMs: Date.parse('2027-06-01T15:00Z') }],
+  ['time.postpone', { until: Date.parse('2027-06-01T15:00Z') }],
 ])('it refuses %s on a wait that has stopped', async (operation, more) => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 

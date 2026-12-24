@@ -16,7 +16,7 @@ import type { MovePorts } from './types.ts';
 
 const postponeInput = z.strictObject({
   triggerID: triggerIDField,
-  untilMs: field
+  until: field
     .time()
     .describe(
       'When the next time comes instead. It must be later than the next time and before the one after it.',
@@ -56,13 +56,13 @@ export function buildPostponeTime(
           ...fields,
           {
             label: 'New time',
-            value: buildTimeReading(input.untilMs, zone).local,
-            edit: { path: ['untilMs'], kind: 'time' },
+            value: buildTimeReading(input.until, zone).local,
+            edit: { path: ['until'], kind: 'time' },
           },
         ],
       };
     },
-    expiresAtMs: (input) => input.untilMs,
+    expiresAtMs: (input) => input.until,
     apply: async (tx, input) => {
       const found = await readPostponedTimer(tx, ports, input, tx.action);
 
@@ -70,7 +70,7 @@ export function buildPostponeTime(
         return refuse(found.refusal);
       }
 
-      await ports.due.postpone(tx.wired, found.timerKey, input.untilMs);
+      await ports.due.postpone(tx.wired, found.timerKey, input.until);
       await tx.withdrawQuestions({ type: TIMER_SUBJECT_TYPE, id: input.triggerID });
 
       return done({
@@ -97,7 +97,7 @@ async function readPostponedTimer(
     return found;
   }
 
-  const refusal = await ports.due.checkPostpone(tx.wired, found.timerKey, input.untilMs);
+  const refusal = await ports.due.checkPostpone(tx.wired, found.timerKey, input.until);
 
   if (refusal === null) {
     return found;

@@ -23,7 +23,7 @@ const argumentPathSchema = z
   .string()
   .regex(/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/u, 'an argument path is names joined by dots')
   .describe(
-    "The argument the check reads, such as subject or to.address. Add Ms to a time's name, such as dueAtMs for dueAt, and compare it in milliseconds.",
+    'The argument the check reads, such as subject or to.address. A time whose name ends in At has Ms after it here, such as dueAtMs for dueAt. Compare a time in milliseconds.',
   );
 
 const scalarSchema = z.union([z.string(), z.number(), z.boolean()]);

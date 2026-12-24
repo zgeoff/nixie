@@ -354,7 +354,7 @@ kernel.action-started clear{actorID:string,askedAtMs:number,cause:[],inputDigest
 kernel.action-started clear{actorID:string,askedAtMs:number,cause:[],inputDigest:string,operation:string} payload{actor:{id:string,label:string},input:{text:string,writtenAtMs:number,zone:string}} references[] attachments[]
 kernel.action-started clear{actorID:string,askedAtMs:number,cause:[],inputDigest:string,operation:string} payload{actor:{id:string,label:string},input:{text:string}} references[] attachments[]
 kernel.action-started clear{actorID:string,askedAtMs:number,cause:[],inputDigest:string,operation:string} payload{actor:{id:string,label:string},input:{threadID:string}} references[] attachments[]
-kernel.action-started clear{actorID:string,askedAtMs:number,cause:[],inputDigest:string,operation:string} payload{actor:{id:string,label:string},input:{triggerID:string,untilMs:number}} references[] attachments[]
+kernel.action-started clear{actorID:string,askedAtMs:number,cause:[],inputDigest:string,operation:string} payload{actor:{id:string,label:string},input:{triggerID:string,until:number}} references[] attachments[]
 kernel.action-started clear{actorID:string,askedAtMs:number,cause:[],inputDigest:string,operation:string} payload{actor:{id:string,label:string},input:{triggerID:string}} references[] attachments[]
 kernel.action-started clear{actorID:string,askedAtMs:number,cause:[],inputDigest:string,operation:string} payload{actor:{id:string,label:string},input:{}} references[] attachments[]
 kernel.action-started clear{actorID:string,askedAtMs:number,cause:[{id:string,type:string}],inputDigest:string,once:string,operation:string} payload{actor:{id:string,label:string},input:{body:string,isPrivate:boolean,title:string}} references[] attachments[]

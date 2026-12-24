@@ -21,7 +21,6 @@ export const TOOL_WORDING = {
     description: [
       'Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary, who asked, why it was allowed or refused, what it read and how it ended.',
       'Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember.',
-      'To find what was said, use log_read, and to read what your own tools returned, use results_read.',
       'A summary is null when it was forgotten or is private.',
       'What {{ owner.name }} only looked at is left out.',
     ].join(' '),
@@ -29,6 +28,28 @@ export const TOOL_WORDING = {
       about:
         'Lists only the actions done for this one thing, such as a task, and those that read or drew on it.',
     },
+    alongside: {
+      'threads.read': 'To find what was said, use log_read.',
+      'agent.read-results': 'To read what your own tools returned, use results_read.',
+    },
+  },
+  'agent.read-results': {
+    alongside: {
+      'threads.read': 'To find what was said, use log_read.',
+      'kernel.activity': 'To see what was done outside this thread, use actions_list.',
+    },
+  },
+  'threads.read': {
+    alongside: {
+      'agent.read-results': 'To read again what your tools returned, use results_read.',
+      'kernel.activity': 'To find what was done, use actions_list.',
+    },
+  },
+  'reminders.set': {
+    alongside: { 'threads.wait': 'For something that repeats, use triggers_set.' },
+  },
+  'reminders.list': {
+    alongside: { 'threads.list-waits': 'For something that repeats, look in triggers_list.' },
   },
   'tasks.create': {
     alongside: {
@@ -55,15 +76,15 @@ export const TOOL_WORDING = {
     alongside: { 'tasks.stop': 'To stop what starts a task, use tasks_stop.' },
   },
   'time.skip': {
-    fields: {
-      triggerID: 'The trigger whose next time changes, as triggers_list or tasks_list gives it.',
+    alongside: {
+      'threads.list-waits': 'triggers_list gives the triggerID.',
+      'tasks.list': 'For a task that repeats, tasks_list gives its triggerID.',
     },
   },
   'time.postpone': {
-    fields: {
-      triggerID: 'The trigger whose next time changes, as triggers_list or tasks_list gives it.',
-    },
     alongside: {
+      'threads.list-waits': 'triggers_list gives the triggerID.',
+      'tasks.list': 'For a task that repeats, tasks_list gives its triggerID.',
       'reminders.reschedule': 'To move a one-time reminder, use reminders_reschedule.',
     },
   },

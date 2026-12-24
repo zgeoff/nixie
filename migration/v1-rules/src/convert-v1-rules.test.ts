@@ -531,6 +531,29 @@ test('it keeps out an allow that checks the v1 record IDs a memory cites', () =>
   });
 });
 
+test('it keeps out an allow that checks the v1 ID of a file to send', () => {
+  const source = buildMockV1RuleSource([
+    {
+      id: 'send-one-chart',
+      outcome: 'allow',
+      tools: ['file.send'],
+      checks: [{ arg: 'file', op: 'eq', value: 'k3v9q2m7xa' }],
+    },
+  ]);
+
+  const context = buildMockConversionContext({ effects: new Map([['code.send-file', []]]) });
+
+  expect(convertV1Rules(source, context)).toMatchObject({
+    changes: [],
+    unrepresentable: [
+      {
+        v1RuleID: 'send-one-chart',
+        reason: 'it checks file, which names records by their v1 IDs, which v2 gives new IDs',
+      },
+    ],
+  });
+});
+
 test("it lets go of a deny's check on v1's memory item ID, which v2 gives a new one, and holds every edit", () => {
   const source = buildMockV1RuleSource([
     {
