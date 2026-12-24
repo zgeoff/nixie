@@ -154,8 +154,8 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   );
 
   const hostPlan: HostPlan<readonly Feature[]> = {
-    ...nixie,
-    features: plan.changeFeatures?.(nixie.features) ?? nixie.features,
+    ...nixie.plan,
+    features: plan.changeFeatures?.(nixie.plan.features) ?? nixie.plan.features,
   };
 
   const sends = plan.purpose === 'check' ? 'held' : 'running';

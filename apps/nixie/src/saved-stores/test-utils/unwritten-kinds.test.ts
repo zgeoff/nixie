@@ -21,7 +21,7 @@ test('it gives a reason for each kind that a projection or a worker names and sh
       ids: systemIDs,
       log: () => {},
       code: { runtime: createFakeRuntime().runtime, image: 'orchard-code' },
-    }),
+    }).plan,
   );
 
   expect(collectKindIssues(kinds, shapes.split('\n'), UNWRITTEN_KINDS)).toStrictEqual([]);

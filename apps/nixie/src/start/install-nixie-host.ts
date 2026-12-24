@@ -1,14 +1,14 @@
 import { createInstallation } from '@heynixie/kernel';
-import type { CreatedInstallation, Import, KeyRing } from '@heynixie/kernel';
+import type { CreatedInstallation, KeyRing } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import { openNewStore } from '@heynixie/store-sqlite';
-import { StarterRuleError, makeStarterRules } from '../rules/make-starter-rules.ts';
-import type { Nixie, NixieParts } from './build-nixie.ts';
+import { StarterRuleError } from '../rules/make-starter-rules.ts';
+import type { Nixie } from './assemble-nixie.ts';
 import { buildNixie } from './build-nixie.ts';
 import { NIXIE_ROLES } from './constants.ts';
 import { resolveStagedCreation } from './resolve-staged-creation.ts';
 import type { NixieStartConfig, NixieStartDeps } from './start-nixie-host.ts';
-import type { Actors, NixieRole } from './types.ts';
+import type { NixieParts, NixieRole } from './types.ts';
 
 export type Installed =
   | { readonly kind: 'installed' }
@@ -28,12 +28,12 @@ export async function installNixieHost(
   }
 
   try {
-    const created = await createNixieInstallation(
-      opened.store,
-      opened.keyRing,
-      { ...config, clock: deps.clock, ids: deps.ids, log: deps.log },
-      (actors) => [makeStarterRules(actors)],
-    );
+    const created = await createNixieInstallation(opened.store, opened.keyRing, {
+      ...config,
+      clock: deps.clock,
+      ids: deps.ids,
+      log: deps.log,
+    });
 
     return created.kind === 'created' ? { kind: 'installed' } : created;
   } catch (error) {
@@ -49,14 +49,13 @@ export async function installNixieHost(
   }
 }
 
-// Creates the standard distribution's installation on an empty store, running the imports the
-// caller lists for its actors, and closes the store and the search. Its parts run no turn and open
-// no encoder, so it never reaches the model.
+// Creates the standard distribution's installation on an empty store, running its imports, and
+// closes the store and the search. Its parts run no turn and open no encoder, so it never reaches the
+// model.
 export function createNixieInstallation(
   store: Store,
   keyRing: KeyRing,
   parts: NixieParts,
-  listImports: (actors: Actors) => readonly Import<NixieRole>[],
 ): Promise<CreatedInstallation<NixieRole>> {
   const held: { nixie: Nixie | null } = { nixie: null };
 
@@ -67,9 +66,11 @@ export function createNixieInstallation(
       ids: parts.ids,
       roles: NIXIE_ROLES,
       build: (actors) => {
-        held.nixie = buildNixie(actors, parts);
+        const nixie = buildNixie(actors, parts);
 
-        return { plan: held.nixie, imports: listImports(actors) };
+        held.nixie = nixie;
+
+        return { plan: nixie.plan, imports: nixie.imports };
       },
     }),
     () => held.nixie?.built.search ?? null,

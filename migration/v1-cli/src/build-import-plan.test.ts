@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
-import { LISTED_ACTORS, buildNixieFeatures, startNixieHost, systemIDs } from '@heynixie/nixie';
+import { buildListedNixie, startNixieHost, systemIDs } from '@heynixie/nixie';
 import { buildScriptedModels } from '@heynixie/nixie/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, convertV1Rules } from '@heynixie/v1-rules';
@@ -1247,7 +1247,7 @@ test.each([
 
     const conversion = convertV1Rules(source, {
       taskIDs: new Map(),
-      effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
+      effects: collectInstalledEffects(buildListedNixie().plan),
       v1ToolEffects: V1_TOOL_EFFECTS,
       v1PartialEffects: new Map(),
       arguments: new Map(),
@@ -1276,7 +1276,7 @@ test.each([
 
     const conversion = convertV1Rules(source, {
       taskIDs: new Map(),
-      effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
+      effects: collectInstalledEffects(buildListedNixie().plan),
       v1ToolEffects: V1_TOOL_EFFECTS,
       v1PartialEffects: new Map(),
       arguments: new Map(),
@@ -1303,7 +1303,7 @@ test.each(['ask', 'deny', 'allow'] as const)(
 
     const conversion = convertV1Rules(source, {
       taskIDs: new Map(),
-      effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
+      effects: collectInstalledEffects(buildListedNixie().plan),
       v1ToolEffects: V1_TOOL_EFFECTS,
       v1PartialEffects: new Map(),
       arguments: new Map(),
@@ -1335,7 +1335,7 @@ test.each(['ask', 'deny', 'allow'] as const)(
 
     const conversion = convertV1Rules(source, {
       taskIDs: new Map(),
-      effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
+      effects: collectInstalledEffects(buildListedNixie().plan),
       v1ToolEffects: V1_TOOL_EFFECTS,
       v1PartialEffects: new Map(),
       arguments: new Map(),
@@ -1374,7 +1374,7 @@ test.each([
 
   const conversion = convertV1Rules(source, {
     taskIDs: new Map(),
-    effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
+    effects: collectInstalledEffects(buildListedNixie().plan),
     v1ToolEffects: V1_TOOL_EFFECTS,
     v1PartialEffects: new Map(),
     arguments: new Map(),
@@ -1395,7 +1395,7 @@ test('#convertV1Rules lists a v1 deny on notebook.find for writes as matching no
 
   const conversion = convertV1Rules(source, {
     taskIDs: new Map(),
-    effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
+    effects: collectInstalledEffects(buildListedNixie().plan),
     v1ToolEffects: V1_TOOL_EFFECTS,
     v1PartialEffects: new Map(),
     arguments: new Map(),
@@ -1418,7 +1418,7 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
 
   const conversion = convertV1Rules(source, {
     taskIDs: new Map(),
-    effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
+    effects: collectInstalledEffects(buildListedNixie().plan),
     v1ToolEffects: V1_TOOL_EFFECTS,
     v1PartialEffects: new Map(),
     arguments: new Map(),
@@ -1447,7 +1447,7 @@ test.each(['send', 'fetch'])(
 
     const conversion = convertV1Rules(source, {
       taskIDs: new Map(),
-      effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
+      effects: collectInstalledEffects(buildListedNixie().plan),
       v1ToolEffects: V1_TOOL_EFFECTS,
       v1PartialEffects: new Map(),
       arguments: new Map(),
@@ -1465,7 +1465,7 @@ test.each(['send', 'fetch'])(
 );
 
 test('it knows the v1 effects of every v1 tool whose work an installed operation does', () => {
-  const installed = collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS));
+  const installed = collectInstalledEffects(buildListedNixie().plan);
 
   const reached = Object.entries(V1_TOOL_NAMES)
     .filter(([, entry]) =>
@@ -1481,7 +1481,7 @@ test('it knows the v1 effects of every v1 tool whose work an installed operation
 test("it maps v1's note history tool, by its v1 name and its SDK name, to the task tool notebook_versions", () => {
   const renames = collectToolRenames(
     V1_TOOL_NAMES,
-    buildNixieFeatures(LISTED_ACTORS).assistant.taskTools,
+    buildListedNixie().built.assistant.listTaskTools(),
   );
 
   expect({
@@ -1491,7 +1491,7 @@ test("it maps v1's note history tool, by its v1 name and its SDK name, to the ta
 });
 
 test('it lists v1 effects only for v1 tools whose work an installed operation does', () => {
-  const installed = collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS));
+  const installed = collectInstalledEffects(buildListedNixie().plan);
 
   const unreached = [...V1_TOOL_EFFECTS.keys()].filter((name) => {
     const entry = V1_TOOL_NAMES[name];
@@ -1509,7 +1509,7 @@ test('it lists v1 effects only for v1 tools whose work an installed operation do
 });
 
 test('it holds, for a v1 hold on every effect a v1 tool declared, each installed operation but the ones no v1 tool did the work of', () => {
-  const installed = collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS));
+  const installed = collectInstalledEffects(buildListedNixie().plan);
   const effects = [...new Set([...V1_TOOL_EFFECTS.values()].flat())];
   const source = buildMockV1RuleSource([{ id: 'every-effect', outcome: 'deny', effects }]);
 

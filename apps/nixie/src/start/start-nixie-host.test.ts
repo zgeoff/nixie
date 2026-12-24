@@ -8,9 +8,8 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildScriptedEncoder } from '../search/test-utils/build-scripted-encoder.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
-import { buildNixieFeatures } from './build-nixie-features.ts';
+import { buildListedNixie } from './build-listed-nixie.ts';
 import { buildNixie } from './build-nixie.ts';
-import { LISTED_ACTORS } from './constants.ts';
 import { installNixieHost } from './install-nixie-host.ts';
 import { openPublicNetwork } from './open-nixie-host.ts';
 import { startNixieHost, startWiredHost } from './start-nixie-host.ts';
@@ -339,11 +338,11 @@ test('it flags no cause type that an installed feature or service has', async ()
 
   const nixie = await ctx.startInstalled();
 
-  const built = buildNixieFeatures(LISTED_ACTORS);
+  const plan = buildListedNixie().plan;
 
   const cause = [
-    ...built.features,
-    ...built.services.flatMap((service) => ('owner' in service ? [service.owner] : [])),
+    ...plan.features,
+    ...plan.services.flatMap((service) => ('owner' in service ? [service.owner] : [])),
   ].flatMap((owner) => Object.keys(owner.subjects).map((subject) => `${owner.name}.${subject}`));
 
   await nixie.you.act('rules.change', {
