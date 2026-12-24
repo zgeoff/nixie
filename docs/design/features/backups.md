@@ -93,7 +93,7 @@ export const backupsModule: WebModule = {
   needs: ['backups.read'],
   routes, // the page
   watches: [{ eventKindPrefix: 'backups.', operations: ['backups.read'] }],
-  Provider: BackupNotice, // one line above every page while a backup has failed or is late
+  Notice: BackupNotice, // one line above every page while a backup has failed or is late
 
   // the built hook, which speaks in the confirmation of every forget
   describeForget: async (_subject, read) => describeBackupsLeft(await read('backups.read', {})),
@@ -160,7 +160,9 @@ From top to bottom, the page shows:
 ### The notice, the notification and the line before a forget
 
 - `BackupNotice` shows while `notice` isn't `null`. It says what is wrong and since when, and links
-  to the page. A module's `Provider` sits outside the router, so the link is a plain one.
+  to the page. The web shell draws each module's `Notice` (NEW) with its own lines above the page. A
+  module's `Provider` sits outside the shell instead. A line there would push the box where you
+  write below the edge of the window, and its link would load the whole app again.
 - `backups.waiting` gives one item for the same trouble, however many copies fail, so your phone
   buzzes once. It opens the Backups page.
 - You hear once a copy has waited one interval. Health turns `degraded` two intervals after the last
