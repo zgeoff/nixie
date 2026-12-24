@@ -110,13 +110,14 @@ interface PaidPort {
 }
 
 interface Charge {
-  key: string; // the action's ID, or a call and its minute. One key charges once
+  key: string; // the action's ID, or a call and its minute. A tool charges one key once
   dollars: number;
 }
 
 type Room =
   | { kind: 'room' }
-  | { kind: 'no-room'; period: 'day' | 'week' | 'month'; resetsOn: string }; // '2026-11-04'
+  // '2026-11-04', or null when the tool stays off until you raise the allowance
+  | { kind: 'no-room'; period: 'day' | 'week' | 'month'; resetsOn: string | null };
 ```
 
 ## The four operations
@@ -137,7 +138,12 @@ type Room =
   models: [
     { provider: 'openrouter', model: 'fern-4', today: 0.8, thisMonth: 14.1, unpricedThisMonth: 2 },
   ],
-  shown: { currency: 'EUR', rate: '1.084', date: '2026-11-03' }, // dollars for one euro. Or null
+  // The second currency. null in an app with no wallet
+  shown: {
+    currency: 'EUR', // or null, for dollars alone
+    rate: { dollars: '1.084', date: '2026-11-03' }, // dollars for one euro. null with no rate
+  },
+  issues: [], // a sentence for each thing that nixie can't read, such as a damaged allowance
 }
 ```
 
@@ -149,13 +155,17 @@ limit.
 - A lower allowance than the period's use stops the next call, and takes back nothing.
 - A tool that isn't in the app's list is refused, with the names that are.
 - It changes data and doesn't widen access. It is your own action, so it raises no card.
+- Its record names the tool and the period, and keeps the dollars private, because the assistant can
+  read what you did in [Activity](activity.md).
+- The dollars are rounded to a millionth once, and that number is kept, shown and held to.
 
 **`spending.list-charges`** takes a tool and a period, and returns the charges of the day, week or
-month that runs now, oldest first: `{ key, dollars, atMs, isCredited }`. The key names the action,
-or the call and its minute, so the page can link it.
+month that runs now, oldest first: `{ charges: [{ key, dollars, atMs, isCredited }], isCut }`. The
+key names the action, or the call and its minute. It gives the newest 200, and `isCut` says that
+there are more.
 
 **`spending.show-in`** takes a currency of three letters, or null. When the wallet has no rate for
-it, the page shows dollars alone and says why.
+it, the page shows dollars alone and says why. An app with no wallet refuses it.
 
 ## Charging
 
@@ -163,12 +173,23 @@ it, the page shows dollars alone and says why.
 - `charge` refuses when a period's charges and this one together pass its allowance. Every period
   needs room, or nothing is charged. It reads and writes in one commit, so two calls can't both take
   the last of the room.
+- When more than one period is full, the refusal names the one that ends last, because the tool
+  works again only then.
+- When the charge alone is more than an allowance, such as one of 0, no new period helps. `resetsOn`
+  is then `null`, and the refusal says that the tool waits until you raise the allowance.
+- When nixie can't read an allowance that you set, or can't read every charge, there is no room, and
+  the page says why. Falling back to the app's list could raise an allowance that you lowered. Set
+  an allowance again to go on. The other tools then start from the app's list, and the page says so
+  before you do it. nixie reads the charges again at its next start.
 - The day is the date in your zone when the charge is made. When the zone can't be read, it is the
   date in UTC, so a fault never lets a call go free. A week starts on Monday.
 - A key that was charged already returns `room` and charges nothing. So a send that tries again has
   one charge.
+- A key belongs to its tool, so one paid feature never rides on the charge of another.
 - A credit lowers the day, the week and the month that the charge was made in. A second credit does
   nothing.
+- A key whose charge was given back is charged again, and needs room again. Otherwise the second use
+  would be free.
 - `mayBeBilled` is false only when the service said that it didn't bill, or nothing was sent. The
   paid feature decides, because it knows its service.
 - A paid read stays a read, because `charge` and `settle` name the events they write with
@@ -178,12 +199,14 @@ it, the page shows dollars alone and says why.
   feature can name the wrong allowance.
 
 The assistant reads the tool and the day it works again, such as "Web search has used today's
-allowance. It works again on 4 November." It reads no figure, so it doesn't hold back while there is
-room. The words belong to the paid feature's refusal.
+allowance. It works again on 4 November." With no such day, it reads "Web search waits until its
+allowance is raised." It reads no figure, so it doesn't hold back while there is room. The words
+belong to the paid feature's refusal.
 
 You see the same sentence above the conversation, as in v1, until a later call ends some other way.
 Every paid feature refuses with `kind: 'no-room'`, and the conversation's part of the client looks
-for that kind in the last call that ended.
+for that kind in the last call that ended. It finds the call in the transcript, and reads the
+refusal with `kernel.result`.
 
 A paid tool's price doesn't count toward a task's own dollar limit. As in v1, that limit counts
 model requests alone.
@@ -205,16 +228,16 @@ model requests alone.
 | Event                       | Clear                                                 | Sealed     |
 | --------------------------- | ----------------------------------------------------- | ---------- |
 | `spending.charged`          | key, tool, date, millionths of a dollar               |            |
-| `spending.credited`         | key                                                   |            |
+| `spending.credited`         | key, tool                                             |            |
 | `spending.requested`        | date, provider, model, millionths of a dollar or null |            |
 | `spending.settings-changed` | which settings                                        | the values |
 
 The allowances and the currency are settings, kept with `settingsFor`. An allowance that you never
 set follows the app's list.
 
-The tables are `spending_charges`, by key, and `spending_requests`, one row for each date, provider
-and model. Both are built again from the events. No event holds your words, so forgetting a message
-or a task changes no figure.
+The tables are `spending_charges`, by tool and key, and `spending_requests`, one row for each date,
+provider and model. Both are built again from the events. No event holds your words, so forgetting a
+message or a task changes no figure.
 
 Spending keeps no rate. It asks the wallet's port each time the page is read. A rate changes only
 what the page shows, and every limit is in dollars.
@@ -273,6 +296,6 @@ Carry these v1 tests across:
 The tests cover two charges at once, a charge on each side of midnight, a repeated key, a zone that
 can't be read, and a throw in `recordRequest` that leaves the note of a refused key.
 
-With `bun verify`, add a map for spending. Set an allowance to 0 and see the assistant's search
-refused with the day it works again. Raise it and see the search go. Send a message and see its cost
-under the model.
+With `bun verify`, add a map for spending. Use up the day's allowance, and see the assistant's
+search refused with the day it works again. Set it to 0, and see the search wait until you raise it.
+Raise it and see the search go. Send a message and see its cost under the model.
