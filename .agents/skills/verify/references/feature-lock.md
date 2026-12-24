@@ -1,0 +1,74 @@
+# lock
+
+The user locks a browser, or has it lock itself after some minutes without a touch. A locked browser
+shows only a cover, in every tab, until the user opens it with a passkey or signs out.
+
+## Sub-features
+
+- lock-now: every page has the button "Lock now". It covers the page with "This browser is locked"
+  and the buttons "Open with your passkey" and "Sign out". A reload or another address shows the
+  cover too.
+- first-passkey: with no passkey in nixie, "Lock now" opens the dialog "Add a passkey". The browser
+  locks once the user adds one. "Not now" leaves it open.
+- open: "Open with your passkey" brings back the page that the cover hid.
+- lock-by-itself: the "Lock" page sets the minutes without a touch after which this browser locks.
+  "Never lock by itself" turns that off. Each change takes a fresh passkey tap.
+- sign-out: "Sign out" on the cover ends the session, and the enrol form comes back.
+- closed-sheet: a user who closes the passkey sheet stays locked, and the cover says why. Can't be
+  driven: the test build's passkey says yes to every sheet.
+- offline: a lock pressed with nixie out of reach covers the page at once, and goes out later. Can't
+  be driven: the commands can't take the browser offline.
+- every-tab: a lock covers the other tabs of the browser. Can't be driven: the commands open one
+  tab.
+
+## How a user reaches it
+
+- Press "Lock now" at the top of any page.
+- Open "Lock" in the main navigation, for the time after which it locks by itself.
+
+## How to drive it
+
+Lock the browser before nixie holds a passkey, and add one in the dialog. The lock follows by
+itself:
+
+```wringer
+bun verify browser goto /rules
+bun verify browser click --role button --name 'Lock now'
+bun verify browser snapshot --until-text 'dialog "Add a passkey"'
+bun verify browser click --role button --name 'Add a passkey'
+bun verify browser snapshot --until-text 'This browser is locked'
+```
+
+Open another address, read that it shows the cover and none of the page, then open the browser:
+
+```wringer
+bun verify browser goto /memory
+bun verify browser snapshot --until-text 'This browser is locked'
+bun verify browser click --role button --name 'Open with your passkey'
+bun verify browser snapshot --until-text 'heading "Memory"'
+```
+
+Set the browser to lock by itself, then move nixie's clock past the time:
+
+```wringer
+bun verify browser goto /lock
+bun verify browser type --label 'Minutes without a touch' --value 1
+bun verify browser click --role button --name Save
+bun verify browser snapshot --until-text 'It locks once nobody has touched it'
+bun verify action advance-clock --minutes 2
+bun verify browser snapshot --until-text 'This browser is locked'
+```
+
+Open it again, and press "Never lock by itself". Then read what the log holds of the locks, the taps
+and the setting. A lock that fell by itself writes no event:
+
+```wringer
+bun verify db query "select seq, kind from events_log where kind like 'devices.%' order by seq"
+```
+
+## Gotchas
+
+- Turn the lock by itself off before you check another feature, or it covers the page in the middle.
+- The passkey belongs to the browser's tab, as the [sign-in map](feature-sign-in.md) says. After
+  `browser reset`, nothing opens a locked browser.
+- On `preview`, "Lock now" can't add a passkey, because the preview's address is plain HTTP.

@@ -1,0 +1,108 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { browser } from '@wringer/browser';
+import { buildRunPaths, local, runIDSchema } from '@wringer/core';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { addSoftwarePasskeys } from './add-software-passkeys.ts';
+
+async function setupTest() {
+  // Its button makes a passkey, asks for a tap of it, and says what the tap proved.
+  const passkeyPage = `<button>Make and tap</button><p role="status"></p><script>
+    document.querySelector('button').addEventListener('click', async () => {
+      const challenge = new Uint8Array(32);
+      const status = document.querySelector('p');
+
+      try {
+        const made = await navigator.credentials.create({ publicKey: {
+          challenge,
+          rp: { name: 'Greenhouse' },
+          user: { id: new Uint8Array(16), name: 'gardener', displayName: 'Gardener' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+          authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        } });
+
+        const tapped = await navigator.credentials.get({ publicKey: { challenge, userVerification: 'required' } });
+
+        status.textContent = tapped.id === made.id ? 'Tapped the passkey' : 'Tapped another passkey';
+      } catch (error) {
+        status.textContent = error.name;
+      }
+    });
+  </script>`;
+
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () => new Response(passkeyPage, { headers: { 'content-type': 'text/html' } }),
+  });
+
+  onTestFinished(() => server.stop(true));
+
+  const executablePath = Bun.which('google-chrome') ?? Bun.which('chromium');
+
+  invariant(executablePath !== null, 'the machine has Chrome or Chromium');
+
+  const configured = addSoftwarePasskeys(browser({ executablePath })).configure({});
+
+  invariant(configured.ok, 'the browser takes an empty target config');
+
+  const runID = runIDSchema.parse('my0fdpw9-ikds');
+
+  const page = await configured.prepared.startService('page', {
+    target: 'local',
+    access: 'read-write',
+    endpoints: {},
+    run: {
+      id: runID,
+      paths: buildRunPaths('/var/empty', runID),
+      childLog: () => ({ path: '/var/empty/child.log' }),
+    },
+    host: local(),
+    exec: () => Promise.reject(new Error('the page runs no command')),
+    signal: new AbortController().signal,
+  });
+
+  onTestFinished(() => page.stop());
+
+  const call = (method: string, args: unknown): Promise<unknown> => {
+    const run = page.methods[method];
+
+    invariant(run !== undefined, 'the page has the method');
+
+    return run(args, new AbortController().signal);
+  };
+
+  return {
+    call,
+    tap: async () => {
+      // passkeys need a secure page, which plain HTTP is only on localhost
+      await call('goto', { url: `http://localhost:${String(server.port)}/` });
+      await call('click', { role: 'button', name: 'Make and tap' });
+    },
+  };
+}
+
+test('it makes a passkey and taps it, with nobody at the browser', async () => {
+  const ctx = await setupTest();
+
+  await ctx.tap();
+
+  await waitFor(async () => {
+    const shown = await ctx.call('snapshot', null);
+
+    expect(shown).toMatchObject({ snapshot: expect.stringContaining('Tapped the passkey') });
+  });
+});
+
+test('it makes a passkey and taps it in the new tab after a reset', async () => {
+  const ctx = await setupTest();
+
+  await ctx.call('reset', null);
+  await ctx.tap();
+
+  await waitFor(async () => {
+    const shown = await ctx.call('snapshot', null);
+
+    expect(shown).toMatchObject({ snapshot: expect.stringContaining('Tapped the passkey') });
+  });
+});

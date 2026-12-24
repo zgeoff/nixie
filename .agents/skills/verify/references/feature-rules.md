@@ -13,11 +13,12 @@ when the condition holds. The user starts a mandate from its approval card.
 - rule-page: a rule's page shows the rule as JSON, the textbox "Draft", the region "Test the draft",
   the button "Save", and its "History".
 - test: "Test" says what the draft would rule on a call you describe.
-- save: "Save" writes a new version at once.
+- save: "Save" writes a new version. A draft that gives nixie no more freedom saves at once. A wider
+  one waits for the user's passkey.
 - proposal-card: the approvals page shows a mandate with its title, its end and each rule in plain
   words. A rule's condition and note have lines of their own.
-- mandate-rules: once the user approves a mandate, its rules are on the rules page under its title.
-  They stay there after the mandate ends, and match no call.
+- mandate-rules: once the user approves a mandate with a passkey, each of its rules is on the rules
+  page, named "mandate rule". They stay there after the mandate ends, and match no call.
 
 ## How a user reaches it
 
@@ -45,6 +46,21 @@ bun verify browser click --role button --name Save
 bun verify browser snapshot --until-text 'Saved as version 2.'
 ```
 
+Put `notebook.retire` back, which gives nixie more freedom, so the save opens the dialog "Add a
+passkey". Read that the rule keeps its version while the dialog is open:
+
+```wringer
+bun verify browser type --role textbox --name Draft --value '{ "name": "allow-notebook", "ruling": "allow", "effects": ["notebook.link", "notebook.retire"], "impact": { "destinations": "none" }, "note": "Linking and retiring a note never asks." }'
+bun verify browser click --role button --name Save
+bun verify browser snapshot --until-text 'dialog "Add a passkey"'
+bun verify browser click --role button --name 'Add a passkey'
+bun verify browser snapshot --until-text 'Saved as version 3.'
+```
+
+To see a user leave, press "Not now" in place of the second "Add a passkey". The alert says that the
+rule did not save. To check when a save takes a tap, read the taps as the
+[sign-in map](feature-sign-in.md) says.
+
 To check a mandate, queue a reply that proposes one with a conditional rule for `memory.remember`,
 and the reply for the turn that your answer starts:
 
@@ -53,13 +69,16 @@ bun verify action script-reply --rule-condition '{"title":"User facts","cel":"ar
 bun verify action script-reply --text 'The mandate is on.'
 ```
 
-Send a message as the [chat map](feature-chat.md) says, then approve the mandate:
+Send a message as the [chat map](feature-chat.md) says, then approve the mandate. When no tap covers
+the approval and nixie holds no passkey, the dialog "Add a passkey" opens. Press its button "Add a
+passkey" too:
 
 ```wringer
 bun verify browser goto /approvals
 bun verify browser click --role button --name Approve
+bun verify browser snapshot --until-text 'nixie ran it'
 bun verify browser goto /rules
-bun verify browser snapshot --until-text 'User facts'
+bun verify browser snapshot --until-text 'mandate rule'
 ```
 
 A memory write needs no mandate: a starter rule allows it, so a scripted memory call can't show the
@@ -67,7 +86,7 @@ condition acting. Open the mandate's rule and test a call on it instead. Read in
 rules matched. Then change `subject` to `shared`, and test again:
 
 ```wringer
-bun verify browser click --role link --name 'User facts'
+bun verify browser click --role link --name 'mandate rule'
 bun verify browser snapshot --until-text 'Test the draft'
 bun verify browser type --role textbox --name Operation --value 'memory.remember'
 bun verify browser type --role textbox --name 'Input, as a JSON object' --value '{"text":"The user keeps bees.","subject":"owner"}'

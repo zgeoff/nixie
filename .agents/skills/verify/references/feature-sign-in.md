@@ -13,6 +13,11 @@ Enrol. The page then shows the conversation, and nixie keeps the browser signed 
   the user typed.
 - kept-session: when the user reloads the page or returns later, nixie opens the conversation, also
   after nixie itself stopped and started again.
+- passkey-offer: right after Enrol, the dialog "Add a passkey" offers to add one, and "Not now"
+  leaves it. `sign-in` and `enrol-code` press "Not now".
+- passkey: nixie asks for a passkey before a press that gives it more freedom, such as saving a
+  wider rule, and before it opens a locked browser. With none, the press opens the same dialog, and
+  goes on once the user adds one. "Not now" ends the press, and the page says why.
 - sign-out: "Sign out" in the header ends the session, and the form comes back.
 
 ## How a user reaches it
@@ -58,8 +63,24 @@ bun verify browser snapshot --until-text 'heading "Enrol this browser"'
 bun verify http request --path /control/devices
 ```
 
+To add a passkey, make a press that asks for one, such as "Lock now" in the
+[lock map](feature-lock.md) or a wider rule in the [rules map](feature-rules.md), and press "Add a
+passkey" in the dialog. Read that nixie holds it, and each tap after it:
+
+```wringer
+bun verify db query "select seq, kind from events_log where kind like 'devices.passkey-%' order by seq"
+```
+
 ## Gotchas
 
+- The browser holds passkeys in software, and says yes to every passkey sheet by itself. So only the
+  first press shows a dialog. A later tap shows in the log alone.
+- One tap covers the next 10 minutes for a rule or an approval. Move the clock 11 minutes with
+  `action advance-clock` to see the next press take a tap.
+- Each tab holds its own passkeys, and loses them on `browser reset`, on `sign-in --reset` and when
+  a command runs past its deadline. nixie still counts them, so its next tap fails. Run
+  `up --restart` to start with none.
+- On `preview`, nobody can add a passkey, because the preview's address is plain HTTP.
 - Only a browser with no session shows the form. After `up`, the browser has none until the first
   `sign-in` or `enrol-code`. Run `bun verify browser reset` to drop the session. `sign-in --reset`
   drops it and signs in again, so it never shows the form.
