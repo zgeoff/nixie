@@ -218,8 +218,8 @@ interface Fetched {
 type FetchRefusal =
   | { kind: 'refused'; reason: string; host?: string } // a secret, a rule or a private address
   | { kind: 'unknown-id'; reason: string } // from another transcript, removed, or the wrong kind
-  | { kind: 'no-part'; parts: number }
-  | { kind: 'no-match'; parts: number }
+  | { kind: 'no-part'; pageID: string; parts: number } // a fetch by URL or link ID has none yet
+  | { kind: 'no-match'; pageID: string; parts: number }
   | { kind: 'paused'; host: string; untilMs: number }
   | { kind: 'failed'; reason: string };
 ```
