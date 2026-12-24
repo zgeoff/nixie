@@ -120,8 +120,9 @@ Everything else stays as in v1. These are easy to miss:
 
 1. **When does the page say that a fact is "from your own words"?** My pick is when all its sources
    are your messages, because you can check that by opening them. A message that you only pasted or
-   forwarded doesn't count, because its words are somebody else's. v1 also asks that the step which
-   wrote the fact had read nothing from outside, which shows nowhere.
+   forwarded doesn't count, because its words are somebody else's. That holds once the conversation
+   marks what you pasted, which it doesn't do yet. v1 also asks that the step which wrote the fact
+   had read nothing from outside, which shows nowhere.
 
 ## How the app wires it
 
