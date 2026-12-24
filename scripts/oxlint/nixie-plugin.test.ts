@@ -217,6 +217,29 @@ test.each([
 });
 
 test.each([
+  { how: 'by passing Bun on', source: 'readBed(Bun);\n' },
+  {
+    how: 'through a default value',
+    source: 'export function openShed(url, Socket = WebSocket) {\n  return new Socket(url);\n}\n',
+  },
+  {
+    how: 'through a shared helper that reads a file',
+    source:
+      "import { readOptionalText } from '@zgeoff/std';\n\nexport const bed = await readOptionalText('/bed');\n",
+  },
+])('it refuses an app file outside the entry point that opens something $how', async (row) => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('open-in-entry', {
+    file: 'apps/nixie/src/alpha/alpha.ts',
+    source: row.source,
+    options: { allow: ['apps/nixie/src/main.ts'] },
+  });
+
+  expect(reports).toStrictEqual([{ messageId: 'opened', data: { what: expect.any(String) } }]);
+});
+
+test.each([
   {
     place: 'an entry point that opens a file',
     file: 'apps/nixie/src/main.ts',

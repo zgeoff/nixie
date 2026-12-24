@@ -9,6 +9,7 @@ import invariant from 'tiny-invariant';
 import { buildScriptedEncoder } from '../search/test-utils/build-scripted-encoder.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { buildListedNixie } from './build-listed-nixie.ts';
+import type { NixieCapabilities } from './build-nixie-capabilities.ts';
 import { buildNixie } from './build-nixie.ts';
 import { installNixieHost } from './install-nixie-host.ts';
 import { openPublicNetwork } from './open-nixie-host.ts';
@@ -82,6 +83,43 @@ function setupTest() {
     start,
     startAdding: (add: AddToNixie) => startTestNixie({ config, deps, add }),
     startInstalled,
+
+    // Starts on an installed store with one feature left out of the distribution.
+    startLeavingOut: async (name: string) => {
+      await writeInstalledStore(folder);
+
+      const started = await startWiredHost(config, deps, {
+        openNetwork: openPublicNetwork,
+        buildNixie: (actors, parts) => {
+          const nixie = buildNixie(actors, parts);
+          const table = nixie.capabilities;
+          const own = `${name}.`;
+
+          const capabilities: NixieCapabilities = {
+            ...table,
+            rows: table.rows.filter((row) => !row.startsWith(own)),
+            for: (caller) => table.for(caller).filter((operation) => !operation.startsWith(own)),
+            forKind: (kind) =>
+              table.forKind(kind).filter((operation) => !operation.startsWith(own)),
+          };
+
+          const plan = Object.assign(nixie.plan, {
+            features: nixie.plan.features.filter((feature) => feature.name !== name),
+            capabilities,
+          });
+
+          return { ...nixie, plan, capabilities };
+        },
+      });
+
+      if (started.kind === 'started') {
+        stack.defer(async () => {
+          await started.nixie.stop({ graceMs: 0 });
+        });
+      }
+
+      return started;
+    },
 
     // Starts on a conversation that fails to open, which is the last step of a start.
     startFailingLast: () =>
@@ -514,3 +552,14 @@ test('it warns you that the rules never decide your own action when you test a d
     value: { issues: [expect.stringContaining('the rules never decide your own actions')] },
   });
 });
+
+test.each(['notebook', 'memory', 'reminders', 'skills', 'instructions'])(
+  'it starts with the feature %s left out of the distribution',
+  async (name) => {
+    const ctx = setupTest();
+
+    const started = await ctx.startLeavingOut(name);
+
+    expect(started).toMatchObject({ kind: 'started' });
+  },
+);
