@@ -30,9 +30,11 @@ import { formatAnswer } from './format-answer.ts';
 import { formatRuleFailure } from './format-rule-failure.ts';
 import { isApprovedOutcome } from './is-approved-outcome.ts';
 import { isDoneOutcome } from './is-done-outcome.ts';
+import { NoteField } from './note-field.tsx';
 import { OfferButton } from './offer-button.tsx';
 import { PermissionOffer } from './permission-offer.tsx';
 import { pickAnsweredField } from './pick-answered-field.ts';
+import { pickChoiceLabel } from './pick-choice-label.ts';
 import { pickFieldDraft } from './pick-field-draft.ts';
 import type { CardOutcome, PageAnswer } from './pick-question-cards.ts';
 import { ProgramPart } from './program-part.tsx';
@@ -45,6 +47,7 @@ import type { Question } from './types.ts';
 import { useCardNames } from './use-card-names.ts';
 import { useCardSeen } from './use-card-seen.ts';
 import { useHeldHeight } from './use-held-height.ts';
+import { useListTicks } from './use-list-ticks.ts';
 
 export interface QuestionCardProps {
   readonly question: Question;
@@ -170,7 +173,6 @@ const controls = css({
   },
 });
 
-const noteBox = css({ display: 'flex', flexBasis: '100%', flexDirection: 'column', gap: '1' });
 const SUGGEST_OPERATION = 'rules.suggest';
 const GRANT_TASK_OPERATION = 'rules.grant-task';
 
@@ -203,8 +205,20 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   // The version the answer names is still the one on the card, so nixie refuses the answer when the
   // words it opened are of a later drawing.
   const fields = (hasPrivate ? words.opened?.card?.fields : undefined) ?? drawn?.fields ?? [];
-  const edits = collectEdits(fields, drafts, schemaDrafts);
-  const isUnsendable = [...schemaDrafts.values()].some((draft) => draft.kind === 'invalid');
+  const isWhole = props.fold === undefined || props.fold.isOpen;
+
+  const lists = useListTicks({
+    question,
+    fields,
+    isReading: props.outcome === null && isWhole && answerPress.state === 'idle',
+  });
+
+  const hasTicksOff = lists.offCount > 0;
+  const edits = [...collectEdits(fields, drafts, schemaDrafts), ...lists.edits];
+
+  const isUnsendable =
+    lists.isUnsendable || [...schemaDrafts.values()].some((draft) => draft.kind === 'invalid');
+
   const offer = isUnsendable ? null : findRuleOffer(question, edits);
   const cardOffers = collectCardOffers(question);
 
@@ -219,6 +233,8 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const answer = useMutation({
     onMutate: () => {
       setAnsweredDrawing(drawn);
+
+      lists.keepAnswered();
       props.onBusy?.(question, true);
     },
     mutationFn: async (given: CardAnswer) => {
@@ -244,7 +260,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       props.onSettled(question, { kind: 'failed' });
     },
     onSettled: () => {
-      props.onBusy?.(question, isEditing || isRejecting);
+      props.onBusy?.(question, isEditing || isRejecting || hasTicksOff);
       void queryClient.invalidateQueries({ queryKey: buildOperationKey('kernel.questions') });
     },
   });
@@ -252,7 +268,6 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   // The list can drop a question before the reply to this page's answer lands, and the reply says
   // how it ended.
   const outcome = props.outcome?.kind === 'gone' && answer.isPending ? null : props.outcome;
-  const isWhole = props.fold === undefined || props.fold.isOpen;
   const cardRef = useCardSeen(question.id, outcome === null && isWhole);
 
   // A reply can add lines above the buttons, so the card keeps its height from the press on, until it
@@ -310,22 +325,12 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const isPutOffOffered = question.description.kind === 'drawn';
 
   const answeredDrafts = new Map([
+    ...lists.answered,
     ...drafts,
     ...[...schemaDrafts.keys()].map((label) => [label, 'As you changed it'] as const),
   ]);
 
-  const noteField = (
-    <label className={noteBox}>
-      Note (optional)
-      <textarea
-        maxLength={500}
-        onChange={(event) => {
-          setNote(event.target.value);
-        }}
-        value={note}
-      />
-    </label>
-  );
+  const noteField = <NoteField note={note} onNote={setNote} />;
 
   return (
     <section aria-label={`Question ${question.operation}`} className={card} ref={cardRef}>
@@ -367,6 +372,15 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
                       isEditing={isEditing && outcome === null}
                       isReadOnly={props.outcome !== null || answer.isPending}
                       isRule={isSuggestion}
+                      onTick={(item, isOn) => {
+                        lists.update(field.label, item, isOn);
+
+                        props.onBusy?.(
+                          question,
+                          isEditing || isRejecting || !isOn || lists.offCount > 1,
+                        );
+                      }}
+                      ticks={outcome === null ? (lists.ticks.get(field.label) ?? null) : null}
                       onSchemaDraft={(draft) => {
                         setSchemaDrafts(
                           new Map([
@@ -433,7 +447,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             disabled={answer.isPending}
             onClick={() => {
               setRejecting(false);
-              props.onBusy?.(question, isEditing);
+              props.onBusy?.(question, isEditing || hasTicksOff);
             }}
             type="button"
           >
@@ -467,7 +481,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
               key={cardOffer.label}
               offer={cardOffer}
               onBusy={(isBusy) => {
-                props.onBusy?.(question, isBusy || isEditing);
+                props.onBusy?.(question, isBusy || isEditing || hasTicksOff);
               }}
               onDone={() => {
                 answer.mutate({ choice: 'approve' });
@@ -482,7 +496,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
               onClick={() => {
                 setEditing(!isEditing);
                 setSchemaDrafts(new Map());
-                props.onBusy?.(question, !isEditing);
+                props.onBusy?.(question, !isEditing || hasTicksOff);
 
                 setDrafts(
                   new Map(
@@ -527,16 +541,6 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       <PressWait press={rulePress} />
     </section>
   );
-}
-
-type Choice = Question['choices'][number];
-
-function pickChoiceLabel(choice: Choice, drawing: Drawing | null, isSuggestion: boolean): string {
-  if (choice.choice === 'approve') {
-    return drawing?.approveLabel ?? choice.label;
-  }
-
-  return choice.choice === 'reject' && isSuggestion ? 'Not now' : choice.label;
 }
 
 function isEditable(field: Drawing['fields'][number]): boolean {
