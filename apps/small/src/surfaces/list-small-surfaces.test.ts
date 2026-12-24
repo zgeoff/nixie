@@ -82,11 +82,6 @@ test('it gives a model execute alone, which runs, reads and stops a script', asy
 
   const tools = small.readTools().map((tool) => tool.name);
   const [refused] = small.readResults();
-
-  small.script({ text: 'The script runs.' });
-
-  await small.approve('Run a script');
-
   const scriptID = /scr_\w+/u.exec(small.readWords())?.[0] ?? 'none';
 
   small.script(
@@ -140,12 +135,12 @@ test('it gives a model both, and the search of the regular tools finds none of e
 
   await small.tell('What are my reminders?');
 
-  const [listed, asked, found, unknown] = small.readResults();
+  const [listed, ran, found, unknown] = small.readResults();
 
   expect({
     tools: small.readTools().map((tool) => tool.name),
     listed,
-    asked,
+    ran,
     isScriptFound: /execute|scripts/u.test(found ?? ''),
     unknown,
   }).toStrictEqual({
@@ -158,7 +153,7 @@ test('it gives a model both, and the search of the regular tools finds none of e
       'execute_stop',
     ],
     listed: '[]',
-    asked: expect.stringContaining('Waiting for approval'),
+    ran: expect.stringContaining('"operation":"reminders.list","became":"done"'),
     isScriptFound: false,
     unknown: 'You have no tool named garden_rake.',
   });

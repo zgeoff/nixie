@@ -53,7 +53,7 @@ async function setupTest() {
     isKeyHeard: () =>
       JSON.stringify([small.model.requests, small.lines]).includes(small.carrierKey),
 
-    // You write, the assistant asks to run a script, and then it says so.
+    // You write, the assistant runs a script, and then says this.
     ask: async (text: string, code: string, reply: string): Promise<void> => {
       small.model.push({ toolUses: [{ name: 'execute', input: { code } }] }, { text: reply });
 
@@ -129,12 +129,7 @@ test('it reminds you, redirects a parcel, forgets, and comes back from a backup'
     'I asked you about the reminder.',
   );
 
-  // One card for the script, and one for the reminder that it sets.
-  ctx.model.push({ text: 'The script runs.' });
-
-  await ctx.approve();
-  await ctx.waitForText('The script runs.');
-
+  // The script asks for no card, and the reminder that it sets asks for one.
   ctx.model.push({ text: 'The reminder is set.' });
 
   await ctx.approve();
@@ -153,11 +148,6 @@ test('it reminds you, redirects a parcel, forgets, and comes back from a backup'
     "return nixie.parcels.redirect({ parcel: 'GD48213', to: '3 Fern Street' })",
     'I asked you about the parcel.',
   );
-
-  ctx.model.push({ text: 'The second script runs.' });
-
-  await ctx.approve();
-  await ctx.waitForText('The second script runs.');
 
   ctx.model.push({ text: 'The carrier takes it there.' });
 
@@ -206,13 +196,11 @@ test('it reminds you, redirects a parcel, forgets, and comes back from a backup'
     said: [
       'Remind me to water the ferns at half past nine.',
       'I asked you about the reminder.',
-      'The script runs.',
       'The reminder is set.',
       expect.stringContaining('Water the ferns'),
       'It is time for the ferns.',
       'forgotten',
       'I asked you about the parcel.',
-      'The second script runs.',
       'The carrier takes it there.',
       'Are you there?',
       'I am back.',
@@ -235,13 +223,9 @@ test('it books one redirect for a script, though nixie stops before the carrier 
   await ctx.ask(
     'Have parcel GD48213 taken to 3 Fern Street.',
     "return nixie.parcels.redirect({ parcel: 'GD48213', to: '3 Fern Street' })",
-    'I asked you about the script.',
+    'I asked you about the parcel.',
   );
 
-  ctx.model.push({ text: 'The script runs.' });
-
-  await ctx.approve();
-  await ctx.waitForText('The script runs.');
   await ctx.approve();
 
   await waitFor(() => {
