@@ -5,7 +5,7 @@ import {
   makeFenceSource,
   renderOutsideText,
 } from '@heynixie/agent';
-import type { AgentService, AgentSurface, PricedRequest } from '@heynixie/agent';
+import type { AgentOptions, AgentService, AgentSurface, PricedRequest } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
@@ -68,6 +68,9 @@ export interface NixieAssistantNeeds {
 
   // Hears what each model request used as it ends.
   readonly onRequestPriced: (wired: WiredTx, end: PricedRequest) => Promise<void>;
+
+  // Hears of each transcript that a thread opens, with the one that ended.
+  readonly onTranscriptOpened: NonNullable<AgentOptions<ProviderProfile>['onTranscriptOpened']>;
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
   readonly readDeviceName: (wired: WiredRead, sessionID: string) => Promise<string | null>;
@@ -251,6 +254,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       readTaskContext: tasked.readTaskContext,
     }),
     listContextOperations,
+    onTranscriptOpened: needs.onTranscriptOpened,
     words,
     ownerName,
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),

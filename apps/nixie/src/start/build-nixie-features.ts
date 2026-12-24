@@ -11,6 +11,7 @@ import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
 import { createRules } from '@heynixie/rules';
 import type { RuledTask } from '@heynixie/rules';
+import { createKagiSearch } from '@heynixie/search-kagi';
 import { secrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
 import { createSpending } from '@heynixie/spending';
@@ -22,6 +23,7 @@ import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import type { NixieRuntime } from '../types.ts';
+import { buildNixieWeb } from '../web-pages/build-nixie-web.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
@@ -145,12 +147,27 @@ export function buildNixieFeatures(
     ruling,
     modelChoice,
     onRequestPriced: spending.recordRequest,
+
+    // A thread's first transcript ends none.
+    onTranscriptOpened: async (wired, opened) => {
+      if (opened.endedID !== null) {
+        await web.endTranscript(wired, opened.endedID);
+      }
+    },
     readDeviceName: signedIn.readDeviceName,
     readSandboxHost: own.readHost,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
     reach,
     listSurfaces,
+  });
+
+  const web = buildNixieWeb(parts, {
+    search: createKagiSearch(),
+    secretsService,
+    paid: spending.paidFor('web.search'),
+    threads: assistant.threads,
+    agent: assistant.agent,
   });
 
   const backups = createBackups({
@@ -198,6 +215,7 @@ export function buildNixieFeatures(
       ruling.feature,
       modelChoice.feature,
       spending.feature,
+      web.feature,
       logExport,
       health.feature,
       backups.feature,
@@ -216,18 +234,21 @@ export function buildNixieFeatures(
   };
 }
 
-// The one service runs the sandboxes of the model, of its code and of its scripts, so all name one
-// runtime.
+// The one service runs the sandboxes of the model, of its code, of its scripts and of the pages it
+// reads, so all name one runtime.
 function pickSandboxRuntime(
-  parts: Pick<NixieParts, 'model' | 'code' | 'scripts'>,
+  parts: Pick<NixieParts, 'model' | 'code' | 'scripts' | 'pages'>,
 ): NixieRuntime | null {
-  const named = [parts.model?.sandboxes, parts.code, parts.scripts].flatMap((user) =>
+  const named = [parts.model?.sandboxes, parts.code, parts.scripts, parts.pages].flatMap((user) =>
     user === undefined ? [] : [user.runtime],
   );
 
   const runtimes = new Set(named);
 
-  invariant(runtimes.size <= 1, 'the model, its code and its scripts run on one sandbox runtime');
+  invariant(
+    runtimes.size <= 1,
+    'the model, its code, its scripts and its pages run on one sandbox runtime',
+  );
 
   return named[0] ?? null;
 }

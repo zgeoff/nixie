@@ -5589,5 +5589,37 @@ declare module '@heynixie/contract' {
         readonly kind: 'has-lock' | 'missing-record' | 'bad-key' | 'no-passkey';
       };
     };
+
+    // Sets the key that web search uses, or replaces it.
+    // effects: web.connect
+    readonly 'web.connect': {
+      readonly input: {
+        readonly key: string;
+      };
+      readonly output: {
+        readonly isReplaced: boolean;
+      };
+      readonly refusal: never;
+    };
+
+    // Says whether web search has a key, and which.
+    // effects: web.connection
+    readonly 'web.connection': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly isConnected: boolean;
+        readonly provider: string;
+        readonly fingerprint: string | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Stops web search, and erases its key.
+    // effects: web.disconnect
+    readonly 'web.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: boolean;
+      readonly refusal: never;
+    };
   }
 }

@@ -20,4 +20,6 @@ export const STARTS_LOADED = [
   'tasks.send',
   'threads.read',
   'time.now',
+  'web.fetch',
+  'web.search',
 ] as const;
