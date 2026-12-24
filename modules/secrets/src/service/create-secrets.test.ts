@@ -11,6 +11,7 @@ import { buildPurse } from '../test-utils/build-purse.ts';
 import { buildReadResponse } from '../test-utils/build-read-response.ts';
 import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
 import { openWorkWeb } from '../test-utils/open-work-web.ts';
+import { readStoreRows } from '../test-utils/read-store-rows.ts';
 import { secrets } from './secrets.ts';
 import type { SecretsService } from './types.ts';
 
@@ -170,13 +171,17 @@ async function setupTest(options: SetupOptions = {}) {
     workers: options.workers ?? 'manual',
   });
 
-  // Each event with its sealed parts opened, and each digest that the bytes of the store hold.
+  // Sealing draws random bytes, so two stores that hold the same differ in them. The log holds what
+  // they open to.
   const readKept = async () => {
     const log = await host.readOpenedLog();
+    const tables = await readStoreRows(host.store);
 
-    const bytes = Buffer.from(host.store.readBytes()).toString('latin1');
+    const store = JSON.stringify(tables, (_key, cell: unknown) =>
+      cell instanceof Uint8Array ? 'sealed' : cell,
+    );
 
-    return { log: JSON.stringify(log), digests: bytes.match(/[0-9a-f]{64}/gu) ?? [] };
+    return { log: JSON.stringify(log), store };
   };
 
   return { ...first, host, create, browser, sent, provider, readKept };
@@ -310,7 +315,7 @@ test('it keeps no digest of a card in the log or the store, before and after a f
   const otherTraces = await keepAndForget('5200008765432109', other);
 
   invariant(traces.kept.log.includes('[card]'), 'the log held the card before the forget');
-  invariant(traces.kept.digests.length > 0, 'the store holds the digest of the open fields');
+  invariant(traces.kept.store.includes('"input_digest":"'), 'the store holds the input digests');
 
   expect(otherTraces).toStrictEqual(traces);
 });
