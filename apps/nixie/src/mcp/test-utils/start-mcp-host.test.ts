@@ -427,6 +427,42 @@ test('it lists the tools of a server at once when you connect it again after a w
   );
 });
 
+test('it lists the tools of a server at once while another server refuses its key', async () => {
+  const ctx = await setupTest();
+
+  const other = startStandInServer({
+    key: 'plum-plum-plum-plum',
+    tools: [
+      { listing: { name: 'prune_tree', inputSchema: { type: 'object' } }, answer: () => ({}) },
+    ],
+  });
+
+  const host = await startMCPHost([ctx.server.origin, other.origin]);
+
+  await host.you.actByName('mcp.connect', {
+    server: 'shed',
+    url: ctx.server.url,
+    key: 'fig-fig-fig',
+  });
+
+  await waitFor(() => {
+    expect(host.lines.join('\n')).toContain('kernel.worker_failed');
+  });
+
+  await host.you.actByName('mcp.connect', {
+    server: 'orchard',
+    url: other.url,
+    key: 'plum-plum-plum-plum',
+  });
+
+  await waitFor(
+    () => {
+      expect(host.listTools('orchard')).toHaveLength(1);
+    },
+    { timeoutMs: 2000 },
+  );
+});
+
 test('it keeps no key in the log once the server is disconnected, even one that its address holds', async () => {
   const ctx = await setupTest();
 
