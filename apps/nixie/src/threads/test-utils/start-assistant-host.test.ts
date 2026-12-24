@@ -548,6 +548,32 @@ test('it cuts a request that carries a picture as soon as the user forgets the f
   }).toStrictEqual({ texts: ['What is this?', 'It is gone.'], carried: [true, false] });
 });
 
+test('it takes the name of a forgotten file out of a result that listed its message', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.upload('orchid-bed.png');
+
+  ctx.script(
+    { toolUses: [{ name: 'log_read', input: {} }] },
+    { text: 'A photo of a bed.' },
+    { text: 'Hello.' },
+  );
+
+  await ctx.post({ text: 'Look.', files: [file] });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  await ctx.settle();
+  await ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
+  await ctx.post({ text: 'Hi.' });
+
+  expect({
+    named: ctx.requests.map((request) => JSON.stringify(request.messages).includes('orchid-bed')),
+    kinds: await ctx.readKindsHolding('orchid-bed'),
+  }).toStrictEqual({ named: [false, true, false], kinds: [] });
+});
+
 test('it answers a photo that comes with no words', async () => {
   const ctx = await setupTest();
   const file = await ctx.upload('beans.png');
