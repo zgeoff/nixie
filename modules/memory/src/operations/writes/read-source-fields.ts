@@ -18,7 +18,7 @@ export async function readSourceFields(
   const words = shown.map((source) =>
     source.isForgotten
       ? 'something forgotten since'
-      : (source.words ?? 'a record whose words nixie does not show here'),
+      : (source.words ?? "a record whose words nixie doesn't show here"),
   );
 
   return [{ label: sources.length === 1 ? 'Source' : 'Sources', value: words.join('\n') }];

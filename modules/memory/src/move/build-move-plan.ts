@@ -19,6 +19,7 @@ export type MovePlan =
 // from, so people/friends follows people to its new name. An item already under the target stays out
 // of the move, and a move with none left is refused.
 export function buildMovePlan(rows: readonly LabelRow[], input: MoveTopicInput): MovePlan {
+  const from = input.from;
   const to = input.to;
 
   const topic = pickTopicSpelling(
@@ -41,7 +42,7 @@ export function buildMovePlan(rows: readonly LabelRow[], input: MoveTopicInput):
   const moves = chosen.rows
     .map((row) => ({
       row,
-      toTopic: 'from' in input ? topic + getSubTopicSuffix(row.topic, input.from.topic) : topic,
+      toTopic: from === undefined ? topic : topic + getSubTopicSuffix(row.topic, from.topic),
     }))
     .filter(
       (move) =>
@@ -79,9 +80,9 @@ type Chosen =
   | Extract<MovePlan, { kind: 'refused' }>;
 
 function pickMovedRows(rows: readonly LabelRow[], input: MoveTopicInput): Chosen {
-  if ('from' in input) {
-    const from = input.from;
+  const from = input.from;
 
+  if (from !== undefined) {
     const matched = rows.filter(
       (row) => row.subject === from.subject && isUnderTopic(row.topic, from.topic),
     );

@@ -52,7 +52,7 @@ export function buildMoveTopic(
 
       const plan = buildMovePlan(rows, input);
       const moves = plan.kind === 'planned' ? plan.moves : [];
-      const itemIDs = 'items' in input ? input.items : moves.map((move) => move.row.itemID);
+      const itemIDs = input.items ?? moves.map((move) => move.row.itemID);
 
       return buildChangeImpact(
         NAME,
@@ -76,7 +76,7 @@ export function buildMoveTopic(
       return {
         sentence: `Move ${moves.length} memory ${moves.length === 1 ? 'item' : 'items'} to another topic`,
         fields: [
-          ...('from' in input ? [{ label: 'From', value: input.from.topic }] : []),
+          ...(input.from === undefined ? [] : [{ label: 'From', value: input.from.topic }]),
           { label: 'To', value: plan.kind === 'planned' ? plan.topic : input.to.topic },
           { label: 'Items', value: moves.map((move) => move.row.gist).join('\n') },
         ],
@@ -145,9 +145,9 @@ export function buildMoveTopic(
 function spellTopics(input: MoveTopicInput, topics: readonly string[]): MoveTopicInput {
   const to = { ...input.to, topic: pickTopicSpelling(input.to.topic, topics) };
 
-  return 'from' in input
-    ? { from: { ...input.from, topic: pickTopicSpelling(input.from.topic, topics) }, to }
-    : { items: input.items, to };
+  return input.from === undefined
+    ? { ...input, to }
+    : { ...input, from: { ...input.from, topic: pickTopicSpelling(input.from.topic, topics) }, to };
 }
 
 async function readMovePlan(

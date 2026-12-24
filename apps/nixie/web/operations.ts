@@ -3170,24 +3170,17 @@ declare module '@heynixie/contract' {
     // Files many memory items under another topic at once, and returns how many moved. Use it to rename a topic, to join two topics, or to gather items that belong together. To change one item, use memory_edit. A pinned item keeps its subject.
     // effects: memory.move-topic, memory.change-owner, memory.change-shared, memory.change-self
     readonly 'memory.move-topic': {
-      readonly input:
-        | {
-            readonly from: {
-              readonly topic: string;
-              readonly subject: 'owner' | 'shared' | 'self';
-            };
-            readonly to: {
-              readonly topic: string;
-              readonly subject: 'owner' | 'shared' | 'self';
-            };
-          }
-        | {
-            readonly items: readonly string[];
-            readonly to: {
-              readonly topic: string;
-              readonly subject: 'owner' | 'shared' | 'self';
-            };
-          };
+      readonly input: {
+        readonly from?: {
+          readonly topic: string;
+          readonly subject: 'owner' | 'shared' | 'self';
+        };
+        readonly items?: readonly string[];
+        readonly to: {
+          readonly topic: string;
+          readonly subject: 'owner' | 'shared' | 'self';
+        };
+      };
       readonly output: {
         readonly kind: 'moved';
         readonly active: number;

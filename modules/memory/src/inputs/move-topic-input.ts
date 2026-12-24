@@ -21,17 +21,24 @@ const sourceTopic = z
 
 const source = z
   .strictObject({ topic: sourceTopic, subject })
-  .describe('A whole topic to move, retired items too.');
+  .describe('A whole topic to move, retired items too. Leave out items with it.');
 
 const movedItems = z
   .array(itemIDField)
   .min(1)
   .max(MAX_MOVED_ITEMS, { error: `set items to at most ${MAX_MOVED_ITEMS} IDs` })
-  .describe('Single items to move, by their IDs.');
+  .describe('Single items to move, by their IDs. Leave out from with it.');
 
-export const moveTopicInput = z.union([
-  z.strictObject({ from: source, to: target }),
-  z.strictObject({ items: movedItems, to: target }),
-]);
+// One of from and items, which the operation can say only in words: a model's tool takes one object.
+export const moveTopicInput = z
+  .strictObject({
+    from: source.exactOptional(),
+    items: movedItems.exactOptional(),
+    to: target,
+  })
+  .refine((input) => (input.from === undefined) !== (input.items === undefined), {
+    error: 'give exactly one of from and items',
+    abort: true,
+  });
 
 export type MoveTopicInput = z.infer<typeof moveTopicInput>;
