@@ -160,10 +160,10 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - a package named unlike its folder, a wildcard export, or a package with no `description`;
 - a workspace in `bun.lock` whose folder is gone, which `bun install --frozen-lockfile` lets
   through;
-- a name that the kernel's `.` or `./import` entry exports and no product code uses, apart from
-  `allowAll` and `AttemptContext`, and an `export *` in any of the kernel's entries. A use in a test
-  or a test helper doesn't count, so a type that only other packages' tests name goes in the
-  kernel's `./test-utils`.
+- a name that a kernel entry exports and no product code uses, apart from `allowAll` and
+  `AttemptContext`. A use in a test or a test helper counts only for the names of `./test-utils`, so
+  a type that only other packages' tests use goes there;
+- an `export *` in a kernel entry.
 
 `bun run typecheck` refuses an import of a path that a package's `exports` map doesn't list.
 

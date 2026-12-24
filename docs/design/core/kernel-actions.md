@@ -415,12 +415,14 @@ buildFieldSchema(type, 'input');
 
 ### Public names
 
-- The kernel's entries export each name by itself, and only a name that product code uses. Feature
-  authors build on these names, so a name that nothing uses is a promise with no reason.
-- `allowAll` and `AttemptContext` stay with no user: a distribution that wants no consent passes the
-  first as its policy, and a feature types an attempt that it writes as a function of its own with
-  the second.
-- A name that only other packages' tests use, such as `SendID`, is in `./test-utils`.
+- Export each name from the kernel's entries by itself, and from `.` and `./import` only a name that
+  product code uses. Feature authors build on these names, so don't promise them one that nothing
+  uses.
+- Keep `allowAll` and `AttemptContext` though no product code uses them. A distribution that wants
+  no consent passes `allowAll` as its policy, and a feature that writes an attempt as a function of
+  its own types it with `AttemptContext`.
+- Export a name that only other packages' tests use, such as `SendID`, from `./test-utils`. Delete a
+  helper there that nothing uses.
 
 ## Builder decides
 
