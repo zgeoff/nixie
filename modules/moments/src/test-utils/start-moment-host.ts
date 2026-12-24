@@ -1,5 +1,5 @@
 import type { ThreadCall } from '@heynixie/agent';
-import { seedDamagedPayload } from '@heynixie/events/test-utils';
+import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import type { ActionResult, Actor, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
@@ -13,6 +13,7 @@ import invariant from 'tiny-invariant';
 import { createMoments } from '../create-moments.ts';
 import type { MomentOptions } from '../types.ts';
 import { buildGarden } from './build-garden.ts';
+import { parseFound, parseKept, parseMomentPage } from './parse-moment-page.ts';
 
 const USER: Actor = { id: 'user', label: 'User' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
@@ -38,6 +39,18 @@ const THREAD_OPERATIONS = [
   'moments.find',
   'moments.read',
 ];
+
+interface KeepMore {
+  readonly title?: string;
+  readonly threadID?: string;
+}
+
+interface ReadMore {
+  readonly after?: string;
+
+  // The thread that reads, or you for the user. Left out, the conversation does.
+  readonly reader?: string;
+}
 
 // Moments on the real kernel, threads and search. home is the conversation and plan is a task's
 // thread, both run by the bench. What the agent would read back of a tool use comes from calls.
@@ -177,6 +190,12 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
     return outcome.promise;
   };
 
+  const restart = async () => {
+    current.parts = createParts();
+
+    current.host = await current.host.restart(current.parts.features, current.parts.services);
+  };
+
   const readRecord = (threadID: string): Promise<readonly RecordedMessage[]> =>
     current.host.read(current.parts.bench.feature, (tx) =>
       current.parts.service.readRecord(tx.wired, threadID, { limit: 200 }),
@@ -205,9 +224,57 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
   return {
     clock: started.clock,
     host: () => current.host,
-    you: () => current.host.capability(),
+    you: (operation: string, input: unknown) =>
+      current.host.capability().actByName(operation, input),
     actAs,
+
+    // Keeps a stretch as the thread, and returns what it read back.
+    keep: async (from: SubjectRef, to: SubjectRef, more: KeepMore = {}) => {
+      const kept = await actAs(more.threadID ?? 'home', 'moments.keep', {
+        first: from,
+        last: to,
+        title: more.title ?? 'Water',
+      });
+
+      return parseKept(kept);
+    },
+
+    // One page of a moment, tool uses included, as the thread or as the user reads it.
+    read: async (momentID: string, more: ReadMore = {}) => {
+      const input = {
+        momentID,
+        include: 'all',
+        ...(more.after === undefined ? {} : { after: more.after }),
+      };
+
+      const read =
+        more.reader === 'you'
+          ? await current.host.capability().actByName('moments.read', input)
+          : await actAs(more.reader ?? 'home', 'moments.read', input);
+
+      return parseMomentPage(read);
+    },
     readRecord,
+    readList: async (input: object) => {
+      const found = await current.host.capability().actByName('moments.find', input);
+
+      return parseFound(found);
+    },
+
+    // What the feature told the conversation, in words, or null for a message that was forgotten.
+    readTold: async () => {
+      const past = await inStep('home', (step) => step.readPast(null, 100));
+
+      return past
+        .filter((message) => message.type.startsWith('moments.'))
+        .map((message) => formatMessage(message));
+    },
+
+    // Starts again with every table built from the log.
+    rebuild: async () => {
+      await seedStaleProjections(started.store);
+      await restart();
+    },
 
     // Each says something on the thread, and returns the message.
     post: async (words: string, threadID = 'home') => {
@@ -301,14 +368,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
 
       await seedDamagedPayload(current.host.store, row.event_id);
     },
-    useModel: (threadID: string, model: string) =>
-      models.set(threadID, { provider: 'brook', model }),
     forgetModel: (threadID: string) => models.delete(threadID),
-    restart: async () => {
-      current.parts = createParts();
-
-      current.host = await current.host.restart(current.parts.features, current.parts.services);
-    },
   };
 }
 

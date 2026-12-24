@@ -1,0 +1,68 @@
+import { expect, test } from 'bun:test';
+import { startMomentHost } from '../test-utils/start-moment-host.ts';
+
+test('it links an item to a moment and takes the link away, and neither counts as an edit', async () => {
+  const ctx = await startMomentHost();
+  const message = await ctx.post('How is the bean bed?');
+  const kept = await ctx.keep(message, message);
+  const plant = await ctx.plant();
+
+  const link = { momentID: kept.momentID, itemID: plant };
+
+  await ctx.actAs('home', 'moments.link', link);
+
+  const linked = await ctx.read(kept.momentID);
+
+  await ctx.you('moments.unlink', link);
+
+  const unlinked = await ctx.read(kept.momentID);
+
+  expect([linked, unlinked]).toMatchObject([
+    { version: 1, editedAtMs: null, itemIDs: [plant] },
+    { version: 1, editedAtMs: null, itemIDs: [] },
+  ]);
+});
+
+test('it refuses a second link, a link that is not there, and an item that is not there', async () => {
+  const ctx = await startMomentHost();
+  const message = await ctx.post('How is the bean bed?');
+  const kept = await ctx.keep(message, message);
+  const plant = await ctx.plant();
+
+  const link = { momentID: kept.momentID, itemID: plant };
+
+  const missing = await ctx.you('moments.unlink', link);
+
+  await ctx.you('moments.link', link);
+
+  const again = await ctx.you('moments.link', link);
+
+  const unknown = await ctx.you('moments.link', {
+    ...link,
+    itemID: { type: 'garden.plant', id: 'none' },
+  });
+
+  expect([missing, again, unknown]).toMatchObject([
+    { kind: 'refused', refusal: { kind: 'not-linked' } },
+    { kind: 'refused', refusal: { kind: 'already-linked' } },
+    { kind: 'refused', refusal: { kind: 'no-such-item' } },
+  ]);
+});
+
+test('it loses the link once the item is forgotten, live and after a rebuild', async () => {
+  const ctx = await startMomentHost();
+  const message = await ctx.post('How is the bean bed?');
+  const kept = await ctx.keep(message, message);
+  const plant = await ctx.plant();
+
+  await ctx.you('moments.link', { momentID: kept.momentID, itemID: plant });
+  await ctx.you('garden.pull', { plant });
+
+  const live = await ctx.read(kept.momentID);
+
+  await ctx.rebuild();
+
+  const rebuilt = await ctx.read(kept.momentID);
+
+  expect([live.itemIDs, rebuilt.itemIDs]).toStrictEqual([[], []]);
+});

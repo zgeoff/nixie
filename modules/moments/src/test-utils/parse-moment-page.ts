@@ -1,5 +1,6 @@
+import type { ActionResult } from '@heynixie/kernel';
+import type { OverLimit } from '@heynixie/threads';
 import { z } from 'zod';
-import type { StepResult } from './start-moment-host.ts';
 
 const note = z.looseObject({ text: z.string() });
 const reflection = z.looseObject({ reflectionID: z.string(), text: z.string() });
@@ -17,17 +18,28 @@ const page = z.looseObject({
 });
 
 const kept = z.strictObject({ momentID: z.string(), version: z.int(), keptThisWeek: z.int() });
+const listed = z.looseObject({ momentID: z.string(), title: z.string().nullable() });
 
-// What a read or a keep returned. A result that isn't done fails the test with what it was.
-export function parseMomentPage(result: StepResult): z.infer<typeof page> {
+const found = z.strictObject({
+  moments: z.array(listed),
+  next: z.string().nullable(),
+  isMeaningReady: z.boolean(),
+});
+
+// What a read, a keep or a find returned. A result that isn't done fails the test with what it was.
+export function parseMomentPage(result: ActionResult | OverLimit): z.infer<typeof page> {
   return page.parse(pickDone(result));
 }
 
-export function parseKept(result: StepResult): z.infer<typeof kept> {
+export function parseKept(result: ActionResult | OverLimit): z.infer<typeof kept> {
   return kept.parse(pickDone(result));
 }
 
-function pickDone(result: StepResult): unknown {
+export function parseFound(result: ActionResult | OverLimit): z.infer<typeof found> {
+  return found.parse(pickDone(result));
+}
+
+function pickDone(result: ActionResult | OverLimit): unknown {
   if (result.kind !== 'done') {
     throw new Error(`the action ended ${JSON.stringify(result)}`);
   }

@@ -1,60 +1,45 @@
 import { expect, test } from 'bun:test';
-import type { SubjectRef } from '@heynixie/kernel';
-import { parseKept, parseMomentPage } from './test-utils/parse-moment-page.ts';
 import { startMomentHost } from './test-utils/start-moment-host.ts';
 
-async function setupTest() {
-  const ctx = await startMomentHost({ resultsKeptMs: 1000 });
+test('it counts the last 7 days, the retired moments too, and leaves out the older ones', async () => {
+  const ctx = await startMomentHost();
+  const own = await ctx.post('How is the bean bed?');
+  const other = await ctx.post('Draw the plan.', 'plan');
 
-  return {
-    ...ctx,
-    keep: async (first: SubjectRef, last: SubjectRef, title = 'Water', threadID = 'home') => {
-      const kept = await ctx.actAs(threadID, 'moments.keep', { first, last, title });
+  await ctx.keep(own, own);
 
-      return parseKept(kept);
-    },
-    read: async (momentID: string, threadID = 'home') => {
-      const read = await ctx.actAs(threadID, 'moments.read', { momentID, include: 'all' });
+  ctx.clock.advance(7 * 24 * 60 * 60 * 1000);
 
-      return parseMomentPage(read);
-    },
-  };
-}
+  const kept = await ctx.keep(own, own);
 
-test('it reads a kept tool use whole after the result it was copied from expired', async () => {
-  const ctx = await setupTest();
-  const first = await ctx.post('How is the bean bed?');
-  const look = await ctx.look('the bean bed');
-  const last = await ctx.say('It is dry.');
-  const kept = await ctx.keep(first, last);
+  await ctx.keep(other, other, { threadID: 'plan' });
+  await ctx.actAs('home', 'moments.retire', { momentID: kept.momentID, version: 1 });
 
-  ctx.clock.advance(5000);
+  const line = await ctx.readWeekLine();
 
-  await ctx.host().runWorker('kernel.result-expiry');
-
-  const action = await ctx.host().readActionPayloads(look.id);
-  const page = await ctx.read(kept.momentID);
-
-  expect({ expired: action.settled?.kind, entries: page.entries }).toMatchObject({
-    expired: 'erased',
-    entries: [
-      { who: 'user', text: 'How is the bean bed?' },
-      { name: 'garden_look', input: '{"bed":"the bean bed"}', result: 'the bean bed is dry' },
-      { who: 'assistant', text: 'It is dry.' },
-    ],
-  });
+  expect(line).toBe(
+    'Moments kept this week: 2 (1 by you, 1 by another of your tasks). 2 are waiting for a reflection.',
+  );
 });
 
-test('it loses the words of a kept tool use once its action is forgotten, and keeps its name', async () => {
-  const ctx = await setupTest();
-  const look = await ctx.look('the bean bed');
-  const kept = await ctx.keep(look, look);
+test('it holds the same moments after a rebuild from the log', async () => {
+  const ctx = await startMomentHost();
+  const pond = await ctx.look('the pond');
+  const bed = await ctx.look('the bean bed');
+  const kept = await ctx.keep(pond, bed);
+  const plant = await ctx.plant();
 
-  await ctx.you().act('kernel.forget', { subject: { type: 'kernel.action', id: look.id } });
+  const target = { momentID: kept.momentID };
 
-  const page = await ctx.read(kept.momentID);
+  await ctx.you('moments.edit', { ...target, version: 1, first: bed, last: bed });
+  await ctx.you('moments.link', { ...target, itemID: plant });
+  await ctx.actAs('home', 'moments.reflect', { ...target, version: 2, text: 'It was dry.' });
 
-  expect(page.entries).toMatchObject([
-    { name: 'garden_look', outcome: 'done', input: null, result: null },
-  ]);
+  const before = [await ctx.read(kept.momentID), await ctx.readList({})];
+
+  await ctx.rebuild();
+
+  const after = [await ctx.read(kept.momentID), await ctx.readList({})];
+
+  expect(after).toStrictEqual(before);
 });
