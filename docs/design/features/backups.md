@@ -221,9 +221,9 @@ From top to bottom, the page shows:
 5. Sign in with a new code, and check the listed tasks.
 6. Check that this is the time you want, then resume. The first backup after that replaces the keys.
    The backups that nixie took after the one you restored then never open again. Until then, you can
-   fetch one of those and restore it. Move the restored store aside first, because nixie refuses a
-   later backup while that store is in place. Anything you forgot after the newest backup in storage
-   then comes back.
+   fetch one of those and restore it. Move the restored store aside first, with every file whose
+   name starts with the store's, because nixie refuses a later backup while that store is in place.
+   Anything you forgot after the newest backup in storage then comes back.
 
 The newest keys open every older copy, so something you forgot since then stays forgotten.
 
