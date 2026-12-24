@@ -233,9 +233,9 @@ off, "Always allow", taps and "Approve all routine" are built. These are left:
   shows as its name, as today.
 - **One card by itself.** `/approvals/$question` shows one card, whatever became of it.
 - **A new card pops up.** It shows whole, above any page but this one, with a link that counts the
-  others. The card in front stays until you answer or dismiss it, so a newer one never lands under
-  your finger. Dismissing hides it in this tab, and it still waits on the page. It closes when you
-  answer it on another device. A card that you put off pops up when it returns.
+  others as actions. The card in front stays until you answer or dismiss it, so a newer one never
+  lands under your finger. Dismissing hides it in this tab, and it still waits on the page. It
+  closes when you answer it on another device. A card that you put off pops up when it returns.
 
 **The list** is flat today, with whole cards. It takes v1's parts, in this order:
 
@@ -254,8 +254,8 @@ Each card in the last three parts is one line that opens. It folds again once yo
 - A card that comes meanwhile, or comes back after you put it off, stands after all the others in a
   part of its own, "New since you opened this page". It takes its own part the next time you open
   the page.
-- No card pops up on this page, so a count of the new ones floats over its foot. Press it to go to
-  them.
+- No card pops up on this page, so a count of the new ones floats over its foot, such as "2 new
+  actions" or "1 new action". Press it to go to them.
 - **Approve all routine** leaves the new ones out, because you may not have seen them.
 
 **A card** gets back these touches of v1:
