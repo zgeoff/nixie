@@ -40,8 +40,7 @@ what.
   does what v1's off switch does.
 - **A task gets every tool a task may use, and memory, unless the assistant narrows it.** In v1 the
   assistant names each tool. Your rules are the limit. Whether a task with no list of skills gets
-  every skill too is a choice on [the skills page](skills.md#choices-only-you-can-make), and this
-  page is written for yes.
+  every skill too is a choice on [the skills page](skills.md), and this page is written for yes.
 - **A repeating task that names no tools asks as it goes.** v1 asks once at the start. That is
   choice 2 below.
 - **A task can't start a task.** v1 allows it when the starter names the tool. That is choice 3
@@ -517,8 +516,8 @@ await parts.work.begin(tx.wired, threadID, {
 ### The pages
 
 - **`/tasks`** opens with the button that pauses all of nixie. Below are the conversation, the tasks
-  that work, the region "Coding sessions" that [coding](coding.md#the-page) draws, and the tasks
-  that are held or wait for their next time. You can filter by state, and clear the filter.
+  that work, the region "Coding sessions" that [coding](coding.md) draws, and the tasks that are
+  held or wait for their next time. You can filter by state, and clear the filter.
 - Each task shows its state, its last activity, two lines of its brief, the trigger in words, its
   next time, how late this start came, whom it waits for, who waits for it, and how many of its
   actions are open. Its buttons are there too.
