@@ -257,6 +257,61 @@ test('it asks again after a pause and a resume dropped the key of a sign-in that
   });
 });
 
+test('it asks again after a pause of all of nixie dropped the key of a sign-in that waits', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const actionID = await ctx.askSignIn([ref]);
+  const approval = await ctx.readApproval();
+
+  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+
+  ctx.clock.advance(1000);
+
+  await ctx.you.act('kernel.pause', {});
+
+  ctx.clock.advance(1000);
+
+  await ctx.you.act('kernel.resume', {});
+  await ctx.you.act('kernel.answer', approval);
+
+  const again = await waitFor(async () => {
+    const next = await ctx.readApproval();
+
+    expect(next.questionID).not.toBe(approval.questionID);
+
+    return next;
+  });
+
+  expect({ again, typed: ctx.browser.typed }).toMatchObject({
+    again: { choice: 'approve' },
+    typed: [],
+  });
+});
+
+test('it drops the key of your own sign-in at once when a pause queues it, and asks again after the resume', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+  await ctx.you.act('kernel.pause', {});
+
+  const actionID = await ctx.signInWithTap(ctx.client, 'fern', [ref]);
+
+  // The resume comes at the time of the tap, so only a key that went at once is not there now.
+  await ctx.you.act('kernel.resume', {});
+
+  const again = await ctx.readApproval();
+
+  expect({ actionID, again, typed: ctx.browser.typed }).toMatchObject({
+    actionID: expect.any(String),
+    again: { choice: 'approve' },
+    typed: [],
+  });
+});
+
 test('it types a password whose key a waiting sign-in still holds', async () => {
   const ctx = await setupTest();
   const ref = await ctx.put('sow-deep-at-dawn');

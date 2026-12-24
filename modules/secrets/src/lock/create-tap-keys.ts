@@ -9,21 +9,30 @@ interface TapKey {
 
 interface HeldTapKey extends TapKey {
   readonly heldAtMs: number;
+
+  // Whether the call that brought the key still goes on, so the key is for what you do right now. An
+  // action that outlives its call waits, as one on a card does.
+  readonly isOfOpenCall: boolean;
 }
 
 interface Entry extends HeldTapKey {
   // null until the action that this call starts has its ID
   actionID: ActionID | null;
+  isOfOpenCall: boolean;
 }
 
 interface KeyHold {
   // Ties the key to the action that the call started.
   readonly note: (actionID: ActionID) => void;
   readonly getActionID: () => ActionID | null;
+
+  // Says that the call is over, so the key is now one of an action that waits.
+  readonly endCall: () => void;
   readonly drop: () => void;
 }
 
 export interface TapKeys {
+  // actionID is the action that waits for the key, or null for the one that this call starts.
   readonly hold: (given: TapKey, actionID: ActionID | null) => KeyHold;
 
   // The key that a tap gave this action for this lock, until its time is up.
@@ -61,7 +70,12 @@ export function createTapKeys(now: () => number): TapKeys {
     hold: (given, actionID) => {
       dropLapsed();
 
-      const entry: Entry = { ...given, heldAtMs: now(), actionID };
+      const entry: Entry = {
+        ...given,
+        heldAtMs: now(),
+        actionID,
+        isOfOpenCall: actionID === null,
+      };
 
       entries.add(entry);
 
@@ -70,6 +84,9 @@ export function createTapKeys(now: () => number): TapKeys {
           entry.actionID = started;
         },
         getActionID: () => entry.actionID,
+        endCall: () => {
+          entry.isOfOpenCall = false;
+        },
         drop: () => {
           dropWhere((held) => held === entry);
         },

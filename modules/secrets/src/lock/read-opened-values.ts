@@ -43,7 +43,7 @@ export async function readOpenedValues(
     throw new SecretRefusedError('one tap opens one lock, and these secrets are under two');
   }
 
-  const key = await readTapKey(tx, plan, actionID, lockID);
+  const key = await readTapKey(tx, { ...plan, reader: 'attempt' }, actionID, lockID);
 
   if (key === null) {
     return null;

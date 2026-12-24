@@ -6,10 +6,15 @@ import type { LockOptions, LocksReadTx } from './types.ts';
 interface HeldKeys {
   readonly keys: Pick<TapKeys, 'findKey'>;
   readonly options: LockOptions | null;
+
+  // The work that asks for the key: the action's own apply, or an attempt of its send, which waits in
+  // each hold.
+  readonly reader: 'apply' | 'attempt';
 }
 
 // The key that this action's tap brought for the lock, or null for none. A passkey that has ended, a
-// stop, and a pause of the work since the tap each take the key away.
+// stop, and a pause of the work since the tap each take the key away. A hold on all of nixie leaves
+// it to what you do right now.
 export async function readTapKey(
   tx: LocksReadTx,
   held: HeldKeys,
@@ -33,7 +38,10 @@ export async function readTapKey(
     return null;
   }
 
-  const isHeldBack = await readIsHeldBack(tx, held.options, actionID, entry.heldAtMs);
+  const isHeldBack = await readIsHeldBack(tx, held.options, actionID, {
+    heldAtMs: entry.heldAtMs,
+    isYoursNow: held.reader === 'apply' && entry.isOfOpenCall,
+  });
 
   if (isHeldBack) {
     return null;

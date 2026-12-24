@@ -514,6 +514,252 @@ test('it refuses a reveal of a locked secret without a key', async () => {
   expect(revealed).toMatchObject({ kind: 'refused', refusal: { kind: 'locked' } });
 });
 
+test('it opens a locked secret with your tap while all of nixie is paused', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+  await ctx.you.act('kernel.pause', {});
+
+  const revealed = await ctx.actWithTap(ctx.client, 'fern', 'secrets.reveal', { ref });
+
+  expect(revealed).toMatchObject({
+    run: { kind: 'ran' },
+    result: { kind: 'done', value: { value: 'sow-deep-at-dawn' } },
+  });
+});
+
+test('it opens a locked secret with your tap in a restored store before you resume', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+  await ctx.testHost.writeRestored({ copyID: 'copy-1', takenAtMs: 0 });
+
+  const revealed = await ctx.actWithTap(ctx.client, 'fern', 'secrets.reveal', { ref });
+
+  expect(revealed).toMatchObject({
+    run: { kind: 'ran' },
+    result: { kind: 'done', value: { value: 'sow-deep-at-dawn' } },
+  });
+});
+
+test('it opens a locked secret when a pause comes and goes between your tap and the reveal', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const act = { operation: 'secrets.reveal', input: { ref } };
+
+  const tap = await ctx.readTap(ctx.client, 'fern', act);
+
+  const acted: { result: unknown } = { result: null };
+
+  await ctx.service.runWithTapKey(tap.given, tap.for, async (noteAction) => {
+    await ctx.you.act('kernel.pause', {});
+
+    ctx.clock.advance(1000);
+
+    await ctx.you.act('kernel.resume', {});
+
+    acted.result = await ctx.you.act('secrets.reveal', act.input, { onStarted: noteAction });
+
+    return true;
+  });
+
+  expect(acted.result).toMatchObject({ kind: 'done', value: { value: 'sow-deep-at-dawn' } });
+});
+
+test('it unlocks a secret with your tap while all of nixie is paused', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+  await ctx.you.act('kernel.pause', {});
+
+  const unlocked = await ctx.actWithTap(ctx.client, 'fern', 'safe.unlock', { ref });
+  const view = await ctx.readView();
+
+  expect({ result: unlocked.result, locked: view.locked }).toMatchObject({
+    result: { kind: 'done' },
+    locked: 0,
+  });
+});
+
+test('it keeps a new secret under a lock with your tap while all of nixie is paused', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+  await ctx.you.act('kernel.pause', {});
+
+  const input = { value: 'water-the-beans', label: 'pond', lockWith: ref };
+
+  const added = await ctx.actWithTap(ctx.client, 'fern', 'safe.put', input);
+  const view = await ctx.readView();
+
+  expect({ result: added.result, locked: view.locked }).toMatchObject({
+    result: { kind: 'done' },
+    locked: 2,
+  });
+});
+
+test('it replaces a locked secret with your tap while all of nixie is paused', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+  await ctx.you.act('kernel.pause', {});
+
+  const input = { ref, value: 'water-the-beans' };
+
+  const replaced = await ctx.actWithTap(ctx.client, 'fern', 'safe.replace', input);
+  const revealed = await ctx.actWithTap(ctx.client, 'fern', 'secrets.reveal', { ref });
+
+  expect({ replaced: replaced.result, revealed: revealed.result }).toMatchObject({
+    replaced: { kind: 'done' },
+    revealed: { kind: 'done', value: { value: 'water-the-beans' } },
+  });
+});
+
+test('it finds no key for an unlock that waits while all of nixie is paused', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const actionID = await ctx.askUnlock(ref);
+
+  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+  await ctx.you.act('kernel.pause', {});
+
+  await expect(ctx.unlockAs(actionID, ref)).rejects.toThrow('that secret is locked');
+});
+
+test('it finds no key for an unlock that waited through a pause of all of nixie', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const actionID = await ctx.askUnlock(ref);
+
+  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+
+  ctx.clock.advance(1000);
+
+  await ctx.you.act('kernel.pause', {});
+
+  ctx.clock.advance(1000);
+
+  await ctx.you.act('kernel.resume', {});
+
+  await expect(ctx.unlockAs(actionID, ref)).rejects.toThrow('that secret is locked');
+});
+
+test('it drops the key of your own unlock once it waits on a card through a pause', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  ctx.asks.add('safe.unlock');
+
+  const asked = await ctx.actWithTap(ctx.client, 'fern', 'safe.unlock', { ref });
+  const approval = await ctx.readApproval();
+
+  ctx.clock.advance(1000);
+
+  await ctx.you.act('kernel.pause', {});
+
+  ctx.clock.advance(1000);
+
+  await ctx.you.act('kernel.resume', {});
+  await ctx.you.act('kernel.answer', approval);
+
+  const view = await ctx.readView();
+
+  expect({ asked: asked.result, locked: view.locked }).toMatchObject({
+    asked: { kind: 'asked' },
+    locked: 1,
+  });
+});
+
+test('it refuses a reveal with your tap for work that is itself held, also while all of nixie is paused', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const act = { operation: 'secrets.reveal', input: { ref } };
+
+  const tap = await ctx.readTap(ctx.client, 'fern', act);
+
+  const acted: { result: unknown } = { result: null };
+
+  await ctx.you.act('kernel.pause', {});
+  await ctx.holdTask();
+
+  await ctx.service.runWithTapKey(tap.given, tap.for, async (noteAction) => {
+    acted.result = await ctx.actForTask('secrets.reveal', act.input, noteAction);
+
+    return false;
+  });
+
+  expect(acted.result).toMatchObject({ kind: 'refused', refusal: { kind: 'locked' } });
+});
+
 test('it keeps a revealed value and the key of its tap in no row, event or log line', async () => {
   const ctx = await setupTest();
 
