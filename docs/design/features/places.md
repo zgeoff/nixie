@@ -75,10 +75,9 @@ export function createPlaces(options: PlacesOptions) {
   there. In v2 the [activity](activity.md) list shows it, and the places page shows the list as it
   stands.
 - **A block of an address also covers its forms with a plus part.** Blocking `robin@shop.example`
-  stops a mail to `robin+news@shop.example` too, and blocking that one stops
-  `robin+news+daily@shop.example`. In v1 it doesn't, and one more word in an address would get past
-  a block. A block of a form with a plus part leaves `robin@shop.example` open, so block that
-  address to stop them all. A known address still covers itself alone.
+  stops a mail to `robin+news@shop.example` too. Blocking a form with a plus part also stops the
+  longer forms of it, such as `robin+news+daily@shop.example`, and leaves the address before the
+  first plus open. A known address still covers itself alone.
 - **You can't block a public suffix**, such as `co.uk`, because a block covers every site under it.
 - **v2 lets you forget an entry for good**, as with every other record in nixie.
 
@@ -245,8 +244,9 @@ await places.isBlocked(wired, { kind: 'host', id: 'cdn.ads.example' }); // → {
   parent with no `*`. It opens no sealed text.
 - A keeper throws for an address, a number or a site that it can't read. Rules then takes the place
   as one that may be on the list: `deny-blocked` asks you, and no allow through `@known` covers it.
-  Your yes doesn't send it either, because nixie still can't tell whether the place is blocked. A
-  feature that sends gives rules the address alone, with no name around it.
+  Your yes doesn't send it either, because nixie still can't tell whether the place is blocked. So a
+  feature that sends gives rules the address alone, with no name around it. It refuses a bad address
+  or number itself, as [mail](mail.md) does, so you never get a card whose yes does nothing.
 - It answers for `address`, `phone-number` and each kind in `hostKinds`, and gives null for any
   other. Rules asks about the host of an origin by itself, so a block holds on any port.
 - If you say yes to the question on the [wallet](wallet.md) page, `hostKinds` and `deny-blocked`
