@@ -21,13 +21,14 @@ export async function resolveTypedWords(
 
   const shown = await resolveShownValue(parts, type.value, message.value, reader);
 
+  const formatWords =
+    (reader.isForUser === true ? type.formatUserWords : undefined) ?? type.formatWords;
+
   return wordOrRefuse(() => {
     const words = type.hasWords === true || text.is(message) ? pickText(shown.value) : null;
 
     const said =
-      type.formatWords === undefined
-        ? (words ?? JSON.stringify(shown.value))
-        : type.formatWords(shown.value);
+      formatWords === undefined ? (words ?? JSON.stringify(shown.value)) : formatWords(shown.value);
 
     // The parts are places in the words as they came, so they fit no other text.
     const pasted = said === pickText(message.value) ? pickPasted(message.value) : [];

@@ -1,5 +1,5 @@
 import type { ModelThreads } from '@heynixie/agent';
-import type { SubjectRef, WiredPort, WiredRead, WiredReadPort } from '@heynixie/kernel';
+import type { Actor, SubjectRef, WiredPort, WiredRead, WiredReadPort } from '@heynixie/kernel';
 import type { Threads, Waits } from '@heynixie/threads';
 import type { FindPrice, QuestionFamily, TaskTool } from '../types.ts';
 import type { TASK_MESSAGE_TYPES } from './messages/task-message-types.ts';
@@ -77,6 +77,9 @@ export interface CreateTasksOptions {
 
   // The user's configured name, such as your human.
   readonly ownerName: string;
+
+  // Whether an actor is the user, whose own page calls them you.
+  readonly isOwner: (actor: Actor) => boolean;
   readonly findPrice: FindPrice;
 
   // false while nixie knows no price for the tasks' model, so no dollar limit can be kept.

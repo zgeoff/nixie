@@ -93,6 +93,7 @@ function setupTest() {
       const rang = threads.messages.type({
         value: z.object({ rangAtMs: field.time(), note: field.outsideText() }),
         formatWords: (shown) => formatRing(String(shown.rangAtMs), shown.note),
+        formatUserWords: () => 'Somebody rang your bell.',
       });
 
       const offers = {

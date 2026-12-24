@@ -201,6 +201,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       ),
     listContextOperations,
     ownerName,
+    isOwner,
     prices: needs.modelChoice,
     wakeLimit: WAKE_LIMIT,
     rules: {

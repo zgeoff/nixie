@@ -6,10 +6,9 @@ import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { readRefusalCode } from '../../system/act/read-refusal-code.ts';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { describeMemoryError } from './describe-memory-error.ts';
 import { formatNoticeSummary } from './format-notice-summary.ts';
 import type { NoticeStatus } from './pick-notice-status.ts';
 import { pickNoticeStatus } from './pick-notice-status.ts';
@@ -92,6 +91,14 @@ interface EntryChangesProps {
   readonly notice: MemoryNoticeData;
 }
 
+// What the notice says for a refusal that reads otherwise under it.
+const refusals: Readonly<Record<string, string>> = {
+  STALE_VERSION: 'Nothing changed: this item changed after the notice.',
+  NOT_ACTIVE: 'Nothing changed: this item moved to another state after the notice.',
+  NOT_RETIRED: 'Nothing changed: this item moved to another state after the notice.',
+  PINNED_CORE_FULL: 'Nothing changed: the pinned core has no room for the text this brings back.',
+};
+
 function EntryChanges(props: EntryChangesProps): ReactNode {
   const notice = props.notice;
   const undo = usePress('memory.undo', notice);
@@ -135,22 +142,7 @@ function EntryChanges(props: EntryChangesProps): ReactNode {
       </div>
       <PressWait press={undo} />
       <PressWait press={retire} />
-      {change.isError ? <p role="alert">{describeRefusal(change.error)}</p> : null}
+      {change.isError ? <p role="alert">{describeMemoryError(change.error, refusals)}</p> : null}
     </>
   );
-}
-
-const refusals: Readonly<Record<string, string>> = {
-  NOT_FOUND: 'Nothing changed: this item is gone.',
-  STALE_VERSION: 'Nothing changed: this item changed after the notice.',
-  NOT_ACTIVE: 'Nothing changed: this item moved to another state after the notice.',
-  NOT_RETIRED: 'Nothing changed: this item moved to another state after the notice.',
-  PINNED_CORE_FULL: 'Nothing changed: the pinned core has no room for the text this brings back.',
-};
-
-function describeRefusal(error: unknown): string {
-  const code = readRefusalCode(error);
-  const refusal = code === null ? undefined : refusals[code];
-
-  return refusal ?? describePressError('The change did not finish.', error);
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { runMeter } from './run-meter.ts';
 
 const text = z.string();
 const flag = z.boolean();
@@ -9,7 +10,6 @@ const source = z.enum(['nixie', 'server', 'trigger']);
 const actions = z.array(z.object({ name: text, source }));
 const skipReason = z.enum(['held', 'running']);
 const waitBreak = z.enum(['match', 'source-gone', 'refused', 'missed', 'held']);
-const meter = z.enum(['turns', 'dollars', 'unpriced', 'no-price']);
 const runOutcome = z.enum(['done', 'failed', 'stopped']);
 const endState = z.enum(['done', 'failed', 'stopped', 'ended', 'skipped']);
 
@@ -23,7 +23,7 @@ export const WORK_SCHEMAS = {
   skipped: z.object({ waitID: text, reason: skipReason }),
   waitBroken: z.object({ reason: waitBreak }),
   metered: z.object({ turns: count, dollars: count }),
-  limitReached: z.object({ meter }),
+  limitReached: z.object({ meter: runMeter }),
 
   // null once a price is there again, which raises no limit.
   limitsRaised: z.object({ limits: meters.nullable() }),

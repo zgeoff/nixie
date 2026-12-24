@@ -1,4 +1,6 @@
 import { match } from 'ts-pattern';
+import { buildOwnerClauses } from '../../limits/build-owner-clauses.ts';
+import type { OwnerClauses } from '../../limits/build-owner-clauses.ts';
 import type { RunMeter, TaskWaitBreak } from '../../types.ts';
 import { renderGoneAction } from '../choice/render-gone-action.ts';
 import { renderWaitBreak } from '../triggers/render-wait-break.ts';
@@ -15,14 +17,14 @@ export interface TaskProblemFacts {
   // What it was given that has gone.
   readonly gone: readonly TaskAction[];
 
-  // The user's configured name.
-  readonly ownerName: string;
+  // The user's configured name, for a model, or null for the user's own page.
+  readonly ownerName: string | null;
 }
 
 // What keeps a task from working and what to do about it, or null.
 export function renderTaskProblem(facts: TaskProblemFacts): string | null {
   const problems = [
-    ...(facts.meter === null ? [] : [renderMeter(facts.meter, facts.ownerName)]),
+    ...(facts.meter === null ? [] : [renderMeter(facts.meter, buildOwnerClauses(facts.ownerName))]),
     ...(facts.isInterrupted ? ['It was interrupted. Send it a message to let it go on.'] : []),
     ...(facts.waitBreak === null ? [] : [renderNoStart(facts.waitBreak)]),
     ...facts.gone.map((action) => `${renderGoneAction(action)}.`),
@@ -31,29 +33,29 @@ export function renderTaskProblem(facts: TaskProblemFacts): string | null {
   return problems.length === 0 ? null : problems.join(' ');
 }
 
-function renderMeter(meter: RunMeter, owner: string): string {
-  const atMaximum = `If the limit is at the maximum for all tasks, ${owner} must raise the maximum first.`;
+function renderMeter(meter: RunMeter, owner: OwnerClauses): string {
+  const atMaximum = `If the limit is at the maximum for all tasks, ${owner.must} raise the maximum first.`;
 
   return match(meter)
     .with(
       'turns',
       () =>
-        `It used all the turns of its limit. It goes on only when ${owner} raises the limit. ${atMaximum}`,
+        `It used all the turns of its limit. It goes on only when ${owner.raises} the limit. ${atMaximum}`,
     )
     .with(
       'dollars',
       () =>
-        `It reached its dollar limit. It goes on only when ${owner} raises the limit. ${atMaximum}`,
+        `It reached its dollar limit. It goes on only when ${owner.raises} the limit. ${atMaximum}`,
     )
     .with(
       'unpriced',
       () =>
-        `It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or it ended without saying what it used. It goes on once ${owner} raises the limit. If the model has no price, ${owner} must also choose one with a known price. ${atMaximum}`,
+        `It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or it ended without saying what it used. It goes on once ${owner.raises} the limit. If the model has no price, ${owner.must} also choose one with a known price. ${atMaximum}`,
     )
     .with(
       'no-price',
       () =>
-        `It has a dollar limit, and nixie doesn't know what its model costs. It goes on once ${owner} chooses a model with a known price.`,
+        `It has a dollar limit, and nixie doesn't know what its model costs. It goes on once ${owner.chooses} a model with a known price.`,
     )
     .exhaustive();
 }

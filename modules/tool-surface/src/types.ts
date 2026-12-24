@@ -70,6 +70,9 @@ export interface PlacedReader {
   readonly zone: string;
   readonly threadID: string;
 
-  // The words go to the user's own page, so a read that fails is tried once.
+  // The words go to the user's own page.
   readonly isForUser?: true;
+
+  // A read that fails is not tried again.
+  readonly triesOnce?: true;
 }

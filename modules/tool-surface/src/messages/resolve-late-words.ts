@@ -67,7 +67,7 @@ async function resolveSettledWords(
 
   const outcome = await resolveToolOutcome(parts, {
     key: `${reader.isForUser === true ? 'the user' : reader.threadID}/result/${reader.messageID}`,
-    ...(reader.isForUser === true ? { maxTries: 1 } : {}),
+    ...(reader.triesOnce === true ? { maxTries: 1 } : {}),
     listing,
     result: late.result,
     threadID: reader.threadID,

@@ -44,7 +44,7 @@ export function makeMessageWording(parts: SurfaceParts): AgentSurface['wordMessa
     return parts.faults.wordOrHold<ThreadMessage>({
       key: `${readerName}/message/${message.id}`,
       source: `message ${message.id}`,
-      ...(reader.isForUser === true ? { maxTries: 1 } : {}),
+      ...(reader.triesOnce === true ? { maxTries: 1 } : {}),
       word: async () => {
         held.shortID = await parts.host.shortIDs.readShortID(base.source, wired);
 
@@ -91,6 +91,7 @@ async function resolveAuthored(
     zone,
     threadID: reader.threadID,
     ...(reader.isForUser === undefined ? {} : { isForUser: reader.isForUser }),
+    ...(reader.triesOnce === undefined ? {} : { triesOnce: reader.triesOnce }),
     findOperation: reader.findOperation,
   });
 }

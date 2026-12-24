@@ -58,9 +58,12 @@ export interface MessageReader {
   // The zone the message's times are shown in. Left out, it is the user's now.
   readonly zone?: string;
 
-  // The words go to the user's own page, and nothing keeps them. A read that fails then says so at
-  // once, where a thread's own reader tries again.
+  // The words go to the user's own page.
   readonly isForUser?: true;
+
+  // Nothing asks for the words again, so a read that fails says so at once, where a thread's own
+  // reader tries again.
+  readonly triesOnce?: true;
 }
 
 // What the words and the tools read of the host once it starts.

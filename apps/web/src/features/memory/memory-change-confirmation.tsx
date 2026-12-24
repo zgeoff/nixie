@@ -5,13 +5,13 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { describeMemoryError } from './describe-memory-error.ts';
 import { MemoryForgetLines } from './memory-forget-lines.tsx';
 import type { MemoryChange, MemoryItem } from './types.ts';
 
@@ -101,9 +101,7 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
       {presses.map((press) => (
         <PressWait key={press.name} press={press} />
       ))}
-      {write.isError ? (
-        <p role="alert">{describePressError('The change did not finish.', write.error)}</p>
-      ) : null}
+      {write.isError ? <p role="alert">{describeMemoryError(write.error)}</p> : null}
     </div>
   );
 }

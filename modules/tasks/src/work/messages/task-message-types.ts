@@ -1,6 +1,8 @@
 import { field } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { z } from 'zod';
+import { renderLimitNotice } from '../../limits/render-limit-notice.ts';
+import { runMeter } from '../state/run-meter.ts';
 
 const named = z.object({ name: z.string(), text: z.string() });
 const goneActions = z.object({ actions: z.array(z.string()) });
@@ -38,8 +40,21 @@ const failed = threads.messages.type({
 
 const limited = threads.messages.type({
   pickShownAs,
-  value: z.object({ text: z.string(), lastError: field.outsideText().nullable() }),
-  formatWords: (shown) => `${shown.text}${renderLastError(shown.lastError)}`,
+  value: z.object({
+    name: z.string(),
+    meter: runMeter,
+    usedTurns: z.int(),
+    limitTurns: z.int().nullable(),
+
+    // Why the run's turn failed as well, in nixie's own words.
+    failure: z.string().nullable(),
+    ownerName: z.string(),
+    lastError: field.outsideText().nullable(),
+  }),
+  formatWords: (shown) =>
+    `${renderLimitNotice(shown, shown.ownerName)}${renderLastError(shown.lastError)}`,
+  formatUserWords: (shown) =>
+    `${renderLimitNotice(shown, null)}${renderLastError(shown.lastError)}`,
 });
 
 // ownerName is the user's name at the start of a sentence.
