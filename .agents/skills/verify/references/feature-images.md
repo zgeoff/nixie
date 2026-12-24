@@ -23,9 +23,10 @@ each picture in one library, which the user browses on the Images page.
 
 ## How to drive it
 
-A stand-in draws every picture on `local`, so any key works. Open the page, and take the refs of the
-field "API key" and the button "Save" under "OpenAI" from the snapshot. Type a key and save it. The
-assistant has no tool for drawing until then:
+A stand-in draws every picture on `local`, so any key works. Saving a key takes a passkey, so add
+one first, as the [sign-in map](feature-sign-in.md) says. Open the page, and take the refs of the
+field "API key" and its "Save" under "OpenAI" from the snapshot. The assistant has no tool for
+drawing until you save a key there:
 
 ```wringer
 bun verify browser goto /images
