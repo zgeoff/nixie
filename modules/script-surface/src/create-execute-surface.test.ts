@@ -419,6 +419,13 @@ async function setupTest() {
 
       bindWords();
     },
+    crash: async () => {
+      current.parts = createParts();
+
+      running.host = await running.host.crash(current.parts.features, current.parts.services);
+
+      bindWords();
+    },
     waitForOutcome: () =>
       waitFor(() => {
         const [outcome] = outcomes;
@@ -750,6 +757,51 @@ test('it stops the script and closes its card when the user interrupts the turn'
   });
 });
 
+test('it stops the script of an interrupted turn when nixie restarts before the stop is stored', async () => {
+  const ctx = await setupTest();
+
+  const turn = new AbortController();
+
+  ctx.turns.signal = turn.signal;
+  ctx.outside.fetch = () => new Promise(() => {});
+
+  const replaying = ctx.pauseAt('replay');
+
+  await ctx.run(["await nixie.yard.fetch({ page: 'slow' })"]);
+
+  await replaying;
+
+  turn.abort();
+
+  await ctx.settle();
+  await ctx.crash();
+  await ctx.settle();
+
+  ctx.advance(1000);
+
+  await ctx.settle();
+
+  const [script] = await ctx.readScripts();
+
+  expect(script?.state).toBe('stopped');
+});
+
+test('it goes on with the script when nixie restarts while a turn waits for it', async () => {
+  const ctx = await setupTest();
+
+  const replaying = ctx.pauseAt('replay');
+
+  await ctx.run(["return nixie.yard.fetch({ page: 'news' })"]);
+
+  await replaying;
+
+  await ctx.crash();
+
+  const outcome = await ctx.waitForOutcome();
+
+  expect(outcome).toMatchObject({ kind: 'done', text: expect.stringContaining('the page news') });
+});
+
 test('it starts nothing more once the user has interrupted the turn', async () => {
   const ctx = await setupTest();
 
@@ -776,13 +828,15 @@ test('it starts nothing more once the user has interrupted the turn', async () =
 
   await replaying.promise;
 
-  turn.abort();
-
-  const outcome = await ctx.waitForOutcome();
-
   ctx.turns.uses = [];
 
+  turn.abort();
+
+  await ctx.settle();
+
   goOn.resolve();
+
+  const outcome = await ctx.waitForOutcome();
 
   await ctx.settle();
 
@@ -821,9 +875,11 @@ test('it calls off an action that the rules still judge when the user interrupts
 
   turn.abort();
 
-  const outcome = await ctx.waitForOutcome();
+  await ctx.settle();
 
   goOn.resolve();
+
+  const outcome = await ctx.waitForOutcome();
 
   await ctx.settle();
 
