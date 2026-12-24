@@ -31,9 +31,8 @@ export interface PendingInput {
 
   readonly selection: InputSelection;
 
-  // How an input method or a spelling fix goes about it: over the word that stands there, or by taking
-  // the word out first and then putting it back.
-  readonly rewrite: 'over' | 'take-out' | 'put-back' | null;
+  // whether an input method or a spelling fix gives back a word that may stand in the box, changed
+  readonly isRewrite: boolean;
 }
 
 export interface InputSelection {

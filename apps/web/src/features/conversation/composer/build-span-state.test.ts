@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildPendingInput } from './build-pending-input.ts';
 import { buildSpanState } from './build-span-state.ts';
+import type { SpanState } from './types.ts';
 
 test('it labels text typed after a paste as typed', () => {
   expect(
@@ -558,6 +559,64 @@ test('it labels what Safari puts back of your own word as typed, beside a paste'
       { end: 8, source: 'typed', start: 7 },
     ],
     text: 'PASTED 你',
+    hadOthersWords: true,
+  });
+});
+
+test.each([
+  ['unchanged', 'file', 'delete file'],
+  ['changed', 'files', 'delete files'],
+])(
+  'it keeps a pasted word marked when Safari composes it again and puts it back %s',
+  (_way, word, after) => {
+    const steps = [
+      { inputType: 'deleteByComposition', selectionStart: 7, selectionEnd: 11, text: 'delete ' },
+      { inputType: 'insertCompositionText', selectionStart: 7, selectionEnd: 7, text: 'delete ' },
+      { inputType: 'insertCompositionText', selectionStart: 7, selectionEnd: 7, text: after },
+      {
+        inputType: 'deleteCompositionText',
+        selectionStart: 7,
+        selectionEnd: 7 + word.length,
+        text: 'delete ',
+      },
+      { inputType: 'insertFromComposition', selectionStart: 7, selectionEnd: 7, text: after },
+    ];
+
+    const start: SpanState = {
+      spans: [{ end: 11, source: 'pasted', start: 0 }],
+      text: 'delete file',
+      hadOthersWords: true,
+    };
+
+    expect(
+      steps.reduce(
+        (state, step) => buildSpanState(state, buildPendingInput(step), step.text),
+        start,
+      ),
+    ).toStrictEqual({
+      spans: [{ end: after.length, source: 'pasted', start: 0 }],
+      text: after,
+      hadOthersWords: true,
+    });
+  },
+);
+
+test('it keeps a pasted word marked when an input method empties it and writes it again', () => {
+  const emptied = buildSpanState(
+    { spans: [{ end: 11, source: 'pasted', start: 0 }], text: 'delete file', hadOthersWords: true },
+    buildPendingInput({ inputType: 'insertCompositionText', selectionEnd: 11, selectionStart: 7 }),
+    'delete ',
+  );
+
+  expect(
+    buildSpanState(
+      emptied,
+      buildPendingInput({ inputType: 'insertCompositionText', selectionEnd: 7, selectionStart: 7 }),
+      'delete file',
+    ),
+  ).toStrictEqual({
+    spans: [{ end: 11, source: 'pasted', start: 0 }],
+    text: 'delete file',
     hadOthersWords: true,
   });
 });

@@ -13,6 +13,12 @@ export function buildSpanState(
   const picked = pickEdit(state, text, pending);
   const edit = picked.edit;
   const takesOthersWords = hasOthersWords(state.spans, edit);
+  const isRewrite = pending?.isRewrite === true;
+
+  // A marked part stays out until the rewrite puts letters back, in however many steps.
+  const hasTakenOthersWords =
+    isRewrite && edit.inserted === 0 && (takesOthersWords || state.hasTakenOthersWords === true);
+
   const spans = state.spans.flatMap((span) => splitSpan(span, edit));
 
   if (edit.inserted > 0) {
@@ -22,7 +28,7 @@ export function buildSpanState(
         hadOthersWords,
         hidesOthersWords:
           (!picked.isOwnText && takesOthersWords) ||
-          (pending?.rewrite === 'put-back' && state.hasTakenOthersWords === true),
+          (isRewrite && state.hasTakenOthersWords === true),
       }),
       start: edit.at,
     });
@@ -32,7 +38,7 @@ export function buildSpanState(
     spans: mergeSpans(spans),
     text,
     hadOthersWords,
-    ...(pending?.rewrite === 'take-out' && takesOthersWords ? { hasTakenOthersWords: true } : {}),
+    ...(hasTakenOthersWords ? { hasTakenOthersWords } : {}),
   };
 }
 
@@ -57,7 +63,7 @@ function pickEdit(state: SpanState, after: string, pending: PendingInput | undef
     return { edit: planEdit(before, after, null), isOwnText: false };
   }
 
-  return pending.rewrite === 'over' && hasOthersWords(state.spans, edit)
+  return pending.isRewrite && hasOthersWords(state.spans, edit)
     ? { edit: planEditWithin(before, after, edit), isOwnText: false }
     : { edit, isOwnText: true };
 }
