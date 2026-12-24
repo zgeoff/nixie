@@ -2224,7 +2224,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "6b68d84c8a02",
+          "digest": "3bcc075ea23a",
           "steps": [9]
         },
         {
@@ -2322,7 +2322,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "94f967d8d9a8",
+          "digest": "65034162c07f",
           "steps": [10]
         }
       ]
