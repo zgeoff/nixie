@@ -55,7 +55,7 @@ async function setupTest() {
       invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
 
       return Object.fromEntries(
-        listed.value.map((screen) => [String(screen.name), screen.sentLastMessage]),
+        listed.value.map((screen) => [screen.name, screen.sentLastMessage]),
       );
     },
   };

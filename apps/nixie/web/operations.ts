@@ -4748,7 +4748,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Returns every screen: your wall screens and the browsers that show a screen page, with whether each is on and online, its size, what it shows and its saved layouts. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. To see a screen as a picture, use screens_preview.
+    // Returns every screen: your wall screens and the browsers that show a screen page, with whether each is on and online, its size, what it shows and its saved layouts. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last.
     // effects: screens.list
     readonly 'screens.list': {
       readonly input: Readonly<Record<string, never>>;

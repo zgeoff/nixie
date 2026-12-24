@@ -2121,14 +2121,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_edit_widget",
-          "digest": "e097273c330a",
+          "digest": "e68f63101a5f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_edit_widget",
-          "digest": "e097273c330a",
+          "digest": "e68f63101a5f",
           "steps": [6]
         },
         {
@@ -2149,14 +2149,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_list",
-          "digest": "e5693ef4a191",
+          "digest": "10e3af0a3f70",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_list",
-          "digest": "e5693ef4a191",
+          "digest": "10e3af0a3f70",
           "steps": [6]
         },
         {
@@ -2345,14 +2345,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_write_widget",
-          "digest": "12000108c5b9",
+          "digest": "ccb228dc84d5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_write_widget",
-          "digest": "12000108c5b9",
+          "digest": "ccb228dc84d5",
           "steps": [6]
         }
       ]

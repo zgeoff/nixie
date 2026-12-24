@@ -40,7 +40,7 @@ export const widgetManifest = z.strictObject({
   packages: z
     .array(z.string().max(230))
     .max(WIDGET_LIMITS.packages)
-    .describe('Packages added with screens_add_package, such as chart.js@4.4.6.')
+    .describe('Packages that nixie holds, each with its exact version, such as chart.js@4.4.6.')
     .optional(),
   images: z
     .array(field.file({ types: ['image/*'] }))

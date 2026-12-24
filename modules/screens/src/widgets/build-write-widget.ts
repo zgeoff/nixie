@@ -24,7 +24,11 @@ const input = z.strictObject({
     .describe('An older revision of it to bring back, which put then changes.')
     .optional(),
   name: nameInput.optional(),
-  manifest: widgetManifest.optional(),
+  manifest: widgetManifest
+    .optional()
+    .describe(
+      'What the page takes, sends and loads. Leave it out for a page that does none of it.',
+    ),
   put: z
     .array(putInput)
     .max(WIDGET_LIMITS.files)
