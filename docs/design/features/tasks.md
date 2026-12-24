@@ -235,7 +235,10 @@ A task compares prices each Monday at 09:00, with a limit of 50 cents.
 5. **A model with no known price.** You choose another model for tasks. The next request would count
    nothing toward the 50 cents, so the task holds and says so.
 6. **A forget of the task.** Its brief, transcript and reports go, and its trigger stops firing at
-   once. The task ends, and an open ask of its own closes.
+   once. The task ends, and an open ask of its own closes. You can still read the result of creating
+   another task, though `tasks.create` opened this one to compare the names. For another task with a
+   `when`, nixie opens this one to draw the card too. So you lose a card of it that waits, its line
+   in the activity, and its result if nixie asked you first.
 7. **The trigger goes.** After an hour with nobody to offer it, `onWaitBroken` tells the assistant
    once. The wait goes on by itself when the trigger is back.
 
