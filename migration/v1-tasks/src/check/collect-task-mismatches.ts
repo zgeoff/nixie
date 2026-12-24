@@ -1,6 +1,7 @@
 import type { Mismatch } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
 import type { TaskWait } from '../schedule/pick-wait-input';
+import type { PlannedCap, PlannedTask } from '../types';
 
 // One v1 schedule the conversion carried over, with what its task must hold.
 export interface ConvertedTask {
@@ -10,7 +11,12 @@ export interface ConvertedTask {
   readonly actions: readonly string[];
   readonly isOngoing: boolean;
   readonly context: { readonly persona: boolean; readonly memory: boolean };
-  readonly wait: TaskWait;
+  readonly caps: readonly Pick<PlannedCap, 'operation' | 'most'>[];
+  readonly report: PlannedTask['report'];
+  readonly hasOwnNotes: boolean;
+
+  // null for a task that only a message starts.
+  readonly wait: TaskWait | null;
 
   // The time v1 last handled the schedule, which a repeat counts from.
   readonly afterMs: number;
@@ -96,13 +102,29 @@ function pickContentMismatch(expected: ConvertedTask, task: StagedTask): string 
     return 'its task reads another persona or memory than v1 gave it';
   }
 
-  const [wait] = task.waits;
+  const limits = isRecord(definition['limits']) ? definition['limits'] : {};
+  const uses = isRecord(limits['uses']) ? limits['uses'] : {};
 
-  if (task.waits.length !== 1 || !isWaitKept(expected.wait, wait)) {
+  if (
+    Object.keys(uses).length !== expected.caps.length ||
+    !expected.caps.every((cap) => uses[cap.operation] === cap.most)
+  ) {
+    return 'its task may use a tool more or less often than v1 let it';
+  }
+
+  if (definition['report'] !== expected.report) {
+    return 'its task reports in another way than in v1';
+  }
+
+  if (definition['ownNotes'] !== expected.hasOwnNotes) {
+    return "its task may write the assistant's own notes where v1 did not let it, or the other way round";
+  }
+
+  if (!isWaitListKept(expected.wait, task.waits)) {
     return 'its task waits for something else than the converted v1 schedule';
   }
 
-  if (expected.wait.on === 'time.repeats' && task.afterMs !== expected.afterMs) {
+  if (expected.wait?.on === 'time.repeats' && task.afterMs !== expected.afterMs) {
     return 'its task counts its times from another one than v1 last handled the schedule at';
   }
 
@@ -123,6 +145,14 @@ function collectActionNames(actions: unknown): readonly unknown[] {
   return Array.isArray(actions)
     ? actions.map((action: unknown) => (isRecord(action) ? action['name'] : action))
     : [];
+}
+
+function isWaitListKept(expected: TaskWait | null, stored: readonly unknown[]): boolean {
+  const [wait] = stored;
+
+  return expected === null
+    ? stored.length === 0
+    : stored.length === 1 && isWaitKept(expected, wait);
 }
 
 // The operation may fill defaults, so each field the conversion gave must be kept.

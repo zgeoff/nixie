@@ -85,7 +85,28 @@ export interface V1TaskSource {
   readonly keyDefinitionIDs: readonly string[];
 }
 
-// One armed task schedule, as the task it becomes.
+export interface TaskTool {
+  readonly name: string;
+  readonly operation: string;
+}
+
+export interface ToolOptions {
+  // The tools a v2 task may hold, or null when the target has no tasks feature.
+  readonly taskTools: readonly TaskTool[] | null;
+
+  // The v2 tool name of each v1 tool that v2 renamed, by its v1 name without the SDK prefix, such as
+  // reminder.set to reminders_set.
+  readonly toolRenames: Readonly<Record<string, string>>;
+}
+
+// The most that a run may use one tool.
+export interface PlannedCap {
+  readonly tool: string;
+  readonly operation: string;
+  readonly most: number;
+}
+
+// One armed task schedule, or one definition that only a message starts, as the task it becomes.
 export interface PlannedTask {
   readonly definitionID: string;
 
@@ -109,12 +130,16 @@ export interface PlannedTask {
   // which the import sets from v1's task run limits.
   readonly limits: { readonly turns?: number; readonly dollars?: number };
 
-  // What the v1 definition set and v2 has no match for, each as a phrase for the report.
+  readonly caps: readonly PlannedCap[];
+  readonly report: 'wake' | 'next-turn' | 'none';
+
+  // Whether it may write the assistant's own notes about itself.
+  readonly hasOwnNotes: boolean;
+
+  // What the v1 definition set and the import leaves out, each as a phrase for the report.
   readonly dropped: readonly string[];
 
-  // true when the definition left out when its report arrives, which one line of the report tells for
-  // every such task.
-  readonly hasDefaultReport: boolean;
+  // null for one that only a message starts.
   readonly trigger: unknown;
   readonly afterMs: number;
 

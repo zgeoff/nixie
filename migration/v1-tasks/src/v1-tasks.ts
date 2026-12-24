@@ -180,11 +180,7 @@ interface ConversionOutcome {
   readonly taskID: string | null;
 }
 
-const DEFAULT_REPORT_ITEM: ConversionItem = {
-  what: 'when a v1 task reports',
-  detail:
-    "v1 held a task's report for the conversation's next turn unless its definition said otherwise, and a v2 report wakes the conversation at once",
-};
+const NO_WAIT = { kind: 'input', input: null } as const;
 
 async function runConversion(
   source: V1Source,
@@ -206,7 +202,6 @@ async function runConversion(
   const keptTaskIDs = new Set<string>();
   const names = new Set<string>();
 
-  let hasMovedReport = false;
   const soleTaskIDs = collectSoleTaskIDs(plan.tasks);
   const userZone = options.ownerZone ?? 'UTC';
 
@@ -215,12 +210,18 @@ async function runConversion(
   }
 
   for (const task of plan.tasks.filter((planned) => !isSpentOneShot(planned))) {
-    const what = `v1 task schedule ${task.definitionID}`;
+    const what =
+      task.trigger === null
+        ? `v1 task ${task.definitionID}, which a message starts`
+        : `v1 task schedule ${task.definitionID}`;
 
-    const picked = pickWaitInput(task.trigger, {
-      userZone,
-      epochOffsetMinutes: readEpochOffsetMinutes(task, options.ownerZone),
-    });
+    const picked =
+      task.trigger === null
+        ? NO_WAIT
+        : pickWaitInput(task.trigger, {
+            userZone,
+            epochOffsetMinutes: readEpochOffsetMinutes(task, options.ownerZone),
+          });
 
     const issue =
       picked.kind === 'unrepresentable'
@@ -230,7 +231,10 @@ async function runConversion(
     if (picked.kind === 'unrepresentable' || issue !== null) {
       lists.unrepresentable.push({ what, detail: issue ?? '' });
 
-      counts.unrepresentable += 1;
+      if (task.trigger !== null) {
+        counts.unrepresentable += 1;
+      }
+
       continue;
     }
 
@@ -248,8 +252,6 @@ async function runConversion(
 
     if (outcome.list !== 'unrepresentable') {
       names.add(task.name.trim());
-
-      hasMovedReport ||= task.hasDefaultReport;
     }
 
     if (outcome.taskID !== null) {
@@ -264,6 +266,9 @@ async function runConversion(
         actions: collectActions(task, wait),
         isOngoing: task.isOngoing,
         context: task.context,
+        caps: task.caps,
+        report: task.report,
+        hasOwnNotes: task.hasOwnNotes,
         wait,
         afterMs: task.afterMs,
         v1TaskID,
@@ -279,15 +284,12 @@ async function runConversion(
 
     lists[outcome.list].push({ what, detail: `${detail}${formatDropped(outcome, task)}` });
 
-    counts[outcome.list] += 1;
+    if (task.trigger !== null) {
+      counts[outcome.list] += 1;
+    }
   }
 
   options.onTasks(taskIDs);
-
-  if (hasMovedReport) {
-    lists.unrepresentable.push(DEFAULT_REPORT_ITEM);
-  }
-
   lists.unrepresentable.push(...collectUnkeptTasks(plan.tasks, keptTaskIDs, soleTaskIDs));
 
   return {
@@ -432,8 +434,9 @@ async function writeCarriedAct(
   }
 }
 
-function buildCreateInput(task: PlannedTask, wait: TaskWait): Record<string, unknown> {
-  const hasLimits = task.limits.turns !== undefined || task.limits.dollars !== undefined;
+function buildCreateInput(task: PlannedTask, wait: TaskWait | null): Record<string, unknown> {
+  const uses = Object.fromEntries(task.caps.map((cap) => [cap.tool, cap.most]));
+  const limits = { ...task.limits, ...(task.caps.length === 0 ? {} : { uses }) };
   const hasWholeContext = task.context.persona && task.context.memory;
 
   const context = {
@@ -446,17 +449,19 @@ function buildCreateInput(task: PlannedTask, wait: TaskWait): Record<string, unk
     brief: task.brief,
 
     actions: collectActions(task, wait),
-    when: wait,
+    ...(wait === null ? {} : { when: wait }),
+    report: task.report,
+    ...(task.hasOwnNotes ? { ownNotes: true } : {}),
     ...(task.isOngoing ? { ongoing: true } : {}),
     ...(hasWholeContext ? {} : { context }),
-    ...(hasLimits ? { limits: task.limits } : {}),
+    ...(Object.keys(limits).length === 0 ? {} : { limits }),
   };
 }
 
 // Always named, since a task given no list gets every tool that a task may use. A named list says what
 // the task may wait for too, past the times that every task may.
-function collectActions(task: PlannedTask, wait: TaskWait): readonly string[] {
-  return wait.on === 'conversation.quiet' ? [...task.tools, wait.on] : task.tools;
+function collectActions(task: PlannedTask, wait: TaskWait | null): readonly string[] {
+  return wait?.on === 'conversation.quiet' ? [...task.tools, wait.on] : task.tools;
 }
 
 function pickConversionOutcome(result: ConversionResult): ConversionOutcome {
@@ -489,7 +494,7 @@ const SKIP_SENTENCES: Readonly<Record<SkipReason, string>> = {
 };
 
 interface OutcomeFacts {
-  readonly wait: TaskWait;
+  readonly wait: TaskWait | null;
   readonly afterMs: number;
   readonly nowMs: number;
   readonly userZone: string;
@@ -497,6 +502,12 @@ interface OutcomeFacts {
 
 // What happened to the schedule, and for a task, the times that came due since v1 last handled it.
 function formatOutcomeDetail(outcome: ConversionOutcome, facts: OutcomeFacts): string {
+  if (facts.wait === null) {
+    return outcome.taskID === null
+      ? outcome.detail
+      : `${outcome.detail}, which rests until you write to it`;
+  }
+
   const from = `${new Date(facts.afterMs).toISOString().slice(0, ISO_MINUTES)}Z`;
 
   if (outcome.list === 'pending') {

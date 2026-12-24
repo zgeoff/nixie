@@ -917,12 +917,7 @@ test('it says when the converted task runs, and accounts each task, reminder and
         },
       ],
       pending: [],
-      unrepresentable: [
-        {
-          what: 'when a v1 task reports',
-          detail: expect.stringContaining('a v2 report wakes the conversation at once'),
-        },
-      ],
+      unrepresentable: [],
     },
     accounts: expect.arrayContaining([
       {

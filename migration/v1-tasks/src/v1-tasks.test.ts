@@ -184,6 +184,14 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
       return result.value.tasks;
     },
 
+    readTask: async (taskID: string) => {
+      const result = await ownerCapability.actByName('tasks.read', { taskID });
+
+      invariant(result.kind === 'done', 'the owner reads a task');
+
+      return working.feature.operations['tasks.read'].output.parse(result.value);
+    },
+
     // The threads that tasks opened, by their IDs.
     listTaskThreads: async () => {
       const rows = await testHost.store.withReadTransaction((tx) =>
@@ -260,38 +268,78 @@ test('it carries an armed v1 schedule over through tasks.create as its definer, 
   });
 });
 
-test('it says once that reports come sooner than v1 sent them, for the tasks that set no time for theirs', async () => {
-  // v1 handled each the day before, so no long run of past times is walked.
+test('it carries caps, a report that stays and an open task that only a message starts, as they were in v1', async () => {
   const after = Date.parse('2026-03-01T12:00:00Z');
-  const form = '{"name":"Digest","brief":"Sum up the mail."}';
 
   const ctx = await setupTest(
     buildMockV1TaskSource({
       versions: [
-        buildMockV1VersionRow({ form }),
+        buildMockV1VersionRow({
+          form: '{"name":"Digest","brief":"Sum up the mail.","tools":["notes.list"],"maxCalls":{"notes.list":2},"report":"none"}',
+        }),
         buildMockV1VersionRow({
           definition_hash: 'h2',
           definition_id: 'tides',
-          form: '{"name":"Tides","brief":"Read the tides."}',
+          form: '{"name":"Tides","brief":"Know the tides.","wakeable":true}',
         }),
       ],
-      triggers: [
-        buildMockV1TaskTriggerRow({ after }),
-        buildMockV1TaskTriggerRow({ definition_id: 'tides', definition_hash: 'h2', after }),
-      ],
+      triggers: [buildMockV1TaskTriggerRow({ after })],
+      tasks: [buildMockV1TaskRow({ task_id: 'tides-1', definition_id: 'tides', state: 'waiting' })],
     }),
-    { kind: 'done', value: { taskID: 'task-1' } },
+    { kind: 'done', value: { taskID: 'tides-1' } },
   );
 
-  const report = await ctx.convert();
+  const report = await ctx.convertOnHost();
+  const listed = await ctx.readTasks();
+  const tasks = await Promise.all(listed.map((task) => ctx.readTask(task.taskID)));
 
-  expect(report.unrepresentable).toStrictEqual([
-    {
-      what: 'when a v1 task reports',
-      detail:
-        "v1 held a task's report for the conversation's next turn unless its definition said otherwise, and a v2 report wakes the conversation at once",
+  expect({
+    applied: report.applied,
+    rows: report.accounted,
+    tasks: tasks.map((task) => ({
+      taskID: String(task.taskID),
+      isOngoing: task.isOngoing,
+      startsOn: task.startsOn,
+      run: task.run,
+      reports: task.reports,
+      uses: task.limits.uses,
+    })),
+  }).toStrictEqual({
+    applied: [
+      { what: 'v1 task schedule digest', detail: expect.stringContaining('no run fell due since') },
+      {
+        what: 'v1 task tides, which a message starts',
+        detail: 'created as a task, which rests until you write to it',
+      },
+    ],
+    rows: {
+      trigger_definitions: {
+        kind: 'rows',
+        imported: 1,
+        skipped: 0,
+        pending: 0,
+        unrepresentable: 0,
+      },
     },
-  ]);
+    tasks: [
+      {
+        taskID: expect.any(String),
+        isOngoing: false,
+        startsOn: 'time.repeats',
+        run: null,
+        reports: 'none',
+        uses: { notes_list: 2 },
+      },
+      {
+        taskID: 'tides-1',
+        isOngoing: true,
+        startsOn: null,
+        run: null,
+        reports: 'next-turn',
+        uses: {},
+      },
+    ],
+  });
 });
 
 test('it lists a schedule the policy asks about as pending, with no catch-up, and its newest v1 task as kept by no task', async () => {
@@ -674,6 +722,7 @@ test('it gives a v1 schedule with no tools a task with none, never every task to
       brief: 'Sum up the mail.',
       actions: [],
       context: { memory: false },
+      report: 'wake',
       when: {
         on: 'time.repeats',
         match: {
@@ -867,7 +916,7 @@ test('it converts a due one-off and a repeating task that each run once at start
       .toSorted((first, second) => first.taskID.localeCompare(second.taskID)),
     runs: threads.map((threadID) => threadID.split('/').slice(0, 2).join('/')).toSorted(),
   }).toStrictEqual({
-    unrepresentable: ['when a v1 task reports', 'v1 task dentist-1'],
+    unrepresentable: ['v1 task dentist-1'],
     tasks: [
       { taskID: 'bins-1', state: 'done' },
       { taskID: 'meter-1', state: 'waiting' },
@@ -1052,7 +1101,7 @@ test('it leaves out the persona and memory a v1 task ran without, and lists the 
   const created = await ctx.convertOnHost();
 
   const dropped =
-    '. Its v1 definition set what v2 leaves out: the model heron, since v2 sets no model for a single task; sending no report, since every v2 task reports to the conversation';
+    '. Its v1 definition set what v2 leaves out: the model heron, so it runs on the usual one until you pick another on its page';
 
   expect({
     inputs: ctx.acts.map((act) => act.input),
