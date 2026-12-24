@@ -191,6 +191,37 @@ test('it loads a thumbnail once the tile is seen, and opens the full size on a p
   });
 });
 
+test('it opens the full size from the keyboard', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.openFile.mockResolvedValue({ kind: 'opened', file: new File(['x'], 'bed.png') });
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('bed', { name: 'bed.png', mediaType: 'image/png' })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  const open = await rendered.findByRole('button', { name: 'Open bed.png full size' });
+
+  // The three filters come before the first tile.
+  await user.tab();
+  await user.tab();
+  await user.tab();
+  await user.tab();
+
+  const isFocused = document.activeElement === open;
+
+  await user.keyboard('{Enter}');
+
+  const viewer = await rendered.findByRole('dialog', { name: 'bed.png' });
+
+  expect(isFocused).toBeTrue();
+  expect(viewer).toBeVisible();
+});
+
 test('it closes the full size on a press', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
