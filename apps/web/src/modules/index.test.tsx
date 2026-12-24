@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { isMatching } from 'ts-pattern';
 import { ActivityPage } from '../system/activity/activity-page.tsx';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../system/forget/constants.ts';
 import { LiveProvider } from '../system/live/live-provider.tsx';
@@ -168,6 +169,13 @@ test('it forgets a private code run whole once you open its result again, after 
       run: 'run-1',
     });
   });
+
+  // nixie notes each opening, so only your two presses may open the words
+  expect(
+    stub.calls.filter(
+      (call) => call.operation === 'kernel.result' && isMatching({ showPrivate: true }, call.input),
+    ),
+  ).toBeArrayOfSize(2);
 });
 
 test('it says that a question came from the conversation by name', async () => {
