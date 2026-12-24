@@ -1369,13 +1369,10 @@ test('it lists the files of the newest code run first, in the order of their pat
 
   invariant(first.kind === 'done', `the run ended ${first.kind}`);
 
-  const newest = await ctx.writeFile('out/chard.csv', '4');
+  const newest = await ctx.writeRun('out/chard.csv', '4');
   const listed = await ctx.user.actByName('files.list', { limit: 30 });
 
   const ordered = ctx.readRanFiles(first.value);
-
-  invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
-
   const [beans, kale, leeks] = ordered;
 
   invariant(
@@ -1383,17 +1380,45 @@ test('it lists the files of the newest code run first, in the order of their pat
     'the first code run wrote 3 files',
   );
 
-  const listedFile = z.object({ file: z.string(), name: z.string() });
-  const page = z.object({ files: z.array(listedFile), next: z.null() }).parse(listed.value);
+  const facts = {
+    mediaType: 'text/csv',
+    bytes: 1,
+    durationMs: null,
+    savedAtMs: 0,
+    feature: 'code',
+    threadID: 'conversation',
+  };
 
-  expect(page).toStrictEqual({
-    files: [
-      { file: newest, name: 'chard.csv' },
-      { file: beans, name: 'beans.csv' },
-      { file: kale, name: 'kale.csv' },
-      { file: leeks, name: 'leeks.csv' },
+  const firstRun = {
+    type: 'code.run',
+    id: z.looseObject({ run: z.string() }).parse(first.value).run,
+  };
+
+  expect(listed).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      files: [
+        {
+          ...facts,
+          file: newest.file,
+          name: 'chard.csv',
+          madeWith: { type: 'code.run', id: newest.run },
+        },
+        { ...facts, file: beans, name: 'beans.csv', madeWith: firstRun },
+        { ...facts, file: kale, name: 'kale.csv', madeWith: firstRun },
+        { ...facts, file: leeks, name: 'leeks.csv', madeWith: firstRun },
+      ],
+      next: null,
+    },
+    sources: [
+      { type: 'files.file', id: newest.file },
+      { type: 'code.run', id: newest.run },
+      { type: 'files.file', id: beans },
+      firstRun,
+      { type: 'files.file', id: kale },
+      { type: 'files.file', id: leeks },
     ],
-    next: null,
   });
 });
 
