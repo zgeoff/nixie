@@ -265,9 +265,9 @@ there to a copy of the code run.
 
 A kept stream can outlast one kind of forget. A program reads a file that an earlier code run wrote,
 or one that came with a message, and you then forget that code run or that message. The file goes,
-and so does what the later program printed, but the later code run's kept stream stays. Forget the
-file first, or forget the later code run, to remove the stream. The tables `code_runs` and
-`code_outputs` hold IDs alone, apart from one new column.
+and so does what the later program printed, but the later code run's kept stream stays. To remove
+that stream, forget the later code run. The tables `code_runs` and `code_outputs` hold IDs alone,
+apart from one new column.
 
 **Kept streams.** `code.ran` gains the clear field `streams`, the IDs from `files` that are kept
 streams. `code_outputs` gains the column `is_stream`, which `code.send-file` reads to refuse one.
