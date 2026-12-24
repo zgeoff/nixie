@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { runBackupCommand } from './run-backup-command.ts';
@@ -102,6 +102,53 @@ test.each([
   });
 
   expect([...started]).toStrictEqual([expected]);
+});
+
+test('it leaves a set to wait, with no failure for nixie, when a stop ends restic too', async () => {
+  const backupDir = createTempDir('nixie-backup-command').path;
+
+  const stopping = new AbortController();
+
+  const lines: string[] = [];
+
+  writeStagedSet(backupDir, { set: 1, logSeq: 100 });
+
+  const code = await runBackupCommand({
+    argv: ['loop'],
+    env: {
+      NIXIE_BACKUP_DIR: backupDir,
+      NIXIE_FILES_DIR: createTempDir('nixie-backup-command-files').path,
+      NIXIE_BACKUP_DATA_REPOSITORY: 's3:garden/data',
+      NIXIE_BACKUP_DATA_PASSWORD: 'data-word',
+      NIXIE_BACKUP_KEY_REPOSITORY: 's3:garden/keys',
+      NIXIE_BACKUP_KEY_PASSWORD: 'key-word',
+    },
+    clock: { now: () => 1000, sleep: () => Promise.resolve() },
+    openStop: () => stopping.signal,
+    print: (line) => {
+      lines.push(line);
+    },
+    startRestic: () => {
+      stopping.abort();
+
+      return Promise.resolve({ exitCode: 130, stdout: '', stderr: 'signal interrupt received' });
+    },
+  });
+
+  const names = readdirSync(backupDir, { recursive: true });
+
+  expect({
+    code,
+    receipts: names.filter((name) => String(name).endsWith('receipt.json')),
+    events: lines.map((line): unknown => JSON.parse(line)),
+  }).toStrictEqual({
+    code: 0,
+    receipts: [],
+    events: [
+      expect.objectContaining({ event: 'backup.loop_started' }),
+      expect.objectContaining({ event: 'backup.stopped' }),
+    ],
+  });
 });
 
 test('it refuses a loop with no backup folder, rather than looking for ever', async () => {

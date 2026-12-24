@@ -50,10 +50,43 @@ test('it prints one line for each backup of the data and the keys, the oldest fi
   ]);
 });
 
+test('it leaves out the data that nixie left behind at a restore, once newer keys are in storage', async () => {
+  const ctx = setupTest();
+  const kept = buildMockSnapshotMark({ publish: 1, logSeq: 100 });
+  const leftBehind = buildMockSnapshotMark({ publish: 2, logSeq: 200 });
+
+  const next = buildMockSnapshotMark({
+    publish: 3,
+    logSeq: 250,
+    lines: [
+      { lineID: 'first', fromSeq: 0 },
+      { lineID: 'restored', fromSeq: 101 },
+    ],
+  });
+
+  ctx.data.add({ snapshotID: 'data-kept', mark: kept, isUnfinished: false, paths: [] });
+  ctx.data.add({ snapshotID: 'data-left', mark: leftBehind, isUnfinished: false, paths: [] });
+  ctx.data.add({ snapshotID: 'data-next', mark: next, isUnfinished: false, paths: [] });
+  ctx.keys.add({ snapshotID: 'keys-next', mark: next, isUnfinished: false, paths: ['/keys.db'] });
+
+  const lines = await readSnapshotLines(ctx);
+
+  expect(lines.map((line): unknown => JSON.parse(line))).toStrictEqual([
+    expect.objectContaining({ snapshotID: 'data-kept' }),
+    expect.objectContaining({ snapshotID: 'data-next' }),
+    expect.objectContaining({ snapshotID: 'keys-next' }),
+  ]);
+});
+
 test('it leaves out what no fetch would take: a set cut short, and a snapshot of another program', async () => {
   const ctx = setupTest();
 
-  await ctx.keys.create();
+  ctx.keys.add({
+    snapshotID: 'keys-new',
+    mark: buildMockSnapshotMark(),
+    isUnfinished: false,
+    paths: ['/keys.db'],
+  });
 
   ctx.data.add({
     snapshotID: 'cut-short',
@@ -66,5 +99,7 @@ test('it leaves out what no fetch would take: a set cut short, and a snapshot of
 
   const lines = await readSnapshotLines(ctx);
 
-  expect(lines).toStrictEqual([]);
+  expect(lines.map((line): unknown => JSON.parse(line))).toStrictEqual([
+    expect.objectContaining({ snapshotID: 'keys-new' }),
+  ]);
 });

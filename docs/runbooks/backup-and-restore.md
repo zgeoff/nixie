@@ -65,7 +65,7 @@ keys, so no backup in storage opens what you forgot.
 4. Choose one password for the data repository and one for the key repository. Keep both somewhere
    safe, apart from the backups and beside your copy of the root key. Without all three, no backup
    in storage opens.
-5. Run the job as the user that nixie runs as, every few minutes from your scheduler. Give it
+5. Run the job every few minutes from your scheduler, as the user that nixie runs as. Give it
    nixie's `NIXIE_BACKUP_DIR` and `NIXIE_FILES_DIR`, the settings below, and the variables that
    restic needs for your storage, such as `AWS_ACCESS_KEY_ID`. Never give nixie the passwords or
    those variables.
@@ -77,8 +77,7 @@ keys, so no backup in storage opens what you forgot.
    Expect: a log line with `"event":"backup.published"`, and exit code 0. The job makes both
    repositories when it sends its first backup.
 
-   Without a scheduler, keep `nixie-backup loop` running instead. It looks for a copy every minute,
-   goes on after a failure, and ends when you stop it.
+   Without a scheduler, keep `nixie-backup loop` running instead.
 
 | Setting for the job                                            | What it holds                                                |
 | -------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -126,7 +125,8 @@ days.
    folder inside either one.
 2. To go back further than the newest backup, list the backups in storage, and copy the `snapshotID`
    of the one you want from a line whose `repository` is `data`. Its `time` is when nixie took the
-   copy, in UTC.
+   copy, in UTC. To go forward again after a restore, fetch a later backup before you resume nixie,
+   because the keys of the next backup don't open it.
 
    ```bash
    nixie-backup snapshots
@@ -139,9 +139,9 @@ days.
    nixie-backup fetch --to <backup_folder>
    ```
 
-   Expect: a log line with `"event":"backup.fetched"`. For an older backup, add
-   `--data-snapshot <snapshot_id>` with the ID from the list. The newest keys open that backup, so
-   what you forgot since then stays forgotten.
+   Expect: a log line with `"event":"backup.fetched"`. To go back further, add
+   `--data-snapshot <snapshot_id>` with the whole ID from the list. The newest keys open that
+   snapshot, so what you forgot since then stays forgotten.
 
 4. Put your copy of the root key at `NIXIE_ROOT_KEY_PATH`, then [restore](#restore) from
    `<backup_folder>`.

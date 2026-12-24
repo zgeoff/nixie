@@ -23,6 +23,12 @@ export async function runLoop(
     try {
       await runPass();
     } catch (error) {
+      if (options.stop.aborted) {
+        options.log('backup.stopped', { ...toErrorFields(error) });
+
+        return;
+      }
+
       options.log('backup.failed', { ...toErrorFields(error) }, 'error');
     }
 

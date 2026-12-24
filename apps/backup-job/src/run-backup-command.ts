@@ -62,7 +62,7 @@ export async function runBackupCommand(io: BackupCommandIO): Promise<number> {
   try {
     return await match(args)
       .with({ command: 'run' }, () => runLoggedPublish(repositories, read.settings, log))
-      .with({ command: 'loop' }, () => runPublishLoop(repositories, read.settings, io, log))
+      .with({ command: 'loop' }, () => runPublishLoop(read.settings, io, log))
       .with({ command: 'snapshots' }, () => writeSnapshotLines(repositories, io))
       .with({ command: 'fetch' }, (fetch) =>
         runLoggedFetch(
@@ -161,20 +161,37 @@ async function runLoggedPublish(
 }
 
 async function runPublishLoop(
-  repositories: Repositories,
   settings: JobSettings,
-  io: Pick<BackupCommandIO, 'clock' | 'openStop'>,
+  io: Pick<BackupCommandIO, 'clock' | 'openStop' | 'startRestic'>,
   log: Log,
 ): Promise<number> {
   // No later pass can find the setting, so the loop never starts.
   if (settings.backupDir === null) {
-    return runLoggedPublish(repositories, settings, log);
+    log('backup.refused', { reason: 'no-setting', detail: 'set NIXIE_BACKUP_DIR' }, 'error');
+
+    return 1;
   }
+
+  const stop = io.openStop();
+
+  // A terminal or a service manager can stop restic along with the job. Storage refused nothing then,
+  // so the set gets no receipt and waits for the next start.
+  const startStoppable: StartRestic = async (call) => {
+    const ended = await io.startRestic(call);
+
+    if (stop.aborted && ended.exitCode !== 0) {
+      throw new Error('the job was told to stop while restic ran');
+    }
+
+    return ended;
+  };
+
+  const repositories = openRepositories(settings, startStoppable, 'loop');
 
   await runLoop(() => runLoggedPublish(repositories, settings, log), {
     everyMs: settings.pollMs,
     clock: io.clock,
-    stop: io.openStop(),
+    stop,
     log,
   });
 
