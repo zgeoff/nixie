@@ -1123,11 +1123,13 @@ test('it ends with the work that started it', async () => {
 
   const [ended] = await ctx.readScripts();
 
-  expect({ result, questions, state: ended?.state, heard: ctx.heard }).toStrictEqual({
+  const isTold = ctx.heard.some((message) => message.type === 'scripts.ended');
+
+  expect({ result, questions, state: ended?.state, isTold }).toStrictEqual({
     result: expect.objectContaining({ value: expect.objectContaining({ state: 'stopped' }) }),
     questions: expect.objectContaining({ value: [] }),
     state: 'stopped',
-    heard: expect.not.arrayContaining([expect.objectContaining({ type: 'scripts.ended' })]),
+    isTold: false,
   });
 });
 

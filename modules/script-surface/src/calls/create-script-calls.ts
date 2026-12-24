@@ -428,7 +428,7 @@ async function resolveCall(
     ...(changed === null ? {} : { changed }),
     actionID: 'actionID' in result ? result.actionID : null,
     sources: collectSources(result),
-    isPrivate: 'isPrivate' in result && result.isPrivate === true,
+    isPrivate: 'isPrivate' in result && result.isPrivate,
   };
 }
 
