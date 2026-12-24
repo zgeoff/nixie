@@ -9,3 +9,4 @@ export { rulesModule } from '../features/rules/rules-module.tsx';
 export { spendingModule } from '../features/spending/spending-module.ts';
 export { tasksModule } from '../features/tasks/tasks-module.ts';
 export { vaultModule } from '../features/vault/vault-module.ts';
+export { webSearchModule } from '../features/web-search/web-search-module.ts';
