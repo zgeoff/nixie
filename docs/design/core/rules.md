@@ -141,6 +141,10 @@ interface ConsentOptions {
   // No card offers a standing rule for these effects, and no suggestion covers them.
   neverStanding: readonly Effect[];
 
+  // The types of thing that come and go, such as one run of a task. An action that uses one is judged
+  // by it, and no offered or suggested rule names it, so the rule lasts longer than the thing.
+  neverNamed: readonly string[];
+
   // The tap that approving an action takes, and that doing it yourself takes, by an effect or an
   // operation. One that widens access or always asks takes 'recent' when no name here says otherwise.
   // 'none' for the whole table: nixie has no way to take a tap, so nothing needs one.

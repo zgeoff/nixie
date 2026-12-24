@@ -116,6 +116,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       alwaysAsk: [],
       neverAsk: [],
       neverStanding: [],
+      neverNamed: [],
       tapLevels,
       isPresent: (presence, level) => presence.evidence === 'fresh' || presence.evidence === level,
       latestWordWins: true,
@@ -2315,6 +2316,25 @@ test('it offers no standing rule for an effect that never gets one', async () =>
   expect(asked.reason?.detail).toStrictEqual({
     answerTakes: 'none',
     held: { by: 'no-rule', effects: ['desk.click'] },
+  });
+});
+
+test('it offers a rule that leaves out a thing that comes and goes', async () => {
+  const desk = await startDeskHost({ consent: { neverNamed: ['desk.account'] } });
+  const from = await desk.addAccount();
+  const asked = await desk.assistant.act('desk.mail', { from, to: 'kim@mail.example' });
+
+  invariant(asked.kind === 'asked' && isRecord(asked.reason?.detail), asked.kind);
+
+  const offered = ruleBodySchema.parse(asked.reason.detail['always']);
+
+  expect(offered).toStrictEqual({
+    name: 'always desk.mail',
+    ruling: 'allow',
+    effects: ['desk.mail'],
+    actors: ['assistant'],
+    checks: expect.toBeArray(),
+    impact: expect.toBeObject(),
   });
 });
 
