@@ -21,7 +21,8 @@ const line = css({
 
 const link = css({ color: 'link', textDecoration: 'underline' });
 
-// Says on every page that a backup failed or is late, and opens the page of the backups.
+// Says on every page that a backup failed or is late, and before a resume, what the resume ends. It
+// opens the page of the backups.
 export function BackupNotice(): ReactNode {
   const nixie = useNixieClient();
   const read = useQuery(buildOperationQuery(nixie, 'backups.read', {}));
@@ -34,13 +35,30 @@ export function BackupNotice(): ReactNode {
     }
   });
 
-  if (read.data?.state !== 'on' || read.data.notice === null) {
+  if (read.data?.state !== 'on') {
+    return null;
+  }
+
+  const backups = read.data;
+
+  if (backups.notice === null && !backups.waitsForResume) {
     return null;
   }
 
   return (
     <p className={line} role="alert">
-      <NoticeSentence notice={read.data.notice} waitsForResume={read.data.waitsForResume} />{' '}
+      {backups.notice === null ? null : (
+        <>
+          <NoticeSentence notice={backups.notice} waitsForResume={backups.waitsForResume} />{' '}
+        </>
+      )}
+      {backups.waitsForResume ? (
+        <>
+          Do you want a backup from after the one you restored? Restore it before you resume. Soon
+          after you resume, nixie replaces the keys, and those backups can never be opened
+          again.{' '}
+        </>
+      ) : null}
       <Link className={link} to="/backups">
         See your backups
       </Link>

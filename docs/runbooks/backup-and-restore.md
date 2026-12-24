@@ -125,8 +125,7 @@ days.
    folder inside either one.
 2. To go back further than the newest backup, list the backups in storage, and copy the `snapshotID`
    of the one you want from a line whose `repository` is `data`. Its `time` is when nixie took the
-   copy, in UTC. To go forward again after a restore, fetch a later backup before you resume nixie,
-   because the keys of the next backup don't open it.
+   copy, in UTC.
 
    ```bash
    nixie-backup snapshots
@@ -183,7 +182,10 @@ Before you confirm, copy out any set in the warning that you want to keep.
    runs. For the reason, read [decision 0079](../decisions/0079-a-restored-store-starts-held.md).
 5. Sign each device in again with a code from `nixie enrol-code`. The first start signed every
    device out, so a device that you signed out after the backup can't get back in.
-6. To run the held work again, press **Resume nixie** in the banner the web client shows on every
+6. Check that this is the time you want. Soon after you resume, nixie sends a backup whose keys
+   replace the ones in storage, and the backups from after the one you restored can never be opened
+   again. To go to one of those, restore it now.
+7. To run the held work again, press **Resume nixie** in the banner the web client shows on every
    page.
 
 With a store at the data path, the restore keeps that store's newer keys, so what you forgot since
@@ -208,7 +210,7 @@ When `nixie start` refuses a store because of the release you changed to, read h
 
 When the restore's last line says that nixie starts held, nixie ran or was restored after it took
 the copy, or had not started since an earlier restore. Start the release you had, then resume nixie
-as step 6 of [Restore](#restore) says.
+as step 7 of [Restore](#restore) says.
 
 ## After a forget
 

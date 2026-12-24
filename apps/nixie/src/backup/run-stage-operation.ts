@@ -1,6 +1,7 @@
 import type { StageBackupAnswer } from '@heynixie/contract/host';
 import { P, match } from 'ts-pattern';
 import type { NixieHost } from '../start/open-nixie-host.ts';
+import { RESUME_WARNING } from './constants.ts';
 
 // Asks the host for a backup as the host command, so the rules judge it, and says what came of it in
 // the host contract's words.
@@ -27,7 +28,7 @@ export async function runStageOperation(
     .with({ kind: 'refused', refusal: { code: 'restore-waits' } }, () => ({
       kind: 'refused',
       reason: 'restore-waits',
-      detail: 'nixie was restored and waits for you; resume it in the web app first',
+      detail: `nixie was restored and waits for you; resume it in the web app first. ${RESUME_WARNING}`,
     }))
     .with({ kind: 'denied' }, (denied) => ({
       kind: 'refused',

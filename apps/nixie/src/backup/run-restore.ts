@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import type { BackupRestoreRequest, RestoredBackup } from '@heynixie/store-sqlite';
+import { RESUME_WARNING } from './constants.ts';
 
 export interface RestoreCommand extends Omit<BackupRestoreRequest, 'warn'> {
   readonly print: (line: string) => void;
@@ -26,6 +27,11 @@ export async function runRestore(command: RestoreCommand): Promise<number> {
     : 'the store is as it was before the upgrade, with no new hold';
 
   print(`restored ${command.dataPath} from ${resolve(command.from)}; ${next}`);
+
+  // With backups off, nixie replaces no keys.
+  if (restored.isHeld && command.backupDir !== null) {
+    print(RESUME_WARNING);
+  }
 
   return 0;
 }
