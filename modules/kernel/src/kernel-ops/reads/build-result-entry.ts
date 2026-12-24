@@ -95,7 +95,7 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
         : null;
 
       // A result that is gone holds no words, so nothing opens then.
-      const isMarkedPrivate = result !== null && 'isPrivate' in result && result.isPrivate === true;
+      const isMarkedPrivate = result !== null && 'isPrivate' in result && result.isPrivate;
       const isResultOpened = isOpening && !isAsker && isMarkedPrivate;
 
       if (opened !== null || isResultOpened) {

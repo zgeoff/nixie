@@ -30,7 +30,6 @@ export function ForgetLines(props: ForgetLinesProps): ReactNode {
           {line.items.length === 0 ? null : (
             <ul className={items}>
               {line.items.map((item, index) => (
-                // oxlint-disable-next-line react/no-array-index-key -- two items can read the same, such as two private notes
                 <li key={index}>{item}</li>
               ))}
             </ul>
