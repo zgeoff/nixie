@@ -205,7 +205,9 @@ type Refused =
   approve. The assistant reads in its result which ones you marked. The kernel adds what you changed
   on the card to that result, so places keeps no list of what you took out.
 - The host commands are `places list`, `places mark-known` and `places unmark`, as in v1. Each
-  prints JSON. Unmarking refuses an ID that no known place has.
+  prints JSON. Unmarking refuses an ID that no known place has. They run `places.list`,
+  `places.mark` and `places.remove` through the host's one call, `act`. `HOST_ACTIONS` lists those
+  three, and the host socket refuses every other operation of places.
 - Your own places have no `placeID`, because nothing stores them.
 - `isYou` tells a change of yours from the assistant's. The assistant blocks only what is on the
   list, and gets `already` for a place that is blocked. You and the host commands may add a place.
