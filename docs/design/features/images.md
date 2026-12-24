@@ -117,6 +117,7 @@ interface ImagesOptions {
   // out, every imported picture counts as a photo.
   readonly isCodeFile?: WiredReadPort<[fileID: string], boolean>;
   readonly paid: PaidPort; // the port that spending fills
+  readonly clock: Clock; // times the waits between the tries of one draw
 }
 
 // Kept with settingsFor, and changed on the page.
@@ -165,6 +166,7 @@ const images = createImages({
   isOwner,
   isCodeFile: codeRuns.isCodeFile, // NEW in modules/code
   paid: spending.paidFor('images.draw'),
+  clock: options.clock,
 });
 
 // The screens feature gets images.library, so a saved preview goes into the library.
