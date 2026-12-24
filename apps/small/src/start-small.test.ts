@@ -14,11 +14,11 @@ import { installSmall } from './install-small.ts';
 import { startOnStore, startSmall } from './start-small.ts';
 import { listSmallSurfaces } from './surfaces/list-small-surfaces.ts';
 
-async function setupTest() {
+async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
   const folder = createTempDir('small-start').path;
   const files = { dataPath: join(folder, 'small.db'), rootKeyPath: join(folder, 'root.key') };
 
-  writeFileSync(files.rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
+  writeFileSync(files.rootKeyPath, rootKey);
 
   const lines: string[] = [];
 
@@ -203,5 +203,49 @@ test('it scrubs its root key, in each form that a text writes it', async () => {
       unpadded: '[secret removed]',
       base64url: '[secret removed]',
     }),
+  );
+});
+
+test('it scrubs a root key whose 32 bytes are text, as that text', async () => {
+  const ctx = await setupTest(new TextEncoder().encode('thistle-Barrow-7731-fennel-Gate9'));
+  const small = await ctx.start();
+
+  small.log('shed.said', { note: 'the key is thistle-Barrow-7731-fennel-Gate9' });
+
+  expect(ctx.lines.at(-1)).toBe(
+    JSON.stringify({ event: 'shed.said', note: 'the key is [secret removed]' }),
+  );
+});
+
+test('it scrubs a root key of text where JSON or a URL escapes it, and leaves its words alone', async () => {
+  const key = String.raw`thistle "Barrow"\7731 fennel-Gat`;
+
+  const ctx = await setupTest(new TextEncoder().encode(key));
+  const small = await ctx.start();
+
+  small.log('shed.said', {
+    json: JSON.stringify({ key }),
+    url: `https://shed.test/?key=${encodeURIComponent(key)}`,
+    words: 'thistle, Barrow and fennel by the Gate',
+  });
+
+  expect(ctx.lines.at(-1)).toBe(
+    JSON.stringify({
+      event: 'shed.said',
+      json: '{"key":"[secret removed]"}',
+      url: 'https://shed.test/?key=[secret removed]',
+      words: 'thistle, Barrow and fennel by the Gate',
+    }),
+  );
+});
+
+test('it starts with a root key of words and spaces that the mark for a secret holds', async () => {
+  const ctx = await setupTest(new TextEncoder().encode('secret removed'.padEnd(32)));
+  const small = await ctx.start();
+
+  small.log('shed.said', { note: 'the secret removed the weeds' });
+
+  expect(ctx.lines.at(-1)).toBe(
+    JSON.stringify({ event: 'shed.said', note: 'the secret removed the weeds' }),
   );
 });

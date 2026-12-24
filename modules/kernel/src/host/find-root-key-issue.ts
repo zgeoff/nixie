@@ -12,7 +12,10 @@ export function findRootKeyIssue(
   const isLeft = rootKeyTexts.some((text) => {
     const payload = plan.scrubPayload({ kind: 'kernel.root-key', clear: {}, payload: { text } });
 
-    return plan.scrubText(text).includes(text) || JSON.stringify(payload).includes(text);
+    // a quote or a backslash in the key is escaped in the payload's JSON
+    const inJSON = JSON.stringify(text).slice(1, -1);
+
+    return plan.scrubText(text).includes(text) || JSON.stringify(payload).includes(inJSON);
   });
 
   return isLeft ? ISSUE : null;

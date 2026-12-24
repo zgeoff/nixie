@@ -43,6 +43,11 @@ test('it keeps the provider that a profile pins behind OpenRouter', () => {
 
 test.each([
   ['an address of its own', { base_url: 'https://models.orchard.test/v1' }, /only the deployment/u],
+  [
+    "a provider's address with another provider's API",
+    { api: 'openai-responses' },
+    /^it runs at the address of anthropic-key, which doesn't answer its API there: choose a model in the app$/u,
+  ],
   ['a pin at another provider', { provider_pin: 'orchard-eu' }, /only behind OpenRouter/u],
   ['a ChatGPT plan', { api: 'openai-responses', plan_login: true }, /ChatGPT plan/u],
   ['no model', { model: undefined }, /no model/u],
