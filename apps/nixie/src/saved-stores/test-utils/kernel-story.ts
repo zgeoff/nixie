@@ -56,6 +56,8 @@ async function writeEdited(nixie: StoryNixie): Promise<void> {
     edits: [{ path: ['text'], value: 'Turn the compost and water it' }],
   });
 
+  nixie.addRead({ operation: 'kernel.result', input: { actionID: question.actionID } });
+
   await nixie.runWorker(DUE);
 }
 

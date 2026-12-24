@@ -10,6 +10,7 @@ const KEPT = [
   'ledger',
   'gate',
   'gift-card',
+  'shed-door',
   'workbench',
   'potting-bench',
   'market-client',

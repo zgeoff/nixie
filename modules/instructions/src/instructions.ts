@@ -81,9 +81,13 @@ export function instructions(options: InstructionsOptions = {}) {
       impact: () => READ_IMPACT,
       describe: () => ({ sentence: 'Read the persona and prompt overrides', fields: [] }),
       apply: async (tx) => {
+        // This names each prompt as a source, so a forget reaches the answer too.
         const stored = await readStored(tx);
 
-        return done(toReadOutput(stored));
+        const held = new Map(current.list().map((entry) => [entry.itemID, entry]));
+
+        // The bodies that the prompts are rendered from, so one that nixie can't read shows here.
+        return done(toReadOutput(stored.flatMap((entry) => held.get(entry.item.id) ?? [])));
       },
     }),
 
@@ -190,7 +194,7 @@ export function instructions(options: InstructionsOptions = {}) {
   };
 }
 
-function toReadOutput(stored: readonly StoredPrompt[]): ReadOutput {
+function toReadOutput(stored: readonly Pick<StoredPrompt, 'version' | 'body'>[]): ReadOutput {
   const pickOverride = (prompt: 'session' | 'task') => {
     const found = stored.find(
       (entry) => entry.body.kind === 'override' && entry.body.prompt === prompt,
