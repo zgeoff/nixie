@@ -70,7 +70,10 @@ test('it refuses 51 changes before it looks at the note', async () => {
     changes: Array.from({ length: 51 }, () => change),
   });
 
-  expect(result.kind).toBe('invalid');
+  expect(result).toStrictEqual({
+    kind: 'invalid',
+    issues: [expect.objectContaining({ path: ['changes'] })],
+  });
 });
 
 test('it withdraws a waiting edit when the note changes, and the assistant can ask again', async () => {

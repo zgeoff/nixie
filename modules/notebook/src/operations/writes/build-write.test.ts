@@ -49,20 +49,24 @@ test('it writes a note with every field, and gives its ID and version', async ()
 });
 
 test.each([
-  ['neither a text nor a checklist', { title: 'Beds' }],
-  ['a text and a checklist', { title: 'Beds', body: 'x', checklist: [] }],
-  ['2 dates', { title: 'Beds', body: 'x', retireAt: 5, retireOn: '2031-07-01' }],
-  ['a title on 2 lines', { title: 'Beds\nRows', body: 'x' }],
-  ['a title of 201 characters', { title: 'x'.repeat(201), body: 'x' }],
+  ['neither a text nor a checklist', { title: 'Beds' }, ['body']],
+  ['a text and a checklist', { title: 'Beds', body: 'x', checklist: [] }, ['body']],
+  ['2 dates', { title: 'Beds', body: 'x', retireAt: 5, retireOn: '2031-07-01' }, ['retireOn']],
+  ['a title on 2 lines', { title: 'Beds\nRows', body: 'x' }, ['title']],
+  ['a title of 201 characters', { title: 'x'.repeat(201), body: 'x' }, ['title']],
   [
     '11 tags',
     { title: 'Beds', body: 'x', tags: Array.from({ length: 11 }, (_, index) => String(index)) },
+    ['tags'],
   ],
-] as const)('it calls %s an error', async (_what, input) => {
+] as const)('it calls %s an error', async (_what, input, path) => {
   const ctx = await startNotebookTestHost();
   const result = await ctx.assistant().actByName('notebook.write', input);
 
-  expect(result.kind).toBe('invalid');
+  expect(result).toStrictEqual({
+    kind: 'invalid',
+    issues: [expect.objectContaining({ path })],
+  });
 });
 
 test('it checks the length before the number of notes, and counts retired ones', async () => {
