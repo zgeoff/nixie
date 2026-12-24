@@ -49,6 +49,8 @@ import { listAllReach } from './list-all-reach.ts';
 import { makeRunWorker } from './make-run-worker.ts';
 import { manualClock } from './manual-clock.ts';
 import type { ManualClock } from './manual-clock.ts';
+import { readOpenedLog } from './read-opened-log.ts';
+import type { OpenedEvent } from './read-opened-log.ts';
 import { testKernelContexts } from './test-kernel-contexts.ts';
 
 // An actor whose role is its ID, unless the test names another role.
@@ -165,6 +167,9 @@ export interface TestHost<Ops extends OperationMap> {
 
   // The payload of each event of one kind, in log order, as the log keeps it.
   readonly readKindPayloads: (kind: string) => Promise<readonly PayloadRead[]>;
+
+  // Every event that still holds words, with each sealed part opened.
+  readonly readOpenedLog: () => Promise<readonly OpenedEvent[]>;
   readonly read: <S extends Scope, T>(
     feature: Feature<S>,
     work: (tx: ReadTx<S>) => Promise<T>,
@@ -424,6 +429,7 @@ async function startOnStore<
 
         return payloads;
       }),
+    readOpenedLog: () => readOpenedLog(opened.context),
     runWorker,
     restart: async (features, services) => {
       if (handle.ended === 'crashed') {

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { defineFeature } from '@heynixie/kernel';
-import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { forgetAndReadTraces, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { createModels } from '../create-models.ts';
@@ -61,7 +61,16 @@ async function setupTest(options: { bytes?: number; known?: readonly string[] } 
   const act = (operation: string, input: object) =>
     testHost.capability().actByName(operation, input);
 
+  const readBody = async (requestID: string) => {
+    const read = await parts.models.copies?.readCopyBody(requestID, {
+      read: testHost.host.readPorts,
+    });
+
+    return read?.kind === 'read' ? new TextDecoder().decode(read.bytes) : (read?.kind ?? null);
+  };
+
   return {
+    testHost,
     outside,
     act,
     clock: testHost.clock,
@@ -104,12 +113,19 @@ async function setupTest(options: { bytes?: number; known?: readonly string[] } 
         { read: testHost.host.readPorts, write: testHost.host.writePorts },
       );
     },
-    readBody: async (requestID: string) => {
-      const read = await parts.models.copies?.readCopyBody(requestID, {
-        read: testHost.host.readPorts,
-      });
+    readBody,
 
-      return read?.kind === 'read' ? new TextDecoder().decode(read.bytes) : (read?.kind ?? null);
+    // The body of each copy in the storage, opened, under its request's ID.
+    readBodies: async () => {
+      const bodies = new Map<string, string>();
+
+      for (const requestID of outside.held.keys()) {
+        const body = await readBody(requestID);
+
+        bodies.set(requestID, body ?? '');
+      }
+
+      return bodies;
     },
     restore: () => testHost.writeRestored({ copyID: 'backup-1', takenAtMs: 1_000_000 }),
     restart: async () => {
@@ -145,6 +161,22 @@ test('it removes the copy that quotes a message once the message is forgotten', 
     held: ['second'],
     body: 'missing',
   });
+});
+
+test('it leaves the words of a forgotten message in no event, no row and no copy', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write('gate');
+  await ctx.keep('always');
+  await ctx.send('first', 'You said: The gate code is 4417.');
+
+  const traces = await forgetAndReadTraces(ctx.testHost, {
+    words: 'gate code is 4417',
+    forget: () => ctx.forget('gate'),
+    readFiles: ctx.readBodies,
+  });
+
+  expect(traces).toStrictEqual({ before: ['log: garden.noted', 'file: first'], after: [] });
 });
 
 test('it leaves no file when a message is forgotten as the copy that quotes it is written', async () => {
