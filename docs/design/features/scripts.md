@@ -50,9 +50,9 @@ await act('code.read-sent', { fileIDs: ['fle_9c2e', 'fle_3k9a'] }); // => { sent
   one place, so `fileID` names either.
 - **A forgotten file gets the same answer as an unknown one.** The assistant hears that the file
   isn't open to it and may have been forgotten. The files service gives one answer for an unknown
-  file, a forgotten one and one that isn't the asker's. A short ID that names nothing at all gets a
-  different answer before that, so a thread that guesses one can learn that it exists, and never
-  what it names or whose it is.
+  file, a forgotten one and one that isn't the asker's. A short ID that names nothing nixie knows,
+  or names something other than a file, gets a different answer before that. So a thread that
+  guesses one can learn that it exists, and never what it names or whose it is.
 - **A forget during a code run lets the program end, and then keeps nothing of it,** when the
   forgotten thing was an input. v1 destroys the sandbox when you forget the conversation. nixie
   still does that when you forget or stop the thread that asked.
@@ -60,6 +60,10 @@ await act('code.read-sent', { fileIDs: ['fle_9c2e', 'fle_3k9a'] }); // => { sent
   go without asking, because all of them stay inside nixie and can be undone. v1 has a rule for a
   code run and one for a sent file. Your own rule on any of them still wins, and each change that a
   script makes meets your rules by itself.
+
+- **In an app with notes, you press once to read why a code run was refused or failed.** The
+  activity page keeps the reason closed, and the words of a card that waits, even when no note was
+  involved. A program that ran and ended with an error isn't one of these, so its output stays open.
 
 Scripts are an addition, which v1 doesn't have. The assistant writes one program in place of many
 single actions.
@@ -84,9 +88,9 @@ const codeRuns = code({
   clock,
   threadID: CONVERSATION_THREAD_ID, // shows you each file that is sent
   onFailure,
-  readNote: { subjectType: 'notebook.note', read: notes.readText }, // NEW, from the notebook
+  notes: { subjectType: 'notebook.note', read: notes.readText }, // NEW, from the notebook
   readSkill: skilling.readFolder, // NEW, from skills
-  readPage: { subjectType: 'web.page', read: web.readPageText }, // NEW, from web search and fetch
+  pages: { subjectType: 'web.page', read: web.readPageText }, // NEW, from web search and fetch
 });
 
 // NEW: code() returns { feature, isCodeFile }
@@ -125,8 +129,8 @@ them. The feature that owns the words decides whether this action may read them.
 // NEW, in the code module
 interface CodeOptions {
   // …image, clock, threadID, onFailure
-  readonly readNote?: CodeTextPort; // 'not-allowed' without notebook.read
-  readonly readPage?: CodeTextPort;
+  readonly notes?: CodeTextPort; // 'not-allowed' without notebook.read
+  readonly pages?: CodeTextPort;
   readonly readSkill?: WiredReadPort<[action: ActionOrigin, name: string], CodeSkill | null>;
 }
 
@@ -156,8 +160,8 @@ interface CodeSkill {
 
 | Port        | Who may read, as its own feature decides                                                           | What the program gets                         |
 | ----------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `readNote`  | an action for which `action.holds('notebook.read', [note])` is true, except you for a private note | the body of the current version, as Markdown  |
-| `readPage`  | the transcript that fetched the page, while the page is stored                                     | the stored text of the page, all parts joined |
+| `notes`     | an action for which `action.holds('notebook.read', [note])` is true, except you for a private note | the body of the current version, as Markdown  |
+| `pages`     | the transcript that fetched the page, while the page is stored                                     | the stored text of the page, all parts joined |
 | `readSkill` | a thread that has the skill on its own list, and you for every skill in force                      | every file of the skill, at its path          |
 
 - The app passes the subject type of a note and of a page beside the port. The assistant writes a
@@ -210,7 +214,7 @@ const codeRunOutput = z.object({
   isPrivate: z.boolean(),
 });
 
-// Only when the app wires readNote
+// Only when the app wires notes
 isPrivate: (_input, output) => output.isPrivate,
 ```
 
@@ -224,8 +228,8 @@ isPrivate: (_input, output) => output.isPrivate,
 - `isPrivate` is true when any note among the inputs is private. The activity page then keeps the
   output closed until you open it, as it does for a read of that note. This doesn't cover the files
   that the program wrote, or a later code run that reads them.
-- `code.run` declares `isPrivate` only when the app wires `readNote`. The kernel can't tell whether
-  a refused, failed or waiting call would have been private, so it closes every one of them on the
+- `code.run` declares `isPrivate` only when the app wires `notes`. The kernel can't tell whether a
+  refused, failed or waiting call would have been private, so it closes every one of them on the
   activity page for an operation that declares it. With notes, you therefore open a refused or
   failed code run to read why, even when it read no note.
 
@@ -257,8 +261,13 @@ Run a python program in a sandbox with no network
 
 The files service keeps each file as a copy of the code run, and a kept stream as a copy of each
 input too. A kept stream is what the program printed, and a forget of an input takes the code run's
-output but never goes on from there to a copy of the code run. The tables `code_runs` and
-`code_outputs` hold IDs alone, apart from one new column.
+output but never goes on from there to a copy of the code run.
+
+One case stays. A program reads a file that an earlier code run wrote, or one that came with a
+message, and you then forget that code run or that message. The file goes, and so does what the
+later program printed, but its kept stream stays. Forget the file first, or forget the later code
+run, to remove the stream. The tables `code_runs` and `code_outputs` hold IDs alone, apart from one
+new column.
 
 **Kept streams.** `code.ran` gains the clear field `streams`, the IDs from `files` that are kept
 streams. `code_outputs` gains the column `is_stream`, which `code.send-file` reads to refuse one.
@@ -269,7 +278,8 @@ The import marks v1's kept streams too, and leaves them off the Files page.
 Its subject is a new one, `code.send`. The new table `code_sends` holds the event's ID and the
 file's ID, and `code.read-sent` reads it. When a forget erases the event, its row goes, and so does
 the mark. The import writes the same event for each file that v1 sent, so an old file keeps its
-mark.
+mark. That event copies the code run and names no record of v1, so a forget of the code run keeps
+v1's own record of the send.
 
 Both need one migration at the end of the feature's list, and a new version of the projection.
 
@@ -315,12 +325,12 @@ still has two steps for them: what `execute` shows the model of the actions it c
 with models from other providers. Three lines of the app are left, and each waits for the feature
 that owns the words:
 
-- Pass `readNote`, once the notebook has `readText`. Refused and failed code runs then close on the
+- Pass `notes`, once the notebook has `readText`. Refused and failed code runs then close on the
   activity page.
 - Pass `readSkill`, once skills has `readFolder`.
-- Pass `readPage`, once web search and fetch has `readPageText`.
+- Pass `pages`, once web search and fetch has `readPageText`.
 
-Bring these v1 tests across, from `modules/connectors/src/code/`:
+These v1 tests came across, from `modules/connectors/src/code/`:
 
 - From `run-code-run.test.ts`:
   - `it previews the first four image files and stores all five`
@@ -335,12 +345,13 @@ Bring these v1 tests across, from `modules/connectors/src/code/`:
 - From `build-file-send-tool.test.ts`: `it refuses a kept stream of a code run`.
 - From `build-code-run-body-fields.test.ts`, the skills by name on the card.
 
-Write new tests for a private note, for 4 tables beside a chart, for a forget of a note during and
-after a code run, for each of the two faults, for a sent file in a nixie with no code image, for the
-mark of a sent file before and after a forget, for a kept stream that the import brings, and for
-`isCodeFile` on a file that a code run wrote, an imported one and one that you uploaded.
+New tests cover a private note, 4 tables beside a chart, a forget of a note during and after a code
+run, each of the two faults, a sent file in a nixie with no code image, the mark of a sent file
+before and after a forget, a kept stream that the import brings, and `isCodeFile` on a file that a
+code run wrote, an imported one and one that you uploaded.
 
-Extend the `code` map of `bun verify` with these journeys:
+Once the notebook and skills lend their words, extend the `code` map of `bun verify` with these
+journeys:
 
 - Ask for a chart of a note. The assistant describes the chart, sends it, and you open it.
 - Put a rule on code runs, ask again with a skill, and read the note and the skill on the card.
