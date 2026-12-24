@@ -89,7 +89,7 @@ export async function startMCPHost(origins: readonly string[]) {
     writeRule: async (body: RuleBody) => {
       const written = await you.act('rules.change', { kind: 'write', body });
 
-      invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+      invariant(written.kind === 'done', `the rule write ended ${JSON.stringify(written)}`);
     },
 
     // Has the assistant load tools by search, as it does on a model that can.
