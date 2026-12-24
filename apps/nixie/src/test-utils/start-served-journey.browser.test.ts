@@ -412,6 +412,40 @@ test('it marks for the model the line you paste into a message, and sends a pict
   );
 });
 
+test('it still marks a line you pasted and deleted once you undo that after a send', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'Noted again.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.view.click('textarea');
+  await page.view.type('Swap moved to Sat 9am');
+  await page.pressEditKeys('selectAll');
+  await page.pressEditKeys('cut');
+  await page.pressEditKeys('paste');
+  await page.pressEditKeys('selectAll');
+  await page.view.press('Backspace');
+  await page.view.type('Hello');
+  await page.view.press('Enter');
+  await page.waitForText('Noted.');
+
+  // the first undo takes back the word you sent, and the second the delete
+  await page.pressEditKeys('undo');
+  await page.pressEditKeys('undo');
+  await page.view.press('Enter');
+  await page.waitForText('Noted again.');
+
+  const read = ctx.readTexts(model.requests[1] ?? '{"messages":[]}').join('\n');
+
+  expect(read).toMatch(/<pasted [^>]*>Swap moved to Sat 9am<\/pasted /u);
+});
+
 test('it still marks a line you pasted once you delete it and undo that', async () => {
   const ctx = await setupTest();
 

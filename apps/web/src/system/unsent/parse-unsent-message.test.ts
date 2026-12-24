@@ -57,6 +57,22 @@ test('it reads a copy with only the fields every message needs', () => {
   });
 });
 
+test.each([
+  ['a span that it cannot read', [{ start: 0, end: 5, source: 'copied' }]],
+  ['no list of spans', 'all'],
+])('it counts the whole text as pasted when a copy holds %s', (_case, pasted) => {
+  const text = JSON.stringify({
+    clientActionID: 'press-1',
+    operation: 'conversation.post',
+    text: 'Water the ferns.',
+    pasted,
+    sessionID: 'session-1',
+    writtenAtMs: 1_800_000_000_000,
+  });
+
+  expect(parseUnsentMessage(text)?.pasted).toStrictEqual([{ start: 0, end: 16, source: 'pasted' }]);
+});
+
 test.each(['', 'not JSON', '[]'])('it reads no message from %j', (text) => {
   expect(parseUnsentMessage(text)).toBeNull();
 });

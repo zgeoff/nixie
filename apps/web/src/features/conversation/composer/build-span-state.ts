@@ -1,4 +1,4 @@
-import type { PendingInput, Span, SpanSource, SpanState } from './types.ts';
+import type { InputSelection, PendingInput, Span, SpanSource, SpanState } from './types.ts';
 
 // Maps the edit that the text shows onto the spans. When the browser's input event is missing or names
 // another place, the letters that changed say where, and pasted text among them must never read as
@@ -10,7 +10,7 @@ export function buildSpanState(
 ): SpanState {
   const source = pending?.source ?? 'restored';
   const hadOthersWords = state.hadOthersWords || source === 'pasted' || source === 'dropped';
-  const picked = pickEdit(state.text, text, pending?.selection);
+  const picked = pickEdit(state.text, text, pending?.selection ?? null);
   const edit = picked.edit;
   const spans = state.spans.flatMap((span) => splitSpan(span, edit));
 
@@ -39,19 +39,15 @@ interface PickedEdit {
   readonly isAtSelection: boolean;
 }
 
-function pickEdit(
-  before: string,
-  after: string,
-  selection?: PendingInput['selection'],
-): PickedEdit {
+function pickEdit(before: string, after: string, selection: InputSelection | null): PickedEdit {
   const edit = planEdit(before, after, selection);
 
-  return selection !== undefined && isEditAtSelection(edit, selection)
+  return selection !== null && isEditAtSelection(edit, selection)
     ? { edit, isAtSelection: true }
-    : { edit: planEdit(before, after), isAtSelection: false };
+    : { edit: planEdit(before, after, null), isAtSelection: false };
 }
 
-function planEdit(before: string, after: string, selection?: PendingInput['selection']): Edit {
+function planEdit(before: string, after: string, selection: InputSelection | null): Edit {
   const shorter = Math.min(before.length, after.length);
   const prefixBound = Math.min(shorter, selection?.start ?? shorter);
   const suffixBound = Math.min(shorter, before.length - (selection?.end ?? 0));
@@ -122,7 +118,7 @@ function countPrefix(before: string, after: string, limit: number): number {
     : length;
 }
 
-function isEditAtSelection(edit: Edit, selection: PendingInput['selection']): boolean {
+function isEditAtSelection(edit: Edit, selection: InputSelection): boolean {
   return (
     edit.inserted === 0 || (edit.at === selection.start && edit.at + edit.removed === selection.end)
   );

@@ -406,3 +406,44 @@ test('it labels what you type over a selected paste as typed', () => {
     hadOthersWords: true,
   });
 });
+
+test.each([
+  ['insertCompositionText', 'delete file', 'delete files'],
+  ['insertReplacementText', 'delete file', 'delete files'],
+])(
+  'it keeps a pasted word marked when %s takes it as its selection and adds to it',
+  (inputType, before, after) => {
+    expect(
+      buildSpanState(
+        { spans: [{ end: 11, source: 'pasted', start: 0 }], text: before, hadOthersWords: true },
+        buildPendingInput({ inputType, selectionEnd: 11, selectionStart: 7 }),
+        after,
+      ),
+    ).toStrictEqual({
+      spans: [
+        { end: 11, source: 'pasted', start: 0 },
+        { end: 12, source: 'typed', start: 11 },
+      ],
+      text: after,
+      hadOthersWords: true,
+    });
+  },
+);
+
+test('it labels a rewrite of a selected paste as pasted', () => {
+  expect(
+    buildSpanState(
+      { spans: [{ end: 9, source: 'pasted', start: 0 }], text: 'delet all', hadOthersWords: true },
+      buildPendingInput({
+        inputType: 'insertReplacementText',
+        selectionEnd: 9,
+        selectionStart: 0,
+      }),
+      'Erase all',
+    ),
+  ).toStrictEqual({
+    spans: [{ end: 9, source: 'pasted', start: 0 }],
+    text: 'Erase all',
+    hadOthersWords: true,
+  });
+});

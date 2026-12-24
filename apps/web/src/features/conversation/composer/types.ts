@@ -17,21 +17,25 @@ export interface MarkedText {
 
 // The text in the box.
 export interface SpanState extends MarkedText {
-  // Whether pasted or dropped text has been in the box since the last send. An undo can bring it back.
+  // Whether pasted or dropped text was ever in the box. An undo can bring it back, also after a send.
   readonly hadOthersWords: boolean;
 }
 
 // What the browser said it is about to do, just before the text changed.
 export interface PendingInput {
-  // restored for an undo, a redo or a yank, which brings back typed and pasted text alike
+  // restored for an undo or a redo, which brings back typed and pasted text alike
   readonly source: SpanSource | 'restored';
-  readonly selection: {
-    readonly start: number;
-    readonly end: number;
 
-    // a delete to the left of the cursor
-    readonly backward: boolean;
-  };
+  // null for a rewrite of text that stands in the box, which selects more than it changes
+  readonly selection: InputSelection | null;
+}
+
+export interface InputSelection {
+  readonly start: number;
+  readonly end: number;
+
+  // a delete to the left of the cursor
+  readonly backward: boolean;
 }
 
 export interface AttachedFile {

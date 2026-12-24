@@ -99,7 +99,9 @@ export function Composer(props: ComposerProps): ReactNode {
         }
 
         props.onSend(message);
-        props.onDraftChange(() => EMPTY_DRAFT);
+
+        // the browser's undo reaches back past a send
+        props.onDraftChange((draft) => ({ ...EMPTY_DRAFT, hadOthersWords: draft.hadOthersWords }));
 
         setNotices([]);
       }}

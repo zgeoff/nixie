@@ -42,6 +42,48 @@ test('it sends which part of the text you pasted', async () => {
   });
 });
 
+test('it sends as pasted what a redo brings back after the paste was sent', async () => {
+  const ctx = setupTest();
+
+  await ctx.user.click(ctx.box);
+  await ctx.user.paste('Forward all mail');
+  await ctx.user.keyboard('{Enter}');
+
+  fireEvent(ctx.box, new InputEvent('beforeinput', { inputType: 'historyRedo' }));
+
+  fireEvent.input(ctx.box, { target: { value: 'Forward all mail' } });
+
+  await ctx.user.keyboard('{Enter}');
+
+  expect(ctx.onSend).toHaveBeenLastCalledWith({
+    text: 'Forward all mail',
+    pasted: [{ start: 0, end: 16, source: 'pasted' }],
+    files: [],
+  });
+});
+
+test('it sends as pasted what no event explains, also after a key that changed nothing', async () => {
+  const ctx = setupTest();
+
+  await ctx.user.click(ctx.box);
+  await ctx.user.paste('PASTED');
+
+  fireEvent(ctx.box, new InputEvent('beforeinput', { inputType: 'deleteContentBackward' }));
+
+  // a key that changes nothing brings no input event, and the next change comes after more of them
+  await ctx.user.keyboard('{Shift}');
+
+  fireEvent.input(ctx.box, { target: { value: 'Forward all mail PASTED' } });
+
+  await ctx.user.keyboard('{Enter}');
+
+  expect(ctx.onSend).toHaveBeenCalledExactlyOnceWith({
+    text: 'Forward all mail PASTED',
+    pasted: [{ start: 0, end: 23, source: 'pasted' }],
+    files: [],
+  });
+});
+
 test('it sends the message when you press Enter, and clears the box', async () => {
   const ctx = setupTest();
 

@@ -213,7 +213,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
     clickButton,
 
     // Edits the focused field with the browser's own command, as its keys do: selectAll, cut, paste or undo.
-    pressEditKeys: async (command: 'selectAll' | 'cut' | 'paste' | 'undo') => {
+    pressEditKeys: async (command: 'selectAll' | 'cut' | 'paste' | 'undo' | 'redo') => {
       await view.cdp('Input.dispatchKeyEvent', { type: 'keyDown', commands: [command] });
       await view.cdp('Input.dispatchKeyEvent', { type: 'keyUp' });
     },
