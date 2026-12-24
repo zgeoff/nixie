@@ -218,16 +218,18 @@ agent.create({
 
 A tool set is one way for a model to use nixie's operations: the regular tools, or `execute` for
 scripts. Each stands by itself, and none knows of another. To remove one, take it out of `surfaces`.
-For `execute`, add `execute.feature` to the features and `execute.surface` to `surfaces`. nixie
-refuses to start with only one of the two, and says which is missing.
+For `execute`, add `execute.feature` to the features and `execute.surface` to `surfaces`, or take
+out both. nixie refuses to start with only one of the two, and says which is missing.
 
 `execute` starts a script, `execute_result` reads one and `execute_stop` stops one. Only the execute
-tool set shows them, always loaded, so the search of the regular tools never finds them. To give a
-thread all three, add that thread to one row of the capabilities table, `scripts.run`. The two
-others come with it, because they declare `grantedWith: 'scripts.run'`. Rules, cards and the log
-keep the names `scripts.run`, `scripts.result` and `scripts.stop`. A script reaches what the thread
-that started it reaches. The `tool-surface` design and [scripts](../../architecture/scripts.md) own
-the tool sets.
+tool set shows them, always loaded, so the search of the regular tools never finds them. Each of the
+three has its own row in the capabilities table: `scripts.run`, `scripts.result` and `scripts.stop`.
+To give a thread all three, name it in each row. nixie refuses to start when the table lacks one of
+the rows, and says which. When a row leaves the thread out, nixie starts, and the thread goes
+without that tool. A task that is given `execute` gets the two others with it, because
+`execute.surface` lists all three. Rules, cards and the log use the names in the table. A script
+reaches what the thread that started it reaches. The `tool-surface` design and
+[scripts](../../architecture/scripts.md) own the tool sets.
 
 The standard distribution lists both, because it shows everything that nixie can do. The small one
 lists `execute` alone. A test starts each app with the regular tools alone, with `execute` alone,

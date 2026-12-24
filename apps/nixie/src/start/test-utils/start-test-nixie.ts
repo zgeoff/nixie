@@ -32,6 +32,9 @@ export interface PickedSurfaces {
 
   // Takes scripts out, as whoever wants no execute does.
   readonly hasScripts: boolean;
+
+  // A row that the capabilities table lacks, though its operation is installed.
+  readonly missingRow?: string;
 }
 
 export type AddToNixie = (vault: NixieFeatures['vault']) => AddedToNixie;
@@ -79,7 +82,10 @@ export function buildTestNixie(
   );
 
   const added = add?.(built.vault) ?? { features: [], rows: {} };
-  const isKept = (name: string) => surfaces?.hasScripts !== false || !name.startsWith('scripts');
+
+  const isKept = (name: string) =>
+    name !== surfaces?.missingRow &&
+    (surfaces?.hasScripts !== false || !name.startsWith('scripts'));
 
   const features: [...NixieFeatures['features'], ...UntypedFeature[]] = [
     ...built.features,

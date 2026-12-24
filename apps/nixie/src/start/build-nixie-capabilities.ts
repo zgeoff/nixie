@@ -66,10 +66,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // A script reaches what the thread that started it reaches, so it has no column. You start none,
     // because a script works for a thread.
     'scripts.run': scripters,
-
-    // Whoever may run one may read its result and stop it too, with no row for that.
-    'scripts.result': ['you'],
-    'scripts.stop': ['you'],
+    'scripts.result': ['you', ...scripters],
+    'scripts.stop': ['you', ...scripters],
     'tasks.create': ['you', 'conversation'],
     'tasks.list': ['you', 'conversation', 'reader'],
     'tasks.stop': ['you', 'conversation'],

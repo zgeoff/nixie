@@ -6,6 +6,7 @@ import { pickCappedLimits } from '../../limits/pick-capped-limits.ts';
 import { readLimitSettings } from '../../settings/read-limit-settings.ts';
 import type { TaskItemRow, TasksScope } from '../../types.ts';
 import { parseActions } from '../choice/parse-actions.ts';
+import { pickGivenOperations } from '../choice/pick-given-operations.ts';
 import { pickRunOperations } from '../choice/pick-run-operations.ts';
 import { pickServerUses } from '../choice/pick-server-uses.ts';
 import { TASK_KINDS } from '../constants.ts';
@@ -40,6 +41,7 @@ export async function writeRunOpened(
       actions,
       isOngoing: task.is_ongoing === 1,
       kept: [
+        ...(actions === null ? [] : pickGivenOperations(tools, actions)),
         ...(parts.options.listContextOperations?.() ?? []),
         ...onlyUses.map((limit) => toBroughtReach(limit.type)),
       ],

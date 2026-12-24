@@ -60,10 +60,8 @@ export const CALLERS = {
 
   // A script reaches what the thread that started it reaches, so it has no column.
   'scripts.run': ['conversation'],
-
-  // Whoever may run one may read its result and stop it too, with no row for that.
-  'scripts.result': ['you'],
-  'scripts.stop': ['you'],
+  'scripts.result': ['you', 'conversation'],
+  'scripts.stop': ['you', 'conversation'],
   'backups.stage': ['you', 'host'],
   'backups.read': ['you'],
   'threads.wait': ['you', 'conversation'],
