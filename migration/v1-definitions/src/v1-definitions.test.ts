@@ -557,11 +557,13 @@ test('it refuses a source whose written skill has no files row, in check and in 
   });
 });
 
-test("it gives the assistant v1's written skill in place of the owner's converted skill of the same name", async () => {
+test("it gives the assistant v1's written skill in place of the owner's converted skill of the same name, beside the owner's others", async () => {
   const definitions = {
     'nixie.yaml': 'format: 4\n',
     'skills/compost/SKILL.md':
       '---\nname: compost\ndescription: Turns the heap from the folder.\n---\nTurn it monthly.\n',
+    'skills/orchard/SKILL.md':
+      '---\nname: orchard\ndescription: Prunes the trees.\n---\nPrune in July.\n',
   };
 
   const contentHash = buildV1ContentHash(
@@ -613,6 +615,7 @@ test("it gives the assistant v1's written skill in place of the owner's converte
           state: 'stood-in-for',
           description: 'Turns the heap from the folder.',
         },
+        { name: 'orchard', layer: 'yours', state: 'in-force', isOn: true },
       ],
     },
   };

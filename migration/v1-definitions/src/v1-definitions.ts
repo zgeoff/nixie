@@ -61,9 +61,14 @@ export function v1Definitions(options: V1DefinitionsOptions): FeatureImporter {
         owned: await readStagedSkills(tx, log, target.actors.ownerID),
       }));
 
+      // The conversion writes the owner's other skills, so the rows of those aren't strays.
+      const behind = staged.owned.filter((row) =>
+        plan.stoodInFor.some((skill) => skill.name === row.name),
+      );
+
       return [
         ...collectSkillMismatches(plan.skills, staged.written),
-        ...collectSkillMismatches(plan.stoodInFor, staged.owned),
+        ...collectSkillMismatches(plan.stoodInFor, behind),
       ];
     },
   };
