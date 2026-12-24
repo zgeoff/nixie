@@ -458,6 +458,24 @@ test('it tells two providers with the same model name apart in a refusal', async
   expect(kinds).toStrictEqual(['ready', 'waiting']);
 });
 
+test('it sends a replaced key with the next request, also from a step that read its model before', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
+  await ctx.act('models.choose', { conversation: { provider: 'orchard', model: 'pear-1' } });
+
+  const model = await ctx.readModel({ role: 'conversation' });
+
+  await ctx.send(model);
+  await ctx.act('models.connect', { provider: 'orchard', key: 'key-2' });
+  await ctx.send(model);
+
+  expect(ctx.sent.map((request) => request.authorization)).toStrictEqual([
+    'Bearer key-1',
+    'Bearer key-2',
+  ]);
+});
+
 test('it waits once a provider is disconnected, and keeps the choice', async () => {
   const ctx = await setupTest();
 
