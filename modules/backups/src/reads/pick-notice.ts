@@ -1,7 +1,6 @@
-import { BACKUP_SET_SUBJECT_TYPE } from '../constants.ts';
-import type { LastCheck, NumberedSet, WaitingRead } from '../types.ts';
+import type { LastCheck, NumberedSet, PickedNotice } from '../types.ts';
 
-export interface WaitingFacts {
+export interface NoticeFacts {
   readonly nowMs: number;
   readonly everyMs: number;
 
@@ -20,14 +19,20 @@ export interface WaitingFacts {
   readonly firstFailedCheck: LastCheck | null;
 }
 
-// One thing that waits for the user, or nothing: a set that failed, a set that nobody received for
-// an interval, or a pair in storage that doesn't open. It keeps the subject of the oldest set, so
-// the user hears of one outage once.
-export function pickWaiting(facts: WaitingFacts): WaitingRead {
+// The one thing wrong with the backups, or nothing: a set that failed, a set that nobody received for
+// an interval, or a pair in storage that doesn't open.
+export function pickNotice(facts: NoticeFacts): PickedNotice {
   const failed = facts.firstFailed;
 
   if (failed !== null) {
-    return buildItem(failed.setID, failed.receivedAtMs ?? facts.nowMs);
+    return {
+      notice: {
+        cause: 'failed',
+        sinceMs: failed.receivedAtMs ?? facts.nowMs,
+        setID: failed.setID,
+      },
+      nextAtMs: null,
+    };
   }
 
   // With nothing staged, the next set is due an interval after the last receipt.
@@ -38,19 +43,20 @@ export function pickWaiting(facts: WaitingFacts): WaitingRead {
   const lateAtMs = Math.max(waitsSinceMs, facts.startedAtMs) + facts.everyMs;
 
   if (facts.nowMs >= lateAtMs) {
-    return buildItem(facts.firstUnanswered?.setID ?? 'none-staged', lateAtMs);
+    return {
+      notice: {
+        cause: 'late',
+        sinceMs: lateAtMs,
+        setID: facts.firstUnanswered?.setID ?? null,
+      },
+      nextAtMs: null,
+    };
   }
 
   const check = facts.firstFailedCheck;
 
-  return check === null
-    ? { items: [], nextAtMs: lateAtMs }
-    : { ...buildItem(check.setID, check.atMs), nextAtMs: lateAtMs };
-}
-
-function buildItem(setID: string, sinceMs: number): WaitingRead {
   return {
-    items: [{ subject: { type: BACKUP_SET_SUBJECT_TYPE, id: setID }, sinceMs, level: 'alert' }],
-    nextAtMs: null,
+    notice: check === null ? null : { cause: 'check', sinceMs: check.atMs, setID: check.setID },
+    nextAtMs: lateAtMs,
   };
 }

@@ -1,3 +1,4 @@
+export { backupsModule } from '../features/backups/backups-module.ts';
 export { conversationModule } from '../features/conversation/conversation-module.tsx';
 export { devicesModule } from '../features/devices/devices-module.ts';
 export { filesModule } from '../features/files/files-module.ts';

@@ -102,7 +102,7 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'script-reply',
       summary:
-        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's newest message, with --reminder it first sets that reminder, due in that many minutes, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --task it first creates that task, whose first turn saves the JSON's memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON's send is true, with --skill-read it first reads each of those skills, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part, and with --forget it first asks to forget the message or the tool call that the JSON names. With --working-line the small model answers with that line when nixie asks what the turn is doing. With --say-first the model writes those words before its first call, and with --hold-seconds the reply shows its words, then stays open for that long",
+        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's newest message, with --reminder it first sets that reminder, due in that many minutes, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --task it first creates that task, whose first turn saves the JSON's memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON's send is true, with --skill-read it first reads each of those skills, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part, with --forget it first asks to forget the message or the tool call that the JSON names, and with --backup it first asks for a backup and reads how the backups are. With --working-line the small model answers with that line when nixie asks what the turn is doing. With --say-first the model writes those words before its first call, and with --hold-seconds the reply shows its words, then stays open for that long",
       effect: 'write',
       input: controlRoutes.addReply.input,
       data: controlRoutes.addReply.output,
@@ -143,6 +143,34 @@ export function createVerifyRegistry(): Wringer {
       input: controlRoutes.updatePlanSignIn.input,
       data: controlRoutes.updatePlanSignIn.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updatePlanSignIn, input),
+    })
+    .action({
+      name: 'ship-backup',
+      summary:
+        'Have the backup job make one pass into storage on this disk, which needs restic on the PATH. With --storage broken, storage refuses the copy. It moves the clock a minute, so nixie hears of it at once',
+      effect: 'write',
+      timeoutMs: 120_000,
+      input: controlRoutes.shipBackup.input,
+      data: controlRoutes.shipBackup.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.shipBackup, input),
+    })
+    .action({
+      name: 'restore-backup',
+      summary:
+        'Stop nixie, put the backup whose data has the ID --snapshot in place, and start it again. Until you resume nixie, it refuses a backup later than the last one restored, unless --set-store-aside moves the store out of the way first. It signs every browser out, so run `sign-in` next',
+      effect: 'write',
+      timeoutMs: 120_000,
+      input: controlRoutes.restoreBackup.input,
+      data: controlRoutes.restoreBackup.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.restoreBackup, input),
+    })
+    .command({
+      path: ['backups'],
+      summary: 'List the backups in storage, each with its ID and the time nixie took its copy',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.backups.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.backups, {}),
     })
     .command({
       path: ['conversation', 'turn'],
