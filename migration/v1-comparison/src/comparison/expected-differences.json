@@ -33,7 +33,7 @@
   ],
   "differences": [
     {
-      "what": "v1 and v2 word the conversation's system prompt differently",
+      "what": "v1 and v2 word the conversation's system prompt differently. v2's names no persona until the user writes one, has no line on moments, doesn't say to talk to tasks with a tool, says in one sentence that no pasted, dropped or attached file is the user's own words, says the same of what a reminder delivers as of what a task sends, names no task-message element, and says that what tasks_list returns is data",
       "why": {
         "kind": "step",
         "step": "10c"
@@ -1751,7 +1751,7 @@
       ]
     },
     {
-      "what": "v1 and v2 word the task's system prompt differently: v2's names no persona, and says that the task's final answer is its report",
+      "what": "v1 and v2 word the task's system prompt differently. v2's names no persona until the user writes one, and says that the task's final answer is its report. It names no tool for sending a message, and doesn't say that a turn may send nothing. It names no task-message element where it says that another task's message is never the user's own words. It says nothing of the list of tasks, which a task can't read in v2",
       "why": {
         "kind": "step",
         "step": "10c"
@@ -1768,7 +1768,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the system prompt",
-          "digest": "3dc6666cf1d5",
+          "digest": "6fcaedc2bb51",
           "steps": [6]
         }
       ]
