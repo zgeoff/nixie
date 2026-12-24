@@ -77,12 +77,12 @@ export function buildSearch(
       const day = await readSearchDay(tx, deps.readZone);
 
       if (day.count >= settings.searchesADay) {
-        return refuse({ kind: 'day-used' as const, startsAgain: day.nextDate });
+        return refuse({ kind: 'day-used' as const, today: day.date, startsAgain: day.nextDate });
       }
 
       const room = await paid.readRoom(tx.wired, search.dollars);
 
-      return room.kind === 'room' ? undefined : refuse(room);
+      return room.kind === 'room' ? undefined : refuse({ ...room, today: day.date });
     },
     impact: () => ({
       ...NOTHING_REACHED,
@@ -110,13 +110,13 @@ export function buildSearch(
 
       // Another search can have taken the last one of the day since the check.
       if (day.count >= settings.searchesADay) {
-        return refuse({ kind: 'day-used' as const, startsAgain: day.nextDate });
+        return refuse({ kind: 'day-used' as const, today: day.date, startsAgain: day.nextDate });
       }
 
       const room = await paid.charge(tx.wired, { key: tx.action.id, dollars: search.dollars });
 
       if (room.kind === 'no-room') {
-        return refuse(room);
+        return refuse({ ...room, today: day.date });
       }
 
       await tx.append({

@@ -12,12 +12,12 @@ export function describeSearchRefusal(refusal: SearchRefusal): string {
     .with(
       { kind: 'day-used' },
       (told) =>
-        `Web search has made as many searches as it may today. It works again on ${formatDay(told.startsAgain)}.`,
+        `Web search has made as many searches as it may today. It works again on ${formatDay(told.startsAgain, told.today)}.`,
     )
     .with({ kind: 'no-room' }, (told) =>
       told.resetsOn === null
         ? "Web search has stopped, and a new day won't start it again. The Spending page says why and what to do."
-        : `Web search has used ${told.period === 'day' ? "today's allowance" : `its allowance for the ${told.period}`}. It works again on ${formatDay(told.resetsOn)}.`,
+        : `Web search has stopped until ${formatDay(told.resetsOn, told.today)}, because of its allowance for the ${told.period}. The Spending page says more.`,
     )
     .with(
       { kind: 'started-afresh' },

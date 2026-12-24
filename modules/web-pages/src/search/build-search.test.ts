@@ -134,7 +134,7 @@ test('it refuses once the day has used up its searches, and works again on the n
 
   expect([refused, found]).toMatchObject([
     {
-      refusal: { kind: 'day-used', startsAgain: '1970-01-02' },
+      refusal: { kind: 'day-used', today: '1970-01-01', startsAgain: '1970-01-02' },
       sentence:
         'Web search has made as many searches as it may today. It works again on 2 January.',
     },
@@ -147,14 +147,15 @@ test('it refuses when its allowance has no room, and says when it works again', 
 
   await ctx.connect();
 
-  ctx.state.room = { kind: 'no-room', period: 'day', resetsOn: '2026-11-04' };
+  ctx.state.room = { kind: 'no-room', period: 'day', resetsOn: '1970-01-02' };
 
   const found = await ctx.askIndex({ query: 'tides' });
 
   expect([found, ctx.requests]).toMatchObject([
     {
       refusal: { kind: 'no-room' },
-      sentence: "Web search has used today's allowance. It works again on 4 November.",
+      sentence:
+        'Web search has stopped until 2 January, because of its allowance for the day. The Spending page says more.',
     },
     [],
   ]);

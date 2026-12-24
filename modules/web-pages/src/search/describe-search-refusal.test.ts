@@ -3,19 +3,19 @@ import { describeSearchRefusal } from './describe-search-refusal.ts';
 
 test.each([
   [
-    { kind: 'no-room', period: 'day', resetsOn: '2026-11-04' },
-    "Web search has used today's allowance. It works again on 4 November.",
+    { kind: 'no-room', period: 'day', today: '2026-11-03', resetsOn: '2026-11-04' },
+    'Web search has stopped until 4 November, because of its allowance for the day. The Spending page says more.',
   ],
   [
-    { kind: 'no-room', period: 'month', resetsOn: '2026-12-01' },
-    'Web search has used its allowance for the month. It works again on 1 December.',
+    { kind: 'no-room', period: 'month', today: '2026-12-03', resetsOn: '2027-01-01' },
+    'Web search has stopped until 1 January 2027, because of its allowance for the month. The Spending page says more.',
   ],
   [
-    { kind: 'no-room', period: 'day', resetsOn: null },
+    { kind: 'no-room', period: 'day', today: '2026-11-03', resetsOn: null },
     "Web search has stopped, and a new day won't start it again. The Spending page says why and what to do.",
   ],
   [
-    { kind: 'day-used', startsAgain: '2026-11-05' },
+    { kind: 'day-used', today: '2026-11-04', startsAgain: '2026-11-05' },
     'Web search has made as many searches as it may today. It works again on 5 November.',
   ],
   [
