@@ -1,26 +1,19 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { useBlobURL } from '../../system/utils/use-blob-url.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { writeBlobDownload } from '../../system/utils/write-blob-download.ts';
 import { buildFileInfoKey } from './build-file-info-key.ts';
 import { describeFileFailure } from './describe-file-failure.ts';
 import { formatFileSize } from './format-file-size.ts';
 import { ImageViewer } from './image-viewer.tsx';
+import { isInlineImage } from './is-inline-image.ts';
+import { useFileDownload } from './use-file-download.ts';
 
 export interface SentFileProps {
   readonly file: string;
 }
-
-// The types nixie serves as themselves. nixie serves every other file as bytes to download.
-const inlineTypes: ReadonlySet<string> = new Set([
-  'image/png',
-  'image/jpeg',
-  'image/gif',
-  'image/webp',
-]);
 
 const wrapper = css({
   alignItems: 'flex-start',
@@ -63,7 +56,7 @@ export function SentFile(props: SentFileProps): ReactNode {
 
   return (
     <div aria-label={`File ${file.name}`} className={wrapper} role="group">
-      {inlineTypes.has(info.data.value.mediaType) ? (
+      {isInlineImage(info.data.value.mediaType) ? (
         <InlineImage file={file} label={label} />
       ) : (
         <DownloadChip file={file} label={label} />
@@ -136,25 +129,10 @@ function InlineImage(props: FileViewProps): ReactNode {
 }
 
 function DownloadChip(props: FileViewProps): ReactNode {
-  const nixie = useNixieClient();
+  const download = useFileDownload(props.file);
 
-  const download = useMutation({
-    mutationFn: async () => {
-      const opened = await nixie.client.openFile(props.file.id);
-
-      if (opened.kind === 'opened') {
-        writeBlobDownload(opened.file, props.file.name);
-      }
-
-      return opened;
-    },
-  });
-
-  const failed =
-    download.data !== undefined && download.data.kind !== 'opened' ? download.data : null;
-
-  if (download.isError || failed !== null) {
-    const failure = describeFileFailure(download.error ?? failed ?? { kind: 'missing' });
+  if (download.failure !== null) {
+    const failure = describeFileFailure(download.failure);
 
     return <span className={muted}>{`${props.label} · ${failure}`}</span>;
   }
@@ -163,9 +141,7 @@ function DownloadChip(props: FileViewProps): ReactNode {
     <button
       aria-label={`Download ${props.file.name}`}
       disabled={download.isPending}
-      onClick={() => {
-        download.mutate();
-      }}
+      onClick={download.start}
       type="button"
     >
       {props.label}

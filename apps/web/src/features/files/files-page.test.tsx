@@ -1,72 +1,427 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
+import type { OpenedFile, OutputOf } from '@heynixie/contract';
 import userEvent from '@testing-library/user-event';
+import { waitFor } from '@zgeoff/testing';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import type { WebModule } from '../../system/modules/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { registerStubIntersectionObserver } from '../../system/test-utils/register-stub-intersection-observer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
-import { filesModule } from './files-module.ts';
+import { filesModule } from './files-module.tsx';
 import { FilesPage } from './files-page.tsx';
+import type { FileKind } from './types.ts';
+
+type FileFacts = OutputOf<'files.list'>['files'][number];
 
 function setupTest() {
+  const view = registerStubIntersectionObserver();
+
   const stub = buildStubNixie({
-    'files.list': {
-      files: [
-        {
-          file: 'file-1',
-          name: 'plan.csv',
-          mediaType: 'text/csv',
-          bytes: 2048,
-          durationMs: null,
-          savedAtMs: 0,
-          feature: 'code',
-          threadID: 'conversation',
-          madeWith: { type: 'code.run', id: 'run-1' },
-        },
-      ],
-      next: null,
-    },
+    'files.list': { files: [], next: null },
+    'code.read-sent': { sent: [] },
     'code.forget': { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 1 },
   });
+
+  const openFile = mock<typeof stub.nixie.client.openFile>(() =>
+    Promise.resolve({ kind: 'missing' }),
+  );
 
   const gardenModule: WebModule = {
     name: 'garden',
     describeFile: () => Promise.resolve({ label: 'From the garden', to: '/garden' }),
   };
 
+  const onKind = mock<(kind: FileKind | undefined) => void>();
+
   return {
-    updateValue: stub.updateValue,
-    calls: stub.calls,
-    rendered: renderWithRouter(<FilesPage />, {
-      nixie: stub.nixie,
-      modules: [gardenModule, filesModule],
+    ...stub,
+    view,
+    openFile,
+    onKind,
+    buildFile: (file: string, facts: Partial<FileFacts> = {}): FileFacts => ({
+      file,
+      name: `${file}.csv`,
+      mediaType: 'text/csv',
+      bytes: 2048,
+      durationMs: null,
+      savedAtMs: 0,
+      feature: 'code',
+      threadID: 'conversation',
+      madeWith: { type: 'code.run', id: 'run-1' },
+      ...facts,
     }),
+    renderPage: (kind?: FileKind) =>
+      renderWithRouter(<FilesPage kind={kind} onKind={onKind} />, {
+        nixie: { ...stub.nixie, client: { ...stub.nixie.client, openFile } },
+        modules: [gardenModule, filesModule],
+      }),
   };
 }
 
-test('it says where a file came from, with a line from each module that can say', async () => {
+test('it shows the name, type, size and origin of a file, and that a forget takes its whole code run', async () => {
   const ctx = setupTest();
 
-  const row = await ctx.rendered.findByRole('listitem', { name: 'plan.csv' });
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
 
-  await ctx.rendered.findByRole('link', { name: 'From the garden' });
-  await ctx.rendered.findByText(/A code run wrote it/u);
+  const rendered = ctx.renderPage();
 
-  expect(row).toHaveTextContent('From the garden · A code run wrote it');
+  const tile = await rendered.findByRole('listitem', { name: 'plan.csv' });
+
+  await rendered.findByRole('link', { name: 'From the garden' });
+  await rendered.findByText(/A code run wrote it/u);
+
+  expect(tile).toHaveTextContent('plan.csv');
+  expect(tile).toHaveTextContent('csv · 2.0 KiB');
+  expect(tile).toHaveTextContent('From the garden · A code run wrote it');
+
+  expect(tile).toHaveTextContent(
+    'Forgetting it forgets the whole code run: its output and every file it wrote.',
+  );
 });
 
-test('it says that the whole code run goes before you forget its file, then forgets the run', async () => {
+test('it says nothing of a code run on a file that came with a message', async () => {
+  const ctx = setupTest();
+  const madeWith = { type: 'threads.message', id: 'message-1' };
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan', { madeWith })], next: null });
+
+  const rendered = ctx.renderPage();
+
+  const tile = await rendered.findByRole('listitem', { name: 'plan.csv' });
+
+  expect(tile).not.toHaveTextContent('whole code run');
+});
+
+test('it marks each file that was sent to you, and asks once for each page', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('plan'), ctx.buildFile('costs')],
+    next: null,
+  });
+
+  ctx.updateValue('code.read-sent', { sent: ['costs'] });
+
+  const rendered = ctx.renderPage();
+
+  const sent = await rendered.findByRole('listitem', { name: 'costs.csv' });
+
+  expect(sent).toHaveTextContent('Sent to you');
+  expect(rendered.getByRole('listitem', { name: 'plan.csv' })).not.toHaveTextContent('Sent to you');
+
+  expect(ctx.calls.filter((call) => call.operation === 'code.read-sent')).toStrictEqual([
+    { operation: 'code.read-sent', input: { fileIDs: ['plan', 'costs'] } },
+  ]);
+});
+
+test('it lists the files with no mark in an app that has no code feature', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
+  ctx.updateResult('code.read-sent', { kind: 'unreachable', operation: 'code.read-sent' });
+
+  const rendered = ctx.renderPage();
+
+  const tile = await rendered.findByRole('listitem', { name: 'plan.csv' });
+
+  expect(tile).not.toHaveTextContent('Sent to you');
+  expect(rendered.queryByRole('alert')).toBeNull();
+});
+
+test.each<{ kind?: FileKind; input: unknown; empty: string }>([
+  { input: { limit: 30 }, empty: 'nixie keeps no files.' },
+  { kind: 'image', input: { limit: 30, kind: 'image' }, empty: 'No images here.' },
+  { kind: 'other', input: { limit: 30, kind: 'other' }, empty: 'No other files here.' },
+])('it asks for $input and says "$empty" when none is there', async (row) => {
+  const ctx = setupTest();
+  const rendered = ctx.renderPage(row.kind);
+
+  await rendered.findByText(row.empty);
+
+  expect(ctx.calls).toStrictEqual([{ operation: 'files.list', input: row.input }]);
+});
+
+test.each([
+  ['All', undefined],
+  ['Images', 'image'],
+  ['Other files', 'other'],
+] as const)('it asks for the filter behind %s', async (name, kind) => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const rendered = ctx.renderPage(kind);
+
+  const filter = await rendered.findByRole('button', { name });
+
+  await user.click(filter);
+
+  expect(filter).toHaveAttribute('aria-pressed', 'true');
+  expect(ctx.onKind).toHaveBeenCalledExactlyOnceWith(kind);
+});
+
+test('it loads a thumbnail once the tile is seen, and opens the full size on a press', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
 
-  const forget = await ctx.rendered.findByRole('button', { name: 'Forget' });
+  ctx.openFile.mockResolvedValue({ kind: 'opened', file: new File(['x'], 'bed.png') });
 
-  await user.click(forget);
-  await ctx.rendered.findByText(/nixie forgets the whole run/u);
-  await user.click(ctx.rendered.getByRole('button', { name: 'Forget for good' }));
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('bed', { name: 'bed.png', mediaType: 'image/png' })],
+    next: null,
+  });
 
-  const changes = ctx.calls.filter((call) => call.clientActionID !== undefined);
+  const rendered = ctx.renderPage();
 
-  expect(changes).toStrictEqual([
+  const open = await rendered.findByRole('button', { name: 'Open bed.png full size' });
+
+  const unseen = ctx.openFile.mock.calls.length;
+
+  ctx.view.setIntersecting(rendered.getByText('Loading…'), true);
+
+  await rendered.findByRole('img', { name: 'bed.png' });
+  await user.click(open);
+
+  const viewer = await rendered.findByRole('dialog', { name: 'bed.png' });
+
+  expect(viewer).toBeVisible();
+
+  expect({ unseen, calls: ctx.openFile.mock.calls }).toStrictEqual({
+    unseen: 0,
+    calls: [['bed', { size: 'thumbnail' }], ['bed']],
+  });
+
+  await user.click(rendered.getByRole('button', { name: 'Close' }));
+
+  expect(rendered.queryByRole('dialog')).toBeNull();
+});
+
+test.each([
+  ['an SVG', { name: 'bed.svg', mediaType: 'image/svg+xml' }],
+  ['a table', { name: 'bed.csv', mediaType: 'text/csv' }],
+])('it offers %s as a download alone', async (_case, facts) => {
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('bed', facts)], next: null });
+
+  const rendered = ctx.renderPage();
+
+  await rendered.findByRole('button', { name: `Download ${facts.name}` });
+
+  expect(rendered.queryByRole('button', { name: /^Open/u })).toBeNull();
+});
+
+test('it offers only the forget of a file whose record is damaged', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('bed', { name: null, mediaType: 'image/png' })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  const tile = await rendered.findByRole('listitem', { name: 'A file whose record is damaged' });
+
+  const buttons = [...tile.querySelectorAll('button')].map((button) => button.textContent);
+
+  expect(buttons).toStrictEqual(['Forget']);
+});
+
+test('it downloads a file under its name through a link that holds a blob', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const saved: { name: string; href: string }[] = [];
+
+  const watchClick = (event: MouseEvent) => {
+    if (event.target instanceof HTMLAnchorElement && event.target.download !== '') {
+      event.preventDefault();
+      saved.push({ name: event.target.download, href: event.target.href });
+    }
+  };
+
+  document.addEventListener('click', watchClick, { capture: true });
+  ctx.openFile.mockResolvedValue({ kind: 'opened', file: new File(['pea,3'], 'plan.csv') });
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
+
+  const rendered = ctx.renderPage();
+
+  const download = await rendered.findByRole('button', { name: 'Download plan.csv' });
+
+  await user.click(download);
+
+  await waitFor(() => {
+    expect(saved).toHaveLength(1);
+  });
+
+  document.removeEventListener('click', watchClick, { capture: true });
+
+  expect(saved).toStrictEqual([{ name: 'plan.csv', href: expect.stringMatching(/^blob:/u) }]);
+  expect(ctx.openFile.mock.calls).toStrictEqual([['plan']]);
+});
+
+test.each<[string, () => Promise<OpenedFile>, string]>([
+  [
+    'was forgotten meanwhile',
+    () =>
+      Promise.resolve({
+        kind: 'refused',
+        result: { kind: 'refused', refusal: { kind: 'no-file' } },
+      }),
+    'The file is gone.',
+  ],
+  ['has no bytes left', () => Promise.resolve({ kind: 'missing' }), 'The download did not finish.'],
+  [
+    'lost its connection',
+    () => Promise.reject(new Error('the network dropped')),
+    'The download did not finish.',
+  ],
+])('it says so when a download %s', async (_case, answer, sentence) => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.openFile.mockImplementation(answer);
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
+
+  const rendered = ctx.renderPage();
+
+  const download = await rendered.findByRole('button', { name: 'Download plan.csv' });
+
+  await user.click(download);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(sentence);
+});
+
+test('it says that the file is gone when an image was forgotten before it opened', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.openFile.mockResolvedValue({
+    kind: 'refused',
+    result: { kind: 'refused', refusal: { kind: 'no-file' } },
+  });
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('bed', { name: 'bed.png', mediaType: 'image/png' })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  const open = await rendered.findByRole('button', { name: 'Open bed.png full size' });
+
+  await user.click(open);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The file is gone.');
+});
+
+test.each([
+  ['scrolls into view', 'scroll'],
+  ['is pressed', 'press'],
+])(
+  'it loads the older files after the last one when the end of the list %s',
+  async (_case, way) => {
+    const user = userEvent.setup();
+    const ctx = setupTest();
+
+    ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: 41 });
+
+    const rendered = ctx.renderPage();
+
+    const button = await rendered.findByRole('button', { name: 'Show older files' });
+
+    ctx.updateValue('files.list', { files: [ctx.buildFile('costs')], next: null });
+
+    const load = {
+      scroll: () => {
+        ctx.view.setIntersecting(button.parentElement ?? button, true);
+
+        return Promise.resolve();
+      },
+      press: () => user.click(button),
+    }[way];
+
+    await load?.();
+
+    await rendered.findByRole('listitem', { name: 'costs.csv' });
+
+    const names = rendered.getAllByRole('listitem').map((tile) => tile.getAttribute('aria-label'));
+    const lists = ctx.calls.filter((call) => call.operation === 'files.list');
+
+    expect(names).toStrictEqual(['plan.csv', 'costs.csv']);
+
+    expect(lists.map((call) => call.input)).toStrictEqual([
+      { limit: 30 },
+      { limit: 30, after: 41 },
+    ]);
+
+    expect(rendered.queryByRole('button', { name: 'Show older files' })).toBeNull();
+  },
+);
+
+test('it waits for a press after the older files did not load, and keeps the files it has', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: 41 });
+
+  const rendered = ctx.renderPage();
+
+  const button = await rendered.findByRole('button', { name: 'Show older files' });
+
+  ctx.updateResult('files.list', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  ctx.view.setIntersecting(button.parentElement ?? button, true);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The older files did not load.');
+  expect(rendered.getByRole('listitem', { name: 'plan.csv' })).toBeVisible();
+  expect(ctx.calls.filter((call) => call.operation === 'files.list')).toHaveLength(2);
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('costs')], next: null });
+
+  await user.click(rendered.getByRole('button', { name: 'Show older files' }));
+
+  await expect(rendered.findByRole('listitem', { name: 'costs.csv' })).resolves.toBeInTheDocument();
+});
+
+test('it forgets the whole code run of a file, and every tile of the run goes at once', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const madeWith = { type: 'code.run', id: 'run-2' };
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('plan'), ctx.buildFile('costs'), ctx.buildFile('beds', { madeWith })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  await rendered.findByRole('listitem', { name: 'plan.csv' });
+
+  const [forget] = rendered.getAllByRole('button', { name: 'Forget' });
+
+  await user.click(forget ?? rendered.container);
+  await rendered.findByText(/nixie forgets the whole run/u);
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('beds', { madeWith })], next: null });
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  await waitFor(() => {
+    expect(
+      rendered.getAllByRole('listitem').map((tile) => tile.getAttribute('aria-label')),
+    ).toStrictEqual(['beds.csv']);
+  });
+
+  expect(ctx.calls.filter((call) => call.clientActionID !== undefined)).toStrictEqual([
     { operation: 'code.forget', input: { run: 'run-1' }, clientActionID: expect.any(String) },
   ]);
 });
@@ -74,6 +429,8 @@ test('it says that the whole code run goes before you forget its file, then forg
 test('it says when a forget may have left a quote of the file behind', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
 
   ctx.updateValue('code.forget', {
     kind: 'forgotten',
@@ -83,13 +440,15 @@ test('it says when a forget may have left a quote of the file behind', async () 
     mayLeaveQuotes: true,
   });
 
-  const forget = await ctx.rendered.findByRole('button', { name: 'Forget' });
+  const rendered = ctx.renderPage();
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
 
   await user.click(forget);
-  await ctx.rendered.findByText(/nixie forgets the whole run/u);
-  await user.click(ctx.rendered.getByRole('button', { name: 'Forget for good' }));
+  await rendered.findByText(/nixie forgets the whole run/u);
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
-  const status = await ctx.rendered.findByRole('status');
+  const status = await rendered.findByRole('status');
 
   expect(status).toHaveTextContent(DAMAGED_MAY_LEAVE_QUOTES_TEXT);
 });
