@@ -1,5 +1,6 @@
 export const MOMENT_TYPE = 'moments.moment';
 export const TOOL_USE_TYPE = 'moments.tool-use';
+export const TOOL_USE_SHORT_ID_PREFIX = 'mtu';
 export const MESSAGE_TYPE = 'threads.message';
 export const ACTION_TYPE = 'kernel.action';
 export const WRITTEN_KIND = 'moments.moment-written';

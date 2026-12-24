@@ -5,6 +5,7 @@ import { TOOL_USE_KEPT_KIND } from '../constants.ts';
 const storedToolUse = z.object({
   momentID: z.string(),
   seq: z.int(),
+  position: z.int(),
   atMs: z.int(),
   actionID: z.string().nullable(),
   name: z.string(),

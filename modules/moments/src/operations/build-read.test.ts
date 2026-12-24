@@ -186,3 +186,26 @@ test('it refuses a moment that is unknown, and one whose words no longer open', 
     { kind: 'refused', refusal: { kind: 'damaged' } },
   ]);
 });
+
+test('it reads tool uses that share the place of a message in their order, over every page', async () => {
+  const ctx = await startMomentHost();
+  const first = await ctx.post('How is the bean bed?');
+  const last = await ctx.say('Dry.');
+  const kept = await ctx.keep(first, last);
+  const record = await ctx.readRecord('home');
+
+  const placed = record.find((message) => message.id === first.id);
+  const before = Array.from({ length: 60 }, (_unused, index) => index - 60);
+  const after = Array.from({ length: 60 }, (_unused, index) => index + 1);
+
+  await ctx.importUses(kept.momentID, placed?.seq ?? 0, [...before, ...after]);
+
+  const entries = await ctx.readEntries(kept.momentID);
+
+  expect(entries.map((entry) => entry['name'] ?? entry['text'])).toStrictEqual([
+    ...before.map((position) => `use ${position}`),
+    'How is the bean bed?',
+    ...after.map((position) => `use ${position}`),
+    'Dry.',
+  ]);
+});

@@ -1,4 +1,5 @@
 import type { Reflection } from '../state/build-moment-items.ts';
+import type { EntryPlace } from '../types.ts';
 import { measureJSON } from './measure-json.ts';
 
 // Where a page of a moment goes on: after a reflection, or after a place in the log. A reflection
@@ -6,9 +7,9 @@ import { measureJSON } from './measure-json.ts';
 export type MomentCursor =
   | { readonly kind: 'start' }
   | { readonly kind: 'reflection'; readonly afterID: string }
-  | { readonly kind: 'entry'; readonly afterSeq: number };
+  | { readonly kind: 'entry'; readonly after: EntryPlace };
 
-export const CURSOR_PATTERN = /^(?:r[\w-]{0,64}|\d{1,15})$/u;
+export const CURSOR_PATTERN = /^(?:r[\w-]{0,64}|\d{1,15}(?:\.-?\d{1,9})?)$/u;
 
 // The input's pattern already holds after to one of the two forms.
 export function pickMomentCursor(after: string | undefined): MomentCursor {
@@ -16,9 +17,17 @@ export function pickMomentCursor(after: string | undefined): MomentCursor {
     return { kind: 'start' };
   }
 
-  return after.startsWith('r')
-    ? { kind: 'reflection', afterID: after.slice(1) }
-    : { kind: 'entry', afterSeq: Number(after) };
+  if (after.startsWith('r')) {
+    return { kind: 'reflection', afterID: after.slice(1) };
+  }
+
+  const [seq, position] = after.split('.');
+
+  return { kind: 'entry', after: { seq: Number(seq), position: Number(position ?? 0) } };
+}
+
+export function formatEntryCursor(place: EntryPlace): string {
+  return place.position === 0 ? String(place.seq) : `${place.seq}.${place.position}`;
 }
 
 export interface ReflectionsRoom {

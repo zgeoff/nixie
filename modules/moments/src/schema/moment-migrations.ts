@@ -34,11 +34,12 @@ export const MOMENT_MIGRATIONS: readonly Migration[] = [
         .addColumn('event_id', 'text', (column) => column.primaryKey())
         .addColumn('moment_id', 'text', (column) => column.notNull())
         .addColumn('seq', 'integer', (column) => column.notNull())
+        .addColumn('position', 'integer', (column) => column.notNull())
         .addColumn('at_ms', 'integer', (column) => column.notNull())
         .addColumn('action_id', 'text')
         .addColumn('name', 'text', (column) => column.notNull())
         .addColumn('outcome', 'text')
-        .addUniqueConstraint('moments_tool_uses_place', ['moment_id', 'seq'])
+        .addUniqueConstraint('moments_tool_uses_place', ['moment_id', 'seq', 'position'])
         .execute();
 
       await db.schema

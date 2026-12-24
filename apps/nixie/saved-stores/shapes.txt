@@ -456,7 +456,7 @@ moments.moment-edited clear{moments:{firstSeq:number,lastSeq:number,reflectionCo
 moments.moment-restored clear{versions:{change:string,version:number}} payload{} references[] attachments[]
 moments.moment-retired clear{versions:{change:string,version:number}} payload{} references[] attachments[]
 moments.moment-written clear{moments:{firstSeq:number,lastSeq:number,reflectionCount:number,threadID:string},versions:{change:string,version:number}} payload{body:{firstSeq:number,isTitleYours:boolean,lastSeq:number,note:null,recordCount:number,reflections:[],threadID:string,title:string}} references[] attachments[]
-moments.tool-use-kept clear{actionID:string,atMs:number,momentID:string,name:string,outcome:string,seq:number} payload{input:string,result:string} references[copies:kernel.action|copies:moments.moment] attachments[]
+moments.tool-use-kept clear{actionID:string,atMs:number,momentID:string,name:string,outcome:string,position:number,seq:number} payload{input:string,result:string} references[copies:kernel.action|copies:moments.moment] attachments[]
 moments.unlinked clear{itemID:string,itemType:string} payload{} references[copies:memory.item] attachments[]
 notebook.linked clear{} payload{reason:null,to:{eventID:string,kind:string},type:string} references[cites:event] attachments[]
 notebook.linked clear{} payload{reason:null,to:{eventID:string,kind:string},type:string} references[cites:event|copies:notebook.note] attachments[]

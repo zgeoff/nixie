@@ -62,6 +62,10 @@ export interface MomentOwnTables {
     event_id: string;
     moment_id: string;
     seq: number;
+
+    // Its order at that place: 0 for one with a place of its own. An imported one shares the place of
+    // a message, below 0 before it and above 0 after it.
+    position: number;
     at_ms: number;
     action_id: string | null;
     name: string;
@@ -94,4 +98,10 @@ export interface Stretch {
   readonly threadID: string;
   readonly firstSeq: number;
   readonly lastSeq: number;
+}
+
+// Where an entry stands in its thread: its place in the log, and its order at that place.
+export interface EntryPlace {
+  readonly seq: number;
+  readonly position: number;
 }

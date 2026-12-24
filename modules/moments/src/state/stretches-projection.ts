@@ -100,6 +100,7 @@ async function writeToolUse(db: Transaction<MomentOwnTables>, event: EventEnvelo
       event_id: event.eventID,
       moment_id: clear.momentID,
       seq: clear.seq,
+      position: clear.position,
       at_ms: clear.atMs,
       action_id: clear.actionID,
       name: clear.name,

@@ -221,6 +221,22 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
     return inStep(threadID, (step) => step.act(key, operation, input));
   };
 
+  // One page of a moment, tool uses included, as the thread or as the user reads it.
+  const readPage = async (momentID: string, more: ReadMore = {}) => {
+    const input = {
+      momentID,
+      include: 'all',
+      ...(more.after === undefined ? {} : { after: more.after }),
+    };
+
+    const read =
+      more.reader === 'you'
+        ? await current.host.capability().actByName('moments.read', input)
+        : await actAs(more.reader ?? 'home', 'moments.read', input);
+
+    return parseMomentPage(read);
+  };
+
   return {
     clock: started.clock,
     host: () => current.host,
@@ -239,20 +255,24 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       return parseKept(kept);
     },
 
-    // One page of a moment, tool uses included, as the thread or as the user reads it.
-    read: async (momentID: string, more: ReadMore = {}) => {
-      const input = {
-        momentID,
-        include: 'all',
-        ...(more.after === undefined ? {} : { after: more.after }),
-      };
+    read: readPage,
 
-      const read =
-        more.reader === 'you'
-          ? await current.host.capability().actByName('moments.read', input)
-          : await actAs(more.reader ?? 'home', 'moments.read', input);
+    // Every entry of a moment, page after page.
+    readEntries: async (momentID: string) => {
+      const start = await readPage(momentID);
 
-      return parseMomentPage(read);
+      const entries = [...start.entries];
+      let next = start.next;
+
+      while (next !== null) {
+        const page = await readPage(momentID, { after: next });
+
+        entries.push(...page.entries);
+
+        next = page.next;
+      }
+
+      return entries;
     },
     readRecord,
     readList: async (input: object) => {
@@ -341,6 +361,28 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       });
 
       return { type: 'kernel.action', id: result.actionID } satisfies SubjectRef;
+    },
+
+    // Copies tool uses into a moment as an import does, each at a position at one place of the log.
+    importUses: async (momentID: string, seq: number, positions: readonly number[]) => {
+      await current.host.write(current.parts.moments.feature, async (tx) => {
+        for (const position of positions) {
+          await tx.append({
+            kind: 'moments.tool-use-kept',
+            subject: tx.newSubject('moments.tool-use'),
+            clear: {
+              momentID,
+              seq,
+              position,
+              atMs: 0,
+              actionID: null,
+              name: `use ${position}`,
+              outcome: 'done',
+            },
+            payload: { input: null, result: 'dry '.repeat(200) },
+          });
+        }
+      });
     },
 
     plant: () =>

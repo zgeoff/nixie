@@ -6,7 +6,12 @@ import { ACTION_TYPE, MESSAGE_TYPE, MOMENT_PAGE_BYTES, READS_MOMENTS } from '../
 import { momentIDField } from '../inputs/constants.ts';
 import { entryOutput } from '../page/entry-output.ts';
 import { measureJSON } from '../page/measure-json.ts';
-import { CURSOR_PATTERN, pickMomentCursor, pickReflections } from '../page/pick-reflections.ts';
+import {
+  CURSOR_PATTERN,
+  formatEntryCursor,
+  pickMomentCursor,
+  pickReflections,
+} from '../page/pick-reflections.ts';
 import { readMomentEntries } from '../page/read-moment-entries.ts';
 import { readChangeableMoment } from '../reads/read-changeable-moment.ts';
 import type { KeptMoment } from '../state/build-moment-items.ts';
@@ -145,17 +150,13 @@ async function readPage(
     return { ...page, entries: [], next: picked.next };
   }
 
-  const firstSeq = cursor.kind === 'entry' ? cursor.afterSeq + 1 : body.firstSeq;
-
   const entries = await readMomentEntries(tx, parts, {
     momentID: moment.item.id,
 
+    stretch: { threadID: body.threadID, firstSeq: body.firstSeq, lastSeq: body.lastSeq },
+
     // A cursor names only where to go on, and never reads outside the stretch.
-    left: {
-      threadID: body.threadID,
-      firstSeq: Math.max(firstSeq, body.firstSeq),
-      lastSeq: body.lastSeq,
-    },
+    after: cursor.kind === 'entry' && cursor.after.seq >= body.firstSeq ? cursor.after : null,
     includesToolUses: request.includesToolUses,
     readerID: findAskingThread(request.cause),
     maxBytes: room - picked.usedBytes,
@@ -165,7 +166,7 @@ async function readPage(
   return {
     ...page,
     entries: [...entries.entries],
-    next: entries.nextSeq === null ? null : String(entries.nextSeq),
+    next: entries.next === null ? null : formatEntryCursor(entries.next),
   };
 }
 
@@ -235,6 +236,7 @@ async function readEdge(
     .select(['action_id', 'at_ms'])
     .where('moment_id', '=', moment.item.id)
     .where('seq', '=', seq)
+    .orderBy('position')
     .executeTakeFirst();
 
   const actionID = toolUse?.action_id ?? null;

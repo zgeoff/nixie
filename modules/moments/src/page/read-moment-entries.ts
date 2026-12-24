@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { TOOL_USE_KEPT_KIND } from '../constants.ts';
 import { pickPlainText } from '../stretch/pick-plain-text.ts';
 import { readStretchMessages } from '../stretch/read-stretch-messages.ts';
-import type { MomentOwnTables, MomentParts, MomentScope, Stretch } from '../types.ts';
+import type { EntryPlace, MomentOwnTables, MomentParts, MomentScope, Stretch } from '../types.ts';
 import { cutEntry } from './cut-entry.ts';
 import type { MomentEntry } from './entry-output.ts';
 import { measureJSON } from './measure-json.ts';
@@ -14,8 +14,10 @@ import { toMessageEntry } from './to-message-entry.ts';
 export interface EntriesRequest {
   readonly momentID: string;
 
-  // What is left of the stretch, from the first place not shown yet.
-  readonly left: Stretch;
+  readonly stretch: Stretch;
+
+  // The place to go on after, or null from the start.
+  readonly after: EntryPlace | null;
   readonly includesToolUses: boolean;
 
   // The thread that reads, or null for the user.
@@ -31,9 +33,12 @@ export interface EntriesRequest {
 export interface EntriesPage {
   readonly entries: readonly MomentEntry[];
 
-  // The place of the last entry shown, or of the one before the first, when more is left.
-  readonly nextSeq: number | null;
+  // The place of the last entry shown, or the one before the first, when more is left.
+  readonly next: EntryPlace | null;
 }
+
+// Below every position that an entry has.
+const FIRST_POSITION = -999_999_999;
 
 // The next messages and tool uses in the order they happened, as many as fit.
 export async function readMomentEntries(
@@ -43,11 +48,12 @@ export async function readMomentEntries(
 ): Promise<EntriesPage> {
   const entries: MomentEntry[] = [];
   let used = 0;
-  let shownSeq = request.left.firstSeq - 1;
-  let firstSeq = request.left.firstSeq;
+
+  // An imported tool use can stand before the first message, at the same place in the log.
+  let shown = request.after ?? { seq: request.stretch.firstSeq, position: FIRST_POSITION };
 
   for (;;) {
-    const batch = await readBatch(tx, parts, request, firstSeq);
+    const batch = await readBatch(tx, parts, request, shown);
 
     for (const placed of batch.placed) {
       const whole = await placed.readEntry();
@@ -56,7 +62,7 @@ export async function readMomentEntries(
       const isFitting = measureJSON(whole) <= room;
 
       if (!isFitting && (entries.length > 0 || !request.isFirstForced)) {
-        return { entries, nextSeq: shownSeq };
+        return { entries, next: shown };
       }
 
       const entry = isFitting ? whole : cutEntry(whole, room);
@@ -64,19 +70,19 @@ export async function readMomentEntries(
       entries.push(entry);
 
       used += measureJSON(entry) + 1;
-      shownSeq = placed.seq;
+      shown = placed.place;
     }
 
-    if (batch.reachedSeq === null) {
-      return { entries, nextSeq: null };
+    if (batch.reached === null) {
+      return { entries, next: null };
     }
 
-    firstSeq = batch.reachedSeq + 1;
+    shown = batch.reached;
   }
 }
 
 interface PlacedEntry {
-  readonly seq: number;
+  readonly place: EntryPlace;
 
   // Words the entry, which only a shown one needs.
   readonly readEntry: () => Promise<MomentEntry>;
@@ -84,39 +90,46 @@ interface PlacedEntry {
 
 interface Batch {
   readonly placed: readonly PlacedEntry[];
-  readonly reachedSeq: number | null;
+  readonly reached: EntryPlace | null;
 }
 
 const TOOL_USE_BATCH = 50;
 
-// Reads some of each kind, and keeps those before the place that both reads reached.
+// Reads some of each kind, and keeps those up to the place that both reads reached.
 async function readBatch(
   tx: ReadTx<MomentScope>,
   parts: Pick<MomentParts, 'options'>,
   request: EntriesRequest,
-  firstSeq: number,
+  after: EntryPlace,
 ): Promise<Batch> {
-  const left = { ...request.left, firstSeq };
+  const messages = await readStretchMessages(tx.wired, parts.options, {
+    ...request.stretch,
 
-  const messages = await readStretchMessages(tx.wired, parts.options, left);
+    // A message stands at position 0 of its place.
+    firstSeq: after.position < 0 ? after.seq : after.seq + 1,
+  });
 
-  const toolUses = request.includesToolUses
-    ? await readToolUseRows(tx, request.momentID, left)
-    : [];
+  const toolUses = request.includesToolUses ? await readToolUseRows(tx, request, after) : [];
+  const lastToolUse = toolUses.at(-1);
 
-  const toolUseSeq = toolUses.length < TOOL_USE_BATCH ? null : (toolUses.at(-1)?.seq ?? null);
-  const reached = [messages.reachedSeq, toolUseSeq].filter((seq) => seq !== null);
-  const reachedSeq = reached.length === 0 ? null : Math.min(...reached);
+  const reached = [
+    ...(messages.reachedSeq === null ? [] : [{ seq: messages.reachedSeq, position: 0 }]),
+    ...(lastToolUse === undefined || toolUses.length < TOOL_USE_BATCH
+      ? []
+      : [{ seq: lastToolUse.seq, position: lastToolUse.position }]),
+  ]
+    .toSorted((one, other) => comparePlaces(one, other))
+    .at(0);
 
   const words = await tx.readPayloads(toolUses.map((row) => row.event_id));
 
   const placed: PlacedEntry[] = [
     ...messages.messages.map((message) => ({
-      seq: message.seq,
+      place: { seq: message.seq, position: 0 },
       readEntry: () => readMessageEntry(tx, parts, message, request.readerID),
     })),
     ...toolUses.map((row) => ({
-      seq: row.seq,
+      place: { seq: row.seq, position: row.position },
       readEntry: () => {
         const opened = words.get(row.event_id);
         const payload = opened?.kind === 'present' ? opened.payload : null;
@@ -128,22 +141,32 @@ async function readBatch(
 
   return {
     placed: placed
-      .filter((one) => reachedSeq === null || one.seq <= reachedSeq)
-      .toSorted((one, other) => one.seq - other.seq),
-    reachedSeq,
+      .filter((one) => reached === undefined || comparePlaces(one.place, reached) <= 0)
+      .toSorted((one, other) => comparePlaces(one.place, other.place)),
+    reached: reached ?? null,
   };
 }
 
-function readToolUseRows(tx: ReadTx<MomentScope>, momentID: string, left: Stretch) {
+function readToolUseRows(tx: ReadTx<MomentScope>, request: EntriesRequest, after: EntryPlace) {
   return tx.db
     .selectFrom('moments_tool_uses')
     .selectAll()
-    .where('moment_id', '=', momentID)
-    .where('seq', '>=', left.firstSeq)
-    .where('seq', '<=', left.lastSeq)
+    .where('moment_id', '=', request.momentID)
+    .where((eb) =>
+      eb.or([
+        eb('seq', '>', after.seq),
+        eb.and([eb('seq', '=', after.seq), eb('position', '>', after.position)]),
+      ]),
+    )
+    .where('seq', '<=', request.stretch.lastSeq)
     .orderBy('seq')
+    .orderBy('position')
     .limit(TOOL_USE_BATCH)
     .execute();
+}
+
+function comparePlaces(one: EntryPlace, other: EntryPlace): number {
+  return one.seq - other.seq || one.position - other.position;
 }
 
 async function readMessageEntry(

@@ -26,6 +26,7 @@ export async function writeToolUses(
       clear: {
         momentID: moment.id,
         seq: call.seq,
+        position: 0,
         atMs: call.atMs,
         actionID: call.actionID,
         name: call.name,
