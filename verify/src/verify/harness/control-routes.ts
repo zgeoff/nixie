@@ -112,6 +112,20 @@ export const controlRoutes = {
       // the model reads each of these skills with the skill read tool before its reply
       skillRead: z.strictObject({ names: skillNamesSchema }).optional(),
 
+      // a new skill that the model writes, a passage of a skill that it reads and then replaces, and
+      // the name of a skill that it retires, each before its reply
+      skillWrite: z
+        .strictObject({
+          name: z.string().min(1),
+          description: z.string().min(1),
+          text: z.string().min(1),
+        })
+        .optional(),
+      skillEdit: z
+        .strictObject({ name: z.string().min(1), find: z.string().min(1), replace: z.string() })
+        .optional(),
+      skillRetire: z.string().min(1).optional(),
+
       // a program the model runs with the code tool before its reply; with `send`, it then sends the
       // first file the program wrote
       codeRun: z
