@@ -27,7 +27,7 @@ Write the summary to yourself, in your own words, in about ${words} words. Carry
 6. ${ownerAtSentenceStart}'s recurring jokes, nicknames and short phrases that set the tone, word for word.
 
 Rules:
-- Quote a short phrase directly, and describe a longer passage in place of a copy.
+- Quote a short phrase directly, and give the message ID of a longer passage, such as msg_4k7w, in place of a copy.
 - Mark what you are unsure of, such as whether something was a joke.
 - Give finished work one line.
 - Leave out small talk that is finished.

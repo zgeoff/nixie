@@ -170,6 +170,9 @@ function buildRenewedMessages(
 
 const SUMMARY_LEAD = 'The transcript was shortened. This is the summary you wrote of it:';
 
+const SUMMARY_CARE =
+  'You wrote this summary from recollection. Before you rely on a decision in it, check its note or message ID.';
+
 function renderSummary(
   record: Extract<LoopRecord, { kind: 'compacted' }>,
   opened: Opened | undefined,
@@ -180,7 +183,11 @@ function renderSummary(
 
   return summary === null
     ? null
-    : frameRecord({ ...record, zone }, 'summary', `${SUMMARY_LEAD}\n\n${summary}`);
+    : frameRecord(
+        { ...record, zone },
+        'summary',
+        `${SUMMARY_LEAD}\n\n${summary}\n\n${SUMMARY_CARE}`,
+      );
 }
 
 // A record's own text in v1's system element, stamped with when the record was written.
