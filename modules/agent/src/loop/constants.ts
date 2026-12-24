@@ -33,13 +33,16 @@ export const SILENT_END_NAME = 'turn_end_silently';
 // The tools that come with a thread, whose names reach nothing else.
 export const OWN_TOOL_NAMES: ReadonlySet<string> = new Set([TOOL_SEARCH_NAME, SILENT_END_NAME]);
 
-export const UNKNOWN_RESULT_TEXT =
-  'This call was cut off before its result was recorded, so it may or may not have run. Check before you call it again.';
-
 // What the kernel says of an action that a restart cut, word for word, so the loop tells it from any
 // other failure.
 export const CUT_ACTION_TEXT =
-  'This call was interrupted, and nixie does not know whether it ran. Check before you call.';
+  "This call was interrupted, and nixie doesn't know whether it ran. Check before you do it again.";
+
+// Those words, and the ones that a store of an earlier version keeps.
+export const CUT_ACTION_TEXTS = [
+  CUT_ACTION_TEXT,
+  'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+] as const;
 
 // What the model reads in place of a result that quoted something forgotten.
 export const FORGOTTEN_RESULT_TEXT = '(This result was forgotten.)';

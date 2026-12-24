@@ -1,14 +1,16 @@
-import type { ActionResult } from '@heynixie/kernel';
+import type { ActionResult, Issue } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { renderOutsideFields } from '../../words/render/render-outside-fields.ts';
 import { renderOutsideText } from '../../words/render/render-outside-text.ts';
 import { toSentenceStart } from '../../words/render/to-sentence-start.ts';
 import type { MarkedWords, SchemaNode } from '../../words/types.ts';
-import { UNKNOWN_SEND_TEXT } from '../constants.ts';
+import { GIVEN_UP_TEXT, UNKNOWN_SEND_TEXT } from '../constants.ts';
 import type { WordingOptions } from '../types.ts';
+import { pickAbandonedText } from './pick-abandoned-text.ts';
 import { pickHoldText } from './pick-hold-text.ts';
 import { renderInputIssues } from './render-input-issues.ts';
+import { renderRefusal } from './render-refusal.ts';
 import { renderWithNote } from './render-with-note.ts';
 
 export interface ResultView {
@@ -25,6 +27,9 @@ export interface ResultView {
   // the input.
   readonly sentInput: unknown;
   readonly inputSchema: SchemaNode;
+
+  // true when a server outside nixie wrote the schema, whose field names a refusal of the input holds.
+  readonly isToolOutside: boolean;
 
   // The fence ID for text from outside nixie: a send's failure, and the value when isOutside.
   readonly fence: string;
@@ -56,24 +61,24 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
   return match(result)
     .returnType<RenderedResult>()
     .with({ kind: 'done' }, () => ({ isError: false, text: renderValue(view) }))
-    .with({ kind: 'refused' }, () => ({ isError: false, text: renderValue(view) }))
+    .with({ kind: 'refused' }, (refused) => ({ isError: true, text: renderRefused(refused, view) }))
     .with({ kind: 'asked' }, (asked) => ({ isError: false, text: renderAsked(asked, view) }))
     .with({ kind: 'denied' }, (denied) => ({
       isError: true,
       text:
         view.wordRuling(denied.reason, 'denied', ownerAtStart) ??
-        `This call was refused: ${denied.reason.text}`,
+        `This call was refused, so it did not run: ${denied.reason.text}`,
     }))
     .with({ kind: 'rejected' }, (rejected) => ({
       isError: true,
       text:
         rejected.earlierShortID === undefined
-          ? renderWithNote(`This call was rejected by ${owner}, so it did not run.`, rejected.note)
-          : `${ownerAtStart} declined this same action earlier in this run (\`${rejected.earlierShortID}\`), so it asks nothing more. Do not propose it again.`,
+          ? renderWithNote(`${ownerAtStart} declined this call, so it did not run.`, rejected.note)
+          : `${ownerAtStart} declined this same call earlier in this run (\`${rejected.earlierShortID}\`), so nixie won't ask again. Do not propose it again.`,
     }))
     .with({ kind: 'withdrawn', by: { kind: 'changed' } }, () => ({
       isError: true,
-      text: `What this call acts on changed before ${owner} answered, so it did not run. Look at it again, and call afresh if you still want to.`,
+      text: `What this call acts on changed before ${owner} answered, so it did not run. Look at it again, and make a new call if you still want it.`,
     }))
     .with({ kind: 'withdrawn', by: { kind: 'forget' } }, () => ({
       isError: true,
@@ -81,7 +86,7 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
     }))
     .with({ kind: 'withdrawn' }, () => ({
       isError: true,
-      text: 'This call was withdrawn before it ran, so it did not run.',
+      text: 'This call was withdrawn, so it did not run.',
     }))
     .with({ kind: 'expired', source: 'operation' }, () => ({
       isError: true,
@@ -98,19 +103,15 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
     .with({ kind: 'sent' }, (sent) => renderSent(sent, view))
     .with({ kind: 'invalid' }, (invalid) => ({
       isError: true,
-      text: renderInputIssues(invalid.issues, {
-        value: view.sentInput,
-        schema: view.inputSchema,
-        names: view.names,
-      }),
+      text: renderInvalid(invalid.issues, view),
     }))
     .with({ kind: 'unreachable' }, () => ({
       isError: true,
-      text: `You may not call ${view.toolName}.`,
+      text: `You may not call ${view.toolName} here, so it did not run.`,
     }))
     .with({ kind: 'revoked' }, () => ({
       isError: true,
-      text: 'You may no longer make this call, because the work that allowed it has stopped.',
+      text: 'You may no longer make this call, because the work that allowed it has stopped, so it did not run.',
     }))
     .with({ kind: 'failed' }, (failed) => ({
       isError: true,
@@ -139,9 +140,28 @@ function renderValue(view: ResultView): string {
     : renderOutsideFields(value, view.outside, view.fence);
 }
 
+// Words from outside stay in their fence, so a refusal that holds any reads as its value.
+function renderRefused(
+  refused: Extract<ActionResult, { kind: 'refused' }>,
+  view: ResultView,
+): string {
+  const isFenced = view.isOutside || view.outside.length > 0;
+
+  const sentence = isFenced
+    ? null
+    : renderRefusal({
+        refusal: refused.refusal,
+        shown: view.value,
+        sentence: refused.sentence,
+        sentInput: view.sentInput,
+      });
+
+  return sentence ?? renderValue(view);
+}
+
 // The words for a call that waits, which name the question so the model can withdraw it.
 function renderAsked(asked: Extract<ActionResult, { kind: 'asked' }>, view: ResultView): string {
-  const waiting = `Waiting for approval as \`${asked.shortID}\`. You can keep working; a message brings you the answer.`;
+  const waiting = `Waiting for ${view.ownerName}'s approval as \`${asked.shortID}\`. You can keep working; a message brings you the answer.`;
 
   if (asked.reason === undefined) {
     return waiting;
@@ -149,9 +169,14 @@ function renderAsked(asked: Extract<ActionResult, { kind: 'asked' }>, view: Resu
 
   const why =
     view.wordRuling(asked.reason, 'held', toSentenceStart(view.ownerName)) ??
-    `Held because ${asked.reason.text}.`;
+    renderWhy(asked.reason.text);
 
   return `${waiting} ${why}`;
+}
+
+// A send that asks partway gives whole sentences, and any other reason is a clause.
+function renderWhy(reason: string): string {
+  return /[.!?]$/u.test(reason) ? reason : `It asks because ${reason}.`;
 }
 
 function renderSending(
@@ -182,7 +207,7 @@ function renderSent(
     }))
     .with({ kind: 'failed', mayHaveGone: true }, (failed) => ({
       isError: true,
-      text: `There will be no further attempts. ${UNKNOWN_SEND_TEXT} The last try ended with:\n${renderOutsideText(failed.reason, view.fence)}`,
+      text: `${GIVEN_UP_TEXT} The last try ended with:\n${renderOutsideText(failed.reason, view.fence)}`,
     }))
     .with({ kind: 'failed', tooLate: true }, () => ({
       isError: true,
@@ -197,8 +222,20 @@ function renderSent(
       isError: true,
       text:
         abandoned.mayHaveGone === true
-          ? `There will be no further attempts. ${UNKNOWN_SEND_TEXT}`
-          : 'There will be no further attempts.',
+          ? GIVEN_UP_TEXT
+          : pickAbandonedText(abandoned.by, view.ownerName),
     }))
     .exhaustive();
+}
+
+function renderInvalid(issues: readonly Issue[], view: ResultView): string {
+  const problems = renderInputIssues(issues, {
+    value: view.sentInput,
+    schema: view.inputSchema,
+    names: view.names,
+  });
+
+  return view.isToolOutside
+    ? `This call did not run, because its input doesn't fit this tool from outside nixie:\n${renderOutsideText(problems, view.fence)}`
+    : `This call did not run, because its input doesn't fit:\n${problems}`;
 }

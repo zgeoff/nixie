@@ -46,7 +46,7 @@ export function buildEditNote(context: NotebookContext) {
         .with(
           { kind: 'stale' },
           (stale) =>
-            `The note changed to version ${stale.version} since it was read, so nothing was edited. Read it again before you edit it.`,
+            `The note is now at version ${stale.version}, so nothing changed. Read it again before you edit it.`,
         )
         .with({ kind: 'unchanged' }, () => 'The note says that already, so nothing was edited.')
         .with({ kind: 'retired' }, () => 'The note is retired, so it takes no edit.')

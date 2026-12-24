@@ -36,7 +36,7 @@ export function toAnswer(
         .with({ kind: 'unknown' }, () =>
           fail(
             'unknown',
-            'nobody knows whether it happened. Look before you do it again. A message comes if it settles',
+            'nobody knows whether it happened. Check before you do it again. A message comes if it settles',
           ),
         )
         .exhaustive(),

@@ -18,13 +18,13 @@ export interface IssueInput {
   readonly names: ReadonlySet<string>;
 }
 
-// The text the model reads for input that failed: one entry per issue, each the path of the value
-// and the rule it broke. It holds no key and no value the call sent, so the model reads only the
-// rule.
+// The text the model reads for input that failed: one line per issue, each with the field and what
+// it takes. It holds no key and no value the call sent, so the model reads only the rule.
 export function renderInputIssues(issues: readonly Issue[], input: IssueInput): string {
   const context = { ...input, scope: 0 };
+  const lines = issues.flatMap((issue) => formatIssue(issue, [], context));
 
-  return issues.flatMap((issue) => formatIssue(issue, [], context)).join(', ');
+  return [...new Set(lines)].map((line) => `- ${line}`).join('\n');
 }
 
 interface IssueContext extends IssueInput {
@@ -39,13 +39,15 @@ function formatIssue(
   context: IssueContext,
 ): readonly string[] {
   const path = [...base, ...issue.path.map(String)];
+  const where = formatErrorPath(path, context.names);
+  const said = pickSaid(issue, context.names);
+
+  if (said !== null) {
+    return [formatSaid(where, said, path)];
+  }
 
   if (isMissing(issue, path, context.value)) {
-    const name = path.at(-1) ?? '';
-
-    return [
-      `${formatErrorPath(path.slice(0, -1), context.names)} must have required property '${name}'`,
-    ];
+    return [`${where ?? 'The input'} is missing.`];
   }
 
   if (issue.code === 'invalid_union') {
@@ -53,30 +55,59 @@ function formatIssue(
   }
 
   if (issue.code === 'invalid_key') {
-    // the key's own issues carry the key, so the entry names only the map that holds it
-    return [`${formatErrorPath(path.slice(0, -1), context.names)} has a key name that is invalid`];
+    // the key's own issues carry the key, so the line names only the map that holds it
+    const map = formatErrorPath(path.slice(0, -1), context.names);
+
+    return [`A name inside ${map ?? 'the input'} isn't allowed.`];
   }
 
   const schema = mergeNullable(findScopedSchema(path, context) ?? {});
-  const where = formatErrorPath(path, context.names);
 
-  // a value of the wrong type fails an enum or a constant too, and the text names both rules
-  if (
-    issue.code === 'invalid_value' &&
-    !hasDeclaredType(schema, findValueAt(context.value, path))
-  ) {
-    return [`${where} must be ${formatTypes('', schema)}`, `${where} ${formatValueRule(schema)}`];
+  if (issue.code === 'unrecognized_keys') {
+    return [formatTaken(where, schema)];
   }
 
-  const rule = `${where} ${formatRule(issue, path, schema, context)}`;
-
-  return issue.code === 'invalid_type' && hasValueList(schema)
-    ? [rule, `${where} ${formatValueRule(schema)}`]
-    : [rule];
+  return [`${where ?? 'The input'} ${formatRule(issue, path, schema, context)}.`];
 }
 
-// A required key that the call left out reads as an issue the schema found with no value at the
-// key. An issue from the operation's own check names its field whether or not the call sent it.
+const QUOTED = /"(?<inner>[^"]*)"/gu;
+
+// The sentence that the field or the operation has for this issue, or null for the general one. It is
+// kept only when each quoted word in it is a name the schema declares, because a message can be built
+// from what the call sent. One about an unknown key names the key, so it never counts.
+function pickSaid(issue: Issue, names: ReadonlySet<string>): string | null {
+  const isOwn = issue.isOwnMessage === true || issue.code === undefined || issue.code === 'custom';
+
+  if (!isOwn || issue.code === 'unrecognized_keys') {
+    return null;
+  }
+
+  const message = issue.message;
+  const quoted = [...message.matchAll(QUOTED)].map((found) => found.groups?.['inner'] ?? '');
+  const unquoted = message.replaceAll(QUOTED, '');
+
+  return quoted.every((inner) => names.has(inner)) && !unquoted.includes('"') ? message : null;
+}
+
+// A message that goes on from the field's name, such as "is the ID of something else".
+const PREDICATE = /^(?:is|must|gives|names|happens|holds|has|needs)\b/u;
+
+function formatSaid(where: string | null, message: string, path: readonly string[]): string {
+  const said = /[.!?]$/u.test(message) ? message : `${message}.`;
+
+  if (PREDICATE.test(message)) {
+    return `${where ?? 'The input'} ${said}`;
+  }
+
+  // A sentence such as "set title to a few words" names its field already.
+  const isNamed = path.length === 1 && message.startsWith(`set ${path.join('')} `);
+
+  return where === null || isNamed
+    ? `${said.slice(0, 1).toUpperCase()}${said.slice(1)}`
+    : `${where}: ${said}`;
+}
+
+// A required key that the call left out reads as an issue the schema found with no value at the key.
 function isMissing(issue: Issue, path: readonly string[], value: unknown): boolean {
   if (issue.code === undefined || issue.code === 'unrecognized_keys') {
     return false;
@@ -88,26 +119,48 @@ function isMissing(issue: Issue, path: readonly string[], value: unknown): boole
   return name !== undefined && isRecord(parent) && !Object.hasOwn(parent, name);
 }
 
-// A union lists what each of its branches found wrong, then says that none fit.
+// The issues of the branch that fits best. When no branch takes a value of that type at all, the types
+// that they do take.
 function formatUnion(
   issue: Issue,
   path: readonly string[],
   context: IssueContext,
 ): readonly string[] {
-  const schema = findScopedSchema(path, context);
-  const rule = schema?.['oneOf'] === undefined ? 'anyOf' : 'oneOf';
+  const where = formatErrorPath(path, context.names) ?? 'The input';
+  const branches = issue.branches ?? [];
+  const schema = findScopedSchema(path, context) ?? {};
   const options = collectBranches(schema);
 
-  const branches = (issue.branches ?? []).flatMap((branch, index) =>
-    branch.flatMap((inner) =>
-      formatIssue(inner, path, { ...context, schema: options[index] ?? {}, scope: path.length }),
-    ),
+  if (branches.length === 0) {
+    const tags = collectTags(path, context);
+
+    return [
+      tags.length === 0
+        ? `${where} fits none or several of the forms it takes.`
+        : `${where} ${formatValues(tags)}.`,
+    ];
+  }
+
+  if (branches.every((branch) => isWrongType(branch))) {
+    // a union of plain types may have no branches, only a list of its types
+    const types = (options.length === 0 ? [schema] : options)
+      .map((option) => formatTypes('', option))
+      .filter((type) => type !== '');
+
+    return [`${where} must be ${joinWords([...new Set(types)], 'or')}.`];
+  }
+
+  const [best] = branches
+    .map((branch, index) => ({ branch, index, misfit: getMisfit(branch) }))
+    .toSorted((left, right) => left.misfit - right.misfit);
+
+  return (best?.branch ?? []).flatMap((inner) =>
+    formatIssue(inner, path, {
+      ...context,
+      schema: options[best?.index ?? 0] ?? {},
+      scope: path.length,
+    }),
   );
-
-  const line =
-    rule === 'oneOf' ? 'must match exactly one schema in oneOf' : 'must match a schema in anyOf';
-
-  return [...branches, `${formatErrorPath(path, context.names)} ${line}`];
 }
 
 // The schema at a path, read from the schema that governs the value at the context's scope.
@@ -122,6 +175,94 @@ function collectBranches(schema: SchemaNode | null): readonly SchemaNode[] {
   const branches: readonly unknown[] = Array.isArray(found) ? found : [];
 
   return branches.filter((branch) => isRecord(branch));
+}
+
+// The values that the branches of a tagged union give the field at the path.
+function collectTags(path: readonly string[], context: IssueContext): readonly unknown[] {
+  const name = path.at(-1);
+  const parent = findScopedSchema(path.slice(0, -1), context);
+
+  return collectBranches(parent).flatMap((branch) => {
+    const properties = branch['properties'];
+    const tag = name !== undefined && isRecord(properties) ? properties[name] : undefined;
+
+    return isRecord(tag) ? listValues(tag) : [];
+  });
+}
+
+function listValues(schema: SchemaNode): readonly unknown[] {
+  if (schema['const'] !== undefined) {
+    return [schema['const']];
+  }
+
+  return Array.isArray(schema['enum']) ? schema['enum'] : [];
+}
+
+// The most names or values that one line lists.
+const MAX_LISTED = 20;
+
+function formatValues(values: readonly unknown[]): string {
+  const shown = [
+    ...new Set(values.map((value) => (typeof value === 'string' ? value : JSON.stringify(value)))),
+  ];
+
+  if (shown.length === 0 || shown.length > MAX_LISTED) {
+    return 'must be one of the values the tool lists';
+  }
+
+  return shown.length === 1 ? `must be ${shown.join('')}` : `must be one of ${shown.join(', ')}`;
+}
+
+function isWrongType(branch: readonly Issue[]): boolean {
+  return branch.every((issue) => issue.path.length === 0 && issue.code === 'invalid_type');
+}
+
+const TYPE_WORDS: Readonly<Record<string, string>> = {
+  string: 'text',
+  number: 'a number',
+  nan: 'a number',
+  integer: 'a whole number',
+  int: 'a whole number',
+  boolean: 'true or false',
+  array: 'a list',
+  object: 'an object',
+  record: 'an object',
+};
+
+// The schema names the types of a nullable field, which the issue's expected type leaves out.
+function formatTypes(expected: string, schema: SchemaNode): string {
+  const declared = collectDeclaredTypes(schema);
+  const types = declared.length > 0 ? declared : [expected].filter((type) => type !== '');
+
+  return joinWords([...new Set(types.map((type) => TYPE_WORDS[type] ?? type))], 'or');
+}
+
+function collectDeclaredTypes(schema: SchemaNode): readonly string[] {
+  const declared = schema['type'];
+
+  if (typeof declared === 'string') {
+    return [declared];
+  }
+
+  return Array.isArray(declared) ? declared.filter((type) => typeof type === 'string') : [];
+}
+
+function joinWords(words: readonly string[], last: 'and' | 'or'): string {
+  return words.length < 2
+    ? words.join('')
+    : `${words.slice(0, -1).join(', ')} ${last} ${String(words.at(-1))}`;
+}
+
+// How far a value is from a branch. One of another type, or with another tag, is meant for another
+// branch, whatever else is wrong.
+function getMisfit(branch: readonly Issue[]): number {
+  if (isWrongType(branch)) {
+    return 2000;
+  }
+
+  return branch.some((issue) => issue.code === 'invalid_value')
+    ? 1000 + branch.length
+    : branch.length;
 }
 
 // zod writes a field that may be null as an anyOf of the field and null. The issue's words read it
@@ -143,58 +284,32 @@ function mergeNullable(schema: SchemaNode): SchemaNode {
   return { ...field, type: [field['type'], 'null'] };
 }
 
-function hasDeclaredType(schema: SchemaNode, value: unknown): boolean {
-  const declared = collectDeclaredTypes(schema);
+// The fields that the object at the path takes, which the tool declares.
+function formatTaken(where: string | null, schema: SchemaNode): string {
+  const subject = where ?? 'This tool';
 
-  if (declared.length === 0) {
-    return true;
+  const properties = [schema, ...collectBranches(schema)].flatMap((node) =>
+    isRecord(node['properties']) ? Object.keys(node['properties']) : [],
+  );
+
+  const fields = [...new Set(properties)];
+
+  if (fields.length > MAX_LISTED) {
+    return `${subject} takes only the fields it lists.`;
   }
 
-  const found = describeType(value);
-
-  return declared.some((type) => type === found || (type === 'number' && found === 'integer'));
+  return fields.length === 0
+    ? `${subject} takes no fields.`
+    : `${subject} takes only ${joinWords(fields, 'and')}.`;
 }
 
-function collectDeclaredTypes(schema: SchemaNode): readonly string[] {
-  const declared = schema['type'];
-
-  if (typeof declared === 'string') {
-    return [declared];
-  }
-
-  return Array.isArray(declared) ? declared.filter((type) => typeof type === 'string') : [];
-}
-
-function describeType(value: unknown): string {
-  if (value === null) {
-    return 'null';
-  }
-
-  if (Array.isArray(value)) {
-    return 'array';
-  }
-
-  if (typeof value === 'number') {
-    return Number.isInteger(value) ? 'integer' : 'number';
-  }
-
-  return typeof value;
-}
-
-const TYPE_NAMES: Readonly<Record<string, string>> = { int: 'integer', nan: 'number' };
-
-// The schema names the types of a nullable field, which the issue's expected type leaves out.
-function formatTypes(expected: string, schema: SchemaNode): string {
-  const declared = collectDeclaredTypes(schema);
-
-  return declared.length > 0 ? declared.join(',') : (TYPE_NAMES[expected] ?? expected);
-}
-
-function formatValueRule(schema: SchemaNode): string {
-  return schema['const'] === undefined
-    ? 'must be equal to one of the allowed values'
-    : 'must be equal to constant';
-}
+const FORMAT_RULES: Readonly<Record<string, string>> = {
+  datetime: 'must be a date and time, such as 2027-01-01T09:00:00Z',
+  date: 'must be a date, such as 2027-01-01',
+  email: 'must be an email address',
+  url: 'must be a web address',
+  uuid: 'must be a UUID',
+};
 
 function formatRule(
   issue: Issue,
@@ -203,43 +318,53 @@ function formatRule(
   context: IssueContext,
 ): string {
   return match(issue.code)
-    .with('invalid_type', () => `must be ${formatTypes(issue.expected ?? '', schema)}`)
-    .with('invalid_value', () => formatValueRule(schema))
-    .with('unrecognized_keys', () => 'must NOT have additional properties')
+    .with('invalid_type', () =>
+      listValues(schema).length > 0
+        ? formatValues(listValues(schema))
+        : `must be ${formatTypes(issue.expected ?? '', schema)}`,
+    )
+    .with('invalid_value', () => formatValues(listValues(schema)))
     .with('too_small', () => formatTooSmall(issue))
     .with('too_big', () => formatTooBig(issue, findSize(context.value, path)))
-    .with('invalid_format', () => formatFormat(issue, schema))
-    .with('not_multiple_of', () => `must be multiple of ${String(issue.divisor)}`)
-    .with('custom', undefined, () => formatMessage(issue.message, context.names))
-    .otherwise(() => 'is invalid');
+    .with('invalid_format', () => FORMAT_RULES[issue.format ?? ''] ?? 'has the wrong form')
+    .with('not_multiple_of', () => `must be a multiple of ${String(issue.divisor)}`)
+    .otherwise(() => "isn't valid");
 }
 
 function formatTooSmall(issue: Issue): string {
-  const minimum = String(issue.minimum);
+  const minimum = issue.minimum ?? 0;
 
   if (issue.origin === 'string') {
-    return `must NOT have fewer than ${minimum} characters`;
+    return `must be at least ${formatCount(minimum, 'character')}`;
   }
 
   if (issue.origin === 'array' || issue.origin === 'set') {
-    return `must NOT have fewer than ${minimum} items`;
+    return `must hold at least ${formatCount(minimum, 'item')}`;
   }
 
-  return `must be ${issue.inclusive === false ? '>' : '>='} ${minimum}`;
+  return issue.inclusive === false
+    ? `must be more than ${String(minimum)}`
+    : `must be ${String(minimum)} or more`;
+}
+
+function formatCount(count: number, unit: 'character' | 'item'): string {
+  return `${count.toLocaleString('en-US')} ${unit}${count === 1 ? '' : 's'}`;
 }
 
 function formatTooBig(issue: Issue, size: number | null): string {
-  const maximum = String(issue.maximum);
+  const maximum = issue.maximum ?? 0;
 
   if (issue.origin === 'string' || issue.origin === 'array' || issue.origin === 'set') {
-    const unit = issue.origin === 'string' ? 'characters' : 'items';
+    const unit = issue.origin === 'string' ? 'character' : 'item';
 
-    return size === null || issue.maximum === undefined
-      ? `must NOT have more than ${maximum} ${unit}`
-      : formatOverLimit(size, issue.maximum, unit);
+    return size === null
+      ? `must ${unit === 'item' ? 'hold' : 'be'} at most ${formatCount(maximum, unit)}`
+      : formatOverLimit(size, maximum, `${unit}s`);
   }
 
-  return `must be ${issue.inclusive === false ? '<' : '<='} ${maximum}`;
+  return issue.inclusive === false
+    ? `must be less than ${String(maximum)}`
+    : `must be ${String(maximum)} or less`;
 }
 
 // The length in code points of the string, or in items of the array, at a path of the input.
@@ -251,37 +376,4 @@ function findSize(value: unknown, path: readonly string[]): number | null {
   }
 
   return Array.isArray(found) ? found.length : null;
-}
-
-const FORMAT_NAMES: Readonly<Record<string, string>> = { datetime: 'date-time' };
-
-function formatFormat(issue: Issue, schema: SchemaNode): string {
-  if (issue.format === 'regex') {
-    const pattern = schema['pattern'];
-
-    return typeof pattern === 'string'
-      ? `must match pattern "${pattern}"`
-      : 'must match its pattern';
-  }
-
-  const format = issue.format ?? '';
-
-  return `must match format "${FORMAT_NAMES[format] ?? format}"`;
-}
-
-const QUOTED = /"(?<inner>[^"]*)"/gu;
-
-// A message that a refinement or the operation's own check wrote is kept only when each quoted word
-// in it is a name the schema declares, because a message can be built from what the call sent.
-function formatMessage(message: string, names: ReadonlySet<string>): string {
-  const quoted = [...message.matchAll(QUOTED)].map((found) => found.groups?.['inner'] ?? '');
-  const unquoted = message.replaceAll(QUOTED, '');
-
-  return quoted.every((inner) => names.has(inner)) && !unquoted.includes('"')
-    ? message
-    : 'is invalid';
-}
-
-function hasValueList(schema: SchemaNode): boolean {
-  return schema['enum'] !== undefined || schema['const'] !== undefined;
 }

@@ -14,7 +14,7 @@ export function buildEditedFiles(skill: Skill, edit: EditInput): EditedFiles {
   if (text === undefined) {
     return {
       kind: 'refused',
-      problems: [`No file at ${path}. Use skills_read to list the files.`],
+      problems: [`No file at ${path}. Read the skill to see its files.`],
     };
   }
 

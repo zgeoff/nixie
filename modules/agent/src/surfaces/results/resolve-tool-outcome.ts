@@ -1,7 +1,6 @@
 import type { ActionResult, Listing, WiredRead } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import type { ToolOutcome } from '../../types.ts';
-import { renderOutsideText } from '../../words/render/render-outside-text.ts';
 import type { ShownOutput } from '../../words/types.ts';
 import { renderToolResult } from '../render/render-tool-result.ts';
 import { collectFileRefs } from '../schema/collect-file-refs.ts';
@@ -148,6 +147,7 @@ async function resolveShownOutcome(
       names: collectSchemaNames(inputSchema),
       sentInput: ask.sentInput,
       inputSchema,
+      isToolOutside: listing.isFromOutside,
       fence,
       isOutside,
       outside: isOutside ? [] : (shown?.outside ?? []),
@@ -160,12 +160,6 @@ async function resolveShownOutcome(
         ? (parts.options.listShownItems?.(listing.operation, result.value) ?? [])
         : [];
 
-    // It names fields of the schema, which a server wrote.
-    const text =
-      result.kind === 'invalid' && listing.isFromOutside
-        ? `The input doesn't fit this tool from outside nixie:\n${renderOutsideText(rendered.text, fence)}`
-        : rendered.text;
-
     const shownPictures =
       result.kind === 'done' ? collectFileRefs(listing.output, result.value).pictures : [];
 
@@ -175,9 +169,9 @@ async function resolveShownOutcome(
     return {
       ...rendered,
       ...(leftOut === 0
-        ? { text }
+        ? {}
         : {
-            text: `${text}\nYou see the first ${String(MAX_RESULT_PICTURES)} pictures of this result. nixie left out ${String(leftOut)} more.`,
+            text: `${rendered.text}\nYou see the first ${String(MAX_RESULT_PICTURES)} of the ${String(shownPictures.length)} pictures in this result.`,
           }),
       ...(shownItems.length === 0 ? {} : { shownItems }),
       ...(pictures.length === 0 ? {} : { pictures }),
@@ -206,6 +200,6 @@ function pickUnshownText(result: ActionResult): string {
     )
     .otherwise(
       () =>
-        'nixie could not show how this call ended, so part of it may have happened. Check before you make it again.',
+        "nixie can't show how this call ended, so part of it may have happened. Check before you do it again.",
     );
 }

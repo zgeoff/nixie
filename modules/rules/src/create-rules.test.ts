@@ -415,6 +415,7 @@ test('it refuses an action a deny rule matches, crediting the rule at its versio
       reason: {
         text: 'the rule no notes refuses notebook.write',
         credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+        detail: { deniedBy: [{ rule: 'no notes' }] },
       },
     },
   });
@@ -833,6 +834,7 @@ test('it refuses the host a code when a deny names that code beside an absent ef
     reason: {
       text: 'the rule no codes refuses devices.issue-operator-code',
       credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+      detail: { deniedBy: [{ rule: 'no codes' }] },
     },
   });
 });
@@ -870,6 +872,7 @@ test('it flags a deny of a tool no server brings yet, and refuses the first use 
       reason: {
         text: 'the rule no waving refuses stall.wave',
         credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+        detail: { deniedBy: [{ rule: 'no waving' }] },
       },
     },
     after: [[]],
@@ -2017,6 +2020,7 @@ test('it refuses a payment with no rate that a deny rule matches', async () => {
     reason: {
       text: 'the rule no payments refuses wallet.pay',
       credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+      detail: { deniedBy: [{ rule: 'no payments' }] },
     },
   });
 });

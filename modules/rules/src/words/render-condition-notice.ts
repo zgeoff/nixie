@@ -12,6 +12,6 @@ function renderError(error: ConditionError): string {
   const rule = renderCodeSpan(error.rule);
 
   return error.ruling === 'allow' && error.code === 'no_such_key' && error.missing !== undefined
-    ? `The rule ${rule} could not check its condition (no_such_key). The call omitted ${renderCodeSpan(error.missing)}.`
+    ? `The rule ${rule} needs ${renderCodeSpan(error.missing)} for its condition, and the call left it out.`
     : `The condition of the rule ${rule} failed with the error ${error.code}.`;
 }

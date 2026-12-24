@@ -146,7 +146,7 @@ test('it refuses to seal a new key pair, and keeps none', async () => {
     ctx.passwords.put(tx, { make: 'key-pair', label: 'gate' }, ctx.first),
   );
 
-  await expect(tried).rejects.toThrow('a key pair can’t be locked');
+  await expect(tried).rejects.toThrow('a key pair can’t be sealed');
 
   const list = await ctx.host.host.readPorts((wired) => ctx.passwords.list({ wired }));
 

@@ -56,7 +56,10 @@ async function runSilentEnd(run: StepRun, turnID: string, ref: ToolUseRef): Prom
       ...(hasOwnerMessage ? {} : { endsTurn: true }),
     },
     payload: hasOwnerMessage
-      ? { text: `this turn has a message from ${run.runtime.ownerName}, so reply`, isError: true }
+      ? {
+          text: `This turn holds a message from ${run.runtime.ownerName}, so reply to it.`,
+          isError: true,
+        }
       : { text: 'This turn ends with nothing sent. Write no more text.', isError: false },
   });
 

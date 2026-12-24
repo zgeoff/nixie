@@ -21,7 +21,7 @@ export async function runPolicy(
 ): Promise<Ruling | PolicyFault | typeof POLICY_STOPPED> {
   const late: PolicyFault = {
     kind: 'fault',
-    reason: `the policy took longer than ${run.timeoutMs} ms`,
+    reason: `the rules took longer than ${run.timeoutMs} ms`,
   };
 
   const answered = Promise.withResolvers<Ruling | PolicyFault | typeof POLICY_STOPPED>();
@@ -56,7 +56,7 @@ export async function runPolicy(
 
       answered.resolve(ruling);
     } catch (error) {
-      answered.resolve({ kind: 'fault', reason: `the policy failed: ${describeError(error)}` });
+      answered.resolve({ kind: 'fault', reason: `the rules failed: ${describeError(error)}` });
     }
   })();
 

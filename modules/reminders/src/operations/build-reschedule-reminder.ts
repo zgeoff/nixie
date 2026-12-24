@@ -1,7 +1,8 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { CHANGES_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
+import { CHANGES_REMINDER, IN_THE_PAST_TEXT, REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { rescheduleReminderInput } from '../inputs/reschedule-reminder-input.ts';
 import type { ReminderOptions, ReminderRow, ReminderTimers, RemindersScope } from '../types.ts';
 import { buildReminderTimer } from './build-reminder-timer.ts';
@@ -44,6 +45,19 @@ export function buildRescheduleReminder(
     input: rescheduleReminderInput,
     output: rescheduleReminderOutput,
     refusal: rescheduleRefusal,
+    describeRefusal: (refusal) =>
+      match(refusal)
+        .with({ kind: 'in-the-past' }, () => IN_THE_PAST_TEXT)
+        .with({ kind: 'not-found' }, () => 'No reminder has that ID.')
+        .with(
+          { kind: 'delivered' },
+          () => "That reminder already came, so it can't move. Set a new one.",
+        )
+        .with(
+          { kind: 'cancelled' },
+          () => "That reminder was cancelled, so it can't move. Set a new one.",
+        )
+        .exhaustive(),
     check: async (input, tx) => {
       const found = await readMovable(tx, input, tx.nowMs, seesAll);
 

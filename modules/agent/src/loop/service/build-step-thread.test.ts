@@ -127,9 +127,5 @@ test('it reads what became of a use by the name that the surface gives the tool'
   const kept = await ctx.thread.step.readKept('use-1', 'spade');
   const unknown = await ctx.thread.step.readKept('use-1', 'garden_dig');
 
-  expect([kept?.operation, kept?.result.kind, unknown]).toStrictEqual([
-    'garden.dig',
-    'asked',
-    null,
-  ]);
+  expect([kept?.tool, kept?.result.kind, unknown]).toStrictEqual(['spade', 'asked', null]);
 });

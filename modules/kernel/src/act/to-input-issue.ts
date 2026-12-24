@@ -1,5 +1,5 @@
 import { match } from 'ts-pattern';
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { Issue } from '../types.ts';
 
 // One issue the schema library found, with the facts a surface needs to word it and none of the
@@ -9,6 +9,7 @@ export function toInputIssue(issue: z.core.$ZodIssue): Issue {
     path: issue.path.filter((key) => typeof key !== 'symbol'),
     message: issue.message,
     code: issue.code,
+    ...(isOwnMessage(issue) ? { isOwnMessage: true as const } : {}),
   };
 
   return match(issue)
@@ -33,4 +34,16 @@ export function toInputIssue(issue: z.core.$ZodIssue): Issue {
       branches: found.errors.map((branch) => branch.map((inner) => toInputIssue(inner))),
     }))
     .otherwise(() => base);
+}
+
+const formatGeneral = z.locales.en().localeError;
+
+// The library's own message for a wrong type also says what it got, which the issue no longer holds.
+const RECEIVED = /, received .*$/su;
+
+function isOwnMessage(issue: z.core.$ZodIssue): boolean {
+  const general = formatGeneral({ ...issue, input: undefined });
+  const text = typeof general === 'string' ? general : general?.message;
+
+  return text?.replace(RECEIVED, '') !== issue.message.replace(RECEIVED, '');
 }

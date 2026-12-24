@@ -289,7 +289,7 @@ test('it holds a skill the model writes under your ask rule, and runs its read i
   expect(ctx.requests[1]?.messages.slice(-2)).toStrictEqual([
     expect.objectContaining({
       name: 'skills_write',
-      text: expect.stringMatching(/^Waiting for approval as `qst_\w+`\./u),
+      text: expect.stringMatching(/^Waiting for your human's approval as `qst_\w+`\./u),
     }),
     expect.objectContaining({
       name: 'skills_read',
@@ -966,7 +966,7 @@ test('it asks before a task it runs forgets a note, with the title on the card',
       {
         name: 'notebook_forget',
         isError: false,
-        text: expect.stringMatching(/^Waiting for approval as `qst_\w+`\./u),
+        text: expect.stringMatching(/^Waiting for your human's approval as `qst_\w+`\./u),
       },
     ],
     questions: {

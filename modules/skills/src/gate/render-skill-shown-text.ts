@@ -27,8 +27,8 @@ export function renderSkillShownText(
     if (shown.length === 0 && length > MAX_SHOWN_CHARACTERS) {
       const instruction =
         tool === 'skills_read'
-          ? 'Ask for a shorter version of the skill before retrying.'
-          : 'Read the whole skill with skills_read before retrying.';
+          ? 'Ask for a shorter version of the skill before you call it again.'
+          : 'Read the whole skill with skills_read before you call it again.';
 
       return {
         text: `${tool} did not run. The instructions for ${skill.name} are too long to show here. ${instruction}`,

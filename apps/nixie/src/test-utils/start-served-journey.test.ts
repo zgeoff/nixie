@@ -397,7 +397,7 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
 
   const listedAfter = await second.you.act('notebook.list', { include: 'all' });
 
-  const notice = 'Approved by your human, ';
+  const notice = 'Your human approved it at ';
 
   expect({
     states: [listedBefore, listedAfter].map((listed) =>

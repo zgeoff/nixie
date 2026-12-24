@@ -21,7 +21,7 @@ export function pickContentRefusal(content: CheckedContent, nowMs: number): Memo
   if (content.text.length > limit) {
     return {
       code: 'TEXT_TOO_LONG',
-      message: `text is ${content.text.length} characters; shorten it to at most ${limit} for subject ${content.subject}`,
+      message: `text is ${content.text.length} characters. Shorten it to at most ${limit} for subject ${content.subject}.`,
     };
   }
 
@@ -42,7 +42,7 @@ export function pickContentRefusal(content: CheckedContent, nowMs: number): Memo
 
       return {
         code: 'INVISIBLE_CHARACTER',
-        message: `${field.name} holds the invisible character ${character} at position ${position + 1}; write it again without that character`,
+        message: `${field.name} holds the invisible character ${character} at position ${position + 1}. Write it again without that character.`,
       };
     }
   }
@@ -50,7 +50,7 @@ export function pickContentRefusal(content: CheckedContent, nowMs: number): Memo
   if (content.untilMs !== null && content.untilMs <= nowMs) {
     return {
       code: 'UNTIL_PASSED',
-      message: 'until has passed; set a later time, or null to keep the item with no end',
+      message: 'until has passed. Set a later time, or null to keep the item with no end.',
     };
   }
 

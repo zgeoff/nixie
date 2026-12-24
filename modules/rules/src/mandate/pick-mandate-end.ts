@@ -7,7 +7,7 @@ const HOUR_MS = 60 * 60 * 1000;
 const ZONE_UNKNOWN: MandateRefusal = {
   code: 'zone_unknown',
   message:
-    'The mandate was refused: zone_unknown. nixie does not know the time zone now, so it can not tell when the next midnight is. Propose again with until.',
+    "nixie doesn't know the time zone now, so it can't tell when midnight is. Propose the mandate again with until.",
 };
 
 export interface MandateClock {
@@ -47,7 +47,7 @@ export function pickMandateEnd(clock: MandateClock): MandateEnd {
       kind: 'refused',
       refusal: {
         code: 'expires_beyond_max',
-        message: `The mandate was refused: expires_beyond_max. maxHours: ${clock.maxHours}. latestExpiry: ${latest}. Propose again with until at or before latestExpiry.`,
+        message: `A mandate lasts at most ${clock.maxHours} hours. Propose it again with until at or before ${latest}.`,
       },
     };
   }
@@ -60,6 +60,6 @@ function buildPastRefusal(nowMs: number, zone: string): MandateRefusal {
 
   return {
     code: 'expires_past',
-    message: `The mandate was refused: expires_past. now: ${now}. Propose again with until after now, or leave until out for the next midnight.`,
+    message: `That end has passed: it is ${now} now. Propose the mandate again with a later until, or leave until out for the next midnight.`,
   };
 }

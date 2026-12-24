@@ -607,7 +607,7 @@ test('it refuses a wait that a narrowing leaves out, and names only what the cal
   });
 });
 
-test('it refuses a wait from a run narrowed to no trigger, and says what would let it wait', async () => {
+test('it refuses a wait from a run narrowed to no trigger', async () => {
   const ctx = await setupTest();
 
   const narrowed = await ctx.act('chores.create', {
@@ -621,8 +621,7 @@ test('it refuses a wait from a run narrowed to no trigger, and says what would l
     issues: [
       {
         path: ['when', 'on'],
-        message:
-          "No trigger is open to this run, because its kind of thread may wait for none, or its narrowing or the thread that started it leaves none. The capabilities table must let the run's kind wait for a trigger, the run must start without narrowing that trigger away, and the thread that started the run must be allowed it too.",
+        message: "You can't wait for anything from here.",
       },
     ],
   });

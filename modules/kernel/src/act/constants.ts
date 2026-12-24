@@ -17,7 +17,7 @@ export const RESULT_EXPIRY_ACTOR = systemActor(RESULT_EXPIRY_LOOP);
 
 // What the assistant reads of an action that a stop cut off while its prepare ran.
 export const CUT_OFF_REASON =
-  'This call was interrupted, and nixie does not know whether it ran. Check before you call.';
+  "This call was interrupted, and nixie doesn't know whether it ran. Check before you do it again.";
 
 // What the assistant reads of an action that a forget came during.
 export const FORGOTTEN_REASON = 'A forget came during this action, so nixie kept nothing from it.';

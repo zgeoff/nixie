@@ -43,7 +43,10 @@ export async function resolveInput(
     }
 
     if (subject === null) {
-      issues.push({ path: slot.path, message: 'is no short ID nixie knows' });
+      issues.push({
+        path: slot.path,
+        message: 'is no ID nixie knows. Copy it from the result or message that showed it',
+      });
     } else if (subject.type === FILE_SUBJECT_TYPE) {
       replacements.push({ path: slot.path, value: subject.id, isName: slot.isName });
     } else {
@@ -55,7 +58,10 @@ export async function resolveInput(
     const subject = typeof slot.value === 'string' ? await shortIDs.resolve(slot.value) : null;
 
     if (subject === null) {
-      issues.push({ path: slot.path, message: 'is no short ID nixie knows' });
+      issues.push({
+        path: slot.path,
+        message: 'is no ID nixie knows. Copy it from the result or message that showed it',
+      });
     } else if (slot.subjectTypes.length > 0 && !slot.subjectTypes.includes(subject.type)) {
       issues.push({ path: slot.path, message: 'is the ID of something else' });
     } else {

@@ -1,13 +1,14 @@
 import type { ActionResult } from '@heynixie/kernel';
 import { P, match } from 'ts-pattern';
-import { CUT_ACTION_TEXT, LOST_RESULT_TEXTS } from '../constants.ts';
+import { CUT_ACTION_TEXTS, LOST_RESULT_TEXTS } from '../constants.ts';
 
 // The family of an action that waits for the user's answer.
 const PROPOSAL_FAMILY = 'action';
 
 // What one action of the turn became.
 export interface KeptAction {
-  readonly operation: string;
+  // The name the model called it by.
+  readonly tool: string;
   readonly result: ActionResult;
 
   // The ID a model reads for the action, or null when it has none.
@@ -28,11 +29,9 @@ export function renderTaskState(kept: readonly KeptAction[], ownerName: string):
   });
 
   const actions = kept.flatMap((action) => {
-    const status = renderActionStatus(action.result);
+    const status = renderActionStatus(action.result, ownerName);
 
-    return status === null
-      ? []
-      : [`- action ${toLabel(action.shortID, action.operation)}: ${status}`];
+    return status === null ? [] : [`- action ${toLabel(action.shortID, action.tool)}: ${status}`];
   });
 
   if (proposals.length === 0 && actions.length === 0) {
@@ -55,7 +54,7 @@ function renderProposalState(action: KeptAction, owner: string): string | null {
         () => `still waiting for ${owner}’s answer, so do not act as if it were approved`,
       )
       .with({ kind: 'rejected' }, () => `declined by ${owner}, so do not act on it`)
-      .with({ kind: 'expired' }, () => 'lapsed with no answer, so do not act on it')
+      .with({ kind: 'expired' }, () => `${owner} did not answer in time, so do not act on it`)
       .with({ kind: 'withdrawn' }, () => 'withdrawn, so do not act on it')
 
       // The result is gone, and with it whether the user approved.
@@ -92,9 +91,9 @@ const FAILED = 'failed';
 const CANCELLED = 'cancelled, because the task was stopped before it ran';
 
 const UNKNOWN =
-  'unknown: it may or may not have happened, so do not report it as done and do not repeat it';
+  "nixie doesn't know whether it happened, so do not report it as done. Check before you do it again";
 
-function renderActionStatus(result: ActionResult): string | null {
+function renderActionStatus(result: ActionResult, owner: string): string | null {
   return match(result)
     .returnType<string | null>()
     .with({ kind: 'done' }, () => 'done')
@@ -104,10 +103,16 @@ function renderActionStatus(result: ActionResult): string | null {
         .with({ kind: 'done' }, () => 'done')
         .with({ mayHaveGone: true }, { kind: 'unknown' }, () => UNKNOWN)
         .with({ kind: 'failed' }, () => FAILED)
-        .with({ kind: 'abandoned' }, () => CANCELLED)
+        .with({ kind: 'abandoned', by: 'owner' }, () => `cancelled, because ${owner} dropped it`)
+        .with({ kind: 'abandoned', by: 'ruling' }, () => 'cancelled, because a rule refused it')
+        .with(
+          { kind: 'abandoned', by: 'forget' },
+          () => 'cancelled, because something it was about was forgotten',
+        )
+        .with({ kind: 'abandoned', by: 'stop' }, () => CANCELLED)
         .exhaustive(),
     )
-    .with({ kind: 'failed', reason: CUT_ACTION_TEXT }, () => UNKNOWN)
+    .with({ kind: 'failed', reason: P.union(...CUT_ACTION_TEXTS) }, () => UNKNOWN)
     .with({ kind: 'failed' }, { kind: 'denied' }, { kind: 'refused' }, () => FAILED)
     .with({ kind: 'revoked' }, { kind: 'stopped' }, () => CANCELLED)
     .otherwise(() => null);

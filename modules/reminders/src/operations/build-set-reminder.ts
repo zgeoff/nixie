@@ -1,7 +1,7 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { CHANGES_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
+import { CHANGES_REMINDER, IN_THE_PAST_TEXT, REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { setReminderInput } from '../inputs/set-reminder-input.ts';
 import type { ReminderSetPayload, ReminderTimers, RemindersScope } from '../types.ts';
 import { buildReminderTimer } from './build-reminder-timer.ts';
@@ -32,6 +32,7 @@ export function buildSetReminder(
     input: setReminderInput,
     output: setReminderOutput,
     refusal: inThePast,
+    describeRefusal: () => IN_THE_PAST_TEXT,
     check: (input, tx) =>
       isInThePast(input.dueAtMs, tx.nowMs)
         ? refuse({ kind: 'in-the-past', nowMs: tx.nowMs } as const)

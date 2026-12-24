@@ -64,6 +64,7 @@ test.each([
         ...testCase.rule,
         path: ['limit'],
         message: 'set limit to a whole number from 1 to 500',
+        isOwnMessage: true,
       },
     ],
   });

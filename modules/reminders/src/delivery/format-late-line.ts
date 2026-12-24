@@ -14,7 +14,7 @@ export interface ReminderArrival {
 const onTimeLimitMs = 60_000;
 
 // The words for a reminder that arrives more than a minute after its time, or null for one on time:
-// "It was set for Sat 8 May, 18:00, Sydney, and fired 1 h 39 min late."
+// "It was set for Sat 8 May, 18:00, Sydney, and came 1 h 39 min late."
 export function formatLateLine(arrival: ReminderArrival): string | null {
   const lateMs = arrival.arrivedAtMs - arrival.dueAtMs;
 
@@ -24,5 +24,5 @@ export function formatLateLine(arrival: ReminderArrival): string | null {
 
   const setFor = formatDueTime(arrival.dueAtMs, arrival.zone, arrival.arrivedAtMs);
 
-  return `It was set for ${setFor}, and fired ${formatGap(lateMs)} late.`;
+  return `It was set for ${setFor}, and came ${formatGap(lateMs)} late.`;
 }

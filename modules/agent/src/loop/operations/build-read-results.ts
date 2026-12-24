@@ -27,7 +27,8 @@ const REFUSAL = z.strictObject({
 
 const REFUSALS = {
   'no-thread': 'Only a thread has results of its own to read.',
-  'unknown-result': 'No result of this thread has that actionID. List the results to find it.',
+  'unknown-result':
+    'No result of this thread has that actionID. Call results_read without actionID to list them.',
   'inside-character': 'after is inside a character; pass a next value as given.',
   'past-end': 'after is past the end of the result; pass a next value as given.',
 } as const;

@@ -121,8 +121,8 @@ test('it refuses a question another thread asked', async () => {
   expect(withdrawn).toStrictEqual({
     kind: 'refused',
     actionID: expect.any(String),
-    refusal: { code: 'not-yours', message: 'you have no proposal with that ID' },
-    sentence: 'you have no proposal with that ID',
+    refusal: { code: 'not-yours', message: 'You have no proposal with that ID.' },
+    sentence: 'You have no proposal with that ID.',
   });
 });
 
@@ -133,7 +133,7 @@ test('it refuses an ID no question has', async () => {
   expect(withdrawn).toStrictEqual({
     kind: 'refused',
     actionID: expect.any(String),
-    refusal: { code: 'not-yours', message: 'you have no proposal with that ID' },
-    sentence: 'you have no proposal with that ID',
+    refusal: { code: 'not-yours', message: 'You have no proposal with that ID.' },
+    sentence: 'You have no proposal with that ID.',
   });
 });
