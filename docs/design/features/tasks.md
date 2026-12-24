@@ -405,6 +405,10 @@ the next turn opens. The agent service says whether a turn is open:
 work.readTurnState(wired, threadID); // 'open' | 'over' | 'interrupted' | null
 ```
 
+What a task says as it starts to wait isn't its report. Until that task run ends, the list and the
+task's page show the report of the task run before it. The thread on the task's page still shows
+what the task said.
+
 A task run that finishes at its limit reports first, and then holds. `pickRunEnd` calls it done
 today. The assistant hears of the limit in a message of its own, because the report doesn't mention
 it.
@@ -515,8 +519,8 @@ await parts.work.begin(tx.wired, threadID, {
   `kernel.activity({ about, state: 'open' })`. Before a stop, it lists what the stop cancels and
   what runs to its end.
 - A task at a limit shows what it used, with a field for the new limit.
-- The settings page has the default and the most for turns and dollars. Empty is no limit, which is
-  how nixie starts.
+- `/tasks` also has the default and the most for turns and dollars, because the web client has no
+  settings page. Empty is no limit, which is how nixie starts.
 - `describeTaskFile` links to the task's page in place of the list. A forget of the task names what
   goes, through `describeForget`: its brief, its transcripts and its reports.
 - A task's page draws the [working line](./activity.md) beside its spinner while the task works,
@@ -566,7 +570,7 @@ cleanup of old transcripts and a list page with a stop button. The steps left:
 7. Add `tasks.change`, `tasks.read` and `tasks.runs`, with the new columns, and keep a message for a
    one-off's next start.
 8. Add `tasks.notices` and `tasks.undo`, and the line in the conversation.
-9. Build the three pages, with the region for other work, then the limits on the settings page.
+9. Build the three pages, with the region for other work, then the limits on `/tasks`.
 10. Add the list of tasks to check after a restore.
 11. Pass `renderCompaction` on.
 12. Let the [import from v1](import-from-v1.md) carry a task's caps, skills, accounts, model, own
