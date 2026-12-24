@@ -253,7 +253,9 @@ services:
    already names another digest, and checks that each image can be pulled with no sign-in.
 5. The same job publishes the Pulumi component and the API contract to npm, then writes the release
    notes. They list each image with its digest, each new migration, and each setting that came or
-   went. It uploads `release.json` last, which gives a script the same facts.
+   went. It uploads `config.schema.json`, the Compose folder on the release's images, its
+   `compose.yaml` alone for an upgrade, and `release.json` last, which gives a script the same
+   facts.
 
 A step that fails can start again, because each one finds what it already did. No release waits for
 you. CI has no real sandbox host, so a change to the sandboxes has its

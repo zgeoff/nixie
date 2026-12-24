@@ -5,10 +5,9 @@ test('it returns the value the step sets', () => {
   expect(getStepEnv({ TAG: 'v1.4.0' }, 'TAG')).toBe('v1.4.0');
 });
 
-test('it returns an empty value as an input', () => {
-  expect(getStepEnv({ TAG: '' }, 'TAG')).toBe('');
-});
-
-test('it throws, naming the variable, when the step leaves it out', () => {
-  expect(() => getStepEnv({}, 'TAG')).toThrowWithMessage(Error, 'the step sets no TAG in its env');
+test.each([
+  ['leaves it out', {}],
+  ['sets it to nothing', { TAG: '' }],
+])('it throws, naming the variable, when the step %s', (_name, env) => {
+  expect(() => getStepEnv(env, 'TAG')).toThrowWithMessage(Error, 'the step sets no TAG in its env');
 });
