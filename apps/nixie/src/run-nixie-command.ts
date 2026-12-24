@@ -1,7 +1,6 @@
 import { checkONNXEncoder } from '@heynixie/encoder-onnx';
 import { listKeptInFolder } from '@heynixie/files';
 import {
-  buildDevicesRequests,
   readSocketPath,
   requestAction,
   requestBackup,
@@ -224,7 +223,7 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return runDevicesCommand({
       parsed,
       socketPath,
-      requests: buildDevicesRequests(socketPath, io.fetch),
+      requestAction: (action) => requestAction(socketPath, io.fetch, action),
       print: io.print,
     });
   }
