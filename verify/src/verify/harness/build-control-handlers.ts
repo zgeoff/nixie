@@ -1,6 +1,7 @@
 import type { AppClient } from './app-client.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
+import type { BackupJob } from './create-backup-job.ts';
 import type { Log } from './create-log.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { hasText } from './has-text.ts';
@@ -26,6 +27,10 @@ export interface ControlParts {
   readonly isNixieRunning: () => boolean;
   readonly readSession: () => AppSession;
   readonly runReset: (model: ModelKind | undefined) => Promise<ModelKind>;
+
+  // null where nixie makes no backup
+  readonly backupJob: BackupJob | null;
+  readonly runRestore: (job: BackupJob, snapshotID: string) => Promise<void>;
 }
 
 // What each control route does. The verify CLI and this program share the routes, so one command
@@ -83,6 +88,20 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return host;
     },
+    shipBackup: async (ship) => {
+      const shipped = await requireBackupJob(parts).ship(ship.storage ?? 'works');
+
+      // nixie looks for the job's answer once a minute, so this makes it look now
+      nixie.advanceClock(60_000);
+
+      return { published: [...shipped.published], failed: [...shipped.failed] };
+    },
+    backups: async () => ({ backups: await requireBackupJob(parts).list() }),
+    restoreBackup: async (restore) => {
+      await parts.runRestore(requireBackupJob(parts), restore.snapshot);
+
+      return { restored: restore.snapshot };
+    },
     modelReceived: async (received) => ({
       requests: await countModelRequests(model, received.text),
     }),
@@ -110,6 +129,14 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
       return { devices: names.map((name) => ({ name })) };
     },
   };
+}
+
+function requireBackupJob(parts: Pick<ControlParts, 'backupJob'>): BackupJob {
+  if (parts.backupJob === null) {
+    throw new Error('this target makes no backup: check backups on `local`');
+  }
+
+  return parts.backupJob;
 }
 
 // how long a check waits for the model to receive text

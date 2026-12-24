@@ -36,6 +36,17 @@ const writtenNotesSchema = z.strictObject({
   privateBody: z.string().min(1),
 });
 
+const failedSetSchema = z.strictObject({ set: z.int(), failure: z.string() });
+
+// a backup in storage, as the job's own list tells of it
+const storedBackupSchema = z.strictObject({
+  repository: z.enum(['data', 'keys']),
+  snapshotID: z.string(),
+  time: z.string(),
+  set: z.int(),
+  why: z.string(),
+});
+
 // 100 years, which keeps the due time a date that JavaScript can write
 const maxReminderMinutes = 52_560_000;
 const actionProposalSchema = z.strictObject({ proposalID: z.string(), tool: z.string() });
@@ -112,6 +123,9 @@ export const controlRoutes = {
       // the model reads each of these skills with the skill read tool before its reply
       skillRead: z.strictObject({ names: skillNamesSchema }).optional(),
 
+      // the model asks for a backup, then reads how the backups are, before its reply
+      backup: z.boolean().optional(),
+
       // a program the model runs with the code tool before its reply; with `send`, it then sends the
       // first file the program wrote
       codeRun: z
@@ -148,6 +162,25 @@ export const controlRoutes = {
     path: '/control/update-sandbox-host',
     input: z.strictObject({ state: z.enum(['on', 'off']) }),
     output: z.strictObject({ state: z.enum(['on', 'off']) }),
+  },
+  shipBackup: {
+    path: '/control/ship-backup',
+
+    // absent, storage works; broken storage refuses the job
+    input: z.strictObject({ storage: z.enum(['works', 'broken']).optional() }),
+
+    // the number of each copy that reached storage, and of each that didn't
+    output: z.strictObject({ published: z.array(z.int()), failed: z.array(failedSetSchema) }),
+  },
+  backups: {
+    path: '/control/backups',
+    input: z.strictObject({}),
+    output: z.strictObject({ backups: z.array(storedBackupSchema) }),
+  },
+  restoreBackup: {
+    path: '/control/restore-backup',
+    input: z.strictObject({ snapshot: z.string().min(1) }),
+    output: z.strictObject({ restored: z.string() }),
   },
   modelReceived: {
     path: '/control/model-received',

@@ -49,6 +49,7 @@ export async function runVerifyHarness(): Promise<void> {
     resetRefusal: hasCode
       ? 'a nixie that runs code keeps its store: run `up --restart` for a fresh one'
       : null,
+    backupJob: local.backupJob,
     pickRoutes: () => ({}),
     onServing: (serving) => {
       const ready = {

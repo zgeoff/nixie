@@ -1,7 +1,8 @@
 import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
 import invariant from 'tiny-invariant';
+import { createBackupJob } from './create-backup-job.ts';
 
 export interface LocalNixieOptions {
   // the harness's own folder, which its stop removes
@@ -32,7 +33,17 @@ export async function writeLocalNixie(options: LocalNixieOptions) {
     ...(options.hasCode ? [runStep(['run', 'ci:test-docker:pull-image'], root)] : []),
   ]);
 
-  return { cliPath, env: readNixieEnv(options, webDir) };
+  const env = readNixieEnv(options, webDir);
+
+  return {
+    cliPath,
+    env,
+    backupJob: createBackupJob({
+      programPath: join(root, 'apps', 'backup-job', 'src', 'main.ts'),
+      backupDir: env.NIXIE_BACKUP_DIR,
+      storageDir: join(dirname(env.NIXIE_DATA_PATH), 'storage'),
+    }),
+  };
 }
 
 async function runStep(
@@ -67,6 +78,7 @@ function readNixieEnv(options: LocalNixieOptions, webDir: string) {
     NIXIE_DATA_PATH: join(dataFolder, 'nixie.db'),
     NIXIE_ROOT_KEY_PATH: join(dataFolder, 'root.key'),
     NIXIE_REQUEST_COPIES_DIR: join(dataFolder, 'request-copies'),
+    NIXIE_BACKUP_DIR: join(dataFolder, 'backup'),
     NIXIE_WEB_DIR: webDir,
     NIXIE_MODEL_API: 'anthropic-messages',
 
