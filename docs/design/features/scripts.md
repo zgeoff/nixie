@@ -63,7 +63,8 @@ const execute = createExecuteSurface({
 
 agent.create({
   …
-  surfaces: [createToolSurface({ startsLoaded }), execute.surface], // [execute.surface] alone is enough
+  startsLoaded, // what execute lists as functions. A script's help gives the rest
+  surfaces: [createToolSurface(), execute.surface], // [execute.surface] alone is enough
 });
 
 const features = [execute.feature, …];

@@ -184,6 +184,7 @@ const words = createModelWords({ readZone: threading.readZone, files }); // file
 // holds the contract of AgentSurface, and of the step it gets.
 interface AgentOptions<Profile> {
   // …existing fields
+  startsLoaded: 'all' | readonly string[]; // what every tool set shows from the start, by operation
   surfaces: readonly AgentSurface[];
 }
 
@@ -402,7 +403,7 @@ sent with.
 | Contract                                                                   | Owner                      | Who else must keep to it                 |
 | -------------------------------------------------------------------------- | -------------------------- | ---------------------------------------- |
 | `ToolOutcome`, `ModelRequest`, `ModelWords`, `AgentSurface`, `SurfaceStep` | agent                      | tool package, scripts, provider adapters |
-| the search, and what starts loaded                                         | tool package               | agent                                    |
+| the search by words, the areas, and the mark of what starts loaded         | agent                      | tool package, scripts                    |
 | `ChosenModel`, its `reaches`, `send`, and the wait's text                  | model providers            | agent                                    |
 | `cutBy`, `retryAtMs`, `ModelWait`                                          | agent                      | model providers                          |
 | `readZone`                                                                 | threads                    | agent, through `ModelWords`              |
