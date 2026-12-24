@@ -98,6 +98,23 @@ test('it keeps no record of a listing that changed nothing, and tells nobody', a
   });
 });
 
+test('it keeps no record of a listing that gives the same tools in another order', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  ctx.server.setTools([buildTool({ name: 'water' }), buildTool()]);
+
+  await ctx.advance(3_600_000);
+
+  const listed = await ctx.host.readKindPayloads('mcp.listed');
+
+  expect({ listed: listed.length, asked: ctx.countListings() }).toStrictEqual({
+    listed: 1,
+    asked: 2,
+  });
+});
+
 test('it tells the user every change of the tools, and each thread that may use one which changed', async () => {
   const ctx = await setupTest();
 

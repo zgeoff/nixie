@@ -282,7 +282,12 @@ test.each([
   [
     'an address of the site is too long to keep',
     { site: { token_endpoint: `https://accounts.example/${'t'.repeat(2048)}` } },
-    'the sign-in site does not describe itself',
+    'an address that a sign-in needs is too long',
+  ],
+  [
+    'an address of the site grows too long as nixie writes it',
+    { site: { token_endpoint: `https://accounts.example/${'梨'.repeat(500)}` } },
+    'an address that a sign-in needs is too long',
   ],
   [
     'an address of the site is not https',

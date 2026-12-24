@@ -58,12 +58,19 @@ export async function discoverSite(
   return discoverEndpoints(parseAddress(issuer), fetchFrom);
 }
 
+// nixie keeps the addresses, so a site can't fill the log with long ones.
+const MAX_ADDRESS_CHARS = 2048;
+
 // Every request and every later step uses the address that this returns.
 function parseAddress(text: string): URL {
   const url = URL.parse(text);
 
   if (url?.protocol !== 'https:' || url.username !== '' || url.password !== '') {
     throw new SendRefusedError('an address that a sign-in needs is not https');
+  }
+
+  if (url.href.length > MAX_ADDRESS_CHARS) {
+    throw new SendRefusedError('an address that a sign-in needs is too long');
   }
 
   return url;
@@ -102,14 +109,12 @@ function toPlainAddress(text: string): string | null {
   return URL.parse(text)?.href.replace(/\/+$/u, '') ?? null;
 }
 
-// nixie keeps each address, so a site can't fill the log with long ones.
-const siteAddress = z.string().max(2048);
-
 const siteSchema = z.object({
-  issuer: siteAddress,
-  authorization_endpoint: siteAddress,
-  token_endpoint: siteAddress,
-  revocation_endpoint: siteAddress.optional(),
+  // The one that nixie keeps as the site writes it.
+  issuer: z.string().max(MAX_ADDRESS_CHARS),
+  authorization_endpoint: z.string(),
+  token_endpoint: z.string(),
+  revocation_endpoint: z.string().optional(),
   code_challenge_methods_supported: z.array(z.string()).optional(),
 });
 
