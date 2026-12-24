@@ -8,8 +8,8 @@ export type ParsedServerAddress =
 const LOOPBACK = /^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])$/u;
 
 // The one reader of an address that the user typed. It gives the address in the one form that is
-// then kept, shown and used. A reason never repeats a user name, a password or
-// a query, which can hold a secret.
+// then kept, shown and used. A reason never repeats a part of the address,
+// which can hold a secret.
 export function parseServerAddress(text: string): ParsedServerAddress {
   const url = URL.parse(text);
 
@@ -34,8 +34,12 @@ export function parseServerAddress(text: string): ParsedServerAddress {
 
   const contact = parseContact(url.origin);
 
+  // Its own reason repeats the host, which can hold a key.
   if (contact.kind === 'invalid') {
-    return { kind: 'invalid', reason: contact.reason };
+    return {
+      kind: 'invalid',
+      reason: 'write an address whose host is whole, such as https://garden.example/mcp',
+    };
   }
 
   return { kind: 'parsed', url: `${contact.place.origin}${url.pathname}` };

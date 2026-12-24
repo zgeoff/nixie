@@ -148,11 +148,47 @@ test('it shows that a listing keeps failing, also after another server was liste
   expect(failing).toStrictEqual([
     {
       worker: 'mcp.list-tools',
-      times: expect.any(Number),
+      times: 2,
       sinceMs: 0,
       reason: 'the server refused the key',
     },
   ]);
+});
+
+test('it counts a listing that failed once as one failure, though another server was listed since', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('strict');
+  await ctx.connect('ready');
+
+  const failing = await ctx.readFailing();
+
+  expect(failing).toStrictEqual([]);
+});
+
+test('it shows no failure of a server that is disconnected', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('strict');
+  await ctx.advance(60_000);
+  await ctx.you.act('mcp.disconnect', { server: 'strict' });
+
+  await waitForQuiet();
+
+  const failing = await ctx.readFailing();
+
+  expect(failing).toStrictEqual([]);
+});
+
+test('it asks a server again at its own time while another stays silent', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('strict');
+  await ctx.advance(59_000);
+  await ctx.connect('slow');
+  await ctx.advance(1000);
+
+  expect(ctx.requests).toStrictEqual(['strict', 'slow', 'strict']);
 });
 
 test.each([
@@ -160,7 +196,15 @@ test.each([
   ['the path, percent-encoded', 'https://orchard.example/%70ear%2Dpear-pear/mcp'],
   ['a part of the path that the address drops', 'https://orchard.example/pear-pear-pear/../mcp'],
   ['a path that a line break splits', 'https://orchard.example/pear-\npear-pear/mcp'],
+  [
+    'a part that a line break splits and the address drops',
+    'https://orchard.example/pear-\npear-pear/../mcp',
+  ],
   ['the host, in capitals', 'https://PEAR-PEAR-PEAR.example/mcp'],
+  ['a host that nixie takes no address of', 'https://pear-pear-pear.example./mcp'],
+  ['the query', 'https://orchard.example/mcp?key=pear-pear-pear'],
+  ['the fragment, percent-encoded', 'https://orchard.example/mcp#%70ear-pear-pear'],
+  ['the user part', 'https://pear-pear-pear@orchard.example/mcp'],
 ])('it refuses a key in %s, and keeps no record of the try', async (_part, url) => {
   const ctx = await setupTest();
 

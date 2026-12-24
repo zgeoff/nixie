@@ -24,16 +24,14 @@ function setupTest() {
 
 test('it has a server that never failed due at once, beside one that waits', () => {
   const ctx = setupTest();
+  const waits = ctx.buildServer('waits');
   const fresh = ctx.buildServer('fresh');
-  const servers = [ctx.buildServer('waits'), fresh, ctx.buildServer('listed', [])];
 
-  const retries = new Map([['waits', { failures: 1, retryAtMs: 9000, error: 'refused' }]]);
+  const retries = new Map([['waits', { failures: 1, retryAtMs: 9000 }]]);
 
-  expect(collectListings(servers, retries, 5000)).toStrictEqual({
-    due: [fresh],
-    nextAtMs: 5000,
-    failures: ['refused'],
-  });
+  expect(
+    collectListings([waits, fresh, ctx.buildServer('listed', [])], retries, 5000),
+  ).toStrictEqual({ due: [fresh], later: [{ server: waits, atMs: 9000 }], nextAtMs: 5000 });
 });
 
 test('it has a server that failed due once its own wait is over', () => {
@@ -42,14 +40,14 @@ test('it has a server that failed due once its own wait is over', () => {
   const second = ctx.buildServer('second');
 
   const retries = new Map([
-    ['first', { failures: 1, retryAtMs: 5000, error: 'refused' }],
-    ['second', { failures: 2, retryAtMs: 9000, error: 'late' }],
+    ['first', { failures: 1, retryAtMs: 5000 }],
+    ['second', { failures: 2, retryAtMs: 9000 }],
   ]);
 
   expect(collectListings([first, second], retries, 5000)).toStrictEqual({
     due: [first],
+    later: [{ server: second, atMs: 9000 }],
     nextAtMs: 5000,
-    failures: ['refused', 'late'],
   });
 });
 
@@ -58,7 +56,7 @@ test('it has nothing due once each server is listed', () => {
 
   expect(collectListings([ctx.buildServer('listed', [])], new Map(), 5000)).toStrictEqual({
     due: [],
+    later: [],
     nextAtMs: null,
-    failures: [],
   });
 });

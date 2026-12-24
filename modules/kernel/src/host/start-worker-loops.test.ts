@@ -436,3 +436,32 @@ test('#start counts a round that names its failures as failed, and starts the ne
     lines: [{ event: 'kernel.worker_failed', worker: 'garden.weeder', error: 'Error' }],
   });
 });
+
+test('#start keeps a failure as it was in a round that leaves it waiting', async () => {
+  const ctx = setupTest();
+  const ends = [{ failures: [new Error('the hoe broke')] }, { failures: [new Error('it broke')] }];
+
+  const started = await ctx.start((context) =>
+    Promise.resolve({ nextAtMs: context.atMs + 5000, isStillFailing: true, ...ends.shift() }),
+  );
+
+  await waitForQuiet();
+
+  ctx.clock.advance(5000);
+
+  await waitForQuiet();
+
+  ctx.clock.advance(5000);
+
+  await waitForQuiet();
+
+  const status = await started.readStatus();
+
+  expect(status).toStrictEqual(
+    expect.objectContaining({
+      value: expect.objectContaining({
+        failing: [{ worker: 'garden.weeder', times: 2, sinceMs: 0, reason: 'it broke' }],
+      }),
+    }),
+  );
+});

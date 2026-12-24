@@ -432,7 +432,11 @@ test('it lists the tools of a server at once when you connect it again after a w
 
   await waitFor(
     () => {
-      expect(ctx.listTools('orchard')).toHaveLength(3);
+      expect(ctx.listTools('orchard')).toStrictEqual([
+        'orchard.count_trees',
+        'orchard.prune_tree',
+        'orchard.burn_leaves',
+      ]);
     },
     { timeoutMs: 2000 },
   );
@@ -468,7 +472,7 @@ test('it lists the tools of a server at once while another server refuses its ke
 
   await waitFor(
     () => {
-      expect(host.listTools('orchard')).toHaveLength(1);
+      expect(host.listTools('orchard')).toStrictEqual(['orchard.prune_tree']);
     },
     { timeoutMs: 2000 },
   );

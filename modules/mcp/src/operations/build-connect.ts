@@ -17,20 +17,7 @@ const connectFields = z.strictObject({
     .string()
     .regex(/^[a-z][a-z0-9]{0,31}$/u, 'use up to 32 lowercase letters and digits, a letter first')
     .describe('What to call the server, such as garden. Its tools are then named garden.<tool>.'),
-  url: z
-    .string()
-    .transform((text, ctx) => {
-      const parsed = parseServerAddress(text);
-
-      if (parsed.kind === 'invalid') {
-        ctx.addIssue({ code: 'custom', message: parsed.reason });
-
-        return z.NEVER;
-      }
-
-      return { typed: text, url: parsed.url };
-    })
-    .describe('The address of the server, such as https://garden.example/mcp.'),
+  url: z.string().describe('The address of the server, such as https://garden.example/mcp.'),
   key: z
     .string()
     .trim()
@@ -40,19 +27,13 @@ const connectFields = z.strictObject({
     .describe('The key or token to paste.'),
 });
 
-// The log keeps the name, the address as the user typed it and the address in nixie's own form, for
-// good. It keeps the input of an action that its check refuses too, and never one that breaks the
-// schema, so the schema is what refuses a key in any of them.
+// The log keeps the name and the address, as typed and as nixie writes it, also when the check refuses
+// them. It keeps no input that breaks the schema, so the schema is what refuses a key in either. It
+// looks for the key first, so the user hears of that whatever else is wrong with the address.
 const connectInput = connectFields.transform((input, ctx) => {
-  const addresses = [input.url.typed, input.url.url];
-
-  if (addresses.some((address) => isSecretInText(input.key, address, { isAddress: true }))) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['url'],
-      message: 'leave the key out of the address, because nixie keeps the address in its log',
-    });
-  }
+  // A URL loses its tabs and line breaks first, and then each part that a .. takes back.
+  const typed = input.url.replaceAll(/[\t\n\r]/gu, '');
+  const addresses = [typed, URL.parse(typed)?.href ?? ''];
 
   if (isSecretInText(input.key, input.server)) {
     ctx.addIssue({
@@ -62,7 +43,25 @@ const connectInput = connectFields.transform((input, ctx) => {
     });
   }
 
-  return { server: input.server, url: input.url.url, key: input.key };
+  if (addresses.some((address) => isSecretInText(input.key, address, { isAddress: true }))) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['url'],
+      message: 'leave the key out of the address, because nixie keeps the address in its log',
+    });
+
+    return z.NEVER;
+  }
+
+  const parsed = parseServerAddress(input.url);
+
+  if (parsed.kind === 'invalid') {
+    ctx.addIssue({ code: 'custom', path: ['url'], message: parsed.reason });
+
+    return z.NEVER;
+  }
+
+  return { ...input, url: parsed.url };
 });
 
 const connectOutput = z.object({ server: z.string(), state: z.literal('listing') });

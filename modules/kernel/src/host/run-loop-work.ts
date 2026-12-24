@@ -22,8 +22,9 @@ export async function runLoopWork(
       return { kind: 'ended', wake: ended };
     }
 
-    // A round a hold kept from running neither failed nor succeeded.
-    if (ended?.isWaiting !== true) {
+    // A round that a hold kept from running, or that left an earlier failure waiting, neither failed nor
+    // succeeded.
+    if (ended?.isWaiting !== true && ended?.isStillFailing !== true) {
       round.onSuccess(loop.name);
     }
 

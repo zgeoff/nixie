@@ -31,15 +31,12 @@ export function buildToolLister(
     round.connected.abort();
   });
 
+  // Returns the failure, or null.
   const listServer = async (
     context: WorkerContext<MCPScope>,
     server: ConnectedServer,
-    ended: AbortSignal,
-  ): Promise<void> => {
-    if (ended.aborted) {
-      return;
-    }
-
+    cut: AbortSignal,
+  ): Promise<Error | null> => {
     try {
       const line = {
         url: server.address.url,
@@ -47,7 +44,7 @@ export function buildToolLister(
         key: keys.seal(server.keyRef),
       };
 
-      const tools = await withLimit(clock, ended, (signal) => listTools(line, signal));
+      const tools = await withLimit(clock, cut, (signal) => listTools(line, signal));
 
       await context.write((tx) =>
         tx.append({
@@ -56,21 +53,70 @@ export function buildToolLister(
           payload: { tools: [...tools] },
         }),
       );
+
+      return null;
     } catch (error) {
       // A listing that was cut short says nothing of the server.
-      if (!ended.aborted) {
-        const previous = retries.get(server.connectionID);
-
-        retries.set(server.connectionID, buildListingRetry(previous, error, clock.now()));
+      if (cut.aborted) {
+        return null;
       }
+
+      const previous = retries.get(server.connectionID);
+
+      retries.set(server.connectionID, buildListingRetry(previous, clock.now()));
+
+      return error instanceof Error ? error : new Error('a listing failed', { cause: error });
     }
+  };
+
+  // Asks each server that is due at once, and one that falls due while another is still silent at its
+  // own time. Returns the failures.
+  const listAll = async (context: WorkerContext<MCPScope>): Promise<readonly Error[]> => {
+    const cut = AbortSignal.any([context.signal, round.connected.signal]);
+    const listings = collectListings(round.servers, retries, clock.now());
+
+    const underWay = new Set(listings.due);
+    const idle = new AbortController();
+
+    if (cut.aborted || underWay.size === 0) {
+      return [];
+    }
+
+    const listOne = async (server: ConnectedServer): Promise<Error | null> => {
+      underWay.add(server);
+
+      const failure = await listServer(context, server, cut);
+
+      underWay.delete(server);
+
+      if (underWay.size === 0) {
+        idle.abort();
+      }
+
+      return failure;
+    };
+
+    const listLater = async (server: ConnectedServer, atMs: number): Promise<Error | null> => {
+      const over = AbortSignal.any([cut, idle.signal]);
+
+      await clock.sleep(atMs - clock.now(), over);
+
+      return over.aborted ? null : listOne(server);
+    };
+
+    const ended = await Promise.all([
+      ...listings.due.map((server) => listOne(server)),
+      ...listings.later.map((entry) => listLater(entry.server, entry.atMs)),
+    ]);
+
+    return ended.filter((failure) => failure !== null);
   };
 
   return {
     name: 'list-tools',
     everyMs: EVERY_MS,
     backOffMs: BACK_OFF_MS,
-    wakesOn: { kinds: [MCP_KINDS.connected] },
+    wakesOn: { kinds: [MCP_KINDS.connected, MCP_KINDS.disconnected] },
     reaches: () => {
       round.connected = new AbortController();
 
@@ -82,10 +128,7 @@ export function buildToolLister(
       }));
     },
     work: async (context) => {
-      const ended = AbortSignal.any([context.signal, round.connected.signal]);
-      const listings = collectListings(round.servers, retries, clock.now());
-
-      await Promise.all(listings.due.map((server) => listServer(context, server, ended)));
+      const failures = await listAll(context);
 
       const left = list.list().filter((server) => server.tools === null);
 
@@ -97,9 +140,11 @@ export function buildToolLister(
         }
       }
 
-      const after = collectListings(left, retries, clock.now());
-
-      return { nextAtMs: after.nextAtMs, failures: after.failures };
+      return {
+        nextAtMs: collectListings(left, retries, clock.now()).nextAtMs,
+        failures,
+        isStillFailing: retries.size > 0,
+      };
     },
   };
 }

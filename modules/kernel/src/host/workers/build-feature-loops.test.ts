@@ -421,7 +421,8 @@ test('it counts no failure for a place that the rules refuse, when a round names
 
   const status = await ctx.capability().act('kernel.status', {});
 
-  expect(status).toMatchObject({
-    value: { failing: [], refusedPlaces: [{ origin: 'https://mail.example' }] },
-  });
+  const refused = expect.objectContaining({ origin: 'https://mail.example' });
+  const value = expect.objectContaining({ failing: [], refusedPlaces: [refused] });
+
+  expect(status).toStrictEqual(expect.objectContaining({ value }));
 });

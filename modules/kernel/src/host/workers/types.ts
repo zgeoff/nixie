@@ -52,9 +52,13 @@ export interface NextWake {
   // round's last write, because the round's own commits don't wake the worker.
   readonly nextAtMs: number | null;
 
-  // Each thing that the round still fails at, for a worker that keeps a wait of its own for each. The
-  // round counts as failed with the first, and a commit still wakes the worker, as after a success.
+  // Each thing that failed in this round, for a worker that keeps a wait of its own for each. The round
+  // counts as failed with the first, and a commit still wakes the worker, as after a success.
   readonly failures?: readonly unknown[];
+
+  // Whether something that failed in an earlier round still waits. With no failure of its own, the
+  // round then leaves the worker's failure as it was.
+  readonly isStillFailing?: boolean;
 }
 
 export interface WorkerActOptions {
