@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { ActivityLink } from '../../system/activity/activity-link.tsx';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
@@ -173,9 +173,7 @@ function ToolUseEntry(props: ToolUseEntryProps): ReactNode {
             title="Result"
           />
           {entry.actionID === null ? null : (
-            <Link className={pageStyles.link} search={{ action: entry.actionID }} to="/activity">
-              See it in the activity
-            </Link>
+            <ActivityLink actionID={entry.actionID}>See it in the activity</ActivityLink>
           )}
         </div>
       ) : null}
