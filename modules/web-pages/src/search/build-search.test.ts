@@ -161,6 +161,28 @@ test('it refuses when its allowance has no room, and says when it works again', 
   ]);
 });
 
+test('it sends no search when the last room of its allowance goes before the charge', async () => {
+  const ctx = await startWebHost({
+    paid: {
+      readRoom: () => Promise.resolve({ kind: 'room' }),
+      charge: () => Promise.resolve({ kind: 'no-room', period: 'day', resetsOn: '1970-01-02' }),
+      settle: () => Promise.resolve(),
+    },
+  });
+
+  await ctx.connect();
+
+  const found = await ctx.askIndex({ query: 'tides' });
+
+  expect([found, ctx.requests]).toMatchObject([
+    {
+      refusal: { kind: 'no-room' },
+      sentence: 'budget reached: web.search-day. Resets at midnight.',
+    },
+    [],
+  ]);
+});
+
 test.each([
   ['keeps the charge of a search that found hits', [{ kind: 'hits', hits: [] }], 'keep', 1],
   [
