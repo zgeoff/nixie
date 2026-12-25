@@ -16,14 +16,10 @@ test.each([
     code: 'note-versions-broken',
     change: (source: V1NotebookSource): V1NotebookSource => ({
       ...source,
-      versions: [...source.versions, { note_id: 'no-such-note', version: 1, seq: 1 }],
-    }),
-  },
-  {
-    code: 'note-retire-scheduled',
-    change: (source: V1NotebookSource): V1NotebookSource => ({
-      ...source,
-      notes: source.notes.map((note) => ({ ...note, retire_at: 1_900_000_000_000 })),
+      versions: [
+        ...source.versions,
+        { note_id: 'no-such-note', version: 1, seq: 1, model: 'claude-orchard' },
+      ],
     }),
   },
   {
@@ -74,13 +70,6 @@ test.each([
     }),
   },
   {
-    code: 'link-item-unsupported',
-    change: (source: V1NotebookSource): V1NotebookSource => ({
-      ...source,
-      links: source.links.map((link) => ({ ...link, from_item: 2 })),
-    }),
-  },
-  {
     code: 'link-target-missing',
     change: (source: V1NotebookSource): V1NotebookSource => ({
       ...source,
@@ -118,86 +107,6 @@ test.each([
         ...source.links,
         ...source.links.map((link) => ({ ...link, target_id: '2', created_at: 1_800_000_180_000 })),
       ],
-    }),
-  },
-  {
-    code: 'note-version-too-long',
-    change: (source: V1NotebookSource): V1NotebookSource => ({
-      ...source,
-      records: source.records.map((record) =>
-        record.sequence === 2
-          ? {
-              ...record,
-              sealed: { kind: 'open', fields: { title: 'x'.repeat(201), body: '', tags: [] } },
-            }
-          : record,
-      ),
-    }),
-  },
-  {
-    code: 'note-version-too-long',
-    change: (source: V1NotebookSource): V1NotebookSource => ({
-      ...source,
-      records: source.records.map((record) =>
-        record.sequence === 2
-          ? {
-              ...record,
-              sealed: {
-                kind: 'open',
-                fields: { title: 'Pond liner', body: 'x'.repeat(20_001), tags: [] },
-              },
-            }
-          : record,
-      ),
-    }),
-  },
-  {
-    code: 'note-version-too-long',
-    change: (source: V1NotebookSource): V1NotebookSource => ({
-      ...source,
-      records: source.records.map((record) =>
-        record.sequence === 2
-          ? {
-              ...record,
-              sealed: {
-                kind: 'open',
-                fields: { title: 'Pond liner', body: '', tags: ['x'.repeat(51)] },
-              },
-            }
-          : record,
-      ),
-    }),
-  },
-  {
-    code: 'note-version-too-long',
-    change: (source: V1NotebookSource): V1NotebookSource => ({
-      ...source,
-      records: source.records.map((record) =>
-        record.sequence === 2
-          ? {
-              ...record,
-              sealed: {
-                kind: 'open',
-                fields: {
-                  title: 'Pond liner',
-                  body: '',
-                  tags: Array.from({ length: 21 }, (_, index) => `tag${index}`),
-                },
-              },
-            }
-          : record,
-      ),
-    }),
-  },
-  {
-    code: 'link-reason-too-long',
-    change: (source: V1NotebookSource): V1NotebookSource => ({
-      ...source,
-      records: source.records.map((record) =>
-        record.kind === 'notebook.linked'
-          ? { ...record, sealed: { kind: 'open', fields: { reason: 'x'.repeat(501) } } }
-          : record,
-      ),
     }),
   },
   {
@@ -259,7 +168,7 @@ test.each([
   expect(plan.refusals).toStrictEqual([{ code: row.code, detail: expect.any(String) }]);
 });
 
-test('#collectNotebookPlan leaves out links to v1 memories and says so', () => {
+test('#collectNotebookPlan leaves out links to v1 moments and says so', () => {
   const source = buildV1NotebookSource(
     [
       {
@@ -286,8 +195,8 @@ test('#collectNotebookPlan leaves out links to v1 memories and says so', () => {
       {
         from_note_id: 'aaaaaaaa-0000-4000-8000-000000000001',
         from_item: 0,
-        target_kind: 'memory',
-        target_id: 'memory-1',
+        target_kind: 'moment',
+        target_id: 'moment-1',
         type: 'related',
         reason_seq: null,
         created_at: 1_800_000_060_000,
@@ -302,7 +211,7 @@ test('#collectNotebookPlan leaves out links to v1 memories and says so', () => {
   });
 });
 
-test('#collectNotebookPlan counts the v1 read marks it drops', () => {
+test('#collectNotebookPlan accounts for a link to a v1 moment from a note v1 forgot', () => {
   const source = buildV1NotebookSource(
     [
       {
@@ -318,30 +227,57 @@ test('#collectNotebookPlan counts the v1 read marks it drops', () => {
             tags: [],
           },
         ],
+        isForgotten: true,
+      },
+    ],
+    [
+      {
+        fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+        to: { moment: 'moment-1' },
+        type: 'related',
+        reason: 'the day we dug',
+        atMs: 1_800_000_060_000,
+      },
+    ],
+  );
+
+  const plan = collectNotebookPlan(source);
+
+  expect({ refusals: plan.refusals, links: plan.links }).toStrictEqual({ refusals: [], links: [] });
+});
+
+test.each([
+  ['v1 cleared once it was used', null, null],
+  ['v1 still holds', 1_800_000_100_000, { atMs: 1_800_000_100_000, setAtMs: 1_800_000_000_000 }],
+] as const)('#collectNotebookPlan reads a date to retire on that %s', (_what, held, retire) => {
+  const source = buildV1NotebookSource(
+    [
+      {
+        noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+        shortID: 'pondliner1',
+        versions: [
+          {
+            atMs: 1_800_000_000_000,
+            isByOwner: true,
+            isPrivate: false,
+            title: 'Pond liner',
+            body: 'Measure twice.',
+            tags: [],
+            retireAtMs: 1_800_000_100_000,
+          },
+        ],
       },
     ],
     [],
   );
 
-  const plan = collectNotebookPlan({
-    ...source,
-    notes: [
-      {
-        note_id: 'aaaaaaaa-0000-4000-8000-000000000001',
-        short_id: 'pondliner1',
-        state: 'active',
-        version: 1,
-        text_seq: 1,
-        is_private: 0,
-        read_at: 1_800_000_060_000,
-        owner_opened_at: null,
-        retired_at: null,
-        retire_at: null,
-      },
-    ],
-  });
+  const [row] = source.notes;
 
-  expect(plan.readMarksDropped).toBe(1);
+  invariant(row !== undefined, 'the source has its note');
+
+  const plan = collectNotebookPlan({ ...source, notes: [{ ...row, retire_at: held }] });
+
+  expect(plan.notes.map((note) => note.versions[0]?.content?.retire)).toStrictEqual([retire]);
 });
 
 test('#collectNotebookPlan refuses a note whose ID is another note short ID', () => {
@@ -407,7 +343,7 @@ test('#collectNotebookPlan keeps the record of a left-out link with its note, to
     [
       {
         fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000001',
-        to: { memory: 'memory-1' },
+        to: { moment: 'moment-1' },
         type: 'related',
         reason: 'the receipt',
         atMs: 1_800_000_060_000,
@@ -444,7 +380,7 @@ test('#collectNotebookPlan refuses a left-out link whose record is another link 
     [
       {
         fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000001',
-        to: { memory: 'memory-1' },
+        to: { moment: 'moment-1' },
         type: 'related',
         reason: 'the receipt',
         atMs: 1_800_000_060_000,
@@ -458,8 +394,8 @@ test('#collectNotebookPlan refuses a left-out link whose record is another link 
       {
         from_note_id: 'aaaaaaaa-0000-4000-8000-000000000001',
         from_item: 0,
-        target_kind: 'memory',
-        target_id: 'memory-2',
+        target_kind: 'moment',
+        target_id: 'moment-2',
         type: 'related',
         reason_seq: 2,
         created_at: 1_800_000_060_000,
@@ -568,12 +504,10 @@ test('#collectNotebookPlan explains the read, private-open, unretire and unlink 
 
   expect({
     refusals: plan.refusals,
-    readMarksDropped: plan.readMarksDropped,
     links: plan.links,
     retired: plan.notes.map((imported) => imported.retirement),
   }).toStrictEqual({
     refusals: [],
-    readMarksDropped: 2,
     links: [],
     retired: [null, null],
   });
@@ -681,63 +615,6 @@ test('#collectNotebookPlan explains the older record of a pair v1 linked twice a
     refusals: [],
     reasons: ['sized to the liner'],
     copies: [[], [3]],
-  });
-});
-
-test('#collectNotebookPlan imports a link to a note v1 later forgot as erased, and erases its history', () => {
-  const source = buildV1NotebookSource(
-    [
-      {
-        noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
-        shortID: 'pondliner1',
-        versions: [
-          {
-            atMs: 1_800_000_000_000,
-            isByOwner: true,
-            isPrivate: false,
-            title: 'Pond liner',
-            body: 'Measure twice.',
-            tags: [],
-          },
-        ],
-        isForgotten: true,
-      },
-      {
-        noteID: 'aaaaaaaa-0000-4000-8000-000000000002',
-        shortID: 'pondpump01',
-        versions: [
-          {
-            atMs: 1_800_000_020_000,
-            isByOwner: true,
-            isPrivate: false,
-            title: 'Pond pump',
-            body: 'Solar.',
-            tags: [],
-          },
-        ],
-      },
-    ],
-    [
-      {
-        fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000002',
-        to: { note: 'aaaaaaaa-0000-4000-8000-000000000001' },
-        type: 'related',
-        reason: 'same pond',
-        atMs: 1_800_000_030_000,
-      },
-    ],
-  );
-
-  const plan = collectNotebookPlan(source);
-
-  expect({
-    refusals: plan.refusals,
-    links: plan.links.map((link) => ({ reason: link.reason, isForgotten: link.isForgotten })),
-    historyToErase: plan.historyToErase,
-  }).toStrictEqual({
-    refusals: [],
-    links: [{ reason: null, isForgotten: true }],
-    historyToErase: [3],
   });
 });
 

@@ -126,6 +126,19 @@ export interface LoopSettings {
   readonly silentAfterMs: number;
 }
 
+// What a deployment may set of how a turn works.
+export type LoopOptions = Partial<
+  Pick<
+    LoopSettings,
+    | 'compactionThreshold'
+    | 'headsUp'
+    | 'summaryTokens'
+    | 'recentTokens'
+    | 'maxRequestsPerTurn'
+    | 'unansweredLimit'
+  >
+>;
+
 // The way to the model for one request. Closing it cuts off whatever the request still has out.
 interface OpenedProvider {
   readonly kind: 'open';

@@ -20,6 +20,15 @@ if (command === 'install') {
   await Bun.write(path, 'empty');
 }
 
+if (command === 'restore') {
+  if (await Bun.file(path).exists()) {
+    console.log('refused apart-older: set the store aside');
+    process.exit(1);
+  }
+
+  await Bun.write(path, 'a backup');
+}
+
 if (command === 'enrol-code') {
   console.log('enrolment code FERN-42, works once');
 }
@@ -53,6 +62,7 @@ if (command !== 'start') {
           NIXIE_MODEL_KEY_PATH: join(folder, 'data', 'model.key'),
           NIXIE_IMPD_TOKEN_PATH: join(folder, 'data', 'impd.token'),
         },
+        standIns: {},
         port: 0,
         model: 'real',
         onLine: (line) => {
@@ -160,6 +170,34 @@ test('it installs again when the last install never ended', async () => {
   const store = await Bun.file(ctx.dataPath).text();
 
   expect(store).toBe('empty');
+});
+
+test('it keeps the store when nixie refuses the backup, and says why', async () => {
+  const ctx = await setupTest();
+  const runner = await ctx.createRunner();
+
+  const restoring = runner.restore('/fetched', { setsStoreAside: false });
+
+  await expect(restoring).rejects.toThrow('refused apart-older: set the store aside');
+
+  const store = await Bun.file(ctx.dataPath).text();
+
+  expect(store).toBe('empty');
+});
+
+test('it puts a backup in place of a store that it set aside', async () => {
+  const ctx = await setupTest();
+  const runner = await ctx.createRunner();
+
+  await runner.restore('/fetched', { setsStoreAside: true });
+
+  const names = await readdir(join(ctx.dataPath, '..'));
+  const store = await Bun.file(ctx.dataPath).text();
+
+  expect({ store, aside: names.filter((name) => name.endsWith('.aside')) }).toStrictEqual({
+    store: 'a backup',
+    aside: [],
+  });
 });
 
 test('it moves no clock, and keeps no move, after a signal ended nixie', async () => {

@@ -47,7 +47,7 @@ export function pickProfileChoice(profile: unknown): ProfileChoice {
     return {
       kind: 'none',
       detail:
-        'it runs at an address that only the deployment sets: set the NIXIE_MODEL settings to it, and its prices do not come over',
+        'it runs at an address that only the deployment sets: set NIXIE_HOME_MODELS or the NIXIE_MODEL settings to it, and its prices do not come over',
     };
   }
 

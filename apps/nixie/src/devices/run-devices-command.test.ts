@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ActAnswer } from '@heynixie/contract/host';
+import type { HostActionAnswer } from '@heynixie/contract/host';
 import { createTestAuthenticator } from '@heynixie/devices/test-utils';
 import type { LongHostAnswer } from '@heynixie/local-server';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -136,7 +136,7 @@ test.each<[string, DevicesArgs]>([
   expect({ code, lines: ctx.lines }).toStrictEqual({ code: 1, lines: [line] });
 });
 
-test.each<[string, LongHostAnswer<ActAnswer>]>([
+test.each<[string, LongHostAnswer<HostActionAnswer>]>([
   [
     'refused asked: your rules ask before this, so nixie asks you in the web app',
     { kind: 'answered', answer: { kind: 'asked' } },

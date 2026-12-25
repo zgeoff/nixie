@@ -18,22 +18,21 @@ test('it lists each file with when it was saved, by what, in which thread and wh
 
   host.host.clock.advance(1000);
 
-  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
-  const sent = await host.sendUpload('task', 'fence.png', picture);
+  const kept = await host.writeFile(null, { name: 'fence.csv' }, { by: 'attic' });
   const listed = await host.readList();
 
   expect(listed).toStrictEqual({
     files: [
       {
-        file: sent.file,
-        name: 'fence.png',
-        mediaType: 'image/png',
-        bytes: expect.any(Number),
+        file: kept,
+        name: 'fence.csv',
+        mediaType: 'text/csv',
+        bytes: 7,
         durationMs: null,
         savedAtMs: savedAtMs + 1000,
-        feature: 'files',
-        threadID: 'task',
-        madeWith: { type: 'shed.sitting', id: sent.message },
+        feature: 'attic',
+        threadID: null,
+        madeWith: null,
       },
       {
         file: made,
@@ -71,15 +70,26 @@ test('it goes on from the end of a page whose last file was forgotten meanwhile'
 });
 
 test.each([
-  { title: 'images', input: { kind: 'image' }, names: ['bed.png'] },
-  { title: 'other files', input: { kind: 'other' }, names: ['attic.csv', 'beds.csv'] },
+  {
+    title: 'PNG, JPEG, GIF and WebP images',
+    input: { kind: 'image' },
+    names: ['bed.webp', 'bed.gif', 'bed.jpg', 'bed.png'],
+  },
+  {
+    title: 'other files, an SVG included,',
+    input: { kind: 'other' },
+    names: ['attic.csv', 'bed.svg', 'beds.csv'],
+  },
   { title: 'the files of one feature', input: { feature: 'attic' }, names: ['attic.csv'] },
 ])('it lists $title alone when asked', async (row) => {
   const host = await startFilesHost();
-  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
 
   await host.writeFile(null, { name: 'beds.csv' });
-  await host.writeFile(null, { name: 'bed.png', mediaType: 'image/png', bytes: picture });
+  await host.writeFile(null, { name: 'bed.png', mediaType: 'image/png' });
+  await host.writeFile(null, { name: 'bed.jpg', mediaType: 'image/jpeg' });
+  await host.writeFile(null, { name: 'bed.gif', mediaType: 'image/gif' });
+  await host.writeFile(null, { name: 'bed.webp', mediaType: 'image/webp' });
+  await host.writeFile(null, { name: 'bed.svg', mediaType: 'image/svg+xml' });
   await host.writeFile(null, { name: 'attic.csv' }, { by: 'attic' });
 
   const listed = await host.readList(row.input);
@@ -122,19 +132,52 @@ test('it leaves out a working part and a forgotten file', async () => {
   expect(listed.files.map((file) => file.file)).toStrictEqual([shown]);
 });
 
-test('it lists a file whose record is damaged with no name, and the rest of the page', async () => {
+test('it leaves out what you uploaded, unless you ask for the file or for what its message brought', async () => {
+  const host = await startFilesHost();
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+  const sent = await host.sendUpload('task', 'fence.png', picture);
+  const listed = await host.readList();
+  const one = await host.readList({ file: sent.file });
+  const brought = await host.readList({ madeWith: { type: 'shed.sitting', id: sent.message } });
+
+  expect(
+    [listed, one, brought].map((page) => page.files.map((file) => [file.file, file.name])),
+  ).toStrictEqual([[], [[sent.file, 'fence.png']], [[sent.file, 'fence.png']]]);
+});
+
+test('it leaves out a file whose record is damaged, and goes on after a page with none left', async () => {
   const host = await startFilesHost();
   const whole = await host.writeFile('home', { name: 'whole.csv' });
   const broken = await host.writeFile('home', { name: 'broken.csv' });
 
   await host.seedDamagedFile(broken);
 
-  const listed = await host.readList();
+  const first = await host.readList({ limit: 1 });
+  const second = await host.readList({ limit: 1, after: first.next });
 
-  expect(listed.files.map((file) => [file.file, file.name])).toStrictEqual([
-    [broken, null],
-    [whole, 'whole.csv'],
-  ]);
+  expect({
+    first: first.files,
+    hasMore: first.next !== null,
+    second: second.files.map((file) => file.file),
+    end: second.next,
+  }).toStrictEqual({ first: [], hasMore: true, second: [whole], end: null });
+});
+
+test('it lists a file whose record is damaged with no name when you ask for it, or for what it was made with', async () => {
+  const host = await startFilesHost();
+
+  const run = { type: 'shed.sitting', id: 'sitting-1' };
+
+  const broken = await host.writeFile('home', { name: 'broken.csv' }, { copies: [run] });
+
+  await host.seedDamagedFile(broken);
+
+  const one = await host.readList({ file: broken });
+  const made = await host.readList({ madeWith: run });
+
+  expect([one, made].map((page) => page.files.map((file) => [file.file, file.name]))).toStrictEqual(
+    [[[broken, null]], [[broken, null]]],
+  );
 });
 
 test('it names the first thread that a file with no thread of its own was opened to', async () => {

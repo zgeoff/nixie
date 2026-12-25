@@ -10,8 +10,10 @@ export interface TestRepository extends Repository {
   readonly readMarks: () => readonly (SnapshotMark | null)[];
   readonly readIDs: () => readonly string[];
 
-  // Adds a snapshot that another job wrote.
-  readonly add: (snapshot: Snapshot) => void;
+  // Adds a snapshot that another job wrote, one second after the epoch when it gives no time.
+  readonly add: (
+    snapshot: Omit<Snapshot, 'shippedAtMs'> & Partial<Pick<Snapshot, 'shippedAtMs'>>,
+  ) => void;
 
   // Runs the hook as each call starts. A hook that throws fails the call.
   readonly setHook: (hook: (call: RepositoryCall) => Promise<void> | void) => void;
@@ -42,12 +44,12 @@ export function createTestRepository(name: string): TestRepository {
     return held.snapshots;
   };
 
-  const append = (snapshot: Omit<Held, 'snapshotID'>): string => {
+  const append = (snapshot: Omit<Held, 'snapshotID' | 'shippedAtMs'>): string => {
     held.count += 1;
 
     const snapshotID = `${name}-${String(held.count)}`;
 
-    held.snapshots = [...requireSnapshots(), { ...snapshot, snapshotID }];
+    held.snapshots = [...requireSnapshots(), { ...snapshot, snapshotID, shippedAtMs: 1000 }];
 
     return snapshotID;
   };
@@ -65,6 +67,7 @@ export function createTestRepository(name: string): TestRepository {
   const list = () =>
     requireSnapshots().map((snapshot): Snapshot => ({
       snapshotID: snapshot.snapshotID,
+      shippedAtMs: snapshot.shippedAtMs,
       mark: snapshot.mark,
       isUnfinished: snapshot.isUnfinished,
       paths: snapshot.paths,
@@ -77,7 +80,10 @@ export function createTestRepository(name: string): TestRepository {
     readMarks: () => (held.snapshots ?? []).map((snapshot) => snapshot.mark),
     readIDs: () => (held.snapshots ?? []).map((snapshot) => snapshot.snapshotID),
     add: (snapshot) => {
-      held.snapshots = [...(held.snapshots ?? []), { ...snapshot, files: new Map() }];
+      held.snapshots = [
+        ...(held.snapshots ?? []),
+        { shippedAtMs: 1000, ...snapshot, files: new Map() },
+      ];
     },
     setHook: (hook) => {
       hooks.hook = hook;

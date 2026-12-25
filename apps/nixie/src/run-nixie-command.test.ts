@@ -510,6 +510,14 @@ test.each([
   ['an export followed by another argument', ['export', '--to', 'log.db', 'now']],
   ['a restore that names no folder', ['restore', '--yes']],
   ['a restore with a flag it does not read', ['restore', '--from', 'saved', '--force']],
+  ['rules followed by nothing', ['rules']],
+  ['rules followed by a word it does not know', ['rules', 'grow']],
+  ['a listing followed by another argument', ['rules', 'list', 'now']],
+  ['an approval that names no card', ['proposals', 'approve']],
+  ['an approval with a reason', ['proposals', 'approve', 'qst_beans', '--reason', 'Yes.']],
+  ['a rejection with an empty reason', ['proposals', 'reject', 'qst_beans', '--reason', '']],
+  ['an end that names no mandate', ['mandates', 'end']],
+  ['an approval of a mandate', ['mandates', 'approve', 'man_beans']],
 ])('it refuses %s with the usage line and exit code 2', async (_name, argv) => {
   const ctx = setupTest();
 
@@ -590,6 +598,26 @@ test('it copies a store it upgrades beside the data file, and takes the keys out
   });
 });
 
+test('it holds a store put back from its upgrade copy once nixie has written since the copy', async () => {
+  const ctx = setupTest();
+
+  await ctx.installOneMigrationBehind();
+  await ctx.run(['start']);
+
+  const [copy] = ctx.readUpgradeCopies();
+
+  invariant(copy !== undefined, 'the upgrade left no copy');
+
+  const code = await ctx.run(['restore', '--from', join(ctx.folder, copy.name), '--yes']);
+
+  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
+    code: 0,
+    line: expect.stringMatching(
+      /; nixie starts held, and runs its work again once you resume it$/u,
+    ),
+  });
+});
+
 test('it refuses a store that a newer release wrote, changes nothing, and says which release to start', async () => {
   const ctx = setupTest();
 
@@ -650,6 +678,17 @@ test('it reports cleanup pending and exits 1 when a reader blocks the scrub unti
       { event: 'nixie.running', dataPath: ctx.dataPath },
       { event: 'nixie.stopped' },
     ],
+  });
+});
+
+test('it takes no flag at a start, such as one that names a network', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['start', '--open-network', 'http://127.0.0.1:9']);
+
+  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
+    code: 2,
+    line: expect.stringMatching(/^usage: /u),
   });
 });
 
@@ -714,6 +753,21 @@ test.each(['15', '0m', '1.5h', 'soon'])(
   },
 );
 
+test("it names the notebook's limits and their defaults in the usage line", async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['grow']);
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 2,
+    lines: [
+      expect.stringMatching(
+        /; NIXIE_NOTEBOOK_MAX_NOTES \(default 250\) sets how many notes the notebook holds, and NIXIE_NOTEBOOK_NOTE_CHARS \(default 50000\) the most characters of one;/u,
+      ),
+    ],
+  });
+});
+
 test('it names NIXIE_OWNER_NAME and NIXIE_WAKE_AFTER in the usage line', async () => {
   const ctx = setupTest();
 
@@ -768,16 +822,40 @@ test('it refuses an operator code as not-running when a crashed nixie left its s
   });
 });
 
-test('it names backup, restore, export and health with their flags in the usage line', async () => {
+test('it names each command with its flags in the usage line', async () => {
   const ctx = setupTest();
 
   await ctx.run([]);
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie health \[--live\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\], /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\], /u,
     ),
   ]);
+});
+
+test('it prints the rules, the cards and the mandates of a running nixie', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning();
+
+  const codes = [
+    await ctx.run(['rules', 'list']),
+    await ctx.run(['proposals', 'list']),
+    await ctx.run(['mandates', 'list']),
+    await ctx.run(['proposals', 'approve', 'qst_none']),
+  ];
+
+  expect({ codes, lines: ctx.lines.slice(1) }).toStrictEqual({
+    codes: [0, 0, 0, 1],
+    lines: [
+      expect.stringMatching(/^\[\{.*"name":"allow-host-approvals".*\}\]$/u),
+      '[]',
+      '[]',
+      'refused unknown: no card that waits has the ID qst_none; list them with nixie proposals list',
+    ],
+  });
 });
 
 test('it backs up a running nixie through its host, which says how long the copy took', async () => {
@@ -799,6 +877,53 @@ test('it backs up a running nixie through its host, which says how long the copy
     ],
     files: ['keys.db', 'nixie.db'],
   });
+});
+
+test('it prints what nixie spent as one JSON line, and the charges of one tool', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning();
+
+  const printed: string[] = [];
+
+  const print = (line: string) => {
+    printed.push(line);
+  };
+
+  const codes = [
+    await ctx.run(['spending'], {}, { print }),
+    await ctx.run(['spending', '--charges', 'web.search', '--period', 'month'], {}, { print }),
+    await ctx.run(['spending', '--charges', 'stall.search'], {}, { print }),
+  ];
+
+  expect({ codes, printed }).toStrictEqual({
+    codes: [0, 0, 1],
+    printed: [
+      expect.stringMatching(/^\{"day":"\d{4}-\d{2}-\d{2}","tools":\[\{"tool":"web\.search",.*\}$/u),
+      expect.stringMatching(/^\{.*"charges":\[\].*\}$/u),
+      expect.stringMatching(/^refused: .*It has web\.search, images\.draw/u),
+    ],
+  });
+});
+
+test('it sets no allowance for a caller of the host socket', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning();
+
+  const asked = await requestAction(
+    ctx.socketPath,
+    fetch,
+    {
+      operation: 'spending.set-allowance',
+      input: { tool: 'web.search', period: 'day', dollars: 5 },
+    },
+    5000,
+  );
+
+  expect(asked).toStrictEqual({ kind: 'failed', detail: 'this nixie has no such command' });
 });
 
 test('it lets no other user open the host socket, which hands out sign-in codes, even when new files are open to all', async () => {
@@ -899,10 +1024,12 @@ test.each([
   const served = await ctx.startServed();
   const device = await served.enrolDevice();
 
-  const refused = await requestAction(ctx.socketPath, fetch, {
-    operation,
-    input: { sessionID: device.sessionID },
-  });
+  const refused = await requestAction(
+    ctx.socketPath,
+    fetch,
+    { operation, input: { sessionID: device.sessionID } },
+    5000,
+  );
 
   await ctx.run(['sessions']);
 
@@ -2804,7 +2931,7 @@ test('it answers health with each part once a start has checked it', async () =>
         { part: 'store', isReady: true },
         { part: 'disk', isReady: true },
         { part: 'files', isReady: true },
-        { part: 'backups', isReady: true, note: 'backups are off' },
+        { part: 'backups', isReady: true, note: 'Off: this nixie keeps no backups.' },
         { part: 'turns', isReady: true },
         { part: 'models', isReady: true },
         { part: 'work', isReady: true },
@@ -2851,9 +2978,9 @@ test('it names the sandboxes in its health when their host is away as nixie star
       { part: 'disk', isReady: true },
       { part: 'files', isReady: true },
       { part: 'sandboxes', isReady: false, reason: 'The sandbox host does not answer.' },
-      { part: 'backups', isReady: true, note: 'backups are off' },
+      { part: 'backups', isReady: true, note: 'Off: this nixie keeps no backups.' },
       { part: 'turns', isReady: true },
-      { part: 'models', isReady: true },
+      expect.objectContaining({ part: 'models', isReady: true }),
       { part: 'work', isReady: true },
     ],
   });

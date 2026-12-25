@@ -22,6 +22,8 @@ import {
   buildV1RuleSQL,
   buildV1SnapshotSQL,
 } from '@heynixie/v1-rules/test-utils';
+import { buildV1BudgetSQL } from '@heynixie/v1-spending/test-utils';
+import type { V1BudgetRow } from '@heynixie/v1-spending/test-utils';
 import {
   buildMockV1TaskRow,
   buildMockV1TaskSource,
@@ -39,6 +41,7 @@ interface CombinedV1Fixture {
   readonly ownerZone: string;
   readonly limits: { readonly turns: number; readonly dollars: number };
   readonly rules: readonly Readonly<{ id: string } & Record<string, unknown>>[];
+  readonly budgets: readonly V1BudgetRow[];
   readonly reminders: readonly {
     readonly reminderID: string;
     readonly name: string;
@@ -256,6 +259,7 @@ async function writeCombinedImport(
       ...reminders.extraSQL,
       ...passkeys.extraSQL,
       ...meterFiles.sql,
+      ...buildV1BudgetSQL(fixture.budgets),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
       ...sends,
     ],
@@ -320,6 +324,9 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
         tools: ['memory.retire'],
         checks: [{ arg: 'itemID', op: 'eq', value: 'kfern' }],
       },
+    ],
+    budgets: [
+      { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
     ],
     reminders: [
       {

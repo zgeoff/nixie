@@ -125,6 +125,13 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host
         .capability(nixie.actors.owner, ['models.choose'])
         .act('models.choose', { task: { provider: 'shed', model: 'orchard-small' } }),
+    readSearchAllowances: async () => {
+      const read = await nixie.you.act('spending.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value.tools.find((tool) => tool.tool === 'web.search')?.allowances;
+    },
     readLimits: () =>
       nixie.host.capability(nixie.actors.owner, ['tasks.limits']).act('tasks.limits', {}),
     listTasks: () =>
@@ -325,6 +332,12 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('tasks.create', { name, brief: `${name}.` }),
+    readRecordAsAssistant: () =>
+      nixie.host
+        .capability(nixie.actors.assistant, ['threads.read'], {
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
+        })
+        .act('threads.read', {}),
     revokeAsAssistant: (sessionID: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['devices.revoke'])
@@ -347,10 +360,29 @@ test('it writes the starter rules first, then converts the models, the task sche
     'starter rules',
     'reminders',
     'models',
+    'spending',
     'tasks',
     'rules',
     'definitions',
   ]);
+});
+
+test("it keeps v1's limit on web search as its allowance, and names it in the report", async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.fixture.budgets).toStrictEqual([
+    { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
+  ]);
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  expect({
+    allowances: await ctx.readSearchAllowances(),
+    applied: ctx.outcome.manifest.conversions['spending']?.applied,
+  }).toStrictEqual({
+    allowances: { day: 2.5, week: null, month: 50 },
+    applied: [{ what: 'budgets.web.search-day', detail: 'the allowance of web.search for a day' }],
+  });
 });
 
 test("it carries a v1 quiet-time task schedule over as a task that keeps the newest v1 task's ID and waits for the same quiet", async () => {
@@ -827,6 +859,22 @@ test.each([
     });
   },
 );
+
+test('it refuses the assistant the read of earlier messages that an imported v1 deny names', async () => {
+  const ctx = await setupTest({
+    rules: [{ id: 'no-log', outcome: 'deny', tools: ['log.read'] }],
+    toolEffects: null,
+  });
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  const read = await ctx.readRecordAsAssistant();
+
+  expect({ report: ctx.outcome.manifest.conversions['rules'], read }).toMatchObject({
+    report: { applied: [{ what: 'v1 rule no-log' }] },
+    read: { kind: 'denied' },
+  });
+});
 
 test('it refuses the assistant the forget of a note that an imported v1 deny names', async () => {
   const ctx = await setupTest({
@@ -1324,8 +1372,11 @@ test.each([
     [
       'code.send-file',
       'notebook.edit',
+      'notebook.edit-checklist',
       'notebook.link',
       'notebook.retire',
+      'notebook.unlink',
+      'notebook.restore',
       'notebook.write',
       'kernel.withdraw',
       'rules.propose-mandate',
@@ -1344,17 +1395,21 @@ test.each([
     'deny' as const,
     'read',
     [
+      'threads.read',
       'files.look',
       'memory.recall',
+      'notebook.list-broken-links',
       'notebook.find',
       'notebook.read',
       'notebook.versions',
+      'notebook.walk',
       'tasks.questions',
       'reminders.list',
       'rules.list-standing',
       'skills.read',
       'tasks.list',
       'time.now',
+      'agent.read-results',
       'notebook.list',
     ],
   ],
@@ -1363,11 +1418,14 @@ test.each([
     'allow' as const,
     'read',
     [
+      'threads.read',
       'files.look',
       'memory.recall',
+      'notebook.list-broken-links',
       'notebook.find',
       'notebook.read',
       'notebook.versions',
+      'notebook.walk',
       'tasks.questions',
       'reminders.list',
       'rules.list-standing',
@@ -1670,7 +1728,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     [...installed.keys()].filter((operation) => !held.has(operation)).toSorted(),
   ).toStrictEqual([
     'agent.interrupt',
-    'agent.read-results',
     'agent.transcript',
     'agent.turns',
     'backups.read',
@@ -1699,8 +1756,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'files.open',
     'files.upload',
     'health.read',
-    'instructions.change',
+    'instructions.edit',
+    'instructions.list',
     'instructions.read',
+    'instructions.versions',
     'kernel.activity',
     'kernel.actors',
     'kernel.answer',
@@ -1718,19 +1777,26 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'memory.undo',
     'models.choose',
     'models.connect',
+    'models.context',
     'models.disconnect',
     'models.keep-copies',
+    'models.list-for-tasks',
     'models.read',
     'models.read-copies',
     'models.read-copy',
     'models.read-sign-in',
+    'models.set-model',
+    'notebook.list-linking',
+    'notebook.open-private',
     'reminders.forget',
     'rules.change',
     'rules.end-mandate',
     'rules.grant',
     'rules.history',
     'rules.list',
+    'rules.read-later-times',
     'rules.suggest',
+    'rules.take-back-grant',
     'rules.test',
     'scripts.result',
     'scripts.run',
@@ -1740,6 +1806,9 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'skills.notices',
     'skills.open',
     'skills.switch',
+    'spending.list-charges',
+    'spending.read',
+    'spending.set-allowance',
     'tasks.end',
     'tasks.forget',
     'tasks.limits',
@@ -1747,7 +1816,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'tasks.raise-limits',
     'tasks.set-limits',
     'threads.list-waits',
-    'threads.read',
     'threads.read-restored',
     'threads.stop-wait',
     'threads.wait',

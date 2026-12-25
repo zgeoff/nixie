@@ -9,6 +9,13 @@ export interface HeldToo {
 // by the v2 operation a v1 tool became, once the rule's tools and effects matched it
 export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
   [
+    'threads.read',
+    {
+      operations: ['agent.read-results'],
+      reason: "v1's log.read showed what tools returned too",
+    },
+  ],
+  [
     'notebook.find',
     { operations: ['notebook.list'], reason: "v1's notebook.find listed notes without a query" },
   ],

@@ -18,8 +18,28 @@ interface TaskRuleRow {
   readonly item_id: string;
   readonly task_type: string;
   readonly task_id: string;
-  readonly change: 'added' | 'excepted';
+
+  // the approved card's action
+  readonly action_id: string;
+
+  // taken-out: this version only took the card's change out of the rule again
+  readonly change: 'added' | 'excepted' | 'taken-out';
   readonly version: number;
+
+  // how many except blocks the card added at the end of the rule
+  readonly blocks: number;
+
+  // 1 when you had changed another of its blocks by the time of a trim
+  readonly leaves_some: 0 | 1;
+}
+
+interface GrantOfferRow {
+  readonly offer_id: string;
+  readonly subject_type: string;
+  readonly subject_id: string;
+
+  // what led to the offer, as a JSON list of subjects
+  readonly cause: string;
 }
 
 interface AnswerRow {
@@ -54,6 +74,7 @@ export type RulesTables = VersionsTables<'rules', 'rule'> & {
   readonly rules_lapses: LapseRow;
   readonly rules_mandate_rules: MandateRuleRow;
   readonly rules_task_rules: TaskRuleRow;
+  readonly rules_grant_offers: GrantOfferRow;
   readonly rules_answers: AnswerRow;
   readonly rules_suggestions: SuggestionRow;
   readonly rules_mandates: MandateRow;
@@ -62,5 +83,10 @@ export type RulesTables = VersionsTables<'rules', 'rule'> & {
 export interface RulesScope {
   readonly name: 'rules';
   readonly tables: RulesTables;
-  readonly subjects: 'rules.rule' | 'rules.answer' | 'rules.suggestion' | 'rules.mandate';
+  readonly subjects:
+    | 'rules.rule'
+    | 'rules.answer'
+    | 'rules.suggestion'
+    | 'rules.mandate'
+    | 'rules.grant-offer';
 }

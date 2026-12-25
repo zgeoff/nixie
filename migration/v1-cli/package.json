@@ -24,6 +24,7 @@
     "@heynixie/v1-notebook": "workspace:*",
     "@heynixie/v1-reminders": "workspace:*",
     "@heynixie/v1-rules": "workspace:*",
+    "@heynixie/v1-spending": "workspace:*",
     "@heynixie/v1-tasks": "workspace:*",
     "@zgeoff/std": "catalog:"
   },

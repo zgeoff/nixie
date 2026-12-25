@@ -1,59 +1,74 @@
 # approvals
 
-nixie holds a call that no rule allows, or that a rule asks about, until the user answers it on the
-approvals page.
+nixie holds a call that no rule allows, or that a rule asks about, until the user answers it. Every
+card waits on the approvals page. A card that came from a conversation also pops up over that
+conversation.
 
 ## Sub-features
 
-- card: each held call has a card with "Approve", or the action's own name, "Reject" and "Ask me
-  later".
+- parts: `/approvals` lists the cards as "Did it happen?", "Always asks", "Routine" by task, and
+  "Put off".
+- card: each card outside "Did it happen?" is one line that opens. It has "Approve", or the action's
+  own name, "Reject" and "Ask me later".
+- reject: "Reject" opens a note, and a second press sends it. "Keep it" goes back.
 - edit: the user changes the card's text before approving.
 - always-allow: the user saves a rule from the card, under "Remember a permission". That takes a
-  passkey.
-- mandate: a card for a set of rules, as the [rules map](feature-rules.md) says.
+  passkey. The card then says "Rule added", with "Undo".
+- several: the user approves the ticked routine cards, or all of them, with one press.
+- pop-up: the conversation shows its cards one at a time over its page, until the user answers or
+  dismisses each. A card in front stays there when a newer one comes. A dismissed card still waits
+  in Approvals.
+- one-card: `/approvals/<question ID>` shows one card, whatever became of it. Nothing links to it.
+- put-off: a card that the user put off pops up when its time comes. Can't be driven: the browser
+  keeps real time, and `advance-clock` moves only nixie's clock.
+- rule-card: a card for a rule or a mandate, as the [rules map](feature-rules.md) says.
 - hidden-tab: what the card does when the user comes back to its tab. Can't be driven: read why in
   the [chat map](feature-chat.md).
 
 ## How a user reaches it
 
-- Open "Approvals" in the main navigation, or "Answer in Approvals" under the conversation.
+- Open "Approvals" in the main navigation or in the pop-up, or "Answer in Approvals" under the
+  conversation.
 
 ## How to drive it
 
-No starter rule allows the forget of a note, so nixie always holds that call. Write a note as the
-[notebook map](feature-notebook.md) says, and queue
+No starter rule allows the forget of a note, so nixie holds that call until you write a rule for it.
+Write a note as the [notebook map](feature-notebook.md) says, and queue
 `action script-reply --forget-note <note ID> --text '<reply>'`. Send a message as the
 [chat map](feature-chat.md) says, then queue the reply for the turn that your answer starts, and
-answer:
+answer in the pop-up:
 
 ```wringer
 bun verify proposals --tool notebook.forget
 bun verify action script-reply --text 'Thanks, I have your answer.'
-bun verify browser goto /approvals
+bun verify browser goto /
 bun verify browser click --role button --name 'Forget note'
 bun verify db query "select operation, state from kernel_actions where operation = 'notebook.forget' order by asked_at_ms desc limit 1"
 bun verify model received --text 'Your human approved it at'
 ```
 
-A task's card has "Edit" and "Remember a permission", which a forget's card lacks. To hold one, save
-the rule `allow-tasks` without `tasks.create` in its `effects`, as the [rules map](feature-rules.md)
-says. Queue a task as the [tasks map](feature-tasks.md) says, and send a message. Edit the brief,
-and approve the task:
+A task's card has "Edit" and "Remember a permission", which a forget's card lacks. To hold one, take
+`tasks.create` out of the actions of the rule `allow-tasks`, as the [rules map](feature-rules.md)
+says. Queue a task as the [tasks map](feature-tasks.md) says, and send a message. Open the card's
+line, edit the brief, and approve the task:
 
 ```wringer
 bun verify browser goto /approvals
+bun verify browser click --role button --name 'Create a task'
 bun verify browser click --role button --name Edit
 bun verify browser type --role textbox --name Brief --value 'Write down the harbour tides.'
 bun verify browser click --role button --name Approve
 bun verify browser snapshot --until-text 'nixie ran it'
 ```
 
-Hold a second task to save a permission from its card:
+Hold a second task to save a permission from its card, and take it back:
 
 ```wringer
 bun verify browser goto /approvals
+bun verify browser click --role button --name 'Create a task'
 bun verify browser click --text 'Remember a permission'
 bun verify browser click --role button --name 'Always allow'
+bun verify browser click --role button --name Undo
 ```
 
 ## Gotchas
@@ -63,5 +78,7 @@ bun verify browser click --role button --name 'Always allow'
 - Add a passkey, as the [sign-in map](feature-sign-in.md) says, before you press "Always allow".
 - Run `up --restart` after you change `allow-tasks` or save a permission, because the other maps
   need the starter rules.
-- "Reject" and "Ask me later" have the same name on every card, so press them by ref when several
-  calls wait.
+- The pop-up's buttons that answer or dismiss a card stay off for the first moment that the card is
+  in front.
+- "Reject" and "Ask me later" have the same name on every open card, so press them by ref when
+  several are open.

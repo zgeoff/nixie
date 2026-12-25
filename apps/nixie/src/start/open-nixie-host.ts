@@ -30,7 +30,8 @@ import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import type { HOST_ACTIONS } from '../host/constants.ts';
+import { logPromptsWithoutSafety } from '../loop/log-prompts-without-safety.ts';
+import { logUnusedPrompts } from '../loop/log-unused-prompts.ts';
 import type { Nixie } from './assemble-nixie.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
@@ -42,6 +43,7 @@ import {
   NIXIE_STOP_TIMEOUT_MS,
   WEB_TRANSPORT,
 } from './constants.ts';
+import type { HOST_ACTIONS } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
@@ -163,7 +165,7 @@ export function openNixieHost(
 ): Promise<OpenedHost> {
   return openWiredHost(
     store,
-    { opening, openNetwork: openPublicNetwork, buildNixie },
+    { opening, openNetwork: deps.openNetwork ?? openPublicNetwork, buildNixie },
     options,
     deps,
   );
@@ -275,6 +277,14 @@ async function startNixie(
   }
 
   const host = started.host;
+
+  logPromptsWithoutSafety(
+    nixie.built.log,
+    nixie.built.assistant.instructions.readPromptsWithoutSafety(),
+  );
+
+  logUnusedPrompts(nixie.built.log, nixie.built.assistant.instructions.readUnusedPrompts());
+
   const actors = installation.actors;
   const capabilities = nixie.capabilities;
   const copies = nixie.built.modelChoice.copies;

@@ -1,14 +1,14 @@
-import type { ActAnswer, HostAction } from '@heynixie/contract/host';
+import type { HostAction, HostActionAnswer } from '@heynixie/contract/host';
 import type { LongHostAnswer } from '@heynixie/local-server';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import type { HOST_ACTIONS } from '../host/constants.ts';
 import { runActionCommand } from '../host/run-action-command.ts';
+import type { HOST_ACTIONS } from '../start/constants.ts';
 import type { DevicesArgs } from './parse-devices-args.ts';
 
 export interface DevicesCommand {
   readonly parsed: DevicesArgs;
-  readonly requestAction: (action: HostAction) => Promise<LongHostAnswer<ActAnswer>>;
+  readonly requestAction: (action: HostAction) => Promise<LongHostAnswer<HostActionAnswer>>;
   readonly socketPath: string;
   readonly print: (line: string) => void;
 }
@@ -63,13 +63,15 @@ function buildDevicesAction(ask: DevicesAsk): DevicesAction {
     .exhaustive();
 }
 
-const listedSessions = z.array(z.looseObject({ isThisOne: z.boolean() }));
+const listedSessions = z.array(z.object({ isThisOne: z.boolean() }).catchall(z.json()));
 const endedPasskey = z.object({ endedAtMs: z.int() });
 
-function toPrintedValue(ask: DevicesAsk, value: unknown): unknown {
+type DoneValue = Extract<HostActionAnswer, { readonly kind: 'done' }>['value'];
+
+function toPrintedValue(ask: DevicesAsk, value: DoneValue): DoneValue {
   return (
     match(ask)
-      .returnType<unknown>()
+      .returnType<DoneValue>()
 
       // no browser asks here, so none is this one
       .with({ kind: 'list-sessions' }, () =>

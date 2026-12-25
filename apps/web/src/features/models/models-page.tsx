@@ -6,10 +6,9 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ChosenModels } from './chosen-models.tsx';
 import { collectShownProviders } from './collect-shown-providers.ts';
+import { pickReadInterval } from './pick-read-interval.ts';
 import { ProviderRow } from './provider-row.tsx';
-import type { ModelsRead } from './types.ts';
-
-const SIGN_IN_READ_MS = 10_000;
+import { RequestCopies } from './request-copies.tsx';
 
 // Where the user connects the places that run models, and chooses what runs on them.
 export function ModelsPage(): ReactNode {
@@ -18,8 +17,8 @@ export function ModelsPage(): ReactNode {
   const read = useQuery({
     ...buildOperationQuery(nixie, 'models.read', {}),
 
-    // A rule that starts to keep nixie from the provider sends no event.
-    refetchInterval: (query) => (isSigningIn(query.state.data) ? SIGN_IN_READ_MS : false),
+    // No event says that a rule starts to keep nixie from the provider, or that the copies ended.
+    refetchInterval: (query) => pickReadInterval(query.state),
   });
 
   const models = read.data;
@@ -60,12 +59,9 @@ export function ModelsPage(): ReactNode {
             </ul>
           </section>
           <ChosenModels models={models} />
+          {models.copies === null ? null : <RequestCopies copies={models.copies} />}
         </>
       )}
     </main>
   );
-}
-
-function isSigningIn(models: ModelsRead | undefined): boolean {
-  return models?.providers.some((provider) => provider.signIn?.state === 'waiting') ?? false;
 }
