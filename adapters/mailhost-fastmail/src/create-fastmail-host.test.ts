@@ -276,6 +276,7 @@ test('it refuses a wrong token, in words that name no token', async () => {
 });
 
 test.each([
+  [403, '120'],
   [404, '120'],
   [429, '120'],
   [500, '120'],

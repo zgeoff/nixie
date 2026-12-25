@@ -242,6 +242,7 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
   return {
     service,
     network,
+    outside,
     state,
     clock: started.clock,
     act,

@@ -792,6 +792,85 @@ test('it takes in a mail that no reader could make sense of, and goes on to the 
   expect(listed.mails.map((mail) => mail.subject)).toStrictEqual(['Whole', '']);
 });
 
+test('it keeps the sender and the subject of a mail that it fails to read, and takes in the mail around it', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  // No mail is known to make the reader fail, so the first read of this one fails.
+  const failures = [new Error('the reader failed')];
+  const raw = Buffer.from('From: Sam <sam@example.org>\r\nSubject: Broken\r\n\r\nHello.');
+
+  ctx.deliver({ subject: 'Before' });
+
+  ctx.service.deliver({
+    hostID: 'broken',
+    receivedAtMs: ctx.clock.now(),
+    get raw() {
+      const failure = failures.shift();
+
+      invariant(failure === undefined, failure?.message);
+
+      return raw;
+    },
+  });
+
+  ctx.deliver({ subject: 'After' });
+
+  await ctx.advance(20_000);
+
+  const listed = await ctx.listMail();
+
+  const broken = listed.mails.find((mail) => mail.subject === 'Broken');
+
+  const opened = await ctx.actInHome('mail.read', { mailID: broken?.mailID });
+
+  expect({
+    subjects: listed.mails.map((mail) => mail.subject),
+    opened,
+    logged: ctx.state.logged.filter((line) => line.event === 'mail.unreadable'),
+  }).toMatchObject({
+    subjects: ['After', 'Broken', 'Before'],
+    opened: {
+      kind: 'done',
+      value: {
+        from: 'sam@example.org',
+        text: 'nixie could not read this message, so only its sender and subject are shown.',
+      },
+    },
+    logged: [{ event: 'mail.unreadable', hostID: 'broken' }],
+  });
+});
+
+test('it reads the same mail again after its storage failed', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const failures = [new Error('the disk is full')];
+
+  ctx.outside.at = () => {
+    const failure = failures.shift();
+
+    return failure === undefined ? Promise.resolve() : Promise.reject(failure);
+  };
+
+  ctx.deliver({ subject: 'Order', attachments: [{ name: 'beans.csv', words: 'beans' }] });
+
+  await ctx.advance(20_000);
+
+  const before = await ctx.listMail();
+
+  await ctx.advance(60_000);
+
+  const after = await ctx.listMail();
+
+  expect({
+    before: before.mails.length,
+    after: after.mails.map((mail) => mail.subject),
+  }).toStrictEqual({ before: 0, after: ['Order'] });
+});
+
 test('it takes in more mail than one answer of the service holds, without a wait between', async () => {
   const ctx = await startMailHost();
 

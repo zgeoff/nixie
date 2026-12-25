@@ -140,13 +140,13 @@ async function sendRequest(out: Outside, url: string, init: RequestInit): Promis
 // Fastmail did nothing for a request that it refused. After any other status nobody knows.
 function toFailure(reply: Response, nowMs: number): Error {
   const status = reply.status;
+  const retryAfterMs = parseRetryAfterMs(reply.headers, nowMs);
 
   if (status === 401 || status === 403) {
-    return new JMAPError(`Fastmail refused the token (status ${String(status)})`);
+    return new JMAPError(`Fastmail refused the token (status ${String(status)})`, { retryAfterMs });
   }
 
   const reason = `Fastmail answered with status ${String(status)}`;
-  const retryAfterMs = parseRetryAfterMs(reply.headers, nowMs);
 
   if (status === 429 || status === 503) {
     return new JMAPError(reason, {

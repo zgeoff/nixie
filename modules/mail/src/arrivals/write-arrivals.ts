@@ -17,6 +17,7 @@ import { toMessageDigest } from '../state/to-message-digest.ts';
 import { toThreadID } from '../state/to-thread-id.ts';
 import { writeMailThread } from '../state/write-mail-thread.ts';
 import type { ConnectedMailbox, HostChanges, HostMail, MailOptions, MailScope } from '../types.ts';
+import { buildUnreadableMail } from './build-unreadable-mail.ts';
 import { isMailMatch } from './is-mail-match.ts';
 import type { MAIL_OFFERS } from './mail-offers.ts';
 import { readIsYours } from './read-is-yours.ts';
@@ -41,7 +42,7 @@ interface StagedMail {
 
 // Writes what a poll read, with its new place. It writes nothing when nothing changed.
 export async function writeArrivals(
-  context: Pick<WorkerContext<MailScope>, 'read' | 'write'>,
+  context: Pick<WorkerContext<MailScope>, 'read' | 'write' | 'log'>,
   changes: HostChanges,
   parts: ArrivalParts,
 ): Promise<void> {
@@ -56,7 +57,7 @@ export async function writeArrivals(
   const staged: StagedMail[] = [];
 
   for (const mail of fresh) {
-    const one = await stageMail(mail, parts.files);
+    const one = await stageMail(context, mail, parts.files);
 
     staged.push(one);
   }
@@ -118,8 +119,12 @@ async function readNewMails(
 // The most bytes of attachments that nixie keeps of one mail.
 const KEPT_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 
-async function stageMail(mail: HostMail, files: StageFile): Promise<StagedMail> {
-  const parsed = parseMail(mail.raw);
+async function stageMail(
+  context: Pick<WorkerContext<MailScope>, 'log'>,
+  mail: HostMail,
+  files: StageFile,
+): Promise<StagedMail> {
+  const parsed = parseArrival(context, mail);
   const attachments: (StagedFile | null)[] = [];
   let bytes = 0;
 
@@ -139,6 +144,18 @@ async function stageMail(mail: HostMail, files: StageFile): Promise<StagedMail> 
   }
 
   return { mail, parsed, attachments };
+}
+
+// A stranger writes the mail, so one that can't be read is kept in short, and the poll goes on past it.
+// The error can quote the mail, so the log leaves it out.
+function parseArrival(context: Pick<WorkerContext<MailScope>, 'log'>, mail: HostMail): ParsedMail {
+  try {
+    return parseMail(mail.raw);
+  } catch {
+    context.log('mail.unreadable', { hostID: mail.hostID }, 'error');
+
+    return buildUnreadableMail(mail.raw);
+  }
 }
 
 // A service's clock can count whole seconds, so a mail can have come this long after its time.
