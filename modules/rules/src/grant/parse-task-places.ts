@@ -95,6 +95,10 @@ function parsePlace(line: string, known: KnownPlaces): ParsedPlace {
     return toNoPlace(line);
   }
 
+  if (kind === 'address' && !isAddress(id)) {
+    return toNoPlace(line);
+  }
+
   if (PLACE_LIST_NAME.test(id) && !known.placeLists.has(id)) {
     return {
       kind: 'invalid',
@@ -117,6 +121,15 @@ function toNoPlace(line: string): ParsedPlace {
     kind: 'invalid',
     sentence: `${JSON.stringify(line)} isn't a place. Write its kind first, such as address sam@shop.example or host shop.example.`,
   };
+}
+
+const DOMAIN = /^[a-z\d*_-]+(?:\.[a-z\d*_-]+)*$/u;
+
+// A card shows the ASCII form of a domain beside the address, so it holds nothing but a domain.
+function isAddress(id: string): boolean {
+  const at = id.lastIndexOf('@');
+
+  return at !== -1 && DOMAIN.test(normalizeHost(id.slice(at + 1)));
 }
 
 // The places without each one that another of them covers, which could read as a limit on it.

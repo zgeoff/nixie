@@ -1,4 +1,4 @@
-import { renderCardEntry } from './render-card-entry.ts';
+import { renderQuoted } from '../mandate/render-quoted.ts';
 import { renderPlaces } from './render-places.ts';
 import type { RuledTask } from './types.ts';
 
@@ -39,8 +39,9 @@ function toShown(value: string): string {
   return value === '' ? 'none' : value;
 }
 
-const AMOUNT = /^\$\d+(?:\.\d+)?$/u;
+const AMOUNT = /^\$?\d+(?:\.\d+)?$/u;
 
+// Any name is quoted, because one such as "none" or "except" could read as a word of the card.
 function renderEntries(entries: readonly string[]): string {
-  return entries.map((entry) => (AMOUNT.test(entry) ? entry : renderCardEntry(entry))).join(', ');
+  return entries.map((entry) => (AMOUNT.test(entry) ? entry : renderQuoted(entry))).join(', ');
 }
