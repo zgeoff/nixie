@@ -94,10 +94,10 @@ export function createMail(options: MailOptions) {
   wake rule that matched, with what it matches and when it ends. Here the assistant finds the wait
   with `triggers_list`, and can stop it from there.
 - **A task mails a stranger unasked only at an address in its `places`.** Your one yes to
-  [the task](tasks.md#your-one-yes) covers them. In v1 a task's definition can list addresses, and
-  the send rule allows them by the name `@task`.
+  [the task](tasks.md) covers them. In v1 a task's definition can list addresses, and the send rule
+  allows them by the name `@task`.
 
-Three things are additions, which v1 lacks:
+Three things are additions:
 
 - **You can edit the subject and the text of a mail on its card before you approve it.** The
   assistant reads what you changed. In v1 only a Gmail card can be edited.
