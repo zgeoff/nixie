@@ -186,7 +186,8 @@ test('it gives a task that may run scripts all three tools of execute', async ()
 
   await journey.waitForRequest(2);
 
-  const [ran, read, stopped, found] = journey.readResults();
+  // The conversation asks once it hears the task's report, so a later request may be here by now.
+  const [ran, read, stopped, found] = journey.readResults(2);
 
   expect({ ran, read, stopped, found }).toStrictEqual({
     ran: expect.stringContaining('"state":"returned"'),

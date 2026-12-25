@@ -9,9 +9,9 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { runHostAction } from '../host/run-host-action.ts';
-import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
+import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import type { DevicesArgs } from './parse-devices-args.ts';
 import { runDevicesCommand } from './run-devices-command.ts';
@@ -29,7 +29,7 @@ async function setupTest() {
 
   const installed = await writeInstalledStore(folder);
 
-  const started = await startNixieHost(
+  const started = await startInlineNixie(
     { ...installed, homeZone: 'UTC' },
     {
       clock: systemClock,
