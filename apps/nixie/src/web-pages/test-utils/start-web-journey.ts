@@ -49,7 +49,12 @@ export async function startWebJourney(
   const pages = new Map<string, SiteAnswer>();
 
   const requests: string[] = [];
-  const found: { hits: readonly object[] } = { hits: [] };
+
+  // What the search provider answers: the hits, or that it wants no search for a while.
+  const found: { hits: readonly object[]; limit: { retryAfterSeconds: number } | null } = {
+    hits: [],
+    limit: null,
+  };
 
   const answerRequest = (request: Request): Response | Promise<Response> => {
     const url = new URL(request.url);
@@ -59,6 +64,13 @@ export async function startWebJourney(
     requests.push(address);
 
     if (url.pathname.endsWith('/search')) {
+      if (found.limit !== null) {
+        return Response.json(
+          { error: [{ code: '3', message: 'Slow down' }] },
+          { status: 429, headers: { 'retry-after': String(found.limit.retryAfterSeconds) } },
+        );
+      }
+
       return request.headers.get('authorization') === 'Bearer pear-pear-pear-pear'
         ? Response.json({ data: { search: found.hits } })
         : Response.json({ error: [{ code: '2', message: 'Unauthorized' }] }, { status: 401 });

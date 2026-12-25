@@ -20,6 +20,7 @@ import { FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
 import { describeError } from './describe-error.ts';
 import { drawDescription } from './draw-description.ts';
+import { hasForgottenRead } from './has-forgotten-read.ts';
 import { isPrivateEnd } from './is-private-end.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
@@ -424,12 +425,6 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
       return { kind: 'sending', sendID };
     },
   };
-}
-
-function hasForgottenRead(reads: readonly SubjectRef[], erased: readonly SubjectRef[]): boolean {
-  return reads.some((read) =>
-    erased.some((subject) => subject.type === read.type && subject.id === read.id),
-  );
 }
 
 async function resolveRefused(

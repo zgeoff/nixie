@@ -9,7 +9,7 @@ import { openPage } from './open-page.ts';
 import type { OpenedPage } from './open-page.ts';
 import { readHopRefusal } from './read-hop-refusal.ts';
 import { readLimitedBody } from './read-limited-body.ts';
-import type { FetchContext, FetchDeps, FetchFault, SiteReply } from './types.ts';
+import type { AskedAddress, FetchContext, FetchDeps, FetchFault, SiteReply } from './types.ts';
 
 export type RequestEnd =
   | SiteReply
@@ -23,14 +23,14 @@ export type RequestEnd =
 export async function requestPage(
   deps: FetchDeps,
   start: PageAddress,
-  typedText: string,
+  asked: AskedAddress,
   context: FetchContext,
 ): Promise<RequestEnd> {
   let address = start;
   let sentBy: string | null = null;
 
   for (let number = 0; number <= deps.settings.redirects; number += 1) {
-    const refusal = await readHopRefusal(deps, typedText, { address, number, sentBy }, context);
+    const refusal = await readHopRefusal(deps, asked, { address, number, sentBy }, context);
 
     if (refusal !== null) {
       return refusal;
