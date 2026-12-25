@@ -15,6 +15,11 @@ test.each([
     `Rakes a bed${String.fromCodePoint(0xff_fd)}.`,
   ],
   ['a very long text cut', 'x'.repeat(401), `${'x'.repeat(400)}…`],
+  [
+    'a mark for a pair that the cut splits',
+    `${'x'.repeat(399)}${String.fromCodePoint(0x1_f3_31)} grows`,
+    `${'x'.repeat(399)}${String.fromCodePoint(0xff_fd)}…`,
+  ],
 ])('it shows %s', (_name, text, shown) => {
   expect(cutOutsideText(text)).toBe(shown);
 });

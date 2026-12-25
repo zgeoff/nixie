@@ -55,8 +55,10 @@ another tool names its function instead, because a script can't call the tool. T
 the functions for the list also picks them for the check of a script's calls, so the two agree on
 which operations are functions.
 
-Help gives every field of an area with its description, and what each function returns. For a word
-that names no area, help also gives the functions that match it, by the search behind `tool_search`.
+Help gives every field of an area with its description, and what each function returns. It shows
+each function's description in the feature's own words, without what the distribution changed. For a
+word that names no area, help also gives the functions that match it, by the search behind
+`tool_search`.
 
 The list shows each result because a model otherwise guesses its fields, and a script that reads
 `body` where the function returns `note.body` loses the text without an error. The sketch of a

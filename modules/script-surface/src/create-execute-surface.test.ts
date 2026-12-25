@@ -148,9 +148,9 @@ async function setupTest() {
           startsLoaded: ['shed.look'],
           toolWording: {
             'shed.look': {
-              name: 'peek',
-              description: 'Says when the shed was open. To plant a seed, use yard_plant.',
+              description: 'Says when the shed was open. To plant a seed, use seeds_sow.',
             },
+            'yard.plant': { name: 'seeds_sow' },
           },
           gate: (query) => Promise.resolve(gate.decide(query.operation)),
         },
