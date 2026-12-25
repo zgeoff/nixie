@@ -21,9 +21,12 @@ const takenOver = threads.messages.type({
     `${shown.ownerName} took over the computer. You can still read pages, take pictures and read files. Your clicks, typing and commands wait until it comes back.`,
 });
 
+// The agent takes 'events' for news, which starts no turn even when the message wakes the thread.
+const WORK_ELEMENT = 'computer';
+
 const handedBack = threads.messages.type({
   isForThread: true,
-  pickShownAs: () => 'events',
+  pickShownAs: () => WORK_ELEMENT,
   value: z.object({
     ownerName,
     how: z.enum(['handed-back', 'taken-back', 'idle', 'lost']),
@@ -63,7 +66,7 @@ const handedBack = threads.messages.type({
 
 const askLapsed = threads.messages.type({
   isForThread: true,
-  pickShownAs: () => 'events',
+  pickShownAs: () => WORK_ELEMENT,
   value: z.object({ minutes: z.int() }),
   formatWords: (shown) =>
     `Nobody took over the computer in the ${String(shown.minutes)} min since you asked, so the ask is gone.`,

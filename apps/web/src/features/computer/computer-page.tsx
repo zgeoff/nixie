@@ -106,6 +106,7 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
   }, [attempt, nixie, startViewer]);
 
   const connectionID = desktop.connectionID;
+  const isHandingBack = handBack.isPending || handBack.isSuccess;
   const canTakeOver = desktop.status === 'watching' && desktop.holder === 'nobody';
 
   const pressTakeOver = (): void => {
@@ -207,7 +208,9 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
           {describePressError('You did not hand the computer back.', handBack.error)}
         </p>
       ) : null}
-      {desktop.hasLostHold ? <p role="status">Your hold on the computer ended.</p> : null}
+      {desktop.hasLostHold && !isHandingBack ? (
+        <p role="status">Your hold on the computer ended.</p>
+      ) : null}
       {isPasteTooLong ? (
         <p role="alert">
           That text is too long to paste. Paste up to {MAX_PASTE_CHARACTERS} characters at a time.

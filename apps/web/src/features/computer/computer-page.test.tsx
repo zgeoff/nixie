@@ -66,12 +66,29 @@ test('it takes the desktop over for its own connection, then offers to hand it b
   fireEvent.click(handBack);
   ctx.tell('nobody');
 
-  await rendered.findByText('Your hold on the computer ended.');
+  await rendered.findByRole('button', { name: 'Take over' });
 
-  expect(ctx.stub.calls.map((call) => [call.operation, call.input])).toStrictEqual([
-    ['computer.take-over', { connectionID: 'connection-1' }],
-    ['computer.hand-back', { connectionID: 'connection-1' }],
-  ]);
+  expect({
+    calls: ctx.stub.calls.map((call) => [call.operation, call.input]),
+    notices: rendered.queryAllByText('Your hold on the computer ended.').length,
+  }).toStrictEqual({
+    calls: [
+      ['computer.take-over', { connectionID: 'connection-1' }],
+      ['computer.hand-back', { connectionID: 'connection-1' }],
+    ],
+    notices: 0,
+  });
+});
+
+test('it says so when your hold ends without your press', () => {
+  const ctx = setupTest();
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+  ctx.tell('here');
+  ctx.tell('nobody');
+
+  expect(rendered.getAllByText('Your hold on the computer ended.')).toHaveLength(1);
 });
 
 test('it says that another page holds the desktop, and offers no take-over', () => {

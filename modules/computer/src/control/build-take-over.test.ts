@@ -37,7 +37,7 @@ test('it gives the desktop to the page that asks, and tells the assistant', asyn
   const heard = await ctx.readHeard();
 
   expect(heard).toMatchObject([
-    { type: 'computer.watched', value: { ownerName: 'Marlow', isWatched: true }, wakes: true },
+    { type: 'computer.watched', value: { ownerName: 'Marlow', isWatched: true }, wakes: false },
     { type: 'computer.takenOver', value: { ownerName: 'Marlow' }, wakes: false },
   ]);
 });

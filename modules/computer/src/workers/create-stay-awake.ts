@@ -178,7 +178,7 @@ async function tellClosed(plan: StayAwakePlan, context: WorkerContext): Promise<
         key: `unwatched/${tx.newID()}`,
         value: { ownerName: toSentenceStart(plan.ownerName), isWatched: false },
         copies: [],
-        wake: true,
+        wake: false,
       }),
     ),
   );

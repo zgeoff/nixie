@@ -64,7 +64,7 @@ export function buildWatch(
             key: `watched/${connectionID}`,
             value: { ownerName: toSentenceStart(plan.ownerName), isWatched: true },
             copies: [],
-            wake: true,
+            wake: false,
           }),
         );
       }
