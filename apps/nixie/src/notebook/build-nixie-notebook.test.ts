@@ -19,7 +19,13 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
   const assistant = nixie.host.capability(
     nixie.actors.assistant,
-    ['notebook.write', 'notebook.edit', 'notebook.link', 'notebook.walk'],
+    [
+      'notebook.write',
+      'notebook.edit',
+      'notebook.link',
+      'notebook.walk',
+      'notebook.list-broken-links',
+    ],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
 
@@ -143,6 +149,87 @@ test("it hides a private note's words from the user's transcript and shows a pub
     isPrivateShown: text.includes('under the boot'),
     isPublicShown: text.includes('Buy oats and honey.'),
   }).toStrictEqual({ isPrivateShown: false, isPublicShown: true });
+});
+
+test('it takes a broken link away by the ID that the list of broken links shows the model', async () => {
+  const ctx = await setupTest();
+  const kept = await ctx.writeAsAssistant({ title: 'Beds', body: 'Sow.' });
+  const gone = await ctx.writeAsAssistant({ title: 'Rows', body: 'Weed.' });
+
+  await ctx.assistant.act('notebook.link', {
+    fromNoteID: kept.noteID,
+    to: { type: 'notebook.note', id: gone.noteID },
+    type: 'cites',
+  });
+
+  await ctx.you.act('notebook.forget', { noteID: gone.noteID, version: 1 });
+
+  ctx.reply(
+    { toolUses: [{ name: 'notebook_list_broken_links', input: {} }], stop: 'tool_uses' },
+    { text: 'One is broken.' },
+  );
+
+  await ctx.post('Is any link broken?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const listed = JSON.stringify(ctx.requests[1]?.messages.at(-1));
+
+  ctx.reply(
+    {
+      toolUses: [
+        {
+          name: 'notebook_unlink',
+          input: { fromNoteID: kept.shortID, to: gone.shortID, type: 'cites' },
+        },
+      ],
+      stop: 'tool_uses',
+    },
+    { text: 'It is gone.' },
+  );
+
+  await ctx.post('Take it away.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  expect({
+    isIDListed: listed.includes(gone.shortID),
+    unlinked: JSON.stringify(ctx.requests[3]?.messages.at(-1)),
+    left: await ctx.assistant.act('notebook.list-broken-links', {}),
+  }).toStrictEqual({
+    isIDListed: true,
+    unlinked: expect.stringContaining('unlinked'),
+    left: expect.objectContaining({ kind: 'done', value: { links: [], total: 0 } }),
+  });
+});
+
+test.each([
+  [
+    'notebook_write',
+    'how you see a note again',
+    /You see a note only when you open it with notebook_read or find it with notebook_find/u,
+  ],
+  [
+    'notebook_edit',
+    'what isPrivate says of an edit',
+    /isPrivate in the result is true when the note was private before the edit or is after it/u,
+  ],
+])('it tells the model in %s %s', async (name, _what, words) => {
+  const ctx = await setupTest([{ text: 'Hello.' }]);
+
+  await ctx.post('Hi.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const tool = ctx.requests[0]?.tools.find((listed) => listed.name === name);
+
+  expect(tool?.description).toMatch(words);
 });
 
 test("it lets the conversation's model read an older version of a note", async () => {

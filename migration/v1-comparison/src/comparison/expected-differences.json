@@ -629,14 +629,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_edit",
-          "digest": "1ae0ef6e2c8f",
+          "digest": "731cfe031ef1",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_edit_checklist",
-          "digest": "56dc2aaea73e",
+          "digest": "964005563dd5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -699,7 +699,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_unlink",
-          "digest": "36d2ee1269fc",
+          "digest": "ee75883af167",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -720,7 +720,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_write",
-          "digest": "ad65d851b4e0",
+          "digest": "6fb460e9b990",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1236,14 +1236,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_edit",
-          "digest": "1ae0ef6e2c8f",
+          "digest": "731cfe031ef1",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_edit_checklist",
-          "digest": "56dc2aaea73e",
+          "digest": "964005563dd5",
           "steps": [6]
         },
         {
@@ -1306,7 +1306,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_unlink",
-          "digest": "36d2ee1269fc",
+          "digest": "ee75883af167",
           "steps": [6]
         },
         {
@@ -1327,7 +1327,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_write",
-          "digest": "ad65d851b4e0",
+          "digest": "6fb460e9b990",
           "steps": [6]
         },
         {

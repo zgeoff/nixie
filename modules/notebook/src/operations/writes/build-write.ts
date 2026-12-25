@@ -36,7 +36,7 @@ export function buildWrite(
 ): Operation<NotebookScope, WriteInput, z.infer<typeof writeOutput>, WriteRefusal> {
   return {
     description:
-      'Writes a new note in your notebook, as a Markdown text or a checklist, and returns its ID and version. Use it for research, a long thought, a list to check off, or a page you work from. To change a note, use notebook_edit, and to check off an item, notebook_edit_checklist. To remember one fact, use memory_remember.',
+      'Writes a new note in your notebook, as a Markdown text or a checklist, and returns its ID and version. Use it for research, a long thought, a list to check off, or a page you work from. You see a note only when you open it with notebook_read or find it with notebook_find, so give it a descriptive title and tags. To change a note, use notebook_edit, and to check off an item, notebook_edit_checklist. To remember one fact, use memory_remember.',
     input: writeInput,
     content: ['title', 'body', 'checklist', 'tags'],
     output: writeOutput,

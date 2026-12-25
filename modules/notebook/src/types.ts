@@ -87,6 +87,10 @@ export interface NotebookOptions {
   readonly ownerName: string;
   readonly describeRecord: DescribeRecord;
 
+  // The ID that the assistant reads for a record, also once the record is forgotten, or null for a
+  // record with none.
+  readonly readShortID: (wired: WiredRead, subject: SubjectRef) => Promise<string | null>;
+
   // The model that a thread runs on, kept with each version the thread writes.
   readonly readThreadModel: (
     wired: WiredRead,

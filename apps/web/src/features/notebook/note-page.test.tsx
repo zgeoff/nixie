@@ -147,7 +147,12 @@ test('it opens a linked record from its title when the record has a page, and sh
   const rendered = renderWithRouter(
     <NotePage
       linkedRecords={[
-        { type: 'memory.item', words: 'a memory', to: '/memory' },
+        {
+          type: 'memory.item',
+          words: 'a memory',
+          to: '/memory',
+          buildSearch: (id) => ({ item: id }),
+        },
         { type: 'moments.moment', words: 'a moment' },
       ]}
       noteID="note-1"
@@ -168,8 +173,24 @@ test('it opens a linked record from its title when the record has a page, and sh
       .map((link) => [link.textContent, link.getAttribute('href')]),
   }).toStrictEqual({
     items: ['The frost comes in October', 'The first tomato'],
-    pages: [['The frost comes in October', '/memory']],
+    pages: [['The frost comes in October', '/memory?item=memory-1']],
   });
+});
+
+test('it says that all items are checked on the page of a checklist with none left', async () => {
+  const stub = setupTest();
+
+  stub.updateValue(
+    'notebook.read',
+    buildMockReadNote({ isChecklist: true, checkedCount: 2, body: '' }),
+  );
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
+    { nixie: stub.nixie },
+  );
+
+  await expect(rendered.findByText('All items are checked.')).resolves.toBeVisible();
 });
 
 test('it calls a linked note with no title "A note"', async () => {
