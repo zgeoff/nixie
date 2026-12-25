@@ -28,7 +28,8 @@ know. On `local`, a stand-in answers in place of the mail service, so no real ma
 
 ## How to drive it
 
-Drive this map on `local` alone, because on `preview` nixie would ask the real mail service.
+Drive this map on `local` alone, because on `preview` nixie would ask the real mail service. Only
+[the last section](#the-mailbox-of-a-deployed-nixie) runs on `prod`.
 
 Read the stand-in's address and token with `bun verify mail service`, and connect the mailbox with
 them. The values below are the ones that it prints. On a browser with no passkey, a dialog then
@@ -87,6 +88,21 @@ for the question. At the end, have the stand-in take mail again:
 bun verify action advance-clock --minutes 1
 bun verify action answer-sends --as taken
 ```
+
+### The mailbox of a deployed nixie
+
+After a release that touches mail, check that the user's nixie reads its mailbox. Set up the `prod`
+target as [the prod check](prod-check.md) says. Ask the user to send a mail to the assistant's
+address and to tell you when it went. Wait until 60 seconds have passed since then, and give the
+time to `--since`:
+
+```wringer
+bun verify prod mail --since 2027-03-09T04:30:00Z
+```
+
+The command passes when the log says that nixie reads the mailbox, and holds no failed read since
+that time. A read that works writes no line, so the command refuses a shorter wait. When it fails,
+ask the user to look up the `reason` of the lines it names, because a reason can quote a mail.
 
 ## Gotchas
 

@@ -184,6 +184,54 @@ test('it names no part as down once nixie is ready again', async () => {
   expect(health.data).toStrictEqual({ status: 'ready', downParts: [] });
 });
 
+test('it reads that the mailbox is read, and that no read failed since the check mail went', async () => {
+  const ctx = await setupTest();
+
+  ctx.writeKubectl(
+    'ready',
+    '{"time":"2026-01-05T08:00:00.000Z","event":"trigger_source.health","source":"mail","health":"running"}',
+  );
+
+  await ctx.run(['attach']);
+
+  const mail = await ctx.run(['prod', 'mail', '--since', '2026-01-05T09:00:00.000Z']);
+
+  expect(mail.data).toStrictEqual({ health: 'running', failedReads: 0 });
+});
+
+test('it fails on a read of the mailbox that failed since the check mail went, and prints no word of its reason', async () => {
+  const ctx = await setupTest();
+
+  ctx.writeKubectl(
+    'ready',
+    '{"time":"2026-01-05T09:05:00.000Z","event":"mail.host_read_failed","level":"error","reason":"no room for the mail of sam@seeds.example"}',
+  );
+
+  await ctx.run(['attach']);
+
+  const mail = await ctx.run(['prod', 'mail', '--since', '2026-01-05T09:00:00.000Z']);
+
+  expect({ code: mail.error?.code, printed: JSON.stringify(mail) }).toStrictEqual({
+    code: 'check-failed',
+    printed: expect.not.stringContaining('sam@seeds.example'),
+  });
+});
+
+test('it refuses to judge the mailbox within a minute of the check mail', async () => {
+  const ctx = await setupTest();
+
+  ctx.writeKubectl('ready', '{"event":"nixie.running"}');
+
+  await ctx.run(['attach']);
+
+  const mail = await ctx.run(['prod', 'mail', '--since', new Date().toISOString()]);
+
+  expect(mail.error).toMatchObject({
+    code: 'usage',
+    message: expect.stringContaining('fewer than 2 reads'),
+  });
+});
+
 test('it counts the open tasks with one read, and prints nothing of them', async () => {
   const ctx = await setupTest();
 
