@@ -71,7 +71,7 @@ const kit = defineFeature<WalletTables>()({
   name: 'wallet',
   subjects: {
     purchase: { shortIDPrefix: 'pur', forget: 'never' }, // the amounts
-    item: { shortIDPrefix: 'itm' }, // what you bought, which a forget erases
+    item: { shortIDPrefix: 'itm', forget: 'plain' }, // what you bought, which a forget erases
   },
   migrations: WALLET_MIGRATIONS,
   uses: {
