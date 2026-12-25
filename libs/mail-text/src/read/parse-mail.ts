@@ -7,6 +7,7 @@ import { parseMailHeaders } from './parse-mail-headers.ts';
 // The most of each that a mail keeps, so one mail can't fill the log. The subject fits in a header.
 const MOST_WORDS_CHARS = 1_000_000;
 const MOST_SUBJECT_CHARS = 1000;
+const MOST_REFERENCES = 100;
 
 // Reads a raw RFC 5322 message, whose every text came from outside nixie. A mail keeps its plain text
 // and its HTML as they came, and a sandbox reads the HTML once the assistant opens the mail.
@@ -31,7 +32,7 @@ export function parseMail(raw: Uint8Array): ParsedMail {
 
   return {
     messageID: collectIDs(headers.get('message-id') ?? [])[0] ?? null,
-    references: [...new Set(answered)],
+    references: [...new Set(answered)].slice(0, MOST_REFERENCES),
     from: collectAddresses(headers.get('from') ?? [])[0] ?? '',
     to: collectAddresses(headers.get('to') ?? []),
     cc: collectAddresses(headers.get('cc') ?? []),
@@ -48,12 +49,10 @@ export function parseMail(raw: Uint8Array): ParsedMail {
 
 const idPattern = /<(?<id>[^<>\s]+)>/gu;
 const MOST_ID_CHARS = 998;
-const MOST_IDS = 100;
 
 function collectIDs(values: readonly string[]): string[] {
   return values
-    .flatMap((value) => [...value.matchAll(idPattern).take(MOST_IDS)])
+    .flatMap((value) => [...value.matchAll(idPattern)])
     .map((match) => match.groups?.['id'] ?? '')
-    .filter((id) => id.length <= MOST_ID_CHARS)
-    .slice(0, MOST_IDS);
+    .filter((id) => id.length <= MOST_ID_CHARS);
 }

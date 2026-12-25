@@ -19,8 +19,8 @@ export interface MailParts {
 // Parts nest at most this deep. A part inside the deepest one is left out.
 const MOST_DEPTH = 20;
 
-// A stranger writes the mail, and a huge boundary makes a pattern that no engine takes.
-const MOST_BOUNDARY_CHARS = 1000;
+// RFC 2046 allows no longer one, and a huge boundary makes a pattern that no engine takes.
+const MOST_BOUNDARY_CHARS = 70;
 
 // Walks a message or a part of one, and gathers its plain texts, its HTML texts and its
 // attachments. The input is the latin1 reading of the raw bytes.

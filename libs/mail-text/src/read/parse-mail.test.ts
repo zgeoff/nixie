@@ -59,6 +59,33 @@ test('#parseMail lists the IDs that a reply answers, nearest first', () => {
   ]);
 });
 
+test('#parseMail keeps the 100 nearest of the IDs that a reply answers', () => {
+  const ctx = setupTest();
+  const ids = Array.from({ length: 150 }, (_, index) => `${String(index)}@x.example.org`);
+
+  const parsed = parseMail(
+    ctx.buildRaw([
+      'From: a@x.example.org',
+      `References: ${ids.map((id) => `<${id}>`).join(' ')}`,
+      '',
+      'Yes.',
+    ]),
+  );
+
+  expect(parsed.references).toStrictEqual(ids.slice(50).toReversed());
+});
+
+test('#parseMail reads a mail that repeats one header 60,000 times', () => {
+  const ctx = setupTest();
+  const repeated = Array.from({ length: 60_000 }, () => 'X-Note: a');
+  const parsed = parseMail(ctx.buildRaw(['From: a@x.example.org', ...repeated, '', 'Hello.']));
+
+  expect({ from: parsed.from, text: parsed.text }).toStrictEqual({
+    from: 'a@x.example.org',
+    text: 'Hello.',
+  });
+});
+
 test('#parseMail decodes an encoded subject', () => {
   const ctx = setupTest();
   const encoded = Buffer.from('Your café receipt', 'utf8').toString('base64');
@@ -346,7 +373,7 @@ test('#parseMail reads a mail whose part names a boundary longer than any mail n
       '',
       'See the board.',
       '--b1',
-      `Content-Type: multipart/mixed; boundary="${'b'.repeat(1001)}"`,
+      `Content-Type: multipart/mixed; boundary="${'b'.repeat(71)}"`,
       '',
       'Hidden.',
       '--b1--',
