@@ -313,9 +313,7 @@ or the connected number with buttons to replace its key and to disconnect it.
 ## How it's built
 
 The feature, the adapter for Twilio, the page, the wiring and the import of v1's texts are built.
-Two steps are left. [Deployment](deployment.md) builds the settings file. Until then, set the two
-settings with the variables `NIXIE_TEXTS_POLL_INTERVAL` and `NIXIE_TEXTS_PROVIDER_URL`. You try one
-real text each way on a number you bought.
+One step is left: you try one real text each way on a number you bought.
 
 These v1 tests are ported with their cases:
 
