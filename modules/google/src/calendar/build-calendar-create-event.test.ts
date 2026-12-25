@@ -265,6 +265,20 @@ test('it finds its own event behind a duplicate, and refuses one that is not its
   expect(ctx.calendar.listEvents(ctx.address)).toHaveLength(1);
 });
 
+test('it says that the event may be there when Google calls it a duplicate and does not show it', async () => {
+  const ctx = await setupTest();
+
+  const events = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+
+  ctx.google.answers.set(events, () =>
+    Response.json({ error: { code: 409, errors: [{ reason: 'duplicate' }] } }, { status: 409 }),
+  );
+
+  const made = await ctx.act('google.calendar-create-event', ctx.picnic);
+
+  expect(made).toMatchObject({ kind: 'sent', outcome: { kind: 'failed', mayHaveGone: true } });
+});
+
 test('it says that no answer came when Google stays silent, and asks you whether it happened', async () => {
   const ctx = await setupTest();
 
