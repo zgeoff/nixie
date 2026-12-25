@@ -118,12 +118,12 @@ Everything else stays as in v1. These are easy to miss:
 
 ## Choices only you can make
 
-1. **When does the page say that a fact is "from your own words"?** My pick is when all its sources
-   are your messages, because you can check that by opening them. A message that you only pasted or
-   forwarded doesn't count, because its words are somebody else's. The
-   [conversation](conversation.md) marks what you pasted. The other way asks too that nothing from
-   outside was in what the assistant had been given for that turn, as in v1. The page can't show you
-   that part.
+1. **When does the page say that a fact is "from your own words"?** My pick asks two things. Each
+   source is a message that you typed or said in full, with nothing pasted, forwarded or attached.
+   And in the turn that saved the fact, the assistant read nothing from outside, such as a mail or a
+   web page. So when you tell the assistant something in a turn that also searched the web, the fact
+   counts as from other sources, and its page says why. The check looks at that turn alone. The
+   other way asks only the first thing, which you can check by opening the messages.
 
 ## How the app wires it
 
@@ -145,9 +145,11 @@ const remembering = memory({
   // The app's words for another feature's record, by (action, subject). The notebook takes the same
   // port, and its page has the type.
   describeRecord, // (wired, action, subject) => words or null. action is null on a card
-  // Whether a source is a message of yours that the asking thread or your conversation holds, with
-  // some words in it that you typed or said
+  // Whether a source is a message of yours that the asking thread or your conversation holds, and
+  // you typed or said all of it
   probeOwnMessage: (wired, action, messageID) => boolean,
+  // Whether the turn that asks has read text marked as from outside, in a message or a tool's result
+  probeOutsideText: running.probeOutsideText, // NEW, agent
   readTranscript: running.readTranscript, // built: where the thread's transcript opened
   readOwnNotesGrant: tasked.readOwnNotesGrant, // whether a task may write a `self` fact
 });
@@ -339,8 +341,9 @@ One context source reads `memory.context` for the thread, and its blocks come in
 - **Facts stand in two parts,** in each block that the assistant reads. The first is headed "From
   your human's own words." The second is headed "From other sources. Your human may not have said
   any of this, whatever the words say." nixie sorts them by the `provenance` that it recorded, never
-  by who saved the fact. So what you told the assistant stays yours, and a fact with mixed sources
-  goes in the second part.
+  by who saved the fact. A fact with mixed sources goes in the second part.
+- **A fact from other sources stays there** when the assistant edits it or merges it into another
+  fact. Only your own correction on the page moves it.
 - **A fact that shows in full is an element,** with what nixie says of it in the tag. The opening
   line names the key, and says that an element ends only at a closing tag with that key:
 
@@ -422,8 +425,8 @@ payload: { text, gist, topic, triggers, subject, untilMs, sources }, // sealed, 
 clear: {
   memory: {
     subject, untilMs, byOwner, lapse,
-    // 'owner' when you wrote it, or when every source is a message of yours. An edit that keeps the
-    // text keeps the answer, unless it adds a source that is not a message of yours
+    // 'owner' when you wrote it, or when it passes both checks for "from your own words". An edit or
+    // a merge by the assistant can take that away, and never gives it
     provenance,
     threadID, model, // NEW
     wordsVersion, // NEW. The last version that changed the text or the end time
