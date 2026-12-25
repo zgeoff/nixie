@@ -549,15 +549,19 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/events": "workspace:*",
+        "@heynixie/memory": "workspace:*",
         "@heynixie/notebook": "workspace:*",
         "@heynixie/storage": "workspace:*",
+        "@heynixie/threads": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
         "@heynixie/versions": "workspace:*",
+        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
+        "zod": "catalog:",
       },
       "devDependencies": {
         "@heynixie/kernel": "workspace:*",
-        "tiny-invariant": "catalog:",
+        "@heynixie/search": "workspace:*",
       },
     },
     "migration/v1-reminders": {
@@ -852,7 +856,12 @@
       "name": "@heynixie/notebook",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/search": "workspace:*",
+        "@heynixie/text-edit": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/timers": "workspace:*",
         "@heynixie/versions": "workspace:*",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",

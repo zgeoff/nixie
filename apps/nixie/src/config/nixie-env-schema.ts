@@ -41,6 +41,15 @@ const contextWindow = buildSetting(
   (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
 
+const maxNotes = buildSetting('must be how many notes the notebook holds, such as 250', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+const noteChars = buildSetting(
+  'must be the most characters one note holds, such as 50000',
+  (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
 const minutes = buildSetting('must be a whole number of minutes, 1 or more', (value) =>
   parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
@@ -139,6 +148,8 @@ export const nixieEnvSchema = z.object({
   NIXIE_OWNER_ZONE: zone.default('UTC'),
   NIXIE_OWNER_NAME: text,
   NIXIE_WAKE_AFTER: duration,
+  NIXIE_NOTEBOOK_MAX_NOTES: maxNotes,
+  NIXIE_NOTEBOOK_NOTE_CHARS: noteChars,
   NIXIE_LOG_LEVEL: logLevel,
   NIXIE_PORT: port,
   NIXIE_LISTEN: listen,

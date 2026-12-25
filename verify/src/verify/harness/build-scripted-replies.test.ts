@@ -191,7 +191,7 @@ test.each([
     name: 'notebook_link',
     input: {
       fromNoteID: 'nte_b2',
-      to: { kind: 'note', noteID: 'nte_a1' },
+      to: 'nte_a1',
       type: 'cites',
       reason: 'the private note rests on it',
     },
@@ -226,7 +226,7 @@ test('it retires the one note, and forgets the other at the version it read', ()
   );
 
   const body = buildScriptedBody([
-    { name: 'notebook_read', input: { noteID: 'nte_b2' }, result: '{"note":{"version":3}}' },
+    { name: 'notebook_read', input: { noteID: 'nte_b2' }, result: '{"version":3}' },
   ]);
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
@@ -236,6 +236,30 @@ test('it retires the one note, and forgets the other at the version it read', ()
     { name: 'tool_search', input: { query: 'notebook_forget', limit: 1 } },
     { name: 'notebook_forget', input: { noteID: 'nte_b2', version: 3 } },
     'The forget waits for you.',
+  ]);
+});
+
+test('it calls each named tool before the reply, and searches for each first', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'The note is a checklist now.',
+      toolCalls: {
+        calls: [
+          { name: 'notebook_edit', input: { noteID: 'nte_a1', version: 1, title: 'Boiler' } },
+          { name: 'notebook_edit', input: { noteID: 'nte_a1', append: 'More.' } },
+        ],
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'notebook_edit', limit: 1 } },
+    { name: 'notebook_edit', input: { noteID: 'nte_a1', version: 1, title: 'Boiler' } },
+    { name: 'notebook_edit', input: { noteID: 'nte_a1', append: 'More.' } },
+    'The note is a checklist now.',
   ]);
 });
 

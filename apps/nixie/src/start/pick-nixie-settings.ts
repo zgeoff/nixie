@@ -41,7 +41,13 @@ interface NixieServeSettings {
 // leaves them all out.
 type PlanSettings = Pick<
   NixiePlanOptions,
-  'ownerName' | 'wakeAfterMs' | 'loop' | 'keyWarnDays' | 'remindersMinGapMinutes'
+  | 'ownerName'
+  | 'wakeAfterMs'
+  | 'loop'
+  | 'keyWarnDays'
+  | 'maxNotes'
+  | 'noteChars'
+  | 'remindersMinGapMinutes'
 >;
 
 export interface NixieSettings extends PlanSettings {
@@ -153,6 +159,8 @@ export function pickNixieSettings(
 
   const ownerName = settings.NIXIE_OWNER_NAME;
   const keyWarnDays = settings.NIXIE_KEY_WARN_DAYS;
+  const maxNotes = settings.NIXIE_NOTEBOOK_MAX_NOTES;
+  const noteChars = settings.NIXIE_NOTEBOOK_NOTE_CHARS;
   const remindersMinGapMinutes = settings.NIXIE_REMINDERS_MIN_GAP_MINUTES;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
 
@@ -175,6 +183,8 @@ export function pickNixieSettings(
       ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
+      ...(maxNotes === undefined ? {} : { maxNotes }),
+      ...(noteChars === undefined ? {} : { noteChars }),
       ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),
     },
   };

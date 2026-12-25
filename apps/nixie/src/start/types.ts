@@ -177,6 +177,12 @@ export interface NixiePlanOptions {
   // How many days before a key's last one the assistant hears of it. 3 when left out.
   readonly keyWarnDays?: number;
 
+  // How many notes the notebook holds, the retired ones too. Left out, it is 250.
+  readonly maxNotes?: number;
+
+  // The most characters one note holds. Left out, it is 50,000.
+  readonly noteChars?: number;
+
   // The least time between two times of a repeating reminder. Left out, it is 15 minutes.
   readonly remindersMinGapMinutes?: number;
 }

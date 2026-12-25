@@ -39,6 +39,9 @@ const writtenRuleSchema = z.strictObject({
   effects: effectsSchema,
 });
 
+const toolCallSchema = z.strictObject({ name: z.string().min(1), input: toolInputSchema });
+const toolCallsSchema = z.strictObject({ calls: z.array(toolCallSchema).min(1) });
+
 const writtenNotesSchema = z.strictObject({
   title: z.string().min(1),
   body: z.string().min(1),
@@ -218,6 +221,9 @@ export const controlRoutes = {
 
       // 2 notes the model writes with the notebook tool before its reply, and the link between them
       notebook: writtenNotesSchema.optional(),
+
+      // the tools the model calls in order, each with its whole input, before its reply
+      toolCalls: toolCallsSchema.optional(),
 
       // the ID of a note that the model retires, or asks to forget, before its reply
       retireNote: z.string().min(1).optional(),

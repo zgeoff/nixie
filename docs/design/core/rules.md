@@ -272,7 +272,7 @@ always allows it from the host. A feature's page owns the starter rules of that 
 | `allow-reminder-cancel`                                                           | a reminder be cancelled, or one of its times skipped                                         |
 | `allow-sign-in`, `allow-host-codes`, `allow-log-export`                           | a device sign in, and the host make a code and export the log                                |
 | `allow-tasks`                                                                     | a task be created, messaged, stopped or ended, and its time skipped or moved                 |
-| `allow-skills`, `allow-notebook`                                                  | a skill be written, edited or retired, and a note be linked or retired                       |
+| `allow-skills`                                                                    | a skill be written, edited or retired                                                        |
 | of [mail](../features/mail.md)                                                    | a mail go to `@known`, `@owner` or `@assistant`                                              |
 | of [places](../features/places.md)                                                | a place be blocked or removed. Another rule denies `@blocked`                                |
 | of [the wallet](../features/wallet.md)                                            | a payment go out. One with a locked card still asks                                          |

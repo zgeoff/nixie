@@ -7,7 +7,7 @@ import {
   renderOutsideText,
   toSentenceStart,
 } from '@heynixie/agent';
-import type { AgentService, AgentSurface, SummaryTarget } from '@heynixie/agent';
+import type { AgentService, AgentSurface, SummaryTarget, ThreadToolUses } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
@@ -31,6 +31,7 @@ import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
+import { makeDescribeRecord } from '../records/make-describe-record.ts';
 import {
   CONTEXT_CALLER,
   CONVERSATION_FEATURE,
@@ -187,7 +188,25 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         }),
   });
 
-  const keeping = buildNixieNotebook({ assistantActorID: actors.assistant.id });
+  const keeping = buildNixieNotebook({
+    isOwner,
+    ownerName,
+    describeRecord: makeDescribeRecord({
+      isOwner,
+      ownerName,
+      readRecord: threading.readRecord,
+      readTaskName: (wired, threadID): Promise<string | null> =>
+        tasked.readTaskName(wired, threadID),
+      readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
+      readZone,
+    }),
+    readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
+      running.readThreadModel(wired, threadID),
+    readZone,
+    maxNotes: parts.maxNotes,
+    noteChars: parts.noteChars,
+  });
+
   const remembering = memory({ isOwner, ownerName });
 
   const telling = createTime({
@@ -208,6 +227,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     threadID: CONVERSATION_THREAD_ID,
     clock: parts.clock,
     onFailure: needs.onCodeFailure,
+    notes: { subjectType: 'notebook.note', read: keeping.readText },
     readSkill: skilling.readFolder,
   });
 
@@ -337,7 +357,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     features: [
       chatting.feature,
       skilling.feature,
-      keeping,
+      keeping.feature,
       remembering,
       instructing.feature,
       telling.feature,
