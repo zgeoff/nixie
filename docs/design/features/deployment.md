@@ -113,11 +113,12 @@ One rule holds for every feature:
 
 ### Images and settings
 
-| Image          | Holds                                           | Built today |
-| -------------- | ----------------------------------------------- | ----------- |
-| `nixie`        | the server, the web client and the search model | yes         |
-| `nixie-code`   | the sandbox that the model's code runs in       | yes         |
-| `nixie-backup` | the backup job and restic, at a pinned checksum | no          |
+| Image            | Holds                                           | Built today |
+| ---------------- | ----------------------------------------------- | ----------- |
+| `nixie`          | the server, the web client and the search model | yes         |
+| `nixie-code`     | the sandbox that the model's code runs in       | yes         |
+| `nixie-computer` | the one lasting desktop, with its browser       | no          |
+| `nixie-backup`   | the backup job and restic, at a pinned checksum | no          |
 
 - `NIXIE_MODEL_IMAGE` defaults to the Bun image that nixie's own image is built on, by digest,
   because the model's guest needs only Bun. `NIXIE_CODE_IMAGE` defaults to the release's
@@ -137,8 +138,8 @@ One rule holds for every feature:
 - The backup image sets `NIXIE_BACKUP_DIR=/backup` and `NIXIE_FILES_DIR=/files`, where both recipes
   mount the two folders. The job refuses a `NIXIE_` name that it doesn't know, too.
 - A setting you give wins over the default, so the sandbox images can come from your own registry.
-- Each feature that needs another sandbox image, such as the computer, adds its default the same
-  way.
+- Each feature that needs another sandbox image adds its default the same way. The computer has
+  `NIXIE_COMPUTER_IMAGE`, for the `nixie-computer` image.
 - Each service but `setup` runs as user 10001 on a read-only root, with no capabilities and no new
   privileges. Besides its mounts, it writes only to a small tmpfs at `/tmp`.
 
@@ -266,13 +267,13 @@ services:
 
 1. release-please keeps one release pull request open. The release job merges it by itself once its
    checks pass, and that starts the release.
-2. The images job builds all three images from that commit, by digest, puts the sandbox images'
-   digests into nixie's, and attests each one.
+2. The images job builds every image from that commit, by digest, puts the sandbox images' digests
+   into nixie's, and attests each one.
 3. The recipe job starts the Compose recipe on those digests. It installs, signs a browser in with a
    code, ships a backup to a folder, and restarts. It also checks that nixie's container holds none
    of the backup's passwords.
-4. The release job tags the code image, then the backup image, then nixie's. It refuses a tag that
-   already names another digest, and checks that each image can be pulled with no sign-in.
+4. The release job tags the sandbox images, then the backup image, then nixie's. It refuses a tag
+   that already names another digest, and checks that each image can be pulled with no sign-in.
 5. The same job publishes the Pulumi component and the API contract to npm, then writes the release
    notes. They list each image with its digest, each new migration, and each setting that came or
    went. It uploads `config.schema.json`, the Compose folder on the release's images, its
