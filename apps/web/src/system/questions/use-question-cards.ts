@@ -5,11 +5,10 @@ import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import type { CardPart } from './pick-card-part.ts';
+import { pickCardParts } from './pick-card-parts.ts';
 import type { PageAnswer, QuestionCardView, TrackedQuestion } from './pick-question-cards.ts';
 import { pickQuestionCards } from './pick-question-cards.ts';
 import { pickQuestionGroup } from './pick-question-group.ts';
-import type { CardPlace } from './place-cards.ts';
-import { placeCards } from './place-cards.ts';
 import { sortQuestions } from './sort-questions.ts';
 import type { Question } from './types.ts';
 import { usePutOffClock } from './use-put-off-clock.ts';
@@ -17,12 +16,6 @@ import { useSettledCardCount } from './use-settled-card-count.ts';
 
 export interface PageCard extends QuestionCardView {
   readonly part: CardPart;
-
-  // the part it stood in first, which keeps a line for it once it came back
-  readonly origin: CardPlace['origin'];
-
-  // where the card stands among all that this page showed, in the order it first showed them
-  readonly place: number;
 
   // whether each name on this card and the cards above it has loaded or failed
   readonly areNamesSettled: boolean;
@@ -54,9 +47,12 @@ interface PageTrackedQuestion extends TrackedQuestion {
 
 const PARTS: readonly CardPart[] = ['unknown', 'always', 'routine', 'later'];
 
-// The cards of one page, or of the pop-up. Each question keeps its card and its place, with how it
-// ended, until you leave.
-export function useQuestionCards(input: InputOf<'kernel.questions'>): QuestionCards {
+// The cards of one page, or of the pop-up over a thread, which shows only some. Each question keeps its
+// card, with how it ended, until you leave.
+export function useQuestionCards(
+  input: InputOf<'kernel.questions'>,
+  isShownHere?: (question: Question) => boolean,
+): QuestionCards {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const modules = useWebModules();
@@ -69,40 +65,32 @@ export function useQuestionCards(input: InputOf<'kernel.questions'>): QuestionCa
   const [openedReadAtMs] = useState(readAtMs);
   const isRead = questions.isFetchedAfterMount && readAtMs !== openedReadAtMs;
   const [seen, setSeen] = useState<readonly Question[]>([]);
-  const [placed, setPlaced] = useState<ReadonlyMap<string, CardPlace>>(new Map());
-  const [isOpened, setOpened] = useState(false);
+  const [heldParts, setHeldParts] = useState<ReadonlyMap<string, CardPart>>(new Map());
   const [tracked, setTracked] = useState<readonly PageTrackedQuestion[]>([]);
   const [busyIDs, setBusyIDs] = useState<ReadonlySet<string>>(new Set());
   const read = isRead ? (questions.data ?? []) : [];
-  const waiting = read.filter((question) => question.state.kind === 'open');
+
+  const waiting = read.filter(
+    (question) => question.state.kind === 'open' && isShownHere?.(question) !== false,
+  );
+
   const nowMs = usePutOffClock(waiting);
   const open = sortQuestions(waiting, (question) => pickQuestionGroup(modules, question), nowMs);
   const views = pickQuestionCards(open, seen, tracked, nowMs);
-  const places = placeCards(views, { placed, isOpening: !isOpened, busyIDs, nowMs });
+  const parts = pickCardParts(views, { open, held: heldParts, busyIDs, nowMs });
 
-  const byID = new Map(views.map((view) => [view.question.id, view]));
+  const shown = PARTS.flatMap((part) =>
+    views.filter((view) => parts.get(view.question.id) === part).map((view) => ({ view, part })),
+  );
 
-  // The cards that came or came back stand last, in the order they came.
-  const arrived = [...places].filter(([, place]) => place.part === 'new' || place.part === 'back');
-
-  const shown = [
-    ...PARTS.flatMap((part) => views.filter((view) => places.get(view.question.id)?.part === part)),
-    ...arrived.flatMap(([id]) => byID.get(id) ?? []),
-  ];
-
-  const settledCount = useSettledCardCount(shown.map((view) => view.question));
+  const settledCount = useSettledCardCount(shown.map((card) => card.view.question));
 
   if (views.some((view, index) => view.question !== seen[index])) {
     setSeen(views.map((view) => view.question));
   }
 
-  if ([...places].some(([id, place]) => !isSamePlace(placed.get(id), place))) {
-    setPlaced(places);
-  }
-
-  // From its first read on, a card that comes is new, also on a page that opened with none.
-  if (isRead && !isOpened) {
-    setOpened(true);
+  if ([...parts].some(([id, part]) => heldParts.get(id) !== part)) {
+    setHeldParts(parts);
   }
 
   // Only a read after the answer says whether nixie drew the question again, or changed it back.
@@ -110,13 +98,12 @@ export function useQuestionCards(input: InputOf<'kernel.questions'>): QuestionCa
     tracked.findLast((entry) => entry.question.id === question.id)?.listReadAtMs === readAtMs;
 
   return {
-    cards: shown.map((view, index) =>
-      buildPageCard(view, {
-        part: places.get(view.question.id)?.part ?? 'new',
-        origin: places.get(view.question.id)?.origin ?? 'new',
-        place: views.indexOf(view),
+    cards: shown.map((card, index) =>
+      buildPageCard(card.view, {
+        part: card.part,
         areNamesSettled: index < settledCount,
-        isRedrawAwaited: view.isRedrawDue === true && isListOlderThanAnswer(view.question),
+        isRedrawAwaited:
+          card.view.isRedrawDue === true && isListOlderThanAnswer(card.view.question),
       }),
     ),
     isRead,
@@ -143,13 +130,9 @@ export function useQuestionCards(input: InputOf<'kernel.questions'>): QuestionCa
   };
 }
 
-function isSamePlace(held: CardPlace | undefined, place: CardPlace): boolean {
-  return held?.part === place.part && held.isAway === place.isAway;
-}
-
 function buildPageCard(
   view: QuestionCardView,
-  place: Pick<PageCard, 'part' | 'origin' | 'place' | 'areNamesSettled' | 'isRedrawAwaited'>,
+  place: Omit<PageCard, keyof QuestionCardView>,
 ): PageCard {
   return { ...view, ...place };
 }
