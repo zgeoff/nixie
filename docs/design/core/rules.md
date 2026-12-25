@@ -79,7 +79,7 @@ const rules = createRules({
     you: actors.owner.id,
     widensAccess: 'ask',
     widenByRule: [{ actorID: actors.host.id, operations: ['devices.issue-operator-code'] }],
-    alwaysAsk: ['vault.add-site', 'vault.open-locked', 'tasks.give-own-note'],
+    alwaysAsk: ['vault.add-site', 'vault.open-locked', 'wallet.open-locked', 'tasks.give-own-note'],
     neverAsk: ['memory.context'],
     neverStanding: ['computer.send'],
     tapLevels: {
@@ -90,7 +90,8 @@ const rules = createRules({
       'vault.set-up-lock': 'fresh',
       'vault.add-lock-copy': 'fresh',
       'vault.replace-recovery-copy': 'fresh',
-      'vault.open-locked': 'fresh', // and each other effect that opens or unlocks a locked secret
+      'vault.open-locked': 'fresh',
+      'wallet.open-locked': 'fresh', // and each other effect that opens or unlocks a locked secret
     },
     isPresent: signedIn.isPresent, // from devices
     latestWordWins: true,
@@ -243,19 +244,19 @@ These are all of them. `allow-reads` loses its `destinations: 'none'`. None cove
 `devices.sign-out-all`, because the [devices guard](devices-and-taps.md) always allows it from the
 host. A feature's page owns its own.
 
-| Starter rules                                                                                                | With no question, they let                                                                   |
-| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `allow-reads`                                                                                                | anyone read, outside nixie too                                                               |
-| `allow-undoable-changes`                                                                                     | a change happen inside nixie that you can undo                                               |
-| `allow-reminder-cancel`                                                                                      | a reminder be cancelled, or one of its times skipped                                         |
-| `allow-sign-in`, `allow-host-codes`, `allow-log-export`                                                      | a device sign in, and the host make a code and export the log                                |
-| `allow-tasks`                                                                                                | a task be created, messaged, stopped or ended, and its time skipped or moved                 |
-| `allow-skills`, `allow-notebook`                                                                             | a skill be written, edited or retired, and a note be linked or retired                       |
-| of [mail](../features/mail.md)                                                                               | a mail go to `@known`, `@owner` or `@assistant`                                              |
-| of [places](../features/places.md)                                                                           | a place be blocked or removed. Another rule denies `@blocked`                                |
-| of [the wallet](../features/wallet.md)                                                                       | a payment go out. One with a locked card still asks                                          |
-| of [images](../features/images.md), [notifications](../features/notifications.md), [MCP](../features/mcp.md) | a picture be drawn, a notice be pushed, and a server be asked to end a long tool             |
-| of [coding](../features/coding.md), [wall screens](../features/wall-screens.md)                              | input reach a session you joined, a session nixie started stop, and a screen show and report |
+| Starter rules                                                                     | With no question, they let                                                                   |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `allow-reads`                                                                     | anyone read, outside nixie too                                                               |
+| `allow-undoable-changes`                                                          | a change happen inside nixie that you can undo                                               |
+| `allow-reminder-cancel`                                                           | a reminder be cancelled, or one of its times skipped                                         |
+| `allow-sign-in`, `allow-host-codes`, `allow-log-export`                           | a device sign in, and the host make a code and export the log                                |
+| `allow-tasks`                                                                     | a task be created, messaged, stopped or ended, and its time skipped or moved                 |
+| `allow-skills`, `allow-notebook`                                                  | a skill be written, edited or retired, and a note be linked or retired                       |
+| of [mail](../features/mail.md)                                                    | a mail go to `@known`, `@owner` or `@assistant`                                              |
+| of [places](../features/places.md)                                                | a place be blocked or removed. Another rule denies `@blocked`                                |
+| of [the wallet](../features/wallet.md)                                            | a payment go out. One with a locked card still asks                                          |
+| of [images](../features/images.md), [notifications](../features/notifications.md) | a picture be drawn, and a notice be pushed                                                   |
+| of [coding](../features/coding.md), [wall screens](../features/wall-screens.md)   | input reach a session you joined, a session nixie started stop, and a screen show and report |
 
 Erasing a note asks you. No starter rule asks about everything that can't be undone, because an ask
 beats an allow, so "always allow" would do nothing. When you move from v1, your own v1 rules become
@@ -265,7 +266,7 @@ the starter rules in place of these, as [Import from v1](../features/import-from
 ## A card number at a shop
 
 The assistant asks to pay with a locked card, and an allow rule covers the shop and the price.
-`vault.open-locked` is on `alwaysAsk`, so nixie asks. The card wants a fresh tap and offers no
+`wallet.open-locked` is on `alwaysAsk`, so nixie asks. The card wants a fresh tap and offers no
 standing rule. You answer with a tap from two minutes ago, and the policy refuses it with
 `level: 'fresh'` and `canRetry`. The client asks for the tap, and the same press goes through.
 

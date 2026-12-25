@@ -123,7 +123,7 @@ code({ notes: { subjectType: 'notebook.note', read: notes.readText } }); // NEW:
 
 // The other notebook tools wait for a search.
 const startsLoaded = ['notebook.edit', 'notebook.find', 'notebook.read', 'notebook.write'];
-({ surfaces: [createToolSurface({ startsLoaded }), execute.surface] });
+agent.create({ startsLoaded, surfaces: [createToolSurface(), execute.surface] });
 
 // Who may call what
 const threads = ['conversation', 'tasks'];

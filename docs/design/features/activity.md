@@ -7,8 +7,7 @@ reads the same record when you ask it what happened.
 The working line says what the assistant is doing now. It's one short phrase beside the spinner,
 such as "Sorting the seed list by colour…", which a small model writes while a long turn goes on.
 
-The page is built. The working line is not. Your browser also doesn't tell nixie yet what you have
-on screen, which the working line needs.
+The page is built. The working line is not.
 
 ## The whole feature in code
 
@@ -134,12 +133,11 @@ No rule or grant names the working line, because nobody calls it.
 - The confirmation is the web client's own, and asks each module what goes along.
 - Forgetting a code run there takes the whole code run, with each file it wrote, as it does on the
   [Files page](./files.md). The confirmation names each file before you press, because no file comes
-  back. The files module reads the code run from the action's result, and its `describeForget` gives
+  back. The code module reads the code run from the action's result, and its `describeForget` gives
   `code.forget` as the action to run. Each module reads the result by itself, through
-  `describeForget(subject, read)`, NEW in the web client. No module owns the actions, so the page
-  takes the `forget` that a module gives for one, NEW in the web client. When two modules give one,
-  the page forgets nothing and says "nixie can't forget this, because two of its features each have
-  their own way to do it. Nothing was forgotten. This is a fault in nixie."
+  `describeForget(subject, read)`, which is built. No module owns the actions, so the page takes the
+  `forget` that the code module gives for one. Today the web client asks only the owner of a
+  subject, or of what it was made with, so taking it for an action is NEW.
 - Once the result of a code run is gone, the page can't tell which code run it was. The forget then
   takes the action alone. The confirmation says "The result of this run is gone already, so nixie
   forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a
@@ -147,7 +145,7 @@ No rule or grant names the working line, because nobody calls it.
 - While a code run is still going, nothing says yet which files it writes. The confirmation says
   "This code run is still going. If it finishes before you forget it, any file it wrote and any full
   copy of a long output stay. To take them too, choose Keep, and forget it once it has finished."
-- When the files module fails or takes over 5 seconds, the forget takes the action alone too. The
+- When the code module fails or takes over 5 seconds, the forget takes the action alone too. The
   confirmation says "nixie couldn't check what this run wrote, so its files may stay. You can forget
   them on the Files page."
 
@@ -157,17 +155,17 @@ The system half of the web client sends it, once for every page:
 
 ```ts
 // A page that shows a thread
-useShownThread('conversation'); // NEW, the web client's system half
+useShownThread('conversation'); // built, in the web client's system half
 
 // What the system half then sends, while the tab is visible and unlocked
-await nixie.live.show({ feedID, threadID: 'conversation' }); // NEW on the client
+await nixie.live.show({ feedID, threadID: 'conversation' });
 await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
 ```
 
 - It sends on each change of thread, when the tab becomes visible, and every 60 seconds. nixie
   counts each one for 90 seconds, so a closed laptop stops counting by itself.
-- `feedID` is in the event that opens the live feed, which the page's feed ignores today. A new
-  connection brings a new one, and the page sends again.
+- `feedID` is in the event that opens the live feed. A new connection brings a new one, and the page
+  sends again.
 - A [wall screen](./wall-screens.md) never sends it, because a screen on a wall doesn't mean that
   you are reading it.
 - A hidden or locked tab sends nothing. A call that fails is left for the next one, and shows no
@@ -223,15 +221,14 @@ The instructions to the model:
 ## How it's built
 
 The list, its rows and their contents, private words, and the "What keeps failing" page with its
-notice are built. So are the server's side of what is on screen, the ask and the read of a turn's
-calls. These steps are left:
+notice are built. So are what is on screen, the ask and the read of a turn's calls. The conversation
+already says that it is on screen, and a task's page does so with [tasks](./tasks.md). These steps
+are left:
 
-1. Send what is on screen, which takes `show` on the client, the `feedID` in the live feed, and
-   `useShownThread`.
-2. Add the forget to an action's contents in the conversation.
-3. Build the `working-line` package, wire it, and draw the line in the conversation. The
+1. Add the forget to an action's contents in the conversation.
+2. Build the `working-line` package, wire it, and draw the line in the conversation. The
    [tasks](./tasks.md) feature draws it on a task's page.
-4. Write the `bun verify` map for activity, which has none.
+3. Write the `bun verify` map for activity, which has none.
 
 These v1 tests say what must still hold:
 

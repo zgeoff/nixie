@@ -60,7 +60,7 @@ where the two match, or the reason for a change.
 
 ```ts
 // Threads owns StepEnd. A retry and a wait belong to the open turn, and an idle wake doesn't.
-return { nextAtMs, isTurnOpen: true };
+return { nextAtMs };
 
 // Why a turn waits. The step shows the text and looks again each minute, and when a choice, a
 // connection or a rule changes.
