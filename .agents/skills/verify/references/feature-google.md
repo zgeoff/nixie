@@ -38,16 +38,19 @@ Gmail, Calendar and Drive. `local` stands in for Google, with the invented accou
 ## How to drive it
 
 Connect an account first. `connect-google` presses what the user presses, from saving a client to
-"Allow" on Google's page. To cancel, press "Connect a Google account" yourself, then "Cancel":
+"Allow" on Google's page:
 
 ```wringer
 bun verify action connect-google --account fern@example.org
-bun verify browser click --role button --name 'Turn off'
-bun verify browser snapshot --until-text 'Turn on'
 ```
 
-Queue one of these replies, and send a message as the [chat map](feature-chat.md) says. The model
-searches the mail, and answers the newest that it finds, so deliver one first:
+To cancel a sign-in, press "Connect a Google account" yourself, then "Cancel" on Google's page.
+Press "Sign in again", "Turn off", "Turn on" and "Forget" on the "Google" page. Leave the account on
+for the rest of this section.
+
+Queue one of these replies, and send a message as the [chat map](feature-chat.md) says. For
+`--gmail-reply`, deliver a mail first, because the model searches the mail and answers the newest
+that it finds:
 
 ```wringer
 bun verify action deliver-gmail --from heron@marsh.example --subject 'The tide' --text 'When do we meet?'
@@ -66,11 +69,16 @@ bun verify calendar written
 bun verify drive files
 ```
 
-To see a wake, have the assistant wait for a sender, then deliver a mail from that sender. Queue the
-reply for the turn that the mail starts, and move the clock past nixie's next look for new mail:
+To see a wake, queue a reply that waits for a sender, and send a message:
 
 ```wringer
 bun verify action script-reply --gmail-watch '{"from":"bittern@marsh.example"}' --text 'I will tell you.'
+```
+
+Once the page shows that reply, deliver a mail from the sender. Queue the reply for the turn that
+the mail starts, and move the clock past nixie's next look for new mail:
+
+```wringer
 bun verify action deliver-gmail --from bittern@marsh.example --subject 'The reeds' --text 'The reeds are cut.'
 bun verify action script-reply --text 'The bittern wrote about the reeds.'
 bun verify action advance-clock --minutes 3
