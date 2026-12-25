@@ -546,7 +546,9 @@
         "modules/files/src/pictures/encode-thumbnail.ts",
         "modules/files/src/pictures/fit-picture.ts",
         "modules/files/src/pictures/probe-is-picture.ts",
-        "modules/files/src/pictures/read-fitting-upload.ts"
+        "modules/files/src/pictures/read-fitting-upload.ts",
+        "modules/images/src/pictures/convert-to-png.ts",
+        "modules/images/src/pictures/pad-png.ts"
       ],
       "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["Bun.Image"] }] }
     },
