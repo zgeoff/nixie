@@ -6,6 +6,7 @@ export interface MockPlanInputs {
   readonly source?: Partial<PlanInputs['source']>;
   readonly widget?: Partial<OpenedWidget>;
   readonly packages?: PlanInputs['packages'];
+  readonly pictures?: PlanInputs['pictures'];
 }
 
 // One widget with one instance, and a v1 with no screen and no package.
@@ -33,6 +34,8 @@ export function buildMockPlanInputs(given: MockPlanInputs = {}): PlanInputs {
     ],
     packages: given.packages ?? [],
     pickPackageIDs: (spec) => ({ packageID: `id of ${spec}`, fileID: `file of ${spec}` }),
+    pictures: given.pictures ?? new Map(),
+    pickPictureID: (widgetID, pictureID) => `${pictureID} in ${widgetID}`,
     endedAtMs: 5000,
     actorID: 'assistant',
   };
