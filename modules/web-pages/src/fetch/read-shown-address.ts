@@ -1,4 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
+import { toLoginFreeText } from '../address/to-login-free-text.ts';
 import { parseLinkNumber } from '../links/parse-link-number.ts';
 import { readLink } from '../links/read-link.ts';
 import { parseFetchedPayload } from '../state/parse-fetched-payload.ts';
@@ -8,7 +9,7 @@ import type { FetchInput } from './fetch-input.ts';
 // The address that a call names, also behind a link or a page ID. Nothing here opens a page.
 export async function readShownAddress(tx: ReadTx<WebScope>, input: FetchInput): Promise<string> {
   if (input.url !== undefined) {
-    return input.url;
+    return toLoginFreeText(input.url);
   }
 
   if (input.linkID !== undefined) {

@@ -6,19 +6,26 @@ import type { FetchIntent } from './fetch-intent.ts';
 import { readPageReply } from './read-page-reply.ts';
 import { requestPage } from './request-page.ts';
 import type { RequestEnd } from './request-page.ts';
-import type { FetchContext, FetchDeps, FetchEnd, FetchFault, SiteReply } from './types.ts';
+import type {
+  AskedAddress,
+  FetchContext,
+  FetchDeps,
+  FetchEnd,
+  FetchFault,
+  SiteReply,
+} from './types.ts';
 
 // Fetches a page within the time limit. A known site's address is tried in its raw or JSON form first,
 // and then as given when the site has no such form or wants to be left alone there.
 export async function readSitePage(
   deps: FetchDeps,
-  intent: Pick<FetchIntent, 'addresses' | 'asked'>,
+  intent: AskedAddress & Pick<FetchIntent, 'addresses'>,
   context: FetchContext,
 ): Promise<FetchEnd> {
   using limit = startTimeLimit(deps.clock, deps.settings.timeLimitMs, context.signal);
 
   for (const [index, address] of intent.addresses.entries()) {
-    const reply = await readAddress(deps, address, intent.asked, { context, limit });
+    const reply = await readAddress(deps, address, intent, { context, limit });
 
     if (index === intent.addresses.length - 1 || !shouldTryAsGiven(reply)) {
       return await finishFetch(deps, address, reply, context);
@@ -41,7 +48,7 @@ const RETRY_WAIT_MS = 1000;
 async function readAddress(
   deps: FetchDeps,
   address: PageAddress,
-  asked: string,
+  asked: AskedAddress,
   within: LimitedWork,
 ): Promise<AddressEnd> {
   const context = within.context;
