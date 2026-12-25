@@ -261,10 +261,13 @@ test('it refuses an address whose login is a key only at its own site', async ()
   expect(result).toInclude('the address holds a secret (artifactory-api-key)');
 });
 
-test('it opens an address with a user name alone', async () => {
+test.each([
+  ['a user name alone', 'gate'],
+  ['a placeholder for a password', 'gate:{token}'],
+])('it opens an address with %s', async (_, login) => {
   const ctx = await startWebJourney();
 
-  const url = ctx.toURL('tides.test/spring').replace('http://', 'http://gate@');
+  const url = ctx.toURL('tides.test/spring').replace('http://', `http://${login}@`);
 
   ctx.script({ toolUses: [{ name: 'web_fetch', input: { url } }] }, { text: 'High at 6.' });
   ctx.writePage('tides.test/spring', '<article><p>High water at 6.</p></article>');
