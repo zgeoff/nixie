@@ -371,14 +371,18 @@ test.each<[string, OutputOf<'kernel.answer'>, string]>([
 
   const ctx = setupTest();
 
-  const requestAction = mock<RulesCommand['requestAction']>()
-    .mockResolvedValueOnce({ kind: 'answered', answer: { kind: 'done', value: [card] } })
-    .mockResolvedValueOnce({
-      kind: 'answered',
-      answer: { kind: 'done', value: z.json().parse(answer) },
-    });
+  const values = new Map([
+    ['kernel.questions', [card]],
+    ['kernel.answer', z.json().parse(answer)],
+  ]);
 
-  const ran = await ctx.runLine('proposals', ['approve', 'qst_beans'], requestAction);
+  const ran = await ctx.runLine('proposals', ['approve', 'qst_beans'], (action) => {
+    const value = values.get(action.operation);
+
+    invariant(value !== undefined, `the command asks for ${action.operation}`);
+
+    return Promise.resolve({ kind: 'answered', answer: { kind: 'done', value } });
+  });
 
   expect(ran).toStrictEqual({ code: 1, lines: [line] });
 });
