@@ -495,6 +495,37 @@ test('it wakes whoever waits for a text with the words of the text', async () =>
   ]);
 });
 
+test('it wakes at once for a text that comes 19 minutes after two texts of one look', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+
+  await ctx.act('chores.create', {
+    brief: 'Read them.',
+    ongoing: true,
+    when: { on: 'texts.arrived', match: { from: ['+15550100001'] } },
+    windowMs: 15 * 60_000,
+  });
+
+  ctx.deliver({ providerID: 'SM1', body: 'First' });
+  ctx.deliver({ providerID: 'SM2', body: 'Second' });
+
+  await ctx.advance(20_000);
+  await ctx.advance(19 * 60_000, 20_000);
+
+  ctx.deliver({ providerID: 'SM3', body: 'Third' });
+
+  await ctx.advance(20_000);
+
+  const heard = await ctx.readHeard();
+
+  expect(heard).toStrictEqual([
+    expect.stringContaining('"body":"First"'),
+    expect.stringContaining('"body":"Second"'),
+    expect.stringContaining('"body":"Third"'),
+  ]);
+});
+
 test('it keeps a text that nobody waits for, and wakes nobody', async () => {
   const ctx = await startTextsHost();
 

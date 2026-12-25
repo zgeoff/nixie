@@ -4263,6 +4263,45 @@ test('it wakes an ongoing task for each reply to one letter, and ends the run ea
   });
 });
 
+test.each([
+  ['ongoing task', true],
+  ['one-off', false],
+])('it starts one run of an %s that reads both letters of one look', async (_kind, ongoing) => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Tiles',
+    brief: 'Read the letters.',
+    ongoing,
+    actions: ['post.arrived'],
+    when: { on: 'post.arrived', match: { box: 'red' } },
+  });
+
+  ctx.script(
+    { text: 'I read the first.', when: ctx.isFor('Tiles') },
+    { text: 'I read both.', when: ctx.isFor('Tiles') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.takeInLetter('red', 'robin', 'wren');
+
+  const task = await ctx.readTask(taskID);
+  const listed = await ctx.readRuns({ taskID });
+
+  expect({
+    runs: listed.runs.length,
+    report: task.report,
+    letters: ctx.readTaskInputs('Tiles').slice(-2),
+  }).toStrictEqual({
+    runs: 1,
+    report: 'I read both.',
+    letters: [
+      expect.stringContaining('Letter from robin'),
+      expect.stringContaining('Letter from wren'),
+    ],
+  });
+});
+
 test('it wakes the conversation for each reply to a letter that it sent', async () => {
   const ctx = await startTaskHost();
 
