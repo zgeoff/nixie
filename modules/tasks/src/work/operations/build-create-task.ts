@@ -67,7 +67,7 @@ export function buildCreateTask(
     output: createTaskOutput,
     refusal: createRefusal,
     describeRefusal: describeCreateRefusal,
-    effects: ['tasks.create', OWN_NOTES_EFFECT],
+    effects: ['tasks.create', 'tasks.change', OWN_NOTES_EFFECT],
 
     // Looking for the name opens every open task, and the result holds nothing of the others.
     sources: (output, touched) =>
@@ -82,9 +82,16 @@ export function buildCreateTask(
     impact: async (input, tx) => {
       const plan = await readCreatePlan(tx, parts, input, { ...tx.action, askedAtMs: tx.nowMs });
 
+      const changed = plan.kind === 'repeat' && plan.isWhenChanged ? plan.task : null;
+
       return {
         ...CHANGES_TASKS,
-        effects: ['tasks.create', ...(plan.kind === 'new' ? plan.effects : [])],
+        effects: [
+          'tasks.create',
+          ...(changed === null ? [] : ['tasks.change' as const]),
+          ...(plan.kind === 'new' || plan.kind === 'repeat' ? plan.effects : []),
+        ],
+        ...(changed === null ? {} : { uses: [{ type: TASK_SUBJECT_TYPE, id: changed.task_id }] }),
       };
     },
     describe: async (input, tx) => ({
@@ -132,7 +139,8 @@ export function buildCreateTask(
   };
 }
 
-// A create that repeats a task leaves it what it was given, so the card shows that. Only one with a when
+// The card shows all that the create asks for, because you can give it another name there, which makes a
+// new task of it. When it repeats a task, the card says what that one keeps. Only a create with a when
 // can repeat a task, so any other opens none, and a forget of one leaves its card.
 async function readCardFields(
   tx: ReadTx<TasksScope>,
@@ -152,8 +160,8 @@ async function readCardFields(
     facts,
   );
 
-  const fresh = picked.kind === 'next' ? picked.definition : base;
-  const definition = named?.words.brief === input.brief ? named.task.definition : fresh;
+  const definition = picked.kind === 'next' ? picked.definition : base;
+  const repeated = named?.words.brief === input.brief ? named.task.definition : null;
 
   const given = collectChangedFields(base, definition).filter(
     (one): one is Exclude<SettingField, 'actions'> => one !== 'actions',
@@ -165,6 +173,16 @@ async function readCardFields(
     ...(input.when === undefined
       ? []
       : [{ label: 'Starts on', value: await readWhenText(tx, parts, input.when) }]),
+    ...(repeated === null
+      ? []
+      : [
+          {
+            label: 'Already there',
+            value:
+              'An open task has this name and brief. It gets this start, and keeps all else that it has. Only under another name does this make a new task, with what follows.',
+          },
+          { label: 'Tools it keeps', value: formatSetting(repeated, 'actions', facts.accounts) },
+        ]),
     ...['actions' as const, ...given].map((one) => ({
       label: SETTING_LABELS[one],
       value: formatSetting(definition, one, facts.accounts),
