@@ -1,7 +1,7 @@
-import { PlaceRefusedError, SendRefusedError } from '@heynixie/kernel';
+import { PlaceRefusedError } from '@heynixie/kernel';
 import type { Worker, WorkerContext } from '@heynixie/kernel';
 import type { OfferedTriggers } from '@heynixie/threads';
-import { toSettledResult } from '@zgeoff/std';
+import { isRecord, toSettledResult } from '@zgeoff/std';
 import { MAILBOX_KINDS, MAILBOX_SUBJECT_TYPE } from '../constants.ts';
 import { readMailbox } from '../state/read-mailbox.ts';
 import type { ConnectedMailbox, MailOptions, MailScope, MailTokens } from '../types.ts';
@@ -125,7 +125,7 @@ export function buildPoll(options: MailOptions, deps: PollDeps): Worker<MailScop
       state.retry = buildPollRetry(earlier, {
         connectedBy: mailbox.connectedBy,
         nowMs: context.atMs,
-        askedMs: polled.reason instanceof SendRefusedError ? (polled.reason.retryAfterMs ?? 0) : 0,
+        askedMs: pickAskedMs(polled.reason),
       });
 
       // A successful poll writes no line, so whoever checks the mailbox looks for these.
@@ -158,4 +158,11 @@ function pickNewOrigin(
     failure instanceof PlaceRefusedError ? toKeptOrigin(failure.place, hostSuffixes) : null;
 
   return origin === null || mailbox.foundOrigins.includes(origin) ? null : origin;
+}
+
+// How long the service asked to be left alone, which any failure of a host can carry, or 0.
+function pickAskedMs(failure: unknown): number {
+  const askedMs = isRecord(failure) ? failure['retryAfterMs'] : null;
+
+  return typeof askedMs === 'number' ? askedMs : 0;
 }

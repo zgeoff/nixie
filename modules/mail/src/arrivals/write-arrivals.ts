@@ -123,7 +123,7 @@ async function stageMail(mail: HostMail, files: StageFile): Promise<StagedMail> 
   const attachments: (StagedFile | null)[] = [];
   let bytes = 0;
 
-  for (const attachment of parsed.attachments.slice(0, MOST_LISTED)) {
+  for (const attachment of parsed.attachments) {
     bytes += attachment.content.byteLength;
 
     const file =
@@ -159,7 +159,7 @@ async function writeArrival(
 
   const attachments: ReceivedPayload['attachments'] = [];
 
-  for (const [index, attachment] of parsed.attachments.slice(0, MOST_LISTED).entries()) {
+  for (const [index, attachment] of parsed.attachments.entries()) {
     const file = staged.attachments[index] ?? null;
 
     // A working part of the mail, which goes with it.

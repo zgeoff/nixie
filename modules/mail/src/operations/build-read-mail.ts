@@ -2,7 +2,13 @@ import { done, field } from '@heynixie/kernel';
 import type { Operation, PrepareContext } from '@heynixie/kernel';
 import type { PageGuest, PageReader } from '@heynixie/page-text';
 import { z } from 'zod';
-import { MAIL_KINDS, MAIL_SUBJECT_TYPE, READS_MAIL, THREAD_SUBJECT_TYPE } from '../constants.ts';
+import {
+  MAIL_KINDS,
+  MAIL_SUBJECT_TYPE,
+  MOST_LISTED,
+  READS_MAIL,
+  THREAD_SUBJECT_TYPE,
+} from '../constants.ts';
 import type { ReceivedPayload } from '../state/parse-mail-event.ts';
 import { readHasMailbox } from '../state/read-mailbox.ts';
 import { readMail } from '../state/read-mails.ts';
@@ -154,7 +160,8 @@ interface ReadParts {
 async function readWords(words: ReceivedPayload, parts: ReadParts): Promise<ReadWords> {
   const read = words.html === '' ? null : await tryReadHTML(words.html, parts);
 
-  if (read !== null && read.text.trim() !== '') {
+  // HTML with no words, such as one picture, reads as empty when no plain text stands in for it.
+  if (read !== null && (read.text.trim() !== '' || words.text === '')) {
     return {
       kind: 'words',
       read: { text: read.text, links: read.links },
@@ -207,7 +214,7 @@ function toShownHead(words: ReceivedPayload) {
     cc: words.cc.map((address) => toShown(address)),
     ccTotal: words.ccTotal,
     subject: toShown(words.subject),
-    attachments: words.attachments.map((attachment, index) => ({
+    attachments: words.attachments.slice(0, MOST_LISTED).map((attachment, index) => ({
       number: index + 1,
       name: toShown(attachment.name),
       bytes: attachment.bytes,

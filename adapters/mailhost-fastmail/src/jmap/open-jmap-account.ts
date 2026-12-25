@@ -4,6 +4,7 @@ import type { FastmailOptions, JMAPAccount, Outside } from '../types.ts';
 import { JMAPError } from './jmap-error.ts';
 import { JMAP_SCHEMAS } from './jmap-schemas.ts';
 import { parseRetryAfterMs } from './parse-retry-after-ms.ts';
+import { StatusError } from './status-error.ts';
 import { toErrorType } from './to-error-type.ts';
 
 export const SESSION_URL = 'https://api.fastmail.com/jmap/session';
@@ -145,16 +146,19 @@ function toFailure(reply: Response, nowMs: number): Error {
   }
 
   const reason = `Fastmail answered with status ${String(status)}`;
+  const retryAfterMs = parseRetryAfterMs(reply.headers, nowMs);
 
   if (status === 429 || status === 503) {
     return new JMAPError(reason, {
       type: `status-${String(status)}`,
       canClear: true,
-      retryAfterMs: parseRetryAfterMs(reply.headers, nowMs),
+      retryAfterMs,
     });
   }
 
-  return status >= 400 && status < 500 ? new JMAPError(reason) : new Error(reason);
+  return status >= 400 && status < 500
+    ? new JMAPError(reason, { retryAfterMs })
+    : new StatusError(reason, retryAfterMs);
 }
 
 async function readJSON(reply: Response): Promise<unknown> {

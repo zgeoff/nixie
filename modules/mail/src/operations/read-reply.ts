@@ -36,7 +36,8 @@ export async function readReply(
     return 'no-reply-address';
   }
 
-  const answered = [...(words.messageID === null ? [] : [words.messageID]), ...words.references];
+  // A mail that names itself by nothing can't be answered by name, so its reply names nothing.
+  const answered = words.messageID === null ? [] : [words.messageID, ...words.references];
 
   return {
     to,

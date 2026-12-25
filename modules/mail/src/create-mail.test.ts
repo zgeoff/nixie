@@ -1139,6 +1139,115 @@ test('it falls back on the plain text when the HTML cannot be read', async () =>
   expect(read).toMatchObject({ kind: 'done', value: { text: 'Open the page.' } });
 });
 
+test('it opens a mail whose HTML holds no words, and marks it read', async () => {
+  const ctx = await startMailHost({
+    reader: {
+      image: 'reader:1',
+      limits: { vcpus: 1, memoryMiB: 64, diskMiB: 64 },
+      readText: () => Promise.resolve({ text: '', links: [], isCut: false }),
+    },
+  });
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({
+    html: '<img src="cid:beds">',
+    attachments: [{ name: 'beds.csv', words: 'beans,4' }],
+  });
+
+  const read = await ctx.act('mail.read', { mailID: arrived.mailID });
+  const listed = await ctx.listMail({ isUnread: true });
+
+  expect({ read, unread: listed.mails }).toMatchObject({
+    read: { kind: 'done', value: { attachments: [{ name: 'beds.csv' }] } },
+    unread: [],
+  });
+});
+
+test('it shows the first 50 attachments of a mail, and saves one past them', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({
+    attachments: Array.from({ length: 51 }, (_, index) => ({
+      name: `${String(index + 1)}.csv`,
+      words: 'beans,4',
+    })),
+  });
+
+  const read = await ctx.act('mail.read', { mailID: arrived.mailID });
+
+  const saved = await ctx.actInHome('mail.save-attachment', {
+    mailID: arrived.mailID,
+    number: 51,
+  });
+
+  expect({ read, saved }).toMatchObject({
+    read: {
+      value: {
+        attachments: Array.from({ length: 50 }, (_, index) => ({ number: index + 1 })),
+        attachmentsTotal: 51,
+      },
+    },
+    saved: { kind: 'done', value: { name: '51.csv' } },
+  });
+});
+
+test('it names nothing in the answer to a mail that has no Message-ID', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({ messageID: null, inReplyTo: 'asked@example.org' });
+
+  await ctx.act('mail.reply', { mailID: arrived.mailID, text: 'It does.' });
+
+  expect(ctx.service.sent[0]?.mail.references).toStrictEqual([]);
+});
+
+test('it finds a mail that a wait just missed behind 60 others', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.takeIn({ subject: 'The one' });
+
+  for (const number of Array.from({ length: 60 }).keys()) {
+    ctx.deliver({ subject: `Other ${String(number)}` });
+  }
+
+  await ctx.advance(20_000);
+
+  const set = await ctx.actInHome('threads.wait', {
+    when: { on: 'mail.arrived', match: { subject: 'the one' } },
+  });
+
+  expect(set).toMatchObject({
+    kind: 'done',
+    value: { recent: [{ text: expect.stringContaining('The one') }] },
+  });
+});
+
+test('it leaves the service alone for as long as any failure asks', async () => {
+  const ctx = await startMailHost();
+
+  ctx.service.polls.failure = Object.assign(
+    new Error('The mail service answered with status 500'),
+    {
+      retryAfterMs: 5 * 60_000,
+    },
+  );
+
+  await ctx.connect();
+  await ctx.advance(4 * 60_000, 20_000);
+
+  const before = ctx.service.asked.length;
+
+  await ctx.advance(2 * 60_000, 20_000);
+
+  expect([before, ctx.service.asked.length]).toStrictEqual([1, 2]);
+});
+
 test('it leaves a mail unread when nothing in it can be read', async () => {
   const ctx = await startMailHost();
 

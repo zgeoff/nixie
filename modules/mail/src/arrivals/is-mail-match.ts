@@ -16,11 +16,16 @@ export function isMailMatch(match: MailMatch, mail: MatchedMail, isYours: boolea
     match.from.some((sender) => (sender === OWNER ? isYours : isSentBy(sender, from)));
 
   const hasSubject =
-    match.subject === undefined || mail.subject.toLowerCase().includes(match.subject.toLowerCase());
+    match.subject === undefined || toComparable(mail.subject).includes(toComparable(match.subject));
 
   return (
     isSender && hasSubject && (match.threadID === undefined || match.threadID === mail.threadID)
   );
+}
+
+// An accented letter can come as one character or as two.
+function toComparable(text: string): string {
+  return text.normalize('NFC').toLowerCase();
 }
 
 // Whether a sender is the address, or lies in the domain, of a filter in lower case.

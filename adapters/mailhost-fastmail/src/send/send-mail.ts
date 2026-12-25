@@ -3,6 +3,7 @@ import { toSettledResult } from '@zgeoff/std';
 import { JMAPError } from '../jmap/jmap-error.ts';
 import { JMAP_SCHEMAS } from '../jmap/jmap-schemas.ts';
 import { readMailboxIDs } from '../jmap/read-mailbox-ids.ts';
+import { StatusError } from '../jmap/status-error.ts';
 import { toErrorType } from '../jmap/to-error-type.ts';
 import type { JMAPAccount, OutgoingMail } from '../types.ts';
 import { readByMessageID } from './read-by-message-id.ts';
@@ -67,8 +68,13 @@ async function prepareMail(query: SendQuery, mail: OutgoingMail): Promise<Prepar
     }
 
     const reason = error instanceof Error ? error.message : 'Fastmail gave no answer';
+    const retryAfterMs = error instanceof StatusError ? error.retryAfterMs : null;
 
-    throw new SendRefusedError(reason, { changed: 'nothing', canClear: true });
+    throw new SendRefusedError(reason, {
+      changed: 'nothing',
+      canClear: true,
+      ...(retryAfterMs === null ? {} : { retryAfterMs }),
+    });
   }
 }
 
@@ -78,7 +84,7 @@ async function readIdentityID(account: JMAPAccount, address: string): Promise<st
   const own = identities.list.find((identity) => identity.email.toLowerCase() === address);
 
   if (own === undefined) {
-    throw new JMAPError(`the Fastmail account cannot send from ${address}`);
+    throw new JMAPError('the Fastmail account has no identity for the assistant address');
   }
 
   return own.id;

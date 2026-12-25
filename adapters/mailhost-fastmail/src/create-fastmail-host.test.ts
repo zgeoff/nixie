@@ -276,20 +276,19 @@ test('it refuses a wrong token, in words that name no token', async () => {
 });
 
 test.each([
-  [429, '120', 120_000],
-  [503, 'Fri, 01 Jan 2027 00:02:00 GMT', 120_000],
-])(
-  'it says how long Fastmail asks to be left alone on a status %i',
-  async (status, retryAfter, retryAfterMs) => {
-    const ctx = setupTest();
+  [404, '120'],
+  [429, '120'],
+  [500, '120'],
+  [503, 'Fri, 01 Jan 2027 00:02:00 GMT'],
+])('it says how long Fastmail asks to be left alone on a status %i', async (status, retryAfter) => {
+  const ctx = setupTest();
 
-    ctx.fastmail.behaviour.refusals.push({ status, retryAfter });
+  ctx.fastmail.behaviour.refusals.push({ status, retryAfter });
 
-    const failed = await ctx.host.begin(ctx.out).catch((error: unknown) => error);
+  const failed = await ctx.host.begin(ctx.out).catch((error: unknown) => error);
 
-    expect(failed).toMatchObject({ canClear: true, retryAfterMs });
-  },
-);
+  expect(failed).toMatchObject({ retryAfterMs: 120_000 });
+});
 
 test('it passes on that the network refused a regional host', async () => {
   const ctx = setupTest();
@@ -402,13 +401,17 @@ test('it takes no longer Message-ID for the one that it looks for', async () => 
 test('it says that nothing went when Fastmail fails before the mail is handed over', async () => {
   const ctx = setupTest();
 
-  ctx.fastmail.behaviour.refusals.push({ status: 500 });
+  ctx.fastmail.behaviour.refusals.push({ status: 500, retryAfter: '120' });
 
   const failed = await ctx.host
     .send(ctx.out, ctx.buildOutgoing(false))
     .catch((error: unknown) => error);
 
-  expect(failed).toMatchObject({ name: 'SendRefusedError', canClear: true });
+  expect(failed).toMatchObject({
+    name: 'SendRefusedError',
+    canClear: true,
+    retryAfterMs: 120_000,
+  });
 });
 
 test('it leaves open whether the mail went when Fastmail fails as the mail is handed over', async () => {
@@ -432,7 +435,7 @@ test('it refuses to send from an address that the account does not have', async 
 
   expect({ failed, held: ctx.fastmail.mails }).toMatchObject({
     failed: {
-      message: 'the Fastmail account cannot send from other@mail.example',
+      message: 'the Fastmail account has no identity for the assistant address',
       canClear: false,
     },
     held: [],

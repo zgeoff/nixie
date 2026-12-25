@@ -30,7 +30,7 @@ import { readMails } from './state/read-mails.ts';
 import { readNewestInThread } from './state/read-newest-in-thread.ts';
 import { toMailID } from './state/to-mail-id.ts';
 import { toThreadID } from './state/to-thread-id.ts';
-import type { AddressKeeper, MailOptions, MailScope, MailTables } from './types.ts';
+import type { AddressKeeper, MailOptions, MailRow, MailScope, MailTables } from './types.ts';
 
 // The assistant's own mailbox. It takes in what arrives, sends each mail once, and wakes whoever waits
 // for one.
@@ -138,8 +138,8 @@ async function readWaitRefusal(tx: ReadTx<MailScope>): Promise<string | null> {
     : 'No mailbox is connected, so no mail arrives. The Mailbox page is where one is connected.';
 }
 
-// The most mails of the last minutes that a new wait looks through.
-const RECENT_ROWS = 200;
+// The mails that a new wait opens at a time, because each can hold a million characters.
+const BATCH_ROWS = 50;
 const MOST_SHOWN_CHARS = 1000;
 
 interface RecentQuery {
@@ -154,43 +154,52 @@ async function readRecent(
   options: Pick<MailOptions, 'isYours'>,
   query: RecentQuery,
 ) {
-  const rows = await readMailRows(tx, {
-    states: RECEIVED_STATES,
-    before: null,
-    limit: RECENT_ROWS,
-    sinceMs: query.sinceMs,
-  });
-
-  const mails = await readMails(tx, rows);
-
   const found = [];
+  let before: MailRow | null = null;
 
-  for (const mail of mails) {
-    if (mail.words === null) {
-      continue;
+  while (found.length < query.limit) {
+    const rows: readonly MailRow[] = await readMailRows(tx, {
+      states: RECEIVED_STATES,
+      before,
+      limit: BATCH_ROWS,
+      sinceMs: query.sinceMs,
+    });
+
+    const mails = await readMails(tx, rows);
+
+    for (const mail of mails) {
+      if (mail.words === null) {
+        continue;
+      }
+
+      const matched = {
+        from: mail.words.from,
+        subject: mail.words.subject,
+        threadID: mail.row.thread_id,
+      };
+
+      const isYours = await readIsYours(tx, matched.from, options);
+
+      if (isMailMatch(query.match, matched, isYours)) {
+        found.push({
+          atMs: mail.row.at_ms,
+          name: 'arrived' as const,
+          value: {
+            mailID: toMailID(mail.row.mail_id),
+            threadID: toThreadID(matched.threadID),
+            from: matched.from.slice(0, MOST_SHOWN_CHARS),
+            subject: matched.subject.slice(0, MOST_SHOWN_CHARS),
+          },
+          copies: [{ type: MAIL_SUBJECT_TYPE, id: mail.row.mail_id }],
+        });
+      }
     }
 
-    const matched = {
-      from: mail.words.from,
-      subject: mail.words.subject,
-      threadID: mail.row.thread_id,
-    };
-
-    const isYours = await readIsYours(tx, matched.from, options);
-
-    if (isMailMatch(query.match, matched, isYours)) {
-      found.push({
-        atMs: mail.row.at_ms,
-        name: 'arrived' as const,
-        value: {
-          mailID: toMailID(mail.row.mail_id),
-          threadID: toThreadID(matched.threadID),
-          from: matched.from.slice(0, MOST_SHOWN_CHARS),
-          subject: matched.subject.slice(0, MOST_SHOWN_CHARS),
-        },
-        copies: [{ type: MAIL_SUBJECT_TYPE, id: mail.row.mail_id }],
-      });
+    if (rows.length < BATCH_ROWS) {
+      break;
     }
+
+    before = rows.at(-1) ?? null;
   }
 
   return found.slice(0, query.limit);

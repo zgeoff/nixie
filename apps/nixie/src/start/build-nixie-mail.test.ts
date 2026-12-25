@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { ModelRequest } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { buildRawMail } from '@heynixie/mail-text/test-utils';
@@ -42,7 +43,12 @@ async function setupTest(options: Pick<NixiePlanOptions, 'mail' | 'wakes'> = {})
     connect: () => Promise.reject(new Error('a socket opened')),
   };
 
-  const scripted = buildScriptedProvider([{ text: 'Sam wrote.' }]);
+  const taskOpening = 'You are "Ask Sam", a task';
+  const isTask = (request: ModelRequest) => request.system.includes(taskOpening);
+
+  const scripted = buildScriptedProvider([
+    { text: 'Sam wrote.', when: (request) => !isTask(request) },
+  ]);
 
   const started = await startTestNixie({
     config: { ...installed, homeZone: 'UTC', ...options },
@@ -108,6 +114,10 @@ async function setupTest(options: Pick<NixiePlanOptions, 'mail' | 'wakes'> = {})
   return {
     service,
     modelRequests: scripted.requests,
+    script: scripted.push,
+
+    // whether the request is of the task called Ask Sam
+    isTask,
     assistant,
     you: nixie.you,
     connect,
@@ -393,6 +403,86 @@ test('it words a wait for mail on its card', async () => {
   expect(card.description.value.fields).toStrictEqual([
     { label: 'Waits for', value: 'mail from @seeds.example, subject "order"' },
   ]);
+});
+
+test('it refuses a wait for mail of a task whose list does not name it', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'triggers_set', input: { when: { on: 'mail.arrived', match: { subject: 'Hi' } } } },
+      ],
+      when: ctx.isTask,
+    },
+    { text: 'I asked for the wait.', when: ctx.isTask },
+  );
+
+  await ctx.you.act('tasks.create', {
+    name: 'Ask Sam',
+    brief: 'Wait for a mail.',
+    actions: ['triggers_set'],
+  });
+
+  await waitFor(() => {
+    expect(ctx.modelRequests.filter(ctx.isTask)).toHaveLength(2);
+  });
+
+  const result = ctx.modelRequests
+    .findLast(ctx.isTask)
+    ?.messages.find((message) => message.role === 'result');
+
+  expect(result).toMatchObject({ name: 'triggers_set', isError: true });
+});
+
+test('it wakes an ongoing task with the answer to a mail that it sent, though its list names no trigger', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('places.mark', { place: 'sam@example.org' });
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'mail_send',
+          input: { to: ['sam@example.org'], subject: 'Saturday', text: 'Does 10 suit you?' },
+        },
+      ],
+      when: ctx.isTask,
+    },
+    { text: 'I asked Sam.', when: ctx.isTask },
+    { text: 'Sam says yes.', when: ctx.isTask },
+  );
+
+  const created = await ctx.you.act('tasks.create', {
+    name: 'Ask Sam',
+    brief: 'Ask Sam about what I name.',
+    actions: ['mail_send'],
+    ongoing: true,
+  });
+
+  invariant(created.kind === 'done', 'the task stands');
+
+  await ctx.you.act('tasks.post', { to: created.value.taskID, text: 'Saturday.' });
+
+  await waitFor(() => {
+    expect(ctx.modelRequests.filter(ctx.isTask)).toHaveLength(2);
+  });
+
+  const inReplyTo = /^Message-ID: <(?<id>.+)>\r?$/imu.exec(ctx.service.mails[0]?.raw ?? '')
+    ?.groups?.['id'];
+
+  invariant(inReplyTo !== undefined, 'the mail went out');
+
+  await ctx.deliver({ inReplyTo, subject: 'Re: Saturday' });
+
+  await waitFor(() => {
+    expect(ctx.modelRequests.filter(ctx.isTask)).toHaveLength(3);
+  });
+
+  expect(JSON.stringify(ctx.modelRequests.findLast(ctx.isTask)?.messages.at(-1))).toInclude(
+    'Re: Saturday',
+  );
 });
 
 test('it asks for new mail as often as the settings say', async () => {

@@ -40,6 +40,13 @@ test.each([
   expect(isMailMatch(mailMatch.parse(asked), ctx.mail, false)).toBe(false);
 });
 
+test('it hears a mail whose subject writes an accented letter as two characters', () => {
+  const ctx = setupTest();
+  const mail = { ...ctx.mail, subject: 'Your Cafe\u0301 receipt' };
+
+  expect(isMailMatch(mailMatch.parse({ subject: 'caf\u00E9' }), mail, false)).toBe(true);
+});
+
 test('it hears a mail from one of your own addresses for a wait on @owner', () => {
   const ctx = setupTest();
 
