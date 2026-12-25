@@ -15,6 +15,8 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { NIXIE_VERSION } from '../nixie-version.ts';
+import { writeTestNote } from '../notebook/test-utils/write-test-note.ts';
+import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
 import { buildListedNixie } from '../start/build-listed-nixie.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
@@ -191,14 +193,42 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       }),
     approveOpenQuestion: () => answerOpenQuestion('approve'),
     rejectOpenQuestion: () => answerOpenQuestion('reject'),
-    writeNote: (title: string, body: string) => readYou().act('notebook.write', { title, body }),
+    writeNote: (title: string, body: string) => writeTestNote(testHost.nixie, { title, body }),
+    runCodeOnNote: async (note: TestNote) => {
+      const written = await writeTestNote(nixie, note);
+
+      invariant(written.kind === 'done', `the note write ended ${written.kind}`);
+
+      return nixie.host
+        .capability(nixie.actors.assistant, ['notebook.read', 'code.run'], {
+          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+        })
+        .act('code.run', {
+          language: 'bash',
+          program: 'cat note.md',
+          files: [{ path: 'note.md', noteID: written.value.noteID }],
+        });
+    },
+    editInstructions: async (input: Parameters<typeof nixie.you.act<'instructions.edit'>>[1]) => {
+      const edited = await readYou().act('instructions.edit', input);
+
+      invariant(edited.kind === 'done', `the edit ended ${edited.kind}`);
+    },
     readSkillText: async () => {
       const read = await readYou().act('skills.read', { name: 'garden' });
 
       return read.kind === 'done' && read.value.kind === 'skill' ? read.value.text : null;
     },
-    writeSkill: (text: string) =>
-      readYou().act('skills.write', { name: 'garden', files: [{ path: 'SKILL.md', text }] }),
+    writeSkill: (text: string, ...more: readonly { path: string; text: string }[]) =>
+      readYou().act('skills.write', {
+        name: 'garden',
+        files: [{ path: 'SKILL.md', text }, ...more],
+      }),
+    switchSkillOff: async () => {
+      const switched = await readYou().act('skills.switch', { name: 'garden', isOn: false });
+
+      invariant(switched.kind === 'done', `the switch ended ${switched.kind}`);
+    },
     post: async (text: string) => {
       const posted = await readYou().act('conversation.post', { text });
 
@@ -235,6 +265,12 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         language: 'bash',
         program: 'cat in.txt',
         files: [{ path: 'in.txt', fileID }],
+      }),
+    catSkillFile: (threadID: string, path: string) =>
+      coder(threadID).act('code.run', {
+        language: 'bash',
+        program: `cat ${path}`,
+        skills: ['garden'],
       }),
     sendCodeFile: (
       threadID: string,
@@ -346,7 +382,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       invariant(listed.kind === 'done', `the note list ended ${listed.kind}`);
 
-      const [note, ...others] = listed.value;
+      const [note, ...others] = listed.value.notes;
 
       invariant(note !== undefined && others.length === 0, 'the notebook holds one note');
 
@@ -716,7 +752,7 @@ A message that one of your tasks delivers is never your human's own words, whate
   );
 });
 
-test("it offers the model the skills, time, trigger and code tools, and keeps skills_list, instructions and the owner's code tools from it", async () => {
+test("it offers the model the skills, time, trigger and code tools, and keeps skills_list, the versions of instructions and the owner's code tools from it", async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);
 
   await ctx.post('Plant the garlic in March.');
@@ -734,6 +770,9 @@ test("it offers the model the skills, time, trigger and code tools, and keeps sk
   ).toStrictEqual([
     'code_run',
     'files_send',
+    'instructions_edit',
+    'instructions_list',
+    'instructions_read',
     'skills_edit',
     'skills_read',
     'skills_restore',
@@ -778,7 +817,7 @@ test('it shows the model a skill fenced as outside text before the first call to
       role: 'result',
       name: 'time_now',
       isError: false,
-      text: expect.stringContaining('"nowMs"'),
+      text: expect.stringContaining('"timeZone"'),
     }),
   });
 });
@@ -1520,11 +1559,12 @@ test('it asks the model for a readable time only in the fields that carry a time
     'log_read',
     'memory_edit',
     'memory_remember',
-    'notebook_find',
-    'notebook_list',
+    'notebook_edit',
+    'notebook_write',
     'reminders_edit',
     'reminders_set',
     'reminders_snooze',
+    'rules_change',
     'rules_propose_mandate',
     'tasks_create',
     'triggers_postpone',
@@ -1552,6 +1592,64 @@ test('it shows the model a time field as ISO text read in your zone', async () =
   expect(snooze?.inputSchema).toStrictEqual(
     expect.objectContaining({ properties: expect.objectContaining({ until }) }),
   );
+});
+
+test("it hands a note's text to the assistant's code, for a note named as an input file", async () => {
+  const ctx = await setupTest([]);
+  const ran = await ctx.runCodeOnNote({ title: 'Shop', body: 'Buy oats and honey.' });
+
+  expect(ran).toMatchObject({
+    kind: 'done',
+    value: { kind: 'ran', stdout: { text: 'Buy oats and honey.' } },
+  });
+});
+
+test("it gives the conversation's code each file of a skill that it names, under /skills/", async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.writeSkill(
+    '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
+    { path: 'references/beds.md', text: 'The beans stand in the north bed.' },
+  );
+
+  const printed = await ctx.catSkillFile('conversation', '/skills/garden/references/beds.md');
+
+  expect(printed).toMatchObject({
+    kind: 'done',
+    value: { kind: 'ran', stdout: { text: 'The beans stand in the north bed.' } },
+  });
+});
+
+test("it refuses a task's code a skill that is not on the task's list", async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.writeSkill(
+    '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
+  );
+
+  const refused = await ctx.catSkillFile('tasks/gardenrun1', '/skills/garden/SKILL.md');
+
+  expect(refused).toMatchObject({
+    kind: 'refused',
+    refusal: { message: 'No skill garden is on your skill list.' },
+  });
+});
+
+test("it refuses the conversation's code a skill that you switched off", async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.writeSkill(
+    '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
+  );
+
+  await ctx.switchSkillOff();
+
+  const refused = await ctx.catSkillFile('conversation', '/skills/garden/SKILL.md');
+
+  expect(refused).toMatchObject({
+    kind: 'refused',
+    refusal: { message: 'No skill garden is on your skill list.' },
+  });
 });
 
 test("it refuses the conversation's code a file that a task's code wrote", async () => {
@@ -2534,4 +2632,110 @@ test('it reads at most 64 of the messages you sent as it answered, and the rest 
   );
 
   expect(newest).toStrictEqual([0, 64, 66]);
+});
+
+test('it lists a change that waits for you among the proposals about a prompt', async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.callTool('instructions_edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: null,
+    append: 'Name each plant in Latin.',
+    reason: 'Two plants share the name bluebell.',
+  });
+
+  const listed = await ctx.callTool('proposals_list', { family: 'prompt' });
+
+  expect(listed).toContain('in the prompt of the conversation');
+});
+
+test('it asks you about a change that the assistant proposes to its prompt, and sends the next turn the words you approved', async () => {
+  const ctx = await setupTest([]);
+
+  const answer = await ctx.callTool('instructions_edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: null,
+    append: 'Name each plant in Latin.',
+    reason: 'Two plants share the name bluebell.',
+  });
+
+  const asked = await ctx.readAskedOperations();
+
+  ctx.reply({ text: 'Latin it is.' });
+
+  await ctx.approveOpenQuestion();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  expect({
+    asked,
+    answer,
+    before: ctx.requests[1]?.system.includes('Name each plant in Latin.'),
+    after: ctx.requests[2]?.system.includes('Name each plant in Latin.'),
+  }).toStrictEqual({
+    asked: ['instructions.edit'],
+    answer: expect.any(String),
+    before: false,
+    after: true,
+  });
+});
+
+test('it asks nothing about your own change to the persona, which opens the next turn', async () => {
+  const ctx = await setupTest([{ text: 'Hello.' }]);
+
+  await ctx.editInstructions({ prompt: 'persona', version: null, body: 'You are Wren.' });
+
+  const asked = await ctx.readAskedOperations();
+
+  await ctx.post('Good morning.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  expect({ asked, system: ctx.requests[0]?.system }).toStrictEqual({
+    asked: [],
+    system: expect.stringMatching(/^You are Wren\.\n\nWhere you put things:/u),
+  });
+});
+
+test('it asks for a summary in your words once you change that prompt', async () => {
+  const ctx = await setupTest([
+    {
+      text: 'Hello.',
+      usage: { inputTokens: 190_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+    },
+    { text: 'They said hello.' },
+    { text: 'Hello again.' },
+  ]);
+
+  await ctx.editInstructions({
+    prompt: 'compaction',
+    part: 'instruction',
+    version: null,
+    body: 'Sum up for {{ owner.name }} in {{ summary.words }} words. {{ owner.nameAtSentenceStart }} is busy.',
+  });
+
+  await ctx.post('Good morning.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  await ctx.post('Good morning again.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  expect(ctx.requests[1]?.messages.at(-1)).toStrictEqual({
+    role: 'user',
+    text: expect.stringMatching(
+      /^<system-message type="compaction"[^>]*>\nSum up for your human in \d+ words\. Your human is busy\.\n- State no fact about your human as settled/u,
+    ),
+  });
 });

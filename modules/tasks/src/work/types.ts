@@ -1,4 +1,4 @@
-import type { ModelThreads } from '@heynixie/agent';
+import type { ModelThreads, SummaryTarget } from '@heynixie/agent';
 import type { Actor, SubjectRef, WiredPort, WiredRead, WiredReadPort } from '@heynixie/kernel';
 import type { Threads, Waits } from '@heynixie/threads';
 import type { FindPrice, QuestionFamily, TaskTool } from '../types.ts';
@@ -28,6 +28,9 @@ export interface RuleProposal {
   // Operations that a rule left as it is may still ask about, and those a deny refuses in each run.
   readonly mayStillAsk: readonly string[];
   readonly refused: readonly string[];
+
+  // What asks wherever the rules stand, as words for the assistant.
+  readonly elsewhere: string;
 }
 
 // What rules for a task would cover: the type of its runs, and the operations it was given by name,
@@ -38,15 +41,33 @@ export interface TaskGrant {
   readonly runType: string;
   readonly operations: readonly string[];
 
-  // false for a one-off that starts once, now or at one time.
+  // the places outside nixie that its tools may reach
+  readonly places: readonly string[];
+
+  // each limit, skill and account that the card shows, with what stood before a change, or null
+  readonly settings: readonly {
+    readonly label: string;
+    readonly before: readonly string[] | null;
+    readonly after: readonly string[];
+  }[];
+
+  // the tools and places before a change that gives the task more, or null for a first card
+  readonly had: Pick<TaskGrant, 'operations' | 'places'> | null;
+
+  // false for a one-off that started at once
   readonly runsAgain: boolean;
 }
 
 // The rules feature, as far as tasks needs it. The distribution passes its ports.
 export interface TaskRules {
-  readonly readProposal: WiredReadPort<[task: SubjectRef, grant: TaskGrant], RuleProposal>;
+  // Has nixie ask the user for the rules that let the task run without asking, on one card, and says what
+  // it asks. Null when none are due. The cause is what led to the task, which the card names.
+  readonly offer: WiredPort<
+    [task: SubjectRef, grant: TaskGrant, cause: readonly SubjectRef[]],
+    RuleProposal | null
+  >;
 
-  // Takes back what a yes to the task's rules added, once the task has ended.
+  // Takes back what a yes to the task's rules added, once the task has ended, and closes a card that waits.
   readonly takeBack: WiredPort<[task: SubjectRef], void>;
 }
 
@@ -66,6 +87,13 @@ export interface CreateTasksOptions {
 
   // Renders a task's system prompt as each step begins.
   readonly renderSystem: (wired: WiredRead, task: WorkFrame) => Promise<string>;
+
+  // The words that ask a task's model for a summary. Left out, the agent's own.
+  readonly renderCompaction?: (
+    wired: WiredRead,
+    threadID: string,
+    summary: SummaryTarget,
+  ) => Promise<string>;
 
   // The operations a task's context sources run, such as the one that reads memory. A task keeps them
   // whatever it was given. It is asked as a run opens, so the distribution may list them later.

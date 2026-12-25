@@ -5,6 +5,7 @@ import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
+import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
@@ -24,15 +25,40 @@ export function buildScriptedReplies(
   const ruleCondition =
     reply.ruleCondition === undefined ? [] : buildMandateReplies(reply.ruleCondition);
 
-  const notebook = buildNotebookReplies(reply, forConversation);
-  const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
+  const ruleWrite =
+    reply.ruleWrite === undefined
+      ? []
+      : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
 
-  return addToolSearches([
+  const notebook = buildNotebookReplies(reply, forConversation);
+
+  const promptAppend =
+    reply.promptAppend === undefined ? [] : buildPromptReplies(reply.promptAppend);
+
+  const backup =
+    reply.backup === true
+      ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
+      : [];
+
+  const calls: ScriptedReply[] = [];
+
+  for (const call of reply.toolCalls?.calls ?? []) {
+    calls.push({ toolUse: call, ...forConversation });
+  }
+
+  const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
+  const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);
+
+  return addToolSearches(named, [
     ...memory,
     ...buildReminderReplies(reply, clock),
     ...ruleCondition,
+    ...ruleWrite,
     ...notebook,
+    ...calls,
+    ...promptAppend,
     ...buildSkillReplies(reply),
+    ...backup,
     ...codeRun,
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     {

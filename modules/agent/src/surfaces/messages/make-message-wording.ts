@@ -10,6 +10,7 @@ import {
 import type { Message } from '@heynixie/threads';
 import { isRecord } from '@zgeoff/std';
 import type { ThreadMessage } from '../../types.ts';
+import { fillListing } from '../../words/schema/fill-listing.ts';
 import { readShownZone } from '../read-shown-zone.ts';
 import type { MessageReader, OpenedSurfaces, PlacedReader, SurfaceParts } from '../types.ts';
 import { renderBrokenWait } from './render-broken-wait.ts';
@@ -179,13 +180,18 @@ async function resolveWords(
   if (lateResult.is(message) && message.value !== null) {
     const listing = reader.findListing(message.value.operation);
 
+    const triggers = await parts.options.triggers?.(reader.wired, reader.threadID);
+
     return resolveLateWords(parts, message.value, {
       ...reader,
       messageID: message.id,
       listing:
         listing === null
           ? null
-          : (parts.tools.word(listing, { findListing: reader.findListing }) ?? listing),
+          : fillListing(
+              parts.tools.word(listing, { findListing: reader.findListing }) ?? listing,
+              triggers ?? [],
+            ),
     });
   }
 

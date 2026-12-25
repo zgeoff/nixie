@@ -1,12 +1,16 @@
 import type { ModelChoice, ModelUsage } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
-import type { WiredRead, WiredTx } from '@heynixie/kernel';
+import type { PartReport, WiredTx } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { buildAgentModel } from './choices/build-agent-model.ts';
 import type { AgentModelOptions } from './choices/build-agent-model.ts';
+import { findAdded } from './choices/find-added.ts';
+import { listOffered } from './choices/list-offered.ts';
 import { pickAskedChoice } from './choices/pick-asked-choice.ts';
 import { readChoices } from './choices/read-choices.ts';
 import { readChosenModel } from './choices/read-chosen-model.ts';
-import { SIGN_IN_KINDS } from './constants.ts';
+import { runRecorder } from './choices/run-recorder.ts';
+import { DEFAULT_WARN_DAYS, SIGN_IN_KINDS } from './constants.ts';
 import { buildCopiesWorker } from './copies/build-copies-worker.ts';
 import { COPIES_PROJECTION } from './copies/copies-projection.ts';
 import { createCopyPorts } from './copies/create-copy-ports.ts';
@@ -15,20 +19,24 @@ import { buildChoose } from './operations/build-choose.ts';
 import { buildConnect } from './operations/build-connect.ts';
 import { buildDisconnect } from './operations/build-disconnect.ts';
 import { buildKeepCopies } from './operations/build-keep-copies.ts';
+import { buildListForTasks } from './operations/build-list-for-tasks.ts';
 import { buildReadCopies } from './operations/build-read-copies.ts';
 import { buildReadCopy } from './operations/build-read-copy.ts';
 import { buildReadModels } from './operations/build-read-models.ts';
 import { buildReadSignIn } from './operations/build-read-sign-in.ts';
+import { buildReadWarning } from './operations/build-read-warning.ts';
+import { buildSetModel } from './operations/build-set-model.ts';
 import { buildCredentials } from './providers/build-credentials.ts';
 import { createKeyTaker } from './providers/create-key-taker.ts';
+import { createPlansWatch } from './providers/create-plans-watch.ts';
 import { PROVIDERS_PROJECTION } from './providers/providers-projection.ts';
-import { readWaitingProviders } from './providers/read-waiting-providers.ts';
 import { writeKeyRefused } from './providers/write-key-refused.ts';
+import type { RefusedRequest } from './providers/write-key-refused.ts';
 import { MODELS_MIGRATIONS } from './schema/models-migrations.ts';
 import { modelsSettings } from './settings/models-settings.ts';
 import { createSignInRunner } from './sign-in/create-sign-in-runner.ts';
 import { SIGN_INS_PROJECTION } from './sign-in/sign-ins-projection.ts';
-import type { AskedFor, FirstModel, ModelsTables, Provider } from './types.ts';
+import type { AddedEntry, AskedFor, FirstModel, ModelsTables, Provider } from './types.ts';
 
 export interface ModelsOptions<Profile> {
   // Where models may run, in the order the page shows them.
@@ -39,28 +47,46 @@ export interface ModelsOptions<Profile> {
 
   // Left out, nixie keeps no copy of any request.
   readonly copies?: RequestCopies;
+
+  // How many days before a key's last one the assistant hears of it. 3 when left out.
+  readonly warnDays?: number;
 }
 
 // How a request ended, as the agent tells it.
-interface EndedRequest {
-  readonly provider: string;
-  readonly startedSeq: number;
+interface EndedRequest extends RefusedRequest {
   readonly error: string | null;
 }
 
+// What ends a wait for a model: a provider that was connected, a choice, or a sign-in's own change.
+const WAKES_ON = ['models.provider', 'models.settings', 'secrets.secret'] as const;
 const TAKE_KEY_EVERY_MS = 60_000;
 const TAKE_KEY_BACK_OFF_MS = 5000;
 const SIGN_IN_EVERY_MS = 60_000;
 const SIGN_IN_BACK_OFF_MS = 5000;
+const PLANS_EVERY_MS = 30_000;
 
 // Which providers the user connected, and which model everything runs on. It names no provider and
 // holds no address: the distribution lists the adapters that do.
 export function createModels<Profile>(options: ModelsOptions<Profile>) {
   const providers = options.providers;
+
+  invariant(
+    new Set(providers.map((provider) => provider.id)).size === providers.length,
+    'each provider has an ID of its own, which the choices and the keys go by',
+  );
+
   const credentials = buildCredentials(providers);
-  const deps = { providers, credentials, first: options.first ?? null };
+
+  const deps = {
+    providers,
+    credentials,
+    first: options.first ?? null,
+    warnDays: options.warnDays ?? DEFAULT_WARN_DAYS,
+  };
+
   const keyTaker = createKeyTaker(deps);
   const signInRunner = createSignInRunner(deps);
+  const plansWatch = createPlansWatch(deps);
   const copies = options.copies ?? null;
 
   const kit = defineFeature<ModelsTables>()({
@@ -99,13 +125,26 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     work: signInRunner.runSignIns,
   });
 
+  const watchPlans = kit.worker({
+    name: 'watch-plans',
+    everyMs: PLANS_EVERY_MS,
+    wakesOn: { subjectTypes: [...WAKES_ON] },
+
+    // It only looks, and the page shows how the plans stand in a pause too.
+    runsWhileHeld: true,
+    work: plansWatch.readPlans,
+  });
+
   const feature = kit.feature({
     operations: {
-      'models.read': kit.operation(buildReadModels(deps, signInRunner.findBlock)),
+      'models.read': kit.operation(buildReadModels(deps, signInRunner.findBlock, copies)),
       'models.read-sign-in': kit.operation(buildReadSignIn()),
       'models.connect': kit.operation(buildConnect(deps)),
       'models.disconnect': kit.operation(buildDisconnect(deps)),
       'models.choose': kit.operation(buildChoose(deps)),
+      'models.set-model': kit.operation(buildSetModel(deps)),
+      'models.list-for-tasks': kit.operation(buildListForTasks(deps)),
+      'models.context': kit.operation(buildReadWarning(deps)),
       'models.keep-copies': kit.operation(buildKeepCopies(copies)),
       'models.read-copies': kit.operation(buildReadCopies()),
       'models.read-copy': kit.operation(buildReadCopy()),
@@ -117,6 +156,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       kit.projection(COPIES_PROJECTION),
     ],
     workers: [
+      watchPlans,
       ...(keyTaker.hasSources ? [takeKey] : []),
       ...(signInRunner.hasCodes ? [runSignIns] : []),
       ...(copies === null ? [] : [buildCopiesWorker(kit, copies)]),
@@ -134,7 +174,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
 
     const picked = pickAskedChoice(read.choices, asked);
 
-    return picked.kind === 'chosen' && hasPrice(deps.providers, picked.choice);
+    return picked.kind === 'chosen' && hasPrice(deps.providers, read.added, picked.choice);
   });
 
   const listTaskModels = kit.readPort(async (tx) => {
@@ -143,27 +183,24 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     return Object.entries(read.choices.taskModels).map(([name, model]) => ({
       name,
       about: model.about,
-      asksFirst: model.asksFirst,
-      isPriced: hasPrice(deps.providers, model.choice),
+      isPriced: hasPrice(deps.providers, read.added, model.choice),
     }));
   });
 
   // What a request cost in dollars, or null when nixie knows no price for its model.
-  const findPrice = (
-    _wired: WiredRead,
-    model: Pick<ModelChoice, 'provider' | 'model'>,
-    usage: ModelUsage,
-  ): Promise<number | null> => {
-    const listed = providers.find((provider) => provider.id === model.provider);
+  const findPrice = kit.readPort(
+    async (
+      tx,
+      model: Pick<ModelChoice, 'provider' | 'model'>,
+      usage: ModelUsage,
+    ): Promise<number | null> => {
+      const read = await readChoices(tx, deps);
 
-    return Promise.resolve(listed?.findPrice(model.model, usage) ?? null);
-  };
+      const provider = providers.find((candidate) => candidate.id === model.provider);
 
-  // What needs the user, for whatever tells them. It wakes on a sign-in that ended too.
-  const readWaiting = {
-    wakesOn: ['models.provider', 'models.settings', 'secrets.secret'],
-    read: kit.readPort((tx) => readWaitingProviders(tx, deps)),
-  } as const;
+      return provider?.findPrice(model.model, usage, findAdded(read.added, model)) ?? null;
+    },
+  );
 
   const writeRefusal = kit.port((tx, end: EndedRequest) => writeKeyRefused(tx, deps, end));
 
@@ -174,14 +211,19 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     }
   };
 
-  // Tells the user of a key file that is gone. nixie goes on with the key it has.
+  // Says how each plan stands, and tells the user of a key file that is gone. nixie goes on with the
+  // key it has.
   const check = {
     part: 'models',
     weight: 'advice',
-    check: async () => {
-      const reason = await keyTaker.checkFiles();
+    check: async (): Promise<PartReport> => {
+      const lost = await keyTaker.checkFiles();
 
-      return reason === null ? { isReady: true as const } : { isReady: false as const, reason };
+      const plans = plansWatch.getLine();
+
+      return lost === null
+        ? { isReady: true, ...(plans === null ? {} : { note: plans }) }
+        : { isReady: false, reason: plans === null ? lost : `${lost} ${plans}` };
     },
   } as const;
 
@@ -197,8 +239,9 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       buildAgentModel<Profile>(
         {
           readModel,
-          wakesOn: readWaiting.wakesOn,
-          onRequestPriced: noteRequestEnded,
+          wakesOn: WAKES_ON,
+          noteRequestEnded,
+          runRecorder: kit.port(runRecorder),
           onRequestSent: copyPorts?.keepCopy ?? null,
         },
         needs,
@@ -207,15 +250,19 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     listTaskModels,
     findPrice,
     noteRequestEnded,
-    readWaiting,
     check,
     copies: copyPorts,
   };
 }
 
-function hasPrice<Profile>(providers: readonly Provider<Profile>[], choice: ModelChoice): boolean {
+function hasPrice<Profile>(
+  providers: readonly Provider<Profile>[],
+  added: readonly AddedEntry[],
+  choice: ModelChoice,
+): boolean {
   const provider = providers.find((candidate) => candidate.id === choice.provider);
-  const model = provider?.models.find((candidate) => candidate.id === choice.model);
+  const offered = provider === undefined ? [] : listOffered(provider, added);
+  const model = offered.find((candidate) => candidate.id === choice.model);
 
   return model !== undefined && model.prices !== null;
 }

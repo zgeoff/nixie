@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
+import { collectMarkedValues } from '../authoring/collect-marked-values.ts';
 import { KERNEL_OP_SCHEMAS } from './kernel-op-schemas.ts';
 
 test.each(Object.entries(KERNEL_OP_SCHEMAS))(
@@ -61,4 +62,64 @@ test("it keeps an answer's edits as plain values", () => {
   const parsed: unknown = KERNEL_OP_SCHEMAS.answer.parse(answer);
 
   expect(parsed).toStrictEqual(answer);
+});
+
+test('it marks each time in a record of what was done as a time', () => {
+  const page = {
+    records: [
+      {
+        id: 'action-1',
+        shortID: 'act_7k2m',
+        operation: 'garden.dig',
+        summary: null,
+        actorID: 'user',
+        cause: [],
+        atMs: 1,
+        rulings: [
+          {
+            check: 'new',
+            phase: 'commit',
+            ruling: { kind: 'ask', reason: { text: 'It digs.', credits: [] }, expiresAtMs: 3 },
+            atMs: 2,
+          },
+        ],
+        reads: [],
+        sources: [],
+        result: 'asked',
+        sends: [],
+      },
+    ],
+    nextAfterSeq: 9,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  };
+
+  const marked = collectMarkedValues(z.toJSONSchema(KERNEL_OP_SCHEMAS.activityPage), page);
+  const times = marked.filter((one) => one.mark.kind === 'time').map((one) => one.value);
+
+  expect(times).toIncludeSameMembers([1, 2, 3]);
+});
+
+test('it marks when a place first refused a request as a time', () => {
+  const status = {
+    holds: [],
+    failing: [],
+    leftOut: [],
+    refusedPlaces: [
+      { work: 'garden', origin: 'https://seeds.example', reason: 'refused', sinceMs: 4 },
+    ],
+  };
+
+  const marked = collectMarkedValues(z.toJSONSchema(KERNEL_OP_SCHEMAS.status), status);
+
+  expect(marked).toStrictEqual([
+    {
+      path: ['refusedPlaces', 0, 'sinceMs'],
+      mark: { kind: 'time' },
+      value: 4,
+      isSure: true,
+      isName: false,
+    },
+  ]);
 });

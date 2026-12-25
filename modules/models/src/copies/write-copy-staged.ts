@@ -10,6 +10,7 @@ import { writeCopyEvent } from './write-copy-event.ts';
 export async function writeCopyStaged(
   tx: WriteTx<ModelsScope>,
   requestID: string,
+  startsOn: boolean,
 ): Promise<boolean> {
   const settings = await modelsSettings.read(tx);
 
@@ -19,7 +20,7 @@ export async function writeCopyStaged(
     .where('request_id', '=', requestID)
     .executeTakeFirst();
 
-  if (row !== undefined || !isKeepingCopies(settings.values.keepCopies, tx.nowMs)) {
+  if (row !== undefined || !isKeepingCopies(settings.values.keepCopies, startsOn, tx.nowMs)) {
     return false;
   }
 

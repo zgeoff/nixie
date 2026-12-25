@@ -5,6 +5,9 @@ import type { ForgetDescription, ReadAct, SubjectRef } from '../../system/module
 import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
 import { formatFileName } from '../../system/subjects/format-file-name.ts';
 import { ACTION_SUBJECT_TYPE, CODE_RUN_OPERATION, CODE_RUN_SUBJECT_TYPE } from './constants.ts';
+import { describeFileTaken } from './describe-file-taken.ts';
+import { describeRunTaken } from './describe-run-taken.ts';
+import { readRunFiles } from './read-run-files.ts';
 
 // What a forget means for the code runs. A file that a code run wrote goes with its whole run, and so
 // does the action that ran it. A run that read a forgotten file loses what it printed.
@@ -27,10 +30,10 @@ export async function describeCodeForget(
       );
     }
 
-    const made = await readMade(madeWith, read);
+    const made = await readRunFiles(madeWith, read);
 
     // The run is known, so a list that fails still leaves the right forget, and says so.
-    return describeRun(madeWith, 'Forgetting a file forgets the whole code run', made);
+    return describeRun(madeWith, describeFileTaken(made), made);
   }
 
   if (subject.type !== MESSAGE_SUBJECT_TYPE) {
@@ -77,11 +80,11 @@ async function describeAction(
   if (isMatching({ kind: 'done', value: { kind: 'ran', run: P.string } }, result)) {
     const run = { type: CODE_RUN_SUBJECT_TYPE, id: result.value.run };
 
-    const made = await readMade(run, read);
+    const made = await readRunFiles(run, read);
 
     // No file comes back, so the whole run goes only when the confirmation can name its files.
     if (made !== null) {
-      return describeRun(run, 'nixie forgets the whole code run', made);
+      return describeRun(run, `nixie forgets the whole code run: ${describeRunTaken(made)}.`, made);
     }
   }
 
@@ -106,18 +109,11 @@ function buildDescription(sentence: string): ForgetDescription<'code'> {
   return { lines: [{ sentence, items: [] }] };
 }
 
-// The files that the run wrote, or null when the list did not load.
-async function readMade(run: SubjectRef, read: ReadAct): Promise<OutputOf<'files.list'> | null> {
-  const listed = await toSettledResult(read('files.list', { madeWith: run, limit: 100 }));
-
-  return listed.status === 'fulfilled' ? listed.value : null;
-}
-
 function describeRun(
   run: SubjectRef,
 
-  // the start of the sentence that says what goes
-  opening: string,
+  // the sentence that says what goes
+  sentence: string,
 
   // null when the list of its files did not load
   made: OutputOf<'files.list'> | null,
@@ -125,7 +121,7 @@ function describeRun(
   return {
     lines: [
       {
-        sentence: `${opening}: ${describeTaken(made)}.`,
+        sentence,
         items: made?.files.map((file) => formatFileName(file.name)) ?? [],
       },
       ...(made === null || made.next === null
@@ -138,15 +134,4 @@ function describeRun(
     ],
     forget: { operation: 'code.forget', input: { run: run.id } },
   };
-}
-
-// null when the list of its files did not load
-function describeTaken(made: OutputOf<'files.list'> | null): string {
-  if (made === null || made.next !== null) {
-    return 'its output and all of its files';
-  }
-
-  return made.files.length === 0
-    ? 'its output'
-    : `its output and all ${String(made.files.length)} of its files`;
 }

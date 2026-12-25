@@ -19,6 +19,7 @@ export function buildCodeReplies(
           ...(code.files === undefined
             ? {}
             : { files: code.files.map((given) => ({ path: given.path, fileID: given.file })) }),
+          ...(code.skills === undefined ? {} : { skills: code.skills }),
         },
       },
     },
@@ -27,7 +28,10 @@ export function buildCodeReplies(
           {
             toolUse: {
               name: 'files_send',
-              input: (body: ScriptedBody) => ({ fileID: getWrittenFileID(body) }),
+              input: (body: ScriptedBody) => ({
+                fileID: getWrittenFileID(body),
+                ...(code.caption === undefined ? {} : { caption: code.caption }),
+              }),
             },
           },
         ]

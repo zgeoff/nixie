@@ -1,5 +1,5 @@
 import type { RuleBody } from '@heynixie/rules';
-import { HOST_CODE_OPERATIONS, SIGN_IN_OPERATIONS } from '../start/constants.ts';
+import { HOST_ACTIONS, HOST_CODE_OPERATIONS, SIGN_IN_OPERATIONS } from '../start/constants.ts';
 import type { Actors } from '../start/types.ts';
 
 // The generic rules every installation starts with, naming no person: what each allows runs unasked
@@ -41,6 +41,13 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       note: 'A host command issues a code when nobody is signed in to answer, such as for the first device or after every device is lost.',
     },
     {
+      name: 'allow-host-approvals',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: [...HOST_ACTIONS],
+      note: "Reading the rules, answering a card and ending a mandate never ask on nixie's own machine, because you typed the command.",
+    },
+    {
       name: 'allow-log-export',
       ruling: 'allow',
       actors: [actors.host.id],
@@ -76,13 +83,6 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       effects: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
       impact: { destinations: 'none' },
       note: 'Keeping skills never asks, and every version stays.',
-    },
-    {
-      name: 'allow-notebook',
-      ruling: 'allow',
-      effects: ['notebook.link', 'notebook.retire'],
-      impact: { destinations: 'none' },
-      note: 'Linking and retiring a note never asks.',
     },
   ];
 }

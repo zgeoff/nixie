@@ -40,7 +40,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.key-refused': 'the story sends no model request that a provider could refuse',
   'models.key-taken': 'the story sets up no key file',
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
-  'notebook.note-restored': 'no operation, worker or import of the notebook restores a note',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'secrets.sign-in-asked': NO_BROWSER_SIGN_IN,
   'secrets.sign-in-ended': NO_BROWSER_SIGN_IN,

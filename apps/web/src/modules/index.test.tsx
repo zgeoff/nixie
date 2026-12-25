@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { waitFor } from '@testing-library/react';
+import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { FilesPage } from '../features/files/files-page.tsx';
 import { ActionContents } from '../system/activity/action-contents.tsx';
@@ -15,7 +15,7 @@ import { buildStubNixie } from '../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../system/test-utils/render-with-router.tsx';
 import { render } from '../system/test-utils/render.tsx';
 import { pickField } from '../system/utils/pick-field.ts';
-import { codeModule, conversationModule, filesModule, notebookModule } from './index.ts';
+import { buildNotebookModule, codeModule, conversationModule, filesModule } from './index.ts';
 
 test('it says older backups keep a note on the card that forgets it', () => {
   const rendered = render(
@@ -25,7 +25,10 @@ test('it says older backups keep a note on the card that forgets it', () => {
       outcome={null}
       question={buildMockQuestion({ operation: 'notebook.forget' })}
     />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [notebookModule] },
+    {
+      nixie: buildStubNixie({ 'kernel.actors': [] }).nixie,
+      modules: [buildNotebookModule({ linkedRecords: [] })],
+    },
   );
 
   expect(rendered.getByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).toBeInTheDocument();
@@ -64,7 +67,10 @@ test.each<{ readonly title: string; readonly outcome: CardOutcome }>([
         },
       })}
     />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [notebookModule] },
+    {
+      nixie: buildStubNixie({ 'kernel.actors': [] }).nixie,
+      modules: [buildNotebookModule({ linkedRecords: [] })],
+    },
   );
 
   await expect(rendered.findByText('Forget note')).resolves.toBeInTheDocument();
@@ -175,9 +181,7 @@ test('it says that a question came from the conversation by name', async () => {
     { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [conversationModule] },
   );
 
-  await expect(
-    rendered.findByText(/It came from the conversation\./u),
-  ).resolves.toBeInTheDocument();
+  await expect(rendered.findByText('the conversation')).resolves.toBeInTheDocument();
 });
 
 test('it says nothing of backups on the card that retires a note', () => {
@@ -188,7 +192,10 @@ test('it says nothing of backups on the card that retires a note', () => {
       outcome={null}
       question={buildMockQuestion({ operation: 'notebook.retire' })}
     />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [notebookModule] },
+    {
+      nixie: buildStubNixie({ 'kernel.actors': [] }).nixie,
+      modules: [buildNotebookModule({ linkedRecords: [] })],
+    },
   );
 
   expect(rendered.queryByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).not.toBeInTheDocument();
@@ -288,7 +295,7 @@ test('it marks a listed file as sent once nixie sends it, with no reload', async
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
-      <FilesPage />
+      <FilesPage kind={undefined} onKind={() => {}} />
     </LiveProvider>,
     {
       nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
@@ -318,7 +325,7 @@ test('it marks a listed file as sent once nixie sends it, with no reload', async
   expect(markBefore).toBeNull();
 });
 
-test('it says that the whole code run goes before you forget its file, then forgets the run', async () => {
+test('it says that the whole code run goes before you press anything and again as it asks, then forgets the run', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
@@ -341,15 +348,23 @@ test('it says that the whole code run goes before you forget its file, then forg
     'code.forget': { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 1 },
   });
 
-  const rendered = renderWithRouter(<FilesPage />, {
+  const rendered = renderWithRouter(<FilesPage kind={undefined} onKind={() => {}} />, {
     nixie: stub.nixie,
     modules: [filesModule, codeModule],
   });
 
   const forget = await rendered.findByRole('button', { name: 'Forget' });
 
+  await rendered.findByText(
+    'Forgetting a file forgets the whole code run: its output and all 1 of its files.',
+  );
+
   await user.click(forget);
-  await rendered.findByText(/Forgetting a file forgets the whole code run/u);
+
+  const question = await rendered.findByRole('group', { name: 'Forget this file' });
+
+  await within(question).findByText(/Forgetting a file forgets the whole code run/u);
+
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
   const changes = stub.calls.filter((call) => call.clientActionID !== undefined);

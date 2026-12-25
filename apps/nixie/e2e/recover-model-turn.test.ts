@@ -26,7 +26,7 @@ async function setupTest() {
 
       invariant(notes.kind === 'done', `nixie listed no notes: ${JSON.stringify(notes)}`);
 
-      return notes.value.length;
+      return notes.value.notes.length;
     },
   };
 }
