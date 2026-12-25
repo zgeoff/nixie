@@ -53,8 +53,8 @@ export async function startWebJourney(
 
   const requests: string[] = [];
 
-  // What the search provider answers once the gate resolves: the hits, or that it wants no search for a
-  // while.
+  // What the search provider answers once the gate resolves: the hits, or that it wants no search for
+  // a while.
   const found: {
     hits: readonly object[];
     limit: { retryAfterSeconds: number } | null;
