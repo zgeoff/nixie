@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { buildKey } from '@heynixie/secrets/test-utils';
 import { pickWebSettings } from '../start/pick-web-settings.ts';
 import { startWebJourney } from './test-utils/start-web-journey.ts';
 
@@ -91,7 +92,7 @@ test('it follows a redirect to a host with a user name and a dot at its end, and
     { text: 'High water is at 6.' },
   );
 
-  ctx.writeRedirect('tides.test/spring', ctx.toURL('gate:marrow@quay.test./in'));
+  ctx.writeRedirect('tides.test/spring', ctx.toURL('marrow@quay.test./in'));
   ctx.writePage('quay.test/in', '<article><p>High water at 6.</p></article>');
 
   await ctx.ask('When is high water?');
@@ -157,9 +158,184 @@ test('it tells the assistant why the ID of a page opens nothing', async () => {
   const forgotten = await ctx.waitForResultWith('it was forgotten or damaged, or the ID is wrong');
 
   expect({ before, forgotten }).toStrictEqual({
-    before: expect.stringContaining('from before a fresh start'),
+    before: expect.stringContaining('A page ID works only in the session'),
     forgotten: expect.stringContaining('nixie can open no page with that ID'),
   });
+});
+
+test('it says to fetch a page again once you forget a message of its conversation', async () => {
+  const ctx = await startWebJourney();
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { text: 'I read it.' },
+  );
+
+  ctx.writePage('tides.test/spring', '<article><p>High water at 6.</p></article>');
+
+  const posted = await ctx.ask('Read the page of the tides.');
+  const pageID = await ctx.waitForPageID();
+
+  await ctx.act('conversation.forget', posted);
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { pageID, part: 1 } }] },
+    { text: 'I have to fetch it again.' },
+  );
+
+  await ctx.ask('Read that page again.');
+
+  const result = await ctx.waitForResultWith('that is no page of this session');
+
+  expect(result).toInclude(
+    'that is no page of this session. A page ID works only in the session that fetched the page, so fetch the page again by its URL',
+  );
+});
+
+test('it opens no address with the saved search key as its login, asked for or redirected to', async () => {
+  const ctx = await startWebJourney();
+
+  const toKeyURL = (address: string) =>
+    ctx.toURL(address).replace('http://', 'http://pear-pear-pear-pear@');
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: toKeyURL('quay.test/in') } }] },
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { text: 'Both addresses hold a secret.' },
+  );
+
+  ctx.writeRedirect('tides.test/spring', toKeyURL('quay.test/in'));
+
+  await ctx.act('web.connect', { key: 'pear-pear-pear-pear' });
+  await ctx.ask('Read the page of the quay.');
+
+  const asked = await ctx.waitForResult(2);
+  const redirected = await ctx.waitForResult(3);
+
+  expect({ asked, redirected, requests: ctx.requests }).toStrictEqual({
+    asked: expect.stringContaining('the address holds a secret (kept)'),
+    redirected: expect.stringContaining('redirected to an address that holds a secret (kept)'),
+    requests: ['tides.test/spring'],
+  });
+});
+
+test('it refuses an address whose login has the shape of a key that nixie does not hold, asked for or redirected to', async () => {
+  const ctx = await startWebJourney();
+
+  const key = `ghp_${buildKey('alphanumeric', 36)}`;
+  const toKeyURL = (address: string) => ctx.toURL(address).replace('http://', `http://${key}@`);
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: toKeyURL('quay.test/in') } }] },
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { text: 'Both addresses hold a secret.' },
+  );
+
+  ctx.writeRedirect('tides.test/spring', toKeyURL('quay.test/in'));
+
+  await ctx.ask('Read the page of the quay.');
+
+  const asked = await ctx.waitForResult(2);
+  const redirected = await ctx.waitForResult(3);
+
+  expect({ asked, redirected, requests: ctx.requests }).toStrictEqual({
+    asked: expect.stringContaining('the address holds a secret (github-pat)'),
+    redirected: expect.stringContaining(
+      'redirected to an address that holds a secret (github-pat)',
+    ),
+    requests: ['tides.test/spring'],
+  });
+});
+
+test('it refuses an address whose login is a key only at its own site', async () => {
+  const ctx = await startWebJourney();
+
+  const url = `https://AKCp${buildKey('alphanumeric', 69)}@harbour.jfrog.io/spring`;
+
+  ctx.script({ toolUses: [{ name: 'web_fetch', input: { url } }] }, { text: 'It holds a key.' });
+
+  await ctx.ask('Read the page of the harbour.');
+
+  const result = await ctx.waitForResult(2);
+
+  expect(result).toInclude('the address holds a secret (artifactory-api-key)');
+});
+
+test.each([
+  ['a user name alone', 'gate'],
+  ['a placeholder for a password', 'gate:{token}'],
+])('it opens an address with %s', async (_, login) => {
+  const ctx = await startWebJourney();
+
+  const url = ctx.toURL('tides.test/spring').replace('http://', `http://${login}@`);
+
+  ctx.script({ toolUses: [{ name: 'web_fetch', input: { url } }] }, { text: 'High at 6.' });
+  ctx.writePage('tides.test/spring', '<article><p>High water at 6.</p></article>');
+
+  await ctx.ask('When is high water?');
+
+  const result = await ctx.waitForResult(2);
+
+  expect(result).toInclude('High water at 6.');
+});
+
+test.each([
+  ['an ordinary name and password', 'gate:marrow'],
+  [
+    'the account and the token of a phone service',
+    `AC${buildKey('hex', 32)}:${buildKey('hex', 32, 2)}`,
+  ],
+])('it refuses an address with %s, asked for, redirected to or behind a link', async (_, login) => {
+  const ctx = await startWebJourney();
+
+  const url = ctx.toURL('quay.test/in').replace('http://', `http://${login}@`);
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url } }] },
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/links') } }] },
+    { toolUses: [{ name: 'web_fetch', input: { linkID: 'L1' } }] },
+    { text: 'Each address holds a password.' },
+  );
+
+  ctx.writeRedirect('tides.test/spring', url);
+  ctx.writePage('tides.test/links', `<article><p><a href="${url}">Quay</a></p></article>`);
+
+  await ctx.ask('Read the page of the quay.');
+
+  const asked = await ctx.waitForResult(2);
+  const redirected = await ctx.waitForResult(3);
+  const linked = await ctx.waitForResult(5);
+
+  expect({ asked, redirected, linked, requests: ctx.requests }).toStrictEqual({
+    asked: expect.stringContaining('the address holds a secret (generic-credential-uri)'),
+    redirected: expect.stringContaining(
+      'redirected to an address that holds a secret (generic-credential-uri)',
+    ),
+    linked: expect.stringContaining('the address holds a secret (generic-credential-uri)'),
+    requests: ['tides.test/spring', 'tides.test/links'],
+  });
+});
+
+test('it opens no address whose login you saved as the search key before you approved the fetch', async () => {
+  const ctx = await startWebJourney();
+
+  await ctx.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask about pages', ruling: 'ask', effects: ['web.fetch'] },
+  });
+
+  const url = ctx.toURL('tides.test/spring').replace('http://', 'http://pear-pear-pear-pear@');
+
+  ctx.script({ toolUses: [{ name: 'web_fetch', input: { url } }] }, { text: 'A card waits.' });
+
+  await ctx.ask('Read the page of the tides.');
+  await ctx.waitForResult(2);
+  await ctx.act('web.connect', { key: 'pear-pear-pear-pear' });
+  await ctx.approve();
+  await ctx.waitForRefused('web.fetch');
+
+  expect(ctx.requests).toStrictEqual([]);
 });
 
 test('it never reaches a site that a rule denies, asked for or redirected to', async () => {
@@ -291,7 +467,7 @@ test('it opens no link that a page showed before the conversation started afresh
   );
 
   await ctx.ask('Open the link of that page.');
-  await ctx.waitForResultWith('L1 is no link of this conversation');
+  await ctx.waitForResultWith('L1 is no link of this session');
 
   expect(ctx.requests).toStrictEqual(['tides.test/spring']);
 });

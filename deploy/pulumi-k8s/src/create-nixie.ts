@@ -102,7 +102,9 @@ function createSecrets(args: NixieArgs, opts: CustomResourceOptions): core.v1.Se
     {
       metadata: { namespace: args.namespace },
       data: { [ROOT_KEY_FILE]: secret(args.rootKey) },
-      stringData: Object.fromEntries(files),
+
+      // The cluster never gives an empty stringData back, so Pulumi would replace the Secret each time.
+      ...(files.length === 0 ? {} : { stringData: Object.fromEntries(files) }),
     },
     opts,
   );
@@ -198,7 +200,11 @@ function createBackup(
     'nixie-backup',
     {
       metadata: { name: 'nixie-backup', namespace: args.namespace },
-      stringData: secret(all(backup.environment)),
+
+      // Left out when empty, for the same reason as in nixie's own Secret.
+      ...(Object.keys(backup.environment).length === 0
+        ? {}
+        : { stringData: secret(all(backup.environment)) }),
     },
     parts.childOptions,
   );
