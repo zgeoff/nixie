@@ -221,7 +221,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'notifications.push': [],
     'spending.read': ['you', 'host'],
     'spending.list-charges': ['you', 'host'],
-    'spending.set-allowance': ['you'],
     'web.fetch': threads,
     'web.search': threads,
     'web.connection': ['you'],

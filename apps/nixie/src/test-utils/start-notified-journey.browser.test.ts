@@ -98,7 +98,7 @@ test('it stays silent while the page is on screen, then shows a count whose tap 
   const notices = await ctx.readNotices();
 
   await ctx.tapNotice(`${ctx.url}/approvals`);
-  await ctx.page.waitForText('Garden notes');
+  await ctx.page.waitForText('Allow notebook.write.');
 
   expect({ sentWhileShown, received, notices }).toStrictEqual({
     sentWhileShown: 0,

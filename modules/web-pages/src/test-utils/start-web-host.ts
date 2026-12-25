@@ -14,7 +14,7 @@ import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { createWebPages } from '../create-web-pages.ts';
-import type { LinkedSource, Room, SearchReply, WebOptions } from '../types.ts';
+import type { LinkedSource, SearchReply, WebOptions } from '../types.ts';
 import { buildMarkedPage } from './build-marked-page.ts';
 
 interface SentRequest {
@@ -37,7 +37,6 @@ interface WebHostState {
 
   // the hosts and origins that no connection opens to
   readonly closed: Set<string>;
-  room: Room;
 
   // what the provider answers, in order, and then no hits
   readonly replies: (SearchReply | 'no-answer' | 'closed')[];
@@ -71,7 +70,6 @@ export async function startWebHost(changed: Partial<WebOptions> = {}) {
     typed: new Set(),
     denied: new Map(),
     closed: new Set(),
-    room: { kind: 'room' },
     replies: [],
   };
 
@@ -118,11 +116,10 @@ export async function startWebHost(changed: Partial<WebOptions> = {}) {
       },
     },
     paid: {
-      readRoom: () => Promise.resolve(state.room),
       charge: (_wired, charge) => {
         charges.push(`charge ${String(charge.dollars)}`);
 
-        return Promise.resolve(state.room);
+        return Promise.resolve();
       },
       settle: (_wired, _key, mayBeBilled) => {
         const end = mayBeBilled ? 'keep' : 'give back';
@@ -139,7 +136,6 @@ export async function startWebHost(changed: Partial<WebOptions> = {}) {
 
       return Promise.resolve(transcript);
     },
-    readZone: () => Promise.resolve('UTC'),
     scanText: (text) => (text.includes('hush') ? { rule: 'a kept secret' } : null),
     scrubText: (text) => text.replaceAll('hush', '[cut]'),
     ...changed,
@@ -202,7 +198,6 @@ export async function startWebHost(changed: Partial<WebOptions> = {}) {
       pages: await tx.db.selectFrom('web_pages').selectAll().orderBy('seq').execute(),
       links: await tx.db.selectFrom('web_links').selectAll().orderBy('number').execute(),
       lastLink: await tx.db.selectFrom('web_last_link').select('number').executeTakeFirst(),
-      days: await tx.db.selectFrom('web_search_days').selectAll().orderBy('date').execute(),
     }));
 
   const asker = () =>

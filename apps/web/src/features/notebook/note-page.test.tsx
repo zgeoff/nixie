@@ -147,7 +147,12 @@ test('it opens a linked record from its title when the record has a page, and sh
   const rendered = renderWithRouter(
     <NotePage
       linkedRecords={[
-        { type: 'memory.item', words: 'a memory', to: '/memory' },
+        {
+          type: 'memory.item',
+          words: 'a memory',
+          to: '/memory',
+          buildSearch: (id) => ({ item: id }),
+        },
         { type: 'moments.moment', words: 'a moment' },
       ]}
       noteID="note-1"
@@ -168,7 +173,7 @@ test('it opens a linked record from its title when the record has a page, and sh
       .map((link) => [link.textContent, link.getAttribute('href')]),
   }).toStrictEqual({
     items: ['The frost comes in October', 'The first tomato'],
-    pages: [['The frost comes in October', '/memory']],
+    pages: [['The frost comes in October', '/memory?item=memory-1']],
   });
 });
 

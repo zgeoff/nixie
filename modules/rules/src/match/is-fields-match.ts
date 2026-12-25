@@ -48,15 +48,21 @@ function isImpactMatch(
     (impact.changesData === undefined || impact.changesData === held.changesData) &&
     (impact.undoable === undefined || impact.undoable === held.undoable) &&
     (impact.widensAccess === undefined || impact.widensAccess === held.widensAccess) &&
-    (impact.price === undefined || isPriceMatch(impact.price, held.price)) &&
+    (impact.price === undefined || isPriceMatch(impact.price, held.price, isCovering)) &&
     (impact.destinations === undefined || isPlacesMatch(impact.destinations, held, isCovering))
   );
 }
 
+// An unknown price may be any price, so it fits no limit of an allow and each one of an ask or a deny.
 function isPriceMatch(
   limit: NonNullable<NonNullable<MatchFields['impact']>['price']>,
   held: RuledAction['impact']['price'],
+  isCovering: boolean,
 ): boolean {
+  if (held === null) {
+    return !isCovering;
+  }
+
   return (
     typeof held === 'number' &&
     (limit.atMost === undefined || held <= limit.atMost) &&

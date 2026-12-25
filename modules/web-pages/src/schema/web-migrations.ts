@@ -6,6 +6,7 @@ export const WEB_MIGRATIONS: readonly Migration[] = [
   { name: 'create-pages', up: createPagesTable },
   { name: 'create-links', up: createLinksTable },
   { name: 'create-search-days', up: createSearchDaysTable },
+  { name: 'drop-search-days', up: dropSearchDaysTable },
 ];
 
 async function createPagesTable(db: Kysely<unknown>): Promise<void> {
@@ -69,4 +70,8 @@ async function createSearchDaysTable(db: Kysely<unknown>): Promise<void> {
     .addColumn('count', 'integer', (column) => column.notNull().check(sql`count > 0`))
     .modifyEnd(sql`strict`)
     .execute();
+}
+
+async function dropSearchDaysTable(db: Kysely<unknown>): Promise<void> {
+  await db.schema.dropTable('web_search_days').execute();
 }

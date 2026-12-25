@@ -24,7 +24,7 @@ export function buildSuggestedRule(
   }
 
   const differing = collectDiffering(bodies.map((body) => body?.checks ?? []));
-  const prices = kept.flatMap((one) => (one.price === undefined ? [] : [one.price]));
+  const prices = kept.flatMap((one) => (typeof one.price === 'number' ? [one.price] : []));
 
   const body = buildOneRule(
     { ...first, ...(prices.length === 0 ? {} : { price: Math.max(...prices) }) },
