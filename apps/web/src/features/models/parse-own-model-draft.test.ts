@@ -96,6 +96,16 @@ test.each([
     fields: { pictures: 'some' as const, pictureCount: '5', pictureMebibytes: '25' },
     issue: /24 MiB/u,
   },
+  {
+    title: 'pictures of less than a byte',
+    fields: { pictures: 'some' as const, pictureCount: '5', pictureMebibytes: '0.0000001' },
+    issue: /24 MiB/u,
+  },
+  {
+    title: 'a window past what a number holds',
+    fields: { contextWindow: '9007199254740993' },
+    issue: /context window/u,
+  },
 ])('it asks you to put $title right', (row) => {
   const ctx = setupTest();
 

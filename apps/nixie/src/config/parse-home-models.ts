@@ -2,7 +2,12 @@ import { z } from 'zod';
 import { parseIPNetwork } from '../start/parse-ip-network.ts';
 
 const homeModel = z.strictObject({
-  id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/u),
+  id: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]*$/u)
+
+    // The providers' keys sit in an object by these IDs, where this one finds what every object has.
+    .refine((id) => id !== 'constructor'),
   name: z.string().trim().min(1),
   api: z.enum(['anthropic-messages', 'openai-responses']),
   base_url: z.string().min(1),

@@ -1,6 +1,7 @@
 import type { ConversionItem } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
 import { collectWindowChanges } from './collect-window-changes.ts';
+import { findListedModel } from './find-listed-model.ts';
 import { collectOwnModels } from './own-models/collect-own-models.ts';
 import { pickProfileChoice } from './pick-profile-choice.ts';
 import type { ModelChange, ModelsConversion } from './types.ts';
@@ -13,8 +14,8 @@ const V1_LIMITS: ConversionItem = {
 };
 
 // What of v1's models section v2 can hold, as the owner's own changes, and what it can't, each named
-// by its v1 key and never by its value, but for a model whose price the user has to pick. No
-// credential reference is read, so the user connects each provider again.
+// by its v1 key and never by its value, since a misplaced key could sit in one. No credential
+// reference is read, so the user connects each provider again.
 export function collectModelsConversion(models: unknown): ModelsConversion {
   if (!isRecord(models)) {
     return {
@@ -38,6 +39,9 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
   // Each profile that can't come over is reported once, whoever names it.
   const refused = new Map<string, string>();
 
+  // The profiles whose effort their model doesn't take here.
+  const otherEfforts = new Set<string>();
+
   const addUse = (
     what: string,
     profileID: unknown,
@@ -60,10 +64,19 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
 
     used[profileID] = profiles[profileID];
 
+    const { effort, ...usual } = picked.choice;
+    const listedModel = findListedModel(picked.provider, picked.choice['model'] ?? '');
+    const isTaken = listedModel === null || listedModel.efforts.some((each) => each === effort);
+    const choice = isTaken ? picked.choice : usual;
+
+    if (!isTaken) {
+      otherEfforts.add(profileID);
+    }
+
     changes.push({
       what,
       operation: 'models.choose',
-      input: buildInput(picked.choice),
+      input: buildInput(choice),
       provider: picked.provider,
     });
   };
@@ -117,6 +130,14 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
 
   for (const [profileID, detail] of refused) {
     unrepresentable.push({ what: `models.profiles.${profileID}`, detail });
+  }
+
+  for (const profileID of otherEfforts) {
+    unrepresentable.push({
+      what: `models.profiles.${profileID}.effort`,
+      detail:
+        "v2's list has no such effort for its model, so the model came over at its usual one: pick another in the app",
+    });
   }
 
   const own = collectOwnModels(used);

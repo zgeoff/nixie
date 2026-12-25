@@ -28,6 +28,7 @@ test('it reads each server of the list, one that sees pictures too', () => {
 
 test.each([
   [{ id: 'The Attic' }, 'has a wrong id, in entry 1: it is a lowercase word of its own'],
+  [{ id: 'constructor' }, 'has a wrong id, in entry 1: it is a lowercase word of its own'],
   [{ api: 'other' }, 'has a wrong api, in entry 1: it is anthropic-messages'],
   [{ context_window: '128k' }, 'has a wrong context_window, in entry 1: it is how many tokens'],
   [{ within: 'attic' }, 'has a wrong within, in entry 1: it is one network'],

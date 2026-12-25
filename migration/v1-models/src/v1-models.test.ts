@@ -71,7 +71,7 @@ models:
       base_url: https://api.openai.com/v1
       credential: deployment:orchard
       model: gpt-4.1-mini
-      effort: low
+      effort: medium
       context_window: 1047576
   roles:
     conversation: daily

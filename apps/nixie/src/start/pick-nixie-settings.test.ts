@@ -561,10 +561,9 @@ test.each([
     'start',
   );
 
-  expect(picked).toStrictEqual({
-    kind: 'picked',
-    settings: expect.not.objectContaining({ requestCopies: expect.anything() }),
-  });
+  expect(picked).toSatisfy(
+    (result) => result.kind === 'picked' && result.settings.requestCopies === undefined,
+  );
 });
 
 test('it hands on what the settings say of copies, of a turn and of a key that ends soon', () => {

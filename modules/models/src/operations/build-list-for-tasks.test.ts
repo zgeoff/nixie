@@ -19,12 +19,17 @@ async function setupTest() {
   };
 }
 
+test('it lists nothing until you set a model up for tasks', async () => {
+  const ctx = await setupTest();
+  const listed = await ctx.act('models.list-for-tasks', {});
+
+  expect(listed).toHaveProperty('value', { models: [] });
+});
+
 test('it lists only the names and what each is for', async () => {
   const ctx = await setupTest();
 
   const choice = { provider: 'orchard', model: 'pear-1' };
-
-  const none = await ctx.act('models.list-for-tasks', {});
 
   await ctx.act('models.choose', {
     taskModels: {
@@ -33,18 +38,12 @@ test('it lists only the names and what each is for', async () => {
     },
   });
 
-  const some = await ctx.act('models.list-for-tasks', {});
+  const listed = await ctx.act('models.list-for-tasks', {});
 
-  expect([none, some]).toMatchObject([
-    { kind: 'done', value: { models: [] } },
-    {
-      kind: 'done',
-      value: {
-        models: [
-          { name: 'swift', about: 'Quick summaries' },
-          { name: 'careful', about: 'Slow and thorough' },
-        ],
-      },
-    },
-  ]);
+  expect(listed).toHaveProperty('value', {
+    models: [
+      { name: 'swift', about: 'Quick summaries' },
+      { name: 'careful', about: 'Slow and thorough' },
+    ],
+  });
 });

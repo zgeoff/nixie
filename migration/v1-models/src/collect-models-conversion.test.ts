@@ -19,7 +19,7 @@ function setupTest() {
       api: 'openai-responses',
       base_url: 'https://api.openai.com/v1',
       model: 'gpt-4.1-mini',
-      effort: 'low',
+      effort: 'medium',
       context_window: 1_047_576,
     },
   };
@@ -38,7 +38,7 @@ test('it turns the roles and each selectable model into choices, and leaves behi
   });
 
   const large = { provider: 'anthropic-key', model: 'claude-haiku-5-5', effort: 'high' };
-  const small = { provider: 'openai-key', model: 'gpt-4.1-mini', effort: 'low' };
+  const small = { provider: 'openai-key', model: 'gpt-4.1-mini', effort: 'medium' };
 
   expect(conversion).toStrictEqual({
     changes: [
@@ -157,15 +157,15 @@ test('it types in a model that the list lacks before it chooses it, with what ev
     cache_write_1h: 6,
   };
 
+  const priced = {
+    ...own,
+    prices: { ...prices, long_prompt: { ...prices, input: 6, over_tokens: 200_000 } },
+  };
+
   const conversion = collectModelsConversion({
     profiles: {
-      daily: { ...own, effort: 'high' },
-      light: {
-        ...own,
-        effort: 'low',
-        context_window: 128_000,
-        prices: { ...prices, long_prompt: { ...prices, input: 6, over_tokens: 200_000 } },
-      },
+      daily: { ...priced, effort: 'high' },
+      light: { ...priced, effort: 'low', context_window: 128_000 },
     },
     roles: { conversation: 'daily', task: 'light' },
   });
@@ -278,7 +278,7 @@ test('it leaves out a price that the profiles of a model disagree on, and says s
     note: {
       what: 'models.profiles.cheap.prices',
       detail:
-        "v1's profiles of garden/thistle-2 don't share one price, and v2 keeps one for a model. For a million tokens, v1 had cheap (pinned): $0.1 in, $0.4 out; dear (pinned): $3 in, $15 out. Set one in the app, because until then no task with a dollar limit runs on it",
+        "v1's profiles of this model don't share one price, and v2 keeps one for a model. For a million tokens, v1 had cheap (pinned): $0.1 in, $0.4 out; dear (pinned): $3 in, $15 out. Set one in the app, because until then no task with a dollar limit runs on it",
     },
   });
 });
@@ -298,7 +298,100 @@ test('it lets a model load tools though a profile that comes first is pinned', (
     roles: { conversation: 'pinned', task: 'free' },
   });
 
-  expect(conversion.changes[0]?.input['model']).toMatchObject({ canLoadTools: true });
+  expect(conversion.changes[0]?.input['model']).toStrictEqual({
+    contextWindow: 256_000,
+    efforts: ['high'],
+    pictures: { count: 100, bytes: 25_165_824 },
+    canLoadTools: true,
+  });
+});
+
+test('it takes the usual effort of a listed model that lacks the one v1 sent, and says so once', () => {
+  const ctx = setupTest();
+
+  const conversion = collectModelsConversion({
+    profiles: { quick: { ...ctx.quick, effort: 'max' } },
+    roles: { conversation: 'quick', activity: 'quick' },
+  });
+
+  const choice = { provider: 'openai-key', model: 'gpt-4.1-mini' };
+
+  expect(conversion).toStrictEqual({
+    changes: [
+      {
+        what: 'models.roles.conversation',
+        operation: 'models.choose',
+        input: { conversation: choice },
+        provider: 'openai-key',
+      },
+      {
+        what: 'models.roles.activity',
+        operation: 'models.choose',
+        input: { small: choice },
+        provider: 'openai-key',
+      },
+    ],
+    unrepresentable: [
+      {
+        what: 'models.profiles.quick.effort',
+        detail:
+          "v2's list has no such effort for its model, so the model came over at its usual one: pick another in the app",
+      },
+      ctx.limits,
+    ],
+  });
+});
+
+test('it brings the most bytes of pictures that v2 sends when v1 let more go, and says so', () => {
+  const ctx = setupTest();
+
+  const conversion = collectModelsConversion({
+    profiles: {
+      daily: {
+        ...ctx.daily,
+        model: 'thistle-2',
+        images: { count: 4, bytes: 33_554_432 },
+        prices: { input: 1, output: 2 },
+      },
+    },
+    roles: { conversation: 'daily' },
+  });
+
+  expect({
+    model: conversion.changes[0]?.input['model'],
+    note: conversion.changes[0]?.note,
+  }).toStrictEqual({
+    model: {
+      contextWindow: 1_000_000,
+      efforts: ['high'],
+      prices: { input: 1, output: 2 },
+      pictures: { count: 4, bytes: 25_165_824 },
+      canLoadTools: true,
+    },
+    note: {
+      what: 'models.profiles.daily.images',
+      detail:
+        'v1 let a request carry more than 24 MiB of pictures, the most that v2 sends, so 24 MiB came over',
+    },
+  });
+});
+
+test('it takes no price for a profile that had none from another of its model', () => {
+  const ctx = setupTest();
+  const own = { ...ctx.daily, model: 'thistle-2' };
+
+  const conversion = collectModelsConversion({
+    profiles: { daily: { ...own, prices: { input: 1, output: 2 } }, free: own },
+    roles: { conversation: 'daily', task: 'free' },
+  });
+
+  expect({
+    model: conversion.changes[0]?.input['model'],
+    note: conversion.changes[0]?.note?.what,
+  }).toStrictEqual({
+    model: expect.not.objectContaining({ prices: expect.anything() }),
+    note: 'models.profiles.daily.prices',
+  });
 });
 
 test('it reports the smaller window of one model for tasks', () => {

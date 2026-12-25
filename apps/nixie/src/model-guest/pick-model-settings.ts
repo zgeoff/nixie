@@ -126,9 +126,21 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     credential: settings.NIXIE_MODEL_CREDENTIAL,
   });
 
-  const listedHome = findListedHome(homeModels, settings, listedAddress);
+  const named = collectNamedHomes(homeModels, settings);
+  const hasAddress = settings.NIXIE_MODEL_BASE_URL !== undefined;
 
-  if (listedHome !== null) {
+  // The key of one server would go to another.
+  if (!hasAddress && named.length > 0 && (named.length > 1 || listedAddress !== null)) {
+    return {
+      kind: 'invalid',
+      issue:
+        'more than one server has the model that NIXIE_MODEL names, one of them in NIXIE_HOME_MODELS, so set NIXIE_MODEL_BASE_URL to the address of the one to use',
+    };
+  }
+
+  const [listedHome] = named;
+
+  if (listedHome !== undefined) {
     return pickFromListedHome(listedHome, settings, { homeModels, ...sandbox });
   }
 
@@ -243,23 +255,25 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
   return { kind: 'set', settings: { choice, home, homeModels, keyPath, ...sandbox } };
 }
 
-// The listed server that NIXIE_MODEL names, by its address, or by its API and model when no address is
-// set and no provider that nixie knows lists it.
-function findListedHome(
+// The listed servers that NIXIE_MODEL may name: by its API and model, and by its address when one is
+// set.
+function collectNamedHomes(
   homeModels: readonly ListedHomeModel[],
   settings: NixieEnvSettings,
-  listedAddress: string | null,
-): ListedHomeModel | null {
+): readonly ListedHomeModel[] {
   const baseURL = settings.NIXIE_MODEL_BASE_URL;
 
-  const found = homeModels.find(
+  return homeModels.filter(
     (home) =>
       home.profile.api === settings.NIXIE_MODEL_API &&
       home.profile.model === settings.NIXIE_MODEL &&
-      (baseURL === undefined ? listedAddress === null : home.profile.baseURL === baseURL),
+      (baseURL === undefined || toPlainAddress(home.profile.baseURL) === toPlainAddress(baseURL)),
   );
+}
 
-  return found ?? null;
+// One spelling for every way to write the same address.
+function toPlainAddress(baseURL: string): string {
+  return (URL.parse(baseURL)?.href ?? baseURL).replace(/\/+$/u, '');
 }
 
 const LISTED_ALREADY = ['NIXIE_MODEL_CREDENTIAL', 'NIXIE_MODEL_KEY_PATH', ...HOME_ONLY] as const;

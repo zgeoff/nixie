@@ -69,6 +69,7 @@ test('it takes each listed server with its key file, and sends pictures only to 
 
 test.each([
   ['by its address', { NIXIE_MODEL_BASE_URL: 'http://attic.example:11434/v1' }],
+  ['by another spelling of it', { NIXIE_MODEL_BASE_URL: 'http://ATTIC.example:11434/v1/' }],
   ['by its model alone', {}],
 ])('it starts on a listed server that the first model names %s', (_how, more) => {
   const ctx = setupTest();
@@ -89,6 +90,32 @@ test.each([
     },
   });
 });
+
+test.each([
+  ['a provider that nixie ships with', 'gpt-4.1', ['attic']],
+  ['another listed server', 'moss-7b', ['attic', 'shed']],
+])(
+  'it refuses a first model with no address when a listed server and %s have it',
+  (_what, model, ids) => {
+    const ctx = setupTest();
+
+    const picked = ctx.readPicked(
+      ids.map((id) => ({ ...ctx.attic, id, api: 'openai-responses', model })),
+      {
+        NIXIE_MODEL_API: 'openai-responses',
+        NIXIE_MODEL: model,
+        NIXIE_MODEL_EFFORT: 'medium',
+        NIXIE_MODEL_KEY_PATH: ctx.attic.key_path,
+      },
+    );
+
+    expect(picked).toStrictEqual({
+      kind: 'invalid',
+      issue:
+        'more than one server has the model that NIXIE_MODEL names, one of them in NIXIE_HOME_MODELS, so set NIXIE_MODEL_BASE_URL to the address of the one to use',
+    });
+  },
+);
 
 test('it refuses a second key file for a listed server', () => {
   const ctx = setupTest();
