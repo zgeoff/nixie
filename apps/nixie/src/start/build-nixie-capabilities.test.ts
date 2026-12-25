@@ -620,6 +620,11 @@ test('it lets a task be granted its tools in the table order, the code and compu
     'calls_list',
     'web_fetch',
     'web_search',
+    'mail_list',
+    'mail_read',
+    'mail_save_attachment',
+    'mail_send',
+    'mail_reply',
     'files_look',
   ]);
 });
@@ -801,6 +806,12 @@ test('it gives the conversation and a task their operations in order, the code o
       'calls.list',
       'web.fetch',
       'web.search',
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
+      'mail.send',
+      'mail.reply',
+      'mail.arrived',
       'instructions.list',
       'instructions.read',
       'instructions.edit',
@@ -924,6 +935,12 @@ test('it gives the conversation and a task their operations in order, the code o
       'calls.list',
       'web.fetch',
       'web.search',
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
+      'mail.send',
+      'mail.reply',
+      'mail.arrived',
       'files.look',
     ],
   });
@@ -971,7 +988,7 @@ test('it keeps code runs from the conversation and a task with no code runner, a
   });
 });
 
-test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, using the computer, starting a script, taking back a question, proposing a place, sending, reading and forgetting a text, reading back what tools returned, a fetch and a search of the web, the rules that nixie suggests or asks for as a task starts, a push to a browser, a ring, a brief, the list and a goodbye of a call, the triggers a wait names, the work in your Google accounts and their state as a turn begins, the look at a picture, and the work on the pictures of the library, which only a model needs', () => {
+test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, using the computer, starting a script, taking back a question, proposing a place, sending, reading and forgetting a text, reading back what tools returned, a fetch and a search of the web, reading and writing the mail of its own mailbox, the rules that nixie suggests or asks for as a task starts, a push to a browser, a ring, a brief, the list and a goodbye of a call, the triggers a wait names, the work in your Google accounts and their state as a turn begins, the look at a picture, and the work on the pictures of the library, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -1063,6 +1080,11 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'calls.goodbye',
     'web.fetch',
     'web.search',
+    'mail.read',
+    'mail.save-attachment',
+    'mail.send',
+    'mail.reply',
+    'mail.arrived',
     'files.look',
     'devices.issue-operator-code',
     'devices.sign-out-all',

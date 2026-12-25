@@ -473,9 +473,9 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - **The starter rules of features that the standard distribution doesn't have:**
   [mail](../features/mail.md), [the wallet](../features/wallet.md) and
   [coding](../features/coding.md).
-- **The lists of places and the offers on a card.** No feature fills `placeLists` or `cardOffers`,
-  so no rule can use `@known`, `@blocked`, `@owner` or `@assistant`, and no card offers "Mark
-  known".
+- **The list `@assistant`.** No feature fills it, so no rule can use it. [Mail](../features/mail.md)
+  brings it. [Places](../features/places.md) fills `@known`, `@blocked` and `@owner` in
+  `placeLists`, and `cardOffers` with the offer to mark a place known.
 - **The effects that need a tap for a locked secret.** No feature has one yet.
 - Two of v1's tests have no v2 test: a screen click on another host is left to ask, and a card
   offers to mark one place known and offers none for two places.

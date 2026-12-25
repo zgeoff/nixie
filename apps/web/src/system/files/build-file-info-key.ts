@@ -1,4 +1,4 @@
-import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { buildOperationKey } from '../act/build-operation-query.ts';
 
 // A file's facts, cached under files.open, so a watch on that operation reads them again.
 export function buildFileInfoKey(fileID: string) {
