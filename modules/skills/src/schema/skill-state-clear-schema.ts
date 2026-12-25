@@ -8,5 +8,3 @@ export const skillStateClearSchema = z.object({
   // whether the user approved it on a card
   isAsked: z.boolean().optional(),
 });
-
-export type SkillStateClear = z.infer<typeof skillStateClearSchema>;
