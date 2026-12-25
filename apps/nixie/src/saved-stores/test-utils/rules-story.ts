@@ -190,6 +190,6 @@ async function writeTaskRules(nixie: StoryNixie): Promise<void> {
 
   const taskID = createdTask.parse(created).taskID;
 
-  await nixie.act('rules.grant-task', { taskID });
+  await nixie.act('rules.grant', { subject: { type: 'tasks.task', id: taskID } });
   await nixie.act('tasks.stop', { taskID });
 }

@@ -95,7 +95,7 @@ function setupTest() {
     opened,
     begins,
     finishes,
-    show: (isNewlySignedIn: boolean, modules: readonly WebModule[] = []) =>
+    show: (isNewlySignedIn: boolean, modules: readonly WebModule<string>[] = []) =>
       render(<PasskeyGate desk={desk} isNewlySignedIn={isNewlySignedIn} />, { nixie, modules }),
   };
 }

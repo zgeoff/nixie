@@ -172,7 +172,12 @@ async function runOpenedRequest(
     });
 
     const quoted = run.runtime.readsQuoted
-      ? await readQuotedSubjects(tx, threadID, sending.built.sentIDs)
+      ? await readQuotedSubjects(
+          tx,
+          threadID,
+          sending.built.sentIDs,
+          run.runtime.files?.subjectType ?? null,
+        )
       : [];
 
     return {

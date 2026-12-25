@@ -80,7 +80,7 @@ export async function readCreatePlan(
           key: named?.task.task_id ?? NEW_KEY,
           when: input.when,
           cause,
-          ...pickWaitOperations(actions, input.when.on),
+          ...pickWaitOperations(actions, input.when.on, parts.options.time),
         });
 
   if (refused !== null) {

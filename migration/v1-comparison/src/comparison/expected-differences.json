@@ -33,7 +33,7 @@
   ],
   "differences": [
     {
-      "what": "v1 and v2 word the conversation's system prompt differently. v2's names no persona until the user writes one, has no line on moments, doesn't say to talk to tasks with a tool, says that each file a marker names isn't the user's own words, where v1 names each image and each audio file, says the same of what a reminder delivers as of what a task sends, names no task-message element, and says that the names and reports tasks_list returns are data",
+      "what": "v1 and v2 word the conversation's system prompt differently. v2's names no persona until the user writes one, has no line on moments, doesn't say to talk to tasks with a tool, says that each dropped image, audio file or other file a marker names isn't the user's own words, where v1 names each image and each audio file, says that a reminder doesn't say who set it and reads as a note, names no task-message element, and says that the names and reports in a list of tasks are data",
       "why": {
         "kind": "step",
         "step": "10c"
@@ -50,7 +50,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the system prompt",
-          "digest": "20f6c15a3182",
+          "digest": "4923a7dbeb57",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1354,7 +1354,7 @@
       ]
     },
     {
-      "what": "v2 creates every task with tasks_create, now or on a trigger, one-off or ongoing, where v1 starts, defines and closes one with a tool for each. Its task and time tools have names and words of their own, a task's rules come as one rules_grant_task card, and v2 has no task_report, because a task's final answer is its report",
+      "what": "v2 creates every task with tasks_create, now or on a trigger, one-off or ongoing, where v1 starts, defines and closes one with a tool for each. Its task and time tools have names and words of their own, a task's rules come as one rules_grant card, and v2 has no task_report, because a task's final answer is its report",
       "why": {
         "kind": "decision",
         "decision": "One operation, tasks.create, makes every task, one-off or ongoing, with a wait that starts it. tasks.stop is v1's task.close"
@@ -1455,7 +1455,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "3a98f254c491",
+          "digest": "8b31a5a179d4",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1482,8 +1482,8 @@
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool rules_grant_task",
-          "digest": "72091ebcc3e5",
+          "part": "the tool rules_grant",
+          "digest": "4719800aaa2e",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1793,7 +1793,7 @@
       ]
     },
     {
-      "what": "v1 and v2 word the task's system prompt differently. v2's names no persona until the user writes one, and says that the task's final answer is its report. It asks a task that ends with its report to do what its brief asks, with no word of a later message. It names no tool for sending a message, and leaves out that a turn may send nothing. It names the system-message elements of type task-messages, for another task, and of type message, for the conversation, where v1 names task-message for both. It says nothing of the list of tasks, which a task can't read in v2",
+      "what": "v1 and v2 word the task's system prompt differently. v2's names no persona until the user writes one, and says that the task's final answer is its report. It asks a task that ends with its report to do what its brief asks, with no word of a later message. It names no tool for sending a message, and leaves out that a turn may send nothing. It says that a task which only waits for an approval stays open. It names the system-message elements of type task-messages, for another task, and of type message, for the conversation, where v1 names task-message for both. It says nothing of the list of tasks, which a task can't read in v2",
       "why": {
         "kind": "step",
         "step": "10c"
@@ -1810,7 +1810,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the system prompt",
-          "digest": "f5faea01132c",
+          "digest": "7eb051288cc4",
           "steps": [6]
         }
       ]
@@ -2014,7 +2014,7 @@
       ]
     },
     {
-      "what": "v1's request for a summary names the persona, the pinned memory and event IDs, and v2's names message IDs and neither of the others",
+      "what": "v1's request for a summary names the persona, the pinned memory and event IDs, and v2's names message IDs and neither of the others, and asks for the ID of anything saved that holds a position, where v1 asks for a memory item's",
       "why": {
         "kind": "step",
         "step": "10c"
@@ -2031,7 +2031,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "1fc52ffd0ccb",
+          "digest": "99665e3a4914",
           "steps": [10]
         }
       ]

@@ -10,7 +10,26 @@ function setupTest() {
     look: 'return nixie.reminders.list({})',
     set: "return nixie.reminders.set({ name: 'Ferns', note: 'Water them', when: { at: '2031-03-03T09:30:00' } })",
     menu: buildMenuSurface({ operation: 'reminders.list', toolName: 'reminders_list', input: {} }),
-    regular: createToolSurface({ startsLoaded: ['reminders.list', 'reminders.set'] }),
+    regular: createToolSurface(),
+
+    // What the regular tools say, and what execute says of each function. A tool and its function have
+    // names of their own, so each name reads the same here.
+    readDescriptions: (tools: readonly { name: string; description: string }[]) => {
+      const names = /nixie(?:\.\w+){2}|\b[a-z]+(?:_[a-z]+)+\b/gu;
+      const program = tools.find((tool) => tool.name === 'execute')?.description ?? '';
+
+      return {
+        regular: tools
+          .filter((tool) => !/^(?:execute|tool_search)/u.test(tool.name))
+          .map((tool) => tool.description.replaceAll(names, '<name>'))
+          .toSorted(),
+        execute: program
+          .split('\n')
+          .filter((line) => line.startsWith('nixie.'))
+          .map((line) => line.slice(line.indexOf(' — ') + 3).replaceAll(names, '<name>'))
+          .toSorted(),
+      };
+    },
     start: async (picked: PickedSmall) => {
       const small = await startPickedSmall(picked);
 
@@ -57,7 +76,21 @@ test('it gives a model the regular tools alone, with nothing of execute', async 
     asked,
     isSet: small.readWords().includes('Ferns'),
   }).toStrictEqual({
-    tools: ['reminders_list', 'reminders_set', 'tool_search'],
+    tools: [
+      'parcels_redirect',
+      'parcels_track',
+      'proposals_withdraw',
+      'reminders_cancel',
+      'reminders_edit',
+      'reminders_list',
+      'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
+      'results_read',
+      'triggers_list',
+      'triggers_stop',
+      'tool_search',
+    ],
     listed: '{"reminders":[],"next":null}',
     unknown: 'You have no tool named execute. Search for one with tool_search.',
     isScriptFound: false,
@@ -148,8 +181,18 @@ test('it gives a model both, and the search of the regular tools finds none of e
     unknown,
   }).toStrictEqual({
     tools: [
+      'parcels_redirect',
+      'parcels_track',
+      'proposals_withdraw',
+      'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
+      'results_read',
+      'triggers_list',
+      'triggers_stop',
       'tool_search',
       'execute',
       'execute_result',
@@ -160,6 +203,24 @@ test('it gives a model both, and the search of the regular tools finds none of e
     isScriptFound: false,
     unknown: 'You have no tool named garden_rake. Search for one with tool_search.',
   });
+});
+
+test('it shows in execute every regular tool, each with the same description', async () => {
+  const ctx = setupTest();
+
+  const small = await ctx.start({
+    listSurfaces: (execute) => [ctx.regular, execute.surface],
+    hasScripts: true,
+  });
+
+  small.script({ text: 'Nothing yet.' });
+
+  await small.tell('What are my reminders?');
+
+  const shown = ctx.readDescriptions(small.readTools());
+
+  expect(shown.execute).toStrictEqual(shown.regular);
+  expect(shown.execute).not.toBeEmpty();
 });
 
 test('it takes a third surface beside the two, and changes neither', async () => {
@@ -182,8 +243,18 @@ test('it takes a third surface beside the two, and changes neither', async () =>
     results: small.readResults(),
   }).toStrictEqual({
     tools: [
+      'parcels_redirect',
+      'parcels_track',
+      'proposals_withdraw',
+      'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
+      'results_read',
+      'triggers_list',
+      'triggers_stop',
       'tool_search',
       'execute',
       'execute_result',

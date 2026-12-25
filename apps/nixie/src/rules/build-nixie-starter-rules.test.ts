@@ -94,7 +94,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         | 'memory.forget'
         | 'rules.list-standing'
         | 'rules.propose-mandate'
-        | 'rules.grant-task',
+        | 'rules.grant',
       input: unknown,
     ) =>
       nixie.host
@@ -586,7 +586,7 @@ test('it asks you before the assistant writes a task the rules it needs, under y
   const rule = await ctx.writeRule({
     name: 'grant away',
     ruling: 'allow',
-    effects: ['rules.grant-task'],
+    effects: ['rules.grant'],
   });
 
   invariant(rule.kind === 'done', `the rule write ended ${rule.kind}`);
@@ -598,7 +598,10 @@ test('it asks you before the assistant writes a task the rules it needs, under y
     actions: ['notebook_forget'],
   });
 
-  const granted = await ctx.actAsAssistant('rules.grant-task', { taskID: created.taskID });
+  const granted = await ctx.actAsAssistant('rules.grant', {
+    subject: { type: 'tasks.task', id: created.taskID },
+  });
+
   const questions = await ctx.readQuestions('open');
 
   expect({ rules: created.rules, granted: granted.kind, questions }).toStrictEqual({
@@ -606,7 +609,7 @@ test('it asks you before the assistant writes a task the rules it needs, under y
     granted: 'asked',
     questions: expect.objectContaining({
       kind: 'done',
-      value: [expect.objectContaining({ operation: 'rules.grant-task' })],
+      value: [expect.objectContaining({ operation: 'rules.grant' })],
     }),
   });
 });

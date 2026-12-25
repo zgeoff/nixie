@@ -51,7 +51,7 @@ flowchart LR
 | Lets one text settle one send only                                                | kept        | `foundID`, below                                                                                                                                                                                                                                                                                                                                                             |
 | Records a payment that may have gone as unconfirmed, and asks nobody              | kept        | `whenUnknown: 'fail'`, below                                                                                                                                                                                                                                                                                                                                                 |
 | Ends a request to a tool server at 60 seconds                                     | changed     | The limit stays the default. A server that says it is still working is asked again later                                                                                                                                                                                                                                                                                     |
-| Lets you say that an unknown send did not happen, and shows when each attempt ran | changed     | The card offers "Send it again", "It happened" and "Drop it", and counts the tries. "It did not happen" comes with [spending](../features/spending.md), which has a charge to give back                                                                                                                                                                                      |
+| Lets you say that an unknown send did not happen, and shows when each attempt ran | changed     | The card offers "Send it again", "It happened" and "Drop it", and counts the tries. "It did not happen" goes, because no action with a charge raises this card                                                                                                                                                                                                               |
 
 ## Contracts
 
@@ -167,23 +167,14 @@ send: {
 }
 ```
 
-**A tool of an outside server.** The attempt lasts seconds, and the work an hour.
+**A tool of an outside server.** Only a tool that reads, by the word of a server you trust, may be
+called again.
 
 ```ts
 send: {
   intent, // holds the form of the tool that you approved; the attempt refuses when it has changed
   retry: { kind: server.isHintTrusted && tool.isReadOnly ? 'repeatable' : 'never' },
-  attempt: async (intent, context) => {
-    const reply = await client.callTool(context.network, intent);
-    if (reply.kind !== 'working') return reply.result;
-
-    await context.write((tx) => mcp.writeTask(tx.wired, context.key, reply.taskID));
-    throw new StillWorkingError({ lookAtMs: reply.pollAtMs });
-  },
-  probe: async (_intent, context) => {
-    const taskID = await context.read((tx) => mcp.readTask(tx.wired, context.key));
-    return taskID === null ? { kind: 'unknown' } : client.readTask(context.network, taskID);
-  },
+  attempt: (intent, context) => client.callTool(context.network, intent),
   record,
 }
 ```

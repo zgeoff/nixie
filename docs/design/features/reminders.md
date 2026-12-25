@@ -15,11 +15,11 @@ const set = await you.act('reminders.set', {
   when: { schedule: { repeat: { frequency: 'weekly', byDay: ['tue'], at: ['19:00'] } } },
 }); // or when: { at: 1799175600000 }
 // { reminderID, timing: 'every Tuesday at 19:00 (Europe/Lisbon)',
-//   nextAtMs: [1799175600000, 1799780400000, 1800385200000] }
+//   next: ['2027-01-05T19:00+00:00', '2027-01-12T19:00+00:00', '2027-01-19T19:00+00:00'] }
 
 await you.act('reminders.edit', { reminderID, note: 'Bins, and the green one' }); // the time stays
-await you.act('reminders.skip', { reminderID }); // { skippedAtMs, nextAtMs }
-await you.act('reminders.snooze', { reminderID, untilMs }); // { nextAtMs }
+await you.act('reminders.skip', { reminderID }); // { skipped, next }
+await you.act('reminders.snooze', { reminderID, untilMs }); // { next }
 await you.act('reminders.cancel', { reminderID });
 await you.act('reminders.list', {}); // { reminders, next }, the one set last first
 await you.act('reminders.forget', { reminderID });
@@ -66,34 +66,36 @@ that `reminders_set` and `reminders_list` have today send every repeat to `trigg
 - **Lateness counts to when the reminder came,** in the assistant's view and in yours. For the
   assistant, v1 also counts the time that a reminder then waits to be read. You lose that part: a
   reminder that comes on time while the conversation is busy, or while its model is down, doesn't
-  say that it waited. It still says what time it was set for, and the assistant sees when it came.
+  say that it waited. In v2 the words of a message are settled as it is delivered, before nixie
+  knows when it will be read. The message still says what time it was set for, and the assistant
+  sees when it came.
 - **Related memories arrive as context after the step,** and no longer inside the result. Reminders
   then never learn that memory exists. [Memory](memory.md) lists the changes that it looks them up
   for.
 - **An hourly repeat waits for its start date.** "Every hour from 1 March" starts on 1 March.
-- **A single time that the clocks skip or repeat is refused.** v1 picks a time for you. The
-  assistant can ask you, or [add an offset](../../architecture/times.md#the-users-zone).
+- **A single time that the clocks skip or repeat is refused.** This was asked for. v1 picks a time
+  for you. The assistant can ask you, or
+  [add an offset](../../architecture/times.md#the-users-zone).
 - **A snoozed reminder is late only against the time you moved it to.** v1 counts from the time
   before the snooze.
-- **The next times in a result read in your zone,** as every time in a result does. v1 gives them in
-  the reminder's own zone, when it has one. The timing in words still names that zone.
 - **An app turns reminders off by
   [not wiring them](../../decisions/0057-every-optional-feature-has-a-switch.md),** and v1 by a
-  setting. In v1, a time that came due while they were off is skipped. Here a one-time reminder
-  comes late once they are back, and says how late, so none is lost.
+  setting. An app in v2 chooses its features in code. In v1, a time that came due while they were
+  off is skipped. Here a one-time reminder comes late once they are back, and says how late, so none
+  is lost.
 
-These are additions, which v1 doesn't have:
+Two things are additions, and both were asked for:
 
 - **You can forget a reminder.** A forget takes the reminder, its timer and the messages it
   delivered.
 - **A task can set and change reminders.** In v1 a task can only list them. Your rules are the limit
   on a task, and whoever starts one can still leave these actions out. The reminder arrives in the
   conversation, whoever set it.
-- **A reminder whose words can't be read stays on the list,** marked, so that you can cancel or
-  forget it.
 
 Everything else stays as in v1. These are easy to overlook:
 
+- A reminder whose words can't be read isn't on the list, because it has no text to show.
+- The next times in a result read in the reminder's own zone, when it has one, and else in yours.
 - New words alone keep the schedule going, with a skipped or snoozed time.
 - A repeat can have hours of its own, such as 09:00 to 17:00, and it can skip a time that was
   missed.
@@ -104,7 +106,11 @@ Everything else stays as in v1. These are easy to overlook:
 - The assistant reads a long list in pages. The page in the web client shows it whole.
 - The message gives the time it was set for in the reminder's own zone, when it has one.
 - One press on the page cancels a reminder, with no second question.
-- The least time between two times of a repeat stays an option of the app, 15 minutes by default.
+- No change to a reminder asks you, whether it sets, edits, moves, snoozes, skips or cancels one. An
+  edit that moves one counts as undoable for your rules, because another edit moves it back. A
+  snooze doesn't.
+- The setting `reminders_min_gap_minutes` holds the least time between two times of a repeat, 15
+  minutes by default. It stands in [the settings file](deployment.md#images-and-settings).
 
 ### What shouldn't come along
 
@@ -145,7 +151,7 @@ await tx.append({ kind: 'reminders.delivered', subject: reminder, payload: {} })
 const reminding = createReminders({
   threadID: CONVERSATION_THREAD_ID,
   readZone: threading.readZone,
-  minGapMinutes: 15, // NEW, this feature's: the least time between two times of a repeat
+  minGapMinutes: settings.reminders_min_gap_minutes, // NEW, this feature's: 15 by default
 });
 
 // Who may call what. `threads` is the conversation and the tasks.
@@ -174,13 +180,14 @@ const when = z.union([
   z.strictObject({ schedule: scheduleSchema }), // from @heynixie/timers
 ]);
 
-type Changed = { reminderID: string; timing: string; nextAtMs: number[] }; // up to 3 times
+// next: up to 3 times as text, in the schedule's zone, such as '2027-01-05T19:00+01:00'
+type Changed = { reminderID: string; timing: string; next: string[] };
 
 type Listed = {
   reminderID: string;
-  name: string | null; // both null when the record can't be read
-  note: string | null;
-  timing: string | null; // formatTiming, from @heynixie/timers
+  name: string;
+  note: string;
+  timing: string; // formatTiming, from @heynixie/timers
   state: 'scheduled' | 'delivered';
   nextAtMs: number | null;
   cameAtMs: number[]; // the last 3 times it came, oldest first
@@ -191,7 +198,7 @@ type Listed = {
 | ------------------ | ------------------------------------ | ------------------------------------- | -------- |
 | `reminders.set`    | `name`, `note`, `when`               | `Changed`                             | yes      |
 | `reminders.edit`   | `reminderID`, any of the three above | `Changed`                             | yes      |
-| `reminders.skip`   | `reminderID`                         | `Changed`, and `skippedAtMs`          | no       |
+| `reminders.skip`   | `reminderID`                         | `Changed`, and `skipped`              | no       |
 | `reminders.snooze` | `reminderID`, `untilMs`              | `Changed`                             | no       |
 | `reminders.cancel` | `reminderID`                         | `{ reminderID }`                      | no       |
 | `reminders.list`   | `after`, for a later page            | `{ reminders: Listed[], next }`       | a read   |
@@ -203,9 +210,10 @@ type Listed = {
 - The name and the note need at least one character that isn't a space. Both are
   `field.modelText()`, in the input, the list and the message, because the assistant writes them.
 - `list` returns the reminders still to come and the one-time ones that came in the last 24 hours.
-  It leaves out the cancelled ones. It sorts by `set_seq`, the highest first. `pickPageEntries` from
-  `@heynixie/threads` cuts a page at 20,000 bytes and always gives at least one reminder. `next` is
-  the last one's `set_seq`, or null on the last page, and the next call passes it as `after`.
+  It leaves out the cancelled ones and any whose words can't be read. It sorts by `set_seq`, the
+  highest first. `pickPageEntries` from `@heynixie/threads` cuts a page at 20,000 bytes and always
+  gives at least one reminder. `next` is the last one's `set_seq`, or null on the last page, and the
+  next call passes it as `after`.
 - Every caller sees every reminder. The option `seesAll` and the stored `ownerID` go, because the
   conversation and the tasks act as one actor, so the two only hide your own reminders from the
   assistant.
@@ -214,15 +222,14 @@ type Listed = {
 that has passed, an edit that passes none of its three fields, and what `checkSchedule` refuses, in
 its own sentence. The other refusals carry a `kind` and a `sentence`, as `time.skip` does:
 
-| Kind                           | When                                                                                     |
-| ------------------------------ | ---------------------------------------------------------------------------------------- |
-| `not-found`                    | no reminder has the ID                                                                   |
-| `delivered`, `cancelled`       | it came, or was cancelled, so nothing but a forget works on it                           |
-| `comes-once`                   | a skip or a snooze of a one-time reminder. Edit or cancel it                             |
-| `past`, `not-later`, `too-far` | a snooze, by `checkPostpone`. The last two name the time in the way                      |
-| `past`                         | a set or an edit that you approve after its time                                         |
-| `no-next-time`                 | a skip or a snooze of a repeat with no time left                                         |
-| `unreadable`                   | an edit, a skip or a snooze of a reminder whose words can't be read. Cancel or forget it |
+| Kind                           | When                                                                |
+| ------------------------------ | ------------------------------------------------------------------- |
+| `not-found`                    | no reminder has the ID, or its words can't be read                  |
+| `delivered`, `cancelled`       | it came, or was cancelled, so nothing but a forget works on it      |
+| `comes-once`                   | a skip or a snooze of a one-time reminder. Edit or cancel it        |
+| `past`, `not-later`, `too-far` | a snooze, by `checkPostpone`. The last two name the time in the way |
+| `past`                         | a set or an edit that you approve after its time                    |
+| `no-next-time`                 | a skip or a snooze of a repeat with no time left                    |
 
 **Cards.** Each shows the name, the note, the time in words and the next time. On a set or an edit
 you can change the name, the note and a single time, and a schedule shows in words only. A card for
@@ -314,11 +321,11 @@ hourly repeat on its start date. What is left:
 3. Import v1's repeats, in `migration/v1-reminders`. Today one that still waits stops
    [the whole import](import-from-v1.md). Bring over the name, the note, the schedule and the last 3
    times it came. Then set its timer as you, with one `reminders.edit` that starts from the time v1
-   last handled. The timers count from now when that time is still to come, as it is after a skip in
-   v1, so skip each time up to it with `reminders.skip`. Then move a snoozed time with
-   `reminders.snooze`. Your activity shows these actions for each repeat. The import stops on a
-   snooze that ended after v1 stopped, because a snooze refuses a past time. The refusal says to
-   start v1 and let the reminder come.
+   last handled. The timers never start later than now, so when v1 skipped a time that is still to
+   come, skip each time up to it with `reminders.skip`. Then move a snoozed time with
+   `reminders.snooze`. Your activity shows these actions for each repeat. When a snooze ended after
+   v1 stopped, snooze that time to a moment just after the import, so the reminder comes at the
+   first start. Without the snooze, a repeat that is late by more than half its interval is dropped.
 4. Change the grants, the starter rule and the tools' words in `apps/nixie`, and the grants in
    `apps/small`. Take `seesAll` out of both.
 5. Finish the page. Take the two entries on reminders out of `expected-differences.json` in

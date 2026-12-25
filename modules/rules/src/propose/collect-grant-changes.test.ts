@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
+import { ruleBodySchema } from '../schema/rule-body-schema.ts';
 import { buildMockStoredRule } from '../test-utils/build-mock-stored-rule.ts';
 import type { RuleBody } from '../types.ts';
-import { collectTaskRuleChanges } from './collect-task-rule-changes.ts';
+import { collectGrantChanges } from './collect-grant-changes.ts';
 
 test('it excepts the task from each fixed ask rule its runs meet', () => {
   const ask = buildMockStoredRule({ name: 'ask-in-runs', ruling: 'ask', cause: ['tasks.run'] });
@@ -13,10 +14,10 @@ test('it excepts the task from each fixed ask rule its runs meet', () => {
   });
 
   expect(
-    collectTaskRuleChanges({
+    collectGrantChanges({
       consent: { alwaysAsk: [], neverStanding: [] },
       rules: [ask, allow],
-      task: { type: 'tasks.task', id: 'tidy-notes' },
+      subject: { type: 'tasks.task', id: 'tidy-notes' },
       runType: 'tasks.run',
       actorID: 'assistant',
       operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
@@ -54,10 +55,10 @@ test('it proposes one allow for the task that lists each operation no standing a
   });
 
   expect(
-    collectTaskRuleChanges({
+    collectGrantChanges({
       consent: { alwaysAsk: [], neverStanding: [] },
       rules: [allow],
-      task: { type: 'tasks.task', id: 'tidy-notes' },
+      subject: { type: 'tasks.task', id: 'tidy-notes' },
       runType: 'tasks.run',
       actorID: 'assistant',
       operations: [
@@ -100,10 +101,10 @@ test.each<[string, Partial<RuleBody>]>([
     ...extra,
   });
 
-  const proposed = collectTaskRuleChanges({
+  const proposed = collectGrantChanges({
     consent: { alwaysAsk: [], neverStanding: [] },
     rules: [allow],
-    task: { type: 'tasks.task', id: 'tidy-notes' },
+    subject: { type: 'tasks.task', id: 'tidy-notes' },
     runType: 'tasks.run',
     actorID: 'assistant',
     operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
@@ -130,10 +131,10 @@ test('it lists an operation that a deny or a rule on impact may still stop, and 
   const allow = buildMockStoredRule({ name: 'allow-all', ruling: 'allow' });
 
   expect(
-    collectTaskRuleChanges({
+    collectGrantChanges({
       consent: { alwaysAsk: [], neverStanding: [] },
       rules: [undo, deny, allow],
-      task: { type: 'tasks.task', id: 'weekly-mail' },
+      subject: { type: 'tasks.task', id: 'weekly-mail' },
       runType: 'tasks.run',
       actorID: 'assistant',
       operations: [{ operation: 'mail.send', effects: ['mail.send'] }],
@@ -152,10 +153,10 @@ test('it leaves an ask rule on a thing the action uses as it is, and lists the o
   const allow = buildMockStoredRule({ name: 'allow-all', ruling: 'allow' });
 
   expect(
-    collectTaskRuleChanges({
+    collectGrantChanges({
       consent: { alwaysAsk: [], neverStanding: [] },
       rules: [ask, allow],
-      task: { type: 'tasks.task', id: 'weekly-seeds' },
+      subject: { type: 'tasks.task', id: 'weekly-seeds' },
       runType: 'tasks.run',
       actorID: 'assistant',
       operations: [{ operation: 'wallet.pay', effects: ['wallet.pay'] }],
@@ -167,10 +168,10 @@ test('it leaves an ask rule on a thing the action uses as it is, and lists the o
 test('it leaves a rule that cannot be read out of the changes', () => {
   const damaged = { ...buildMockStoredRule({ name: 'damaged', ruling: 'ask' }), body: null };
 
-  const proposed = collectTaskRuleChanges({
+  const proposed = collectGrantChanges({
     consent: { alwaysAsk: [], neverStanding: [] },
     rules: [damaged],
-    task: { type: 'tasks.task', id: 'tidy-notes' },
+    subject: { type: 'tasks.task', id: 'tidy-notes' },
     runType: 'tasks.run',
     actorID: 'assistant',
     operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
@@ -190,10 +191,10 @@ test('it excepts the task from a fixed ask rule that names the actor its runs ac
 
   const allow = buildMockStoredRule({ name: 'allow-notes', ruling: 'allow' });
 
-  const proposed = collectTaskRuleChanges({
+  const proposed = collectGrantChanges({
     consent: { alwaysAsk: [], neverStanding: [] },
     rules: [ask, allow],
-    task: { type: 'tasks.task', id: 'tidy-notes' },
+    subject: { type: 'tasks.task', id: 'tidy-notes' },
     runType: 'tasks.run',
     actorID: 'assistant',
     operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
@@ -207,10 +208,10 @@ test('it lists an operation a fixed deny refuses in every run', () => {
   const deny = buildMockStoredRule({ name: 'no-mail', ruling: 'deny', effects: ['mail.send'] });
 
   expect(
-    collectTaskRuleChanges({
+    collectGrantChanges({
       consent: { alwaysAsk: [], neverStanding: [] },
       rules: [deny],
-      task: { type: 'tasks.task', id: 'weekly-mail' },
+      subject: { type: 'tasks.task', id: 'weekly-mail' },
       runType: 'tasks.run',
       actorID: 'assistant',
       operations: [{ operation: 'mail.send', effects: ['mail.send'] }],
@@ -245,10 +246,10 @@ test('it proposes an allow only for what the allow that stands for the task does
     impact: { destinations: 'none' },
   });
 
-  const proposed = collectTaskRuleChanges({
+  const proposed = collectGrantChanges({
     consent: { alwaysAsk: [], neverStanding: [] },
     rules: [standing],
-    task: { type: 'tasks.task', id: 'tidy-notes' },
+    subject: { type: 'tasks.task', id: 'tidy-notes' },
     runType: 'tasks.run',
     actorID: 'assistant',
     operations: [
@@ -264,10 +265,10 @@ test('it proposes an allow only for what the allow that stands for the task does
 test('it grants no effect that gets no standing rule, and lists what may still ask', () => {
   const ask = buildMockStoredRule({ name: 'ask-clicks', ruling: 'ask', effects: ['page.click'] });
 
-  const proposed = collectTaskRuleChanges({
+  const proposed = collectGrantChanges({
     consent: { alwaysAsk: ['vault.add-site'], neverStanding: ['page.click', 'page.fill'] },
     rules: [ask],
-    task: { type: 'tasks.task', id: 'tidy-notes' },
+    subject: { type: 'tasks.task', id: 'tidy-notes' },
     runType: 'tasks.run',
     actorID: 'assistant',
     operations: [
@@ -296,4 +297,18 @@ test('it grants no effect that gets no standing rule, and lists what may still a
     mayStillAsk: ['page.click', 'page.use', 'vault.add-site'],
     refused: [],
   });
+});
+
+test('it proposes an allow whose name a rule may have, for a subject with a long ID', () => {
+  const proposed = collectGrantChanges({
+    consent: { alwaysAsk: [], neverStanding: [] },
+    rules: [],
+    subject: { type: 'garden.bed', id: 'b'.repeat(200) },
+    runType: 'garden.visit',
+    actorID: 'assistant',
+    operations: [{ operation: 'garden.sow', effects: ['garden.sow'] }],
+    atMs: 0,
+  });
+
+  expect(ruleBodySchema.safeParse(proposed.changes[0]?.body).success).toBeTrue();
 });

@@ -5,7 +5,7 @@ import { REMINDER_SUBJECT_TYPE } from './constants.ts';
 import { nameReminderSubject } from './name-reminder-subject.ts';
 import { RemindersPage } from './reminders-page.tsx';
 
-export const remindersModule: WebModule = {
+export const remindersModule: WebModule<'reminders'> = {
   name: 'reminders',
   nav: [{ label: 'Reminders', to: '/reminders' }],
   needs: ['reminders.list'],
