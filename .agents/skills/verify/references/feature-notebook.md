@@ -44,8 +44,8 @@ bun verify browser click --role button --name 'Open'
 bun verify browser snapshot --until-text 'Dear diary, it snowed.'
 ```
 
-Before you tick "Show private", read the list, which leaves the private note out. A note's page
-shows its short ID, such as `nte_4k2p`.
+Before you tick "Show private", check that the list leaves the private note out. Read a note's short
+ID, such as `nte_4k2p`, on its page.
 
 To make the assistant do anything else to a note, such as edit it or link it, queue the tool call
 with `--tool-calls`, and send a message:
@@ -86,7 +86,7 @@ bun verify model received --text 'forgot note <short ID>'
 
 To have the assistant ask to forget a note, queue the request with its long ID, and send a message.
 Then approve the card as the [approvals map](feature-approvals.md) says, and open the note's page
-again. Expect: "No note has this ID.":
+again. Expect "No note has this ID.":
 
 ```wringer
 bun verify action script-reply --forget-note '<note ID>' --text 'I asked you about that note.'
@@ -96,7 +96,7 @@ bun verify action script-reply --forget-note '<note ID>' --text 'I asked you abo
 
 - When your change touches private notes, look for the private note's words, with "Show private"
   off, in the list, a search, the page of a note linked with it, "Check", `/activity` and
-  `/approvals`.
+  `/approvals`. Expect them in none of these.
 - `--notebook` queues every reply of one turn: the writes, a link between the notes, and the closing
   text.
 - The address holds "Show private". When you open a page by its plain address, "Show private" is
