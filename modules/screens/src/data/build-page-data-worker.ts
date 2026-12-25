@@ -140,7 +140,7 @@ async function runSite(
       continue;
     }
 
-    const run = await runSource(context, parts.options.scanText, target.url);
+    const run = await runSource(context, parts.options, target.url);
     const doneAtMs = await context.read((tx) => Promise.resolve(tx.nowMs));
 
     writeRun(parts, schedules, { target, run, nowMs: doneAtMs });

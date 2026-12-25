@@ -11,6 +11,7 @@ import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
+import { isPublicHost } from '@heynixie/network';
 import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
 import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
@@ -270,6 +271,8 @@ export function buildNixieFeatures(
     },
     packageRegistry: parts.screensPackageRegistry ?? PACKAGE_REGISTRY,
     scanText: secretsService.scanText,
+    isPublicSite: (site) =>
+      parts.network?.localOrigins.has(site) !== true && isPublicHost(new URL(site).hostname),
   });
 
   const backups = createBackups({

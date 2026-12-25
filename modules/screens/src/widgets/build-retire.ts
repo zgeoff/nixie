@@ -25,17 +25,21 @@ export function buildRetire(kit: ScreensKit, parts: ScreensParts) {
 
     const places = await readPlaces(tx, parts);
 
-    const used = places.filter((place) => found.instanceIDs.includes(place.instanceID));
-    const words = [...new Set(used.map((place) => place.words))];
+    const uses = [
+      ...found.activeNames.map((name) => `${name} is not retired`),
+      ...places
+        .filter((place) => found.instanceIDs.includes(place.instanceID))
+        .map((place) => place.words),
+    ];
 
-    return words.length === 0
+    return uses.length === 0
       ? ({ kind: 'ready', found } as const)
-      : refuse({ kind: 'in-use', places: words });
+      : refuse({ kind: 'in-use', places: [...new Set(uses)] });
   };
 
   return kit.operation({
     description:
-      'Puts a widget or one instance out of the way. Use it for one that no screen should show again. It refuses one that a screen or a saved layout still holds, and says where. Everything of it stays, and screens_restore brings it back.',
+      'Puts a widget or one instance out of the way. Use it for one that no screen should show again. Retire each instance of a widget before the widget. It refuses an instance that a screen or a saved layout still holds, and says where. Everything of it stays, and screens_restore brings it back.',
     input,
     output: z.null(),
     refusal: z.discriminatedUnion('kind', [refusals.missing, refusals.inUse]),
@@ -92,6 +96,9 @@ type FoundTarget = {
 
   // those that count as a use of it
   readonly instanceIDs: readonly string[];
+
+  // the instances of a widget that go before it does
+  readonly activeNames: readonly string[];
 } & (
   | { readonly kind: 'widget'; readonly revision: number }
   | { readonly kind: 'instance'; readonly widgetID: string }
@@ -113,6 +120,7 @@ async function readTarget(
           name: instance.name,
           isRetired: instance.isRetired,
           instanceIDs: [instance.instanceID],
+          activeNames: [],
           widgetID: instance.widgetID,
         };
   }
@@ -128,6 +136,9 @@ async function readTarget(
         name: revision.body.name,
         isRetired: revision.isRetired,
         instanceIDs: instances.map((instance) => instance.instanceID),
+        activeNames: instances
+          .filter((instance) => !instance.isRetired)
+          .map((instance) => instance.name),
         revision: revision.revision,
       };
 }

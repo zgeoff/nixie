@@ -320,3 +320,22 @@ test('it sends a large body in parts that add up to it', async () => {
 
   expect([read.body === body, read.end]).toMatchObject([true, { kind: 'whole' }]);
 });
+
+test('it stops fetching from a site that is no longer one on the internet', async () => {
+  const ctx = await setupTest();
+
+  const url = 'https://tides.example/a';
+
+  const shown = await ctx.showSources({ url });
+
+  ctx.privateSites.add('https://tides.example');
+
+  await ctx.runFetches();
+
+  const read = await shown.readData(url);
+
+  expect([read.end, ctx.outside.requests]).toStrictEqual([
+    { kind: 'refused', code: 'REFUSED' },
+    [],
+  ]);
+});
