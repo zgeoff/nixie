@@ -20,7 +20,7 @@ export async function writePicture(
   const library = parts.options.library;
   const isPhoto = library === null ? false : await library.isPhoto(tx, picture.originalID);
 
-  const originals = await readOriginals(tx, library, picture.originalID);
+  const originals = await readOriginals(tx, { files: parts.files, library }, picture.originalID);
 
   await parts.files.save(
     tx.wired,

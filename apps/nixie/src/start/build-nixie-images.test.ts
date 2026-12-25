@@ -62,6 +62,53 @@ async function setupTest() {
     return result.value;
   };
 
+  const openScreen = async () => {
+    const hostCommands = nixie.host.capability(nixie.actors.host, ['devices.issue-operator-code']);
+
+    const issued = await hostCommands.act('devices.issue-operator-code', {});
+
+    invariant(issued.kind === 'done', 'nixie issued a code');
+
+    const enrolled = await nixie.openCapability({ kind: 'signed-out' }).actByName('devices.enrol', {
+      clientActionID: 'enrol',
+      deviceName: 'desk',
+      code: issued.value.code,
+    });
+
+    invariant(enrolled.kind === 'done', 'the browser is signed in');
+
+    const sessionID = z.object({ sessionID: z.string() }).parse(enrolled.value).sessionID;
+
+    const viewed = await nixie.youOn(sessionID).actByName('screens.view', {});
+
+    invariant(viewed.kind === 'done', 'the browser has a screen');
+
+    const screenID = z.object({ screenID: z.string() }).parse(viewed.value).screenID;
+    const received: ScreenMessage[] = [];
+
+    const handlers = nixie.screens.view.open(
+      { screenID },
+      {
+        sessionID,
+        send: (data) => {
+          const message: unknown = JSON.parse(String(data));
+
+          received.push(screenMessage.parse(message));
+
+          return true;
+        },
+        readWaitingBytes: () => 0,
+        close: () => {},
+      },
+    );
+
+    onTestFinished(() => {
+      handlers.closed();
+    });
+
+    return { screenID, received };
+  };
+
   return {
     apis,
     act,
@@ -69,55 +116,15 @@ async function setupTest() {
     // Gives the whole result, for an operation that refuses.
     actByName: nixie.you.actByName,
 
-    // Signs a browser in, holds its screen open and shows the newest widget on all of it. Waits for the
-    // page there, and gives its address below the web server's.
+    // Signs a browser in and holds its screen open. Gives the screen's ID and each message it got.
+    openScreen,
+
+    // Shows the newest widget on the whole of a screen. Waits for the page there, and gives its address
+    // below the web server's.
     showWidget: async () => {
-      const hostCommands = nixie.host.capability(nixie.actors.host, [
-        'devices.issue-operator-code',
-      ]);
+      const screen = await openScreen();
 
-      const issued = await hostCommands.act('devices.issue-operator-code', {});
-
-      invariant(issued.kind === 'done', 'nixie issued a code');
-
-      const enrolled = await nixie
-        .openCapability({ kind: 'signed-out' })
-        .actByName('devices.enrol', {
-          clientActionID: 'enrol',
-          deviceName: 'desk',
-          code: issued.value.code,
-        });
-
-      invariant(enrolled.kind === 'done', 'the browser is signed in');
-
-      const sessionID = z.object({ sessionID: z.string() }).parse(enrolled.value).sessionID;
-
-      const viewed = await nixie.youOn(sessionID).actByName('screens.view', {});
-
-      invariant(viewed.kind === 'done', 'the browser has a screen');
-
-      const screenID = z.object({ screenID: z.string() }).parse(viewed.value).screenID;
-      const received: ScreenMessage[] = [];
-
-      const handlers = nixie.screens.view.open(
-        { screenID },
-        {
-          sessionID,
-          send: (data) => {
-            const message: unknown = JSON.parse(String(data));
-
-            received.push(screenMessage.parse(message));
-
-            return true;
-          },
-          readWaitingBytes: () => 0,
-          close: () => {},
-        },
-      );
-
-      onTestFinished(() => {
-        handlers.closed();
-      });
+      const screenID = screen.screenID;
 
       const listed = await act('screens.list-widgets', {});
 
@@ -145,7 +152,7 @@ async function setupTest() {
       return {
         waitForPath: (isWanted: (path: string) => boolean = () => true): Promise<string> =>
           waitFor(() => {
-            const scene = received.findLast((message) => message.kind === 'scene')?.scene;
+            const scene = screen.received.findLast((message) => message.kind === 'scene')?.scene;
             const path = scene?.layout?.regions[0]?.page?.path;
 
             invariant(path !== undefined && isWanted(path), 'the page is there');
@@ -195,7 +202,8 @@ async function setupTest() {
       return z.array(z.object({ id: z.string(), description })).parse(listed);
     },
 
-    // Sends a photo in a message, and gives back its ID and the short one that the model reads there.
+    // Sends a photo in a message, and gives back its ID, the short one that the model reads there, and
+    // the message's ID.
     sendPhoto: async () => {
       const bytes = await encodeTestPicture({ width: 40, height: 30 }, 'png');
       const made = await act('files.upload', { mediaType: 'image/png', bytes: bytes.length });
@@ -206,7 +214,7 @@ async function setupTest() {
 
       scripted.push({ text: 'A fine fence.' });
 
-      await act('conversation.post', { text: 'My fence.', files: [file] });
+      const posted = await act('conversation.post', { text: 'My fence.', files: [file] });
 
       const shown = await waitFor(() => {
         const found = /fle_\w+/u.exec(JSON.stringify(scripted.requests.at(-1)?.messages));
@@ -216,7 +224,11 @@ async function setupTest() {
         return found;
       });
 
-      return { fileID: file, shortID: shown?.[0] ?? '' };
+      return {
+        fileID: file,
+        shortID: shown?.[0] ?? '',
+        messageID: z.object({ messageID: z.string() }).parse(posted).messageID,
+      };
     },
   };
 }
@@ -486,6 +498,61 @@ test("it takes a widget's copy of an imported picture with the photo that you fo
       problems: ['A picture of the widget is gone. Take it out of images.'],
     },
   });
+});
+
+test("it takes a widget's copy of a photo that you sent with the message that you forget", async () => {
+  const ctx = await setupTest();
+  const photo = await ctx.sendPhoto();
+
+  const written = await ctx.act('screens.write-widget', {
+    name: 'Fence',
+    manifest: { images: [photo.fileID] },
+    put: [{ path: 'index.html', text: '<p>Fence</p>' }],
+  });
+
+  await ctx.act('kernel.forget', { subject: { type: 'threads.message', id: photo.messageID } });
+
+  const widgetID = z.object({ widgetID: z.string() }).parse(written).widgetID;
+
+  const published = await ctx.actByName('screens.publish-widget', { widgetID, revision: 1 });
+
+  expect(published).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'bad-widget',
+      problems: ['A picture of the widget is gone. Take it out of images.'],
+    },
+  });
+});
+
+test('it blanks a photo that you sent on a screen with the message that you forget', async () => {
+  const ctx = await setupTest();
+  const photo = await ctx.sendPhoto();
+  const screen = await ctx.openScreen();
+
+  await ctx.act('screens.set-idle', {
+    screenID: screen.screenID,
+    blocks: [{ fileID: photo.fileID }],
+  });
+
+  const readIdle = () =>
+    screen.received.findLast((message) => message.kind === 'scene')?.scene.idle;
+
+  const before = await waitFor(() => {
+    const idle = readIdle();
+
+    expect(idle).toHaveLength(1);
+
+    return idle;
+  });
+
+  await ctx.act('kernel.forget', { subject: { type: 'threads.message', id: photo.messageID } });
+
+  await waitFor(() => {
+    expect(readIdle()).toStrictEqual([]);
+  });
+
+  expect(before).toStrictEqual([expect.objectContaining({ kind: 'picture' })]);
 });
 
 test('it offers the assistant no drawing until a provider is connected', async () => {
