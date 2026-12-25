@@ -33,7 +33,7 @@ export async function writeCallOpened(
   const subject = tx.newSubject(CALL_SUBJECT_TYPE);
   const threadID = toCallThreadID(subject.id);
 
-  await tx.append({
+  const opened = {
     kind: CALL_KINDS.opened,
     subject,
     clear: {
@@ -47,8 +47,14 @@ export async function writeCallOpened(
       dollarsPerMinute: values.dollarsPerMinute,
       ringEndsAtMs: call.ringEndsAtMs,
     },
-    ...(call.reason === undefined ? {} : { payload: { reason: call.reason } }),
-  });
+  };
+
+  const event =
+    call.reason === undefined
+      ? opened
+      : { ...opened, payload: { reason: call.reason }, copies: [] };
+
+  await tx.append(event);
 
   await parts.threads.open(tx.wired, {
     id: threadID,

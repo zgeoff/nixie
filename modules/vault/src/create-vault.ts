@@ -65,7 +65,7 @@ export function createVault(options: VaultOptions) {
     name: 'vault',
 
     // Only the vault decides when a part of a lock may go, or what is locked would open no more.
-    subjects: { lock: { shortIDPrefix: 'lck', neverForgotten: true } },
+    subjects: { lock: { shortIDPrefix: 'lck', forget: 'never' } },
     migrations: [LOCKS_MIGRATION],
     uses: { entries: secrets.sealable.use({ type: 'entry', isRevealable: true }) },
   });

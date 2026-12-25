@@ -1,4 +1,5 @@
 export { callsModule } from '../features/calls/calls-module.tsx';
+export { codeModule } from '../features/code/code-module.ts';
 export { conversationModule } from '../features/conversation/conversation-module.ts';
 export { devicesModule } from '../features/devices/devices-module.ts';
 export { filesModule } from '../features/files/files-module.ts';
@@ -11,4 +12,5 @@ export { remindersModule } from '../features/reminders/reminders-module.ts';
 export { rulesModule } from '../features/rules/rules-module.tsx';
 export { spendingModule } from '../features/spending/spending-module.ts';
 export { tasksModule } from '../features/tasks/tasks-module.ts';
+export { timeModule } from '../features/time/time-module.ts';
 export { vaultModule } from '../features/vault/vault-module.ts';

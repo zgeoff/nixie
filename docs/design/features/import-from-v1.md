@@ -43,7 +43,7 @@ These are easy to overlook, and today's importers leave most of them out:
 
 - **Your passkeys keep working**, and still open your locked passwords and cards, as long as nixie
   keeps its address. At another address, you add them again and use your recovery code once.
-- **The assistant's computer keeps its disk**, with its sign-ins to sites and its files.
+
 - **Old pictures and recordings still show** in the message that brought them.
 - **A task keeps its model, its skills, its accounts, its limits and how it reports.** One that was
   turned off arrives paused.
@@ -65,8 +65,10 @@ These are easy to overlook, and today's importers leave most of them out:
   links. The words that it read stay in the history.
 - **The records of exports to Git, and the list of v1's backups.** v2 has no such repository, and
   can't open those backups.
-- **v1's waits for mail and for replies.** No wait can start before you connect the mailbox. Ask for
-  each again once it is connected.
+- **v1's waits for mail, for texts and for replies.** No wait can start before you connect the
+  mailbox or the number. Ask for each again once it is connected.
+- **The disk of the assistant's computer.** Its desktop starts new, so sign in to its sites again.
+  Copy a file that you want to keep off the computer before you stop v1. This was asked for.
 - **Your wall screens and their saved layouts.** A layout goes back only on its own screen, and
   every screen signs in again after the move. [Widgets](wall-screens.md) come along.
 - **The holds, raises and stops of v1's model gateway.** Each belongs to one day or month, and v2
@@ -122,7 +124,7 @@ as if you had made it in the app. Nothing fires, sends or reaches outside while 
 ### The command
 
 ```text
---source <stopped v1 folder>  --key-file <v1 deployment key>  --target <new store>  --target-key-file <v2 root key>  [--v1-config <v1's config.yaml>]
+--source <stopped v1 folder>  --key-file <v1 deployment key>  --fingerprint <checksums file>  --target <new store>  --target-key-file <v2 root key>  [--v1-config <v1's config.yaml>]
 
 NIXIE_FILES_DIR        the folder that nixie start will use. Required, and empty or not there yet. NEW
 NIXIE_OWNER_ZONE       needed when a v1 task's schedule reads in your zone
@@ -133,6 +135,9 @@ exit 2   refused, with every reason found, and no store left behind
 exit 64  bad arguments
 exit 1   a crash
 ```
+
+`--fingerprint` names the output of `sha256sum` over v1's `nixie.db` and `keys.db`, which you make
+once v1 has stopped. The import refuses when either file differs from it, as it does today.
 
 You run it from a checkout, because no published image holds `migration/`.
 
@@ -180,13 +185,13 @@ doesn't know stays in the history, and the report lists it too.
 | Kept keys, and Google's sign-ins                              | `secrets.importKept`, which is built, called for the feature that uses each one                                                                                     | with their features                                |
 | The vault's entries                                           | the vault's `importLocks`, then `secrets.importKept`, in one write. A locked entry stays locked, and the import never sees its value                                | with the vault                                     |
 | The copies of the lock's key                                  | NEW: `importLocks` takes v1's copy for each passkey, under the passkey's new ID                                                                                     | with the vault                                     |
-| The computer's disk                                           | the import keeps the name of v1's sandbox. The computer copies its disk at its first use in v2, when both use the same sandbox host                                 | with the computer                                  |
 | Passkeys                                                      | old events of the devices service, with their public keys, when the address is the same                                                                             | to build                                           |
-| Mail, texts, calls, Google                                    | old events of the v2 feature. The waits for mail stay out                                                                                                           | with their features                                |
-| MCP servers                                                   | an `mcp.connected` for each, as `needs-sign-in`                                                                                                                     | with MCP                                           |
+| Mail, texts, calls, Google                                    | old events of the v2 feature. The waits for mail and texts stay out                                                                                                 | with their features                                |
+| MCP servers                                                   | an `mcp.connected` for each, as `needs-sign-in`. The report prints your corrections of tools for the settings file                                                  | with MCP                                           |
 | Images, moments, projects, coding sessions                    | the same, with bytes in the files folder                                                                                                                            | with their features                                |
 | The budgets of paid tools                                     | `spending.set-allowance`, as you. [Spending](spending.md#what-comes-across-from-v1) has the rest                                                                    | with spending                                      |
-| Places, wallet, wall screens                                  | the same                                                                                                                                                            | with their features                                |
+| Places, wallet                                                | the same                                                                                                                                                            | with their features                                |
+| Widgets                                                       | the same, after the images importer, because a widget's pictures come from there under their v1 IDs. Its packages come from `device-packages/` in v1's folder       | with [wall screens](wall-screens.md)               |
 | Leases, read models, search indexes                           | nothing. v2 builds its own                                                                                                                                          | built                                              |
 
 The gaps in the importers that exist:
@@ -213,10 +218,6 @@ The gaps in the importers that exist:
   in v1.
 - The report says once how many code runs from v1 have no record of what they read. When you later
   forget a file that one of them read, what it printed stays until you forget that code run too.
-- The reminders importer refuses the whole import while one repeating reminder is active. Bring over
-  its name, its note, its schedule, the last 3 times it came and a snoozed next time, as in
-  [reminders](reminders.md). The importer also joins the name and the note of every reminder into
-  one text. Keep them apart.
 - The memory importer reads the quote that an older fact was saved with, then drops it. Write it
   with the fact, as in [memory](memory.md).
 - The notebook importer drops links to memories and moments, and refuses one that starts at an item
@@ -275,7 +276,9 @@ import.
 - A starter rule can name a task that has run in v1, because that task keeps its ID. Write a rule
   for any other single task in the app, after the move.
 - When one of your rules asks before a task is created, the import leaves a card for that task. The
-  report lists it as pending.
+  report lists it as pending. Such a task gets a new ID when you approve it, counts its times from
+  then, and doesn't make up the ones it missed. To keep the ID and the times, let your starter rules
+  allow `tasks.create`.
 
 ### Files
 

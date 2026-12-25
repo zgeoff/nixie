@@ -11,7 +11,7 @@ it recovers. You hear nothing while all is well.
 await act('health.read', {});
 // → { status: 'degraded', parts: [
 //     { part: 'disk', isReady: false, reason: 'the volume that holds nixie.db is 93% full' },
-//     { part: 'backups', isReady: true, note: 'backups are off' }, …] }
+//     { part: 'backups', isReady: true, note: 'Off: this nixie keeps no backups.' }, …] }
 ```
 
 ```text
@@ -64,9 +64,9 @@ const health = createHealth({
     createDiskCheck({ paths, fullPercent: 90 }),
     createFilesCheck(keptFolder), // files that are gone from their folder
     boxes.healthCheck, // the sandbox host, its images and the sandboxes nixie keeps
-    backups.check,
+    backups.check, // NEW: its note says when the last good backup was
     assistant.agent.healthCheck, // turns that keep failing
-    modelChoice.check, // a key file that is missing or empty
+    modelChoice.check, // a key file that is missing or empty. NEW: its note says how each plan stands
     createWorkCheck(ports.readStatus), // background work that keeps failing
   ],
 });
@@ -78,7 +78,7 @@ const health = createHealth({
 
 ```ts
 // NEW: the web module
-export const healthModule: WebModule = {
+export const healthModule: WebModule<'health'> = {
   name: 'health',
   nav: [{ label: 'Health', to: '/health' }],
   needs: ['health.read'],
@@ -94,14 +94,18 @@ tables, and a restart checks every part again.
 
 ### The page
 
-The page shows v1's two lines, and the parts that aren't ready:
+The page reads `health.read` alone. It shows v1's two lines, and the parts that aren't ready:
 
-- **Plan sign-ins.** Each plan that you connected, with "signed in" or "needs a new sign-in", from
-  `models.read`. With none, it says "No plan is signed in."
+- **Plan sign-ins.** Each plan that you connected, with "signed in" or "needs a new sign-in". With
+  none, it says "No plan is signed in." The check of [models](models.md) writes the line.
 - **Backup.** "Last good backup:" with its time, "No backup has reached storage yet.", or "Off: this
-  nixie keeps no backups.", from `backups.read`. An app without backups hides the line.
-- **Not ready.** Each part that isn't ready, with its reason, from `health.read`. With none, the
-  page leaves this out.
+  nixie keeps no backups." The check of [backups](backups.md) writes the line, so an app without
+  backups has none.
+- **Not ready.** Each part that isn't ready, with its reason. With none, the page leaves this out.
+
+Each line is the `note` of its part. A part that isn't ready has no note, so these two checks put
+the same line after their reason. The page draws each note under the name of its part, and knows no
+part by name.
 
 It reads when you open it. When a read fails, it says "The health did not load. Reload to try
 again."
@@ -118,7 +122,8 @@ again."
 ## How it's built
 
 The checks, the operation, both addresses, the host command and the log lines are built, with their
-tests. Only the web module with its page is left.
+tests. Two steps are left: the lines that the checks of models and backups write, and the web module
+with its page.
 
 Port `apps/web/src/admin/format-health.test.ts` from v1, for the parts that still exist.
 

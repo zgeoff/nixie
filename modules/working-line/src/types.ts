@@ -1,4 +1,4 @@
-import type { CallQuery, ThreadCalls } from '@heynixie/agent';
+import type { ThreadToolUses, ToolUseQuery } from '@heynixie/agent';
 import type { Clock, SubjectRef, WiredRead } from '@heynixie/kernel';
 
 // A new line for the pages that show the thread, or null to take the last one away.
@@ -11,7 +11,7 @@ export interface WorkingLineOptions {
   readonly clock: Clock;
 
   // The newest calls of a thread's open turn, with known secrets and private words already out.
-  readonly readCalls: (wired: WiredRead, query: CallQuery) => Promise<ThreadCalls>;
+  readonly readToolUses: (wired: WiredRead, query: ToolUseQuery) => Promise<ThreadToolUses>;
 
   // Every card that waits for the user.
   readonly readWaitingQuestions: (

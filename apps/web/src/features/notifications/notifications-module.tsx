@@ -4,7 +4,7 @@ import type { WebModule } from '../../system/modules/types.ts';
 import { browserPush } from './browser-push.ts';
 import { NotificationsPage } from './notifications-page.tsx';
 
-export const notificationsModule: WebModule = {
+export const notificationsModule: WebModule<'notifications'> = {
   name: 'notifications',
   nav: [{ label: 'Notifications', to: '/notifications' }],
   needs: ['notifications.read'],
@@ -18,8 +18,7 @@ export const notificationsModule: WebModule = {
   watches: [
     { eventKindPrefix: 'notifications.', operations: ['notifications.read'] },
 
-    // what waits on the approvals page and on the models page
+    // what waits on the approvals page
     { eventKindPrefix: 'kernel.question-', operations: ['notifications.read'] },
-    { eventKindPrefix: 'models.', operations: ['notifications.read'] },
   ],
 };

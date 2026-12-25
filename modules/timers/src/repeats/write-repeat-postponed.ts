@@ -1,7 +1,6 @@
 import type { WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { repeatEventKinds, repeatSubjectType } from '../constants.ts';
-import { buildTimerReferences } from '../timers/build-timer-references.ts';
 import { readTimer } from '../timers/read-timer.ts';
 import { writeTimerSet } from '../timers/write-timer-set.ts';
 import type { PostponeResult, TimersScope } from '../types.ts';
@@ -41,7 +40,7 @@ export async function writeRepeatPostponed(
   await tx.append({
     kind: repeatEventKinds.armed,
     subject: { type: repeatSubjectType, id: repeat.key },
-    references: buildTimerReferences(timer.copies),
+    copies: timer.copies,
     clear: {
       afterMs: repeat.after_ms,
       handledKey: repeat.handled_key,

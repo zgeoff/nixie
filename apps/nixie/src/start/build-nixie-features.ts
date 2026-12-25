@@ -11,6 +11,7 @@ import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
 import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
+import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
 import type { Grant } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
@@ -30,11 +31,10 @@ import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import {
+  DEFAULT_RATES_URL,
   MAX_MANDATE_HOURS,
   PAID_TOOLS,
   READER_KIND,
-  REQUEST_COPY_BYTES,
-  REQUEST_COPY_DAYS,
   SUGGEST_RULES,
   WEB_TRANSPORT,
 } from './constants.ts';
@@ -60,7 +60,7 @@ export function buildNixieFeatures(
   const origin = parts.origin ?? null;
   const readerTokenDigests = parts.readerTokenDigests ?? [];
 
-  const signedIn = createDevices({
+  const devices = createDevices({
     sessionKinds: listSessionKinds(actors, readerTokenDigests.length > 0),
     fixedTokens: readerTokenDigests.map((digest) => ({ sessionKind: READER_KIND, digest })),
     origin,
@@ -84,8 +84,8 @@ export function buildNixieFeatures(
 
   const vault: Vault = createVault({
     clock: parts.clock,
-    isPasskeyLive: signedIn.isPasskeyLive,
-    hasPasskeyEnded: signedIn.hasPasskeyEnded,
+    isPasskeyLive: devices.isPasskeyLive,
+    hasPasskeyEnded: devices.hasPasskeyEnded,
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
   });
@@ -94,7 +94,7 @@ export function buildNixieFeatures(
     alsoKnown: parts.mountedSecrets ?? new Set(),
     keyHolder: vault.keyHolder,
     browsers: {
-      isSessionOpen: signedIn.isSessionOpen,
+      isSessionOpen: devices.isSessionOpen,
       sessionType: SESSION_SUBJECT_TYPE,
       returnURL: origin === null ? null : buildSignInReturnURL(origin),
     },
@@ -125,7 +125,7 @@ export function buildNixieFeatures(
     waiting: { readQuestions: ports.readWaitingQuestions, leavesOut: ['notifications.push'] },
     consent: buildNixieConsent(actors, {
       canTap: origin !== null,
-      isPresent: signedIn.isPresent,
+      isPresent: devices.isPresent,
     }),
     readZone,
     grants: {
@@ -138,21 +138,23 @@ export function buildNixieFeatures(
   });
 
   const requestCopies =
-    parts.requestCopyStorage === undefined
+    parts.requestCopies === undefined
       ? null
-      : createRequestCopies({
-          storage: parts.requestCopyStorage,
-          days: REQUEST_COPY_DAYS,
-          bytes: REQUEST_COPY_BYTES,
-          scrubText: secretsService.scrubText,
-        });
+      : createRequestCopies({ ...parts.requestCopies, scrubText: secretsService.scrubText });
 
-  const modelChoice = buildNixieModels(parts.model ?? null, requestCopies);
+  const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
 
   const spending = createSpending({
     allowances: PAID_TOOLS,
     findPrice: modelChoice.findPrice,
     readZone,
+    show:
+      parts.displayCurrency === undefined
+        ? null
+        : {
+            currency: parts.displayCurrency,
+            rates: createFrankfurterRates({ url: parts.ratesURL ?? DEFAULT_RATES_URL }),
+          },
   });
 
   const assistant = buildNixieAssistant(actors, parts, {
@@ -161,7 +163,7 @@ export function buildNixieFeatures(
     ruling,
     modelChoice,
     onRequestPriced: spending.recordRequest,
-    readDeviceName: signedIn.readDeviceName,
+    readDeviceName: devices.readDeviceName,
     readWaitingQuestions: ports.readWaitingQuestions,
     readSandboxHost: own.readHost,
     log,
@@ -186,7 +188,7 @@ export function buildNixieFeatures(
     wordLateResult: assistant.agent.wordForUser,
     renderInstructions: assistant.renderCallPrompt,
     readZone,
-    isSessionOpen: signedIn.isSessionOpen,
+    isSessionOpen: devices.isSessionOpen,
     countRingable: (wired) => notifications.countRingable(wired),
     ring: (wired, ring) => notifications.ring(wired, ring),
     readQuietEndMs: (wired) => notifications.readQuietEndMs(wired),
@@ -195,15 +197,12 @@ export function buildNixieFeatures(
 
   // Each source adds itself here, with the page where the user deals with it.
   const notifications = createNotifications({
-    sources: [
-      { label: 'Approvals', page: '/approvals', ...ruling.waiting },
-      { label: 'Models', page: '/models', ...modelChoice.readWaiting },
-    ],
+    sources: [{ label: 'Approvals', page: '/approvals', ...ruling.waiting }],
     origin,
     readZone,
     pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
-    isSessionLive: signedIn.isSessionLive,
-    hasLock: signedIn.hasLock,
+    isSessionLive: devices.isSessionLive,
+    hasLock: devices.hasLock,
     readLastShownAtMs: () => parts.live?.readLastShownAtMs() ?? null,
     calls: { isLive: calls.isCallLive, isRinging: calls.isRinging, onRung: calls.noteRung },
   });
@@ -215,7 +214,6 @@ export function buildNixieFeatures(
       backups.check,
       assistant.agent.healthCheck,
       modelChoice.check,
-      assistant.instructions.healthCheck,
       createWorkCheck(ports.readStatus),
     ],
     clock: parts.clock,
@@ -234,7 +232,7 @@ export function buildNixieFeatures(
 
   return {
     ports,
-    signedIn,
+    devices,
     secretsService,
     vault,
     log,
@@ -259,7 +257,7 @@ export function buildNixieFeatures(
       ...assistant.features,
     ] as const,
     services: [
-      signedIn,
+      devices,
       ...own.services,
       searching,
       files,

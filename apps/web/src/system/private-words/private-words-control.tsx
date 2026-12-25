@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import type { PrivateWords } from './use-private-words.ts';
 
@@ -29,7 +29,7 @@ export function PrivateWordsControl(props: PrivateWordsControlProps): ReactNode 
         <p className={pageStyles.muted}>Undo your change to hide the private words.</p>
       ) : null}
       {words.error === null ? null : (
-        <p role="alert">The private words did not load. {describeCallError(words.error)}</p>
+        <p role="alert">The private words did not load. {describeRequestError(words.error)}</p>
       )}
     </div>
   );

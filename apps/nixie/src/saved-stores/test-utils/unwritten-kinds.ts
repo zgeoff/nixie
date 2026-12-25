@@ -29,8 +29,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'kernel.send-retry-scheduled': ONE_TRY,
   'kernel.send-unknown': NEVER_UNKNOWN,
   'kernel.send-working': NEVER_UNKNOWN,
-  'models.cap-ended': 'the story sends no model request that a provider could refuse',
-  'models.cap-reached': 'the story sends no model request that a provider could refuse',
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
   'models.connect-failed': 'the story asks no provider for a code to sign in with',
   'models.connect-started': 'the story asks no provider for a code to sign in with',
@@ -52,6 +50,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
   'spending.credited':
     'only a charge that the service never billed is given back, and a minute of a call always counts',
+  'spending.rate-read': 'the settings of the story name no second currency, so nixie reads no rate',
   'tasks.tool-gone':
     'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',
   'threads.action-counted':

@@ -3,32 +3,30 @@ import { useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { buildEmptyModelDraft } from './build-empty-model-draft.ts';
 import { EFFORTS } from './constants.ts';
 import { fieldStyles } from './field-styles.ts';
 import { parseOwnModelDraft } from './parse-own-model-draft.ts';
 import { RateFields } from './rate-fields.tsx';
-import { toOwnModelDraft } from './to-own-model-draft.ts';
-import type { OwnModelDraft, ShownModel, ShownProvider } from './types.ts';
+import type { OwnModelDraft, ShownProvider } from './types.ts';
 import { useModelsChange } from './use-models-change.ts';
 
 export interface OwnModelFormProps {
   readonly provider: ShownProvider;
-
-  // The model to change, or null to add one.
-  readonly model: ShownModel | null;
   readonly onClose: () => void;
 }
 
-// Takes what the user knows of a model that the list lacks, or has wrong.
+// Takes what the user knows of a model that the list lacks.
 export function OwnModelForm(props: OwnModelFormProps): ReactNode {
   const provider = props.provider;
-  const model = props.model;
   const [typedID, setTypedID] = useState('');
-  const [draft, setDraft] = useState(() => toOwnModelDraft(model));
+  const [draft, setDraft] = useState(buildEmptyModelDraft);
   const [issue, setIssue] = useState<string | null>(null);
   const saving = useModelsChange('models.set-model', provider, props.onClose);
-  const id = model?.id ?? typedID.trim();
-  const isTaken = model === null && provider.models.some((listed) => listed.id === id);
+  const id = typedID.trim();
+
+  // One that the user typed before may be typed again, which puts it right while it is in use.
+  const isTaken = provider.models.some((model) => model.id === id && !model.isYours);
 
   const update = (fields: Partial<OwnModelDraft>): void => {
     setDraft({ ...draft, ...fields });
@@ -36,7 +34,7 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
 
   return (
     <form
-      aria-label={model === null ? `Add a model to ${provider.name}` : `Change ${model.name}`}
+      aria-label={`Add a model to ${provider.name}`}
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
@@ -54,22 +52,20 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
         saving.mutate({ provider: provider.id, id, model: parsed.model });
       }}
     >
-      {model === null ? (
-        <label className={fieldStyles.label}>
-          ID, as the provider writes it
-          <input
-            className={fieldStyles.field}
-            onChange={(event) => {
-              setTypedID(event.target.value);
-            }}
-            type="text"
-            value={typedID}
-          />
-        </label>
-      ) : null}
+      <label className={fieldStyles.label}>
+        ID, as the provider writes it
+        <input
+          className={fieldStyles.field}
+          onChange={(event) => {
+            setTypedID(event.target.value);
+          }}
+          type="text"
+          value={typedID}
+        />
+      </label>
       {isTaken ? (
         <p role="alert">
-          {provider.name} has {id} already. Change that one.
+          nixie already lists {id} for {provider.name}, so there is nothing to add.
         </p>
       ) : null}
       <label className={fieldStyles.label}>
@@ -230,22 +226,10 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
         >
           Cancel
         </button>
-        {model?.isYours === true ? (
-          <button
-            className={pageStyles.button}
-            disabled={saving.isPending}
-            onClick={() => {
-              saving.mutate({ provider: provider.id, id, model: null });
-            }}
-            type="button"
-          >
-            {model.isListed ? 'Go back to the list' : 'Remove it'}
-          </button>
-        ) : null}
       </div>
       <PressWait press={saving.press} />
       {saving.isError ? (
-        <p role="alert">{describePressError('The model was not changed.', saving.error)}</p>
+        <p role="alert">{describePressError('The model was not added.', saving.error)}</p>
       ) : null}
     </form>
   );

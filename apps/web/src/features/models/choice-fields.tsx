@@ -125,8 +125,8 @@ export function ChoiceFields(props: ChoiceFieldsProps): ReactNode {
                     />
                   </label>
                   <p className={pageStyles.muted}>
-                    nixie counts the price that this page shows for the model. When this provider
-                    asks another, change the price under Models and prices.
+                    nixie counts the price that this page shows for the model, though this provider
+                    may ask another.
                   </p>
                 </div>
               ) : null}

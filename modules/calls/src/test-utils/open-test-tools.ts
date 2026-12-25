@@ -35,7 +35,7 @@ export function openTestTools(step: ToolStep): ToolSurface {
 
   return {
     has: () => true,
-    findOperation: (name) => name,
+    findOperationName: (name) => name,
     readTools: async (asked) => {
       const listings = await step.capability.listOffered(asked.wired);
 

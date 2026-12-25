@@ -70,8 +70,9 @@ export function createTexts(options: TextsOptions) {
   const kit = defineFeature<TextsTables>()({
     name: 'texts',
     subjects: {
-      text: { shortIDPrefix: 'txt' },
-      number: { shortIDPrefix: 'num', neverForgotten: true }, // texts.disconnect ends it
+      text: { shortIDPrefix: 'txt', forget: 'plain' },
+      number: { shortIDPrefix: 'num', forget: 'never' }, // texts.disconnect ends it
+      send: { shortIDPrefix: 'tsn', forget: 'never' }, // one open send, for the probe. It ends with its attempt
     },
     migrations: TEXTS_MIGRATIONS,
     uses: {
@@ -109,6 +110,7 @@ interface TextProvider {
   readSentTexts: (out: Outside, text: OutgoingText, sinceMs: number) => Promise<SentText[]>;
 
   // every page of the texts that came to this number
+  // Each has receivedAtMs, the start of the time it was stamped with, and precisionMs, 1000 for a second
   listArrived: (out: Outside, query: { number: string; sinceMs: number }) => Promise<ArrivedText[]>;
 }
 
@@ -167,8 +169,8 @@ texts_provider_url: https://api.twilio.com
 | `texts.disconnect` | none                                                                                                               | no number is connected                                                                   |
 
 - **Sending** has the number as its one destination, of the kind `phone-number`, and the provider as
-  its contact. The card shows the number and the words, and you can edit the words. `content` is
-  `['body']`.
+  its contact. Its `uses` names the connected number, and its price is 0. The card shows the number
+  and the words, and you can edit the words. `content` is `['body']`.
 - **Connecting** widens access, takes `keySecret` as a secret input and names the provider in
   `contacts`. It asks for an API key because you can revoke that key alone, while the account's main
   token opens everything.
@@ -201,10 +203,13 @@ send: {
   number with the same words, stamped with the second that the attempt began in or a later one,
   because the provider counts whole seconds. An earlier text of that second has a send of its own,
   and `foundID` lets no other send claim it. The probe answers `unknown` for none or several, while
-  another open send has the same number and words, and always in a restored store. It never answers
-  `missing`, because nixie would then send the text again.
-- The provider's own refusal ends the send with its words. A rate limit, a server error or silence
-  is an unknown outcome, as in v1.
+  another open send has the same number and words, and always in a restored store. To know the open
+  sends, the attempt writes `texts.send-began` before its request, and `record` writes
+  `texts.send-ended`. The note holds only a keyed digest, so a forget of the send's action leaves it
+  until the attempt has ended. The probe never answers `missing`, because nixie would then send the
+  text again.
+- A definite refusal by the provider ends the send with its words, as a `SendRefusedError` with
+  `changed: 'nothing'`. A rate limit, a server error or silence is an unknown outcome, as in v1.
 
 ### Hearing a text
 
@@ -215,13 +220,18 @@ const arrivedTrigger = {
     body: z.string().min(1).optional(), // part of the words, in any case
   }),
   whileRunning: 'count',
-  formatMatch, // threads' new option: "a text with 'garden' in it", for the lists and the cards
   message: textArrived, // { textID, from, body }, both texts as outside text
 };
 
+threads.triggers.offer({
+  offers: { arrived: arrivedTrigger },
+  readMatchWords, // "a text with 'garden' in it", for the lists and the cards
+});
+
 await kit.uses.triggers.fire(tx.wired, 'arrived', {
   fromMs: text.receivedAtMs, // a wait that ended before the text came doesn't hear it
-  atMs: text.receivedAtMs, // and neither does one set after it came
+  // The provider counts whole seconds, so a wait set within that second hears it, as in v1
+  atMs: text.receivedAtMs + text.precisionMs - 1,
   uses: [number],
   isMatch: (match) => isTextMatch(match, text),
   message: {
@@ -245,26 +255,28 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
 - **The poll** is a worker that asks every `options.pollIntervalMs`. After a failure it waits a
   minute, then twice as long each time, up to an hour. The poll keeps that wait itself and hands the
   kernel its `failures`, so nixie tries a new key as soon as you connect it. A worker's `backOffMs`
-  would hold the poll asleep even then. The poll uses `runsWhileHeld: 'paused'`, so it goes on in a
-  pause and waits in a restored store. Its `reaches` is the provider, `coveredBy` the action that
-  connected the number. New texts, their firings and the poll's place are one commit. The health
-  page shows a poll that keeps failing, as it shows each worker that does, so texts has no check of
-  its own.
+  would hold the poll asleep even then. The poll uses `runsWhileHeld: 'only-a-pause'`, so it goes on
+  in a pause and waits in a restored store. Its `reaches` is the provider, `coveredBy` the action
+  that connected the number. New texts, their firings and the poll's place are one commit. The
+  health page shows a poll that keeps failing, as it shows each worker that does, so texts has no
+  check of its own.
 - **For a sign-up code**, the tools' own words tell the assistant to set the wait first with a short
   window, type the code, then forget the text. When a site refuses the number, it asks you to take
   over.
 
 ### Events and tables
 
-| Event                                   | Subject | Clear                                         | Sealed                  |
-| --------------------------------------- | ------- | --------------------------------------------- | ----------------------- |
-| `texts.connected`, `texts.disconnected` | number  | secret ref, action, and where the poll starts | the number, the account |
-| `texts.arrived`                         | text    | provider's ID, time                           | sender, words           |
-| `texts.sent`                            | text    | provider's ID, time                           | number, words           |
-| `texts.polled`                          | number  | the poll's place, when it moves               |                         |
+| Event                                   | Subject | Clear                                                                           | Sealed                  |
+| --------------------------------------- | ------- | ------------------------------------------------------------------------------- | ----------------------- |
+| `texts.connected`, `texts.disconnected` | number  | secret ref, action, and where the poll starts                                   | the number, the account |
+| `texts.send-began`, `texts.send-ended`  | send    | the action, and a keyed digest of the number and the words                      |                         |
+| `texts.arrived`                         | text    | provider's ID, time, the ID of the connected number. Empty for an imported text | sender, words           |
+| `texts.sent`                            | text    | provider's ID, time                                                             | number, words           |
+| `texts.polled`                          | number  | the poll's place, when it moves                                                 |                         |
 
-The tables are `texts_number` (one row, with the poll's place) and `texts_texts` (provider's ID,
-direction, time). A sender is sealed, so a list from one sender opens the texts to filter them.
+The tables are `texts_number` (one row, with the poll's place), `texts_texts` (provider's ID,
+direction, time, the number's ID) and `texts_open_sends` (the action and the digest). A sender is
+sealed, so a list from one sender opens the texts to filter them.
 
 The page is `/texts`, a `WebModule` that needs `texts.connect`. It has the form to connect a number,
 or the connected number with buttons to replace its key and to disconnect it.
@@ -280,9 +292,10 @@ or the connected number with buttons to replace its key and to disconnect it.
 - The number and its key stay out, because v1 read them from the deployment's files. You connect
   them on the page, and the poll starts there, so no old text arrives twice. A text that comes after
   the move and before you connect the number never reaches nixie, so connect it soon after the move.
-- A rule that names `phone.send`, `phone.list`, `phone.read` or `phone.forget` names the operation
-  that does its work now. An allow on a wake tool stays out, because `threads.wait` waits for more
-  than texts, and the report says which operation to name.
+- [Your rules](import-from-v1.md#your-rules) are translated before the move, and the import changes
+  none. For whoever translates them, `phone.send`, `phone.list`, `phone.read` and `phone.forget`
+  become `texts.send`, `texts.list`, `texts.read` and `texts.forget`. Leave out an allow on a wake
+  tool, because `threads.wait` waits for more than texts.
 
 ### What arrives in the middle
 
@@ -295,8 +308,8 @@ or the connected number with buttons to replace its key and to disconnect it.
 
 ## How it's built
 
-Nothing is built yet, and the core has what the feature needs, apart from a trigger's `formatMatch`.
-The rule for numbers you know waits for [places](places.md). Build it in this order:
+Nothing is built yet, and the core has what the feature needs. The rule for numbers you know waits
+for [places](places.md). Build it in this order:
 
 1. `modules/texts` with the in-memory provider: sending, the poll, the trigger and the reads.
 2. `adapters/texts-twilio`, from v1's `adapters/phone-twilio`.

@@ -12,7 +12,6 @@ const input = z.strictObject({
   before: CALL_FIELDS.callID
     .exactOptional()
     .describe('The last call of the page before, for older ones. Leave it out for the newest.'),
-  callID: CALL_FIELDS.callID.exactOptional().describe('One call, alone.'),
 });
 
 const listedCall = z.object({
@@ -44,14 +43,12 @@ export function buildList(): Operation<CallsScope, z.infer<typeof input>, z.infe
     describe: () => ({ sentence: 'List the calls', fields: [] }),
     apply: async (tx, given) => {
       const newest = tx.db.selectFrom('calls_calls').selectAll().orderBy('opened_seq', 'desc');
-      const one = given.callID;
       const before = given.before;
-      const chosen = one === undefined ? newest : newest.where('call_id', '=', one);
 
       const page =
         before === undefined
-          ? chosen
-          : chosen.where('opened_seq', '<', (select) =>
+          ? newest
+          : newest.where('opened_seq', '<', (select) =>
               select.selectFrom('calls_calls').select('opened_seq').where('call_id', '=', before),
             );
 

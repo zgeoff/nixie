@@ -4,6 +4,7 @@ import { css } from '../../styled-system/css';
 import type { Actors } from '../actors/use-actors.ts';
 import { useSubjectNames } from '../subjects/use-subject-names.ts';
 import { ActionContents } from './action-contents.tsx';
+import { collectUnnamedCredits } from './collect-unnamed-credits.ts';
 import type { RulingLine } from './format-action-record.ts';
 import { formatActionRecord } from './format-action-record.ts';
 import type { ActionRecord } from './types.ts';
@@ -11,9 +12,6 @@ import type { ActionRecord } from './types.ts';
 export interface ActionRowProps {
   readonly record: ActionRecord;
   readonly actors: Actors;
-
-  // The page came for this one action, so it shows what the action held at once.
-  readonly isOpenAtFirst?: boolean;
 }
 
 const row = css({
@@ -41,8 +39,9 @@ const opened = css({ gridColumn: '1 / -1', minWidth: '0' });
 // the button that opens it, and what it was given and returned loads only then.
 export function ActionRow(props: ActionRowProps): ReactNode {
   const line = formatActionRecord(props.record, props.actors.youID, props.actors.labels);
-  const causeNames = useSubjectNames(props.record.cause);
-  const [isOpen, setOpen] = useState(props.isOpenAtFirst ?? false);
+  const causes = useSubjectNames(props.record.cause);
+  const causeNames = [...new Set(causes)];
+  const [isOpen, setOpen] = useState(false);
 
   return (
     <li className={row}>
@@ -86,7 +85,8 @@ interface RulingTextProps {
 }
 
 function RulingText(props: RulingTextProps): ReactNode {
-  const credits = useSubjectNames(props.ruling.credits);
+  const names = useSubjectNames(props.ruling.credits);
+  const credits = collectUnnamedCredits(props.ruling.text, names);
 
   return (
     <span className={muted}>

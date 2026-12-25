@@ -2,14 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CurrentCall } from './current-call.tsx';
 import { DoNotDisturbSwitch } from './do-not-disturb-switch.tsx';
 import { KeySection } from './key-section.tsx';
 import { OtherCall } from './other-call.tsx';
-import { PastCalls } from './past-calls.tsx';
 import { RingingCall } from './ringing-call.tsx';
 import type { CallSession } from './session/create-call-session.ts';
 import { RING_OVER } from './session/describe-start-error.ts';
@@ -34,7 +33,7 @@ export function CallsPage(props: CallsPageProps): ReactNode {
       {read.isPending ? <p className={pageStyles.muted}>Loading your calls…</p> : null}
       {read.isError ? (
         <p role="alert">
-          Your calls did not load. {describeCallError(read.error)}{' '}
+          Your calls did not load. {describeRequestError(read.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {
@@ -74,7 +73,6 @@ function LoadedCalls(props: LoadedCallsProps): ReactNode {
         voices={read.voices}
       />
       <KeySection read={read} />
-      <PastCalls />
     </>
   );
 }
@@ -110,7 +108,6 @@ function CallPanel(props: CallPanelProps): ReactNode {
     return (
       <RingingCall
         callID={ring}
-        isAnsweredHere={snapshot.answeredRing === ring}
         onAnswer={() => {
           void session.answer(ring);
         }}

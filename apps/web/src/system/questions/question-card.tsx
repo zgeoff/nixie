@@ -8,7 +8,7 @@ import { PressWait } from '../act/press-wait.tsx';
 import { runForValue } from '../act/run-for-value.ts';
 import { usePress } from '../act/use-press.ts';
 import { ActionContents } from '../activity/action-contents.tsx';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../forget/constants.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
@@ -180,6 +180,8 @@ const noteField = css({ display: 'flex', flexBasis: '100%', flexDirection: 'colu
 export function QuestionCard(props: QuestionCardProps): ReactNode {
   const question = props.question;
   const answerPress = usePress('kernel.answer', question);
+
+  // oxlint-disable-next-line nixie/declared-names -- a ruling offers a rule and names no operation that saves it
   const rulePress = usePress('rules.change', question);
   const queryClient = useQueryClient();
   const modules = useWebModules();
@@ -372,14 +374,14 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       ) : null}
       {isProgram ? <ProgramPart actionID={question.actionID} /> : null}
       {outcome === null && isErasing ? <p className={meta}>{BACKUPS_KEEP_FORGOTTEN_TEXT}</p> : null}
-      {outcome === null ? null : <CardOutcomeText outcome={outcome} question={question} />}
+      {outcome === null ? null : <CardOutcomeText outcome={outcome} questionID={question.id} />}
       {ruleError === null ? null : <p role="alert">{ruleError}</p>}
       {outcome === null &&
       (answer.data?.kind === 'not-run' || answer.data?.kind === 'invalid-edit') ? (
         <p role="status">{formatAnswer(answer.data, answer.variables?.choice ?? '')}</p>
       ) : null}
       {outcome === null && answer.isError ? (
-        <p role="alert">{describeCallError(answer.error)}</p>
+        <p role="alert">{describeRequestError(answer.error)}</p>
       ) : null}
       {props.outcome === null ? (
         <div className={controls}>

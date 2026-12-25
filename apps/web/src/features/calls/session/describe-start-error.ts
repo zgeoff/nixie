@@ -1,6 +1,6 @@
 import { P, match } from 'ts-pattern';
 import { ActionFailureError } from '../../../system/act/action-failure-error.ts';
-import { describeUnfinished } from '../../../system/errors/describe-call-error.ts';
+import { describeUnfinished } from '../../../system/errors/describe-request-error.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 
 export const RING_OVER = 'This call is no longer ringing. Another device answered it, or it ended.';

@@ -18,7 +18,7 @@ interface Ending {
 // and keeps the first reason.
 export async function writeCallEnd(
   tx: WriteTx<CallsScope>,
-  parts: Pick<CallParts, 'options' | 'messages' | 'threads'>,
+  parts: Pick<CallParts, 'options' | 'messages' | 'threads' | 'browsers'>,
   ending: Ending,
 ): Promise<CallEnd> {
   const callID = ending.callID;
@@ -38,6 +38,10 @@ export async function writeCallEnd(
     kind: CALL_KINDS.ended,
     subject: { type: CALL_SUBJECT_TYPE, id: callID },
     clear: { endedBy },
+  });
+
+  tx.afterCommit(() => {
+    parts.browsers.end(callID, endedBy);
   });
 
   const ended = await readCall(tx, callID);

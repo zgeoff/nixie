@@ -93,7 +93,7 @@ test('it puts the built-in text back when you press Reset', async () => {
   });
 });
 
-test('it says which part is gone when your words are not in use, and resets it from there', async () => {
+test('it says which part is gone when your words are not in use, and resets the whole prompt from there', async () => {
   const stub = buildStubNixie({
     'kernel.actors': [],
     'instructions.versions': { versions: [] },
@@ -122,7 +122,7 @@ test('it says which part is gone when your words are not in use, and resets it f
 
   const said = alert.textContent;
 
-  await user.click(rendered.getByRole('button', { name: "Reset gate, which nixie can't use" }));
+  await user.click(rendered.getByRole('button', { name: 'Reset all of The conversation' }));
   await rendered.findByRole('status');
 
   expect({
@@ -134,7 +134,7 @@ test('it says which part is gone when your words are not in use, and resets it f
   }).toStrictEqual({
     said: expect.stringContaining('the session prompt has no part gate'),
     canEditGone: false,
-    inputs: [{ prompt: 'session', part: 'gate', version: 5, reset: true }],
+    inputs: [{ prompt: 'session', version: 5, reset: true }],
   });
 });
 
@@ -162,8 +162,14 @@ test('it says that this nixie has no such prompt, and shows only your words of i
   expect({
     said: alert.textContent,
     regions: rendered.getAllByRole('region').map((region) => region.getAttribute('aria-label')),
+    resets: rendered
+      .getAllByRole('button', { name: /^Reset /u })
+      .map((button) => button.getAttribute('aria-label')),
   }).toStrictEqual({
-    said: 'This nixie has no such prompt, so none of these words are in use. Reset each part to clear them.',
+    said: expect.stringContaining(
+      'This nixie has no such prompt, so none of these words are in use. Reset the whole prompt to clear them.',
+    ),
+    resets: ['Reset all of label'],
     regions: ['front in label', 'History'],
   });
 });

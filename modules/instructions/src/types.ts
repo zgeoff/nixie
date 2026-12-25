@@ -28,6 +28,10 @@ export interface InstructionsOptions {
   // Gets each prompt whose safety part is replaced or left out, after an edit that leaves one so.
   readonly onSafetyMissing?: (prompts: readonly PromptWithoutSafety[]) => void;
 
+  // Gets each prompt that isn't used because the user's words name something that is gone, after an
+  // edit while there is one.
+  readonly onUnused?: (prompts: readonly string[]) => void;
+
   // Where the model puts things, each a part by its name, in the prompt's order. Pass every one at
   // each start, whatever the model reaches, because an override that names a missing one isn't used.
   // None can take the name of one of the prompt's own parts.

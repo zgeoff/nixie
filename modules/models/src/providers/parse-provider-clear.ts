@@ -17,17 +17,6 @@ const connected = z.object({
 });
 
 const refused = z.object({ provider: z.string(), atMs: z.int() });
-
-const capReached = z.object({
-  provider: z.string(),
-  model: z.string(),
-
-  // billing for no credit left, quota for a plan that is used up.
-  by: z.enum(['billing', 'quota']),
-  atMs: z.int(),
-});
-
-const capEnded = z.object({ provider: z.string() });
 const disconnected = z.object({ provider: z.string() });
 const taken = z.object({ provider: z.string(), digest: z.string() });
 
@@ -38,9 +27,7 @@ export type ProviderClear =
       readonly kind: typeof PROVIDER_KINDS.disconnected;
       readonly clear: z.infer<typeof disconnected>;
     }
-  | { readonly kind: typeof PROVIDER_KINDS.keyTaken; readonly clear: z.infer<typeof taken> }
-  | { readonly kind: typeof PROVIDER_KINDS.capReached; readonly clear: z.infer<typeof capReached> }
-  | { readonly kind: typeof PROVIDER_KINDS.capEnded; readonly clear: z.infer<typeof capEnded> };
+  | { readonly kind: typeof PROVIDER_KINDS.keyTaken; readonly clear: z.infer<typeof taken> };
 
 // The one reader of what the events of a provider keep in the clear.
 export function parseProviderClear(kind: string, clear: unknown): ProviderClear {
@@ -61,14 +48,6 @@ export function parseProviderClear(kind: string, clear: unknown): ProviderClear 
     .with(PROVIDER_KINDS.keyTaken, (named) => ({
       kind: named,
       clear: parseStored(named, taken, clear),
-    }))
-    .with(PROVIDER_KINDS.capReached, (named) => ({
-      kind: named,
-      clear: parseStored(named, capReached, clear),
-    }))
-    .with(PROVIDER_KINDS.capEnded, (named) => ({
-      kind: named,
-      clear: parseStored(named, capEnded, clear),
     }))
     .otherwise(() => {
       throw new Error(`${kind} is not an event kind of a model provider`);

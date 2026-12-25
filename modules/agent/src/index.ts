@@ -60,9 +60,9 @@ export type { AgentReads } from './loop/service/create-agent-reads.ts';
 export type { Answered, Ask, Asks, NoAnswer } from './loop/asks/types.ts';
 
 export type {
-  CallQuery,
-  ThreadCall,
-  ThreadCalls,
+  ToolUseQuery,
+  ThreadToolUse,
+  ThreadToolUses,
   TranscriptRef,
   TurnView,
 } from './loop/reads/types.ts';
@@ -75,6 +75,7 @@ export type {
   InterruptInput,
   Interrupted,
   LoopOperations,
+  LoopOptions,
   LoopScope,
   LoopModel,
   LoopUpdate,

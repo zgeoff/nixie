@@ -1,11 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatCallEnd } from './format-call-end.ts';
+import { RING_OVER } from './session/describe-start-error.ts';
 import type { RunningCall } from './types.ts';
 import { useCallsChange } from './use-calls-change.ts';
 
@@ -15,8 +12,6 @@ export interface RingingCallProps {
   // the call that runs now, or null for none
   readonly running: RunningCall | null;
 
-  // This tab answered the ring, so a call that ends as hung up is one that did not connect.
-  readonly isAnsweredHere: boolean;
   readonly onAnswer: () => void;
 
   // You are done with this ring, and want the plain page back.
@@ -44,7 +39,7 @@ export function RingingCall(props: RingingCallProps): ReactNode {
   }
 
   if (!isRunning) {
-    return <EndedRing {...props} />;
+    return <RingOver onDismiss={props.onDismiss} text={RING_OVER} />;
   }
 
   // Until the call connects, a tab of this browser may answer it again.
@@ -102,35 +97,5 @@ function RingOver(props: RingOverProps): ReactNode {
         Start a call instead
       </button>
     </section>
-  );
-}
-
-function EndedRing(props: RingingCallProps): ReactNode {
-  const nixie = useNixieClient();
-  const listed = useQuery(buildOperationQuery(nixie, 'calls.list', { callID: props.callID }));
-
-  if (listed.isPending) {
-    return <p className={pageStyles.muted}>Looking for the call…</p>;
-  }
-
-  if (listed.isError) {
-    return <p role="alert">The call did not load. {describeCallError(listed.error)}</p>;
-  }
-
-  const [call] = listed.data.calls;
-
-  if (call === undefined) {
-    return <RingOver onDismiss={props.onDismiss} text="This call is no longer ringing." />;
-  }
-
-  return (
-    <RingOver
-      onDismiss={props.onDismiss}
-      text={
-        props.isAnsweredHere && call.endedBy === 'you'
-          ? 'The call did not connect, and it has ended.'
-          : formatCallEnd(call.endedBy)
-      }
-    />
   );
 }

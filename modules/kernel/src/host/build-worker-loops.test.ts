@@ -28,7 +28,7 @@ async function setupTest() {
   const buildGarden = () => {
     const kit = defineFeature<object>()({
       name: 'garden',
-      subjects: { bed: { shortIDPrefix: 'bed' } },
+      subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
       migrations: [],
     });
 
@@ -51,13 +51,16 @@ async function setupTest() {
         undoable: false,
         destinations: [{ kind: 'service', id: 'test-shop' }],
         widensAccess: false,
+        uses: [],
+        price: 0,
       }),
       describe: () => ({ sentence: 'Order seeds.', fields: [] }),
       apply: (tx) => tx.send({}),
       send: {
         intent: z.object({}),
         retry: { kind: 'with-key', windowMs: 60_000 },
-        attempt: () => Promise.reject(new SendRefusedError('the shop is closed')),
+        attempt: () =>
+          Promise.reject(new SendRefusedError('the shop is closed', { changed: 'nothing' })),
         record: () => Promise.resolve(),
       },
     });

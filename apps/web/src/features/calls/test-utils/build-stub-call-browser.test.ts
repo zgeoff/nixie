@@ -1,9 +1,8 @@
 import { expect, test } from 'bun:test';
-import { buildStubTimer } from '../../../system/test-utils/build-stub-timer.ts';
 import { buildStubCallBrowser } from './build-stub-call-browser.ts';
 
 test('it records what the call plays and what it tells the sound', async () => {
-  const stub = buildStubCallBrowser(buildStubTimer().startTimer);
+  const stub = buildStubCallBrowser();
 
   const bytes = new ArrayBuffer(2);
 
@@ -29,7 +28,7 @@ test('it records what the call plays and what it tells the sound', async () => {
 });
 
 test('it opens no sound once it is broken', async () => {
-  const stub = buildStubCallBrowser(buildStubTimer().startTimer);
+  const stub = buildStubCallBrowser();
 
   stub.breakAudio();
 
@@ -42,7 +41,7 @@ test('it opens no sound once it is broken', async () => {
 });
 
 test('it says whether a tone plays', () => {
-  const stub = buildStubCallBrowser(buildStubTimer().startTimer);
+  const stub = buildStubCallBrowser();
   const stop = stub.browser.startTone();
   const whileOn = stub.isTonePlaying();
 

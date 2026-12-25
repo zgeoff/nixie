@@ -156,7 +156,7 @@ async function readOpening(
     session,
     staysWhen: (lockedBy: Exclude<LockedBy, 'open'>) =>
       connection.staysWhenLocked === true &&
-      ports.signedIn.canRunLocked(connection.operation, lockedBy),
+      ports.signIn.canRunLocked(connection.operation, lockedBy),
   };
 
   const before = await endWithSession(ports, life, checking);

@@ -78,7 +78,7 @@ async function runTappedAction(
     : {
         kind: 'needs-tap',
         level,
-        hasPasskey: await scope.ports.signedIn.taps.readHasPasskey(),
+        hasPasskey: await scope.ports.signIn.taps.readHasPasskey(),
       };
 }
 
@@ -102,7 +102,7 @@ type TapRead =
 
 // A tap that fails refuses the act, also while a window is open.
 async function readTap(scope: TappedScope, request: TappedRequest): Promise<TapRead> {
-  const taps = scope.ports.signedIn.taps;
+  const taps = scope.ports.signIn.taps;
   const sessionID = scope.session.sessionID;
 
   if (request.tap === undefined) {

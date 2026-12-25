@@ -17,13 +17,17 @@ function setupTest() {
     silent: () => new Promise<string>(() => {}),
     unanswered: (wire: WireAttempt) => waitForAbort(wire.signal),
     lost: () => Promise.reject(new Error('the line went dead')),
-    busy: () => Promise.reject(new SendRefusedError('the office is busy', { canClear: true })),
-    asking: () => Promise.reject(new NeedsUserError('north asks: which street?')),
+    busy: () =>
+      Promise.reject(
+        new SendRefusedError('the office is busy', { changed: 'nothing', canClear: true }),
+      ),
+    asking: () =>
+      Promise.reject(new NeedsUserError('north asks: which street?', { changed: 'nothing' })),
     askingAfter: () =>
       Promise.reject(
         new NeedsUserError('north asks: which street?', {
           fields: [{ label: 'Street', edit: { path: ['street'], kind: 'text' } }],
-          mayHaveChanged: true,
+          changed: 'unknown',
         }),
       ),
     working: () => Promise.reject(new StillWorkingError({ lookAtMs: 60_000 })),
@@ -560,7 +564,7 @@ test('it never reads a refusal after a lost attempt as not sent', async () => {
   line.attempt = (wire) =>
     wire.attempt === 1
       ? ctx.office.lost()
-      : Promise.reject(new SendRefusedError('the office has closed'));
+      : Promise.reject(new SendRefusedError('the office has closed', { changed: 'nothing' }));
 
   const host = await startWireHost(line);
 
@@ -578,9 +582,7 @@ test('it ends a wire at once on a refusal that may have changed something, with 
   const line = ctx.buildLine({ whenUnknown: 'ask' });
 
   line.attempt = () =>
-    Promise.reject(
-      new SendRefusedError('north: the hose came off', { canClear: true, mayHaveChanged: true }),
-    );
+    Promise.reject(new SendRefusedError('north: the hose came off', { changed: 'unknown' }));
 
   line.look = ctx.office.finds({ kind: 'missing' });
 
@@ -1418,7 +1420,7 @@ test('it records a late answer of a forgotten wire, without its words', async ()
 
   await ctx.events.forget(host, sent);
 
-  refusal.reject(new SendRefusedError('north 7 has no street'));
+  refusal.reject(new SendRefusedError('north 7 has no street', { changed: 'nothing' }));
 
   await host.pass(0);
 

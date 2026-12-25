@@ -74,8 +74,8 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   const kit = defineFeature<ServiceTables>()({
     name: SECRETS_SERVICE,
     subjects: {
-      secret: { shortIDPrefix: 'sec' },
-      'sign-in': { shortIDPrefix: 'sgi' },
+      secret: { shortIDPrefix: 'sec', forget: 'plain' },
+      'sign-in': { shortIDPrefix: 'sgi', forget: 'plain' },
     },
     migrations: [
       ...stored.migrations,

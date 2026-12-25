@@ -27,7 +27,7 @@ await act('memory.remember', {
 export function memory(options: MemoryOptions) {
   const kit = defineFeature<MemoryTables>()({
     name: 'memory',
-    subjects: { item: { shortIDPrefix: 'mem' } },
+    subjects: { item: { shortIDPrefix: 'mem', forget: 'plain' } },
     migrations: [...items.migrations, ...MEMORY_MIGRATIONS],
     uses: { search: search.use(MEMORY_TEXTS), phrases: search.use(MEMORY_PHRASES) },
   });
@@ -65,6 +65,7 @@ export function memory(options: MemoryOptions) {
   their results.
 - **One forget takes one fact or up to 100,** in one transaction, so there is no "Finish the forget"
   button.
+- **The assistant can restore a retired fact.** In v1 only you can. This was asked for.
 - **The page also changes facts.** You can show, edit, pin, retire, restore and forget a fact there,
   and forget everything in memory. The [host's memory commands](#the-commands-on-the-host) stay.
 - **The page builds the export file from the lists it can already read.** nixie stores what an
@@ -98,7 +99,7 @@ Everything else stays as in v1. These are easy to miss:
 - The limits the assistant sees are v1's, because the index is sized for them: a gist of 80
   characters, a topic of 40, 5 triggers of 60, and 100 facts in one recall. v2 has 200, 100, 10 of
   100, and 50 today.
-- Only you can restore a retired fact. v2 gives the assistant a tool for it today.
+
 - A pinned fact whose time ran out reads as unpinned, and the news says that it lapsed.
 - Restoring a fact whose end time has passed drops the end time. v2 refuses it today, and the page
   offers no way out.
@@ -159,15 +160,19 @@ const remember = makeMemoryContext({
   ownerName,
 });
 
+// NEW, memory: what moments takes. Neither records that a fact was surfaced
+remembering.describeItem; // (wired, action, item) => the fact's text, or null unless you ask
+remembering.itemSearch; // { encode(query), read(wired, query, encoded) } => up to 10 facts, by words and by meaning
+
 // Who may call what
 const threads = ['conversation', 'tasks'];
 ({
   'memory.remember': ['you', ...threads],
-  'memory.recall': ['you', ...threads, 'host'], // the same for edit, retire and pin. NEW: 'host'
+  'memory.recall': ['you', ...threads, 'host'], // the same for edit, retire, restore and pin. NEW: 'host'
   'memory.move-topic': ['you', ...threads], // NEW
   'memory.list-unused': ['you', ...threads], // NEW
   'memory.context': ['you', 'context'], // each turn's own read, which no model sees as a tool
-  'memory.forget': ['you', 'host'], // the same for restore. NEW: 'host', for its commands
+  'memory.forget': ['you', 'host'], // NEW: 'host', for its commands
   'memory.notices': ['you'], // the same for undo
   'memory.list': ['you'], // NEW
   'memory.list-citing': ['you'], // NEW
@@ -178,8 +183,8 @@ const threads = ['conversation', 'tasks'];
 // has a starter rule of its own, allow-host-memory. consent.neverAsk holds memory.context, so only a deny keeps it from a turn.
 ```
 
-For `probeOwnTurn`, the app reads two things that are built. `readCalls` gives the place in the log
-where the open turn began, as `turn.startedSeq`. The thread's record gives each message with its
+For `probeOwnTurn`, the app reads two things that are built. `readToolUses` gives the place in the
+log where the open turn began, as `turn.startedSeq`. The thread's record gives each message with its
 place and its speaker. The app reads the record from the assistant's last own message before
 `turn.startedSeq` up to now. When every message in that stretch is yours, the answer is yes. A
 message of somebody else's that arrived while the turn before was still working, and that waited for

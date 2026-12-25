@@ -33,7 +33,7 @@
   ],
   "differences": [
     {
-      "what": "v1 and v2 word the conversation's system prompt differently. v2's names no persona until the user writes one, has no line on moments, doesn't say to talk to tasks with a tool, says that each file a marker names isn't the user's own words, where v1 names each image and each audio file, says the same of what a reminder delivers as of what a task sends, names no task-message element, and says that the names and reports tasks_list returns are data",
+      "what": "v1 and v2 word the conversation's system prompt differently. v2's names no persona until the user writes one, has no line on moments, doesn't say to talk to tasks with a tool, says that each dropped image, audio file or other file a marker names isn't the user's own words, where v1 names each image and each audio file, says that a reminder doesn't say who set it and reads as a note, names no task-message element, and says that the names and reports in a list of tasks are data",
       "why": {
         "kind": "step",
         "step": "10c"
@@ -50,7 +50,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the system prompt",
-          "digest": "20f6c15a3182",
+          "digest": "4923a7dbeb57",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -126,14 +126,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool calls_list",
-          "digest": "c18f64087365",
+          "digest": "c2ee9f1e4084",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool calls_list",
-          "digest": "c18f64087365",
+          "digest": "c2ee9f1e4084",
           "steps": [6]
         }
       ]
@@ -294,7 +294,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool instructions_edit",
-          "digest": "639d339e0ba8",
+          "digest": "3d1c85a0e34f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -714,7 +714,7 @@
       ]
     },
     {
-      "what": "v1's model_list also lists the models that draw pictures, and v2's models_list_for_tasks also says which model asks the user first",
+      "what": "v1's model_list also lists the models that draw pictures, and v2 lists the models for tasks alone, in a tool with another name",
       "why": {
         "kind": "feature",
         "feature": "choosing a task's model"
@@ -731,16 +731,16 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool models_list_for_tasks",
-          "digest": "bf116f8e8ef6",
+          "digest": "2b813b9dd3b8",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
     },
     {
-      "what": "v1 and v2 name and describe the reminder tools differently, and v2 lacks some of them",
+      "what": "v1 and v2 name and describe the reminder tools differently",
       "why": {
-        "kind": "feature",
-        "feature": "reminders, until their port"
+        "kind": "choice",
+        "choice": "The design of the reminders gives v1's six tools v2's names, takes one time or a schedule in one field, and answers with the next times as text in the reminder's own zone, or in yours"
       },
       "parts": [
         {
@@ -789,28 +789,42 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_set",
-          "digest": "a35940efa8b2",
+          "digest": "5c744e4ca75b",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_list",
-          "digest": "12607b86f769",
+          "digest": "55864e2c526b",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool reminders_reschedule",
-          "digest": "9af0cf42f1f5",
+          "part": "the tool reminders_edit",
+          "digest": "3dd555233afa",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool reminders_skip",
+          "digest": "3871a13fe677",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool reminders_snooze",
+          "digest": "5423c762eecf",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_cancel",
-          "digest": "40bd0bbee89d",
+          "digest": "b0c2c9c5a083",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1067,8 +1081,8 @@
     {
       "what": "v1 and v2 take, answer and deliver a reminder differently",
       "why": {
-        "kind": "feature",
-        "feature": "reminders, until their port"
+        "kind": "choice",
+        "choice": "The design of the reminders gives v1's six tools v2's names, takes one time or a schedule in one field, and answers with the next times as text in the reminder's own zone, or in yours"
       },
       "parts": [
         {
@@ -1089,14 +1103,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "42d7e81adfca",
+          "digest": "241d41092c86",
           "steps": [3]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "4104690c6557",
+          "digest": "7e85dbaa961c",
           "steps": [3]
         },
         {
@@ -1110,7 +1124,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "497c8776e2be",
+          "digest": "ec6722ac3a5d",
           "steps": [7]
         }
       ]
@@ -1247,28 +1261,42 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_set",
-          "digest": "a35940efa8b2",
+          "digest": "c255340d6e3b",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_list",
-          "digest": "12607b86f769",
+          "digest": "55864e2c526b",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool reminders_reschedule",
-          "digest": "9af0cf42f1f5",
+          "part": "the tool reminders_edit",
+          "digest": "3dd555233afa",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool reminders_skip",
+          "digest": "3871a13fe677",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool reminders_snooze",
+          "digest": "5423c762eecf",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_cancel",
-          "digest": "40bd0bbee89d",
+          "digest": "b0c2c9c5a083",
           "steps": [6]
         },
         {
@@ -1487,7 +1515,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool triggers_postpone",
-          "digest": "02f15c319165",
+          "digest": "80603e5598af",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1538,7 +1566,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool triggers_set",
-          "digest": "cdcc59fae095",
+          "digest": "077cf186aca9",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1559,7 +1587,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_set",
-          "digest": "a533e0357999",
+          "digest": "d272b0ced79f",
           "steps": [6]
         },
         {
@@ -1733,7 +1761,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "1da28a71923d",
+          "digest": "3f4e38a736d4",
           "steps": [6]
         },
         {
@@ -1832,7 +1860,7 @@
       ]
     },
     {
-      "what": "v1 and v2 word the task's system prompt differently. v2's names no persona until the user writes one, and says that the task's final answer is its report. It asks a task that ends with its report to do what its brief asks, with no word of a later message. It names no tool for sending a message, and leaves out that a turn may send nothing. It names the system-message elements of type task-messages, for another task, and of type message, for the conversation, where v1 names task-message for both. It says nothing of the list of tasks, which a task can't read in v2",
+      "what": "v1 and v2 word the task's system prompt differently. v2's names no persona until the user writes one, and says that the task's final answer is its report. It asks a task that ends with its report to do what its brief asks, with no word of a later message. It names no tool for sending a message, and leaves out that a turn may send nothing. It says that a task which only waits for an approval stays open. It names the system-message elements of type task-messages, for another task, and of type message, for the conversation, where v1 names task-message for both. It says nothing of the list of tasks, which a task can't read in v2",
       "why": {
         "kind": "step",
         "step": "10c"
@@ -1849,7 +1877,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the system prompt",
-          "digest": "f5faea01132c",
+          "digest": "7eb051288cc4",
           "steps": [6]
         }
       ]
@@ -1935,7 +1963,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "497c8776e2be",
+          "digest": "ec6722ac3a5d",
           "steps": [10]
         },
         {
@@ -1949,7 +1977,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "a344c9eae81d",
+          "digest": "8ce60d8e8993",
           "steps": [9]
         },
         {
@@ -2053,7 +2081,7 @@
       ]
     },
     {
-      "what": "v1's request for a summary names the persona, the pinned memory and event IDs, and v2's names message IDs and neither of the others",
+      "what": "v1's request for a summary names the persona, the pinned memory and event IDs, and v2's names message IDs and neither of the others, and asks for the ID of anything saved that holds a position, where v1 asks for a memory item's",
       "why": {
         "kind": "step",
         "step": "10c"
@@ -2070,7 +2098,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "1fc52ffd0ccb",
+          "digest": "99665e3a4914",
           "steps": [10]
         }
       ]

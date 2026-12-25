@@ -10,13 +10,11 @@ import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx
 import { CallBrowserContext } from './call-browser-context.ts';
 import { CallsPage } from './calls-page.tsx';
 import { buildMockCallsRead } from './test-utils/build-mock-calls-read.ts';
-import { buildMockListedCall } from './test-utils/build-mock-listed-call.ts';
 import { buildStubCallBrowser } from './test-utils/build-stub-call-browser.ts';
 
 function setupTest() {
   const stub = buildStubNixie({
     'calls.read': buildMockCallsRead(),
-    'calls.list': { calls: [], hasMore: false },
     'calls.start': { callID: 'call-1', threadID: 'calls/call-1' },
     'calls.answer': { callID: 'call-7', threadID: 'calls/call-7' },
     'calls.hang-up': { endedBy: 'you' },
@@ -29,7 +27,7 @@ function setupTest() {
 
   const timer = buildStubTimer();
   const sockets = buildStubSockets<'calls.listen'>();
-  const sound = buildStubCallBrowser(timer.startTimer);
+  const sound = buildStubCallBrowser();
   const microphone = buildStubMicrophone({ permission: 'granted', answer: 'allow' });
 
   return {
@@ -42,6 +40,7 @@ function setupTest() {
       ...stub.nixie,
       now: () => 5000 + timer.now(),
       startTimer: timer.startTimer,
+      startLastingTimer: timer.startTimer,
       openSocket: sockets.openSocket,
     },
     user: userEvent.setup(),
@@ -99,7 +98,7 @@ test('it starts a call, shows its state and time, and hangs up', async () => {
   });
 });
 
-test('it keeps the words of a call closed until you ask for them', async () => {
+test('it keeps the words of a call closed until you ask for them, and lists them as they were said', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('threads.read', {
@@ -130,8 +129,15 @@ test('it keeps the words of a call closed until you ask for them', async () => {
   await ctx.user.click(show);
   await rendered.findByText('Friday at nine.');
 
-  expect({ readsBefore, reads: ctx.readInputs('threads.read') }).toStrictEqual({
+  const words = rendered.getByRole('region', { name: 'Words of the call' });
+
+  expect({
+    readsBefore,
+    lines: words.textContent?.match(/When is the plumber\?|Friday at nine\./gu),
+    reads: ctx.readInputs('threads.read'),
+  }).toStrictEqual({
     readsBefore: [],
+    lines: ['When is the plumber?', 'Friday at nine.'],
     reads: [{ threadID: 'calls/call-1', limit: 50, newestFirst: true }],
   });
 });
@@ -295,13 +301,8 @@ test.each([
   expect(rendered.queryAllByRole('button', { name: 'Answer' })).toHaveLength(row.answers);
 });
 
-test('it says that a missed ring went unanswered, and offers a call instead', async () => {
+test('it says that a ring is over, and offers a call instead', async () => {
   const ctx = setupTest();
-
-  ctx.stub.updateValue('calls.list', {
-    calls: [buildMockListedCall({ callID: 'call-7', startedBy: 'assistant', endedBy: 'missed' })],
-    hasMore: false,
-  });
 
   const rendered = renderWithRouter(
     <MicrophoneContext value={ctx.microphone.microphone}>
@@ -312,7 +313,10 @@ test('it says that a missed ring went unanswered, and offers a call instead', as
     { nixie: ctx.nixie },
   );
 
-  await rendered.findByText('The call went unanswered.');
+  await rendered.findByText(
+    'This call is no longer ringing. Another device answered it, or it ended.',
+  );
+
   await ctx.user.click(rendered.getByRole('button', { name: 'Start a call instead' }));
   await rendered.findByRole('button', { name: 'Start a call' });
 
@@ -494,31 +498,4 @@ test('it asks before it erases the key', async () => {
   });
 
   expect(before).toStrictEqual([]);
-});
-
-test('it lists the calls that are over, and reads older ones when you ask', async () => {
-  const ctx = setupTest();
-
-  ctx.stub.updateValue('calls.list', { calls: [buildMockListedCall()], hasMore: true });
-
-  const rendered = renderWithRouter(
-    <MicrophoneContext value={ctx.microphone.microphone}>
-      <CallBrowserContext value={ctx.sound.browser}>
-        <CallsPage ring={null} />
-      </CallBrowserContext>
-    </MicrophoneContext>,
-    { nixie: ctx.nixie },
-  );
-
-  await rendered.findByText('You called · 2 minutes · You hung up.');
-
-  ctx.stub.updateValue('calls.list', {
-    calls: [buildMockListedCall({ callID: 'call-0', minutes: 9 })],
-    hasMore: false,
-  });
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Show older calls' }));
-  await rendered.findByText('You called · 9 minutes · You hung up.');
-
-  expect(ctx.readInputs('calls.list')).toStrictEqual([{}, { before: 'call-1' }]);
 });

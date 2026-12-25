@@ -9,11 +9,16 @@ export type JsonValue =
   | readonly JsonValue[]
   | { readonly [key: string]: JsonValue };
 
+// An operation, and where a script finds it on nixie.
+export interface ScriptFunction extends FunctionPath {
+  readonly operation: string;
+}
+
 export interface Script {
   readonly code: string;
 
-  // The operations the script finds on nixie, by full name.
-  readonly functions: readonly string[];
+  // What the script finds on nixie. An operation's place never changes while its script goes on.
+  readonly functions: readonly ScriptFunction[];
 
   // The one time that Date.now() reads.
   readonly startedAtMs: number;

@@ -6,7 +6,7 @@ export class PlaceRefusedError extends SendRefusedError {
   readonly place: string;
 
   constructor(place: string, reason: string, options: PlaceRefusedOptions = {}) {
-    super(`nixie did not contact ${place}: ${reason}`, options);
+    super(`nixie did not contact ${place}: ${reason}`, { changed: 'nothing', ...options });
 
     this.name = 'PlaceRefusedError';
     this.place = place;

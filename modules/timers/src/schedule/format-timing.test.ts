@@ -113,5 +113,5 @@ test('it names the zone that a schedule carries over the one it is given', () =>
 test('it writes a single time with its date and time in the zone', () => {
   const words = formatTiming({ at: Date.parse('2027-03-09T03:00:00Z') }, 'Australia/Sydney');
 
-  expect(words).toBe('once on Tue 9 Mar at 14:00 (Australia/Sydney)');
+  expect(words).toBe('once on Tue 9 Mar 2027 at 14:00 (Australia/Sydney)');
 });

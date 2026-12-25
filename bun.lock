@@ -90,6 +90,14 @@
         "zod": "catalog:",
       },
     },
+    "adapters/rates-frankfurter": {
+      "name": "@heynixie/rates-frankfurter",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "zod": "catalog:",
+      },
+    },
     "adapters/sandbox-docker": {
       "name": "@heynixie/sandbox-docker",
       "version": "0.0.0",
@@ -222,6 +230,7 @@
         "@heynixie/network": "workspace:*",
         "@heynixie/notebook": "workspace:*",
         "@heynixie/notifications": "workspace:*",
+        "@heynixie/rates-frankfurter": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/rules": "workspace:*",
         "@heynixie/sandbox": "workspace:*",
@@ -599,12 +608,14 @@
         "@heynixie/storage": "workspace:*",
         "@heynixie/timers": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
+        "@heynixie/v1-tasks": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
       },
       "devDependencies": {
         "@heynixie/kernel": "workspace:*",
-        "@heynixie/v1-tasks": "workspace:*",
-        "tiny-invariant": "catalog:",
+        "@heynixie/threads": "workspace:*",
       },
     },
     "migration/v1-rules": {
@@ -1073,6 +1084,7 @@
       "dependencies": {
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
         "@heynixie/settings": "workspace:*",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
@@ -1540,6 +1552,8 @@
     "@heynixie/notebook": ["@heynixie/notebook@workspace:modules/notebook"],
 
     "@heynixie/notifications": ["@heynixie/notifications@workspace:modules/notifications"],
+
+    "@heynixie/rates-frankfurter": ["@heynixie/rates-frankfurter@workspace:adapters/rates-frankfurter"],
 
     "@heynixie/reminders": ["@heynixie/reminders@workspace:modules/reminders"],
 

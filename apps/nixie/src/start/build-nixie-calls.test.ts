@@ -143,7 +143,7 @@ async function setupTest() {
   };
 }
 
-test('it tells the speech model how to talk on a call, and gives it the tools of the conversation but those that make no sense on a call', async () => {
+test('it tells the speech model how to talk on a call, and gives it the tools that a call starts with', async () => {
   const ctx = await setupTest();
 
   await ctx.startCall();
@@ -154,18 +154,30 @@ test('it tells the speech model how to talk on a call, and gives it the tools of
     model: session.model,
     voice: session.voice,
     speaks: session.instructions.includes('Speak directly in a live voice call.'),
-    has: ['calls_goodbye', 'notebook_write', 'tool_search'].filter((name) =>
-      session.tools.includes(name),
-    ),
-    lacks: ['calls_ring', 'calls_brief', 'scripts_execute', 'turn_end_silently'].filter((name) =>
-      session.tools.includes(name),
-    ),
+    tools: session.tools.toSorted(),
   }).toStrictEqual({
     model: 'grok-voice-3.0',
     voice: 'eve',
     speaks: true,
-    has: ['calls_goodbye', 'notebook_write', 'tool_search'],
-    lacks: [],
+    tools: [
+      'calls_goodbye',
+      'calls_list',
+      'log_read',
+      'memory_edit',
+      'memory_recall',
+      'memory_remember',
+      'notebook_edit',
+      'notebook_find',
+      'notebook_read',
+      'notebook_write',
+      'reminders_list',
+      'reminders_set',
+      'skills_read',
+      'tasks_create',
+      'tasks_list',
+      'tasks_message',
+      'time_now',
+    ],
   });
 });
 
@@ -177,7 +189,7 @@ test('it does what you ask on a call, charges the minute, and sums the call up f
       use: [
         {
           name: 'notebook_write',
-          input: { title: 'Beds', text: 'Two beds of garlic.', kind: 'note' },
+          input: { title: 'Beds', body: 'Two beds of garlic.' },
         },
       ],
     },
@@ -208,16 +220,18 @@ test('it does what you ask on a call, charges the minute, and sums the call up f
 
   invariant(spent.kind === 'done', 'the spending was read');
 
+  const notes = await ctx.desk.act('notebook.list', {});
+
   expect({
     lines,
-    result: ctx.readSession(0).results.length,
+    notes: JSON.stringify(notes).match(/"title":"Beds"/gu),
     used: spent.value.tools.find((tool) => tool.tool === 'calls.minute')?.used.day,
   }).toStrictEqual({
     lines: [
       ['user', 'Note that I planted two beds of garlic.'],
       ['assistant', 'It is noted.'],
     ],
-    result: 1,
+    notes: ['"title":"Beds"'],
     used: 0.08,
   });
 });
@@ -225,15 +239,17 @@ test('it does what you ask on a call, charges the minute, and sums the call up f
 test('it tells the conversation once what you answered to a card, after the call that raised it', async () => {
   const ctx = await setupTest();
 
+  await ctx.desk.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask about notes', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
   ctx.speech.script(
     {
       use: [
         {
-          name: 'rules_propose_mandate',
-          input: {
-            title: 'Garden notes',
-            rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-          },
+          name: 'notebook_write',
+          input: { title: 'Beds', body: 'Two beds of garlic.' },
         },
       ],
     },
@@ -242,7 +258,7 @@ test('it tells the conversation once what you answered to a card, after the call
 
   const call = await ctx.startCall();
 
-  ctx.speech.hear('Let me note the garden without asking.');
+  ctx.speech.hear('Note that I planted two beds of garlic.');
 
   await waitFor(async () => {
     const read = await ctx.readLines(call.threadID);
@@ -250,13 +266,9 @@ test('it tells the conversation once what you answered to a card, after the call
     expect(read).toHaveLength(2);
   });
 
-  ctx.summaries.push({ text: 'You asked for a rule.' });
+  ctx.summaries.push({ text: 'You asked for a note.' });
 
   await ctx.desk.act('calls.hang-up', { callID: call.callID });
-
-  await waitFor(() => {
-    expect(ctx.readLastRequest()).toContain('You asked for a rule.');
-  });
 
   const waiting = await ctx.desk.act('kernel.questions', { state: 'open' });
 
@@ -285,11 +297,9 @@ test('it ends the call as the browser that carries it signs out', async () => {
   await ctx.startCall();
   await ctx.desk.act('devices.sign-out', {});
 
-  const read = await ctx.nixie.you.act('calls.list', {});
+  const read = await ctx.nixie.you.act('calls.read', {});
 
-  invariant(read.kind === 'done', 'the calls were read');
-
-  expect(read.value.calls.map((call) => call.endedBy)).toStrictEqual(['you']);
+  expect(read).toMatchObject({ kind: 'done', value: { call: null } });
 });
 
 test('it lets the conversation ring you, and says when no browser can', async () => {

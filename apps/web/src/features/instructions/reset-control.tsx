@@ -6,7 +6,9 @@ import { useInstructionsEdit } from './use-instructions-edit.ts';
 
 export interface ResetControlProps {
   readonly prompt: string;
-  readonly part: string;
+
+  // Left out, every text of yours in the prompt goes.
+  readonly part?: string;
   readonly label: string;
   readonly version: number | null;
   readonly onDone: (version: number) => void;
@@ -26,7 +28,7 @@ export function ResetControl(props: ResetControlProps): ReactNode {
         onClick={() => {
           edit.mutate({
             prompt: props.prompt,
-            part: props.part,
+            ...(props.part === undefined ? {} : { part: props.part }),
             version: props.version,
             reset: true,
           });

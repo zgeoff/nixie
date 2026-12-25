@@ -23,7 +23,16 @@ const requested = z.object({
   micros: z.int().nonnegative().nullable(),
 });
 
+const rateRead = z.object({
+  currency: z.string(),
+
+  // What one unit of the currency cost, on the date that the site gave.
+  dollars: z.string(),
+  date: z.iso.date(),
+});
+
 type SpendingClear =
+  | { readonly kind: typeof SPENDING_KINDS.rateRead; readonly clear: z.infer<typeof rateRead> }
   | { readonly kind: typeof SPENDING_KINDS.charged; readonly clear: z.infer<typeof charged> }
   | { readonly kind: typeof SPENDING_KINDS.credited; readonly clear: z.infer<typeof credited> }
   | { readonly kind: typeof SPENDING_KINDS.requested; readonly clear: z.infer<typeof requested> };
@@ -43,6 +52,10 @@ export function parseSpendingClear(kind: string, clear: unknown): SpendingClear 
     .with(SPENDING_KINDS.requested, (named) => ({
       kind: named,
       clear: parseStored(named, requested, clear),
+    }))
+    .with(SPENDING_KINDS.rateRead, (named) => ({
+      kind: named,
+      clear: parseStored(named, rateRead, clear),
     }))
     .otherwise(() => {
       throw new Error(`${kind} is not a spending event kind`);

@@ -142,8 +142,8 @@ export interface CallsOptions {
   // What the assistant's texts call the user.
   readonly ownerName: string;
 
-  // The assistant's own tools, for a model whose list can't change.
-  readonly openTools: (step: ToolStep, options: ToolListOptions) => ToolSurface;
+  // The assistant's own tools, with a fixed list for a model whose list can't change.
+  readonly openTools: (step: ToolStep, options?: ToolListOptions) => ToolSurface;
 
   // A message in the words that any thread gets, or null when nothing is left to read.
   readonly wordLateResult: (

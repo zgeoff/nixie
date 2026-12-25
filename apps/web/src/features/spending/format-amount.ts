@@ -4,12 +4,10 @@ import type { Shown } from './types.ts';
 // no rate the dollars stand alone.
 export function formatAmount(dollars: number, shown: Shown): string {
   const figure = formatFigure(dollars, 'USD');
-  const currency = shown?.currency ?? null;
-  const dollarsForOne = Number(shown?.rate?.dollars);
 
-  return currency === null || !(dollarsForOne > 0)
+  return shown === null || shown.rate === null
     ? figure
-    : `${figure}, about ${formatFigure(dollars / dollarsForOne, currency)}`;
+    : `${figure}, about ${formatFigure(dollars / Number(shown.rate.dollars), shown.currency)}`;
 }
 
 const CENT = 0.01;

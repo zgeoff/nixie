@@ -25,7 +25,7 @@ import type {
 import { memory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { createModels } from '@heynixie/models';
-import { createReminders } from '@heynixie/reminders';
+import { DEFAULT_MIN_GAP_MINUTES, createReminders } from '@heynixie/reminders';
 import { renderHeld } from '@heynixie/rules';
 import type { createRules } from '@heynixie/rules';
 import { sandboxes } from '@heynixie/sandboxes';
@@ -34,7 +34,7 @@ import { createExecuteSurface } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
 import { threads } from '@heynixie/threads';
-import { createTime } from '@heynixie/time';
+import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
@@ -48,10 +48,12 @@ import {
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import { pickTaskTools } from '../tasks/pick-task-tools.ts';
+import { ABILITIES } from './abilities.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
-import { IDLE_WAKE_SENTENCE, STARTS_LOADED } from './constants.ts';
+import { IDLE_WAKE_SENTENCE, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
 import { logPromptsWithoutSafety } from './log-prompts-without-safety.ts';
+import { logUnusedPrompts } from './log-unused-prompts.ts';
 import { makeContextReader } from './make-context-reader.ts';
 import { makeThreadNames } from './make-thread-names.ts';
 import { SESSION_PARTS } from './session-parts.ts';
@@ -139,10 +141,17 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     onSafetyMissing: (prompts) => {
       logPromptsWithoutSafety(needs.log, prompts);
     },
+    onUnused: (prompts) => {
+      logUnusedPrompts(needs.log, prompts);
+    },
     prompts: { compaction: COMPACTION_PROMPT, call: CALL_PROMPT },
   });
 
-  const renderCompaction = (_wired: WiredRead, summary: SummaryTarget): Promise<string> =>
+  const renderCompaction = (
+    _wired: WiredRead,
+    _threadID: string,
+    summary: SummaryTarget,
+  ): Promise<string> =>
     Promise.resolve(
       instructing.render('compaction', {
         'owner.name': ownerName,
@@ -197,7 +206,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const reminding = createReminders({
     threadID: CONVERSATION_THREAD_ID,
     readZone,
-    seesAll: isOwner,
+    minGapMinutes: parts.remindersMinGapMinutes ?? DEFAULT_MIN_GAP_MINUTES,
+    ...carrying,
   });
 
   const coding = buildCodeFeature({
@@ -216,6 +226,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
     // A script's thread has no transcript, so it would read no results there.
     listHiddenOperations: () => [...listContextOperations(), 'agent.read-results'],
+    abilities: ABILITIES,
+    example: SCRIPT_EXAMPLE,
     triggers: threading.readTriggers,
     log: needs.log,
   });
@@ -248,6 +260,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       ),
     renderCompaction,
     listContextOperations,
+    time: TIME_OPERATIONS,
     ownerName,
     isOwner,
     prices: needs.modelChoice,
@@ -263,7 +276,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   const workingLine = buildNixieWorkingLine(parts, {
-    readCalls: (wired, query) => running.readCalls(wired, query),
+    readToolUses: (wired, query) => running.readToolUses(wired, query),
     readWaitingQuestions: needs.readWaitingQuestions,
     readPersona: instructing.readPersona,
   });
@@ -284,6 +297,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       log: needs.log,
     }),
     scrubber: needs.secretsService,
+    ...(parts.loop === undefined ? {} : { loop: parts.loop }),
     watchedThreadID: CONVERSATION_THREAD_ID,
     readContext: makeContextReader({
       nowMs: () => parts.clock.now(),
@@ -299,7 +313,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     surfaces,
     toolWording: TOOL_WORDING,
     gate: skilling.gate,
-    threadNames: makeThreadNames(tasked.readTaskName),
+    readThreadNames: makeThreadNames(tasked.readTaskName),
     wordRuling: renderHeld,
     triggers: threading.readTriggers,
     listShownItems: skilling.listShownItems,
@@ -316,10 +330,10 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     // What the speech model is told as a call opens.
     renderCallPrompt: (): Promise<string> => Promise.resolve(instructing.render('call', {})),
 
-    // The check of the prompts, and the prompts without their safety part.
+    // What each start logs about the prompts.
     instructions: {
-      healthCheck: instructing.healthCheck,
       readPromptsWithoutSafety: instructing.readPromptsWithoutSafety,
+      readUnusedPrompts: instructing.readUnusedPrompts,
     },
 
     // Opens the conversation's thread when nothing has yet.
@@ -337,7 +351,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       instructing.feature,
       telling.feature,
       reminding.feature,
-      coding,
+      coding.feature,
       execute.feature,
       tasked.feature,
       workingLine.feature,

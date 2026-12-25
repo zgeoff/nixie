@@ -24,6 +24,21 @@ test('it names only operations of this distribution as what each page needs', as
   expect(names).toIncludeAllMembers(webModules.flatMap((module) => module.needs ?? []));
 });
 
+test.each(['time.', 'conversation.quiet-'])(
+  'it lists the tasks again on each event that starts with %s, which can move when one goes on',
+  (prefix) => {
+    const watches = webModules.flatMap((module) => module.watches ?? []);
+
+    expect(watches).toContainEqual({ eventKindPrefix: prefix, operations: ['tasks.list'] });
+  },
+);
+
+test('it reads the zone nixie is set to from one module', () => {
+  const readers = webModules.filter((module) => module.readZone !== undefined);
+
+  expect(readers.map((module) => module.name)).toStrictEqual(['time']);
+});
+
 test('it gives each type of subject one owner, whose forget the page runs', () => {
   const types = webModules.flatMap((module) => module.subjects?.types ?? []);
   const shared = types.filter((type, index) => types.indexOf(type) !== index);

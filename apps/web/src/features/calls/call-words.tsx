@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -10,7 +10,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 export interface CallWordsProps {
   readonly threadID: string;
 
-  // The last words come first while the call runs.
+  // The last words load first while the call runs, and still show in the order they were said.
   readonly isNewestFirst: boolean;
 }
 
@@ -36,17 +36,32 @@ export function CallWords(props: CallWordsProps): ReactNode {
     getNextPageParam: (last) => last.next ?? undefined,
   });
 
-  const lines = words.data?.pages.flatMap((page) => page.entries) ?? [];
+  const loaded = words.data?.pages.flatMap((page) => page.entries) ?? [];
+  const lines = isNewestFirst ? loaded.toReversed() : loaded;
+
+  const more = words.hasNextPage ? (
+    <button
+      className={pageStyles.button}
+      disabled={words.isFetchingNextPage}
+      onClick={() => {
+        void words.fetchNextPage();
+      }}
+      type="button"
+    >
+      Show more
+    </button>
+  ) : null;
 
   return (
     <section aria-label="Words of the call" className={pageStyles.stack}>
       {words.isPending ? <p className={pageStyles.muted}>Loading the words…</p> : null}
       {words.isError ? (
-        <p role="alert">The words did not load. {describeCallError(words.error)}</p>
+        <p role="alert">The words did not load. {describeRequestError(words.error)}</p>
       ) : null}
       {words.isSuccess && lines.length === 0 ? (
         <p className={pageStyles.muted}>Nobody has said anything yet.</p>
       ) : null}
+      {isNewestFirst ? more : null}
       <ol className={pageStyles.list}>
         {lines.map((line) => (
           <li className={pageStyles.row} key={line.messageID}>
@@ -57,18 +72,7 @@ export function CallWords(props: CallWordsProps): ReactNode {
           </li>
         ))}
       </ol>
-      {words.hasNextPage ? (
-        <button
-          className={pageStyles.button}
-          disabled={words.isFetchingNextPage}
-          onClick={() => {
-            void words.fetchNextPage();
-          }}
-          type="button"
-        >
-          Show more
-        </button>
-      ) : null}
+      {isNewestFirst ? null : more}
     </section>
   );
 }

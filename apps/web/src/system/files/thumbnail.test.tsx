@@ -15,7 +15,7 @@ function setupTest() {
     view,
     opened,
     renderThumbnail: (answer: () => Promise<OpenedFile>) =>
-      render(<Thumbnail alt="beds.png" file="fle_bean" />, {
+      render(<Thumbnail alt="beds.png" fileID="fle_bean" />, {
         nixie: {
           ...nixie,
           client: {
@@ -63,9 +63,12 @@ test('it draws nothing for a file that has no small picture', async () => {
   });
 });
 
-test('it says that the picture is unavailable when nixie is out of reach', async () => {
+test.each([
+  ['is out of reach', () => Promise.reject(new Error('no network'))],
+  ['refuses the file', () => Promise.resolve({ kind: 'refused', result: {} } as const)],
+])('it says that the picture is unavailable when nixie %s', async (_what, answer) => {
   const ctx = setupTest();
-  const rendered = ctx.renderThumbnail(() => Promise.reject(new Error('no network')));
+  const rendered = ctx.renderThumbnail(answer);
 
   ctx.view.setIntersecting(rendered.getByText('Loading…'), true);
 

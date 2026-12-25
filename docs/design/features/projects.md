@@ -126,6 +126,8 @@ type EditRefusal =
   `library.isPhoto` of [images](images.md) about the original. It is false for text, and in an app
   without images.
 - The two limits are sums over the same table: 256 MiB for each project and 4 GiB for all.
+  `projects_project_bytes` and `projects_total_bytes` change them, in the settings file that
+  [deployment](deployment.md) describes.
 - The staged file's ID is the saved file's ID, so the body can name it before the save.
 
 ### When something arrives in the middle

@@ -4,7 +4,7 @@ import type { WebModule } from '../../system/modules/types.ts';
 import { InstructionsPage } from './instructions-page.tsx';
 import { nameInstructionsSubject } from './name-instructions-subject.ts';
 
-export const instructionsModule: WebModule = {
+export const instructionsModule: WebModule<'instructions'> = {
   name: 'instructions',
   nav: [{ label: 'Instructions', to: '/instructions' }],
   needs: ['instructions.list', 'instructions.read', 'instructions.versions'],

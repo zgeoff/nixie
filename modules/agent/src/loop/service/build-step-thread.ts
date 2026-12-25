@@ -236,7 +236,7 @@ export function buildStepThread<S extends Scope>(
       knownTurns: parts.knownTurns,
       knownRecords: parts.knownRecords,
       readKept: async (key, toolName) => {
-        const operation = tools.findOperation(toolName);
+        const operation = tools.findOperationName(toolName);
 
         if (operation === null) {
           return null;

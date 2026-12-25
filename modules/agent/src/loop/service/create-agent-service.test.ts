@@ -52,6 +52,82 @@ test('it answers a message in the commit that keeps the reply, the log line and 
   });
 });
 
+test('it asks for a summary at the share of the window and in the words that the deployment sets', async () => {
+  const usage = { inputTokens: 400, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
+
+  const ctx = await setupTest({
+    contextWindow: 1000,
+    loop: { compactionThreshold: 0.3, headsUp: 0.2, summaryTokens: 1000 },
+    renderCompaction: (_threadID, words) => `Sum up the garden in ${words} words.`,
+  });
+
+  ctx.script(
+    { text: 'The kale is in.', usage },
+    { text: 'We planted the kale.' },
+    { text: 'Water it at noon.' },
+  );
+
+  await ctx.say('Is the kale in?');
+  await ctx.settle();
+  await ctx.say('When do I water it?');
+  await ctx.settle();
+
+  expect(ctx.readWords(1).at(-1)).toInclude('Sum up the garden in 700 words.');
+  expect(ctx.readWords(2)[0]).toInclude('We planted the kale.');
+});
+
+test('it opens a transcript after a summary with no more of the recent talk than the deployment sets', async () => {
+  const usage = { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
+
+  const ctx = await setupTest({ contextWindow: 1000, loop: { recentTokens: 0 } });
+
+  ctx.script(
+    { text: 'The kale is in.', usage },
+    { text: 'We planted something green.' },
+    { text: 'Water it at noon.' },
+  );
+
+  await ctx.say('Is the kale in?');
+  await ctx.settle();
+  await ctx.say('When do I water it?');
+  await ctx.settle();
+
+  expect(ctx.readWords(2).join('\n')).not.toInclude('Is the kale in?');
+});
+
+test.each([
+  {
+    title: 'many requests in one turn',
+    loop: { maxRequestsPerTurn: 1 },
+    reply: { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    outcome: 'limit',
+  },
+  {
+    title: 'many requests in a row with no answer',
+    loop: { unansweredLimit: 1 },
+    reply: { fail: { error: 'overloaded', detail: 'the queue was full' } },
+    outcome: 'failed',
+  },
+] as const)('it ends the turn of a task after as $title as the deployment sets', async (row) => {
+  const ctx = await setupTest({ loop: row.loop });
+
+  await ctx.plant('prices');
+
+  ctx.script(row.reply, { text: 'Never asked for.' });
+
+  await ctx.sayTo('prices', 'Read the price list.');
+  await ctx.settle();
+
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  expect({
+    requests: ctx.requests.length,
+    outcomes: ctx.turnEnds.map((end) => end.outcome),
+  }).toStrictEqual({ requests: 1, outcomes: [row.outcome] });
+});
+
 test('it runs a tool use and offers the model no operation of a context source', async () => {
   const ctx = await setupTest();
 
@@ -256,7 +332,7 @@ test('it words a message with the name of an operation that the thread may not r
   ctx.script({ text: 'Hello.' });
 
   ctx.hooks.reading = (reader) => {
-    found.push(reader.findOperation('kernel.questions')?.operation);
+    found.push(reader.findListing('kernel.questions')?.operation);
 
     return Promise.resolve();
   };

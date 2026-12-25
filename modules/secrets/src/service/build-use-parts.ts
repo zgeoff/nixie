@@ -1,10 +1,10 @@
-import { useKey } from '@heynixie/kernel';
+import { serviceUseMark } from '@heynixie/kernel';
 import { SECRETS_SERVICE } from './attach-use.ts';
 import type { Attachable, SealableHandle, SecretHandle, attachUse } from './attach-use.ts';
 
 export interface ServiceUseParts extends Attachable {
   readonly service: typeof SECRETS_SERVICE;
-  readonly [useKey]: { readonly bind: (binding: object) => () => void };
+  readonly [serviceUseMark]: { readonly bind: (binding: object) => () => void };
 }
 
 interface UseParts {
@@ -42,7 +42,7 @@ export function buildUseParts(): UseParts {
       list: (tx) => getHandle().list(tx),
       sign: (ref, bytes) => getHandle().sign(ref, bytes),
       seal: (ref) => getHandle().seal(ref),
-      [useKey]: { bind: () => () => {} },
+      [serviceUseMark]: { bind: () => () => {} },
     },
   };
 }

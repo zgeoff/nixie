@@ -5,7 +5,7 @@ import { writeCallEnd } from './write-call-end.ts';
 // Ends a ring that nobody answered in its time.
 export async function writeOldRingsEnded(
   tx: WriteTx<CallsScope>,
-  parts: Pick<CallParts, 'options' | 'messages' | 'threads'>,
+  parts: Pick<CallParts, 'options' | 'messages' | 'threads' | 'browsers'>,
 ): Promise<void> {
   const rings = await tx.db
     .selectFrom('calls_calls')

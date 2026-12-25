@@ -1,8 +1,6 @@
-import { ignoreRejection } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { readDone } from '../../../system/act/read-done.ts';
 import { runPress } from '../../../system/act/run-press.ts';
-import { runRead } from '../../../system/act/run-read.ts';
 import { startConnection } from '../../../system/connections/start-connection.ts';
 import type { Connection } from '../../../system/connections/start-connection.ts';
 import type { ConnectionChange, ConnectionEnd } from '../../../system/connections/types.ts';
@@ -57,16 +55,23 @@ const IDLE: CallSnapshot = {
   endedBy: null,
   refusal: null,
   hasHangUpFailed: false,
-  answeredRing: null,
   log: null,
 };
+
+const CALL_ENDS = [
+  'you',
+  'nixie',
+  'allowance',
+  'missed',
+  'declined',
+  'dropped',
+] as const satisfies readonly CallEnd[];
 
 // One call of this tab: its microphone, its sound, its connection to nixie and its state.
 export function createCallSession(options: CallSessionOptions): CallSession {
   const listeners = new Set<() => void>();
 
-  // What the page starts for the call goes on while the browser is locked.
-  const nixie: NixieClient = { ...options.nixie, startTimer: options.browser.startTimer };
+  const nixie = options.nixie;
   const state: { snapshot: CallSnapshot } = { snapshot: IDLE };
 
   // Another object for each call, so an answer that comes after its end finds that the call is over.
@@ -98,15 +103,11 @@ export function createCallSession(options: CallSessionOptions): CallSession {
     change({ phase: 'ended', endedBy, isUnstable: false, isMissed: false });
   };
 
-  // The call is over at this end, whatever nixie has heard of it.
-  const giveUp = (callID: string): void => {
-    finish('dropped');
-    ignoreRejection(hangUpQuietly(nixie, callID), 'nixie ends a call with no browser by itself');
-  };
-
-  const startDeadline = (callID: string): void => {
-    parts.stopDeadline ??= nixie.startTimer(() => {
-      giveUp(callID);
+  // A call that this tab gives up is over here at once. nixie ends it as dropped by itself, since no
+  // browser carries it any more.
+  const startDeadline = (): void => {
+    parts.stopDeadline ??= nixie.startLastingTimer(() => {
+      finish('dropped');
     }, CONNECT_LIMIT_MS);
   };
 
@@ -125,20 +126,24 @@ export function createCallSession(options: CallSessionOptions): CallSession {
     change({
       phase: 'live',
       isMissed: false,
-      answeredRing: null,
       startedAtMs: state.snapshot.startedAtMs ?? nixie.now(),
     });
   };
 
-  const takeSignal = (callID: string, signal: string): void => {
+  const takeSignal = (signal: string): void => {
     const event = signal.replace(/:\d+$/u, '');
+    const endedBy = CALL_ENDS.find((end) => signal === `ended:${end}`);
 
     state.snapshot.log?.record(event);
 
-    if (signal === 'ready') {
+    if (endedBy !== undefined) {
+      finish(endedBy);
+    } else if (signal === 'key-refused') {
+      refuse('The speech service refused nixie. Check its key.');
+    } else if (signal === 'ready') {
       noteReady();
     } else if (signal === 'reconnecting') {
-      noteDrop(callID);
+      noteDrop();
     } else if (event.startsWith('retry')) {
       change({ isMissed: true });
     } else {
@@ -150,44 +155,28 @@ export function createCallSession(options: CallSessionOptions): CallSession {
     }
   };
 
-  // Shows at once that the call is over, and then who ended it.
-  const finishAsNixieSays = async (callID: string): Promise<void> => {
-    finish(null);
-
-    const over = state.snapshot;
-
-    const listed = await runRead(nixie, 'calls.list', { callID });
-
-    if (state.snapshot === over) {
-      change({ endedBy: listed.calls[0]?.endedBy ?? null });
-    }
-  };
-
-  const takeEnd = (callID: string, end: ConnectionEnd<'calls.listen'>): void => {
+  const takeEnd = (end: ConnectionEnd<'calls.listen'>): void => {
     match(end)
-      .with({ kind: 'finished' }, { kind: 'refused' }, () => {
-        ignoreRejection(finishAsNixieSays(callID), 'the page says that the call ended either way');
-      })
-      .with({ kind: 'signed-out' }, () => {
+      .with({ kind: 'finished' }, { kind: 'refused' }, { kind: 'signed-out' }, () => {
         finish(null);
       })
       .with({ kind: 'failed' }, { kind: 'locked' }, () => {
-        giveUp(callID);
+        finish('dropped');
       })
       .exhaustive();
   };
 
-  const takeChange = (callID: string, news: ConnectionChange<'calls.listen'>): void => {
+  const takeChange = (news: ConnectionChange<'calls.listen'>): void => {
     if (news.kind === 'ended') {
-      takeEnd(callID, news.end);
+      takeEnd(news.end);
     } else if (news.kind === 'waiting') {
-      noteDrop(callID);
+      noteDrop();
     }
   };
 
-  const noteDrop = (callID: string): void => {
+  const noteDrop = (): void => {
     parts.audio?.reset();
-    startDeadline(callID);
+    startDeadline();
 
     if (parts.hasBeenReady) {
       change({ phase: 'reconnecting', isUnstable: false });
@@ -202,7 +191,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
       input: { callID, tabID: options.tabID },
       onChange: (news) => {
         if (parts === mine) {
-          takeChange(callID, news);
+          takeChange(news);
         }
       },
       onMessage: (data) => {
@@ -211,7 +200,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
         }
 
         if (typeof data === 'string') {
-          takeSignal(callID, data);
+          takeSignal(data);
         } else {
           mine.audio?.play(data);
         }
@@ -231,7 +220,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
     if (waiting > MOST_WAITING_BYTES) {
       connection.close();
 
-      noteDrop(callID);
+      noteDrop();
       connect(callID);
 
       return;
@@ -263,7 +252,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
       },
       onFailed: () => {
         if (parts === mine) {
-          giveUp(callID);
+          finish('dropped');
         }
       },
     });
@@ -339,7 +328,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
       log: createCallLog(nixie.now),
     });
 
-    startDeadline(opened.callID);
+    startDeadline();
 
     try {
       await openSound(opened.callID, mine.stream);
@@ -428,8 +417,6 @@ export function createCallSession(options: CallSessionOptions): CallSession {
       }),
     answer: (callID) =>
       run(async () => {
-        change({ answeredRing: callID });
-
         const ended = await runPress(
           nixie,
           'calls.answer',
@@ -448,8 +435,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
     },
     dismiss: () => {
       if (state.snapshot.phase === 'ended' || state.snapshot.phase === 'refused') {
-        // A ring that ends as hung up after this did not connect, which its screen then says.
-        state.snapshot = { ...IDLE, answeredRing: state.snapshot.answeredRing };
+        state.snapshot = IDLE;
 
         change({});
       }
@@ -484,6 +470,16 @@ function stopTracks(stream: MicrophoneStream | null): void {
   }
 }
 
+function openMicrophone(microphone: Microphone): Promise<MicrophoneStream> {
+  if (!microphone.hasMediaDevices()) {
+    return Promise.reject(new Error('this page came without HTTPS'));
+  }
+
+  return microphone.openMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
+  });
+}
+
 // Ends a call that never connected here or that this tab gave up, so none waits out its limit.
 async function hangUpQuietly(nixie: NixieClient, callID: string): Promise<void> {
   try {
@@ -496,14 +492,4 @@ async function hangUpQuietly(nixie: NixieClient, callID: string): Promise<void> 
   } catch {
     // nixie's own limit ends the call
   }
-}
-
-function openMicrophone(microphone: Microphone): Promise<MicrophoneStream> {
-  if (!microphone.hasMediaDevices()) {
-    return Promise.reject(new Error('this page came without HTTPS'));
-  }
-
-  return microphone.openMedia({
-    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
-  });
 }

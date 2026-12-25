@@ -84,7 +84,7 @@ interface AddedRates {
   readonly cacheWrite1h?: number;
 }
 
-// What the user typed of a model that the list lacks, or has wrong.
+// What the user typed of a model that the list lacks.
 export interface AddedModel {
   readonly contextWindow: number;
 
@@ -118,6 +118,9 @@ export interface ModelSource<Connect> {
 
   // Whether a choice may name the one provider behind this one that answers.
   readonly canPinUpstream?: true;
+
+  // Whether it bills a plan of the user's, which they sign in to.
+  readonly isPlan?: true;
 
   // The day its prices were listed, as YYYY-MM-DD. Left out for prices that the user typed.
   readonly pricesFrom?: string;

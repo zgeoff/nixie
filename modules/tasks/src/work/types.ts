@@ -68,7 +68,11 @@ export interface CreateTasksOptions {
   readonly renderSystem: (wired: WiredRead, task: WorkFrame) => Promise<string>;
 
   // The words that ask a task's model for a summary. Left out, the agent's own.
-  readonly renderCompaction?: (wired: WiredRead, summary: SummaryTarget) => Promise<string>;
+  readonly renderCompaction?: (
+    wired: WiredRead,
+    threadID: string,
+    summary: SummaryTarget,
+  ) => Promise<string>;
 
   // The operations a task's context sources run, such as the one that reads memory. A task keeps them
   // whatever it was given. It is asked as a run opens, so the distribution may list them later.
@@ -77,6 +81,10 @@ export interface CreateTasksOptions {
   // The ID that the task an import creates next takes, so what the earlier system kept under that ID
   // stays with it, or null to make one. No task may hold it yet. A running nixie leaves it out.
   readonly readCarriedTaskID?: () => string | null;
+
+  // What every task keeps of the feature that tells the time: all its operations, by their area, and
+  // the triggers that any wait of a task may hear.
+  readonly time: { readonly area: string; readonly triggers: readonly string[] };
 
   // The user's configured name, such as your human.
   readonly ownerName: string;

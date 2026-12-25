@@ -9,6 +9,7 @@ function setupTest() {
     allowances: { 'orchard.search': { label: 'Orchard search' } },
     findPrice: () => Promise.resolve(null),
     readZone: () => Promise.resolve('UTC'),
+    show: null,
   });
 
   return startTestHost({ features: [spending.feature] });

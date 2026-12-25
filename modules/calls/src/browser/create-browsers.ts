@@ -1,4 +1,5 @@
 import type { Clock } from '@heynixie/kernel';
+import type { CallEnd } from '../types.ts';
 
 // The browser's end of a call, as the web server's connection has it.
 export interface BrowserSocket {
@@ -36,8 +37,8 @@ export interface Browsers {
   // The connection of the call, once there is one, or null when none came in time.
   readonly waitFor: (callID: string, options: WaitOptions) => Promise<JoinedBrowser | null>;
 
-  // Closes the connection of a call that is over.
-  readonly leave: (callID: string) => void;
+  // Tells the connection of a call that is over who ended it, and closes it.
+  readonly end: (callID: string, endedBy: CallEnd) => void;
 }
 
 interface Connection extends JoinedBrowser {
@@ -126,6 +127,9 @@ export function createBrowsers(clock: Pick<Clock, 'sleep'>): Browsers {
 
       return connections.get(callID) ?? null;
     },
-    leave,
+    end: (callID, endedBy) => {
+      connections.get(callID)?.socket.send(`ended:${endedBy}`);
+      leave(callID);
+    },
   };
 }

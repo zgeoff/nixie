@@ -1,7 +1,6 @@
 import type { PricedRequest } from '@heynixie/agent';
 import type { WriteTx } from '@heynixie/kernel';
-import { MODEL_SUBJECT_TYPE, SPENDING_KINDS } from '../constants.ts';
-import { isAmount } from '../money/is-amount.ts';
+import { REQUEST_SUBJECT_TYPE, SPENDING_KINDS } from '../constants.ts';
 import { toMicrosUp } from '../money/to-micros-up.ts';
 import { readToday } from '../period/read-today.ts';
 import type { FindPrice, ReadZone, SpendingScope } from '../types.ts';
@@ -33,8 +32,8 @@ export async function writeRequestCost(
     kind: SPENDING_KINDS.requested,
     subject:
       known === undefined
-        ? tx.newSubject(MODEL_SUBJECT_TYPE)
-        : { type: MODEL_SUBJECT_TYPE, id: known.subject_id },
+        ? tx.newSubject(REQUEST_SUBJECT_TYPE)
+        : { type: REQUEST_SUBJECT_TYPE, id: known.subject_id },
     clear: {
       date,
       provider: end.provider,
@@ -45,21 +44,23 @@ export async function writeRequestCost(
 }
 
 // null when nixie can't tell: no price covers the model, or the request ended without saying what it
-// used, as one that a restart cut, or its provider reported a use that no request has. One that the provider refused cost nothing.
+// used, as one that a restart cut. One that the provider refused cost nothing.
 async function readDollars(
   tx: WriteTx<SpendingScope>,
   findPrice: FindPrice,
   end: PricedRequest,
 ): Promise<number | null> {
-  if (end.usage === null) {
-    return end.isFree ? 0 : null;
+  if (end.isFree) {
+    return 0;
   }
 
-  const dollars = await findPrice(
-    tx.wired,
-    { provider: end.provider, model: end.model },
-    end.usage,
-  );
+  if (end.usage === null) {
+    return null;
+  }
 
-  return dollars !== null && isAmount(dollars) ? dollars : null;
+  const model = { provider: end.provider, model: end.model };
+
+  const dollars = await findPrice(tx.wired, model, end.usage);
+
+  return dollars;
 }

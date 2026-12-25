@@ -1,6 +1,7 @@
 import type { ConversionItem } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
 import { collectWindowChanges } from './collect-window-changes.ts';
+import { findListedModel } from './find-listed-model.ts';
 import { collectOwnModels } from './own-models/collect-own-models.ts';
 import { pickProfileChoice } from './pick-profile-choice.ts';
 import type { ModelChange, ModelsConversion } from './types.ts';
@@ -9,16 +10,12 @@ import type { ModelChange, ModelsConversion } from './types.ts';
 const V1_LIMITS: ConversionItem = {
   what: 'models.limits',
   detail:
-    "v1's day and month turn limits, unanswered request limit and model calls per turn, written or default, don't come over: v2 has no setting for them. Its task run limits convert through the tasks importer",
+    "v1's day and month turn limits, written or default, don't come over: v2 has no setting for them. To keep its unanswered request limit or its model calls per turn, set NIXIE_UNANSWERED_REQUESTS or NIXIE_MODEL_CALLS_PER_TURN. Its task run limits convert through the tasks importer",
 };
 
-// v1 kept every task off such an entry. v2 can start one there once the user says yes, so it tells them.
-const NOW_ASKS =
-  'v1 started no task by this name. v2 lets the assistant ask for it, and asks you before a task starts on it: remove it in the app to keep every task off it';
-
 // What of v1's models section v2 can hold, as the owner's own changes, and what it can't, each named
-// by its v1 key and never by its value, but for a model whose price the user has to pick. No
-// credential reference is read, so the user connects each provider again.
+// by its v1 key and never by its value, since a misplaced key could sit in one. No credential
+// reference is read, so the user connects each provider again.
 export function collectModelsConversion(models: unknown): ModelsConversion {
   if (!isRecord(models)) {
     return {
@@ -33,20 +30,23 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
   const changes: ModelChange[] = [];
   const profiles = isRecord(models['profiles']) ? models['profiles'] : {};
   const roles = isRecord(models['roles']) ? models['roles'] : {};
+  const listed = isRecord(models['selectable']) ? models['selectable'] : {};
+  const selectable: Record<string, unknown> = {};
 
-  const named = new Set<unknown>();
+  // The profiles that a role or a task model takes across.
+  const used: Record<string, unknown> = {};
 
   // Each profile that can't come over is reported once, whoever names it.
   const refused = new Map<string, string>();
+
+  // The profiles whose effort their model doesn't take here.
+  const otherEfforts = new Set<string>();
 
   const addUse = (
     what: string,
     profileID: unknown,
     buildInput: (choice: Readonly<Record<string, string>>) => ModelChange['input'],
-    askedAs: string | null = null,
   ): void => {
-    named.add(profileID);
-
     if (typeof profileID !== 'string' || profiles[profileID] === undefined) {
       unrepresentable.push({ what, detail: 'the profile it names is not in the config' });
 
@@ -57,20 +57,27 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
 
     if (picked.kind === 'none') {
       refused.set(profileID, picked.detail);
-
-      if (what !== `models.profiles.${profileID}`) {
-        unrepresentable.push({ what, detail: "the profile it names didn't come over" });
-      }
+      unrepresentable.push({ what, detail: "the profile it names didn't come over" });
 
       return;
+    }
+
+    used[profileID] = profiles[profileID];
+
+    const { effort, ...usual } = picked.choice;
+    const listedModel = findListedModel(picked.provider, picked.choice['model'] ?? '');
+    const isTaken = listedModel === null || listedModel.efforts.some((each) => each === effort);
+    const choice = isTaken ? picked.choice : usual;
+
+    if (!isTaken) {
+      otherEfforts.add(profileID);
     }
 
     changes.push({
       what,
       operation: 'models.choose',
-      input: buildInput(picked.choice),
+      input: buildInput(choice),
       provider: picked.provider,
-      ...(askedAs === null ? {} : { note: { what: askedAs, detail: NOW_ASKS } }),
     });
   };
 
@@ -85,67 +92,56 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
     }
   }
 
-  const selectable = isRecord(models['selectable']) ? models['selectable'] : {};
-
-  for (const [name, entry] of Object.entries(selectable)) {
+  for (const [name, entry] of Object.entries(listed)) {
     const selected = isRecord(entry) ? entry : {};
-    const description = selected['description'];
-    const about = typeof description === 'string' ? description : '';
-
-    // An ask that isn't plainly off keeps the entry from starting a task by itself.
-    const asksFirst = selected['ask'] !== undefined && selected['ask'] !== false;
     const what = `models.selectable.${name}`;
-    const askedAs = asksFirst ? `${what}.ask` : null;
 
-    addUse(
-      what,
-      selected['profile'],
-      (choice) => ({ taskModels: { [name]: { choice, about, asksFirst } } }),
-      askedAs,
-    );
-  }
-
-  // The profiles whose models come across.
-  const kept = { ...profiles };
-
-  // No task could use a profile that nothing names, so it asks first.
-  for (const profileID of Object.keys(profiles).filter((id) => !named.has(id))) {
-    const what = `models.profiles.${profileID}`;
-
-    // v1 kept the names of its profiles and of its list apart, and v2 has one set of names.
-    if (Object.hasOwn(selectable, profileID)) {
+    // v1 kept every task off an entry whose ask isn't plainly off.
+    if (selected['ask'] !== undefined && selected['ask'] !== false) {
       unrepresentable.push({
         what,
         detail:
-          "nothing in v1 named this profile, and a model in v1's list has its name, so it didn't come over: add it in the app under another name if you want it",
+          "its ask kept every v1 task off it, and v2 has no such mark, so it didn't come over: add it in the app if a task may use it",
       });
+    } else {
+      const description = selected['description'];
+      const about = typeof description === 'string' ? description : '';
 
-      delete kept[profileID];
-      continue;
+      selectable[name] = entry;
+
+      addUse(what, selected['profile'], (choice) => ({
+        taskModels: { [name]: { choice, about } },
+      }));
     }
+  }
 
-    addUse(
-      what,
-      profileID,
-      (choice) => ({
-        taskModels: {
-          [profileID]: {
-            choice,
-            about: 'A model that v1 had, and that nothing there named.',
-            asksFirst: true,
-          },
-        },
-      }),
-      `${what}.ask`,
-    );
+  const named = new Set<unknown>([
+    ...Object.values(roles),
+    ...Object.values(listed).map((entry) => (isRecord(entry) ? entry['profile'] : undefined)),
+  ]);
+
+  for (const profileID of Object.keys(profiles).filter((id) => !named.has(id))) {
+    unrepresentable.push({
+      what: `models.profiles.${profileID}`,
+      detail:
+        "nothing in v1 named this profile, so it didn't come over: add its model in the app if you want it",
+    });
   }
 
   for (const [profileID, detail] of refused) {
     unrepresentable.push({ what: `models.profiles.${profileID}`, detail });
   }
 
-  const own = collectOwnModels(kept);
-  const windows = collectWindowChanges(kept, roles, selectable);
+  for (const profileID of otherEfforts) {
+    unrepresentable.push({
+      what: `models.profiles.${profileID}.effort`,
+      detail:
+        "v2's list has no such effort for its model, so the model came over at its usual one: pick another in the app",
+    });
+  }
+
+  const own = collectOwnModels(used);
+  const windows = collectWindowChanges(used, roles, selectable);
 
   return {
     changes: [...own, ...changes, ...windows.changes],
