@@ -13,7 +13,7 @@ const kept = threads.messages.type({
     keptThisWeek: z.int(),
   }),
   formatWords: (shown) =>
-    `Another of your tasks (${shown.taskName}) kept a moment: ${shown.title}. Moment ${String(shown.momentID)}. Moments kept this week: ${String(shown.keptThisWeek)}.`,
+    `Another of your tasks (${shown.taskName}) kept a moment: ${shown.title}. Moment ${shown.momentID}. Moments kept this week: ${String(shown.keptThisWeek)}.`,
 });
 
 // The user forgot a moment. ownerName is their name at the start of a sentence.
@@ -21,7 +21,7 @@ const forgotten = threads.messages.type({
   isForThread: true,
   pickShownAs: () => 'events',
   value: z.object({ momentID: field.id('moments.moment'), ownerName: z.string() }),
-  formatWords: (shown) => `${shown.ownerName} forgot moment ${String(shown.momentID)}`,
+  formatWords: (shown) => `${shown.ownerName} forgot moment ${shown.momentID}`,
 });
 
 // What the conversation is told, by the name each is delivered under.
