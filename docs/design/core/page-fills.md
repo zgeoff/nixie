@@ -24,10 +24,10 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                           | v2            | v1 test, or the reason for a change                                         |
-| ------------------------------------------------------ | ------------- | --------------------------------------------------------------------------- |
-| Types a card at the shop you approved                  | built in part | The secrets service has its half and its tests. No browser driver types yet |
-| Forgets the old password once the site's page moves on | not built     | The vault keeps one password for each entry                                 |
+| What v1 does                                           | v2            | v1 test, or the reason for a change                                                       |
+| ------------------------------------------------------ | ------------- | ----------------------------------------------------------------------------------------- |
+| Types a card at the shop you approved                  | built in part | Secrets, the vault and the computer have their halves and their tests. No wallet pays yet |
+| Forgets the old password once the site's page moves on | kept          | `it types the old password and a new one, and keeps the new one when the page moved`      |
 
 ## Contracts
 
@@ -171,9 +171,8 @@ The secrets service's half of a fill is built: the checks, the opening, the repo
 of each value. [The computer](../features/computer.md) drives the browser and asks `pageChecks`.
 These parts are not built:
 
-- No feature fills a page, so the standard distribution makes no `ports.fill`.
-- No [wallet](../features/wallet.md) keeps a card.
-- The vault doesn't forget the old password once the site's page moves on.
+- No [wallet](../features/wallet.md) pays with a card. The [vault](../features/vault.md) keeps the
+  cards, and fills a page to sign in, sign up and change a password.
 - A test types a card into a frame of a real Chrome tab. Another types a locked password that nixie
   made, and a third searches the store and the log for a locked password after a fill. No test
   searches every error.

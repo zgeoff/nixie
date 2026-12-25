@@ -107,6 +107,7 @@ export interface VaultOptions extends LockOptions {
 
   // The browser. The computer feature has each of these, and the vault never imports it.
   readonly browser: {
+    readonly viewType: string; // the subject type of a view, so its short ID works in viewID
     readonly readView: WiredReadPort<[viewID: string], BrowserView | null>;
     readonly fillPage: (request: FillRequest, view: BrowserView) => Promise<FillReport>; // secrets checks it, the browser types
     readonly readLanding: (
@@ -136,6 +137,7 @@ The distribution joins it to its neighbours and holds every choice about consent
 const vault = createVault({
   // …the clock and the four ports of the locks, which are wired
   browser: {
+    viewType: 'computer.view',
     readView: computer.readView,
     fillPage: (request, view) =>
       secretsService.unsealing.fillPage(request, (fill) => computer.fillPage(fill, view)),
@@ -406,15 +408,10 @@ vault.sealCard; // (card) => its three secrets, still closed. A fill opens them 
 
 ## How it's built
 
-Secrets, page fills and the locks are built. Entries, groups and everything the assistant does
-aren't. The [computer](computer.md) comes first, up to its ports for other features.
+All of it is built, on the ports of the [computer](computer.md). [The wallet](wallet.md) adds its
+own line to `opens`, and [notifications](notifications.md) reads `waiting`.
 
-1. Entries, groups and the page, with add, edit, lock, unlock, forget and reveal. `canHoldSecret`
-   narrows to the events of the locks here.
-2. Sign-in, inspect and the page of a failed fill.
-3. Sign-up, password change and add-site, with the pending timer.
-
-These v1 tests come across under their titles:
+These v1 tests come across, each beside the code it tests:
 
 - `modules/vault/src/tool/run-sign-in.heavy.test.ts`, `run-sign-up.heavy.test.ts`,
   `run-rotate.heavy.test.ts`, `create-password.test.ts` and `is-fill-unsent.test.ts`

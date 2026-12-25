@@ -157,8 +157,9 @@ you start v2, because the log can't take an old event later.
 - A table with rows has no importer and no written reason, or an importer's counts don't add up to
   the table's rows.
 - The target exists already, or the files folder holds something.
-- A locked entry of the vault has no recovery copy. The refusal names the entry, and you unlock it
-  in v1 first.
+- A locked entry of the vault has no recovery copy, or is a card, as
+  [the vault's locks](vault-locks.md#bringing-in-a-lock) says. The refusal names the entry, and you
+  unlock it in v1 first.
 - What an importer reads back from the new store differs from v1.
 
 A record whose key is gone, with no forget that explains it, doesn't stop the import. It comes over
@@ -183,8 +184,8 @@ doesn't know stays in the history, and the report lists it too.
 | Model profiles and roles                                      | `models.set-model` for a model that v2's list lacks, then `models.choose`, as you. [Models](models.md#what-comes-across-from-v1) has the rest                       | built, but for the parts that the models page adds |
 | Rules                                                         | history alone, as v1 kept it. The report lists the ID and last change of each rule in force, and says that old records of the two block rules still name the places | the report's line is to build                      |
 | Kept keys, and Google's sign-ins                              | `secrets.importKept`, which is built, called for the feature that uses each one                                                                                     | with their features                                |
-| The vault's entries                                           | the vault's `importLocks`, then `secrets.importKept`, in one write. A locked entry stays locked, and the import never sees its value                                | with the vault                                     |
-| The copies of the lock's key                                  | NEW: `importLocks` takes v1's copy for each passkey, under the passkey's v1 ID                                                                                      | with the vault                                     |
+| The vault's entries                                           | the vault's `importVault`, in one write. Each entry and group keeps its v1 ID. A locked entry stays locked, and the import never sees its value                     | built                                              |
+| The copies of the lock's key                                  | `importVault` takes v1's copy for each passkey, under the passkey's v1 ID                                                                                           | built                                              |
 | Passkeys                                                      | old events of the devices service, with their public keys, their v1 IDs and the address each was made at. Each one works only while nixie keeps that address        | built                                              |
 | Mail, texts, calls, Google                                    | old events of the v2 feature. The waits for mail and texts stay out                                                                                                 | with their features                                |
 | MCP servers                                                   | an `mcp.connected` for each, as `needs-sign-in`. The report prints your corrections of tools for the settings file                                                  | with MCP                                           |
@@ -227,10 +228,9 @@ The gaps in the importers that exist:
   because the design of `tasks.create` refuses a skill that it doesn't know. Write `devices:widgets`
   in a task's list as `screens:widgets`, which comes with [wall screens](wall-screens.md).
 
-Bring the vault over in one write, in this order. `importLocks` takes the locks and returns the IDs
-of their keys, and `importKept` takes the values and names those keys as `sealed.keyID`. The
-passkeys go before both, because each copy names one. [The vault's locks](vault-locks.md) says how a
-locked entry opens afterwards.
+Bring the vault over in one write with `importVault`. It writes the locks first, then the values,
+which name the keys of the locks, then the entries. The passkeys go before it, because each copy
+names one. [The vault's locks](vault-locks.md) says how a locked entry opens afterwards.
 
 The type of `build`, which each distribution's own function already nearly has:
 
