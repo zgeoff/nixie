@@ -6,8 +6,10 @@ import { writeQuickRepository } from '@heynixie/backup-set/test-utils';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
+import { z } from 'zod';
 import { openResticRepository } from '../src/restic/open-restic-repository.ts';
 import { startRestic } from '../src/start-restic.ts';
+import { buildMockSnapshotMark } from '../src/test-utils/build-mock-snapshot-mark.ts';
 import { seedPublishedSet } from '../src/test-utils/seed-published-set.ts';
 import { writeStagedSet } from '../src/test-utils/write-staged-set.ts';
 
@@ -199,13 +201,7 @@ test.skipIf(isResticMissing)(
     const data = ctx.repositories.data;
     const keys = ctx.repositories.keys;
     const first = writeStagedSet(join(ctx.folder, 'earlier'), { set: 1, logSeq: 100 });
-
-    const mark = {
-      publish: 1,
-      logSeq: 100,
-      copyID: 'copy-1',
-      lines: [{ lineID: 'first', fromSeq: 0 }],
-    };
+    const mark = buildMockSnapshotMark();
 
     await Promise.all([
       data.writePaths([join(first, 'nixie.db')], mark),
@@ -230,7 +226,7 @@ test.skipIf(isResticMissing)(
       blobs: ['keys at 200'],
       data: [
         expect.objectContaining({
-          tags: ['publish-2', 'seq-200', 'copy-copy-2', 'line-0-0-first'],
+          tags: ['publish-2', 'seq-200', 'copy-copy-2', 'set-2', 'why-schedule', 'line-0-0-first'],
         }),
       ],
     });
@@ -285,10 +281,9 @@ test.skipIf(isResticMissing)(
     const earlier = join(ctx.folder, 'earlier');
     const older = join(writeStagedSet(earlier, { set: 1, logSeq: 100 }), 'keys.db');
     const newer = join(writeStagedSet(earlier, { set: 2, logSeq: 200 }), 'keys.db');
-    const mark = { logSeq: 100, copyID: 'copy-1', lines: [{ lineID: 'first', fromSeq: 0 }] };
 
-    const olderID = await keys.writeFile(older, 'keys.db', { ...mark, publish: 1 });
-    const newerID = await keys.writeFile(newer, 'keys.db', { ...mark, publish: 2 });
+    const olderID = await keys.writeFile(older, 'keys.db', buildMockSnapshotMark());
+    const newerID = await keys.writeFile(newer, 'keys.db', buildMockSnapshotMark({ publish: 2 }));
 
     ctx.refuseDeletes();
 
@@ -376,6 +371,58 @@ test.skipIf(isResticMissing)(
         failure: expect.stringContaining('wrong password'),
       },
       blobs: ['keys at 100'],
+    });
+  },
+);
+
+test.skipIf(isResticMissing)(
+  'it lists each snapshot of both repositories, and fetches an older one by its ID',
+  async () => {
+    const ctx = await setupTest();
+
+    const snapshotLineSchema = z.looseObject({ snapshotID: z.string() });
+
+    ctx.writeQuickRepositories();
+
+    await seedPublishedSet(ctx.repositories, {
+      publish: 1,
+      logSeq: 100,
+      folder: join(ctx.folder, 'earlier'),
+    });
+
+    ctx.stage(2, 200);
+
+    await ctx.runJob(['run']);
+
+    const listed = await ctx.runJob(['snapshots']);
+
+    const lines = listed.stdout
+      .trim()
+      .split('\n')
+      .map((line) => snapshotLineSchema.parse(JSON.parse(line)));
+
+    const to = join(ctx.folder, 'fetched');
+
+    await ctx.runJob(['fetch', '--to', to, '--data-snapshot', lines[0]?.snapshotID ?? 'none']);
+
+    const shipped = {
+      snapshotID: expect.stringMatching(/^[0-9a-f]{64}$/u),
+      time: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u),
+      why: 'schedule',
+    };
+
+    expect({
+      lines,
+      data: readFileSync(join(to, 'nixie.db'), 'utf8'),
+      keys: readFileSync(join(to, 'keys.db'), 'utf8'),
+    }).toStrictEqual({
+      lines: [
+        { ...shipped, repository: 'data', set: 1, publish: 1 },
+        { ...shipped, repository: 'data', set: 2, publish: 2 },
+        { ...shipped, repository: 'key', set: 2, publish: 2 },
+      ],
+      data: 'data at 100',
+      keys: 'keys at 200',
     });
   },
 );

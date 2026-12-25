@@ -24,6 +24,12 @@ export function buildScriptedReplies(
     reply.ruleCondition === undefined ? [] : buildMandateReplies(reply.ruleCondition);
 
   const notebook = buildNotebookReplies(reply, forConversation);
+
+  const backup =
+    reply.backup === true
+      ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
+      : [];
+
   const calls: ScriptedReply[] = [];
 
   for (const call of reply.toolCalls?.calls ?? []) {
@@ -40,6 +46,7 @@ export function buildScriptedReplies(
     ...notebook,
     ...calls,
     ...buildSkillReplies(reply),
+    ...backup,
     ...codeRun,
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     { text: reply.text, ...forConversation },

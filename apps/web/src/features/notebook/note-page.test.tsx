@@ -447,6 +447,40 @@ test('it asks what a forget takes, then forgets the version you were asked about
   });
 });
 
+test("it shows each module's line once a note is forgotten, and not before", async () => {
+  const user = userEvent.setup();
+  const stub = setupTest();
+
+  stub.updateValue('notebook.forget', { kind: 'forgotten' });
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
+    {
+      nixie: stub.nixie,
+      modules: [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
+    },
+  );
+
+  const ask = await rendered.findByRole('button', { name: 'Forget this note' });
+
+  await user.click(ask);
+
+  const forget = rendered.getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
+  });
+
+  const early = rendered.queryByText('The shed keeps a copy for a week.');
+
+  await user.click(forget);
+
+  const line = await rendered.findByText('The shed keeps a copy for a week.');
+
+  expect(early).toBeNull();
+  expect(line).toBeInTheDocument();
+});
+
 test('it asks you to read a note again when it changed after you pressed Forget', async () => {
   const user = userEvent.setup();
   const stub = setupTest();
