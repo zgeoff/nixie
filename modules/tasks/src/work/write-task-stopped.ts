@@ -23,6 +23,17 @@ export async function writeTaskStopped(
   const runs = await readOpenRuns(tx, task.task_id);
 
   for (const run of runs) {
+    const turn = await parts.work.readTurnState(tx.wired, run.thread_id);
+
+    // The stop cuts the request that is out, and nixie never learns what that one cost.
+    if (turn === 'asking') {
+      await tx.append({
+        kind: TASK_KINDS.metered,
+        subject: { type: RUN_SUBJECT_TYPE, id: run.run_id },
+        clear: { turns: 1, dollars: null },
+      });
+    }
+
     await tx.append({
       kind: TASK_KINDS.runEnded,
       subject: { type: RUN_SUBJECT_TYPE, id: run.run_id },
