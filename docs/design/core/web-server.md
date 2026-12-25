@@ -68,7 +68,7 @@ live.writeTurnPreview(preview); // the agent's own kinds
 
 // After the host.
 const web = createHTTPTransport({
-  signedIn, // the devices service
+  signedIn: devices, // the devices service
   live,
   openCapability: (caller) => openColumn(caller),
   listOffered: (caller) => readOffered(caller), // what the caller can use now, for the page

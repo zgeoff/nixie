@@ -95,7 +95,7 @@ const rules = createRules({
       'vault.open-locked': 'every-time',
       'wallet.open-locked': 'every-time', // and each other effect that opens or unlocks a locked secret
     },
-    isPresent: signedIn.isPresent, // from devices
+    isPresent: devices.isPresent, // from devices
     latestWordWins: true,
     questionLimitMs: 72 * HOUR_MS,
   },

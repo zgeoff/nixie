@@ -145,7 +145,7 @@ const consent = {
   neverAsk: ['memory.context'],
   leftOutOfOfferedRules: ['tasks.run'],
   tapLevels: TAP_LEVELS, // which actions need no passkey tap, or a new one each time
-  isPresent: signedIn.isPresent,
+  isPresent: devices.isPresent,
   latestWordWins: true,
   questionLimitMs: settings.approvalsLapseDays.action * DAY_MS, // 3 days
   questionLimitByOperationMs, // 14 days for a skill, an instruction, a rule. NEW: 'rules.suggest'

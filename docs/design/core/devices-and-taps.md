@@ -63,7 +63,7 @@ under its own titles.
 
 ```ts
 // The distribution. Each kind of session acts as an actor the installation declares.
-const signedIn = createDevices({
+const devices = createDevices({
   sessionKinds: [
     { name: 'app', actor: actors.owner, hasFeed: true }, // the kind a code gives by default
     { name: 'screen', actor: actors.screen, staysWhileOpen: true },
@@ -77,8 +77,8 @@ const signedIn = createDevices({
   onLockByHand: [calls.handleLock],
   passkeyHooks: vault.passkeyHooks,
 });
-const services = [signedIn /* …the rest */]; // the host puts signedIn's guard in front of the policy
-const policy = rules.policy; // the rules hold tapLevels, and get isPresent from signedIn
+const services = [devices /* …the rest */]; // the host puts devices's guard in front of the policy
+const policy = rules.policy; // the rules hold tapLevels, and get isPresent from devices
 ```
 
 ```ts
@@ -127,11 +127,11 @@ interface SessionKind {
 
 ```ts
 // Each opens a write of its own, so never call one inside a transaction.
-const caller = await signedIn.sessions.check(token, { for: 'call' });
+const caller = await devices.sessions.check(token, { for: 'call' });
 // → { kind: 'live', sessionID, sessionKind: 'app', lock: 'open' }
 // for: 'open' rechecks a feed or connection, or checks a live.show. The check counts as use only
 // for a kind that staysWhileOpen
-await signedIn.recordRefusedToken(sessionID); // null for an unknown token
+await devices.recordRefusedToken(sessionID); // null for an unknown token
 
 type CheckedSession =
   | {
@@ -144,11 +144,11 @@ type CheckedSession =
   | { kind: 'stopped' } // before the start and after the stop: the client keeps its session
   | { kind: 'failed'; step: 'read-session' | 'record-use'; error: unknown };
 
-await signedIn.waitForClose({ sessionID, until: 'ended', signal }); // → 'ended'. A stop rejects it
-await signedIn.sessions.readDeviceName(sessionID); // → string or null
-await signedIn.sessions.checkCode(code); // → 'open' | 'closed' | 'stopped'. 'open' until it lapses
-signedIn.sessionKinds; // as declared, the first kind first
-signedIn.operations; // → { enrol, signOut }: the names of the two that the web server runs
+await devices.waitForClose({ sessionID, until: 'ended', signal }); // → 'ended'. A stop rejects it
+await devices.sessions.readDeviceName(sessionID); // → string or null
+await devices.sessions.checkCode(code); // → 'open' | 'closed' | 'stopped'. 'open' until it lapses
+devices.sessionKinds; // as declared, the first kind first
+devices.operations; // → { enrol, signOut }: the names of the two that the web server runs
 
 // These run in the caller's transaction.
 isSessionLive: WiredReadPort<[sessionID: string], boolean>;
@@ -164,20 +164,20 @@ readDeviceName: WiredReadPort<[sessionID: string], string | null>;
 
 ```ts
 // The web server, for one act.
-const asked = await signedIn.taps.ask({ sessionID, purpose, salt });
+const asked = await devices.taps.ask({ sessionID, purpose, salt });
 // → { kind: 'asked', options, passkeys: [{ passkeyID, credentialID }] } or { kind: 'no-passkey' }
 // salt: for the key that a passkey derives, left out when none is needed. Devices never sees that key
 // passkeys: for a page that offers only the passkeys with a copy of the key that the act needs
 
-const tap = await signedIn.taps.verify({ sessionID, purpose, evidence });
+const tap = await devices.taps.verify({ sessionID, purpose, evidence });
 // → { kind: 'tapped', passkeyID, presence, settle } or { kind: 'refused', why: 'lapsed' }
 
 const result = await you.actByName(operation, input, { presence: tap.presence });
 
 await tap.settle(isNewAndDone({ operation, foundBefore, result })); // true opens the window
 
-await signedIn.taps.readWindow(sessionID); // → Presence or null, for an act that brings no tap
-await signedIn.taps.readHasPasskey(); // → whether a live passkey belongs to this address
+await devices.taps.readWindow(sessionID); // → Presence or null, for an act that brings no tap
+await devices.taps.readHasPasskey(); // → whether a live passkey belongs to this address
 
 type TapPurpose =
   | { kind: 'act'; operation: string; inputDigest: string }

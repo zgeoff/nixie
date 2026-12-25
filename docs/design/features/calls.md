@@ -163,7 +163,7 @@ const calls = createCalls({
   wordLateResult: assistant.agent.wordForUser, // built. The words of an answer that comes late
 
   pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
-  isSessionOpen: signedIn.isSessionOpen, // for a hang-up from a locked browser
+  isSessionOpen: devices.isSessionOpen, // for a hang-up from a locked browser
   countRingable: notifications.countRingable, // NEW, these three: the notifications feature's
   ring: notifications.ring,
   readQuietEndMs: notifications.readQuietEndMs,

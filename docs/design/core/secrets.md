@@ -101,7 +101,7 @@ const secretsService = secrets.create({
   keyHolder: vault.keyHolder, // left out, no secret can be sealed
   // For browser sign-ins. Left out, nixie refuses to start with a feature that signs in through your browser.
   browsers: {
-    isSessionOpen: signedIn.isSessionOpen,
+    isSessionOpen: devices.isSessionOpen,
     sessionType: SESSION_SUBJECT_TYPE,
     returnURL: buildSignInReturnURL(origin), // null while nixie has no address
   },

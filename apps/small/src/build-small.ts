@@ -78,7 +78,7 @@ export function buildSmall(
 ) {
   const ports = createKernelPorts();
 
-  const signedIn = createDevices({
+  const devices = createDevices({
     sessionKinds: [{ name: 'app', actor: actors.owner, hasFeed: true }],
     origin: options.origin,
     transport: WEB_TRANSPORT,
@@ -193,7 +193,7 @@ export function buildSmall(
     buildParcels(),
   ] as const;
 
-  const services = [signedIn, secretsService, timing, threading, running, ...boxes] as const;
+  const services = [devices, secretsService, timing, threading, running, ...boxes] as const;
 
   // A missing or unknown row is a type error.
   const capabilities = defineCapabilities<
@@ -223,7 +223,7 @@ export function buildSmall(
   return {
     plan,
     capabilities,
-    signedIn,
+    devices,
     timing,
     threading,
     running,
