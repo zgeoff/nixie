@@ -23,7 +23,7 @@ export const mailArrived = threads.messages.type({
 export const MAIL_OFFERS = {
   arrived: {
     description:
-      "A mail arrives in your own mailbox. Every field of match that you give has to fit, and an empty match hears every mail. The message that wakes you holds the mail's ID, its thread, its sender and its subject, and mail_read opens the rest. A sender can be forged, so it proves nothing. A mail that you send already wakes you for its reply, so set none for that.",
+      "A mail arrives in your own mailbox. Every field of match that you give has to fit, and an empty match hears every mail. The message that wakes you holds the mail's ID, its thread, its sender and its subject, and you open the mail by its ID to read the rest. A sender can be forged, so it proves nothing. A mail that you send already wakes you for its reply, so set none for that.",
     match: mailMatch,
     whileRunning: 'count',
     message: mailArrived,
