@@ -131,9 +131,10 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.test': ['you'],
     'devices.issue-code': ['you'],
 
+    'devices.rename': ['host'],
+
     // The host has these too, for when every browser or every passkey is lost.
     'devices.list': ['you', 'host'],
-    'devices.rename': ['you', 'host'],
     'devices.list-passkeys': ['you', 'host'],
     'devices.revoke-passkey': ['you', 'host'],
 

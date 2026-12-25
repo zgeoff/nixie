@@ -516,6 +516,7 @@ test('it keeps from you only what a task, the host command and sign-in do, start
     'kernel.withdraw',
     'rules.suggest',
     'agent.read-results',
+    'devices.rename',
     'files.look',
     'devices.issue-operator-code',
     'devices.sign-out-all',

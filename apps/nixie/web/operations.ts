@@ -507,19 +507,6 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Renames a signed-in device by its session ID from devices.list.
-    // effects: devices.rename
-    readonly 'devices.rename': {
-      readonly input: {
-        readonly sessionID: string;
-        readonly deviceName: string;
-      };
-      readonly output: null;
-      readonly refusal: {
-        readonly kind: 'not-found';
-      };
-    };
-
     // Signs a device out by its session ID from devices.list, with every device that was signed in from it, and names each one signed out.
     // effects: devices.revoke
     readonly 'devices.revoke': {
