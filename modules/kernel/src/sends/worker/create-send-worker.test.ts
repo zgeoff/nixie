@@ -35,7 +35,7 @@ async function setupTest() {
   const buildPost = (changedRule?: RetryRule) => {
     const kit = defineFeature<object>()({
       name: 'post',
-      subjects: { record: { shortIDPrefix: 'rec' } },
+      subjects: { record: { shortIDPrefix: 'rec', forget: 'plain' } },
       migrations: [],
     });
 

@@ -15,7 +15,7 @@ async function setupTest() {
 
   const kit = defineFeature<object>()({
     name: 'chores',
-    subjects: { task: { shortIDPrefix: 'tsk' } },
+    subjects: { task: { shortIDPrefix: 'tsk', forget: 'plain' } },
     migrations: [],
   });
 

@@ -303,7 +303,7 @@ test.each([
 
   const kit = defineFeature<object>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [],
     uses: {
       notes: search.use({ declarations: [{ kind: 'garden.planted', keywords: () => null }] }),

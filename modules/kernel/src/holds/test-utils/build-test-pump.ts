@@ -32,9 +32,9 @@ export function buildTestPump(outside: PumpOutside) {
   const kit = defineFeature<object>()({
     name: 'pump',
     subjects: {
-      job: { shortIDPrefix: 'job' },
-      engine: { shortIDPrefix: 'eng' },
-      bed: { shortIDPrefix: 'bed' },
+      job: { shortIDPrefix: 'job', forget: 'plain' },
+      engine: { shortIDPrefix: 'eng', forget: 'plain' },
+      bed: { shortIDPrefix: 'bed', forget: 'plain' },
     },
     migrations: [],
   });

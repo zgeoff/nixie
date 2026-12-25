@@ -20,7 +20,7 @@ type Reply = () => OutboxReceipt;
 async function setupTest() {
   const kit = defineFeature<object>()({
     name: 'mail',
-    subjects: { letter: { shortIDPrefix: 'ltr' } },
+    subjects: { letter: { shortIDPrefix: 'ltr', forget: 'plain' } },
     migrations: [],
   });
 

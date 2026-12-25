@@ -14,7 +14,7 @@ const inside = { changesData: true, undoable: false, destinations: [], widensAcc
 export function buildSafe(vault: Vault, fill: StandInFill) {
   const kit = defineFeature<object>()({
     name: 'safe',
-    subjects: { task: { shortIDPrefix: 'tsk' } },
+    subjects: { task: { shortIDPrefix: 'tsk', forget: 'plain' } },
     migrations: [],
   });
 

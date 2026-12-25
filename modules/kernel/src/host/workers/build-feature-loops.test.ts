@@ -14,7 +14,7 @@ import type { ActionResult, Ruling } from '../../types.ts';
 async function setupTest(options: { workers?: 'running' } = {}) {
   const kit = defineFeature<object>()({
     name: 'mail',
-    subjects: { letter: { shortIDPrefix: 'ltr' } },
+    subjects: { letter: { shortIDPrefix: 'ltr', forget: 'plain' } },
     migrations: [],
   });
 

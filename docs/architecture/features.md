@@ -129,7 +129,7 @@ interface WaterTables {
 export function water() {
   const kit = defineFeature<WaterTables>()({
     name: 'water',
-    subjects: { drink: { shortIDPrefix: 'drk' } },
+    subjects: { drink: { shortIDPrefix: 'drk', forget: 'plain' } },
     migrations: [
       {
         name: 'create-glasses',

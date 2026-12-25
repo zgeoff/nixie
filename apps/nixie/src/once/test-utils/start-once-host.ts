@@ -191,7 +191,7 @@ interface PostTables {
 function buildPostFeature(plan: OnceHostPlan) {
   const kit = defineFeature<PostTables>()({
     name: 'post',
-    subjects: { note: { shortIDPrefix: 'pst' } },
+    subjects: { note: { shortIDPrefix: 'pst', forget: 'plain' } },
     migrations: [
       {
         name: 'create-notes',

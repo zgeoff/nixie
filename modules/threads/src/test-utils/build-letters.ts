@@ -57,7 +57,10 @@ export type LettersOffers = typeof OFFERS;
 export function buildLetters(options: LettersOptions) {
   const kit = defineFeature<LettersTables>()({
     name: 'letters',
-    subjects: { letter: { shortIDPrefix: 'let' }, box: { shortIDPrefix: 'box' } },
+    subjects: {
+      letter: { shortIDPrefix: 'let', forget: 'plain' },
+      box: { shortIDPrefix: 'box', forget: 'plain' },
+    },
     migrations: [
       {
         name: 'create-letters',

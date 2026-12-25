@@ -51,7 +51,10 @@ export function buildCrew(
 ) {
   const kit = defineFeature<CrewTables>()({
     name: 'crew',
-    subjects: { job: { shortIDPrefix: 'job' }, run: { shortIDPrefix: 'crn' } },
+    subjects: {
+      job: { shortIDPrefix: 'job', forget: 'plain' },
+      run: { shortIDPrefix: 'crn', forget: 'plain' },
+    },
     migrations: [
       {
         name: 'create-sessions',

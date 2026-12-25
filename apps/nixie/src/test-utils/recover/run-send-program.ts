@@ -78,7 +78,7 @@ console.log(JSON.stringify({ result, recorded }));
 function buildPostFeature() {
   const kit = defineFeature<PostTables>()({
     name: 'post',
-    subjects: { record: { shortIDPrefix: 'rec' } },
+    subjects: { record: { shortIDPrefix: 'rec', forget: 'plain' } },
     migrations: [
       {
         name: 'create-records',

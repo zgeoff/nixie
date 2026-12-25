@@ -37,7 +37,10 @@ export interface Mailbox {
 export function buildTestCourier(mailbox: Mailbox) {
   const kit = defineFeature<CourierTables>()({
     name: 'courier',
-    subjects: { note: { shortIDPrefix: 'nte' }, account: { shortIDPrefix: 'acc' } },
+    subjects: {
+      note: { shortIDPrefix: 'nte', forget: 'plain' },
+      account: { shortIDPrefix: 'acc', forget: 'plain' },
+    },
     migrations: [
       {
         name: 'create-notes',

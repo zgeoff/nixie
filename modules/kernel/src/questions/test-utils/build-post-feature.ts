@@ -14,9 +14,9 @@ export function buildPostFeature(post: (letter: unknown) => void) {
   const kit = defineFeature<PostTables>()({
     name: 'post',
     subjects: {
-      paper: { shortIDPrefix: 'ppr' },
-      picture: { shortIDPrefix: 'pic' },
-      letter: { shortIDPrefix: 'ltr' },
+      paper: { shortIDPrefix: 'ppr', forget: 'plain' },
+      picture: { shortIDPrefix: 'pic', forget: 'plain' },
+      letter: { shortIDPrefix: 'ltr', forget: 'plain' },
     },
     migrations: [
       {

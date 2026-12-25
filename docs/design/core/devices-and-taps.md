@@ -278,8 +278,8 @@ Sessions:
 - `devices.sign-out-all` ends every live session and every code, whoever made it and whether or not
   it reads as unused, in one write. After a restore, the start runs it through `endRestoredSessions`
   before the server answers anything but health, and stops when it fails.
-- Sessions, codes and passkeys are `neverForgotten`, so a forget of one is refused and names the
-  action that ends it.
+- Sessions, codes and passkeys are declared with `forget: 'never'`, so a forget of one is refused
+  and names the action that ends it.
 - An unknown or ended token is refused at once, and a check alone writes nothing but a use or a
   refusal, each at most once an hour.
 - A fixed token holds only its kind's column of the capabilities table, has no session and can't
@@ -389,7 +389,7 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
 ## Build order
 
 1. Make devices a core service, first in `services`, with kinds, names, hooks,
-   `devices.sign-out-all` and `neverForgotten`. Add it to the core kinds, its zone and its edge.
+   `devices.sign-out-all` and `forget: 'never'`. Add it to the core kinds, its zone and its edge.
 2. Add fixed tokens, `staysWhileOpen`, and `waitForClose` for the end of a session.
 3. Add passkeys, taps and the window, and then turn `tapLevels` on. A tap and a window already carry
    `lockNumber`.

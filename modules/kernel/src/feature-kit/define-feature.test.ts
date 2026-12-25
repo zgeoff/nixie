@@ -9,6 +9,7 @@ import type {
   Operation,
   OperationsOf,
   OutputOf,
+  SubjectDecls,
   WiredTx,
 } from '../types.ts';
 import { defineFeature } from './define-feature.ts';
@@ -17,12 +18,21 @@ import { wiredKey } from './wired-key.ts';
 function setupTest() {
   const kit = defineFeature<{ readonly garden_beds: { bed_id: string } }>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [],
   });
 
   return { kit };
 }
+
+test('it takes a subject only when it says what a forget of it means', () => {
+  interface Bed {
+    readonly shortIDPrefix: 'bed';
+  }
+
+  expectTypeOf<{ readonly bed: Bed }>().not.toExtend<SubjectDecls>();
+  expectTypeOf<{ readonly bed: Bed & { readonly forget: 'widens' } }>().toExtend<SubjectDecls>();
+});
 
 test('it refuses a port call when the feature is not installed', () => {
   const ctx = setupTest();
@@ -39,7 +49,7 @@ test('it refuses a port call when the feature is not installed', () => {
 test('#operation refuses an apply that takes a prepared value from an operation with no prepare', () => {
   const kit = defineFeature<Record<string, never>>()({
     name: 'shed',
-    subjects: { door: { shortIDPrefix: 'dor' } },
+    subjects: { door: { shortIDPrefix: 'dor', forget: 'plain' } },
     migrations: [],
   });
 

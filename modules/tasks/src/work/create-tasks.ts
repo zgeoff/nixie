@@ -72,9 +72,11 @@ export function createTasks(options: CreateTasksOptions) {
   const kit = defineFeature<TasksTables>()({
     name: 'tasks',
     subjects: {
-      task: { shortIDPrefix: 'tsk' },
-      run: { shortIDPrefix: 'trn' },
-      settings: { shortIDPrefix: 'tse' },
+      task: { shortIDPrefix: 'tsk', forget: 'plain' },
+      run: { shortIDPrefix: 'trn', forget: 'plain' },
+
+      // Forgetting the settings takes the user's limits away, so each task runs with none.
+      settings: { shortIDPrefix: 'tse', forget: 'widens' },
     },
     migrations: WORK_MIGRATIONS,
     uses: {

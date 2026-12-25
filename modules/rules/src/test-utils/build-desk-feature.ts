@@ -19,7 +19,10 @@ const CHANGES = { changesData: true, undoable: false, widensAccess: false } as c
 export function buildDeskFeature(ports: DeskPorts) {
   const kit = defineFeature<object>()({
     name: 'desk',
-    subjects: { account: { shortIDPrefix: 'acc' }, line: { shortIDPrefix: 'lin' } },
+    subjects: {
+      account: { shortIDPrefix: 'acc', forget: 'plain' },
+      line: { shortIDPrefix: 'lin', forget: 'plain' },
+    },
     migrations: [],
   });
 

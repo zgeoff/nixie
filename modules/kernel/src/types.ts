@@ -485,9 +485,10 @@ interface OwnSubject<S extends Scope> {
 interface SubjectDecl {
   readonly shortIDPrefix: string;
 
-  // The subject must be ended, and only its own feature can: a session, a code, a passkey. The
-  // user's forget refuses it and names the feature.
-  readonly neverForgotten?: true;
+  // What a forget of the subject means. 'never': it must be ended, and only its own feature can, such
+  // as a session, so the user's forget refuses it and names the feature. 'widens': the forget lets
+  // nixie do more, as a deny's does, so it counts as widening access. 'plain': neither.
+  readonly forget: 'plain' | 'never' | 'widens';
 }
 
 export type SubjectDecls = Readonly<Record<string, SubjectDecl>>;
@@ -515,13 +516,7 @@ export interface Feature<S extends Scope = AnyScope, Ops extends OperationMap = 
 
   // Who may use what it brings, by the caller names of the capabilities table.
   readonly usableBy: readonly string[];
-
-  // Whether forgetting one of its subjects widens access, or null when forgetting none of them does.
-  readonly forgetWidens: ForgetWidens<S> | null;
 }
-
-// Read in the transaction that judges the forget, for a subject of the feature. It must not throw.
-type ForgetWidens<S extends Scope> = (tx: ReadTx<S>, subject: SubjectRef) => Promise<boolean>;
 
 // A feature that brings others says who may use them, because nobody can name them before they come.
 // The kernel asks for them each time it lists operations, so features must not throw, and must read
@@ -536,9 +531,6 @@ export interface FeatureParts<S extends Scope, Ops> {
   readonly projections?: readonly Projection<ScopeTables<S>>[];
   readonly inMemory?: readonly MemoryProjection[];
   readonly workers?: readonly Worker<S>[];
-
-  // Whether forgetting one of its subjects lets nixie do more, as a deny's does. Left out: never.
-  readonly forgetWidens?: ForgetWidens<S>;
 }
 
 interface PortOptions<S extends Scope> {

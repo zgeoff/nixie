@@ -71,7 +71,7 @@ export interface Line {
 export function buildTestWire(line: Line) {
   const kit = defineFeature<object>()({
     name: 'wire',
-    subjects: { job: { shortIDPrefix: 'job' } },
+    subjects: { job: { shortIDPrefix: 'job', forget: 'plain' } },
     migrations: [],
   });
 

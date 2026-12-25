@@ -39,7 +39,7 @@ const OFFERS = {
 export function buildClock(options: ClockOptions = {}) {
   const kit = defineFeature<object>()({
     name: 'clock',
-    subjects: { timer: { shortIDPrefix: 'clk' } },
+    subjects: { timer: { shortIDPrefix: 'clk', forget: 'plain' } },
     migrations: [],
     uses: {
       threads: threads.messages.use({ rang }),

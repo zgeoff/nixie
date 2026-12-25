@@ -7,7 +7,7 @@ import type { AnyScope, ReadTx, WriteTx } from '../types.ts';
 async function setupTest() {
   const kit = defineFeature<{ readonly garden_beds: { bed_id: string } }>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [
       {
         name: 'create-beds',
@@ -37,7 +37,7 @@ async function setupTest() {
 
   const shedKit = defineFeature<Record<string, never>>()({
     name: 'shed',
-    subjects: { tool: { shortIDPrefix: 'tol' } },
+    subjects: { tool: { shortIDPrefix: 'tol', forget: 'plain' } },
     migrations: [],
   });
 

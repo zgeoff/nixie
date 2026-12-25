@@ -28,7 +28,7 @@ async function setupTest() {
   const buildGarden = () => {
     const kit = defineFeature<object>()({
       name: 'garden',
-      subjects: { bed: { shortIDPrefix: 'bed' } },
+      subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
       migrations: [],
     });
 

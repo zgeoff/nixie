@@ -17,7 +17,10 @@ import { waitForAbort } from './test-utils/wait-for-abort.ts';
 async function setupTest() {
   const kit = defineFeature<Record<string, never>>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' }, cutting: { shortIDPrefix: 'cut' } },
+    subjects: {
+      bed: { shortIDPrefix: 'bed', forget: 'plain' },
+      cutting: { shortIDPrefix: 'cut', forget: 'plain' },
+    },
     migrations: [],
   });
 

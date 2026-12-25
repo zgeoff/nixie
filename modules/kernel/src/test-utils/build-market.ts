@@ -34,7 +34,7 @@ export function buildMarket() {
 
   const kit = defineFeature()({
     name: 'market',
-    subjects: { stall: { shortIDPrefix: 'stl' } },
+    subjects: { stall: { shortIDPrefix: 'stl', forget: 'plain' } },
     migrations: [],
   });
 
@@ -83,7 +83,7 @@ export function buildMarket() {
 export function buildStall(spec: StallSpec): Feature {
   const kit = defineFeature()({
     name: spec.name,
-    subjects: spec.extra === 'subject' ? { bell: { shortIDPrefix: 'bel' } } : {},
+    subjects: spec.extra === 'subject' ? { bell: { shortIDPrefix: 'bel', forget: 'plain' } } : {},
     migrations: [],
   });
 

@@ -32,7 +32,7 @@ export function createShed(options: ShedOptions = {}) {
 
   const kit = defineFeature<object>()({
     name: 'shed',
-    subjects: { sitting: { shortIDPrefix: 'sit' } },
+    subjects: { sitting: { shortIDPrefix: 'sit', forget: 'plain' } },
     migrations: [],
     uses: { files: createFilesUse() },
   });

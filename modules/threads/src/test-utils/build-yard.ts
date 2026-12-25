@@ -21,7 +21,10 @@ const CODE = z.object({ code: z.string() });
 export function buildYard(outside: YardOutside) {
   const kit = defineFeature<object>()({
     name: 'yard',
-    subjects: { page: { shortIDPrefix: 'pge' }, seed: { shortIDPrefix: 'sed' } },
+    subjects: {
+      page: { shortIDPrefix: 'pge', forget: 'plain' },
+      seed: { shortIDPrefix: 'sed', forget: 'plain' },
+    },
     migrations: [],
   });
 

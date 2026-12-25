@@ -65,7 +65,10 @@ export function createExecuteSurface(options: CreateExecuteSurfaceOptions) {
 
   const kit = defineFeature<ScriptsTables>()({
     name: 'scripts',
-    subjects: { script: { shortIDPrefix: 'scr' }, outcome: { shortIDPrefix: 'sco' } },
+    subjects: {
+      script: { shortIDPrefix: 'scr', forget: 'plain' },
+      outcome: { shortIDPrefix: 'sco', forget: 'plain' },
+    },
     migrations: SCRIPTS_MIGRATIONS,
     uses: {
       surface: bound,

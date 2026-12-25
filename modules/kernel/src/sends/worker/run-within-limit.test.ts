@@ -13,7 +13,7 @@ interface PostTables {
 async function setupTest() {
   const kit = defineFeature<PostTables>()({
     name: 'post',
-    subjects: { token: { shortIDPrefix: 'tok' } },
+    subjects: { token: { shortIDPrefix: 'tok', forget: 'plain' } },
     migrations: [
       {
         name: 'create-tokens',

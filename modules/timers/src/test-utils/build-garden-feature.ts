@@ -42,7 +42,7 @@ const GARDEN_MIGRATIONS: readonly Migration[] = [
 export function buildGardenFeature() {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { delivery: { shortIDPrefix: 'dlv' } },
+    subjects: { delivery: { shortIDPrefix: 'dlv', forget: 'plain' } },
     migrations: GARDEN_MIGRATIONS,
   });
 

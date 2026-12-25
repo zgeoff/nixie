@@ -40,7 +40,7 @@ function setupTest() {
   const buildPost = (host: string) => {
     const kit = defineFeature<Record<string, never>>()({
       name: 'post',
-      subjects: { letter: { shortIDPrefix: 'ltr' } },
+      subjects: { letter: { shortIDPrefix: 'ltr', forget: 'plain' } },
       migrations: [],
     });
 

@@ -15,7 +15,7 @@ type Reply = () => Promise<OutboxReceipt>;
 async function setupTest() {
   const kit = defineFeature<object>()({
     name: 'post',
-    subjects: { board: { shortIDPrefix: 'brd' } },
+    subjects: { board: { shortIDPrefix: 'brd', forget: 'plain' } },
     migrations: [],
   });
 

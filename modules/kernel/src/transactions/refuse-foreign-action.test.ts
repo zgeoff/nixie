@@ -14,20 +14,20 @@ async function setupTest() {
 
   const kit = defineFeature<Record<string, never>>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [],
   });
 
   const shedKit = defineFeature<Record<string, never>>()({
     name: 'shed',
-    subjects: { tool: { shortIDPrefix: 'tol' } },
+    subjects: { tool: { shortIDPrefix: 'tol', forget: 'plain' } },
     migrations: [],
   });
 
   // Declares the threads that work runs in, as another package does.
   const threads = defineFeature<Record<string, never>>()({
     name: 'threads',
-    subjects: { thread: { shortIDPrefix: 'thr' } },
+    subjects: { thread: { shortIDPrefix: 'thr', forget: 'plain' } },
     migrations: [],
   }).feature({ operations: {} });
 

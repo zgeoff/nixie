@@ -10,7 +10,7 @@ import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 async function setupTest() {
   const kit = defineFeature<object>()({
     name: 'harbour',
-    subjects: { pier: { shortIDPrefix: 'pir' } },
+    subjects: { pier: { shortIDPrefix: 'pir', forget: 'plain' } },
     migrations: [],
   });
 

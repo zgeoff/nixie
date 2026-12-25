@@ -20,7 +20,7 @@ import type { ActionID } from '../../types.ts';
 async function setupTest() {
   const kit = defineFeature<object>()({
     name: 'shed',
-    subjects: { log: { shortIDPrefix: 'shl' } },
+    subjects: { log: { shortIDPrefix: 'shl', forget: 'plain' } },
     migrations: [],
   });
 

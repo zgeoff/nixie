@@ -45,7 +45,10 @@ export function createPlotsFeature(options: PlotsOptions) {
 
   const kit = defineFeature<PlotsScope['tables']>()({
     name: 'garden',
-    subjects: { plot: { shortIDPrefix: 'plt' }, session: { shortIDPrefix: 'ses' } },
+    subjects: {
+      plot: { shortIDPrefix: 'plt', forget: 'plain' },
+      session: { shortIDPrefix: 'ses', forget: 'plain' },
+    },
     migrations: [],
     uses: {
       clients: secrets.use({

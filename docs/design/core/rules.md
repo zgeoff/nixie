@@ -382,8 +382,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
   as built, alone or beside the changes above.
 - Adding an `except` block to an allow narrows it, and so does removing one from an ask or a deny.
 - Any other change to what a rule matches widens, a condition and a check included.
-- Forgetting a rule in force widens when retiring it would. Forgetting one that can't be read always
-  widens, because it may be a deny.
+- Forgetting a rule always widens, because it may be a deny. That holds for an allow and for a
+  retired rule too.
 - When an ask or a deny rule reaches its end, nixie records it once for each version of the rule,
   because access widens at that moment. The rules page shows it.
 
@@ -479,7 +479,7 @@ The first three are the first tests to write.
   again.
 - With a deny that tests whether a free-text argument is there, nixie asks you when the action gives
   that argument.
-- Forgetting a deny takes the tap that retiring it takes.
+- Forgetting a rule takes a tap, whatever its ruling.
 - A tool that a server brings while nixie runs is judged at its first use.
 - An allow that lists hosts never covers `'any'`, another port or another range.
 - An idle poll of a mailbox passes the standard rules with no question.

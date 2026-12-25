@@ -179,7 +179,7 @@ const NOTE = z.object({ note: z.string() });
 function buildBarnFeature(plan: BarnPlan) {
   const kit = defineFeature<object>()({
     name: 'barn',
-    subjects: { note: { shortIDPrefix: 'nte' } },
+    subjects: { note: { shortIDPrefix: 'nte', forget: 'plain' } },
     migrations: Array.from({ length: plan.sheds ?? 0 }, (_, index): Migration => ({
       name: `create-shed-${String(index)}`,
       up: (db) =>

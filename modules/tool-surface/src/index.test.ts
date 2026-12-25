@@ -40,7 +40,7 @@ async function setupTest() {
 
   const kit = defineFeature()({
     name: 'garden',
-    subjects: { season: { shortIDPrefix: 'sea' } },
+    subjects: { season: { shortIDPrefix: 'sea', forget: 'plain' } },
     migrations: [],
     uses: { messages, work },
   });

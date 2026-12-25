@@ -12,7 +12,7 @@ type Tap = 'none' | 'recent' | 'fresh';
 export async function startLendingHost() {
   const kit = defineFeature<object>()({
     name: 'shed',
-    subjects: { loan: { shortIDPrefix: 'lon' } },
+    subjects: { loan: { shortIDPrefix: 'lon', forget: 'plain' } },
     migrations: [],
   });
 

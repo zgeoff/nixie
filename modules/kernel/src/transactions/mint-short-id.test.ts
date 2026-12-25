@@ -8,7 +8,7 @@ import { startTestHost } from '../test-utils/start-test-host.ts';
 async function setupTest() {
   const kit = defineFeature<object>()({
     name: 'shed',
-    subjects: { rake: { shortIDPrefix: 'rak' } },
+    subjects: { rake: { shortIDPrefix: 'rak', forget: 'plain' } },
     migrations: [],
   });
 

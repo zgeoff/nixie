@@ -11,7 +11,7 @@ async function setupTest() {
 
   const kit = defineFeature<object>()({
     name: 'gate',
-    subjects: { shift: { shortIDPrefix: 'shf' } },
+    subjects: { shift: { shortIDPrefix: 'shf', forget: 'plain' } },
     migrations: [],
   });
 

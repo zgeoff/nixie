@@ -24,7 +24,10 @@ const INSIDE: Impact = { changesData: true, undoable: true, destinations: [], wi
 export function buildKeyring(fill: StandInFill) {
   const kit = defineFeature<object>()({
     name: 'keyring',
-    subjects: { leak: { shortIDPrefix: 'lea' }, server: { shortIDPrefix: 'srv' } },
+    subjects: {
+      leak: { shortIDPrefix: 'lea', forget: 'plain' },
+      server: { shortIDPrefix: 'srv', forget: 'plain' },
+    },
     migrations: [],
     uses: {
       passwords: secrets.use({ type: 'password' }),

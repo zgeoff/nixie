@@ -18,7 +18,7 @@ async function setupTest() {
 
   const kit = defineFeature<object>()({
     name: 'threads',
-    subjects: { message: { shortIDPrefix: 'msg' } },
+    subjects: { message: { shortIDPrefix: 'msg', forget: 'plain' } },
     migrations: [],
     uses: { record: search.use(RECORD_SEARCH) },
   });

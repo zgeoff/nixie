@@ -31,7 +31,10 @@ const refusal = z.discriminatedUnion('kind', [
 export function buildTestPost(outside: Outside) {
   const kit = defineFeature<PostTables>()({
     name: 'post',
-    subjects: { item: { shortIDPrefix: 'itm' }, sent: { shortIDPrefix: 'snt' } },
+    subjects: {
+      item: { shortIDPrefix: 'itm', forget: 'plain' },
+      sent: { shortIDPrefix: 'snt', forget: 'plain' },
+    },
     migrations: [
       {
         name: 'create-items',

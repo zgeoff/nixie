@@ -10,7 +10,7 @@ export type NotebookName = 'notes' | 'pins';
 export function buildSearchNotebook(name: NotebookName) {
   const kit = defineFeature()({
     name,
-    subjects: { note: { shortIDPrefix: name === 'notes' ? 'nte' : 'pge' } },
+    subjects: { note: { shortIDPrefix: name === 'notes' ? 'nte' : 'pge', forget: 'plain' } },
     migrations: [],
     uses: { notes: search.use({ declarations: buildNotebookDeclarations(name) }) },
   });

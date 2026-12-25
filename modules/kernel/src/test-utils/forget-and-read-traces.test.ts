@@ -10,7 +10,7 @@ type Copied = Pick<Extract<AppendedEvent, { payload: object }>, 'copies' | 'payl
 async function setupTest() {
   const kit = defineFeature()({
     name: 'garden',
-    subjects: { note: { shortIDPrefix: 'nte' } },
+    subjects: { note: { shortIDPrefix: 'nte', forget: 'plain' } },
     migrations: [],
   });
 

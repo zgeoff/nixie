@@ -33,7 +33,10 @@ async function setupTest() {
   const buildShelf = () => {
     const kit = defineFeature<object>()({
       name: 'shelf',
-      subjects: { book: { shortIDPrefix: 'bok' }, reader: { shortIDPrefix: 'rdr' } },
+      subjects: {
+        book: { shortIDPrefix: 'bok', forget: 'plain' },
+        reader: { shortIDPrefix: 'rdr', forget: 'plain' },
+      },
       migrations: [],
     });
 

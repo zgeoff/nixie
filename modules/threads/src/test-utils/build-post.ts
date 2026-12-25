@@ -63,7 +63,10 @@ const OFFERS = {
 export function buildPost() {
   const kit = defineFeature<PostTables>()({
     name: 'post',
-    subjects: { letter: { shortIDPrefix: 'pst' }, box: { shortIDPrefix: 'pbx' } },
+    subjects: {
+      letter: { shortIDPrefix: 'pst', forget: 'plain' },
+      box: { shortIDPrefix: 'pbx', forget: 'plain' },
+    },
     migrations: [
       {
         name: 'create-letters',

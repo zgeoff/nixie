@@ -28,7 +28,7 @@ async function setupTest(options: { bytes?: number; known?: readonly string[] } 
 
     const kit = defineFeature()({
       name: 'garden',
-      subjects: { note: { shortIDPrefix: 'nte' } },
+      subjects: { note: { shortIDPrefix: 'nte', forget: 'plain' } },
       migrations: [],
     });
 

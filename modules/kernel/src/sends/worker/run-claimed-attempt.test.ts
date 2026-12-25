@@ -23,7 +23,7 @@ async function setupTest() {
 
   const trips = defineFeature<object>()({
     name: 'trips',
-    subjects: { trip: { shortIDPrefix: 'trp' } },
+    subjects: { trip: { shortIDPrefix: 'trp', forget: 'plain' } },
     migrations: [],
   }).feature({ operations: {} });
 

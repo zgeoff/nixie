@@ -16,7 +16,10 @@ interface ShelfTables {
 async function setupTest() {
   const kit = defineFeature<ShelfTables>()({
     name: 'shelf',
-    subjects: { book: { shortIDPrefix: 'bok' }, reader: { shortIDPrefix: 'rdr' } },
+    subjects: {
+      book: { shortIDPrefix: 'bok', forget: 'plain' },
+      reader: { shortIDPrefix: 'rdr', forget: 'plain' },
+    },
     migrations: [
       {
         name: 'create-books',

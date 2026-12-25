@@ -86,9 +86,9 @@ export function buildGarden(parts: GardenParts) {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
     subjects: {
-      season: { shortIDPrefix: 'sea' },
-      bed: { shortIDPrefix: 'bed' },
-      gate: { shortIDPrefix: 'gat' },
+      season: { shortIDPrefix: 'sea', forget: 'plain' },
+      bed: { shortIDPrefix: 'bed', forget: 'plain' },
+      gate: { shortIDPrefix: 'gat', forget: 'plain' },
     },
     migrations: [
       {

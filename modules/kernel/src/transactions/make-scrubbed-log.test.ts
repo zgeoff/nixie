@@ -10,7 +10,7 @@ async function setupTest() {
 
   const kit = defineFeature<object>()({
     name: 'shed',
-    subjects: { note: { shortIDPrefix: 'nte' } },
+    subjects: { note: { shortIDPrefix: 'nte', forget: 'plain' } },
     migrations: [],
   });
 

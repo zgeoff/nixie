@@ -14,7 +14,7 @@ interface GardenTables {
 async function setupTest(policy: Policy = allowAll, services: readonly Service[] = []) {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [
       {
         name: 'create-beds',

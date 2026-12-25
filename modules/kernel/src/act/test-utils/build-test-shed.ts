@@ -32,7 +32,7 @@ const EVENT = z.object({ eventID: z.string() });
 export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'name') {
   const kit = defineFeature<object>()({
     name: 'shed',
-    subjects: { job: { shortIDPrefix: 'job' } },
+    subjects: { job: { shortIDPrefix: 'job', forget: 'plain' } },
     migrations: [],
   });
 

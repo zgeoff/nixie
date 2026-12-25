@@ -76,7 +76,7 @@ const IMAGE_BACK_OFF_MS = 1000;
 export function createSandboxesService(options: SandboxesOptions): SandboxesService {
   const kit = defineFeature<SandboxesTables>()({
     name: SANDBOXES_SERVICE,
-    subjects: { sandbox: { shortIDPrefix: 'sbx' } },
+    subjects: { sandbox: { shortIDPrefix: 'sbx', forget: 'plain' } },
     migrations: SANDBOXES_MIGRATIONS,
   });
 
