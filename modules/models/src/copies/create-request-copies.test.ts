@@ -73,6 +73,7 @@ async function setupTest(
     act,
     clock: testHost.clock,
     keep: (forHours: number | 'always' | null) => act('models.keep-copies', { forHours }),
+    drop: () => act('models.keep-copies', { forHours: null, drop: true }),
     list: async (until: { untilMs?: number } = {}) => {
       const read = await act('models.read-copies', { threadID: 'bed', ...until });
 
@@ -307,6 +308,151 @@ test('it cuts a time to 24 hours', async () => {
     value: { isOn: true, untilMs: 1_000_000 + 24 * 60 * 60_000 },
   });
 });
+
+test('it deletes every copy as it stops, and keeps the ones it makes later', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write('gate');
+  await ctx.keep('always');
+  await ctx.send('first', 'one');
+  await ctx.send('second', 'two');
+
+  const dropped = await ctx.drop();
+
+  await ctx.send('third', 'three');
+
+  await waitForQuiet();
+
+  const list = await ctx.list();
+
+  const held = [...ctx.outside.held.keys()];
+
+  await ctx.keep('always');
+  await ctx.send('fourth', 'four');
+
+  expect({ dropped, list, held, later: [...ctx.outside.held.keys()] }).toStrictEqual({
+    dropped: expect.toContainEntry(['value', { isOn: false, untilMs: null }]),
+    list: [],
+    held: [],
+    later: ['fourth'],
+  });
+});
+
+test('it deletes the copies that an earlier stop left', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write('gate');
+  await ctx.keep('always');
+  await ctx.send('first', 'one');
+  await ctx.keep(null);
+
+  const before = [...ctx.outside.held.keys()];
+
+  await ctx.drop();
+
+  await waitForQuiet();
+
+  expect({ before, after: [...ctx.outside.held.keys()] }).toStrictEqual({
+    before: ['first'],
+    after: [],
+  });
+});
+
+test('it opens no deleted copy while the storage keeps its bytes, and removes them later', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write('gate');
+  await ctx.keep('always');
+  await ctx.send('first', 'one');
+
+  ctx.outside.at = (moment) =>
+    moment === 'remove' ? Promise.reject(new Error('the folder is gone')) : Promise.resolve();
+
+  await ctx.drop();
+
+  await waitForQuiet();
+
+  const failed = { held: ctx.outside.held.size, body: await ctx.readBody('first') };
+
+  ctx.outside.at = () => Promise.resolve();
+
+  ctx.clock.advance(10 * 60_000);
+
+  await waitForQuiet();
+
+  expect({ failed, later: ctx.outside.held.size }).toStrictEqual({
+    failed: { held: 1, body: 'missing' },
+    later: 0,
+  });
+});
+
+test('it leaves no file when you delete the copies as one is written', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write('gate');
+  await ctx.keep('always');
+
+  ctx.outside.at = async (moment) => {
+    if (moment === 'put') {
+      await ctx.drop();
+
+      await waitForQuiet();
+    }
+  };
+
+  await ctx.send('first', 'one');
+
+  await waitForQuiet();
+
+  const list = await ctx.list();
+
+  expect({ list, held: ctx.outside.held.size }).toStrictEqual({ list: [], held: 0 });
+});
+
+test('it removes the file of a copy you deleted as it was written, after a crash', async () => {
+  const ctx = await setupTest();
+
+  const stored = Promise.withResolvers<void>();
+
+  await ctx.write('gate');
+  await ctx.keep('always');
+
+  ctx.outside.at = (moment) => {
+    if (moment !== 'stored') {
+      return Promise.resolve();
+    }
+
+    stored.resolve();
+
+    return new Promise(() => {});
+  };
+
+  void ctx.send('first', 'one');
+
+  await stored.promise;
+
+  await ctx.drop();
+
+  await waitForQuiet();
+
+  const before = ctx.outside.held.size;
+
+  ctx.outside.at = () => Promise.resolve();
+
+  await ctx.crash();
+
+  expect({ before, after: ctx.outside.held.size }).toStrictEqual({ before: 1, after: 0 });
+});
+
+test.each([24, 'always'] as const)(
+  'it refuses to delete the copies while it keeps them for %p',
+  async (forHours) => {
+    const ctx = await setupTest();
+    const refused = await ctx.act('models.keep-copies', { forHours, drop: true });
+
+    expect(refused).toMatchObject({ kind: 'invalid', issues: [{ path: ['drop'] }] });
+  },
+);
 
 test('it holds off across a restart until the user turns copies on', async () => {
   const ctx = await setupTest();

@@ -24,7 +24,9 @@ requests run on. The page is `/models`.
   refuses to remove one that a choice names.
 - task models: a name for tasks, with its model and what it is for. The user can add, change and
   remove one. Can't be driven further: no task can ask for one yet.
-- copies of requests: a switch for a day, for always or off.
+- copies of requests: a switch for a day, for always or off. "Stop" leaves the copies there are.
+  "Stop and delete the copies" removes them all after a confirmation, and while copies are off the
+  button is "Delete the copies".
 
 ## How a user reaches it
 
@@ -73,6 +75,17 @@ message, and read that nixie kept a copy of its request. Then press "Stop":
 
 ```wringer
 bun verify db query "select kind, clear from events_log where kind like 'models.copy-%' order by seq desc limit 2"
+```
+
+The copy stays after "Stop". Press "Delete the copies", then "Delete them", and read that nixie
+dropped the copy and removed it. Its row in `models_copies` goes:
+
+```wringer
+bun verify db query "select request_id, state from models_copies"
+bun verify browser click --role button --name 'Delete the copies'
+bun verify browser click --role button --name 'Delete them'
+bun verify db query "select kind, subject_id from events_log where kind in ('models.copy-dropped', 'models.copy-removed') order by seq desc limit 2"
+bun verify db query "select request_id, state from models_copies"
 ```
 
 To have a key end soon, connect OpenRouter with a made-up key and a last day within three days of

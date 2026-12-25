@@ -670,6 +670,39 @@ test.each([
   ]);
 });
 
+test.each([
+  { button: 'Stop and delete the copies', copies: { isOn: true, untilMs: null } },
+  { button: 'Delete the copies', copies: { isOn: false, untilMs: null } },
+])('it deletes the copies of requests once you confirm $button', async (row) => {
+  const ctx = setupTest({ copies: row.copies });
+
+  const open = await ctx.page.findByRole('button', { name: row.button });
+
+  await ctx.user.click(open);
+
+  const before = ctx.readPresses();
+
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Delete them' }));
+  await ctx.page.findByRole('button', { name: row.button });
+
+  expect({ before, after: ctx.readPresses() }).toStrictEqual({
+    before: [],
+    after: [{ operation: 'models.keep-copies', input: { forHours: null, drop: true } }],
+  });
+});
+
+test('it deletes no copies when you press Keep', async () => {
+  const ctx = setupTest({ copies: { isOn: true, untilMs: null } });
+
+  const open = await ctx.page.findByRole('button', { name: 'Stop and delete the copies' });
+
+  await ctx.user.click(open);
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Keep' }));
+
+  expect(ctx.page.queryByRole('button', { name: 'Delete them' })).toBeNull();
+  expect(ctx.readPresses()).toStrictEqual([]);
+});
+
 test('it offers no copies where the deployment keeps none', async () => {
   const ctx = setupTest({ copies: null });
 
