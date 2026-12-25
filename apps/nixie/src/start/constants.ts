@@ -79,10 +79,19 @@ export const HOST_APPROVAL_ACTIONS = [
   'kernel.answer',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
+// What the host's commands do to a task that can't be undone, which a starter rule allows.
+export const HOST_TASK_ACTIONS = [
+  'tasks.stop',
+] as const satisfies readonly (keyof NixieOperations)[];
+
 // Every operation that a host command runs by name, for when no browser can sign in. The host socket
 // runs no other by name.
 export const HOST_ACTIONS = [
   ...HOST_APPROVAL_ACTIONS,
+  ...HOST_TASK_ACTIONS,
+  'kernel.pause',
+  'kernel.resume',
+  'threads.read-restored',
   'places.list',
   ...HOST_PLACE_OPERATIONS,
   'spending.read',

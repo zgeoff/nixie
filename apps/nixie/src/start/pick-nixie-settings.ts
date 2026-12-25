@@ -65,6 +65,9 @@ export interface NixieSettings extends PlanSettings {
   readonly rootKeyPath: string;
   readonly homeZone: string;
 
+  // How long nixie must have been off before the assistant hears of it. Left out, 10 minutes.
+  readonly outageNoticeMinutes?: number;
+
   // Null runs the host with no server, as when NIXIE_PORT is unset.
   readonly serve: NixieServeSettings | null;
 
@@ -176,6 +179,7 @@ export function pickNixieSettings(
   }
 
   const ownerName = settings.NIXIE_OWNER_NAME;
+  const outageNoticeMinutes = settings.NIXIE_OUTAGE_NOTICE_MINUTES;
   const passkeyWindowMinutes = settings.NIXIE_PASSKEY_WINDOW_MINUTES;
   const keyWarnDays = settings.NIXIE_KEY_WARN_DAYS;
   const maxNotes = settings.NIXIE_NOTEBOOK_MAX_NOTES;
@@ -200,6 +204,7 @@ export function pickNixieSettings(
       ...pickRequestCopies(settings),
       network: pickNetworkSettings(settings),
       texts: pickTextsSettings(settings),
+      ...(outageNoticeMinutes === undefined ? {} : { outageNoticeMinutes }),
       web: pickWebSettings(settings),
       ...(passkeyWindowMinutes === undefined ? {} : { passkeyWindowMinutes }),
       ruleSettings: pickRuleSettings(settings),
