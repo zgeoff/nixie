@@ -42,8 +42,6 @@ import { isLooserUse } from './match/is-looser-use.ts';
 import { pickRuling } from './match/pick-ruling.ts';
 import { buildOfferedAsk } from './policy/build-offered-ask.ts';
 import { collectRulesSince } from './policy/collect-rules-since.ts';
-import { findNameIssue } from './policy/find-name-issue.ts';
-import type { InstalledParts } from './policy/find-name-issue.ts';
 import { pickConsent } from './policy/pick-consent.ts';
 import { readCardOffers } from './policy/read-card-offers.ts';
 import { readConditionZone } from './policy/read-condition-zone.ts';
@@ -87,6 +85,7 @@ import { writeOldAnswersDropped } from './suggest/write-old-answers-dropped.ts';
 import { readEffects } from './tables/read-effects.ts';
 import { readListed } from './tables/read-listed.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
+import { readWriters } from './tables/read-writers.ts';
 import type { InstalledNames, RuleBody, StoredRule } from './types.ts';
 import { pickWaiting } from './waiting/pick-waiting.ts';
 import type { WaitingRead } from './waiting/pick-waiting.ts';
@@ -205,23 +204,31 @@ export function createRules(options: RulesOptions) {
       heads.map((head) => head.item),
     );
 
+    const writers = await readWriters(
+      tx,
+      heads.map((head) => head.item.id),
+    );
+
     for (const [index, head] of heads.entries()) {
       const read = reads[index];
+      const writerID = writers.get(head.item.id);
 
       invariant(read !== undefined, 'a batch holds a read for each rule it was given');
+      invariant(writerID !== undefined, 'a rule in the list was written by someone');
 
       const base = {
         item: head.item,
         shortID: head.shortID,
         version: head.version,
         state: head.state,
+        changedSeq: head.changedSeq,
+        writerID,
       };
 
       if (read.kind === 'found') {
         stored.push({
           ...base,
           atMs: read.item.atMs,
-          changedSeq: head.changedSeq,
           body: read.item.body,
           damage: null,
         });
@@ -229,7 +236,6 @@ export function createRules(options: RulesOptions) {
         stored.push({
           ...base,
           atMs: head.changedAtMs,
-          changedSeq: head.changedSeq,
           body: null,
           damage: read.detail,
         });
@@ -325,7 +331,7 @@ export function createRules(options: RulesOptions) {
       // Only the user lists every rule, and the assistant's own list has the shorter name.
       toolName: 'rules_list_all',
       description:
-        'Lists the rules that decide which actions run, ask or are refused, with each rule in words, its version, when it last decided an action and anything that keeps it from being checked.',
+        'Lists the rules that decide which actions run, ask or are refused, with each rule in words, its version and anything that keeps it from being checked.',
       input: listInputSchema,
       output: listOutputSchema,
       impact: () => READ_IMPACT,
@@ -337,7 +343,6 @@ export function createRules(options: RulesOptions) {
         const names = readNames(tx.wired);
 
         const mandateIDs = await readRuleMandates(tx, stored);
-        const lastDecided = await tx.readLastCredited(stored.map((rule) => rule.item));
 
         return done(
           stored.map((rule) => ({
@@ -352,7 +357,6 @@ export function createRules(options: RulesOptions) {
                 ? [`it can't be read (${rule.damage ?? 'damaged'}), so every action asks`]
                 : [...collectRuleIssues(rule.body, names)],
             words: rule.body === null ? null : toRuleWords(rule.body, zone),
-            lastDecidedAtMs: lastDecided.get(rule.item.id) ?? null,
             mandateID: mandateIDs.get(rule.item.id) ?? null,
           })),
         );
@@ -499,10 +503,6 @@ export function createRules(options: RulesOptions) {
   return {
     feature,
     policy,
-
-    // Each wrong name in the consent options, against what the app installs, or null. The app refuses to
-    // start on one.
-    findNameIssue: (installed: InstalledParts) => findNameIssue(consent, installed),
 
     // Each card that waits for you, in the shape that notifications read.
     waiting: {

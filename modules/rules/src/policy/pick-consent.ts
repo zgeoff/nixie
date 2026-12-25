@@ -27,9 +27,9 @@ export interface ConsentFacts {
   readonly isBrought: boolean;
 }
 
-// What the standard consent decides before and around the rules: your own action runs, with the tap
-// that approving it would take; an answer stands, with the tap its action takes, against every rule
-// but a deny changed since; a matching deny refuses, and otherwise an action that widens access or always asks becomes a question.
+// The standard consent around the rules: your own action runs, with the tap that approving it would take.
+// An answer stands, with its action's tap, against every rule but a deny changed since. An action that
+// widens access or always asks becomes a question, unless a deny refuses it or a rule of yours lifts it.
 export function pickConsent(consent: ConsentOptions, facts: ConsentFacts): Ruling {
   const input = facts.input;
 
@@ -170,12 +170,16 @@ function pickByRules(consent: ConsentOptions, facts: ConsentFacts): Ruling {
     return buildRuledDeny(ruled);
   }
 
-  const always = pickAlwaysAsk(consent, {
-    operation: input.operation,
-    effects: input.effects,
-    actorID: input.actor.id,
-    widensAccess: input.impact.widensAccess,
-  });
+  const always = pickAlwaysAsk(
+    consent,
+    {
+      operation: input.operation,
+      effects: input.effects,
+      actorID: input.actor.id,
+      widensAccess: input.impact.widensAccess,
+    },
+    ruled,
+  );
 
   // A later attempt of an approved action is judged by the rules alone, such as at a redirect.
   if (always !== null && input.check.kind === 'new') {

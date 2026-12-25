@@ -26,9 +26,6 @@ const listedRuleSchema = z.object({
   // null when the rule can't be read
   words: ruleWordsSchema.nullable(),
 
-  // null when it never decided an action
-  lastDecidedAtMs: z.int().nullable(),
-
   // the short ID of the mandate that holds the rule, or null
   mandateID: z.string().nullable(),
 });

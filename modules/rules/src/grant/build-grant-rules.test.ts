@@ -286,12 +286,12 @@ test("it shows every change in full, an exception on the user's own rule include
       {
         label: 'Change 1',
         value:
-          'Change your rule "ask in runs" from: Ask before any action when its cause is a tasks.run. To: Ask before any action when its cause is a tasks.run, except when every effect it has is garden.sow, it widens no access, it reaches no place outside nixie, its cause is a tasks.run and its cause is this task.',
+          'Change your rule "ask in runs" from: Ask before any action when its cause is a tasks.run. To: Ask before any action when its cause is a tasks.run, except when every effect it has is garden.sow, it doesn\'t let nixie do more, it reaches no place outside nixie, its cause is a tasks.run and its cause is this task.',
       },
       {
         label: 'Change 2',
         value:
-          'Add the rule "tools of this task": Allow garden.sow when it widens no access, it reaches no place outside nixie, its cause is a tasks.run and its cause is this task.',
+          'Add the rule "tools of this task": Allow garden.sow when it doesn\'t let nixie do more, it reaches no place outside nixie, its cause is a tasks.run and its cause is this task.',
       },
       { label: 'Asks you first', value: 'Before it reaches any place outside nixie' },
     ],
@@ -635,12 +635,12 @@ test('it lets the runs of a subject that is no task work after one yes, until th
           {
             label: 'Change 1',
             value:
-              'Change your rule "ask in visits" from: Ask before any action when its cause is a garden.visit. To: Ask before any action when its cause is a garden.visit, except when every effect it has is garden.sow, it widens no access, it reaches no place outside nixie, its cause is a garden.visit and its cause is this bed.',
+              'Change your rule "ask in visits" from: Ask before any action when its cause is a garden.visit. To: Ask before any action when its cause is a garden.visit, except when every effect it has is garden.sow, it doesn\'t let nixie do more, it reaches no place outside nixie, its cause is a garden.visit and its cause is this bed.',
           },
           {
             label: 'Change 2',
             value:
-              'Add the rule "tools of this bed": Allow garden.sow when it widens no access, it reaches no place outside nixie, its cause is a garden.visit and its cause is this bed.',
+              'Add the rule "tools of this bed": Allow garden.sow when it doesn\'t let nixie do more, it reaches no place outside nixie, its cause is a garden.visit and its cause is this bed.',
           },
           { label: 'Asks you first', value: 'Before it reaches any place outside nixie' },
         ],
@@ -747,17 +747,17 @@ test("it lists the task's places on the card, with a rule for its sites and one 
     {
       label: 'Change 1',
       value:
-        'Add the rule "tools of this task": Allow garden.write-to or web.open when it widens no access, it reaches no place outside nixie, its cause is a tasks.run and its cause is this task.',
+        'Add the rule "tools of this task": Allow garden.write-to or web.open when it doesn\'t let nixie do more, it reaches no place outside nixie, its cause is a tasks.run and its cause is this task.',
     },
     {
       label: 'Change 2',
       value:
-        'Add the rule "tools of this task at its sites": Allow garden.write-to or web.open when it widens no access, every place it reaches is host seeds.test, its cause is a tasks.run and its cause is this task.',
+        'Add the rule "tools of this task at its sites": Allow garden.write-to or web.open when it doesn\'t let nixie do more, every place it reaches is host seeds.test, its cause is a tasks.run and its cause is this task.',
     },
     {
       label: 'Change 3',
       value:
-        'Add the rule "tools of this task at its other places": Allow garden.write-to or web.open when it widens no access, every place it reaches is address sam@shop.example, its cause is a tasks.run and its cause is this task.',
+        'Add the rule "tools of this task at its other places": Allow garden.write-to or web.open when it doesn\'t let nixie do more, every place it reaches is address sam@shop.example, its cause is a tasks.run and its cause is this task.',
     },
     {
       label: 'Asks you first',
@@ -830,7 +830,7 @@ test('it opens one card by itself for a task that starts later, however often it
   }).toStrictEqual({
     offered: {
       changes: [
-        'Add the rule `tools of this task`: **Allow** `garden.sow` when it widens no access, it reaches no place outside nixie, its cause is a `tasks.run` and its cause is `this task`.',
+        "Add the rule `tools of this task`: **Allow** `garden.sow` when it doesn't let nixie do more, it reaches no place outside nixie, its cause is a `tasks.run` and its cause is `this task`.",
       ],
       mayStillAsk: [],
       refused: [],

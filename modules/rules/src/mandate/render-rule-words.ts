@@ -92,7 +92,7 @@ function collectPhrases(
       : [impact.undoable ? 'it can be undone' : "it can't be undone"]),
     ...(impact?.widensAccess === undefined
       ? []
-      : [impact.widensAccess ? 'it widens access' : 'it widens no access']),
+      : [impact.widensAccess ? 'it lets nixie do more' : "it doesn't let nixie do more"]),
     ...(impact?.destinations === undefined
       ? []
       : [renderDestinations(impact.destinations, isAllow, renderValue)]),

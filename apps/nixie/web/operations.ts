@@ -3873,7 +3873,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the rules that decide which actions run, ask or are refused, with each rule in words, its version, when it last decided an action and anything that keeps it from being checked.
+    // Lists the rules that decide which actions run, ask or are refused, with each rule in words, its version and anything that keeps it from being checked.
     // effects: rules.list
     readonly 'rules.list': {
       readonly input: {
@@ -4031,7 +4031,6 @@ declare module '@heynixie/contract' {
             readonly cel: string;
           };
         } | null;
-        readonly lastDecidedAtMs: number | null;
         readonly mandateID: string | null;
       }[];
       readonly refusal: never;
