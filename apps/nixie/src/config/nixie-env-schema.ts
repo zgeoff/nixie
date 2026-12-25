@@ -66,6 +66,10 @@ const minutes = buildSetting('must be a whole number of minutes from 1, such as 
   parseWholeNumber(value, 1, MAX_MINUTES),
 );
 
+const count = buildSetting('must be a whole number from 1, such as 50', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
 const captchaSolver = buildSetting('must be capsolver, the one service nixie knows', (value) =>
   value === 'capsolver' ? value : null,
 );
@@ -111,6 +115,8 @@ export const nixieEnvSchema = z.object({
   NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES: minutes,
   NIXIE_CAPTCHA_SOLVER: captchaSolver,
   NIXIE_CAPTCHA_SOLVER_KEY_PATH: text,
+  NIXIE_VAULT_PENDING_NOTICE_AFTER: duration,
+  NIXIE_VAULT_DUMPS_KEPT: count,
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,

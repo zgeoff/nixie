@@ -28,7 +28,9 @@ import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import {
+  FAILED_PAGES_KEPT,
   MAX_MANDATE_HOURS,
+  PENDING_NOTICE_AFTER_MS,
   READER_KIND,
   REQUEST_COPY_BYTES,
   REQUEST_COPY_DAYS,
@@ -77,6 +79,21 @@ export function buildNixieFeatures(
     hasPasskeyEnded: devices.hasPasskeyEnded,
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
+
+    // The browser that the computer opens. Secrets checks each fill, and the computer types it.
+    browser: {
+      readView: (wired: WiredRead, viewID: string) => computer.readView(wired, viewID),
+      fillPage: (request, view) =>
+        secretsService.unsealing.fillPage(request, (fill) => computer.fillPage(fill, view)),
+      readLanding: (view, asked) => computer.readLanding(view, asked),
+      readPageCopy: (view, signal) => computer.readPageCopy(view, signal),
+      clearSite: (wired, origins) => computer.clearSite(wired, origins),
+    },
+    isWider: (wired, from, to) => ruling.isWider(wired, from, to),
+    takesCards: true,
+    ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
+    pendingNoticeAfterMs: parts.vaultSettings?.pendingNoticeAfterMs ?? PENDING_NOTICE_AFTER_MS,
+    failedPagesKept: parts.vaultSettings?.failedPagesKept ?? FAILED_PAGES_KEPT,
   });
 
   const secretsService: SecretsService = secrets.create({

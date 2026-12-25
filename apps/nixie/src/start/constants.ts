@@ -85,18 +85,39 @@ export const ONE_PRESS_EFFECTS = ['computer.send'] as const;
 // The transport that your own client's capability takes, and that every passkey tap names.
 export const WEB_TRANSPORT = 'http';
 
+// What the vault's operations do beside the act that each is named for, as a rule's effects.
+type VaultEffect = 'vault.end-locked' | 'vault.open-locked' | 'vault.widen-group';
+
+// What asks you every time, whatever a rule allows: a new site for an entry, and an act that opens a
+// locked entry.
+export const ALWAYS_ASK_EFFECTS = [
+  'vault.add-site',
+  'vault.open-locked',
+] as const satisfies readonly (VaultEffect | keyof NixieOperations)[];
+
 // What takes another tap than the usual one, which is a tap in the last ten minutes for whatever widens
-// access. A code for one more browser takes none. Removing a passkey, and changing when a
-// browser locks itself, each take a tap of their own.
+// access. A code for one more browser takes none. Removing a passkey, changing when a browser locks
+// itself, and opening or replacing what is locked each take a tap of their own.
 export const TAP_LEVELS = {
   'devices.issue-code': 'none',
   'devices.revoke-passkey': 'every-time',
   'devices.set-auto-lock': 'every-time',
+  'vault.open-locked': 'every-time',
+  'vault.unlock': 'every-time',
+  'vault.end-locked': 'every-time',
   'vault.set-up-lock': 'every-time',
   'vault.add-lock-copy': 'every-time',
   'vault.replace-recovery-copy': 'every-time',
   'secrets.reveal': 'every-time',
-} as const satisfies Partial<Record<keyof NixieOperations, Tap>>;
+  'vault.forget': 'recent',
+  'vault.widen-group': 'recent',
+} as const satisfies Partial<Record<VaultEffect | keyof NixieOperations, Tap>>;
+
+// How long a sign-up stays unfinished before you are told.
+export const PENDING_NOTICE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+
+// How many pages of failed fills nixie keeps.
+export const FAILED_PAGES_KEPT = 50;
 
 // How long nixie keeps what each action returned before it erases it.
 export const RESULTS_KEPT_MS = 365 * 24 * 60 * 60 * 1000;

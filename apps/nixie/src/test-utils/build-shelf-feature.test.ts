@@ -13,6 +13,18 @@ test('it offers one operation, which locks a password', () => {
     hasPasskeyEnded: () => Promise.resolve(false),
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
+    browser: {
+      readView: () => Promise.resolve(null),
+      fillPage: () => Promise.reject(new Error('no page is open')),
+      readLanding: () => Promise.reject(new Error('no page is open')),
+      readPageCopy: () => Promise.reject(new Error('no page is open')),
+      clearSite: () => Promise.resolve(),
+    },
+    isWider: () => Promise.resolve(false),
+    takesCards: true,
+    ownerName: 'marlow',
+    pendingNoticeAfterMs: 60_000,
+    failedPagesKept: 1,
   });
 
   const shelf = buildShelfFeature(vault);

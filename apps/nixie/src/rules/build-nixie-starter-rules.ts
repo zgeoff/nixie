@@ -112,6 +112,25 @@ export function buildNixieStarterRules(
       ],
       note: 'Closing a tab, and asking you to take over the computer, never ask.',
     },
+    {
+      name: 'allow-account-sign-in',
+      ruling: 'allow',
+      effects: ['vault.sign-in', 'vault.change-password'],
+      note: 'Signing in with an account of the vault, and changing the password of one that the assistant made, never ask.',
+    },
+    {
+      name: 'allow-sign-up',
+      ruling: 'allow',
+      effects: ['vault.sign-up'],
+      impact: { destinations: [{ kind: 'host', in: ['@known', '@owner'] }] },
+      note: 'Signing up for an account on a site you know never asks.',
+    },
+    {
+      name: 'ask-changing-your-passwords',
+      ruling: 'ask',
+      effects: ['vault.change-yours'],
+      note: 'Changing the password of an account of yours always asks.',
+    },
     ...(solverHost === null ? [] : [buildSolvingRule(solverHost)]),
   ];
 }

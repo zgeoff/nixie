@@ -80,6 +80,14 @@ export interface NixieScripts {
   readonly process: ScriptProcess;
 }
 
+interface NixieVaultSettings {
+  // how long a sign-up stays unfinished before the user is told
+  readonly pendingNoticeAfterMs: number | null;
+
+  // how many pages of failed fills nixie keeps
+  readonly failedPagesKept: number | null;
+}
+
 export interface NixieHostDeps {
   readonly clock: Clock;
   readonly ids: IDSource;
@@ -112,6 +120,9 @@ export interface NixieHostDeps {
   // What the settings say for the pages of that computer. Left out, no solver, and the browser's own
   // language.
   readonly computerSettings?: NixieComputerSettings;
+
+  // What the settings say for the vault. Each one that is null or left out takes nixie's default.
+  readonly vaultSettings?: NixieVaultSettings;
 
   // Where the model's scripts replay. Left out, the model gets no execute.
   readonly scripts?: NixieScripts;

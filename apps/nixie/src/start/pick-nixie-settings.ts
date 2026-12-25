@@ -70,6 +70,11 @@ export interface NixieSettings extends Pick<
   readonly handBackAfterMs?: number;
   readonly handOverLapsesAfterMs?: number;
 
+  // How long a sign-up stays unfinished before the user is told, and how many pages of failed fills
+  // nixie keeps. Each one left out takes nixie's own default.
+  readonly vaultPendingNoticeAfterMs?: number;
+  readonly vaultDumpsKept?: number;
+
   // What nixie's network may reach. Install reaches nothing, so it reads none of it.
   readonly network: NetworkSettings;
 }
@@ -162,6 +167,8 @@ export function pickNixieSettings(
   const computerLocale = settings.NIXIE_COMPUTER_LOCALE;
   const handBackMinutes = settings.NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES;
   const handOverMinutes = settings.NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES;
+  const vaultPendingNoticeAfterMs = settings.NIXIE_VAULT_PENDING_NOTICE_AFTER;
+  const vaultDumpsKept = settings.NIXIE_VAULT_DUMPS_KEPT;
   const ownerName = settings.NIXIE_OWNER_NAME;
   const requestCopiesDir = settings.NIXIE_REQUEST_COPIES_DIR;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
@@ -187,6 +194,8 @@ export function pickNixieSettings(
       ...(handOverMinutes === undefined
         ? {}
         : { handOverLapsesAfterMs: handOverMinutes * MINUTE_MS }),
+      ...(vaultPendingNoticeAfterMs === undefined ? {} : { vaultPendingNoticeAfterMs }),
+      ...(vaultDumpsKept === undefined ? {} : { vaultDumpsKept }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
     },
