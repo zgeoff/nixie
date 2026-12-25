@@ -112,19 +112,16 @@ test('it leaves no text or name in the record of an edit, a retirement or a rest
 
   const log = await ctx.testHost.readOpenedLog();
 
-  const operations = new Set(['skills.edit', 'skills.retire', 'skills.restore']);
+  const operations = new Set<unknown>(['skills.edit', 'skills.retire', 'skills.restore']);
 
-  const kept = log.filter((entry) => operations.has(String(entry.envelope.clear['operation'])));
+  const kept = log.filter((entry) => operations.has(entry.envelope.clear['operation']));
+  const texts = kept.flatMap((entry) => entry.texts).join('\n');
 
   expect({
     done: [edited, retired, restored].map((result) => result.kind),
     hasRecords: kept.length > 0,
-    texts: kept.flatMap((entry) => entry.texts).join('\n'),
-  }).toStrictEqual({
-    done: ['done', 'done', 'done'],
-    hasRecords: true,
-    texts: expect.not.stringMatching(/goldfish|koi-pond/u),
-  });
+    words: texts.match(/goldfish|koi-pond/gu),
+  }).toStrictEqual({ done: ['done', 'done', 'done'], hasRecords: true, words: null });
 });
 
 test("it never names the skill of a card in the clear part of the card's events", async () => {
@@ -136,10 +133,11 @@ test("it never names the skill of a card in the clear part of the card's events"
   const log = await ctx.testHost.readOpenedLog();
 
   const kinds = log.map((entry) => entry.envelope.kind);
+  const clear = JSON.stringify(log.map((entry) => entry.envelope.clear));
 
   expect({
     raised: kinds.filter((kind) => kind === 'kernel.question-raised').length,
     withdrawn: kinds.filter((kind) => kind === 'kernel.question-withdrawn').length,
-    clear: JSON.stringify(log.map((entry) => entry.envelope.clear)),
-  }).toStrictEqual({ raised: 2, withdrawn: 1, clear: expect.not.stringContaining('koi-pond') });
+    isNamed: clear.includes('koi-pond'),
+  }).toStrictEqual({ raised: 2, withdrawn: 1, isNamed: false });
 });
