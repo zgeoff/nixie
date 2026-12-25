@@ -50,15 +50,18 @@ export function makeAccountNews(options: Pick<GoogleOptions, 'breakNoticeMs' | '
       const held = renderHeldTools(shown.permissions);
       const times = { since: shown.brokenSinceMs, lastWorked: shown.lastWorkedAtMs };
 
+      // A failing account still serves its calls, so its tools go on.
+      const stopped = shown.state === 'ended' ? `${held} ${signIn}` : signIn;
+
       const words = match(shown.event)
         .with(
           'broke',
-          () => `A Google account stopped working. ${renderBreak(shown, times)} ${held} ${signIn}`,
+          () => `A Google account stopped working. ${renderBreak(shown, times)} ${stopped}`,
         )
         .with(
           'still-broken',
           () =>
-            `A Google account still doesn't work after ${formatLength(options.breakNoticeMs)}. ${renderBreak(shown, times)} ${held} ${signIn} Tell ${ownerName} about it once.`,
+            `A Google account still doesn't work after ${formatLength(options.breakNoticeMs)}. ${renderBreak(shown, times)} ${stopped} Tell ${ownerName} about it once.`,
         )
         .with(
           'works-again',

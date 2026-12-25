@@ -78,10 +78,20 @@ test.each([
   [[], 'It holds back no tool.'],
 ])('it names the tools that %j holds back', (permissions, expected) => {
   const ctx = setupTest();
-  const words = ctx.format({ permissions });
+  const words = ctx.format({ state: 'ended', permissions });
 
   expect(words).toContain(expected);
 });
+
+test.each([['broke' as const], ['still-broken' as const]])(
+  'it names no stopped tool when it tells of a %s account that nixie keeps trying',
+  (event) => {
+    const ctx = setupTest();
+    const words = ctx.format({ event, state: 'failing' });
+
+    expect(words).not.toContain('tool');
+  },
+);
 
 test('it says how long an account has been broken when it tells of it again', () => {
   const ctx = setupTest();
