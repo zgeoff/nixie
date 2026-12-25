@@ -172,7 +172,7 @@ item, its own copies and the results that opened it hold.
   record that the feature left behind. It checks before it asks and again when it runs, and says the
   same both times.
 - A forget takes a tap only when it widens access, which the feature that owns the subject says in
-  `forgetWidens`. Only the [rules](rules.md) say so today.
+  `forgetWidens`. Only the [rules](rules.md) say so.
 - A thread's wait for something that was forgotten ends within a minute, and
   [threads](threads-and-triggers.md) ends it.
 
@@ -181,7 +181,7 @@ item, its own copies and the results that opened it hold.
 - Each event that nixie erased holds one reason, in a column of the log. No code works a reason out
   from an actor.
 - An event imported as already erased has none. It reads as forgotten, its `erased_by` in an export
-  is null as today, and it doesn't move the last forget's position.
+  is null, and it doesn't move the last forget's position.
 - A forget covers the events it reaches whose words were dropped or expired, and changes their
   reason to `forget`. Nothing changes `forget` to another reason.
 - A forget that covers no event writes nothing and wakes nobody. A second forget is such a one.

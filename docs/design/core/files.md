@@ -148,7 +148,7 @@ interface SaveOptions {
 interface Files {
   // …existing members
   readOwn: (context: Pick<FileReader, 'read'>, fileID: string) => Promise<FileRead>;
-  // Gains the transaction of a check, an impact or an apply beside today's contexts.
+  // Also takes the transaction of a check, an impact or an apply.
   readInfo: (
     from: FileReader | FileAskerTx,
     fileID: string,

@@ -74,8 +74,8 @@ type StepEnd = { nextAtMs: number; isTurnOpen?: boolean; isTurnFull?: true };
 
 ```ts
 interface Step<S extends Scope> {
-  // …existing, with network from background-network.md. capability.listOffered replaces list, and
-  // thread gains openedAtMs
+  // …existing, with network from background-network.md. capability has listOffered, and
+  // thread has openedAtMs
 
   // Aborts at the first forget after this place in the log, at once when one has already come. It
   // tells that something went, not what.

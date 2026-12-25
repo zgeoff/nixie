@@ -380,7 +380,7 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
   type.
 - A list or an `in` left empty is refused.
 - A stronger ruling, an earlier end for an allow, and a later end for an ask or a deny narrow too,
-  as built, alone or beside the changes above.
+  alone or beside the changes above.
 - Adding an `except` block to an allow narrows it, and so does removing one from an ask or a deny.
 - Any other change to what a rule matches widens, a condition and a check included.
 - Forgetting a rule in force widens when retiring it would. Forgetting one that can't be read always

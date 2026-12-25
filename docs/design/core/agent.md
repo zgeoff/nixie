@@ -110,7 +110,7 @@ clear part of each event, each field optional but zone
   agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
   agent.compacted        zone, null only in an import, cause, only 'threshold' so far, and tokensBefore. A read derives what the summary left
 sealed part
-  agent.opened           tools, as built: the whole form of each tool that started loaded or was carried in, with its catalog
+  agent.opened           tools: the whole form of each tool that started loaded or was carried in, with its catalog
   agent.opened           groups, each with its name, about, isFromOutside and waiting
   agent.tool-use-ended   changed, loads (the whole form of each tool it loaded)
   agent.input            changed, from a late result
@@ -124,7 +124,7 @@ const outcome = await surface.use(use);
 //     actionID: '71aa…', changed: { operation: 'reminders.set', text: 'Return the library books' } }
 
 interface ToolOutcome {
-  // …existing fields. kind gains 'over-limit', as does the outcome in agent.tool-use-ended
+  // …existing fields. kind can be 'over-limit', and so can the outcome in agent.tool-use-ended
   pictures?: readonly FileRef[]; // the model sees them with the words
   loads?: readonly ToolSpec[]; // whole forms, kept with the result
   changed?: Changed;
