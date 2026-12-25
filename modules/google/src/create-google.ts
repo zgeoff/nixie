@@ -183,8 +183,8 @@ export function createGoogle(options: GoogleOptions) {
       'google.set-client': kit.operation(buildSetClient(clients, signIns)),
       'google.remove-client': kit.operation(buildRemoveClient(clients, signIns)),
       'google.connect': kit.operation(buildConnect(options, { clients, signIns })),
-      'google.turn-off': kit.operation(buildTurnAccount('off', desk)),
-      'google.turn-on': kit.operation(buildTurnAccount('on', desk)),
+      'google.turn-off': kit.operation(buildTurnAccount('off', breakParts)),
+      'google.turn-on': kit.operation(buildTurnAccount('on', breakParts)),
       'google.forget-account': kit.operation(buildForgetAccount(signIns, desk)),
       'google.list-accounts': kit.operation(
         buildListAccounts(signIns, (accountID) => memory.lastWorkedAtMs.get(accountID) ?? null),
