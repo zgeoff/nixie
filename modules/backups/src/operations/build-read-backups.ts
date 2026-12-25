@@ -53,7 +53,7 @@ export function buildReadBackups(
 ): Operation<BackupsScope, z.infer<typeof readInput>, z.infer<typeof readOutput>> {
   return {
     description:
-      "Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. notice is what {{ owner.name }} sees above every page while a backup has failed or is late, and null when all is well.",
+      "Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether a backup in storage still holds the key of what was last forgotten: complete when none does, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. A backup that {{ owner.name }} made by hand before the forget still holds it. notice is what {{ owner.name }} sees above every page while a backup has failed or is late, and null when all is well.",
     toolName: 'backups_read',
     input: readInput,
     output: readOutput,
