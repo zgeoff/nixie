@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./test-utils": "./src/test-utils/index.ts"
+    "./test-utils": "./src/test-utils/index.ts",
+    "./test-utils/stand-in-google": "./src/test-utils/start-stand-in-google.ts"
   },
   "dependencies": {
     "@heynixie/agent": "workspace:*",

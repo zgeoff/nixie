@@ -150,6 +150,18 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   { from: 'migration/v1-cli/src/a.ts', specifier: '@heynixie/web', names: ['migration'] },
   { from: 'verify/src/verify/a.ts', specifier: '@heynixie/rules', names: ['verify'] },
   { from: 'verify/src/verify/a.ts', specifier: '@heynixie/nixie', names: ['verify'] },
+  { from: 'verify/src/verify/a.ts', specifier: '@heynixie/google', names: ['verify'] },
+  { from: 'verify/src/verify/a.ts', specifier: '@heynixie/google/test-utils', names: ['verify'] },
+  {
+    from: 'verify/src/verify/a.ts',
+    specifier: '@heynixie/google/test-utils/stand-in-google',
+    names: [],
+  },
+  {
+    from: 'modules/google/src/a.ts',
+    specifier: '@heynixie/google/test-utils/stand-in-google',
+    names: ['test-utils'],
+  },
   { from: 'verify/src/verify/a.ts', specifier: '@heynixie/contract', names: [] },
   {
     from: 'verify/src/verify/a.ts',
