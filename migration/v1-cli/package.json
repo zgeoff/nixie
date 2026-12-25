@@ -24,6 +24,7 @@
     "@heynixie/v1-images": "workspace:*",
     "@heynixie/v1-import": "workspace:*",
     "@heynixie/v1-loop": "workspace:*",
+    "@heynixie/v1-mail": "workspace:*",
     "@heynixie/v1-memory": "workspace:*",
     "@heynixie/v1-models": "workspace:*",
     "@heynixie/v1-notebook": "workspace:*",
