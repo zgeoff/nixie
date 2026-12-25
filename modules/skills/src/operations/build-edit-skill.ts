@@ -9,6 +9,7 @@ import type { SkillsScope } from '../state/create-skill-versions.ts';
 import { readWholeSkill } from '../state/read-whole-skill.ts';
 import type { SkillAsker, SkillsParts } from '../types.ts';
 import { buildEditedFiles } from './build-edited-files.ts';
+import { INCLUDED_PROBLEM } from './constants.ts';
 import { describeEdit } from './describe-edit.ts';
 import type { EditedText } from './describe-edit.ts';
 import { describeSkillRefusal } from './describe-skill-refusal.ts';
@@ -90,6 +91,14 @@ async function readEditChoice(
   input: EditInput,
   asker: SkillAsker,
 ): Promise<EditStep> {
+  const isIncluded = parts.held
+    .listAll()
+    .some((entry) => entry.layer === 'included' && entry.name === input.name);
+
+  if (isIncluded) {
+    return refuse({ kind: 'refused', problems: [INCLUDED_PROBLEM] });
+  }
+
   const skills = parts.held.list();
   const skill = pickAskedSkills(skills, asker).find((entry) => entry.name === input.name);
 

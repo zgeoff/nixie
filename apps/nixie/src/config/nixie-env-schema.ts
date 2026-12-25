@@ -132,6 +132,11 @@ const localOrigins = buildSetting(
   parseLocalOrigins,
 );
 
+const registry = buildSetting(
+  'must be the https address of an npm registry, such as https://registry.npmjs.org',
+  parseRegistry,
+);
+
 const displayCurrency = buildSetting(
   'must be the code of a currency other than US dollars, such as EUR. nixie shows dollars without it',
   (value) => (/^[A-Z]{3}$/u.test(value) && value !== 'USD' ? value : null),
@@ -213,6 +218,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES: minutes,
   NIXIE_CAPTCHA_SOLVER: captchaSolver,
   NIXIE_CAPTCHA_SOLVER_KEY_PATH: text,
+  NIXIE_RENDER_IMAGE: text,
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
@@ -228,6 +234,9 @@ export const nixieEnvSchema = z.object({
   NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: wholeDays,
   NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: wholeDays,
   NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
+  NIXIE_SCREENS_PACKAGE_REGISTRY: registry,
+  NIXIE_PROJECTS_PROJECT_BYTES: bytes,
+  NIXIE_PROJECTS_TOTAL_BYTES: bytes,
   NIXIE_DISPLAY_CURRENCY: displayCurrency,
   NIXIE_RATES_URL: ratesURL,
 });
@@ -263,4 +272,17 @@ function parseDecimal(value: string, isInRange: (parsed: number) => boolean): nu
   const parsed = /^\d+(?:\.\d+)?$/u.test(value) ? Number(value) : Number.NaN;
 
   return isInRange(parsed) ? parsed : null;
+}
+
+// A registry may live below a path. One with a sign-in, a query or a fragment is refused, because nixie
+// shows the address on a card.
+function parseRegistry(value: string): string | null {
+  const url = URL.canParse(value) ? new URL(value) : null;
+
+  return url !== null &&
+    url.protocol === 'https:' &&
+    url.href === `${url.origin}${url.pathname}` &&
+    !/[?#]/u.test(value)
+    ? url.href.replace(/\/+$/u, '')
+    : null;
 }

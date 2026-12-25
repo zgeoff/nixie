@@ -86,6 +86,7 @@ export async function startModelHost(plan: ModelHostPlan) {
       image: TEST_IMAGE,
       codeImage: null,
       computerImage: null,
+      renderImage: null,
     },
     {
       // only impd holds an image under nixie's name for it

@@ -16,6 +16,9 @@ export interface NixieSandboxImages {
 
   // null when no computer image is set, which gives nixie no computer
   readonly computer: PinnedImage | null;
+
+  // null when no image is set that draws previews
+  readonly render: PinnedImage | null;
 }
 
 // The programs that nixie runs in sandboxes: one sends each request to the model, and one replays the
@@ -43,7 +46,7 @@ export interface NixieModelPorts {
 export async function openNixieModel(
   settings: NixieModelSettings,
   ports: NixieModelPorts,
-): Promise<Pick<NixieHostDeps, 'model' | 'code' | 'computer' | 'scripts'>> {
+): Promise<Pick<NixieHostDeps, 'model' | 'code' | 'computer' | 'render' | 'scripts'>> {
   const images: NixieSandboxImages = {
     model: toPinnedImage('nixie-model-guest', settings.image),
     code: settings.codeImage === null ? null : toPinnedImage('nixie-code', settings.codeImage),
@@ -51,6 +54,8 @@ export async function openNixieModel(
       settings.computerImage === null
         ? null
         : toPinnedImage('nixie-computer', settings.computerImage),
+    render:
+      settings.renderImage === null ? null : toPinnedImage('nixie-render', settings.renderImage),
   };
 
   // read first, so a build without one fails before nixie reaches the sandbox runtime
@@ -98,6 +103,7 @@ export async function openNixieModel(
     },
     ...(images.code === null ? {} : { code: { runtime, image: images.code.name } }),
     ...(images.computer === null ? {} : { computer: { runtime, image: images.computer.name } }),
+    ...(images.render === null ? {} : { render: { runtime, image: images.render.name } }),
   };
 }
 

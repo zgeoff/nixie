@@ -6,7 +6,7 @@ import { writeSwitched } from './write-switched.ts';
 
 // Your switch for a name, which covers every skill that has it, retired ones too.
 export function buildSwitchSkill(kit: SkillsKit, parts: SkillsParts) {
-  const listNamed = (name: string) => parts.held.list().filter((skill) => skill.name === name);
+  const listNamed = (name: string) => parts.held.listAll().filter((skill) => skill.name === name);
 
   return kit.operation({
     description: 'Switches a skill on or off for the conversation.',
@@ -21,7 +21,7 @@ export function buildSwitchSkill(kit: SkillsKit, parts: SkillsParts) {
       undoable: true,
       destinations: [],
       widensAccess: false,
-      uses: listNamed(input.name).map((skill) => skill.item),
+      uses: listNamed(input.name).flatMap((skill) => skill.item ?? []),
     }),
     describe: (input) => ({
       sentence: `Switch the skill ${input.name} ${input.isOn ? 'on' : 'off'}`,
@@ -37,7 +37,8 @@ export function buildSwitchSkill(kit: SkillsKit, parts: SkillsParts) {
       if (named.some((skill) => skill.isOn !== input.isOn)) {
         await writeSwitched(tx, {
           isOn: input.isOn,
-          skillIDs: named.map((skill) => skill.item.id),
+          skillIDs: named.flatMap((skill) => skill.item?.id ?? []),
+          included: named.find((skill) => skill.layer === 'included')?.name,
         });
       }
 

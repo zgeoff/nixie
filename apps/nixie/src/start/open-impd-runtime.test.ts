@@ -41,7 +41,7 @@ async function setupTest() {
     open: () =>
       openImpdRuntime(
         { impdURL: imp.impd.url, impdTokenPath },
-        { model: image, code: null, computer: null },
+        { model: image, code: null, computer: null, render: null },
         mounted,
       ),
   };
