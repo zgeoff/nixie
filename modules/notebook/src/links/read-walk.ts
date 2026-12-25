@@ -8,6 +8,7 @@ export interface WalkRequest {
   readonly startID: string;
   readonly hops: number;
   readonly types: readonly LinkType[] | undefined;
+  readonly maxRecords: number;
 
   // a note that the walk leaves out, with its links
   readonly isHidden: (noteID: string) => boolean;
@@ -24,8 +25,6 @@ export interface Walked {
   readonly gone: readonly SubjectRef[];
   readonly isCut: boolean;
 }
-
-const MAX_NODES = 200;
 
 // One hop at a time, visiting each record once and following links both ways.
 export async function readWalk(tx: ReadTx<NotebookScope>, request: WalkRequest): Promise<Walked> {
@@ -58,7 +57,7 @@ export async function readWalk(tx: ReadTx<NotebookScope>, request: WalkRequest):
       if (!seen.has(key) && !gone.has(key)) {
         if ((await tx.readSubjectState(neighbor.subject)) !== 'present') {
           gone.set(key, neighbor.subject);
-        } else if (nodes.length >= MAX_NODES) {
+        } else if (nodes.length >= request.maxRecords) {
           isCut = true;
           continue;
         } else {

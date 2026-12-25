@@ -12,6 +12,8 @@ import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search
 import { threads } from '@heynixie/threads';
 import { buildBench } from '@heynixie/threads/test-utils';
 import invariant from 'tiny-invariant';
+import { readWalk } from '../links/read-walk.ts';
+import type { WalkRequest } from '../links/read-walk.ts';
 import { notebook } from '../notebook.ts';
 import type { NotebookFeature } from '../notebook.ts';
 import { buildLetters } from './build-letters.ts';
@@ -260,6 +262,10 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
 
         return parts.notes.readText(wired, buildOrigin(reader), noteID);
       }),
+
+    // Follows links with a limit of the test's own, which the operation doesn't take.
+    walkLinks: (request: WalkRequest) =>
+      testHost.read(parts.notes.feature, (tx) => readWalk(tx, request)),
 
     testHost: () => testHost,
     retireDue: () => testHost.runWorker('notebook.retire-due'),

@@ -70,17 +70,3 @@ test('it lists what is forgotten apart, and goes no further from it', async () =
     gone: walked.gone.map((subject) => subject.id),
   }).toStrictEqual({ records: ['A', 'C'], gone: [ctx.letter.id] });
 });
-
-test('it stops at 200 records and says so', async () => {
-  const ctx = await setupTest();
-
-  for (let count = 0; count < 200; count += 1) {
-    const to = await ctx.writeLetter();
-
-    await ctx.asAssistant('notebook.link', { fromNoteID: ctx.beds, to, type: 'cites' });
-  }
-
-  const walked = await ctx.asAssistant('notebook.walk', { noteID: ctx.beds });
-
-  expect([walked.records.length, walked.isCut]).toStrictEqual([200, true]);
-});
