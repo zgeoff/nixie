@@ -22,7 +22,7 @@ import type {
   SubjectRef,
   UntypedCapability,
 } from '@heynixie/kernel';
-import { openInstallation, startHost } from '@heynixie/kernel';
+import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { openGuestProxies, openNetwork, resolveHostAddresses } from '@heynixie/network';
 import type { Network } from '@heynixie/network';
@@ -34,7 +34,15 @@ import type { Nixie } from './assemble-nixie.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
 import { buildStoppableNetwork } from './build-stoppable-network.ts';
-import { APP_KIND, NIXIE_ROLES, NIXIE_STOP_TIMEOUT_MS, WEB_TRANSPORT } from './constants.ts';
+import {
+  APP_KIND,
+  LONG_QUESTION_OPERATIONS,
+  NIXIE_ROLES,
+  NIXIE_STOP_TIMEOUT_MS,
+  WEB_TRANSPORT,
+} from './constants.ts';
+import type { HOST_ACTIONS } from './constants.ts';
+import { findConsentIssue } from './find-consent-issue.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { resolveHostStart } from './resolve-host-start.ts';
@@ -98,8 +106,10 @@ export interface NixieHost {
   readonly health: Pick<Health, 'status' | 'readReport'>;
 
   // The host commands', which issue a sign-in code while nobody is signed in, sign every device out,
-  // export the log, and ask for a backup.
-  readonly hostCommands: Capability<Pick<NixieOperations, HostCommandOperation | 'backups.stage'>>;
+  // export the log, ask for a backup, and read and answer what the rules hold.
+  readonly hostCommands: Capability<
+    Pick<NixieOperations, HostCommandOperation | 'backups.stage' | (typeof HOST_ACTIONS)[number]>
+  >;
   readonly stop: Host<NixieOperations>['stop'];
 
   // Cuts every secret the secrets service knows from each line.
@@ -234,10 +244,10 @@ async function resolveNixiePlan(
     ...(logExport === undefined ? {} : { logExport }),
   });
 
-  const issue = nixie.built.ruling.findNameIssue({
-    features: nixie.plan.features,
-    services: nixie.plan.services,
-  });
+  const issue = findConsentIssue(
+    LONG_QUESTION_OPERATIONS,
+    listOperations(nixie.plan.features, nixie.plan.services).map((listed) => listed.operation),
+  );
 
   if (issue !== null) {
     network.stop();

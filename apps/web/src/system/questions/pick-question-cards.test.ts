@@ -134,7 +134,7 @@ test('it takes the new time to answer of a question that asks again, once nixie 
   ).toStrictEqual([{ question: renewed, outcome: null }]);
 });
 
-test('it keeps the drawing a question asks again with when nixie draws it once more', () => {
+test('it draws a question that asks again anew each time nixie draws it', () => {
   const value = { sentence: 'Water a bed', fields: [] };
 
   const approved = buildMockQuestion({
@@ -156,7 +156,7 @@ test('it keeps the drawing a question asks again with when nixie draws it once m
       [{ question: approved, answer: { kind: 'answered', answer, choice: 'approve' } }],
       1_800_000_000_000,
     ),
-  ).toStrictEqual([{ question: shown, outcome: null }]);
+  ).toStrictEqual([{ question: redrawn, outcome: null }]);
 });
 
 test('it says a held approval was released once its question leaves the list', () => {
@@ -289,7 +289,7 @@ test('it takes the latest answer when the owner retried a failed one', () => {
   ).toStrictEqual([{ question, outcome: { kind: 'answered', answer, choice: 'approve' } }]);
 });
 
-test('it keeps the order of the cards when the page answered the first one', () => {
+test('it puts a card this page answered after the ones that wait', () => {
   const first = buildMockQuestion({ id: 'question-1' });
   const second = buildMockQuestion({ id: 'question-2' });
 
@@ -306,18 +306,20 @@ test('it keeps the order of the cards when the page answered the first one', () 
       1_800_000_000_000,
     ),
   ).toStrictEqual([
-    { question: first, outcome: { kind: 'answered', answer, choice: 'approve' } },
     { question: second, outcome: null },
+    { question: first, outcome: { kind: 'answered', answer, choice: 'approve' } },
   ]);
 });
 
-test('it keeps the card of a question that left the list with no answer here, in its place', () => {
+test('it keeps each card whose question left the list with no answer here, after the ones that wait', () => {
   const first = buildMockQuestion({ id: 'question-1' });
   const second = buildMockQuestion({ id: 'question-2' });
+  const third = buildMockQuestion({ id: 'question-3' });
 
-  expect(pickQuestionCards([second], [first, second], [], 1_800_000_000_000)).toStrictEqual([
+  expect(pickQuestionCards([third], [first, second, third], [], 1_800_000_000_000)).toStrictEqual([
+    { question: third, outcome: null },
     { question: first, outcome: { kind: 'gone' } },
-    { question: second, outcome: null },
+    { question: second, outcome: { kind: 'gone' } },
   ]);
 });
 
@@ -339,17 +341,17 @@ test('it says a question is gone when it leaves the list after an answer here th
   ).toStrictEqual([{ question, outcome: { kind: 'gone' } }]);
 });
 
-test('it adds a new question below the cards already shown, wherever the list has it', () => {
+test('it puts a new question where the list has it', () => {
   const added = buildMockQuestion({ id: 'question-1' });
   const shown = buildMockQuestion({ id: 'question-2' });
 
   expect(pickQuestionCards([added, shown], [shown], [], 1_800_000_000_000)).toStrictEqual([
-    { question: shown, outcome: null },
     { question: added, outcome: null },
+    { question: shown, outcome: null },
   ]);
 });
 
-test('it keeps the drawing the user first saw when nixie draws an open question again', () => {
+test('it shows the new drawing when nixie draws an open question again', () => {
   const shown = buildMockQuestion();
 
   const redrawn = buildMockQuestion({
@@ -361,7 +363,7 @@ test('it keeps the drawing the user first saw when nixie draws an open question 
   });
 
   expect(pickQuestionCards([redrawn], [shown], [], 1_800_000_000_000)).toStrictEqual([
-    { question: shown, outcome: null },
+    { question: redrawn, outcome: null },
   ]);
 });
 
@@ -388,7 +390,7 @@ test('it takes the new drawing once nixie refuses the one on the card as stale',
   ).toStrictEqual([{ question: redrawn, outcome: null }]);
 });
 
-test('it keeps the drawing it took after a stale answer when nixie draws the question once more', () => {
+test('it shows the latest drawing after a stale answer when nixie draws the question once more', () => {
   const refused = buildMockQuestion();
 
   const shown = buildMockQuestion({
@@ -416,17 +418,17 @@ test('it keeps the drawing it took after a stale answer when nixie draws the que
       [{ question: refused, answer: { kind: 'answered', answer, choice: 'approve' } }],
       1_800_000_000_000,
     ),
-  ).toStrictEqual([{ question: shown, outcome: null }]);
+  ).toStrictEqual([{ question: redrawn, outcome: null }]);
 });
 
-test('it opens a card again in its place, with the drawing the user last saw, when its question comes back', () => {
+test('it opens a card again where the list has it when its question comes back', () => {
   const first = buildMockQuestion({ id: 'question-1' });
   const second = buildMockQuestion({ id: 'question-2' });
   const back = buildMockQuestion({ id: 'question-1', laterUntilMs: 1_800_000_600_000 });
 
   expect(pickQuestionCards([second, back], [first, second], [], 1_800_000_000_000)).toStrictEqual([
-    { question: { ...first, laterUntilMs: 1_800_000_600_000 }, outcome: null },
     { question: second, outcome: null },
+    { question: back, outcome: null },
   ]);
 });
 
@@ -478,7 +480,7 @@ test('it opens a card put off here again, as nixie draws it now, once its time c
   ).toStrictEqual([{ question: back, outcome: null }]);
 });
 
-test('it changes nothing under a press once a card put off here is back', () => {
+test('it shows each new drawing of a card put off here once it is back', () => {
   const question = buildMockQuestion();
 
   const answer = {
@@ -504,7 +506,7 @@ test('it changes nothing under a press once a card put off here is back', () => 
       [{ question, answer: { kind: 'answered', answer, choice: 'later' } }],
       1_800_000_700_000,
     ),
-  ).toStrictEqual([{ question: shown, outcome: null }]);
+  ).toStrictEqual([{ question: redrawn, outcome: null }]);
 });
 
 test('it keeps the answer on a card put off again while the list still holds the time before', () => {

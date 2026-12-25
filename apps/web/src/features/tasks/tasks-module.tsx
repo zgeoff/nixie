@@ -56,6 +56,7 @@ export const tasksModule: WebModule<'tasks'> = {
   describeFile: describeTaskFile,
   describeThread: describeTaskThread,
   subjects: { types: [TASK_SUBJECT_TYPE], name: nameTaskSubject },
+  ruleSubject: TASK_SUBJECT_TYPE,
   forgets: (subject) => ({ operation: 'tasks.forget', input: { taskID: subject.id } }),
   describeForget: describeTaskForget,
   useTimelineNotes: useTaskNotices,

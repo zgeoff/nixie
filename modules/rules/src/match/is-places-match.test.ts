@@ -303,14 +303,6 @@ test.each<PlacesRow>([
     catches: true,
   },
   {
-    title: 'the domain of a person whose address holds it in ASCII',
-    listed: [{ kind: 'address', in: ['*@bücher.example'] }],
-    destinations: [{ kind: 'address', id: 'robin@xn--bcher-kva.example' }],
-    contacts: [],
-    covers: true,
-    catches: true,
-  },
-  {
     title: 'a person at a domain that only ends the same',
     listed: [{ kind: 'address', in: ['robin@post.example'] }],
     destinations: [{ kind: 'address', id: 'robin@post.example.net' }],

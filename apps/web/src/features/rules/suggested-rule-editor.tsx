@@ -5,13 +5,15 @@ import { isSameValue } from '../../system/utils/is-same-value.ts';
 import { buildRuleBody } from './rule-form/build-rule-body.ts';
 import { buildRuleDraft } from './rule-form/build-rule-draft.ts';
 import { RuleForm } from './rule-form/rule-form.tsx';
+import { useBareSubjectType } from './use-bare-subject-type.ts';
 
 // Edits the rule that a card suggests, in the same form as the Rules page.
 export function SuggestedRuleEditor(props: RuleEditorProps): ReactNode {
   // the zone that the form opened in, because the end is written on its clock
   const [zone] = useState(props.zone);
-  const [draft, setDraft] = useState(() => buildRuleDraft(props.rule, zone));
-  const built = buildRuleBody(draft, zone);
+  const bareType = useBareSubjectType();
+  const [draft, setDraft] = useState(() => buildRuleDraft(props.rule, zone, bareType));
+  const built = buildRuleBody(draft, zone, bareType);
 
   return (
     <>
@@ -20,7 +22,7 @@ export function SuggestedRuleEditor(props: RuleEditorProps): ReactNode {
         isDisabled={props.isReadOnly}
         label={props.label}
         onDraft={(next) => {
-          const changed = buildRuleBody(next, zone);
+          const changed = buildRuleBody(next, zone, bareType);
 
           setDraft(next);
 

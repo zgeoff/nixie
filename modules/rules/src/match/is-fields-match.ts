@@ -120,7 +120,7 @@ function isCheckPassed(check: ValueCheck, value: unknown, isCovering: boolean): 
     )
     .with(
       { op: 'matches' },
-      (pattern) => typeof value === 'string' && isPatternMatch(pattern.value, value),
+      (pattern) => typeof value === 'string' && isTextMatch(pattern.value, value, isCovering),
     )
     .with(
       { op: 'first-words' },
@@ -134,13 +134,27 @@ function isCheckPassed(check: ValueCheck, value: unknown, isCovering: boolean): 
 }
 
 // An allow covers the exact text alone, because the operation acts on that. An ask or a deny also
-// catches text that only looks the same.
+// catches text that only looks the same, and text in other capitals, which an operation can take as one
+// name.
 function isSameScalar(
   listed: string | number | boolean,
   value: unknown,
   isCovering: boolean,
 ): boolean {
   return !isCovering && typeof listed === 'string' && typeof value === 'string'
-    ? listed.normalize('NFC') === value.normalize('NFC')
+    ? toLower(listed) === toLower(value)
     : listed === value;
+}
+
+function toLower(text: string): string {
+  return text.normalize('NFC').toLowerCase().normalize('NFC');
+}
+
+// An ask or a deny meets the pattern as it is written too, because lower case changes some letters by
+// what follows them, such as a Greek sigma.
+function isTextMatch(pattern: string, text: string, isCovering: boolean): boolean {
+  return (
+    isPatternMatch(pattern, text) ||
+    (!isCovering && isPatternMatch(toLower(pattern), toLower(text)))
+  );
 }

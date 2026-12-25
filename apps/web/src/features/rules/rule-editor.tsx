@@ -17,6 +17,7 @@ import { buildRuleDraft } from './rule-form/build-rule-draft.ts';
 import { RuleForm } from './rule-form/rule-form.tsx';
 import type { RuleBody } from './rule-form/types.ts';
 import { RuleTester } from './rule-tester.tsx';
+import { useBareSubjectType } from './use-bare-subject-type.ts';
 
 interface RuleChange {
   readonly body: RuleBody;
@@ -47,15 +48,16 @@ export interface RuleEditorProps {
 export function RuleEditor(props: RuleEditorProps): ReactNode {
   const opened = props.opened;
   const queryClient = useQueryClient();
+  const bareType = useBareSubjectType();
 
   const [draft, setDraft] = useState(() =>
-    opened === null ? buildEmptyRuleDraft() : buildRuleDraft(opened.body, props.zone),
+    opened === null ? buildEmptyRuleDraft() : buildRuleDraft(opened.body, props.zone, bareType),
   );
 
   const [base, setBase] = useState(opened?.version ?? 0);
   const press = usePress('rules.change', base);
   const [saved, setSaved] = useState<number | null>(null);
-  const built = buildRuleBody(draft, props.zone);
+  const built = buildRuleBody(draft, props.zone, bareType);
 
   const save = useMutation({
     mutationFn: (change: RuleChange) => runForValue(press, buildChangeInput(opened, change)),

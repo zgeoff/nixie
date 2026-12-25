@@ -138,7 +138,7 @@ export function RuleForm(props: RuleFormProps): ReactNode {
         />
       </label>
       <label className={field}>
-        Part of, one a line: tasks.run for any task, or tasks.task and an ID for one
+        Part of, one a line: tasks.run for any task, or the ID of one task
         <textarea
           className={box}
           onChange={(event) => {

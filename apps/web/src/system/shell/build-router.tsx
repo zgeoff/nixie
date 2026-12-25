@@ -11,7 +11,6 @@ import { ActivityPage } from '../activity/activity-page.tsx';
 import { FailuresPage } from '../failures/failures-page.tsx';
 import { LockPage } from '../lock/lock-page.tsx';
 import type { WebModule } from '../modules/types.ts';
-import { QuestionPopup } from '../popup/question-popup.tsx';
 import { QuestionPage } from '../questions/question-page.tsx';
 import { QuestionsPage } from '../questions/questions-page.tsx';
 import { FINISH_PATH } from '../sign-in/constants.ts';
@@ -105,7 +104,6 @@ function Root(): ReactNode {
 
   return (
     <AppShell signOut={signOut}>
-      <QuestionPopup />
       <Outlet />
     </AppShell>
   );

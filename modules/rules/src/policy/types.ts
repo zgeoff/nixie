@@ -57,6 +57,10 @@ export interface ConsentOptions {
   // otherwise. none for the whole table: nixie has no way to take a tap, so nothing needs one.
   readonly tapLevels: 'none' | Readonly<Record<Effect, Tap>>;
 
+  // The actors whose approval counts as a recent tap, though they can't take one, such as whoever types
+  // a command on nixie's own machine. It never counts as a fresh one. Left out, no actor's does.
+  readonly recentWithoutTap?: readonly string[];
+
   // Whether the evidence is good enough. The transport already checked what it covers.
   readonly isPresent: (presence: Presence, level: Exclude<Tap, 'none'>) => boolean;
 

@@ -54,6 +54,13 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         },
       };
     },
+    readRuleBodies: async () => {
+      const listed = await nixie.you.act('rules.list', {});
+
+      invariant(listed.kind === 'done', `the rules list ended ${listed.kind}`);
+
+      return listed.value.map((rule) => rule.body);
+    },
     retireRule: async (name: string) => {
       const listed = await nixie.you.act('rules.list', {});
 
@@ -578,7 +585,7 @@ test('it lets the assistant list its mandates and standing rules in a new nixie 
   });
 });
 
-test('it asks you once by itself for the rules that a task needs, under your rule that allows it', async () => {
+test('it gives a task the rules it needs at once under your rule that names it, and opens no card', async () => {
   const ctx = await setupTest();
 
   const rule = await ctx.writeRule({
@@ -588,6 +595,29 @@ test('it asks you once by itself for the rules that a task needs, under your rul
   });
 
   invariant(rule.kind === 'done', `the rule write ended ${rule.kind}`);
+
+  await ctx.createTask({
+    name: 'Tidy the garden notes',
+    brief: 'Forget the notes on old plantings.',
+    ongoing: true,
+    actions: ['notebook_forget'],
+  });
+
+  await waitFor(async () => {
+    const bodies = await ctx.readRuleBodies();
+
+    expect(bodies).toContainEqual(
+      expect.objectContaining({ ruling: 'allow', effects: ['notebook.forget'] }),
+    );
+  });
+
+  const questions = await ctx.readQuestions('open');
+
+  expect(questions).toMatchObject({ kind: 'done', value: [] });
+});
+
+test('it asks you once by itself for the rules that a task needs', async () => {
+  const ctx = await setupTest();
 
   const created = await ctx.createTask({
     name: 'Tidy the garden notes',

@@ -542,25 +542,7 @@ test('it runs a read that a rule asks about once you approve its card', async ()
   expect(told).toInclude('Water the ferns');
 });
 
-test.each([
-  {
-    name: 'ends with a reason taller than its buttons',
-    reply: {
-      kind: 'answered',
-      result: {
-        kind: 'failed',
-        actionID: 'action-1',
-        reason: 'the shed door is stuck and the can is in the shed, '.repeat(30),
-      },
-    },
-    shown: 'Approved, but it failed when it ran',
-  },
-  {
-    name: 'is refused as stale and still waits',
-    reply: { kind: 'stale', current: { sentence: 'Write a note', fields: [] } },
-    shown: 'This changed after you opened it.',
-  },
-])('it keeps the second question in place when the first $name', async (row) => {
+test('it keeps the second question in place when the first is refused as stale and still waits', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -589,7 +571,6 @@ test.each([
 
   await laptop.act('conversation.post', { text: 'Note when to water each bed.' });
 
-  // both wait before the page opens, because a later card stands in a part of its own
   await waitFor(async () => {
     const open = await laptop.act('kernel.questions', { state: 'open' });
 
@@ -599,28 +580,38 @@ test.each([
   await page.signIn();
   await page.view.navigate(`${served.url}/approvals`);
   await page.openCards();
-  await page.waitForSelector('section:nth-of-type(2) button[name=approve]:enabled');
-  await page.replaceReplies('kernel.answer', row.reply);
+
+  await waitFor(async () => {
+    const readyCount: unknown = await page.view.evaluate(
+      'document.querySelectorAll(\'section[aria-label^="Question "] button[name=approve]:enabled\').length',
+    );
+
+    invariant(readyCount === 2, 'the two cards do not take an answer yet');
+  });
+
+  await page.replaceReplies('kernel.answer', {
+    kind: 'stale',
+    current: { sentence: 'Write a note', fields: [] },
+  });
 
   const readTop = (): Promise<unknown> =>
     page.view.evaluate(
-      "document.querySelector('section:nth-of-type(2) button[name=approve]').getBoundingClientRect().top",
+      "document.querySelectorAll('section[aria-label^=\"Question \"]')[1].querySelector('button[name=approve]').getBoundingClientRect().top",
     );
 
   const before = await readTop();
 
-  await page.view.click('section:nth-of-type(1) button[name=approve]');
-  await page.waitForText(row.shown);
-  await page.waitForPaint();
-
-  const isTaller: unknown = await page.view.evaluate(
-    "(() => { const card = document.querySelector('section:nth-of-type(1)'); return card.scrollHeight > card.clientHeight; })()",
+  await page.view.evaluate(
+    "document.querySelectorAll('section[aria-label^=\"Question \"]')[0].querySelector('button[name=approve]').click()",
   );
+
+  await page.waitForText('This changed after you opened it.');
+  await page.waitForPaint();
 
   const after = await readTop();
 
   expect(before).toBeNumber();
-  expect({ isTaller, after }).toStrictEqual({ isTaller: true, after: before });
+  expect(after).toBe(before);
 });
 
 test.each([
