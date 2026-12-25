@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import {
+  chmodSync,
   cpSync,
   existsSync,
   linkSync,
@@ -21,6 +22,7 @@ import invariant from 'tiny-invariant';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import { openWriterLock } from '../open-writer-lock.ts';
 import { openBusyReader } from '../test-utils/open-busy-reader.ts';
+import { openLockHolder } from '../test-utils/open-lock-holder.ts';
 import { startBarnHost } from '../test-utils/start-barn-host.ts';
 import type { BarnPlan } from '../test-utils/start-barn-host.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
@@ -165,6 +167,13 @@ function setupTest() {
       openLock: typeof openWriterLock = openWriterLock,
       filesDir: string | null = null,
     ) => restore(buildRequest(from, filesDir), { ...RESTORE_STEPS, openLock }),
+
+    // Restores with a short wait for a store that another program locks.
+    restoreImpatiently: (from: string) =>
+      restore(buildRequest(from, null), {
+        ...RESTORE_STEPS,
+        openStore: (path, options) => openSqliteStore(path, { ...options, busyTimeoutMs: 20 }),
+      }),
 
     // Restores with a folder that nixie shares with the backup job.
     restoreShared: (
@@ -1094,6 +1103,69 @@ test('it refuses while another process has the store open, and keeps the log tha
   const isLateErased = await ctx.readIsErased(after, late);
 
   expect(isLateErased).toBe(false);
+});
+
+test.each([{ locks: 'whole-store' }, { locks: 'writes' }] as const)(
+  'it refuses as store-locked while another program locks the $locks, and keeps the store',
+  async (row) => {
+    const ctx = setupTest();
+
+    await ctx.writeBackupThenForget();
+
+    const before = ctx.readDataFile();
+
+    onTestFinished(openLockHolder(ctx.dataPath, row.locks).close);
+
+    const ended = await ctx.restoreImpatiently('saved');
+
+    expect({
+      ended,
+      line: ctx.lines.at(-1),
+      isKept: ctx.readDataFile().equals(before),
+      leftovers: ctx.readLeftovers(),
+    }).toStrictEqual({
+      ended: 'refused',
+      line: `refused store-locked: ${ctx.dataPath} is locked by another program, such as a database tool; try again once it has ended`,
+      isKept: true,
+      leftovers: [],
+    });
+  },
+);
+
+test('it refuses a store this user cannot read, and says to check that', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  chmodSync(ctx.dataPath, 0o000);
+
+  const ended = await ctx.restore('saved');
+
+  expect({ ended, line: ctx.lines.at(-1), leftovers: ctx.readLeftovers() }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(
+      /^refused store-unreadable: .*; check that this user can read the store, then try again$/u,
+    ),
+    leftovers: [],
+  });
+});
+
+test('it refuses while the store is not a database, and says how to restore without its keys', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  writeFileSync(ctx.dataPath, 'these bytes are not a database file, only plain text');
+
+  const ended = await ctx.restore('saved');
+
+  expect({ ended, line: ctx.lines.at(-1), leftovers: ctx.readLeftovers() }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(
+      /^refused store-unreadable: .*; move it aside to restore with the backup's own keys, and anything you forgot after the backup comes back$/u,
+    ),
+    leftovers: [],
+  });
 });
 
 test('it refuses a backup that was cut before it was whole', async () => {
