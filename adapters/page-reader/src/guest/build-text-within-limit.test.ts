@@ -38,6 +38,15 @@ test('it never cuts the text inside a character', () => {
   });
 });
 
+test('it keeps targets that take 4 times the bytes that the text may have', () => {
+  const readable = {
+    text: 'A \u{E000}0\u{E001}',
+    links: [`https://cafe.test/${'a'.repeat(182)}`],
+  };
+
+  expect(buildTextWithinLimit(readable, 50)).toStrictEqual({ ...readable, isCut: false });
+});
+
 test('it keeps a text inside the limit whole and drops the marks from the first whose target would pass the link target limit', () => {
   expect(
     buildTextWithinLimit(

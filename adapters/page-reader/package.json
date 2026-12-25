@@ -13,6 +13,7 @@
     "@heynixie/page-text": "workspace:*",
     "@heynixie/sandbox": "workspace:*",
     "@heynixie/wire": "workspace:*",
+    "entities": "catalog:",
     "tiny-invariant": "catalog:",
     "zod": "catalog:"
   }
