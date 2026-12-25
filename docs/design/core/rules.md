@@ -83,7 +83,7 @@ const rules = createRules({
     widenByRule: [{ actorID: actors.host.id, operations: ['devices.issue-operator-code'] }],
     alwaysAsk: ['vault.add-site', 'vault.open-locked', 'tasks.give-own-note'],
     neverAsk: ['memory.context'],
-    neverStanding: ['computer.click', 'computer.fill'],
+    neverStanding: ['computer.send'],
     tapLevels: {
       'devices.issue-code': 'none',
       'devices.revoke-passkey': 'fresh',
@@ -454,6 +454,9 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - **The lists of places and the offers on a card.** No feature fills `placeLists` or `cardOffers`,
   so no rule can use `@known`, `@blocked`, `@owner` or `@assistant`, and no card offers "Mark
   known".
+- **An allow rule that lifts an ask.** An action that widens access or has an effect on `alwaysAsk`
+  asks, whatever an allow rule says. A rule that you wrote yourself is to lift that ask when it
+  names each effect that asks, with no `*`, or says `widensAccess: true`.
 - **The effects that need `alwaysAsk`, `neverStanding` or a tap for a locked secret.** No feature
   has one yet.
 - **The end of an ask or a deny on the rules page.** nixie records it, and the page doesn't show it.

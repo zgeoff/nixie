@@ -50,7 +50,7 @@ flowchart LR
 | Lets one text settle one send only                                                | kept          | `foundID`, below                                                                                                                                                                                                                                                                                                                               |
 | Records a payment that may have gone as unconfirmed, and asks nobody              | kept          | `whenUnknown: 'fail'`, below                                                                                                                                                                                                                                                                                                                   |
 | Ends a request to a tool server at 60 seconds                                     | built in part | The limit stays the default. A server that says it is still working is to be asked again later, as [Still working](#still-working) says                                                                                                                                                                                                        |
-| Lets you say that an unknown send did not happen, and shows when each attempt ran | changed       | The card offers "Send it again", "It happened" and "Drop it", and counts the tries. "It did not happen" is not built. It comes with [spending](../features/spending.md), which has a charge to give back                                                                                                                                       |
+| Lets you say that an unknown send did not happen, and shows when each attempt ran | changed       | The card offers "Send it again", "It happened" and "Drop it", and counts the tries. "It did not happen" goes, because no action with a charge raises this card                                                                                                                                                                                 |
 
 ## Contracts
 
@@ -355,7 +355,7 @@ that may have gone. They end what comes after it.
 | Contract                                                   | Owner                                                          | Who uses it                                                      |
 | ---------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------- |
 | `Send`, `ProbeResult`                                      | the kernel's sends                                             | every feature that goes outside                                  |
-| `StillWorkingError`, once the kernel exports it            | the kernel's sends                                             | a [tool server](../features/mcp.md) that answers later           |
+| `StillWorkingError`, once the kernel exports it            | the kernel's sends                                             | no feature yet                                                   |
 | `context.network`, `checkDestination`, `PlaceRefusedError` | [outside access](outside-access.md)                            | every attempt and probe                                          |
 | `HostPlan.whenUnknown`                                     | the kernel. The distribution sets it                           | record 0019 names the setting                                    |
 | `heldBy` on `sending`                                      | the kernel's sends                                             | the assistant's tools word it, and the conversation shows it     |
@@ -386,11 +386,11 @@ that may have gone. They end what comes after it.
 ## Not built yet
 
 - **`StillWorkingError` for features.** The kernel handles it, and its public entry doesn't export
-  it. Only [a tool server that answers later](../features/mcp.md) needs it. The features that
-  connect a tool server have no probe, so a call that a server answers with "still working" ends as
-  `failed`, with a note that it may have happened.
+  it. No feature design uses it: a [tool server](../features/mcp.md) gets 60 seconds to answer. The
+  features that connect a tool server have no probe, so a call that a server answers with "still
+  working" ends as `failed`, with a note that it may have happened.
 - No feature sends a mail, a text, a notification or a payment, or works on the desktop. Each
   example that names one shows how the feature uses the contract.
-- "It did not happen" on the card of an unknown send waits for [spending](../features/spending.md).
+
 - No test walks every cell of the table under
   [what arrives in the middle](#what-arrives-in-the-middle).

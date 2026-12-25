@@ -385,7 +385,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 | The folder, its files and `pickPairIssue`                    | `libs/backup-set`                                 | the backups module, storage and its adapter, the job, recipes        |
 | Bytes that never change under their ID, and `files.listKept` | [files](files.md)                                 | the job, and the 30-day check                                        |
 | `HealthCheck`, `Host.restoredFrom`                           | the [kernel](../../architecture/actions.md)       | `backups.check`, and the start                                       |
-| `WaitingRead`, what `backups.waiting` returns                | the backups module                                | the module that notifies, which is [not built](#not-built-yet)       |
+| `WaitingRead`, what `backups.waiting` returns                | the backups module                                | nothing yet                                                          |
 | `devices.sign-out-all`                                       | [devices and taps](devices-and-taps.md)           | the start, after a restore                                           |
 | `threads.restored`, `threads.read-restored`                  | [threads](threads-and-triggers.md)                | the banner of a restored nixie, which is [not built](#not-built-yet) |
 | When a failed upgrade is put back                            | [stored shapes](stored-shapes.md)                 | `restoreBackup`                                                      |
@@ -454,7 +454,8 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 
 - **The notice.** Nothing reads `backups.waiting`, so no notice tells you when a backup fails or is
   late. A failed backup shows only in `backups.read`. A late one also shows in health after two
-  intervals. [Notifications](../features/notifications.md) is to read it.
+  intervals. [Backups](../features/backups.md) is to show a line above every page from
+  `backups.read`, and `backups.waiting` stays unused.
 - **The banner of a restored nixie.** No page reads `threads.read-restored`, so you see the list of
   work to check only through the operation.
 - **One whole test.** No test restores a copy older than the floor and then has the real job publish
@@ -462,4 +463,4 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 
 ## Out of scope
 
-- Which storage the job writes to, how to look after its credentials, and the backups page.
+- Which storage the job writes to, how to look after its credentials, and what the web client shows.

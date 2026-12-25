@@ -361,8 +361,7 @@ Setting and ending:
   [Google](../features/google.md), [texts](../features/texts.md) and
   [wall screens](../features/wall-screens.md).
 
-- No feature offers `mail.arrived`, `texts.arrived`, `mcp.event`, `screens.tapped` or
-  `screens.changed`.
+- No feature offers `mail.arrived`, `texts.arrived`, `mcp.event` or `screens.changed`.
 - No feature calls `setForAsker` or gives a trigger `readRecent`, so no sent mail waits 7 days for
   its reply, and the two sketches that name mail are examples.
 - No test shows that a task on a repeat keeps its waits after its first task run ends.

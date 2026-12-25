@@ -210,6 +210,8 @@ On SIGTERM, in this order:
 
 ## Not built yet
 
+- **A warning for an unknown setting.** A command refuses a `NIXIE_*` name that it doesn't know. It
+  is to print a warning with the name, and go on. A value that nixie can't read is still to stop it.
 - No Compose or Kubernetes recipe for a deployment exists. The
   [deployment design](../features/deployment.md) covers them.
 - No test fails a start at each step in turn and looks for a lock, a port, a socket or a process

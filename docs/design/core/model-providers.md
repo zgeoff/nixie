@@ -38,7 +38,7 @@ under its own titles.
 | Has a model for the conversation, and one for tasks that falls back on it                                           | kept    | `it names an unset task role when the conversation's profile, which tasks then run on, sets no prices`                                                                  |
 | Has a cheaper model for the activity line, off until you pick one                                                   | kept    | The role `small`. Built in part: you can pick it, and nothing asks it yet                                                                                               |
 | Lists models a task may use, each with a description                                                                | kept    | `it reads the selectable models and the task run limits that the config sets into their typed shape`. Built in part: you can list them, and no task can name one        |
-| Hides a model that is marked to ask first                                                                           | changed | It is to be offered, and starting a task on it is to ask you. Not built                                                                                                 |
+| Hides a model that is marked to ask first                                                                           | changed | Built in part: the page shows the mark `asksFirst`, and nothing asks. The mark is to go, as [Not built yet](#not-built-yet) says                                        |
 | Sets effort, up to `max`                                                                                            | kept    | Each model lists the efforts it takes                                                                                                                                   |
 | Sets the cache time and a pinned upstream provider for each model                                                   | kept    | Both are part of a choice. `it keeps a provider pin only on Messages API key profiles`                                                                                  |
 | Turns tool search off for a pinned upstream                                                                         | kept    |                                                                                                                                                                         |
@@ -307,8 +307,6 @@ turn, so the model knows what it already did.
 - nixie never moves work to another provider by itself.
 - A task that runs on a named model is to keep that name. When you remove the name, the task waits
   with `model-gone`.
-- A model with `asksFirst` is to make the start of that task ask, through an effect the tasks
-  feature names.
 
 ### Waiting
 
@@ -420,13 +418,13 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 
 ## Contracts shared with other pieces
 
-| Contract                                                              | Owner                     | Who uses it                                  |
-| --------------------------------------------------------------------- | ------------------------- | -------------------------------------------- |
-| `readModel`, `ModelChoice`, the wait's text                           | models                    | the agent, tasks, the page                   |
-| the turn's wait, `retryAtMs`, `PricedRequest`, `cacheWriteHourTokens` | [the agent](agent.md)     | models and every adapter                     |
-| `openNetwork` for `models.step` and `models.ask`, and `coveredBy`     | the kernel                | the agent, with the chosen model's `reaches` |
-| a credential, its renewal and `SecretRefusedError.why`                | [secrets](secrets.md)     | models                                       |
-| the shape of `readWaiting`                                            | the notifications feature | models exports a value of it, with no import |
+| Contract                                                              | Owner                 | Who uses it                                  |
+| --------------------------------------------------------------------- | --------------------- | -------------------------------------------- |
+| `readModel`, `ModelChoice`, the wait's text                           | models                | the agent, tasks, the page                   |
+| the turn's wait, `retryAtMs`, `PricedRequest`, `cacheWriteHourTokens` | [the agent](agent.md) | models and every adapter                     |
+| `openNetwork` for `models.step` and `models.ask`, and `coveredBy`     | the kernel            | the agent, with the chosen model's `reaches` |
+| a credential, its renewal and `SecretRefusedError.why`                | [secrets](secrets.md) | models                                       |
+| the shape of `readWaiting`                                            | models                | nothing yet                                  |
 
 ## Designer's calls and assumptions
 
@@ -467,10 +465,11 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 ## Not built yet
 
 - **A task on a model you name.** The page shows the task models that exist and can't add one, and
-  no task can choose one. So `asksFirst` never asks you anything. [Tasks](../features/tasks.md) is
-  to add both.
+  no task can choose one. [Tasks](../features/tasks.md) is to let it.
+- **The end of `asksFirst`.** The mark is stored and shown, and never asks you anything. It is to
+  go, and the import is then to leave behind a profile that no role names, and name it in its
+  report.
 - **The small role in use.** No feature asks the small model.
-- **Notices.** Nothing reads `readWaiting`, so a key near its last day or a sign-in that ended shows
-  on the page and in the thread that waits, and no notice tells you.
-  [Notifications](../features/notifications.md) is to read it.
+- **The end of `readWaiting`.** Nothing reads it, and no design needs it, so it is to go. A key near
+  its last day or a sign-in that ended shows on the page and in the thread that waits.
 - **The check of OpenRouter's models.** Nobody has recorded a tool use and its result on each one.

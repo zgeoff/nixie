@@ -279,8 +279,11 @@ After a restore:
 
 ## Not built yet
 
-- No task sets `maxActions`, so no task run has a limit on its actions. `web.fetch` is not built
-  either, so the second case is an example.
+- **The end of `maxActions` and `OverLimit`.** No task sets `maxActions`, so no task run has a limit
+  on its actions. Both are to go, with the words for `over-limit` in the assistant's tools.
+- **A conversation that waits in a pause.** It takes `runsWhileHeld: 'user'` and answers you while
+  nixie is paused. It is to keep your message and answer when you resume.
+- `web.fetch` is not built, so the second case is an example.
 - No feature makes phone calls. A test uses a stand-in runner, with `runsWhileHeld: true` and an
   open socket.
 - No feature calls `hear`, `wasTyped`, `readThreadsThatMay` or `readDelivered`.
