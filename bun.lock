@@ -778,6 +778,26 @@
         "zod": "catalog:",
       },
     },
+    "modules/google": {
+      "name": "@heynixie/google",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/timers": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "modules/health": {
       "name": "@heynixie/health",
       "version": "0.0.0",
@@ -1504,6 +1524,8 @@
     "@heynixie/events": ["@heynixie/events@workspace:modules/events"],
 
     "@heynixie/files": ["@heynixie/files@workspace:modules/files"],
+
+    "@heynixie/google": ["@heynixie/google@workspace:modules/google"],
 
     "@heynixie/health": ["@heynixie/health@workspace:modules/health"],
 
