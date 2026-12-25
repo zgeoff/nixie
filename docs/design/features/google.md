@@ -295,9 +295,9 @@ const mailSend = {
 - An address is compared in lower case and in one Unicode form (NFC). The feature writes each
   destination, saved recipient, own place and wait's sender that way. The mail's headers and Google
   get the ASCII form of the domain.
-- **The assistant's call waits up to 3.5 minutes for a mail to go.** The look for a mail whose
-  answer was lost comes later than that. So the call returns that the mail is still on its way, and
-  a notice says how it ended.
+- **The assistant's call waits up to 3.5 minutes for a mail to go.** When Gmail's answer is lost,
+  nixie looks for the mail later than that, so the call returns that the mail is still on its way. A
+  notice then says how it ended.
 
 ### Mail that wakes
 
@@ -385,7 +385,7 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 
 | Operation (tool)                | Input                                                            | Notes                                                                                                                                                                                                                                                                                                                |
 | ------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `drive-search` (`drive_search`) | `query`, `folderID` or both, `limit` 1 to 100 (20), `after`      | Without the trash. A folder's list comes newest first. A search with words comes as Google's best matches, and each page of them newest first                                                                                                                                                                        |
+| `drive-search` (`drive_search`) | `query`, `folderID` or both, `limit` 1 to 100 (20), `after`      | Without the trash. A folder's list comes newest first. A search with words returns Google's best matches, with each page newest first                                                                                                                                                                                |
 | `drive-read` (`drive_read`)     | `fileID`, `part`, `version`                                      | A Doc as Markdown, the first sheet as CSV, slides as text, and text or a picture up to 25 MiB. Another type, such as a PDF or a folder, returns its facts with `unsupported`. A later part is refused once the version moved. Without `version`, it means the one this thread last read, which nixie holds in memory |
 | `drive-create` (`drive_create`) | `name` to 255, `text` to 1,000,000, `as`: `google_doc` or `text` | A file at the top of My Drive, shared with nobody. Returns its link                                                                                                                                                                                                                                                  |
 | `drive-change` (`drive_change`) | `fileID`, `name`, `text`                                         | Replaces the whole text. Refuses a file that is shared, in the trash or of another type, and looks again just before the upload                                                                                                                                                                                      |
@@ -393,9 +393,10 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 
 A change to a file is looked for after 5 minutes by the mark that the action left on it, and goes
 again when the mark isn't there. A move to the trash whose answer is lost has no probe, so nixie
-asks you, as in v1. It asks too when Google was silent at the look just before the move. A new file
-and a new draft have no ID to read, so a probe looks for the mark after 5 minutes. It answers
-`missing` when it finds none, and nixie makes the file again. At worst you have two private copies.
+asks you, as in v1. nixie also asks you when Google doesn't answer the look just before the move. A
+new file and a new draft have no ID to read, so a probe looks for the mark after 5 minutes. It
+answers `missing` when it finds none, and nixie makes the file again. At worst you have two private
+copies.
 
 ### Accounts, events and tables
 
@@ -512,9 +513,8 @@ failing.
 
 ## How it's built
 
-The accounts, Gmail, Calendar, Drive and the page are built. One step is left:
-
-1. Pass `readAccounts` to [tasks](tasks.md), as its `accounts`, once tasks take that option.
+The accounts, Gmail, Calendar, Drive and the page are built. The last step is to pass `readAccounts`
+to [tasks](tasks.md) as `accounts`, once tasks take that option.
 
 The requests to Google live in the package, under `wire/`, as those of the MCP feature do. The
 package has no adapter, because there is no second Google. A raw mail and its header words come from
