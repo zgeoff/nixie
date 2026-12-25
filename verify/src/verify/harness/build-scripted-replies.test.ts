@@ -561,7 +561,7 @@ test('it makes the calls as one task before its reply, and answers no other thre
     })),
   ).toStrictEqual([
     {
-      reply: { name: 'tool_search', input: { query: 'tasks_message', limit: 1 } },
+      reply: { name: 'tool_search', input: { query: 'tasks_message' } },
       own: true,
       other: false,
     },
