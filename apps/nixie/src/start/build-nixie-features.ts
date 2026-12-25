@@ -25,7 +25,7 @@ import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
-import { MAX_MANDATE_HOURS, READER_KIND, SUGGEST_RULES, WEB_TRANSPORT } from './constants.ts';
+import { READER_KIND, RULE_SETTINGS, WEB_TRANSPORT } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
 import type { Actors, NixieParts } from './types.ts';
@@ -95,15 +95,21 @@ export function buildNixieFeatures(
   });
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
+  const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
   const ruling = createRules({
-    maxMandateHours: MAX_MANDATE_HOURS,
-    suggest: SUGGEST_RULES,
+    maxMandateHours: ruleSettings.maxMandateHours,
+    suggest: ruleSettings.suggest,
+    laterTimes: ruleSettings.laterTimes,
     news: { threadID: CONVERSATION_THREAD_ID },
-    consent: buildNixieConsent(actors, {
-      canTap: origin !== null,
-      isPresent: devices.isPresent,
-    }),
+
+    // A card about a push would otherwise send the next push.
+    waiting: { readQuestions: ports.readWaitingQuestions, leavesOut: ['notifications.push'] },
+    consent: buildNixieConsent(
+      actors,
+      { canTap: origin !== null, isPresent: devices.isPresent },
+      ruleSettings.lapseDays,
+    ),
     readZone,
     grants: {
       read: async (wired, subject): Promise<Grant | null> => {

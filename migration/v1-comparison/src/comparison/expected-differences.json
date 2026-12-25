@@ -849,7 +849,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool rules_propose_mandate",
-          "digest": "40f15f3ff244",
+          "digest": "6233c77840e4",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1349,7 +1349,7 @@
       ]
     },
     {
-      "what": "v2 creates every task with tasks_create, now or on a trigger, one-off or ongoing, where v1 starts, defines and closes one with a tool for each. Its task and time tools have names and words of their own, a task's rules come as one rules_grant card, and v2 has no task_report, because a task's final answer is its report",
+      "what": "v2 creates every task with tasks_create, now or on a trigger, one-off or ongoing, where v1 starts, defines and closes one with a tool for each. Its task and time tools have names and words of their own, nixie asks for a task's rules on one card by itself, and v2 has no task_report, because a task's final answer is its report",
       "why": {
         "kind": "decision",
         "decision": "One operation, tasks.create, makes every task, one-off or ongoing, with a wait that starts it. tasks.stop is v1's task.close"
@@ -1450,7 +1450,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "8b31a5a179d4",
+          "digest": "e1793fa6e84d",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1472,13 +1472,6 @@
           "thread": "conversation",
           "part": "the tool tasks_message",
           "digest": "1182a96509b6",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool rules_grant",
-          "digest": "4719800aaa2e",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -2077,7 +2070,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool rules_list",
-          "digest": "5a46d1f12c1b",
+          "digest": "a785fb83ea9c",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -2116,6 +2109,22 @@
           "part": "the tool turn_end_silently",
           "digest": "3eadeef60fcc",
           "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "v2 lets the conversation propose a lasting rule with rules_change, which waits on a card, where v1's assistant could only propose a mandate",
+      "why": {
+        "kind": "choice",
+        "choice": "The conversation may propose a rule, and only the user's yes puts it in force"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool rules_change",
+          "digest": "8dfed74361ee",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
     }

@@ -1,4 +1,5 @@
 export { readSocketPath } from './host/read-socket-path.ts';
+export { requestAction } from './requests/request-action.ts';
 export { requestBackup, type RequestedBackup } from './requests/request-backup.ts';
 export { requestExport } from './requests/request-export.ts';
 export { requestHealth } from './requests/request-health.ts';
