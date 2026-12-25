@@ -92,7 +92,7 @@ interface TaskAncestorRow {
 }
 
 // A change that waits for the user's yes. fields, definition and cause are JSON.
-export interface TaskPendingRow {
+interface TaskPendingRow {
   task_id: string;
   event_id: string;
   fields: string;

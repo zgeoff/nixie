@@ -12,7 +12,7 @@ import { readOpenRuns } from '../state/read-open-runs.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 import { readOpenStarter } from './read-open-starter.ts';
 
-export type StarterNews =
+type StarterNews =
   | { readonly kind: 'report'; readonly name: string; readonly text: string }
   | {
       readonly kind: 'failed';

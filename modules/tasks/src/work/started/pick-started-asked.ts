@@ -5,7 +5,7 @@ import type { AskedSettings, SettingFacts } from '../definition/types.ts';
 import type { TaskRules } from '../types.ts';
 import type { Holdings } from './pick-held-by-both.ts';
 
-export interface WiderRefusal {
+interface WiderRefusal {
   readonly kind: 'wider-than-starter';
   readonly actions: string[];
   readonly places: string[];
