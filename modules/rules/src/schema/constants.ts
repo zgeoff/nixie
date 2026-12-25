@@ -146,7 +146,7 @@ const testedImpactSchema = z.object({
     .number()
     .nullable()
     .optional()
-    .describe("In dollars, the distribution's one currency; null when nixie has no rate."),
+    .describe("In dollars, the distribution's one currency; null when nixie doesn't know it."),
 });
 
 // What led to an action, from where it began.

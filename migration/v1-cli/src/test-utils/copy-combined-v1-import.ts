@@ -24,7 +24,7 @@ import {
 } from '@heynixie/v1-rules/test-utils';
 import { createV1ScreensContents, writeV1Package } from '@heynixie/v1-screens/test-utils';
 import type { V1ScreensFixture } from '@heynixie/v1-screens/test-utils';
-import { buildV1BudgetSQL } from '@heynixie/v1-spending/test-utils';
+import { buildV1BudgetSQL, buildV1SearchCallsSQL } from '@heynixie/v1-spending/test-utils';
 import type { V1BudgetRow } from '@heynixie/v1-spending/test-utils';
 import {
   buildMockV1TaskRow,
@@ -42,6 +42,7 @@ interface CombinedV1Fixture {
   readonly startsAtMs: number;
   readonly ownerZone: string;
   readonly limits: { readonly turns: number; readonly dollars: number };
+  readonly hopLimit: number;
   readonly rules: readonly Readonly<{ id: string } & Record<string, unknown>>[];
   readonly budgets: readonly V1BudgetRow[];
   readonly reminders: readonly {
@@ -272,6 +273,7 @@ async function writeCombinedImport(
       ...passkeys.extraSQL,
       ...meterFiles.sql,
       ...buildV1BudgetSQL(fixture.budgets),
+      ...buildV1SearchCallsSQL(['2026-11-02']),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
       ...sends,
       ...screens.sql,
@@ -285,7 +287,16 @@ async function writeCombinedImport(
 
   writeFileSync(
     v1ConfigFile,
-    ['models:', '  limits:', '    taskRun:', `      default: ${limits}`, ''].join('\n'),
+    [
+      'models:',
+      '  limits:',
+      '    taskRun:',
+      `      default: ${limits}`,
+      'tasks:',
+      '  messaging:',
+      `    hopLimit: ${fixture.hopLimit}`,
+      '',
+    ].join('\n'),
   );
 
   // The import checks the definitions folder against the last seed, and takes none from a v1 with none.
@@ -331,6 +342,7 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
     startsAtMs,
     ownerZone: 'Australia/Sydney',
     limits: { turns: 40, dollars: 2 },
+    hopLimit: 8,
     rules: [
       { id: 'no-revoke', outcome: 'deny', tools: ['devices.revoke'] },
       { id: 'no-memory-writes', outcome: 'deny', effects: ['memory_write'] },

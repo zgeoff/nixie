@@ -1,6 +1,8 @@
 import { field } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { unknownToolsRefusal } from '../../operations/refuse-unknown-tools.ts';
+import { describeSettingRefusal } from '../definition/describe-setting-refusal.ts';
+import { SETTING_REFUSALS } from '../definition/setting-refusal.ts';
 
 export const nameTakenRefusal = z.object({
   kind: z.literal('name-taken'),
@@ -8,24 +10,66 @@ export const nameTakenRefusal = z.object({
   sentence: z.string(),
 });
 
-export const alreadyOpenRefusal = z.object({
+const alreadyOpenRefusal = z.object({
   kind: z.literal('already-open'),
   taskID: field.id('tasks.task'),
   sentence: z.string(),
 });
 
-export const overLimitRefusal = z.object({
-  kind: z.literal('over-limit'),
-  limit: z.enum(['turns', 'dollars']),
-  max: z.number(),
+// What the task would wait for doesn't fit, or stopped fitting while a card waited.
+export const waitRefusal = z.object({ kind: z.literal('wait-refused'), sentence: z.string() });
+const names = z.array(z.string());
+
+const widerRefusal = z.object({
+  kind: z.literal('wider-than-starter'),
+  actions: names,
+  places: names,
+  skills: names,
+  accounts: names,
+  context: z.array(z.enum(['persona', 'memory'])),
+
+  // The skills it could give, beside one that it lacks.
+  heldSkills: names,
 });
 
 export const createRefusal = z.discriminatedUnion('kind', [
-  unknownToolsRefusal,
+  ...SETTING_REFUSALS,
+
+  // A task gives another nothing that it lacks itself, and sets no schedule.
+  widerRefusal,
+  z.object({ kind: z.literal('starts-now-only') }),
   nameTakenRefusal,
   alreadyOpenRefusal,
-  overLimitRefusal,
-
-  // What the task would wait for stopped fitting while a card waited.
-  z.object({ kind: z.literal('wait-refused'), sentence: z.string() }),
+  waitRefusal,
 ]);
+
+// The sentence that the user reads on a page.
+export function describeCreateRefusal(refusal: z.infer<typeof createRefusal>): string {
+  return match(refusal)
+    .with({ kind: 'already-open' }, () => 'This task was already there, so nothing was created.')
+    .with({ kind: 'wider-than-starter' }, describeWider)
+    .with(
+      { kind: 'starts-now-only' },
+      () =>
+        'A task starts another one now, so leave when out. Only the conversation sets a schedule.',
+    )
+    .with({ kind: 'name-taken' }, { kind: 'wait-refused' }, (one) => one.sentence)
+    .otherwise((one) => describeSettingRefusal(one));
+}
+
+function describeWider(refusal: z.infer<typeof widerRefusal>): string {
+  const lacks = [
+    ...refusal.actions,
+    ...refusal.places,
+    ...refusal.skills,
+    ...refusal.accounts,
+    ...refusal.context,
+  ];
+
+  const canGive =
+    refusal.heldSkills.length === 0
+      ? ''
+      : ` The skills it can give are: ${refusal.heldSkills.join(', ')}.`;
+
+  return `A task gives another only what it has itself, and it has no ${lacks.join(', ')}.${canGive}`;
+}

@@ -36,7 +36,9 @@ export interface ForgetConfirmationProps {
   // the read that showed the subject, which keeps the forget off while it may be old
   readonly shownBy: OperationName;
   readonly onClosed: () => void;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+
+  // The second argument is the forget that nixie ran, which may have taken more than the subject.
+  readonly onForgotten: (mayLeaveQuotes: boolean, ran: ForgetCall) => void;
 }
 
 // Says what a forget takes and leaves, then forgets on a second press. The button waits for the
@@ -50,11 +52,11 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
 
   const forget = useMutation({
     mutationFn: (chosen: ForgetCall) => runOperation(press, chosen.input),
-    onSuccess: (done) => {
+    onSuccess: (done, chosen) => {
       const value: unknown = done.kind === 'ran' ? done.value : null;
 
       props.onClosed();
-      props.onForgotten(isRecord(value) && value['mayLeaveQuotes'] === true);
+      props.onForgotten(isRecord(value) && value['mayLeaveQuotes'] === true, chosen);
     },
   });
 

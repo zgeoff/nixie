@@ -56,7 +56,6 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_WEB_FETCH_BACKOFF_CAP_MS: '0',
     NIXIE_WEB_FETCH_BACKOFF_WAIT_MS: '0',
     NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: 'named_url',
-    NIXIE_SEARCH_DAILY_CALL_CAP: '7',
     NIXIE_SEARCH_PRICE_MICROS: '15000',
     NIXIE_SEARCH_API_URL: 'https://search.example/v2',
     NIXIE_REMINDERS_MIN_GAP_MINUTES: '5',
@@ -133,7 +132,6 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_WEB_FETCH_BACKOFF_CAP_MS: 0,
       NIXIE_WEB_FETCH_BACKOFF_WAIT_MS: 0,
       NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: 'named_url',
-      NIXIE_SEARCH_DAILY_CALL_CAP: 7,
       NIXIE_SEARCH_PRICE_MICROS: 15_000,
       NIXIE_SEARCH_API_URL: 'https://search.example/v2',
       NIXIE_REMINDERS_MIN_GAP_MINUTES: 5,
@@ -159,7 +157,8 @@ test.each([
   ['NIXIE_APPROVALS_LAPSE_DAYS_SKILL', '10', 10],
   ['NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE', '11', 11],
   ['NIXIE_APPROVALS_LAPSE_DAYS_PROMPT', '12', 12],
-])('it reads the rules and approvals setting %s', (name, written, value) => {
+  ['NIXIE_TASKS_RUNNERS', '5', 5],
+])('it reads the setting %s of the rules, the approvals or the tasks', (name, written, value) => {
   expect(readNixieSettings({ [name]: written })).toStrictEqual({
     kind: 'read',
     settings: { [name]: value, NIXIE_OWNER_ZONE: 'UTC' },
@@ -169,6 +168,7 @@ test.each([
 
 test.each([
   ['NIXIE_PROPOSED_RULES_APPROVALS', '0', 'must be a whole number from 1 to 1000'],
+  ['NIXIE_TASKS_RUNNERS', '0', 'must be a whole number from 1 to 1000'],
   ['NIXIE_PROPOSED_RULES_WINDOW_DAYS', '0', 'must be a whole number of days from 1 to 36500'],
   ['NIXIE_PROPOSED_RULES_QUIET_DAYS', 'month', 'must be a whole number of days from 1 to 36500'],
   ['NIXIE_MANDATES_MAX_HOURS', '8761', 'must be a whole number of hours from 1 to 8760'],
@@ -286,7 +286,6 @@ test.each([
   ['NIXIE_WEB_FETCH_CACHE_MS', '-1', 'must be a whole number, 0 or more'],
   ['NIXIE_WEB_FETCH_BACKOFF_CAP_MS', '1.5', 'must be a whole number, 0 or more'],
   ['NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS', 'everything', 'must be redirects or named_url'],
-  ['NIXIE_SEARCH_DAILY_CALL_CAP', '0', 'must be a whole number above 0'],
   [
     'NIXIE_SEARCH_API_URL',
     'http://kagi.com/api/v1',

@@ -246,10 +246,6 @@ export const CONFIG_SETTINGS = {
     about:
       'What an address that you typed with a secret in it allows: redirects for its redirects too, or named_url for that address alone. redirects by default.',
   },
-  NIXIE_SEARCH_DAILY_CALL_CAP: {
-    shape: 'integer',
-    about: 'How many web searches nixie makes in one day. 200 by default.',
-  },
   NIXIE_SEARCH_PRICE_MICROS: {
     shape: 'integer',
     about: 'What one web search costs, in millionths of a dollar. 12000 by default.',
@@ -301,6 +297,10 @@ export const CONFIG_SETTINGS = {
   NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: {
     shape: 'integer',
     about: 'How many days a card for a change of the prompt waits for you before it lapses.',
+  },
+  NIXIE_TASKS_RUNNERS: {
+    shape: 'integer',
+    about: 'How many tasks work at once, up to 1000. 3 by default.',
   },
   NIXIE_OUTAGE_NOTICE_MINUTES: {
     shape: 'integer',
