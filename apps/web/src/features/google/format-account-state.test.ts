@@ -6,6 +6,10 @@ test.each([
   [{}, 'Works'],
   [{ endsAtMs: 259_200_001 }, 'Works'],
   [{ endsAtMs: 259_200_000 }, 'Works, but its sign-in ends within 3 days. Sign in again.'],
+  [{ endsAtMs: 1 }, 'Works, but its sign-in ends within 3 days. Sign in again.'],
+  [{ endsAtMs: 0 }, 'Its sign-in ended. Sign in again.'],
+  [{ endsAtMs: 0, state: 'failing', why: 'refused' }, 'Its sign-in ended. Sign in again.'],
+  [{ endsAtMs: 0, state: 'ended' }, 'Google ended its sign-in. Sign in again.'],
   [{ state: 'ended' }, 'Google ended its sign-in. Sign in again.'],
   [
     { state: 'failing', why: 'denied' },
