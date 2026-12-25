@@ -47,7 +47,7 @@ flowchart LR
 | The list says how each passkey was allowed, and an unnamed one takes its browser's name                  | kept        | `#passkeys.register labels a passkey with the session label when none is given, and lists a single-device passkey as not synced` |
 | Every live passkey is on one address                                                                     | kept        | `#passkeys.registrationOptions refuses another origin while a passkey is live`                                                   |
 | A passkey needs an `https` address with a domain name                                                    | changed     | `http://localhost` works too, for a nixie on your own machine                                                                    |
-| The host removes a passkey with no tap                                                                   | changed     | Adding one with a host code can end the old ones, so the host needs no command for it                                            |
+| The host removes a passkey with no tap                                                                   | kept        | `nixie passkeys revoke`, on the [devices](../features/devices.md) page                                                           |
 | Removing a passkey takes a fresh tap from any live one, itself too                                       | kept        | `#passkeys.revoke lets a passkey revoke itself and leaves the revoked row in the list`                                           |
 | A passkey that locked secrets still need can't be removed                                                | kept, built | `it refuses to remove a passkey that something needs, says what, and ends nothing`                                               |
 | A challenge lasts 5 minutes, and one try uses it up, even a failed one                                   | kept        | `#passkeys.register fails once the options lapse after 5 minutes`                                                                |
@@ -140,6 +140,7 @@ await signedIn.waitForClose({ sessionID, until: 'ended', signal }); // → 'ende
 await signedIn.sessions.readDeviceName(sessionID); // → string or null
 await signedIn.sessions.checkCode(code); // → 'open' | 'closed' | 'stopped'. 'open' until it lapses
 signedIn.sessionKinds; // as declared, the first kind first
+signedIn.operations; // → { enrol, signOut }: the names of the two that the web server runs
 
 // These run in the caller's transaction.
 isSessionLive: WiredReadPort<[sessionID: string], boolean>;

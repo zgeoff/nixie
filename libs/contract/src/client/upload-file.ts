@@ -4,7 +4,7 @@ import { makeLinkFetch } from '../link/make-link-fetch.ts';
 import { toStatusError } from '../link/to-status-named-error.ts';
 import { readFileRequest } from './read-file-request.ts';
 
-// The ID of a file nixie took, or why it took none: the action result of files.upload, or what was
+// The ID of a file nixie took, or why it took none: the action result of the upload, or what was
 // wrong with the bytes.
 export type UploadedFile =
   | { readonly kind: 'uploaded'; readonly fileID: string }
@@ -17,7 +17,7 @@ export interface UploadOptions {
 
 const answerSchema = z.object({ file: z.string() });
 
-// Sends a file's bytes to nixie's file route, which acts files.upload for you first. Any other
+// Sends a file's bytes to nixie's file route, which starts the upload as an action of yours first. Any other
 // failed answer, such as a refused session, throws the oRPC error its status names, as an oRPC call
 // does.
 export async function uploadFile(
@@ -35,7 +35,7 @@ export async function uploadFile(
   const request = await readFileRequest(options, {
     fileID: '',
     query: { name: file.name },
-    operation: 'files.upload',
+    path: ['files', 'upload'],
     input: { mediaType: file.type, bytes: file.size },
   });
 

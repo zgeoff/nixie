@@ -222,10 +222,13 @@ types nothing, and the card asks for your passkey again.
 - The vault's `importLocks` brings in the public key, the salt and the recovery copy of an earlier
   nixie, with the key of each locked secret, sealed to the public half. The salt is the one that the
   earlier nixie used with the recovery code.
+- NEW: it also takes the copy of the private half for each passkey that came along, under the
+  passkey's new ID, so that passkey still opens your locked entries. The passkeys come in first, as
+  [the import from v1](import-from-v1.md) says. `LocksImport` gains a field for the copies.
 - It refuses a lock with no recovery copy, a secret with no key, and a public key that `set-up-lock`
   would refuse. It names the secret's label, and says to unlock it in the earlier nixie first.
-- No passkey has a copy of the private half afterwards. You add one with the recovery code, as after
-  losing every passkey.
+- A passkey without a copy opens nothing yet, such as one that you add at a new address. You give it
+  a copy with the recovery code, as after losing every passkey.
 
 ### Secrets and the vault
 
@@ -235,13 +238,14 @@ types nothing, and the card asks for your passkey again.
   asks secrets for a value, and no other feature can ask the vault for a key.
 - Only secrets that the vault keeps can be locked. A feature such as [the wallet](wallet.md) gets a
   sealed card from the vault, and never locks one.
-- With the vault left out, a store that already holds a locked secret keeps it. nixie refuses to
-  show it or to type it, and opens it again once the vault is back.
+- An app can leave any feature out, and v1 could switch the vault off. With the vault left out, a
+  store that already holds a locked secret keeps it. nixie refuses to show it or to type it, and
+  opens it again once the vault is back.
 - With the vault left out, `kernel.forget` takes a part of a lock like any other record of a feature
   that is gone. When you forget the key of a lock, what is under it never opens again, also once the
   vault is back.
 - With the vault left out, nixie gives no warning when you remove the last passkey that opens a
-  lock. The recovery code still opens the lock.
+  lock, because no other feature reads the vault's records. The recovery code still opens the lock.
 - An app that has the vault and leaves out `passkeyHooks` doesn't compile. The vault needs
   `isPasskeyLive` and `hasPasskeyEnded`, and `createDevices` gives them only to an app that passes
   the hooks. An app without the vault passes none.

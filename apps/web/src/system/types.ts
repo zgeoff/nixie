@@ -6,6 +6,7 @@ import type {
 import type { OpenSocket } from './connections/types.ts';
 import type { PasskeyAnswer } from './passkeys/create-passkey-desk.ts';
 import type { PasskeyPrompts, TapOpener } from './passkeys/types.ts';
+import type { SubscribeToSessionEnd } from './session/create-session-end.ts';
 import type { TabStorage } from './unsent/types.ts';
 import type { StartTimer } from './utils/start-platform-timer.ts';
 
@@ -24,7 +25,14 @@ export interface NixieClient {
   readonly client: ContractNixieClient;
   readonly now: () => number;
   readonly page: PageView;
+
+  // runs nothing once the page is gone, as at a lock
   readonly startTimer: StartTimer;
+
+  // Goes on when the page is gone, for a live connection behind a lock. Whoever starts one stops it
+  // when the session ends.
+  readonly startLastingTimer: StartTimer;
+  readonly subscribeToSessionEnd: SubscribeToSessionEnd;
   readonly openSocket: OpenSocket;
   readonly storage: TabStorage;
   readonly passkeys: {

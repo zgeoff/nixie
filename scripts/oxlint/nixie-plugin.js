@@ -1,5 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { buildAssembleOnce } from './build-assemble-once.js';
+import { buildDeclaredNames } from './build-declared-names.js';
 import { buildOpenInEntry } from './build-open-in-entry.js';
 import { isGlobal, pickName, pickPropertyName } from './is-global.js';
 import { isTestCode } from './is-test-code.js';
@@ -14,6 +15,7 @@ const nixiePlugin = {
     'choose-in-start': buildChooseInStart(),
     'open-in-entry': buildOpenInEntry(),
     'assemble-once': buildAssembleOnce(),
+    'declared-names': buildDeclaredNames(),
   },
 };
 

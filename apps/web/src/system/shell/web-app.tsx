@@ -23,7 +23,7 @@ import { SignedInApp } from './signed-in-app.tsx';
 
 export interface WebAppProps {
   readonly client: ContractNixieClient;
-  readonly modules: readonly WebModule[];
+  readonly modules: readonly WebModule<string>[];
   readonly lock: BrowserLock;
 
   // the time in epoch milliseconds
@@ -53,6 +53,8 @@ export function WebApp(props: WebAppProps): ReactNode {
     storage: browserTabStorage,
     page: browserPageView,
     startTimer: startPlatformTimer,
+    startLastingTimer: startPlatformTimer,
+    subscribeToSessionEnd: session.subscribeToEnd,
     openSocket: openBrowserSocket,
 
     // a locked browser adds no passkey
@@ -110,6 +112,7 @@ export function WebApp(props: WebAppProps): ReactNode {
         now={now}
         onSignedOut={endSession}
         sessionID={signedIn.sessionID}
+        subscribeToSessionEnd={session.subscribeToEnd}
         you={signedIn.you}
       />
     ))

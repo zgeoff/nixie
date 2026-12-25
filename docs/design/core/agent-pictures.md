@@ -111,6 +111,7 @@ interface AgentOptions<Profile> {
 
 // The agent declares what it needs, and the files service fits it.
 interface ThreadFiles {
+  subjectType: string; // of a file's subject, by which its short ID is found
   readInfo: (
     threadID: string,
     fileID: string,
