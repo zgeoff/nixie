@@ -2004,6 +2004,50 @@ test("it refuses the assistant a memory on the topic a v1 deny naming no tool ch
   });
 });
 
+test("it brings in v1's Google accounts, and says what you do by hand", async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'v1-cli-google-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const copy = await copyCombinedV1Import(folder, {
+    rules: [],
+    toolEffects: null,
+    connections: [
+      { connectionID: 'c-1', shortID: 'plum7orchd' },
+      { connectionID: 'c-2', shortID: 'tidetables', connectorID: 'mcp' },
+    ],
+  });
+
+  invariant(copy.outcome.kind === 'imported', () => `no import: ${JSON.stringify(copy.outcome)}`);
+
+  const manifest = copy.outcome.manifest;
+
+  expect({
+    accounts: manifest.accounts
+      .filter((given) => given.importer === 'google')
+      .map((given) => ({ table: given.table, account: given.account })),
+    byHand: manifest.followUps.filter((step) => step.kind === 'by-hand').length,
+  }).toStrictEqual({
+    accounts: expect.toIncludeSameMembers([
+      {
+        table: 'connections',
+        account: { kind: 'rows', imported: 1, skipped: 1, pending: 0, unrepresentable: 0 },
+      },
+      {
+        table: 'connection_addresses',
+        account: { kind: 'rows', imported: 0, skipped: 0, pending: 0, unrepresentable: 0 },
+      },
+      {
+        table: 'oauth_clients',
+        account: { kind: 'rows', imported: 0, skipped: 1, pending: 0, unrepresentable: 0 },
+      },
+    ]),
+    byHand: 3,
+  });
+});
+
 test('it brings in each place that a v1 rule blocked, and writes no rule that denies everything', async () => {
   const ctx = await setupTest({
     rules: [
