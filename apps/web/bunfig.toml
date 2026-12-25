@@ -4,7 +4,6 @@
 preload = [
   "../../scripts/test-run/refuse-wide-test-run.ts",
   "../../scripts/test-run/set-test-tmpdir.ts",
-  "../../scripts/test-run/release-test-cleanups.ts",
   "@zgeoff/bun-test-extended",
   "@zgeoff/testing/preload",
   "@zgeoff/bun-test-react",
