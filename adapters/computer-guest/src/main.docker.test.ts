@@ -235,7 +235,12 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
     const read = await bridge.ask({ kind: 'read', tab: 't1', withPicture: false });
 
     expect([opened.kind, clicked.kind]).toStrictEqual(['page', 'screen']);
-    expect(typed).toMatchObject({ kind: 'screen', picture: { base64: expect.any(String) } });
+
+    expect(typed).toMatchObject({
+      kind: 'screen',
+      picture: { base64: expect.stringMatching(/^\/9j\//u), width: 1280, height: 800 },
+    });
+
     expect(moved).toMatchObject({ kind: 'stopped', reason: 'moved', mayHaveActed: false });
     expect(bar).toMatchObject({ kind: 'stopped', reason: 'address-bar', mayHaveActed: false });
 
@@ -312,6 +317,90 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
 
     expect(hasReplied).toBe(false);
     expect(next).toMatchObject({ kind: 'stopped', reason: 'missing' });
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it goes on with the screen of the connection that takes over and hands back',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+
+    bridge.send({ kind: 'watch' });
+
+    const taken = await bridge.ask({ kind: 'take-over' });
+
+    await waitFor(() => {
+      expect(Buffer.concat(bridge.screen).toString('latin1')).toBe('RFB 003.008\n');
+    });
+
+    // the screen server answers the viewer's version with the ways to sign in, of which it has one
+    bridge.sendScreen(Buffer.from('RFB 003.008\n'));
+
+    const back = await bridge.ask({ kind: 'hand-back' });
+
+    await waitFor(() => {
+      expect(Buffer.concat(bridge.screen).toString('latin1')).toBe('RFB 003.008\n\u{1}\u{1}');
+    });
+
+    expect([taken.kind, back.kind]).toStrictEqual(['done', 'handed-back']);
+    expect(bridge.messages).not.toContainEqual({ kind: 'watch-ended' });
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it goes on from a copy of the profile and the files once a move has ended it',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const first = ctx.openBridge();
+
+    await first.greet('nixie-one');
+    await first.ask({ kind: 'open', url: 'http://garden.example/keep', withPicture: false });
+    await first.ask({ kind: 'write-file', path: 'beds.txt', text: 'north' });
+
+    const mover = ctx.openBridge();
+
+    await mover.greet('move');
+
+    const ended = await mover.ask({ kind: 'end' });
+
+    // copied by root as soon as the reply is there, onto a disk that holds nothing else
+    const left = await ctx.run(
+      [
+        'ps -eo user:20,args | grep -E "^(chrome|screen|terminal)"',
+        'cp -r /home/computer /tmp/copy',
+        'rm -rf /home/computer/profile /home/computer/files /home/computer/.nixie-disk-used',
+        'cp -r /tmp/copy/profile /tmp/copy/files /home/computer/',
+      ].join('; '),
+    );
+
+    const second = ctx.openBridge();
+
+    const ready = await second.greet('nixie-one', 2);
+
+    const page = await second.ask({
+      kind: 'open',
+      url: 'http://garden.example/other',
+      withPicture: false,
+    });
+
+    const kept = await second.ask({
+      kind: 'run',
+      command: 'cat beds.txt && echo south >> beds.txt',
+      timeLimitMs: 5000,
+      maxOutputBytes: 100,
+    });
+
+    const arrived = await ctx.readArrived();
+
+    expect([ended.kind, left, ready.isNewDisk]).toStrictEqual(['done', '', false]);
+    expect(page).toMatchObject({ kind: 'page', page: { tab: 't2' } });
+    expect(kept).toMatchObject({ kind: 'ran', exitCode: 0, stdout: { text: 'north' } });
+    expect(arrived.at(-1)).toBe('8903 http://garden.example/other bed=north');
   },
 );
 

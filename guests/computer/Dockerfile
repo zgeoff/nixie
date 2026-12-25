@@ -62,7 +62,9 @@ RUN groupadd -g 1001 chrome \
   && useradd -u 1002 -g 1002 -M -d /home/computer -s /bin/bash terminal \
   && groupadd -g 1003 screen \
   && useradd -u 1003 -g 1003 -m -d /home/screen -s /usr/sbin/nologin screen \
-  && install -d -m 1775 -o root -g terminal /home/computer
+  && install -d -m 1775 -o root -g terminal /home/computer \
+  && install -d -m 0700 -o chrome -g chrome /home/computer/profile \
+  && install -d -m 0700 -o terminal -g terminal /home/computer/files
 COPY --from=build /out/playwright-core /opt/nixie/node_modules/playwright-core
 RUN bun /opt/nixie/node_modules/playwright-core/cli.js install --no-shell chromium \
   && chmod -R a+rX /opt/browsers

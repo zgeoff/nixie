@@ -15,6 +15,7 @@ import { collectDesktopPIDs } from '../desktop/collect-desktop-pids.ts';
 import {
   CHROME_ACCOUNT,
   CHROMIUM_LAUNCHER_PATH,
+  DISK_FOLDERS,
   DISPLAY,
   DOWNLOADS_FOLDER,
   PROXY_SOCKET_PATH,
@@ -106,13 +107,10 @@ export async function startGuest(start: GuestStart): Promise<void> {
     TERMINAL_MEMORY_LIMIT_BYTES,
   );
 
-  const home = TERMINAL_ACCOUNT.home;
-  const filesFolder = join(home, 'files');
-
   // before the profile's folder is made, which would make the disk read as used
-  const takeIsNewDisk = await makeDiskMarker(home);
+  const takeIsNewDisk = await makeDiskMarker(DISK_FOLDERS);
 
-  await prepareDisk(buildDiskEntries(home));
+  await prepareDisk(buildDiskEntries(DISK_FOLDERS));
   await prepareFolders();
 
   const account = makeSeparateAccount({
@@ -132,7 +130,7 @@ export async function startGuest(start: GuestStart): Promise<void> {
 
   // nothing else of the guest's own environment reaches a command
   const terminalEnv = {
-    HOME: home,
+    HOME: DISK_FOLDERS.home,
     USER: TERMINAL_ACCOUNT.name,
     PATH: process.env['PATH'] ?? '/usr/local/bin:/usr/bin:/bin',
     LANG: process.env['LANG'] ?? 'C.UTF-8',
@@ -147,7 +145,7 @@ export async function startGuest(start: GuestStart): Promise<void> {
         ...buildProxyEnv(terminalEnv, terminalProxyURL),
         TERM: 'xterm-256color',
       },
-      filesFolder,
+      filesFolder: DISK_FOLDERS.files,
     }),
     onDisplayExit: () => {
       start.log('the display exited');
@@ -159,23 +157,19 @@ export async function startGuest(start: GuestStart): Promise<void> {
   });
 
   const shell = makeShellAnswerer({
-    root: filesFolder,
+    root: DISK_FOLDERS.files,
     baseEnv: terminalEnv,
     account,
     bridge,
     clock: start.clock,
   });
 
-  const exitInOrder = async (): Promise<void> => {
-    try {
-      running.desktop?.stop();
+  const stopDesktop = async (): Promise<void> => {
+    running.desktop?.stop();
 
-      await cgroup.kill();
+    await cgroup.kill();
 
-      await removeDesktop(start.clock);
-    } finally {
-      start.exit(ending.exitCode);
-    }
+    await removeDesktop(start.clock);
   };
 
   await removeStaleFiles([GUEST_SOCKET_PATH]);
@@ -193,7 +187,7 @@ export async function startGuest(start: GuestStart): Promise<void> {
         start: deskStart,
         launch: (hasTypedValue) =>
           launchBrowser({
-            home,
+            profile: DISK_FOLDERS.profile,
             proxyPort: GUEST_TUNNEL_PORT,
             account: { wrap: (argv) => toAccountArgv(CHROME_ACCOUNT, argv) },
             timeZone: deskStart.hello.timeZone,
@@ -208,7 +202,7 @@ export async function startGuest(start: GuestStart): Promise<void> {
           }),
         driver: makeXDriver({
           runTool: runScreenTool,
-          shotPath: join(SHOT_FOLDER, 'shot.png'),
+          shotPath: join(SHOT_FOLDER, 'shot.jpg'),
         }),
         shell,
         connectScreen: (events) =>
@@ -216,8 +210,9 @@ export async function startGuest(start: GuestStart): Promise<void> {
         readTerminalText: makeTerminalTextReader(TERMINAL_LOG_PATH),
         clock: start.clock,
       }),
+    stopDesktop,
     onEnded: () => {
-      ignoreRejection(exitInOrder(), 'the exit follows whatever failed');
+      start.exit(ending.exitCode);
     },
   });
 

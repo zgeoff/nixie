@@ -18,15 +18,15 @@ interface SetupOptions extends Partial<GateOptions> {
 }
 
 async function setupTest(options: SetupOptions) {
-  const home = await mkdtemp(join(tmpdir(), 'request-gate-'));
+  const profile = await mkdtemp(join(tmpdir(), 'request-gate-'));
 
-  onTestFinished(() => rm(home, { recursive: true, force: true }));
+  onTestFinished(() => rm(profile, { recursive: true, force: true }));
 
   const site = await startTestSite({ '/': '<p>ready', ...options.pages });
   const proxy = await startTestProxy(options.readRule);
 
   const launched = await launchBrowser({
-    home,
+    profile,
     proxyPort: proxy.port,
     account: OWN_ACCOUNT,
     timeZone: 'UTC',

@@ -11,7 +11,9 @@ import type { AnswerQuestion } from '../test-utils/create-wire-client.ts';
 import { startGuestServer } from './start-guest-server.ts';
 import type { DeskStart } from './types.ts';
 
-async function setupTest(options: { readonly idleMs?: number } = {}) {
+async function setupTest(
+  options: { readonly idleMs?: number; readonly stopDesktop?: () => Promise<void> } = {},
+) {
   const folder = await mkdtemp(join(tmpdir(), 'guest-server-'));
 
   onTestFinished(() => rm(folder, { recursive: true, force: true }));
@@ -39,6 +41,11 @@ async function setupTest(options: { readonly idleMs?: number } = {}) {
       starts.push(start);
 
       return desk;
+    },
+    stopDesktop: () => {
+      desk.calls.push('desktop stopping');
+
+      return options.stopDesktop?.() ?? Promise.resolve();
     },
     onEnded: () => {
       ended.push('ended');
@@ -293,14 +300,14 @@ test('it ends for a hello of another nixie, and gives that hello no answer', asy
 
   const other = ctx.connect();
 
-  other.send({ kind: 'hello', nixie: 'nixie-two', timeZone: 'UTC', locale: null });
+  other.send({ kind: 'hello', nixie: 'nixie-two', timeZone: 'UTC', locale: null, firstTab: 1 });
 
   await waitFor(() => {
     expect(ctx.ended).toStrictEqual(['ended']);
   });
 
   expect({ calls: ctx.desk.calls, heard: other.messages }).toStrictEqual({
-    calls: ['stopped'],
+    calls: ['stopped', 'desktop stopping'],
     heard: [],
   });
 });
@@ -321,6 +328,88 @@ test('it ends in order once nixie asks it to', async () => {
   expect(reply).toStrictEqual({ kind: 'done' });
 });
 
+test('it answers the ask to end only once the browser and the desktop have stopped', async () => {
+  const stopped = Promise.withResolvers<void>();
+
+  const ctx = await setupTest({ stopDesktop: () => stopped.promise });
+
+  const client = ctx.connect();
+
+  await client.greet();
+
+  const ending = client.startAsk({ kind: 'end' });
+
+  await waitFor(() => {
+    expect(ctx.desk.calls).toStrictEqual(['end', 'stopped', 'desktop stopping']);
+  });
+
+  const heard = client.messages.map((message) => message.kind);
+
+  stopped.resolve();
+
+  const reply = await client.readReply(ending);
+
+  expect({ heard, reply }).toStrictEqual({ heard: ['ready'], reply: { kind: 'done' } });
+});
+
+test('it says that the end failed when the desktop did not stop', async () => {
+  const ctx = await setupTest({
+    stopDesktop: () => Promise.reject(new Error('a process stayed')),
+  });
+
+  const client = ctx.connect();
+
+  await client.greet();
+
+  const reply = await client.ask({ kind: 'end' });
+
+  await waitFor(() => {
+    expect(ctx.ended).toStrictEqual(['ended']);
+  });
+
+  expect(reply).toMatchObject({ kind: 'stopped', reason: 'failed' });
+});
+
+test('it opens the desk with the first hello alone', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect().greet('nixie-one', 7);
+  await ctx.connect().greet('nixie-one', 12);
+
+  expect(ctx.starts.map((start) => start.hello.firstTab)).toStrictEqual([7]);
+});
+
+test('it carries the screen of the connection that takes over and hands back', async () => {
+  const ctx = await setupTest();
+
+  const client = ctx.connect();
+
+  await client.greet();
+
+  client.send({ kind: 'watch' });
+
+  const taken = client.startAsk({ kind: 'take-over' });
+
+  client.sendScreen(new Uint8Array([4, 1]));
+
+  await client.readReply(taken);
+
+  ctx.desk.screens[0]?.onData(new Uint8Array([9]));
+
+  await client.ask({ kind: 'hand-back' });
+
+  ctx.desk.screens[0]?.onData(new Uint8Array([8]));
+
+  await waitFor(() => {
+    expect({ seen: client.screen, typed: ctx.desk.typed }).toStrictEqual({
+      seen: [new Uint8Array([9]), new Uint8Array([8])],
+      typed: [new Uint8Array([4, 1])],
+    });
+  });
+
+  expect(ctx.desk.calls).toStrictEqual(['take-over', 'hand-back', 'screen flushed']);
+});
+
 test('it ends once nobody has been connected for its wait', async () => {
   const ctx = await setupTest({ idleMs: 200 });
 
@@ -334,5 +423,5 @@ test('it ends once nobody has been connected for its wait', async () => {
     expect(ctx.ended).toStrictEqual(['ended']);
   });
 
-  expect(ctx.desk.calls).toStrictEqual(['stopped']);
+  expect(ctx.desk.calls).toStrictEqual(['stopped', 'desktop stopping']);
 });

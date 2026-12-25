@@ -33,6 +33,7 @@ async function setupTest() {
       log: () => {},
       takeIsNewDisk: () => Promise.resolve(false),
       openDesk: () => createStubDesk(),
+      stopDesktop: () => Promise.resolve(),
       onEnded: () => {},
     });
 

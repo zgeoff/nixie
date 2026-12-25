@@ -25,8 +25,8 @@ export interface TestBrowserOptions {
 }
 
 export interface TestBrowser {
-  // the folder that holds the browser's profile
-  readonly home: string;
+  // the folder of the browser's profile
+  readonly profile: string;
   readonly state: BrowserState;
   readonly site: TestSite;
   readonly proxy: TestProxy;
@@ -42,9 +42,9 @@ export interface TestBrowser {
 
 // A headless Chromium whose every request leaves by a proxy to a site on this machine.
 export async function startTestBrowser(options: TestBrowserOptions): Promise<TestBrowser> {
-  const home = await mkdtemp(join(tmpdir(), 'test-browser-'));
+  const profile = await mkdtemp(join(tmpdir(), 'test-browser-'));
 
-  onTestFinished(() => rm(home, { recursive: true, force: true }));
+  onTestFinished(() => rm(profile, { recursive: true, force: true }));
 
   const site = await startTestSite(options.pages);
   const proxy = await startTestProxy(options.readRule);
@@ -52,7 +52,7 @@ export async function startTestBrowser(options: TestBrowserOptions): Promise<Tes
   const tabs: BrowserState['tabs'] = new Map();
 
   const launched = await launchBrowser({
-    home,
+    profile,
     proxyPort: proxy.port,
     account: OWN_ACCOUNT,
     timeZone: 'Pacific/Auckland',
@@ -85,7 +85,7 @@ export async function startTestBrowser(options: TestBrowserOptions): Promise<Tes
     answerAsk(ask, signal);
 
   return {
-    home,
+    profile,
     state,
     site,
     proxy,

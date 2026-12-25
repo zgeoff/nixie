@@ -42,7 +42,13 @@ const BANK_CHECK_SETTLE_MS = 3000;
 // The browser starts at the first ask that needs it.
 export function makeDesk(options: DeskOptions): Desk {
   const originLog = makeOriginLog();
-  const keeper = makeBrowserKeeper({ launch: options.launch, originLog });
+
+  const keeper = makeBrowserKeeper({
+    firstTab: options.start.hello.firstTab,
+    launch: options.launch,
+    originLog,
+  });
+
   const screen: Screen = { driver: options.driver, findBrowser: keeper.getCurrent };
 
   const answerScreen = makeScreenAnswerer({
@@ -123,7 +129,7 @@ export function makeDesk(options: DeskOptions): Desk {
         answerOnTab(save.tab, (tab) => readSavedPage(tab, save.page)),
       )
 
-      // the daemon ends once it has sent the reply
+      // the daemon ends at this ask, and replies once it has
       .with({ kind: 'end' }, () => Promise.resolve({ kind: 'done' } as const))
       .otherwise((act) => answerBrowser(act, context.signal));
 

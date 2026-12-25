@@ -3,23 +3,26 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { startTestDesk } from '../test-utils/start-test-desk.ts';
 
-function setupTest() {
-  return startTestDesk({
-    '/': '<title>Seeds</title><h1>Seeds for spring</h1><button onclick="document.title=\'Pressed\'" style="position: fixed; inset: 100px">Press</button>',
-    '/tools': '<title>Tools</title><h1>Tools</h1>',
-    '/list': '<a id="get" href="/list.txt" download>Get the list</a>',
-    '/list.txt': () =>
-      new Response('sow: north bed', {
-        headers: { 'Content-Disposition': 'attachment; filename="list.txt"' },
-      }),
-    '/order': (_request, port) =>
-      new Response(
-        `<!doctype html><title>Order</title><p>Order 41</p><script>window.kept = 1</script><input name="note" value="from the server"><textarea>old words</textarea><iframe src="https://pay.example:${String(port)}/receipt"></iframe>`,
-        { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
-      ),
-    '/receipt': '<p>Paid in full</p><input value="4242">',
-    '/account': '<input type="password" aria-label="Password">',
-  });
+function setupTest(firstTab = 1) {
+  return startTestDesk(
+    {
+      '/': '<title>Seeds</title><h1>Seeds for spring</h1><button onclick="document.title=\'Pressed\'" style="position: fixed; inset: 100px">Press</button>',
+      '/tools': '<title>Tools</title><h1>Tools</h1>',
+      '/list': '<a id="get" href="/list.txt" download>Get the list</a>',
+      '/list.txt': () =>
+        new Response('sow: north bed', {
+          headers: { 'Content-Disposition': 'attachment; filename="list.txt"' },
+        }),
+      '/order': (_request, port) =>
+        new Response(
+          `<!doctype html><title>Order</title><p>Order 41</p><script>window.kept = 1</script><input name="note" value="from the server"><textarea>old words</textarea><iframe src="https://pay.example:${String(port)}/receipt"></iframe>`,
+          { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+        ),
+      '/receipt': '<p>Paid in full</p><input value="4242">',
+      '/account': '<input type="password" aria-label="Password">',
+    },
+    firstTab,
+  );
 }
 
 test('it takes the picture of the desktop and names the window in front', async () => {
@@ -31,7 +34,7 @@ test('it takes the picture of the desktop and names the window in front', async 
 
   expect(reply).toMatchObject({
     kind: 'screen',
-    picture: { base64: expect.any(String) },
+    picture: { base64: expect.stringMatching(/^\/9j\//u), width: 1280, height: 800 },
     front: { kind: 'browser', tab: 't1', page: 1, address: `${ctx.shop}/`, title: 'Seeds' },
   });
 });
@@ -132,6 +135,18 @@ test('it starts another browser after one ended, and gives no tab an earlier nam
 
   expect(lost).toMatchObject({ kind: 'stopped', reason: 'gone' });
   expect(page.tab).toBe('t2');
+});
+
+test('it counts its tabs up from the number that nixie gives, over a restart of the browser', async () => {
+  const ctx = await setupTest(7);
+  const first = await ctx.open('/');
+  const second = await ctx.open('/tools');
+
+  await ctx.listPages()[0]?.context().close();
+
+  const third = await ctx.open('/');
+
+  expect([first.tab, second.tab, third.tab]).toStrictEqual(['t7', 't8', 't9']);
 });
 
 test('it hands back each site once, with the tabs and the text of the page in front', async () => {
