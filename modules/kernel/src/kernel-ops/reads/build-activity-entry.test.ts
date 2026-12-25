@@ -524,14 +524,13 @@ test('it keeps no summary of an action that was denied or only read something, a
 
   const activity = await ctx.capability.act('kernel.activity', {});
 
-  const listed =
-    activity.kind === 'done'
-      ? activity.value.records.map((record) => [
-          record.operation,
-          record.result,
-          record.summary?.sentence ?? null,
-        ])
-      : null;
+  invariant(activity.kind === 'done', 'activity reads');
+
+  const listed = activity.value.records.map((record) => [
+    record.operation,
+    record.result,
+    record.summary?.sentence ?? null,
+  ]);
 
   expect(listed).toStrictEqual([
     ['shelf.lend', 'denied', null],
