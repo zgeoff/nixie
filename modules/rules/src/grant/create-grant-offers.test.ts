@@ -53,7 +53,7 @@ async function setupTest() {
       alwaysAsk: [],
       neverAsk: [],
       neverStanding: ['web.open'],
-      neverNamed: [],
+      leftOutOfOfferedRules: [],
       tapLevels: 'none',
       isPresent: () => false,
       latestWordWins: true,

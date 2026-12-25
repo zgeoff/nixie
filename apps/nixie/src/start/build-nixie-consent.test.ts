@@ -10,7 +10,7 @@ import { TAP_LEVELS } from './constants.ts';
 import type { Actors, RuleSettings } from './types.ts';
 
 // Adds the taps that the test's own operations take to the ones nixie's take.
-async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'fresh'>> = {}) {
+async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'every-time'>> = {}) {
   const actors: Actors = {
     owner: { id: 'owner', label: 'you' },
     assistant: { id: 'assistant', label: 'the assistant' },
@@ -300,7 +300,7 @@ test('it runs a rule change that the host approves, whose card takes a recent ta
 });
 
 test('it leaves a card that takes a fresh tap open for your browser when the host approves it', async () => {
-  const ctx = await setupTest({ 'post.deliver': 'fresh' });
+  const ctx = await setupTest({ 'post.deliver': 'every-time' });
 
   await ctx.allowHostApprovals();
   await ctx.post('Hello.');
@@ -313,7 +313,7 @@ test('it leaves a card that takes a fresh tap open for your browser when the hos
       kind: 'done',
       value: {
         kind: 'not-run',
-        result: { kind: 'denied', reason: { detail: { level: 'fresh' } } },
+        result: { kind: 'denied', reason: { detail: { level: 'every-time' } } },
       },
     },
     left: [{ operation: 'post.deliver' }],

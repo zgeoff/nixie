@@ -1,3 +1,5 @@
+import { applyTextEdit } from '@heynixie/text-edit';
+import invariant from 'tiny-invariant';
 import type { EditInput } from '../schema/constants.ts';
 import type { Skill } from '../types.ts';
 
@@ -21,7 +23,17 @@ export function buildEditedFiles(skill: Skill, edit: EditInput): EditedFiles {
   const original = edit.path === undefined ? skill.body : text;
   const prefix = text.slice(0, text.length - original.length);
   const header = prefix === '' || prefix.endsWith('\n') ? prefix : `${prefix}\n`;
-  const edited = `${header}${edit.body ?? original}${edit.append ?? ''}`;
+
+  // The check of the whole skill refuses a file that is too long, with every other problem it finds.
+  const result = applyTextEdit(
+    original,
+    { body: edit.body, append: edit.append },
+    Number.POSITIVE_INFINITY,
+  );
+
+  invariant(result.kind === 'edited', 'the operation takes a body or an addition alone');
+
+  const edited = `${header}${result.text}`;
 
   return {
     kind: 'edited',

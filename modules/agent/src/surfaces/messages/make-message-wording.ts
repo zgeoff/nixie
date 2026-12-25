@@ -92,7 +92,7 @@ async function resolveAuthored(
     threadID: reader.threadID,
     ...(reader.isForUser === undefined ? {} : { isForUser: reader.isForUser }),
     ...(reader.triesOnce === undefined ? {} : { triesOnce: reader.triesOnce }),
-    findOperation: reader.findOperation,
+    findListing: reader.findListing,
   });
 }
 
@@ -100,7 +100,7 @@ function isFromOwner(message: Message): boolean {
   return message.from.kind === 'user' || message.from.kind === 'heard';
 }
 
-type SaidReader = PlacedReader & Pick<MessageReader, 'findOperation'>;
+type SaidReader = PlacedReader & Pick<MessageReader, 'findListing'>;
 
 async function resolveSaid(
   parts: SurfaceParts,
@@ -177,7 +177,7 @@ async function resolveWords(
   reader: SaidReader,
 ): Promise<MessageWords> {
   if (lateResult.is(message) && message.value !== null) {
-    const listing = reader.findOperation(message.value.operation);
+    const listing = reader.findListing(message.value.operation);
 
     return resolveLateWords(parts, message.value, {
       ...reader,
@@ -185,7 +185,7 @@ async function resolveWords(
       listing:
         listing === null
           ? null
-          : (parts.tools.word(listing, { findListing: reader.findOperation }) ?? listing),
+          : (parts.tools.word(listing, { findListing: reader.findListing }) ?? listing),
     });
   }
 

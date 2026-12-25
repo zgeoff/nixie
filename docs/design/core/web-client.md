@@ -97,7 +97,18 @@ interface WebModule<Feature extends string> {
   readLaterTimes?: (read: ReadAct) => Promise<LaterSettings>;
 }
 
-// Two more fields of a module, for the browser lock.
+// Two more fields of a module, for what it adds to pages it doesn't own.
+interface WebModule<Feature extends string> {
+  // One line above every page, such as a backup that is late. It draws nothing when it has nothing to
+  // say.
+  Notice?: ComponentType;
+
+  // The notes to draw in the timeline of the thread on show, the conversation's or a task's. A module
+  // whose notes belong to one thread gives none for the others.
+  useTimelineNotes?: (threadID: string) => TimelineNotes;
+}
+
+// Two more, for the browser lock.
 interface WebModule<Feature extends string> {
   // What a lock that you press would end in any tab of this browser, such as "Your call ends." The
   // page asks before it locks. null for nothing.
@@ -151,6 +162,15 @@ useShownThread('conversation');
 <Thumbnail fileID="fle_8d1c" alt="chart.png" />;
 
 await openFile(options, 'fle_8d1c', { size: 'thumbnail' }); // the bytes of the server's thumbnail
+```
+
+### The microphone
+
+```ts
+// Whether this browser lets the page listen. It follows what you change in the site's settings.
+const { access, request } = useMicrophoneAccess();
+// access: 'checking' | 'not-asked' | 'asking' | 'on' | 'blocked' | 'failed' | 'unavailable'
+request(); // on your press: the browser asks you, and the page lets go of the microphone at once
 ```
 
 ### Calls and their types
@@ -235,7 +255,8 @@ type UnsentState =
   that erase your text for good, in `erasingOperations`, so a card about one says that older backups
   keep the text. It names those that run a program, in `programOperations`, so a card shows the
   program in a closed part.
-- A module can draw notes in the conversation's timeline, with `useTimelineNotes`. Memory does.
+- A module can draw notes in a thread's timeline, with `useTimelineNotes`. Memory does, in the
+  conversation alone.
 
 - The system half imports no module, and a module imports no other module. A check reads the
   imports.
@@ -400,19 +421,19 @@ The vault's module does all of this. The system half of the client knows nothing
 
 ## Not built yet
 
-- **`Notice` and `AfterForget`.** Both are to be optional parts of a module. `Notice` is one line
-  above every page, such as one that says a backup is late. `AfterForget` is one line under a forget
-  that is done. [Backups](../features/backups.md) needs both.
+- **`AfterForget`.** It is to be an optional part of a module: one line under a forget that is done.
+  [Backups](../features/backups.md) needs it.
+- **A feature that uses `Notice`, `Thumbnail` or the microphone.** [Backups](../features/backups.md)
+  needs the first, [files](../features/files.md) and [images](../features/images.md) the second, and
+  [calls](../features/calls.md), [voice](../features/voice.md) and
+  [wall screens](../features/wall-screens.md) the third.
 - **The `forget` of an action.** The page takes a described `forget` only from the owner of the
   subject or of `madeWith`. So for an action it runs `kernel.forget`, whatever a module describes.
-- **`markFiles`, `Thumbnail` and the `size` option of `openFile`.** The server serves thumbnails,
-  and the client shows none. [Files](../features/files.md) and [images](../features/images.md) need
-  them.
+- **`markFiles`.** [Files](../features/files.md) and [images](../features/images.md) need it.
 - **A message that waits in a pause.** The conversation answers you while nixie is paused, and is to
   wait until you resume.
-- **`useTimelineNotes` for one thread.** The hook takes no argument, so a module can't tell which
-  thread's timeline asks. It is to take the thread. [Moments](../features/moments.md) and
-  [tasks](../features/tasks.md) need it.
+- **Notes in a task's timeline.** Only the conversation draws what `useTimelineNotes` gives.
+  [Moments](../features/moments.md) and [tasks](../features/tasks.md) need it on a task's page.
 - **`describeThread`**, an optional field of a module. It gives the label and the link of a thread
   that the module's feature owns. The [conversation](../features/conversation.md) and
   [tasks](../features/tasks.md) need it.
@@ -426,9 +447,6 @@ The vault's module does all of this. The system half of the client knows nothing
   ) => Promise<{ label: string; to: string } | null>;
   ```
 
-- **One microphone part**, which the system half owns. It asks the browser for the microphone and
-  follows it for every page. [Calls](../features/calls.md), [voice](../features/voice.md) and
-  [wall screens](../features/wall-screens.md) need it.
 - **A card above every page.** You find a new open card on the questions page, and the conversation
   links to it with a count. Nothing brings it above the page you are on.
 - **A page for limits** in the system half. [Devices](../features/devices.md) is to add its own

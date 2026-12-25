@@ -80,8 +80,8 @@ const notifications = createNotifications({
   batchSeconds: settings.noticeBatchSeconds,
   presenceSeconds: settings.noticePresenceSeconds,
   pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
-  isSessionLive: signedIn.isSessionLive,
-  hasLock: signedIn.hasLock, // locked now, or locks by itself
+  isSessionLive: devices.isSessionLive,
+  hasLock: devices.hasLock, // locked now, or locks by itself
   readLastShownAtMs: parts.readLastShownAtMs, // NEW on NixieParts, from the web server's live feeds
   // calls: { isLive, isRinging, onRung }, which the calls port adds
 });

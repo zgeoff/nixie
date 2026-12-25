@@ -9,7 +9,7 @@ import { buildTestService } from '../test-utils/build-test-service.ts';
 import { createTestPassNetwork } from '../test-utils/create-test-pass-network.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
-import type { NetworkAsked, Reach, Ruling, ServiceContext } from '../types.ts';
+import type { Reach, Ruling, ServiceContext, WorkNetworkOptions } from '../types.ts';
 
 async function setupTest() {
   const harbour: Harbour = {
@@ -86,7 +86,7 @@ async function setupTest() {
     over,
     open: (
       reaches: readonly Reach[],
-      changes: Partial<Pick<NetworkAsked, 'feature' | 'work' | 'runsWhileHeld'>> = {},
+      changes: Partial<Pick<WorkNetworkOptions, 'feature' | 'work' | 'runsWhileHeld'>> = {},
     ) => {
       invariant(held.context !== null, 'the service has started');
 

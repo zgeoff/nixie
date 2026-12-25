@@ -8,11 +8,11 @@ const NOTHING_LISTED = { findListing: () => null };
 // sentence that names another operation's tool is there while that operation is in the same list. An
 // operation whose tool name belongs to another one is left out, as it is among the regular tools.
 export function makeListingWords(
-  host: Pick<WordsHost, 'findOperation'>,
+  host: Pick<WordsHost, 'findListing'>,
   options: Pick<WordingOptions, 'toolWording'>,
 ): (listings: readonly Listing[]) => readonly Listing[] {
   // Whatever lists the tools reports a name that is taken.
-  const tools = createToolWords({ findOperation: host.findOperation, log: () => {} }, options);
+  const tools = createToolWords({ findListing: host.findListing, log: () => {} }, options);
 
   return (listings) => {
     const named = listings.filter((listing) => tools.word(listing, NOTHING_LISTED) !== null);

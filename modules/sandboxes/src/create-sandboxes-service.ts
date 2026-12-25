@@ -147,7 +147,9 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
       const named = readNamed(uses);
 
       const tunnelling = new Set(
-        named.flatMap(([name, use]) => (use[attachKey].kind.tunnels === undefined ? [] : [name])),
+        named.flatMap(([name, use]) =>
+          use[attachKey].kind.tunnelAccount === undefined ? [] : [name],
+        ),
       );
 
       const runtime = makeProxiedRuntime(makeWatchedRuntime(host, clock), {

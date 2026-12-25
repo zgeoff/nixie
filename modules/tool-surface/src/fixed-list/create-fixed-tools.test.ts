@@ -110,7 +110,7 @@ async function setupTest(startsLoaded: StartsLoaded) {
   const surfaceHost = createSurfaceHost({
     host: testHost.host,
     zone: 'Australia/Sydney',
-    findOperation: capability.findListing,
+    findListing: capability.findListing,
   });
 
   const step: ToolStep = {
@@ -136,7 +136,7 @@ async function setupTest(startsLoaded: StartsLoaded) {
     const surface = openSurfaces(
       failingHost,
       {
-        threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+        readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
         ownerName: 'your human',
         startsLoaded,
         triggers: () => Promise.resolve(shed.triggers),
@@ -442,7 +442,10 @@ test('it finds no operation behind the names of its own tools, though another to
   const ctx = await setupTest([]);
 
   const tools = ctx.openTools();
-  const found = ['tool_search', 'tool_call', 'garden_dig'].map((name) => tools.findOperation(name));
+
+  const found = ['tool_search', 'tool_call', 'garden_dig'].map((name) =>
+    tools.findOperationName(name),
+  );
 
   expect(found).toStrictEqual([null, null, 'garden.dig']);
 });

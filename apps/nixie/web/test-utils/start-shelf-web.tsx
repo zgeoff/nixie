@@ -1,4 +1,4 @@
-import { PressWait, describeCallError, runForValue, startWeb, useReveal } from '@heynixie/web';
+import { PressWait, describeRequestError, runForValue, startWeb, useReveal } from '@heynixie/web';
 import type { WebModule } from '@heynixie/web';
 import { vaultModule } from '@heynixie/web/modules';
 import type { AnyRoute } from '@tanstack/react-router';
@@ -33,7 +33,7 @@ function ShelfPage(): ReactNode {
 
       setShown(revealed.value);
     } catch (error) {
-      setShown(describeCallError(error));
+      setShown(describeRequestError(error));
     }
   };
 

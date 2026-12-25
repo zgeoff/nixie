@@ -89,7 +89,7 @@ export interface Reach {
 }
 
 // The network a service opens for a feature that uses it.
-export interface NetworkAsked {
+export interface WorkNetworkOptions {
   readonly feature: string;
 
   // What the rules know the work by, such as calls.step. The service lists it in its works.
@@ -104,7 +104,7 @@ export interface NetworkAsked {
   readonly signal: AbortSignal;
 }
 
-export interface AskedNetwork {
+export interface WorkNetwork {
   readonly network: FeatureNetwork;
   readonly refused: readonly { readonly origin: string; readonly reason: string }[];
 
