@@ -39,6 +39,11 @@ export const verifyFeatures = [
   },
   { name: 'models', summary: 'Connect a model provider, and choose a model', area: 'Work' },
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },
+  {
+    name: 'backups',
+    summary: 'Hear when a backup fails or is late, and go back to an earlier hour',
+    area: 'Work',
+  },
   { name: 'failures', summary: 'See what keeps failing, and that it recovered', area: 'Work' },
   { name: 'code', summary: 'Run a program in a sandbox, and see its card', area: 'Work' },
   { name: 'files', summary: 'Find, open, save and forget the files nixie keeps', area: 'Work' },

@@ -34,6 +34,7 @@ function setupTest() {
   const gardenModule: WebModule<string> = {
     name: 'garden',
     describeFile: () => Promise.resolve({ label: 'From the garden', to: '/garden' }),
+    AfterForget: () => <p>The garden keeps a copy for a week.</p>,
   };
 
   // stands for a module that wrote some of the files, and forgets them together
@@ -217,6 +218,28 @@ test.each([
 
   expect(filter).toHaveAttribute('aria-pressed', 'true');
   expect(ctx.onKind).toHaveBeenCalledExactlyOnceWith(kind);
+});
+
+test("it shows each module's line once a file is forgotten, and not before", async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
+
+  const rendered = ctx.renderPage();
+
+  await rendered.findByText('Forgetting it forgets the whole code run.');
+  await user.click(rendered.getByRole('button', { name: 'Forget' }));
+  await rendered.findByText(/nixie forgets the whole run/u);
+
+  const early = rendered.queryByText('The garden keeps a copy for a week.');
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const line = await rendered.findByText('The garden keeps a copy for a week.');
+
+  expect(early).toBeNull();
+  expect(line).toBeInTheDocument();
 });
 
 test('it loads a thumbnail once the tile is seen, and opens the full size on a press', async () => {

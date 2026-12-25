@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { buildMockSnapshotMark } from '../test-utils/build-mock-snapshot-mark.ts';
 import type { Snapshot } from '../types.ts';
 import { pickPair } from './pick-pair.ts';
 
@@ -13,9 +14,10 @@ function setupTest() {
       hasSecondLine = false,
     ): Snapshot => ({
       snapshotID,
+      shippedAtMs: 1000,
       paths: [],
       isUnfinished: false,
-      mark: {
+      mark: buildMockSnapshotMark({
         publish,
         logSeq,
         copyID: `copy at ${String(logSeq)}`,
@@ -23,7 +25,7 @@ function setupTest() {
           { lineID: 'first', fromSeq: 0 },
           ...(hasSecondLine ? [{ lineID: 'second', fromSeq: 30 }] : []),
         ],
-      },
+      }),
     }),
     pick: (
       keys: readonly Snapshot[],

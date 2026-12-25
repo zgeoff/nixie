@@ -71,6 +71,7 @@ test('it stages a scheduled set at once while no set waits', async () => {
     failure: null,
     lastCheck: null,
     forget: 'complete',
+    notice: null,
   });
 });
 
@@ -203,6 +204,7 @@ test('it records a set whose start crashed after the marker, with the receipt th
       failure: null,
       lastCheck: null,
       forget: 'complete',
+      notice: null,
     },
   });
 });
@@ -359,7 +361,7 @@ test('it stages nothing with backups off, and says so', async () => {
   }).toStrictEqual({
     sets: [],
     read: { state: 'off' },
-    health: { isReady: true, note: 'backups are off' },
+    health: { isReady: true, note: 'Off: this nixie keeps no backups.' },
     waiting: { items: [], nextAtMs: null },
   });
 
@@ -540,7 +542,10 @@ test.each([
     asked: ctx.staging.readShared().askedAtMs,
   }).toStrictEqual({
     checks: [{ outcome: 'broken', reason: row[3] }],
-    health: { isReady: false, reason: "the newest backup doesn't open" },
+    health: {
+      isReady: false,
+      reason: "the newest backup doesn't open. Last good backup: 3 Mar 2031, 22:00.",
+    },
     waiting: 1,
     asked: ctx.startMs + 24 * 3_600_000,
   });
@@ -593,8 +598,82 @@ test('it reports backups ready within twice the interval of a restart, after an 
   ctx.advanceHours(0.1);
 
   expect({ within, after: await ctx.readHealth() }).toStrictEqual({
-    within: { isReady: true },
-    after: { isReady: false, reason: 'no backup was received for two intervals' },
+    within: { isReady: true, note: 'Last good backup: 3 Mar 2031, 22:00.' },
+    after: {
+      isReady: false,
+      reason: 'no backup was received for two intervals. Last good backup: 3 Mar 2031, 22:00.',
+    },
+  });
+});
+
+test('it says nothing of the last backup before its first look, then that none reached storage', async () => {
+  const ctx = await setupTest();
+  const before = await ctx.readHealth();
+
+  await ctx.round();
+
+  expect({ before, after: await ctx.readHealth() }).toStrictEqual({
+    before: { isReady: true },
+    after: { isReady: true, note: 'No backup has reached storage yet.' },
+  });
+});
+
+test('it gives a notice of a backup that nobody took for an interval, until storage takes one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.advanceHours(1);
+
+  const late = await ctx.read();
+
+  ctx.publish(1);
+
+  await ctx.round();
+
+  const taken = await ctx.read();
+
+  expect([late, taken]).toMatchObject([
+    { notice: { cause: 'late', sinceMs: ctx.startMs + 3_600_000 } },
+    { notice: null },
+  ]);
+});
+
+test('it calls no backup late while a restored nixie waits for the resume', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+  await ctx.writeRestored('older-copy');
+
+  ctx.advanceHours(1);
+
+  const held = await ctx.read();
+
+  await ctx.resume();
+
+  const resumed = await ctx.read();
+
+  expect([held, resumed]).toMatchObject([{ notice: null }, { notice: { cause: 'late' } }]);
+});
+
+test('it gives a notice of a failed backup, also while the next one waits', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.fail(1, 'no room');
+
+  await ctx.round();
+
+  ctx.advanceHours(1);
+
+  await ctx.round();
+
+  const read = await ctx.read();
+
+  expect(read).toMatchObject({
+    waiting: { set: 2 },
+    notice: { cause: 'failed', sinceMs: ctx.startMs },
   });
 });
 

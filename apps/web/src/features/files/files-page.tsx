@@ -6,6 +6,7 @@ import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -44,8 +45,10 @@ const grid = css({
 // The files that nixie's features saved, the last saved first, or only the images or the rest.
 export function FilesPage(props: FilesPageProps): ReactNode {
   const nixie = useNixieClient();
-  const [mayLeaveQuotes, setMayLeaveQuotes] = useState(false);
   const kind = props.kind;
+
+  // the last forget on this page, whose file has left the list
+  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
 
   const listed = useInfiniteQuery({
     queryKey: [...buildOperationKey('files.list'), 'pages', kind ?? 'all'],
@@ -74,7 +77,10 @@ export function FilesPage(props: FilesPageProps): ReactNode {
     <main className={page}>
       <h1 className={pageStyles.heading}>Files</h1>
       <FileFilter kind={kind} onKind={props.onKind} />
-      {mayLeaveQuotes ? <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p> : null}
+      {forgotten?.mayLeaveQuotes === true ? (
+        <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p>
+      ) : null}
+      {forgotten === null ? null : <AfterForgetLines />}
       {listed.isPending ? <p className={pageStyles.muted}>Loading the files…</p> : null}
       {isListFailed ? (
         <p role="alert">
@@ -99,7 +105,9 @@ export function FilesPage(props: FilesPageProps): ReactNode {
             file={file}
             key={file.file}
             mark={marks.get(file.file) ?? null}
-            onForgotten={setMayLeaveQuotes}
+            onForgotten={(mayLeaveQuotes) => {
+              setForgotten({ mayLeaveQuotes });
+            }}
           />
         ))}
       </ul>
