@@ -62,6 +62,9 @@ type NotYoursOperation =
   | 'tasks.message'
   | 'tasks.send'
   | 'tasks.end'
+  | 'calls.ring'
+  | 'calls.brief'
+  | 'calls.goodbye'
   | 'rules.suggest'
   | 'notifications.push'
   | 'kernel.withdraw';
@@ -96,6 +99,12 @@ export interface NixieHost {
 
   // The bytes of the files a client uploads and opens.
   readonly files: FilesWeb;
+
+  // The live connections that a page of a feature opens, such as the sound of a call.
+  readonly connections: HTTPTransportOptions['connections'];
+
+  // The address that browsers reach nixie at, or null when the settings name none.
+  readonly origin: string | null;
 
   // What else a client downloads, by the name its address has.
   readonly downloads: Readonly<Record<string, DownloadPort>>;
@@ -363,6 +372,8 @@ async function startNixie(
       },
       finishSignIn: nixie.built.secretsService.finishSignIn,
       files: nixie.built.files.web,
+      connections: [nixie.built.calls.sound],
+      origin: deps.origin ?? null,
       downloads:
         copies === null
           ? {}

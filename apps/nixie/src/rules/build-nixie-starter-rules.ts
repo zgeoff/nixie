@@ -90,5 +90,12 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       impact: { destinations: 'none' },
       note: 'Linking and retiring a note never asks.',
     },
+    {
+      name: 'allow-calls',
+      ruling: 'allow',
+      effects: ['calls.ring', 'calls.brief'],
+      impact: { destinations: 'none' },
+      note: 'Ringing you, and passing words to your call, never asks. Do not disturb and quiet hours still hold.',
+    },
   ];
 }

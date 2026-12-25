@@ -3,8 +3,8 @@ import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { enrolStoryDevice } from './enrol-story-device.ts';
 import { readStoryQuestion } from './read-story-question.ts';
+import { signInStoryDevice } from './sign-in-story-device.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 import { writeAskedReminders } from './write-asked-reminders.ts';
 import { writeStoryAnswer } from './write-story-answer.ts';
@@ -21,9 +21,9 @@ export const NOTIFICATIONS_STORY: StoryPart = {
     // The first round makes the push keys.
     await nixie.runWorker(NOTIFY);
 
-    const phone = await signIn(nixie, 'phone-1');
-    const radio = await signIn(nixie, 'radio-1');
-    const kettle = await signIn(nixie, 'kettle-1');
+    const phone = await signInStoryDevice(nixie, 'phone-1');
+    const radio = await signInStoryDevice(nixie, 'radio-1');
+    const kettle = await signInStoryDevice(nixie, 'kettle-1');
 
     const registration = createTestBrowser(PUSH_ORIGIN).registration;
 
@@ -52,18 +52,6 @@ export const NOTIFICATIONS_STORY: StoryPart = {
   },
   reads: [{ operation: 'notifications.read', input: {} }],
 };
-
-async function signIn(nixie: StoryNixie, name: string): Promise<string> {
-  const issued = await nixie.actAs('host', 'devices.issue-operator-code', {});
-
-  const enrolled = await enrolStoryDevice(
-    nixie,
-    { clientActionID: name, deviceName: name },
-    issued,
-  );
-
-  return enrolled.sessionID;
-}
 
 type StoryRegistration = ReturnType<typeof createTestBrowser>['registration'];
 

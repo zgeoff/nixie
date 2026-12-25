@@ -80,6 +80,8 @@ test("it offers the conversation's model and a task's model their tools by name,
       'actions_list',
       'backups_read',
       'backups_stage',
+      'calls_brief',
+      'calls_list',
       'code_run',
       'files_look',
       'files_send',
@@ -133,6 +135,7 @@ test("it offers the conversation's model and a task's model their tools by name,
     ],
     task: [
       'actions_list',
+      'calls_list',
       'code_run',
       'files_look',
       'files_send',
@@ -205,6 +208,8 @@ test("it offers the conversation's model and a task's model their tools by name,
       'actions_list',
       'backups_read',
       'backups_stage',
+      'calls_brief',
+      'calls_list',
       'files_look',
       'instructions_edit',
       'instructions_list',
@@ -256,6 +261,7 @@ test("it offers the conversation's model and a task's model their tools by name,
     ],
     task: [
       'actions_list',
+      'calls_list',
       'files_look',
       'log_read',
       'memory_edit',
@@ -331,6 +337,8 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'triggers_list',
     'triggers_stop',
     'actions_list',
+    'calls_ring',
+    'calls_list',
     'files_look',
   ]);
 });
@@ -430,6 +438,9 @@ test('it gives the conversation and a task their operations in order, the code o
       'rules.propose-mandate',
       'rules.grant-task',
       'agent.read-results',
+      'calls.ring',
+      'calls.brief',
+      'calls.list',
       'instructions.list',
       'instructions.read',
       'instructions.edit',
@@ -475,6 +486,8 @@ test('it gives the conversation and a task their operations in order, the code o
       'kernel.withdraw',
       'kernel.activity',
       'agent.read-results',
+      'calls.ring',
+      'calls.list',
       'files.look',
     ],
   });
@@ -495,7 +508,7 @@ test('it keeps the code operations from the conversation and a task with no code
   });
 });
 
-test('it keeps from you only what a task, the host command and sign-in do, starting a script, taking back a question, reading back what tools returned, a rule that nixie suggests, a push to a browser, the triggers a wait names, and the look at a picture, which only a model needs', () => {
+test('it keeps from you only what a task, the host command and sign-in do, starting a script, taking back a question, reading back what tools returned, a rule that nixie suggests, a push to a browser, a ring, a brief and a goodbye of a call, the triggers a wait names, and the look at a picture, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -514,6 +527,9 @@ test('it keeps from you only what a task, the host command and sign-in do, start
     'rules.suggest',
     'agent.read-results',
     'notifications.push',
+    'calls.ring',
+    'calls.brief',
+    'calls.goodbye',
     'files.look',
     'devices.issue-operator-code',
     'devices.sign-out-all',

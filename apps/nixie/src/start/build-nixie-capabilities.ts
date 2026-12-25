@@ -25,58 +25,61 @@ export type NixieCapabilities = ReturnType<typeof buildNixieCapabilities>;
 // begins.
 export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
-  const coders = options.hasCode ? threads : [];
+
+  // A call asks for what the conversation does, but for what would start another call.
+  const callers = [...threads, 'calls'] as const;
+  const coders = options.hasCode ? callers : [];
   const scripters = options.hasScripts ? threads : [];
 
   return defineCapabilities<NixieOperations & Readonly<Record<NixieTrigger, unknown>>>(
     options.features,
   )({
-    'notebook.write': ['you', ...threads],
-    'notebook.edit': ['you', ...threads],
-    'notebook.read': ['you', ...threads],
-    'notebook.versions': ['you', ...threads],
-    'notebook.list': ['you', ...threads],
-    'notebook.find': ['you', ...threads],
-    'notebook.link': ['you', ...threads],
-    'notebook.retire': ['you', ...threads],
-    'notebook.forget': ['you', ...threads],
-    'skills.read': ['you', ...threads],
-    'skills.write': ['you', ...threads],
-    'skills.edit': ['you', ...threads],
-    'skills.retire': ['you', ...threads],
-    'skills.restore': ['you', ...threads],
-    'time.now': ['you', ...threads],
-    'time.skip': ['you', 'conversation'],
-    'time.postpone': ['you', 'conversation'],
-    'time.at': threads,
-    'time.repeats': threads,
-    'conversation.quiet': threads,
-    'reminders.set': ['you', ...threads],
-    'reminders.list': ['you', ...threads],
-    'reminders.reschedule': ['you', ...threads],
-    'reminders.cancel': ['you', ...threads],
-    'memory.remember': ['you', ...threads],
-    'memory.edit': ['you', ...threads],
-    'memory.recall': ['you', ...threads],
-    'memory.retire': ['you', ...threads],
-    'memory.restore': ['you', ...threads],
-    'memory.pin': ['you', ...threads],
+    'notebook.write': ['you', ...callers],
+    'notebook.edit': ['you', ...callers],
+    'notebook.read': ['you', ...callers],
+    'notebook.versions': ['you', ...callers],
+    'notebook.list': ['you', ...callers],
+    'notebook.find': ['you', ...callers],
+    'notebook.link': ['you', ...callers],
+    'notebook.retire': ['you', ...callers],
+    'notebook.forget': ['you', ...callers],
+    'skills.read': ['you', ...callers],
+    'skills.write': ['you', ...callers],
+    'skills.edit': ['you', ...callers],
+    'skills.retire': ['you', ...callers],
+    'skills.restore': ['you', ...callers],
+    'time.now': ['you', ...callers],
+    'time.skip': ['you', 'conversation', 'calls'],
+    'time.postpone': ['you', 'conversation', 'calls'],
+    'time.at': callers,
+    'time.repeats': callers,
+    'conversation.quiet': callers,
+    'reminders.set': ['you', ...callers],
+    'reminders.list': ['you', ...callers],
+    'reminders.reschedule': ['you', ...callers],
+    'reminders.cancel': ['you', ...callers],
+    'memory.remember': ['you', ...callers],
+    'memory.edit': ['you', ...callers],
+    'memory.recall': ['you', ...callers],
+    'memory.retire': ['you', ...callers],
+    'memory.restore': ['you', ...callers],
+    'memory.pin': ['you', ...callers],
     'code.run': ['you', ...coders],
     'code.send-file': ['you', ...coders],
 
     // A script reaches what the thread that started it reaches, so it has no column. You start none,
-    // because a script works for a thread.
+    // because a script works for a thread. A call hands longer work to a task.
     'scripts.run': scripters,
     'scripts.result': ['you', ...scripters],
     'scripts.stop': ['you', ...scripters],
-    'tasks.create': ['you', 'conversation'],
-    'tasks.list': ['you', 'conversation', 'reader'],
-    'tasks.stop': ['you', 'conversation'],
+    'tasks.create': ['you', 'conversation', 'calls'],
+    'tasks.list': ['you', 'conversation', 'calls', 'reader'],
+    'tasks.stop': ['you', 'conversation', 'calls'],
 
     // Only what starts a task picks its model.
-    'models.list-for-tasks': ['conversation'],
-    'tasks.message': ['conversation'],
-    'tasks.questions': ['you', 'conversation'],
+    'models.list-for-tasks': ['conversation', 'calls'],
+    'tasks.message': ['conversation', 'calls'],
+    'tasks.questions': ['you', 'conversation', 'calls'],
 
     // Each shares its tool name with tasks.message, so only one of the three goes to each caller.
     'tasks.send': ['tasks'],
@@ -86,38 +89,38 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'tasks.end': ['tasks'],
 
     // The record of every thread, with what was said on it.
-    'threads.read': ['you', ...threads],
+    'threads.read': ['you', ...callers],
 
     // What a thread waits for, itself or for another, and every wait of every thread.
-    'threads.wait': ['you', ...threads],
-    'threads.list-waits': ['you', ...threads],
-    'threads.stop-wait': ['you', ...threads],
+    'threads.wait': ['you', ...callers],
+    'threads.list-waits': ['you', ...callers],
+    'threads.stop-wait': ['you', ...callers],
 
     // What a restore cut, for the page that shows it.
     'threads.read-restored': ['you'],
 
     // Only the asker takes a question back, and your own action never asks; you reject instead.
-    'kernel.withdraw': threads,
+    'kernel.withdraw': callers,
 
     // What nixie did and why, found by its words too. A result's value stays yours.
-    'kernel.activity': ['you', 'conversation', 'tasks'],
+    'kernel.activity': ['you', 'conversation', 'tasks', 'calls'],
 
     // What is held and what keeps failing. A task has no part in either.
-    'kernel.status': ['you', 'conversation'],
+    'kernel.status': ['you', 'conversation', 'calls'],
 
-    'backups.stage': ['you', 'conversation', 'host'],
-    'backups.read': ['you', 'conversation'],
+    'backups.stage': ['you', 'conversation', 'calls', 'host'],
+    'backups.read': ['you', 'conversation', 'calls'],
 
     // Only the conversation proposes a mandate.
-    'rules.list-standing': ['you', 'conversation'],
-    'rules.propose-mandate': ['you', 'conversation'],
+    'rules.list-standing': ['you', 'conversation', 'calls'],
+    'rules.propose-mandate': ['you', 'conversation', 'calls'],
     'rules.end-mandate': ['you'],
 
     // Only nixie's own round suggests a rule.
     'rules.suggest': [],
 
     // The conversation offers the rules of a task it created. The offer always asks you.
-    'rules.grant-task': ['you', 'conversation'],
+    'rules.grant-task': ['you', 'conversation', 'calls'],
 
     // The memory each turn starts with, which no model sees as a tool.
     'memory.context': ['you', 'context'],
@@ -168,6 +171,21 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
 
     // Only the feature's own worker sends one.
     'notifications.push': [],
+    'calls.start': ['you'],
+    'calls.answer': ['you'],
+    'calls.decline': ['you'],
+    'calls.hang-up': ['you'],
+    'calls.listen': ['you'],
+    'calls.read': ['you'],
+    'calls.change': ['you'],
+    'calls.connect': ['you'],
+    'calls.disconnect': ['you'],
+
+    // Neither makes sense on a call.
+    'calls.ring': threads,
+    'calls.brief': ['conversation'],
+    'calls.list': ['you', ...callers],
+    'calls.goodbye': ['calls'],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you'],
@@ -177,12 +195,12 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.forget': ['you'],
     'memory.notices': ['you'],
     'memory.undo': ['you'],
-    'instructions.list': ['you', 'conversation'],
-    'instructions.read': ['you', 'conversation'],
+    'instructions.list': ['you', 'conversation', 'calls'],
+    'instructions.read': ['you', 'conversation', 'calls'],
     'instructions.versions': ['you'],
 
     // No starter rule allows it, so a change that the conversation proposes asks you.
-    'instructions.edit': ['you', 'conversation'],
+    'instructions.edit': ['you', 'conversation', 'calls'],
     'reminders.forget': ['you'],
     'code.forget': ['you'],
     'tasks.forget': ['you'],
@@ -201,7 +219,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'files.open': ['you'],
     'files.list': ['you'],
     'health.read': ['you'],
-    'files.look': threads,
+    'files.look': callers,
 
     // The codes that sign a device in while nobody can.
     'devices.issue-operator-code': ['host'],

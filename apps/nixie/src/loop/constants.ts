@@ -5,6 +5,7 @@ export const IDLE_WAKE_SENTENCE = 'The clock occasionally wakes you when nothing
 // The operations whose tools the model holds from the start of a transcript. It finds the rest with
 // a search.
 export const STARTS_LOADED = [
+  'calls.goodbye',
   'memory.edit',
   'memory.recall',
   'memory.remember',

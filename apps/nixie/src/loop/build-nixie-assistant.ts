@@ -8,6 +8,7 @@ import {
   toSentenceStart,
 } from '@heynixie/agent';
 import type { AgentService, AgentSurface, PricedRequest, SummaryTarget } from '@heynixie/agent';
+import { CALL_PROMPT, SUMMARY_ROLE } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
@@ -138,7 +139,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     onSafetyMissing: (prompts) => {
       logPromptsWithoutSafety(needs.log, prompts);
     },
-    prompts: { compaction: COMPACTION_PROMPT },
+    prompts: { compaction: COMPACTION_PROMPT, call: CALL_PROMPT },
   });
 
   const renderCompaction = (_wired: WiredRead, summary: SummaryTarget): Promise<string> =>
@@ -277,6 +278,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     model: needs.modelChoice.buildAgentModel({
       tasks: { feature: TASKS_FEATURE, needsPrice: tasked.needsPrice },
       readSandboxHost: needs.readSandboxHost,
+      askRoles: { [SUMMARY_ROLE]: 'conversation' },
       alsoWakesOn: ['rules.rule'],
       onRequestPriced: needs.onRequestPriced,
       log: needs.log,
@@ -309,6 +311,16 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readTaskGrant: tasked.readTaskGrant,
     threads: threading,
     agent: running,
+
+    // What the speech model is told as a call opens.
+    renderCallPrompt: (): Promise<string> =>
+      Promise.resolve(
+        instructing.render('call', {
+          'owner.name': ownerName,
+          'owner.nameAtSentenceStart': toSentenceStart(ownerName),
+          'conversation.threadID': CONVERSATION_THREAD_ID,
+        }),
+      ),
 
     // The check of the prompts, and the prompts without their safety part.
     instructions: {

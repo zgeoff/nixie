@@ -4,6 +4,7 @@ import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import { createHealth, createWorkCheck } from '@heynixie/health';
 import { buildSignInReturnURL } from '@heynixie/http-surface';
+import { DEFAULT_OWNER_NAME } from '@heynixie/instructions';
 import { createKernelPorts } from '@heynixie/kernel';
 import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
@@ -23,6 +24,7 @@ import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import type { NixieRuntime } from '../types.ts';
+import { buildNixieCalls } from './build-nixie-calls.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
@@ -64,7 +66,13 @@ export function buildNixieFeatures(
     origin,
     transport: WEB_TRANSPORT,
 
-    onSessionEnd: [(wired, sessionID) => notifications.handleSessionEnd(wired, sessionID)],
+    // You can still end the call that a browser carries once that browser has locked itself.
+    whileLocked: [{ operation: 'calls.hang-up', by: 'idle' }],
+    onSessionEnd: [
+      (wired, sessionID) => notifications.handleSessionEnd(wired, sessionID),
+      (wired, sessionID) => calls.handleSessionEnd(wired, sessionID),
+    ],
+    onLockByHand: [(wired, sessionID) => calls.handleLock(wired, sessionID)],
 
     // The vault reads a passkey through devices, so each takes the other's ports as it calls them.
     passkeyHooks: {
@@ -168,6 +176,21 @@ export function buildNixieFeatures(
     listKeptFiles: parts.fileStorage?.isInStore === false ? files.listKept : null,
   });
 
+  const calls = buildNixieCalls({
+    clock: parts.clock,
+    log,
+    ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
+    openTools: assistant.agent.openTools,
+    wordLateResult: assistant.agent.wordForUser,
+    renderInstructions: assistant.renderCallPrompt,
+    readZone,
+    isSessionOpen: signedIn.isSessionOpen,
+    countRingable: (wired) => notifications.countRingable(wired),
+    ring: (wired, ring) => notifications.ring(wired, ring),
+    readQuietEndMs: (wired) => notifications.readQuietEndMs(wired),
+    paid: spending.paidFor('calls.minute'),
+  });
+
   // Each source adds itself here, with the page where the user deals with it.
   const notifications = createNotifications({
     sources: [
@@ -180,6 +203,7 @@ export function buildNixieFeatures(
     isSessionLive: signedIn.isSessionLive,
     hasLock: signedIn.hasLock,
     readLastShownAtMs: () => parts.live?.readLastShownAtMs() ?? null,
+    calls: { isLive: calls.isCallLive, isRinging: calls.isRinging, onRung: calls.noteRung },
   });
 
   const health = createHealth({
@@ -217,6 +241,7 @@ export function buildNixieFeatures(
     ruling,
     modelChoice,
     spending,
+    calls,
     assistant,
     health,
     features: [
@@ -228,6 +253,7 @@ export function buildNixieFeatures(
       backups.feature,
       vault.feature,
       notifications.feature,
+      calls.feature,
       ...assistant.features,
     ] as const,
     services: [

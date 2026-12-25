@@ -142,6 +142,236 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Answers a ring, and this tab then carries the call.
+    // effects: calls.answer
+    readonly 'calls.answer': {
+      readonly input: {
+        // field: id of calls.call
+        readonly callID: string;
+        readonly tabID: string;
+      };
+      readonly output: {
+        // field: id of calls.call
+        readonly callID: string;
+        readonly threadID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'ring-over';
+          };
+    };
+
+    // Changes how calls work, such as the voice, do not disturb or what a minute costs.
+    // effects: calls.change
+    readonly 'calls.change': {
+      readonly input: {
+        readonly model?: string;
+        readonly voice?: string;
+        readonly dollarsPerMinute?: number | null;
+        readonly doNotDisturb?: boolean;
+        readonly ringsInQuietHours?: boolean;
+        readonly ringSeconds?: number;
+        readonly ringsPerHour?: number;
+        readonly reconnectLine?: string;
+        readonly allowanceLine?: string;
+      };
+      readonly output: {
+        readonly model: string;
+        readonly voice: string;
+        readonly dollarsPerMinute: number | null;
+        readonly doNotDisturb: boolean;
+        readonly ringsInQuietHours: boolean;
+        readonly ringSeconds: number;
+        readonly ringsPerHour: number;
+        readonly reconnectLine: string;
+        readonly allowanceLine: string;
+      };
+      readonly refusal: {
+        readonly kind: 'no-voice';
+      };
+    };
+
+    // Keeps your key for Grok Voice, in place of an earlier one, so you can call nixie.
+    // effects: calls.connect
+    readonly 'calls.connect': {
+      readonly input: {
+        readonly key: string;
+      };
+      readonly output: null;
+      readonly refusal: never;
+    };
+
+    // Declines a ring, on every browser.
+    // effects: calls.decline
+    readonly 'calls.decline': {
+      readonly input: {
+        // field: id of calls.call
+        readonly callID: string;
+      };
+      readonly output: {
+        readonly endedBy: 'you' | 'nixie' | 'allowance' | 'missed' | 'declined' | 'dropped';
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'answered';
+          };
+    };
+
+    // Erases your key for Grok Voice, and ends a call that is going on.
+    // effects: calls.disconnect
+    readonly 'calls.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: boolean;
+      readonly refusal: never;
+    };
+
+    // Ends the call, and says who ended it.
+    // effects: calls.hang-up
+    readonly 'calls.hang-up': {
+      readonly input: {
+        // field: id of calls.call
+        readonly callID: string;
+      };
+      readonly output: {
+        readonly endedBy: 'you' | 'nixie' | 'allowance' | 'missed' | 'declined' | 'dropped';
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'locked';
+          };
+    };
+
+    // Lists the calls with {{ owner.name }}, newest first, 20 at a time, each with when it was, how it ended and the thread that holds every word. Use it to find what was said on an earlier call.
+    // effects: calls.list
+    readonly 'calls.list': {
+      readonly input: {
+        // field: id of calls.call
+        readonly before?: string;
+
+        // field: id of calls.call
+        readonly callID?: string;
+      };
+      readonly output: {
+        readonly calls: readonly {
+          // field: id of calls.call
+          readonly callID: string;
+
+          // field: id of threads.thread
+          readonly threadID: string;
+          readonly startedBy: 'user' | 'assistant';
+
+          // field: time
+          readonly openedAtMs: number;
+          readonly minutes: number;
+          readonly endedBy:
+            | 'you'
+            | 'nixie'
+            | 'allowance'
+            | 'missed'
+            | 'declined'
+            | 'dropped'
+            | null;
+          readonly endedAtMs: number | null;
+          readonly reason: string | null;
+        }[];
+        readonly hasMore: boolean;
+      };
+      readonly refusal: never;
+    };
+
+    // Opens the sound of a call, for the tab that carries it.
+    // effects: calls.listen
+    readonly 'calls.listen': {
+      readonly input: {
+        // field: id of calls.call
+        readonly callID: string;
+        readonly tabID: string;
+      };
+      readonly output: {
+        // field: id of calls.call
+        readonly callID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'other-tab';
+          };
+    };
+
+    // Gives the call that is going on, the settings of calls and the voices.
+    // effects: calls.read
+    readonly 'calls.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly isConnected: boolean;
+        readonly service: string;
+        readonly origin: string;
+        readonly voices: readonly string[];
+        readonly defaultModel: string;
+        readonly settings: {
+          readonly model: string;
+          readonly voice: string;
+          readonly dollarsPerMinute: number | null;
+          readonly doNotDisturb: boolean;
+          readonly ringsInQuietHours: boolean;
+          readonly ringSeconds: number;
+          readonly ringsPerHour: number;
+          readonly reconnectLine: string;
+          readonly allowanceLine: string;
+        };
+        readonly call: {
+          // field: id of calls.call
+          readonly callID: string;
+          readonly threadID: string;
+          readonly state: 'ringing' | 'connecting' | 'live';
+          readonly isHere: boolean;
+          readonly startedAtMs: number | null;
+          readonly ringEndsAtMs: number | null;
+        } | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Starts a call with the assistant, which this tab carries.
+    // effects: calls.start
+    readonly 'calls.start': {
+      readonly input: {
+        readonly tabID: string;
+      };
+      readonly output: {
+        // field: id of calls.call
+        readonly callID: string;
+        readonly threadID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-connected';
+          }
+        | {
+            readonly kind: 'no-price';
+          }
+        | {
+            readonly kind: 'call-running';
+          }
+        | {
+            readonly kind: 'no-room';
+            readonly period: 'day' | 'week' | 'month';
+            readonly resetsOn: string | null;
+            readonly today: string;
+          };
+    };
+
     // Forgets a code run: erases what it printed, every file it wrote and each message that sent one. Nothing can bring it back.
     // effects: code.forget
     readonly 'code.forget': {
