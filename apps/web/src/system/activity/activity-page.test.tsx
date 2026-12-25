@@ -69,6 +69,68 @@ test('it lists a send that nixie gave up on, but may have sent, as maybe sent', 
   expect(row).toHaveTextContent('Order the bulbs → may have been sent, and no more tries');
 });
 
+test('it names a rule once when the reason names it, and each cause once', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({
+        summary: { sentence: 'Water the beds', fields: [] },
+        cause: [
+          { type: 'garden.bed', id: 'bed-1' },
+          { type: 'garden.visit', id: 'visit-1' },
+        ],
+        rulings: [
+          {
+            phase: 'commit',
+            ruling: {
+              kind: 'allow',
+              reason: {
+                text: 'the rule allow-beds allows garden.water',
+                credits: [{ item: { type: 'garden.rule', id: 'rule-1' }, version: 1 }],
+              },
+            },
+          },
+        ],
+      }),
+    ],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  const rendered = renderWithRouter(<ActivityPage actionID={null} />, {
+    nixie: ctx.nixie,
+    modules: [
+      {
+        name: 'garden',
+        subjects: {
+          types: ['garden.bed', 'garden.visit'],
+          name: () => Promise.resolve('the bed “Kale”'),
+        },
+      },
+      {
+        name: 'rules',
+        subjects: {
+          types: ['garden.rule'],
+          name: () => Promise.resolve('the rule “allow-beds”'),
+        },
+      },
+    ],
+  });
+
+  const cause = await rendered.findByText(/for the bed “Kale”/u);
+
+  await waitFor(() => {
+    expect(rendered.getByText(/allowed:/u)).toHaveTextContent(
+      /^· allowed: the rule allow-beds allows garden\.water$/u,
+    );
+  });
+
+  expect(cause).toHaveTextContent(/^· for the bed “Kale”$/u);
+});
+
 test('it reads what an action was given and returned only once you open its row, and shows it as text', async () => {
   const ctx = setupTest();
   const rendered = renderWithRouter(<ActivityPage actionID={null} />, { nixie: ctx.nixie });
