@@ -30,6 +30,7 @@ await you.act('texts.connect', {
   keyID: 'SK…',
   keySecret,
 });
+await you.act('texts.read-number', {}); // → { number }, or null while none is connected
 await you.act('texts.disconnect', {});
 ```
 
@@ -124,6 +125,7 @@ type Outside = Pick<AttemptContext, 'network' | 'signal'> & {
 // apps/nixie, the capabilities table. threads is the conversation and tasks.
 'texts.connect': ['you'],
 'texts.disconnect': ['you'],
+'texts.read-number': ['you'], // what the page shows
 'texts.send': threads,
 'texts.list': threads,
 'texts.read': threads,
@@ -159,14 +161,15 @@ texts_provider_url: https://api.twilio.com
 
 ### Operations
 
-| Operation          | Input                                                                                                              | Refused when                                                                             |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `texts.send`       | `to`: one number such as `+15550100001` (`^\+[1-9]\d{6,14}$`). `body`: 1 to 640 characters as a reader counts them | no number is connected, a bad number, or too long, all before a card                     |
-| `texts.list`       | `from`: a whole number or sender name, in any case. `limit`: 1 to 50 (20). `before`: the last `next`               | the text that `before` names is unknown                                                  |
-| `texts.read`       | `textID`                                                                                                           | the text is unknown or forgotten                                                         |
-| `texts.forget`     | `textID`                                                                                                           | the text is unknown or forgotten                                                         |
-| `texts.connect`    | the number, the account's ID, and an API key's ID and secret                                                       | a malformed one, or another number is connected. The same number again takes the new key |
-| `texts.disconnect` | none                                                                                                               | no number is connected                                                                   |
+| Operation           | Input                                                                                                              | Refused when                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `texts.send`        | `to`: one number such as `+15550100001` (`^\+[1-9]\d{6,14}$`). `body`: 1 to 640 characters as a reader counts them | no number is connected, a bad number, or too long, all before a card                     |
+| `texts.list`        | `from`: a whole number or sender name, in any case. `limit`: 1 to 50 (20). `before`: the last `next`               | the text that `before` names is unknown                                                  |
+| `texts.read`        | `textID`                                                                                                           | the text is unknown or forgotten                                                         |
+| `texts.forget`      | `textID`                                                                                                           | the text is unknown or forgotten                                                         |
+| `texts.connect`     | the number, the account's ID, and an API key's ID and secret                                                       | a malformed one, or another number is connected. The same number again takes the new key |
+| `texts.disconnect`  | none                                                                                                               | no number is connected                                                                   |
+| `texts.read-number` | none                                                                                                               | never. It returns null while no number is connected                                      |
 
 - **Sending** has the number as its one destination, of the kind `phone-number`, and the provider as
   its contact. Its `uses` names the connected number, and its price is null, because nixie doesn't
@@ -309,14 +312,10 @@ or the connected number with buttons to replace its key and to disconnect it.
 
 ## How it's built
 
-Nothing is built yet, and the core has what the feature needs. The rule for numbers you know waits
-for [places](places.md). Build it in this order:
+The feature, the adapter for Twilio, the page, the wiring and the import of v1's texts are built.
+One step is left: you try one real text each way on a number you bought.
 
-1. `modules/texts` with the in-memory provider: sending, the poll, the trigger and the reads.
-2. `adapters/texts-twilio`, from v1's `adapters/phone-twilio`.
-3. The page and the wiring.
-
-These v1 tests move over with their cases:
+These v1 tests are ported with their cases:
 
 - `modules/phone/src/source`, for the poll's place, late listings and the hour;
 - `modules/phone/src/store` and `modules/phone/src/tool/build-phone-tools`;

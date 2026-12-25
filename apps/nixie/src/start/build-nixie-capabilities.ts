@@ -219,6 +219,16 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'places.rename': ['you'],
     'places.lift-block': ['you'],
 
+    // The number, its account and its key are yours to give.
+    'texts.connect': ['you'],
+    'texts.disconnect': ['you'],
+    'texts.read-number': ['you'],
+    'texts.send': threads,
+    'texts.list': threads,
+    'texts.read': threads,
+    'texts.forget': threads,
+    'texts.arrived': threads,
+
     // Only nixie's own round suggests a rule.
     'rules.suggest': [],
 
@@ -226,8 +236,43 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.grant': [],
     'rules.take-back-grant': ['you'],
 
+    // Your Google accounts are yours to connect, turn off and forget. The assistant sees which there are,
+    // and works in them.
+    'google.read-setup': ['you'],
+    'google.set-client': ['you'],
+    'google.remove-client': ['you'],
+    'google.connect': ['you'],
+    'google.turn-off': ['you'],
+    'google.turn-on': ['you'],
+    'google.forget-account': ['you'],
+    'google.list-accounts': ['you', ...threads],
+    'google.mail-arrived': threads,
+    'google.mail-search': threads,
+    'google.mail-read': threads,
+    'google.mail-read-attachment': threads,
+    'google.mail-label': threads,
+    'google.mail-draft': threads,
+    'google.mail-send': threads,
+    'google.mail-reply': threads,
+    'google.mail-send-draft': threads,
+    'google.calendar-list': threads,
+    'google.calendar-list-events': threads,
+    'google.calendar-read-event': threads,
+    'google.calendar-create-event': threads,
+    'google.calendar-change-event': threads,
+    'google.calendar-cancel-event': threads,
+    'google.calendar-respond': threads,
+    'google.drive-search': threads,
+    'google.drive-read': threads,
+    'google.drive-create': threads,
+    'google.drive-change': threads,
+    'google.drive-trash': threads,
+
     // The memory each turn starts with, which no model sees as a tool.
     'memory.context': ['you', 'context'],
+
+    // Which Google accounts need you, which no model sees as a tool either.
+    'google.read-status': ['context'],
 
     // Whether the key of its model ends soon, which no model sees as a tool either.
     'models.context': ['you', 'context'],

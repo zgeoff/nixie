@@ -6,7 +6,7 @@ import type { ScreenRow } from '../state/read-screen-row.ts';
 import { readShownScreen } from '../state/read-shown-screen.ts';
 import type { RegionPage, ShownBlock } from '../state/read-shown-screen.ts';
 import type { ScreensParts, ScreensRead } from '../types.ts';
-import { DEFAULT_ENTRY } from '../widgets/read-page-source.ts';
+import { DEFAULT_ENTRY } from '../widgets/constants.ts';
 import { readRevision } from '../widgets/read-revision.ts';
 import { buildFramePath } from './build-frame-path.ts';
 import type { Tickets } from './create-tickets.ts';

@@ -1,9 +1,9 @@
 import { DRAW_ORIGIN, parsePackageBundle } from '@heynixie/screen-page';
 import { readPackages } from '../packages/read-packages.ts';
 import { pickMediaType } from '../project/pick-media-type.ts';
-import { PACKAGES, readFrameFile } from '../serve/read-frame-file.ts';
+import { readFrameFile } from '../serve/read-frame-file.ts';
 import type { FrameFileParts, PageSource } from '../serve/read-frame-file.ts';
-import { PICTURES } from '../widgets/constants.ts';
+import { PACKAGES, PICTURES } from '../widgets/constants.ts';
 import { readRevision } from '../widgets/read-revision.ts';
 import type { SceneFile } from './types.ts';
 

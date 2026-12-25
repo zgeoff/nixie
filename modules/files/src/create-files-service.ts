@@ -40,6 +40,7 @@ import { findOwningThread } from './state/find-owning-thread.ts';
 import type { OpenRules } from './state/probe-can-open.ts';
 import { readKeptFileIDs } from './state/read-kept-file-ids.ts';
 import type { KeptAsked } from './state/read-kept-file-ids.ts';
+import { readMadeWith } from './state/read-made-with.ts';
 import { readOpenFile } from './state/read-open-file.ts';
 import { readSavedFile } from './state/read-saved-file.ts';
 import type { DamagedRecord, SavedFile } from './state/read-saved-file.ts';
@@ -382,6 +383,7 @@ export function createFilesService(options: FilesOptions): FilesService {
 
       return readContents(saved, toFileRead);
     },
+    readMadeWith: kit.readPort(readMadeWith),
   };
 
   const checkInputFiles = makeCheckInputFiles({ heldFiles, readForAsker, readSaved });
