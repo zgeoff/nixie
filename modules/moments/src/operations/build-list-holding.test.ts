@@ -53,6 +53,18 @@ test('it says whether any moment keeps the words of a tool use, whatever you ask
   ]);
 });
 
+test('it counts a tool use with no outcome, whose input an import may hold', async () => {
+  const ctx = await startMomentHost();
+  const first = await ctx.look('the pond', 'home', { outcome: null, result: null });
+  const last = await ctx.say('Still looking.');
+
+  await ctx.keep(first, last);
+
+  const holding = await ctx.you('moments.list-holding', { subject: last });
+
+  expect(holding).toMatchObject({ value: { hasToolUses: true } });
+});
+
 test('it leaves out a moment whose ends moved past the tool use it copied', async () => {
   const ctx = await startMomentHost();
   const look = await ctx.look('the bean bed');

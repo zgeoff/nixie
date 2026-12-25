@@ -100,14 +100,8 @@ async function readMessageHolders(
   return [];
 }
 
-// One with no outcome keeps its name alone. A forget of a moment takes its rows.
 async function readHasToolUses(tx: ReadTx<MomentScope>): Promise<boolean> {
-  const row = await tx.db
-    .selectFrom('moments_tool_uses')
-    .select('seq')
-    .where('outcome', 'is not', null)
-    .limit(1)
-    .executeTakeFirst();
+  const row = await tx.db.selectFrom('moments_tool_uses').select('seq').limit(1).executeTakeFirst();
 
   return row !== undefined;
 }

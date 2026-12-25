@@ -194,8 +194,8 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
   as it opens each run with a `maxActions` that the distribution sets. The fourth is refused with
   the reason. The conversation has no such limit.
 - `moments.list-holding` lists the moments whose stretch has the subject, the retired ones too,
-  because they still open. `hasToolUses` says whether any moment keeps the words of a tool use,
-  since nixie can't tell what those words quote.
+  because they still open. `hasToolUses` says whether any moment keeps a tool use, since nixie can't
+  tell what those words quote.
 - `moments.link` checks the item with `tx.readSubjectState`, so a retired memory can be linked and a
   forgotten one can't.
 - With a query, `moments.find` returns one page, best match first. Without one, it lists the newest
@@ -333,9 +333,9 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
   still keep, with "Back to the moments".
 - The module's `describeForget` adds to the forget of a message or an action, from
   `moments.list-holding`: "It is part of 2 moments. Each keeps its place and shows a gap there."
-  When a moment keeps the words of any tool use, the forget of a message, an action or a memory also
-  says: "A tool use that a moment keeps can still hold these words, such as a read of the log.
-  Forget that tool use, or the moment. An imported tool use goes only with its moment."
+  When any moment keeps a tool use, the forget of a message, an action or a memory also says: "A
+  tool use that a moment keeps can still hold these words, such as a read of the log. Forget that
+  tool use, or the moment. An imported tool use goes only with its moment."
 
 ### What the assistant is told
 
