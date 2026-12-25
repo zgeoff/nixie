@@ -3,6 +3,7 @@ import { within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { pickField } from '../../system/utils/pick-field.ts';
 import { ShownMemories } from './shown-memories.tsx';
 
 test('it opens to the words and score each memory had then, and to neither of a forgotten one', async () => {
@@ -53,4 +54,81 @@ test('it opens to the words and score each memory had then, and to neither of a 
   ]);
 
   expect(stub.calls.map((call) => call.input)).toStrictEqual([asked]);
+});
+
+test('it reads the words of more memories than one read takes', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({});
+
+  stub.updateValueByInput('memory.read-versions', (input) => {
+    const wanted = pickField(input, 'versions');
+
+    return {
+      versions: (Array.isArray(wanted) ? wanted : []).map((one: unknown) => {
+        const itemID = String(pickField(one, 'itemID'));
+
+        return { itemID, shortID: itemID, version: 1, text: `Row ${itemID}`, score: null };
+      }),
+    };
+  });
+
+  const rendered = renderWithRouter(
+    <ShownMemories
+      threadID="conversation"
+      untilMs={1_800_000_000_000}
+      versions={Array.from({ length: 101 }, (_, index) => ({
+        itemID: `m-${String(index)}`,
+        version: 1,
+      }))}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  const view = await rendered.findByRole('button', { name: 'View memories' });
+
+  await user.click(view);
+
+  const list = await rendered.findByRole('list', { name: 'Memories in view' });
+
+  const names = [...list.children].map((item) => item.getAttribute('aria-label'));
+
+  expect({ count: names.length, first: names[0], last: names.at(-1) }).toStrictEqual({
+    count: 101,
+    first: 'm-0',
+    last: 'm-100',
+  });
+});
+
+test('it shows no words from before when you open the list again, in case you forgot them since', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'memory.read-versions': {
+      versions: [{ itemID: 'item-1', shortID: 'm-1', version: 1, text: 'Keeps bees', score: null }],
+    },
+  });
+
+  const rendered = renderWithRouter(
+    <ShownMemories
+      threadID="conversation"
+      untilMs={1_800_000_000_000}
+      versions={[{ itemID: 'item-1', version: 1 }]}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  const view = await rendered.findByRole('button', { name: 'View memories' });
+
+  await user.click(view);
+  await rendered.findByRole('list', { name: 'Memories in view' });
+  await user.click(rendered.getByRole('button', { name: 'Hide memories' }));
+
+  stub.hold('memory.read-versions');
+
+  await user.click(rendered.getByRole('button', { name: 'View memories' }));
+
+  const loading = await rendered.findByText('Loading the memories…');
+
+  expect(loading).toBeInTheDocument();
+  expect(rendered.queryByText(/Keeps bees/u)).toBeNull();
 });

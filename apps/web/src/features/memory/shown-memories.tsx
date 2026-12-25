@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import type { InputOf } from '@heynixie/contract';
+import { useQueries } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -6,6 +7,7 @@ import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import type { NixieClient } from '../../system/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { ShownVersion } from './collect-shown-turns.ts';
 
@@ -17,8 +19,6 @@ export interface ShownMemoriesProps {
   readonly untilMs: number | null;
 }
 
-// The most versions one read takes.
-const MAX_VERSIONS = 100;
 const quiet = css({ color: 'textMuted', fontSize: 'sm' });
 
 // One line under a turn that says how many memories nixie had before it, and opens to their words as
@@ -43,13 +43,8 @@ export function ShownMemories(props: ShownMemoriesProps): ReactNode {
         {isOpen ? 'Hide memories' : 'View memories'}
       </button>
       {isOpen ? (
-        <ShownWords
-          threadID={props.threadID}
-          untilMs={props.untilMs}
-          versions={props.versions.slice(0, MAX_VERSIONS)}
-        />
+        <ShownWords threadID={props.threadID} untilMs={props.untilMs} versions={props.versions} />
       ) : null}
-      {isOpen && count > MAX_VERSIONS ? <p>These are the first {MAX_VERSIONS}.</p> : null}
     </li>
   );
 }
@@ -64,25 +59,32 @@ function ShownWords(props: ShownMemoriesProps): ReactNode {
   // Read once, so that the query stays the same while the turn works.
   const [openedAtMs] = useState(() => nixie.now());
 
-  const read = useQuery(
-    buildOperationQuery(nixie, 'memory.read-versions', {
-      threadID: props.threadID,
-      untilMs: props.untilMs ?? openedAtMs,
-      versions: props.versions,
+  const read = useQueries({
+    queries: collectBatches(props.versions).map((versions) =>
+      buildWordsQuery(nixie, {
+        threadID: props.threadID,
+        untilMs: props.untilMs ?? openedAtMs,
+        versions,
+      }),
+    ),
+    combine: (batches) => ({
+      isPending: batches.some((batch) => batch.isPending),
+      failed: batches.find((batch) => batch.isError),
+      versions: batches.flatMap((batch) => batch.data?.versions ?? []),
     }),
-  );
+  });
+
+  if (read.failed !== undefined) {
+    return <p role="alert">The memories did not load. {describeRequestError(read.failed.error)}</p>;
+  }
 
   if (read.isPending) {
     return <p>Loading the memories…</p>;
   }
 
-  if (read.isError) {
-    return <p role="alert">The memories did not load. {describeRequestError(read.error)}</p>;
-  }
-
   return (
     <ul aria-label="Memories in view" className={entries}>
-      {read.data.versions.map((shown) => (
+      {read.versions.map((shown) => (
         <li aria-label={shown.shortID} key={`${shown.itemID}@${String(shown.version)}`}>
           {shown.text === null ? (
             <p>
@@ -106,6 +108,21 @@ function ShownWords(props: ShownMemoriesProps): ReactNode {
       ))}
     </ul>
   );
+}
+
+// The most versions one read takes.
+const MAX_VERSIONS = 100;
+
+// The versions in order, in lists that one read each can take.
+function collectBatches(versions: readonly ShownVersion[]): readonly ShownVersion[][] {
+  return Array.from({ length: Math.ceil(versions.length / MAX_VERSIONS) }, (_, index) =>
+    versions.slice(index * MAX_VERSIONS, (index + 1) * MAX_VERSIONS),
+  );
+}
+
+// The page keeps no words once the list closes, so what you forget meanwhile never shows again.
+function buildWordsQuery(nixie: NixieClient, input: InputOf<'memory.read-versions'>) {
+  return { ...buildOperationQuery(nixie, 'memory.read-versions', input), gcTime: 0 };
 }
 
 // A memory that no search by words brought has no score.
