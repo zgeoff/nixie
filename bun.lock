@@ -28,6 +28,17 @@
         "typescript": "catalog:",
       },
     },
+    "adapters/draw-chromium": {
+      "name": "@heynixie/draw-chromium",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/screen-page": "workspace:*",
+        "playwright-core": "catalog:",
+      },
+      "devDependencies": {
+        "tiny-invariant": "catalog:",
+      },
+    },
     "adapters/encoder-onnx": {
       "name": "@heynixie/encoder-onnx",
       "version": "0.0.0",
@@ -222,6 +233,7 @@
         "@heynixie/sandbox": "workspace:*",
         "@heynixie/sandbox-imp": "workspace:*",
         "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/screens": "workspace:*",
         "@heynixie/script-process": "workspace:*",
         "@heynixie/script-replay": "workspace:*",
         "@heynixie/script-surface": "workspace:*",
@@ -249,6 +261,7 @@
         "@heynixie/backup-set": "workspace:*",
         "@heynixie/mcp": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
+        "@heynixie/screen-page": "workspace:*",
         "@heynixie/web": "workspace:*",
         "@tanstack/react-router": "catalog:",
         "@types/react": "catalog:",
@@ -300,6 +313,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/contract": "workspace:*",
+        "@heynixie/screen-page": "workspace:*",
         "@orpc/client": "catalog:",
         "@simplewebauthn/browser": "catalog:",
         "@tanstack/react-query": "catalog:",
@@ -381,6 +395,13 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "libs/screen-page": {
+      "name": "@heynixie/screen-page",
+      "version": "0.0.0",
+      "dependencies": {
+        "zod": "catalog:",
+      },
+    },
     "libs/script-replay": {
       "name": "@heynixie/script-replay",
       "version": "0.0.0",
@@ -410,7 +431,9 @@
         "nixie-v1-import": "./src/main.ts",
       },
       "dependencies": {
+        "@heynixie/files": "workspace:*",
         "@heynixie/nixie": "workspace:*",
+        "@heynixie/storage": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@heynixie/v1-code": "workspace:*",
         "@heynixie/v1-conversation": "workspace:*",
@@ -424,6 +447,7 @@
         "@heynixie/v1-places": "workspace:*",
         "@heynixie/v1-reminders": "workspace:*",
         "@heynixie/v1-rules": "workspace:*",
+        "@heynixie/v1-screens": "workspace:*",
         "@heynixie/v1-spending": "workspace:*",
         "@heynixie/v1-tasks": "workspace:*",
         "@zgeoff/std": "catalog:",
@@ -649,6 +673,22 @@
       },
       "devDependencies": {
         "@heynixie/kernel": "workspace:*",
+        "zod": "catalog:",
+      },
+    },
+    "migration/v1-screens": {
+      "name": "@heynixie/v1-screens",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/screen-page": "workspace:*",
+        "@heynixie/screens": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
     },
@@ -1001,6 +1041,30 @@
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
+      },
+    },
+    "modules/screens": {
+      "name": "@heynixie/screens",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/http-surface": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/screen-page": "workspace:*",
+        "@heynixie/text-edit": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/versions": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "modules/script-surface": {
@@ -1520,6 +1584,8 @@
 
     "@heynixie/devices": ["@heynixie/devices@workspace:modules/devices"],
 
+    "@heynixie/draw-chromium": ["@heynixie/draw-chromium@workspace:adapters/draw-chromium"],
+
     "@heynixie/encoder-onnx": ["@heynixie/encoder-onnx@workspace:adapters/encoder-onnx"],
 
     "@heynixie/environment": ["@heynixie/environment@workspace:libs/environment"],
@@ -1573,6 +1639,10 @@
     "@heynixie/sandbox-imp": ["@heynixie/sandbox-imp@workspace:adapters/sandbox-imp"],
 
     "@heynixie/sandboxes": ["@heynixie/sandboxes@workspace:modules/sandboxes"],
+
+    "@heynixie/screen-page": ["@heynixie/screen-page@workspace:libs/screen-page"],
+
+    "@heynixie/screens": ["@heynixie/screens@workspace:modules/screens"],
 
     "@heynixie/script-process": ["@heynixie/script-process@workspace:adapters/script-process"],
 
@@ -1635,6 +1705,8 @@
     "@heynixie/v1-reminders": ["@heynixie/v1-reminders@workspace:migration/v1-reminders"],
 
     "@heynixie/v1-rules": ["@heynixie/v1-rules@workspace:migration/v1-rules"],
+
+    "@heynixie/v1-screens": ["@heynixie/v1-screens@workspace:migration/v1-screens"],
 
     "@heynixie/v1-spending": ["@heynixie/v1-spending@workspace:migration/v1-spending"],
 

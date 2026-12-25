@@ -19,6 +19,7 @@ async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'every-ti
     host: { id: 'host', label: 'the host' },
     'sign-in': { id: 'sign-in', label: 'sign-in' },
     reader: { id: 'reader', label: 'a reader' },
+    screen: { id: 'screen', label: 'a wall screen' },
   };
 
   // The evidence of a tap that the test's own transport took.

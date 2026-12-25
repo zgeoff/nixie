@@ -1,11 +1,11 @@
-import type { ListedSkill } from '../types.ts';
+import type { AnySkill } from '../types.ts';
 import { renderSkillCatalog } from './render-skill-catalog.ts';
 
 // The catalog, then a line for the skills of the thread's own list that are gone, so its report says so
 // and never reads as if the model had followed them. The line sits outside the cap, because the cap
 // only drops descriptions.
 export function renderListedSkillCatalog(
-  skills: readonly ListedSkill[],
+  skills: readonly AnySkill[],
   missing: readonly string[],
   capTokens: number,
 ): string | null {

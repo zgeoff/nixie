@@ -88,6 +88,7 @@ export function parseCLIArgs(
   return {
     kind: 'valid',
     settings: {
+      sourceDir: source,
       ownerZone: ownerZone ?? null,
       definitionsDir: definitionsDir === undefined || definitionsDir === '' ? null : definitionsDir,
       v1ConfigFile: v1ConfigFile ?? null,

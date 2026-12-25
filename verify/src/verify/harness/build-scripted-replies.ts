@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { WaitClock } from '../types.ts';
 import { addToolSearches } from './add-tool-searches.ts';
+import { buildCallReplies } from './build-call-replies.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
@@ -42,11 +43,8 @@ export function buildScriptedReplies(
       ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
       : [];
 
-  const calls: ScriptedReply[] = [];
-
-  for (const call of reply.toolCalls?.calls ?? []) {
-    calls.push({ toolUse: call, ...forConversation });
-  }
+  const calls =
+    reply.toolCalls === undefined ? [] : buildCallReplies(reply.toolCalls, forConversation);
 
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
   const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);

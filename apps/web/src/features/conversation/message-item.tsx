@@ -50,11 +50,7 @@ export function MessageItem(props: MessageItemProps): ReactNode {
           const words = isYours ? (
             <span className={ownerText}>{present.text}</span>
           ) : (
-            <ReplyText
-              text={
-                present.author.kind === 'sender' ? formatOutsideText(present.text) : present.text
-              }
-            />
+            <ReplyText text={formatOutsideText(present.text)} />
           );
 
           // the words of a file that nixie sent are its caption, which goes under it
