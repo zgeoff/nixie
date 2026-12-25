@@ -1379,16 +1379,16 @@ test.each([
     ],
   ],
   [
-    'a deny on calls to outside services holds a drawing',
+    'a deny on calls to outside services holds a drawing, a question about a recording and the web',
     'deny' as const,
     'fetch',
-    ['images.draw', 'images.send-photo'],
+    ['recordings.ask', 'images.draw', 'web.fetch', 'web.search'],
   ],
   [
     'a deny on sends holds a drawing, which can send a photo',
     'deny' as const,
     'send',
-    ['images.draw', 'images.send-photo'],
+    ['images.draw'],
   ],
   [
     'a deny on writes holds a task message from a task too',
@@ -1694,33 +1694,6 @@ test('#convertV1Rules lists a deny on device as matching nothing, since no insta
     matchesNothing: [{ v1RuleID: 'coarse' }],
     refusals: [],
   });
-});
-
-test('#convertV1Rules turns a deny on fetch into one on the page fetch, the web search and questions about a recording', () => {
-  const source = buildMockV1RuleSource([{ id: 'no-web', outcome: 'deny', effects: ['fetch'] }]);
-
-  const conversion = convertV1Rules(source, {
-    taskIDs: new Map(),
-    effects: collectInstalledEffects(buildListedNixie().plan),
-    v1ToolEffects: V1_TOOL_EFFECTS,
-    v1PartialEffects: new Map(),
-    arguments: new Map(),
-    assistantID: 'assistant',
-    hostID: 'host',
-    nowMs: Date.UTC(2026, 11, 10),
-  });
-
-  expect(conversion.changes.map((change) => change.input)).toStrictEqual([
-    {
-      kind: 'write',
-      body: {
-        name: 'no-web',
-        ruling: 'deny',
-        actors: ['assistant'],
-        effects: ['recordings.ask', 'web.fetch', 'web.search'],
-      },
-    },
-  ]);
 });
 
 test('it knows the v1 effects of every v1 tool whose work an installed operation does', () => {
