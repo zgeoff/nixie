@@ -8,9 +8,10 @@ moves, pins, retires, restores, forgets and exports facts there.
 ## Sub-features
 
 - notice: a turn that changed memory shows a line such as "Remembered 1 fact". "View" opens it, with
-  "Undo". A move of many facts is one line with one undo.
+  "Undo". A move of many facts is one line with no undo.
 - in-view: a line such as "Had 2 memories in view" opens with "View memories" to the facts the model
-  had before it in that turn. Each shows its short ID and first line, and opens to its whole text.
+  had before it in that turn. Each shows its short ID, its score and its first line, and opens to
+  its whole text. The score is "–" when no search brought the fact.
 - memory-page: `/memory` opens with the pinned facts, what is new this week and the topics. Links
   open the lists: nixie's self-notes, ending soon, unused, retired and forgotten.
 - item: an opened fact shows its words, its sources and who wrote it, a form to correct it, and a
@@ -65,10 +66,14 @@ bun verify model received '--text=Changed in memory by'
 
 - To see a pin run out, save a pinned fact with `until` a day ahead, and send a message so that the
   model hears of the pin. Move the clock on with `action advance-clock --minutes 1440`, send another
-  message, and count the requests that hold `- Ended [mem_`.
+  message, and count the requests that hold `Unpinned [mem_` and those that hold
+  `Lapsed from memory [mem_`.
 - To see a related fact, queue `script-reply` with `--reminder`, as the
   [reminders map](feature-reminders.md) shows. Word the reminder to match a fact that the transcript
-  doesn't hold yet. The request after the reminder's result holds the fact.
+  doesn't hold yet, such as one saved before a forget, which opens a new transcript. The request
+  after the reminder's result holds the fact.
+- To have the model move a whole topic, script `memory_move_topic` with
+  `{"from":{"topic":"Garden","subject":"owner"},"to":{"topic":"Yard","subject":"owner"}}`.
 - To move facts of different kinds, tick them, press "Move" and type the new topic. Then choose
   whose they are: click the combobox "Whose it is", and press `ArrowDown` and `Enter` with
   `browser press`. "Move them" stays off until you do.

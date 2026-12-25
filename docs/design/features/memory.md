@@ -313,7 +313,8 @@ interface Recall {
   // and, when it is folded whole, its sub-topics with their counts
   index: { subject, topic, count, isFolded, gists: { itemID, shortID, gist }[], subTopics? }[];
   indexLeftOut: { topics: number; items: number }; // NEW
-  news: { itemID, shortID, change, wordsVersion, text: string | null, by, threadID }[]; // NEW
+  // NEW. untilMs is the fact's end time, which the line of a lapsed fact names
+  news: { itemID, shortID, change, wordsVersion, text: string | null, untilMs, by, threadID }[];
   seq: number; // NEW. The next toldSeq: the place of the last change to memory, or the last forget
   related: RecalledItem[]; // NEW
 }
@@ -494,6 +495,15 @@ interface MemoryUsageRow { // memory_usage, NEW
   named: number;
   first_at_ms: number; // gives memory.list-unused its sinceMs
   last_at_ms: number | null; // by any reason but named
+}
+
+interface MemoryScoreRow { // memory_scores, NEW: gives memory.read-versions its score
+  seq: number; // the place of the memory.surfaced event
+  thread_id: string;
+  item_id: string;
+  words_version: number;
+  at_ms: number;
+  score: number | null; // null when no search brought the fact
 }
 ```
 
