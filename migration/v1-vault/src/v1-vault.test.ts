@@ -424,7 +424,7 @@ test('it names an entry of the new store that differs from v1, and says nothing 
 
   expect(mismatches).toStrictEqual([
     {
-      what: `vault entry ${'aaaaaaaa-0000-4000-8000-0000000000e1'}`,
+      what: 'vault entry aaaaaaaa-0000-4000-8000-0000000000e1',
       detail: 'the new store differs from what v1 gives',
     },
   ]);

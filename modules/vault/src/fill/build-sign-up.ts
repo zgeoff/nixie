@@ -67,7 +67,7 @@ export function buildSignUp<View extends PageView>(kit: VaultKit, plan: FillPlan
       return {
         sentence: `Sign up on ${target.view.host}`,
         fields: buildFillFields(target.view, input, input.submit),
-        basis: input.viewID,
+        basis: `${target.groupID ?? 'first'} ${input.viewID}`,
       };
     },
     apply: async (tx, input) => {

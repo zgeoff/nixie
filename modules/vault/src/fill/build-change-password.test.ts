@@ -269,6 +269,41 @@ test('it keeps your edit when you changed the entry while the fill was out', asy
   });
 });
 
+test('it keeps the old password out of the result and the kept page when you changed the entry while the fill was out', async () => {
+  const ctx = await setupTest();
+  const entryID = await ctx.addPassword();
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [
+      buildPageField({ control: 'E2', role: 'password' }),
+      buildPageField({ control: 'E3', role: 'new-password' }),
+    ],
+    text: 'Your current password {E2} is wrong, and so is {E3}',
+    landing: async () => {
+      await ctx.you.act('vault.edit', { entryID, password: 'high-tide-at-noon' });
+
+      return { hasMoved: false };
+    },
+  });
+
+  const result = await ctx.you.act('vault.change-password', {
+    viewID: 'vue_1',
+    entryID,
+    submit: 'E9',
+  });
+
+  const written = await ctx.readOutsideSecrets();
+
+  const seen = [JSON.stringify(result), written, ...ctx.keptFiles].join('\n');
+
+  expect({
+    kept: ctx.keptFiles.length,
+    typed: ctx.browser.typed.length,
+    leaked: ctx.browser.typed.filter((typed) => seen.includes(typed.value)),
+  }).toStrictEqual({ kept: 1, typed: 2, leaked: [] });
+});
+
 test('it refuses a second change of the same password while one is under way', async () => {
   const ctx = await setupTest();
   const entryID = await ctx.addPassword();

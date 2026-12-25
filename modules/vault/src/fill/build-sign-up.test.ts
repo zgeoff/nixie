@@ -83,6 +83,96 @@ test('it keeps the account in the default group, or in the one it is given', asy
   });
 });
 
+test('it refuses a group that no one named, with no card', async () => {
+  const ctx = await setupTest();
+
+  ctx.asks.add('vault.sign-up');
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [
+      buildPageField({ control: 'E1', role: 'username' }),
+      buildPageField({ control: 'E2', role: 'new-password' }),
+    ],
+  });
+
+  const result = await ctx.you.actByName('vault.sign-up', {
+    viewID: 'vue_1',
+    submit: 'E9',
+    label: 'Tide shop',
+    username: 'moss',
+    groupID: 'nowhere',
+  });
+
+  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-group' } });
+});
+
+test('it makes no account from a card once you changed the default group', async () => {
+  const ctx = await setupTest();
+  const added = await ctx.you.act('vault.add-group', { name: 'club' });
+
+  invariant(added.kind === 'done', added.kind);
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [
+      buildPageField({ control: 'E1', role: 'username' }),
+      buildPageField({ control: 'E2', role: 'new-password' }),
+    ],
+  });
+
+  ctx.asks.add('vault.sign-up');
+
+  await ctx.you.act('vault.sign-up', {
+    viewID: 'vue_1',
+    submit: 'E9',
+    label: 'Tide shop',
+    username: 'moss',
+  });
+
+  const card = await ctx.readApproval();
+
+  await ctx.you.act('vault.set-default-group', { groupID: added.value.groupID });
+  await ctx.you.act('kernel.answer', card);
+
+  const read = await ctx.readEntries();
+
+  expect({ entries: read.entries, typed: ctx.browser.typed }).toStrictEqual({
+    entries: [],
+    typed: [],
+  });
+});
+
+test('it leaves the entry ready when another entry holds a password that equals the status', async () => {
+  const ctx = await setupTest();
+
+  await ctx.addPassword({ label: 'Moss forum', password: 'signed-in' });
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [
+      buildPageField({ control: 'E1', role: 'username' }),
+      buildPageField({ control: 'E2', role: 'new-password' }),
+    ],
+  });
+
+  const result = await ctx.you.act('vault.sign-up', {
+    viewID: 'vue_1',
+    submit: 'E9',
+    label: 'Tide shop',
+    username: 'moss',
+  });
+
+  const read = await ctx.readEntries();
+
+  const made = read.entries.find((entry) => entry.label === 'Tide shop');
+
+  expect({ result: result.kind, isPending: made?.isPending }).toStrictEqual({
+    result: 'done',
+    isPending: false,
+  });
+});
+
 test('it makes a password within what the site takes', async () => {
   const ctx = await setupTest();
 

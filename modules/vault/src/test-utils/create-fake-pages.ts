@@ -19,8 +19,8 @@ interface FakePage {
   readonly text?: string;
 
   // Where the press leads: a page with no password field by default, or null when nixie can't see it.
-  // A function gives the default after what it does.
-  readonly landing?: Partial<FakeLanding> | null | (() => Promise<void>);
+  // A function gives what it returns, over the default, after what it does.
+  readonly landing?: Partial<FakeLanding> | null | (() => Promise<Partial<FakeLanding> | void>);
 
   // Controls that the page lost since the assistant read it.
   readonly missing?: readonly string[];
@@ -97,9 +97,9 @@ export function createFakePages(
         };
 
         if (typeof landing === 'function') {
-          await landing();
+          const changed = await landing();
 
-          return moved;
+          return { ...moved, ...changed };
         }
 
         return { ...moved, ...landing };
