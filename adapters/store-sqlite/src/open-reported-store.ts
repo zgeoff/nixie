@@ -6,6 +6,8 @@ import invariant from 'tiny-invariant';
 import { openWriterLock } from './open-writer-lock.ts';
 import type { HeldWriterLock } from './open-writer-lock.ts';
 import { buildSqliteWorkerDialect } from './sqlite/build-sqlite-worker-dialect.ts';
+import { isDamageError } from './sqlite/is-damage-error.ts';
+import { isLockError } from './sqlite/is-lock-error.ts';
 
 export interface SqliteStore extends Store {
   // Resolves once the thread that runs the queries has ended and nobody closed the store. Every call
@@ -17,7 +19,14 @@ export type OpenStore =
   | { readonly kind: 'opened'; readonly store: SqliteStore }
   | { readonly kind: 'locked'; readonly path: string }
   | { readonly kind: 'hard-linked'; readonly path: string }
-  | { readonly kind: 'unreadable'; readonly path: string; readonly reason: string };
+  | {
+      readonly kind: 'unreadable';
+      readonly path: string;
+      readonly reason: string;
+
+      // The file holds no whole database, so trying again can't open it.
+      readonly isDamaged?: true;
+    };
 
 export interface ReportedStoreOptions {
   // Gets each error a commit hook threw. The write that queued the hook still returns its result.
@@ -26,6 +35,9 @@ export interface ReportedStoreOptions {
   // A writer lock the caller already holds on this path, which outlives the store's close. Left
   // out, the store takes its own and releases it on close.
   readonly writerLock?: HeldWriterLock;
+
+  // How long a query waits while another program locks the store. Left out, it is 5 seconds.
+  readonly busyTimeoutMs?: number;
 }
 
 // Holds the writer lock for as long as the store is open. Queries run on a worker thread, so a long
@@ -56,9 +68,9 @@ export async function openReportedStore(
 
   const ended = Promise.withResolvers<void>();
 
-  const opened = await openDatabase(path, lock.realPath, ended.resolve);
+  const opened = await openDatabase(path, lock.realPath, ended.resolve, options.busyTimeoutMs);
 
-  if (opened.kind === 'unreadable') {
+  if (opened.kind !== 'opened') {
     release();
 
     return opened;
@@ -103,9 +115,16 @@ async function openDatabase(
   path: string,
   realPath: string,
   onEnded: () => void,
-): Promise<{ kind: 'opened'; db: Kysely<unknown> } | Extract<OpenStore, { kind: 'unreadable' }>> {
+  busyTimeoutMs: number | undefined,
+): Promise<
+  { kind: 'opened'; db: Kysely<unknown> } | Extract<OpenStore, { kind: 'locked' | 'unreadable' }>
+> {
   const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(realPath, { secureDelete: true }, onEnded),
+    dialect: buildSqliteWorkerDialect(
+      realPath,
+      { secureDelete: true, ...(busyTimeoutMs === undefined ? {} : { busyTimeoutMs }) },
+      onEnded,
+    ),
   });
 
   try {
@@ -132,7 +151,17 @@ async function openDatabase(
   } catch (error) {
     await db.destroy();
 
-    return { kind: 'unreadable', path, reason: formatError(error) };
+    // Another program may lock the store's own file without the writer lock.
+    if (isLockError(error)) {
+      return { kind: 'locked', path };
+    }
+
+    return {
+      kind: 'unreadable',
+      path,
+      reason: formatError(error),
+      ...(isDamageError(error) ? { isDamaged: true } : {}),
+    };
   }
 }
 
