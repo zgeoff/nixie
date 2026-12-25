@@ -133,8 +133,12 @@ test('it gives a widget its own copy of each picture that came in, and names eac
     files: [],
   };
 
-  const picture = { type: 'images.image', id: 'image-1' };
-  const held = { subject: picture, fileID: 'file-1', bytes: new Uint8Array([7]), hasPhoto: true };
+  const lineage = [
+    { type: 'images.image', id: 'image-1' },
+    { type: 'conversation.message', id: 'message-1' },
+  ];
+
+  const held = { lineage, fileID: 'file-1', bytes: new Uint8Array([7]), hasPhoto: true };
 
   const plan = collectScreensPlan(
     buildMockPlanInputs({
@@ -155,7 +159,7 @@ test('it gives a widget its own copy of each picture that came in, and names eac
       {
         earlierID: 'pic-1',
         originalID: 'file-1',
-        picture,
+        lineage,
         fileID: 'pic-1 in tide',
         isPhoto: true,
       },

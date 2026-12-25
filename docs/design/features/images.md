@@ -109,7 +109,7 @@ export function createImages(options: ImagesOptions) {
     stage: makeStage(kit),
     save: kit.port(writeKept),
     isPhoto: makeIsPhoto(kit),
-    readImage: kit.readPort(readHeldImage), // the picture that holds a file, or null
+    readLineage: kit.readPort(readLineage), // the picture that holds a file, and its sources
   };
 
   return { feature, library };
@@ -341,8 +341,9 @@ transaction of the caller's own check or `apply`, which says who asks. A feature
 asks as it copies, and keeps the answer with the copy, so the answer still stands once the original
 is forgotten.
 
-`library.readImage(tx, fileID)` gives the picture that holds a file, or `null`. A feature that
-copies a file names that picture in the copy's `copies` beside the file, so forgetting the picture
+`library.readLineage(tx, fileID)` gives the picture that holds a file and what that picture was
+imported from, or an empty list when no picture holds it. A feature that copies a file names them
+all in the copy's `copies` beside the file, so forgetting the picture, or the photo it came from,
 takes the copy too.
 
 `isCodeFile` is a read port that `modules/code` returns beside its feature, over its built table

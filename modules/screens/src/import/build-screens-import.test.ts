@@ -10,7 +10,10 @@ test('#buildScreensImport keeps a picture once for all revisions, as a copy of i
       {
         earlierID: 'img_heron1',
         originalID: 'file-1',
-        picture: { type: 'images.image', id: 'image-1' },
+        lineage: [
+          { type: 'images.image', id: 'image-1' },
+          { type: 'conversation.message', id: 'message-1' },
+        ],
         fileID: 'copy-1',
         isPhoto: true,
       },
@@ -59,6 +62,7 @@ test('#buildScreensImport keeps a picture once for all revisions, as a copy of i
       { role: 'copies', target: { type: 'screens.widget', id: 'tide' } },
       { role: 'copies', target: { type: 'files.file', id: 'file-1' } },
       { role: 'copies', target: { type: 'images.image', id: 'image-1' } },
+      { role: 'copies', target: { type: 'conversation.message', id: 'message-1' } },
     ],
     added: [[{ fileID: 'copy-1', digest: 'copy-1', bytes: 1, isPhoto: true }], []],
     versions: [

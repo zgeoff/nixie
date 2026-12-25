@@ -41,7 +41,7 @@ export function createFakeLibrary(): FakeLibrary {
       }),
     save: writeSaved,
     isPhoto: () => Promise.resolve(library.areAllPhotos),
-    readImage: (_wired, fileID) => Promise.resolve({ type: subjectType, id: `with-${fileID}` }),
+    readLineage: (_wired, fileID) => Promise.resolve([{ type: subjectType, id: `with-${fileID}` }]),
   };
 
   return library;

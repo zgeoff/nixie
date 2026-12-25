@@ -357,6 +357,29 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
     },
 
+    // Forgets the message of the conversation that says exactly the text.
+    forgetMessage: async (text: string) => {
+      const owner = nixie.host.capability(
+        nixie.actors.owner,
+        ['conversation.read', 'kernel.forget'],
+        { cause: [{ type: 'threads.thread', id: 'conversation' }] },
+      );
+
+      const read = await owner.act('conversation.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      const message = read.value.find((one) => one.state === 'present' && one.text === text);
+
+      invariant(message !== undefined, `no message says ${text}`);
+
+      const forgotten = await owner.act('kernel.forget', {
+        subject: { type: 'threads.message', id: message.messageID },
+      });
+
+      invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
+    },
+
     // Acts on the screens as you, and gives the value, or what refused it.
     actOnScreens: async (
       operation:
@@ -2211,6 +2234,25 @@ test("it takes a v1 widget's copy of a picture with the picture that you forget"
   const heron = await ctx.readImage('img_heron1');
 
   await ctx.forgetImage(heron.imageID);
+
+  const published = await ctx.actOnScreens('screens.publish-widget', {
+    widgetID: 'tidewidget',
+    revision: 2,
+  });
+
+  expect(published).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'bad-widget',
+      problems: expect.arrayContaining(['A picture of the widget is gone. Take it out of images.']),
+    },
+  });
+});
+
+test("it takes a v1 widget's copy of a photo with the message that you forget", async () => {
+  const ctx = await setupTest();
+
+  await ctx.forgetMessage('SYNTH-alpha');
 
   const published = await ctx.actOnScreens('screens.publish-widget', {
     widgetID: 'tidewidget',

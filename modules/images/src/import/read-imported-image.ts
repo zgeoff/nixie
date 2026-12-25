@@ -1,12 +1,14 @@
 import type { EventLog } from '@heynixie/events';
 import { readImportedFile } from '@heynixie/files/import';
+import type { SubjectRef } from '@heynixie/kernel';
 import { IMAGE_KINDS, IMAGE_SUBJECT_TYPE } from '../constants.ts';
 import { parseImagesClear } from '../state/parse-images-clear.ts';
 
 type LogRead = Parameters<EventLog['read']>[0];
 
 export interface ImportedImage {
-  readonly subject: { readonly type: string; readonly id: string };
+  // the picture, and what it was imported from, whose forget takes each copy of it too
+  readonly lineage: readonly SubjectRef[];
   readonly fileID: string;
   readonly bytes: Uint8Array;
 
@@ -36,11 +38,12 @@ export async function readImportedImage(
       const file = await readImportedFile(tx, log, made.clear.file);
 
       const bytes = file?.bytes ?? null;
+      const sources = made.kind === IMAGE_KINDS.imported ? made.clear.sources : [];
 
       return bytes === null
         ? null
         : {
-            subject,
+            lineage: [subject, ...sources],
             fileID: made.clear.file,
             bytes,
             hasPhoto: made.kind === IMAGE_KINDS.imported && made.clear.hasPhoto,

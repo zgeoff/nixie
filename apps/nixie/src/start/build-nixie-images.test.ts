@@ -195,7 +195,7 @@ async function setupTest() {
       return z.array(z.object({ id: z.string(), description })).parse(listed);
     },
 
-    // Sends a photo in a message, and gives back the ID that the model reads there.
+    // Sends a photo in a message, and gives back its ID and the short one that the model reads there.
     sendPhoto: async () => {
       const bytes = await encodeTestPicture({ width: 40, height: 30 }, 'png');
       const made = await act('files.upload', { mediaType: 'image/png', bytes: bytes.length });
@@ -216,7 +216,7 @@ async function setupTest() {
         return found;
       });
 
-      return shown?.[0] ?? '';
+      return { fileID: file, shortID: shown?.[0] ?? '' };
     },
   };
 }
@@ -274,7 +274,7 @@ test('it asks before a photo of yours leaves, and draws from it once you approve
 
   const photo = await ctx.sendPhoto();
 
-  await ctx.runTool('images_import', { fileID: photo });
+  await ctx.runTool('images_import', { fileID: photo.shortID });
 
   const [imported] = await ctx.readImages();
 
@@ -314,7 +314,7 @@ test('it edits a picture that a code run wrote without asking, whatever the code
   const ran = await ctx.runTool('code_run', {
     language: 'bash',
     program: 'draw out/chart.png',
-    files: [{ path: 'fence.png', fileID: photo }],
+    files: [{ path: 'fence.png', fileID: photo.shortID }],
   });
 
   const chart = /fle_\w+/u.exec(ran)?.[0] ?? '';
@@ -422,6 +422,35 @@ test("it takes a widget's copy of a drawn picture with the picture that you forg
   });
 
   await ctx.act('images.forget', { imageID: heron?.imageID ?? '' });
+
+  const widgetID = z.object({ widgetID: z.string() }).parse(written).widgetID;
+
+  const published = await ctx.actByName('screens.publish-widget', { widgetID, revision: 1 });
+
+  expect(published).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'bad-widget',
+      problems: ['A picture of the widget is gone. Take it out of images.'],
+    },
+  });
+});
+
+test("it takes a widget's copy of an imported picture with the photo that you forget", async () => {
+  const ctx = await setupTest();
+  const photo = await ctx.sendPhoto();
+
+  await ctx.runTool('images_import', { fileID: photo.shortID });
+
+  const [fence] = await ctx.readImages();
+
+  const written = await ctx.act('screens.write-widget', {
+    name: 'Fence',
+    manifest: { images: [fence?.fileID ?? ''] },
+    put: [{ path: 'index.html', text: '<p>Fence</p>' }],
+  });
+
+  await ctx.act('kernel.forget', { subject: { type: 'files.file', id: photo.fileID } });
 
   const widgetID = z.object({ widgetID: z.string() }).parse(written).widgetID;
 

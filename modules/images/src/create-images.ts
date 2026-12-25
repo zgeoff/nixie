@@ -5,7 +5,7 @@ import invariant from 'tiny-invariant';
 import { IMAGE_SUBJECT_TYPE } from './constants.ts';
 import { buildDraw } from './draw/build-draw.ts';
 import { makeStage } from './library/make-stage.ts';
-import { readHeldImage } from './library/read-held-image.ts';
+import { readLineage } from './library/read-lineage.ts';
 import { writeKept } from './library/write-kept.ts';
 import { buildChangeSettings } from './operations/build-change-settings.ts';
 import { buildConnect } from './operations/build-connect.ts';
@@ -105,7 +105,7 @@ export function createImages(options: ImagesOptions) {
       stage: makeStage(kit.uses.files),
       save,
       isPhoto,
-      readImage: kit.readPort(readHeldImage),
+      readLineage: kit.readPort(readLineage),
     },
   };
 }

@@ -446,6 +446,9 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
       uuid: 'd0de0000-0000-4000-8000-000000000001',
       sequence: 231,
       source: 'photo',
+
+      // the message that v1 still holds
+      sourceSequence: 2,
       size: '8x8',
     },
   };

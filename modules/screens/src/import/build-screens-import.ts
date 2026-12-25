@@ -198,7 +198,7 @@ function buildWidgetRecords(
         fileID: image.fileID,
         name: 'picture.png',
         mediaType: 'image/png',
-        originals: [{ type: FILE_SUBJECT_TYPE, id: image.originalID }, image.picture],
+        originals: [{ type: FILE_SUBJECT_TYPE, id: image.originalID }, ...image.lineage],
         isPhoto: image.isPhoto,
       }),
     }));

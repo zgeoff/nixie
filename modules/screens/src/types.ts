@@ -154,8 +154,9 @@ export interface PictureLibrary {
   // Whether the file is a photo of yours, or a copy of one, for whoever asks in the transaction.
   readonly isPhoto: (tx: FileAskerTx, fileID: string) => Promise<boolean>;
 
-  // The picture of the library that holds the file, or null.
-  readonly readImage: WiredReadPort<[fileID: string], SubjectRef | null>;
+  // The picture of the library that holds the file, and what that picture was imported from. Empty
+  // when none holds it.
+  readonly readLineage: WiredReadPort<[fileID: string], readonly SubjectRef[]>;
 }
 
 export interface ScreensLimits {

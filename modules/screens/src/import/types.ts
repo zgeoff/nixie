@@ -1,4 +1,5 @@
 import type { ImportRecord } from '@heynixie/events/import';
+import type { SubjectRef } from '@heynixie/kernel';
 import type { PackageFile } from '@heynixie/screen-page';
 import type { InstanceWords } from '../events/constants.ts';
 import type { WidgetManifest } from '../widgets/constants.ts';
@@ -16,8 +17,8 @@ export interface ImportedWidgetImage {
   readonly earlierID: string;
   readonly originalID: string;
 
-  // the picture that holds the original, whose forget takes the copy too
-  readonly picture: { readonly type: string; readonly id: string };
+  // the picture that holds the original and what that came from, whose forget takes the copy too
+  readonly lineage: readonly SubjectRef[];
   readonly fileID: string;
   readonly isPhoto: boolean;
 }

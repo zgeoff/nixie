@@ -201,7 +201,7 @@ function pickRevision(
           {
             earlierID: pictureID,
             originalID: held.fileID,
-            picture: held.subject,
+            lineage: held.lineage,
             fileID: inputs.pickPictureID(widgetID, pictureID),
             isPhoto: held.hasPhoto,
           },

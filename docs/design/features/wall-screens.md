@@ -266,8 +266,8 @@ interface Region {
 - A show covers the layout, and the layout covers the idle scene. A covered layout stays mounted. A
   layout shows once a region has content or a background.
 - `show` and `set-idle` read the picture as the thread that asked. They save a copy with
-  `isListed: false`, and with the original and the library's picture that holds it in `copies`. The
-  screen draws that copy, and forgetting either one blanks it.
+  `isListed: false`. Its `copies` name the original, the library's picture that holds it, and what
+  that picture was imported from. The screen draws that copy, and forgetting any of them blanks it.
 - When nixie copies a picture to a screen or into a widget, it asks `library.isPhoto(tx, fileID)`
   and keeps the answer with the copy: in the event `picture-kept`, and in a widget's `added` entry
   and its row in `screens_widget_files`. A later preview may come from a thread that can't open the
