@@ -4,8 +4,8 @@ import type { MemoryTables } from '../types.ts';
 import { parseSurfacedClear } from './parse-surfaced-clear.ts';
 import { toOwnTables } from './to-own-tables.ts';
 
-// How well each fact matched, each time a thread was shown it. One that no search brought has no
-// score.
+// How well each fact matched by words, each time a thread was shown it. One that no search by words
+// brought has no score.
 export const memoryScoresProjection: Projection<MemoryTables> = {
   name: 'scores',
   version: 1,

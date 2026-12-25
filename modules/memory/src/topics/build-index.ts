@@ -79,7 +79,13 @@ function toIndexTopics(state: RowState): readonly IndexTopic[] {
         ...(row.subTopics.length === 0
           ? {}
           : {
-              subTopics: row.subTopics.map((sub) => ({ name: sub.name, count: sub.gists.length })),
+              subTopics: row.subTopics.flatMap((sub) =>
+                sub.gists.slice(0, 1).map((newest) => ({
+                  name: sub.name,
+                  count: sub.gists.length,
+                  itemID: toItemID(newest.itemID),
+                })),
+              ),
             }),
       },
     ];

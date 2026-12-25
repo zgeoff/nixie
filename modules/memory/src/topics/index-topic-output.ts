@@ -2,7 +2,13 @@ import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 
 const gist = z.object({ itemID: field.id('memory.item'), shortID: z.string(), gist: z.string() });
-const subTopic = z.object({ name: z.string(), count: z.int() });
+
+// itemID is its newest item, whose topic gave the name.
+const subTopic = z.object({
+  name: z.string(),
+  count: z.int(),
+  itemID: field.id('memory.item'),
+});
 
 // One topic of the index, by its whole path. A folded one gives the gists of its newest items alone.
 export const indexTopicOutput = z.object({

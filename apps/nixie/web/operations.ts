@@ -2499,6 +2499,9 @@ declare module '@heynixie/contract' {
           readonly subTopics?: readonly {
             readonly name: string;
             readonly count: number;
+
+            // field: id of memory.item
+            readonly itemID: string;
           }[];
         }[];
         readonly indexLeftOut: {

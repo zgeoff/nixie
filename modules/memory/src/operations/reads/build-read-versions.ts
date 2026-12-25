@@ -16,7 +16,8 @@ const readVersion = z.object({
   // null once the item is forgotten, or when its words can't be read
   text: z.string().nullable(),
 
-  // how well the item matched when the turn was shown it, or null for one that no search brought
+  // how well the item matched by words when the turn was shown it, or null when no search by words
+  // brought it
   score: z.number().nullable(),
 });
 

@@ -2,6 +2,7 @@ import type { SubjectRef } from '@heynixie/kernel';
 import { ALL_PINS_SHOWN, MEMORY_ITEM_TYPE, SHOWN_NEWS_PREFIX } from '../constants.ts';
 import type { ToldPin } from '../inputs/context-input.ts';
 import type { ContextOutput } from '../operations/reads/build-context.ts';
+import { listIndexItems } from '../topics/list-index-items.ts';
 import { renderIndex } from '../topics/render-index.ts';
 import type { RecalledItem } from '../types.ts';
 import { formatItemCount } from './format-item-count.ts';
@@ -173,7 +174,7 @@ function buildIndexBlock(output: ContextItems, view: ContextView): readonly Memo
           title: 'Memory index',
           text: renderIndex(index, view.ownerName),
           opensAs: 'memory-index',
-          sources: toSources(output.index.flatMap((topic) => topic.gists)),
+          sources: toSources(listIndexItems(output.index)),
           shownItems: [],
         },
       ];

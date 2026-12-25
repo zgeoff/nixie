@@ -108,7 +108,7 @@ function ShownWords(props: ShownMemoriesProps): ReactNode {
   );
 }
 
-// A memory that no search brought has no score.
+// A memory that no search by words brought has no score.
 function formatScore(score: number | null): string {
   return score === null ? '–' : score.toFixed(2);
 }

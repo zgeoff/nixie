@@ -78,9 +78,7 @@ function makeSourceReader(
       const key = `${source.type}/${source.id}`;
       let read = held.get(key);
 
-      if (read === undefined) {
-        read = await readSource(tx, parts, source, shape);
-      }
+      read ??= await readSource(tx, parts, source, shape);
 
       held.set(key, read);
       shown.push(read);

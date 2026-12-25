@@ -1,7 +1,7 @@
 import type { AgentService } from '@heynixie/agent';
 import type { WiredRead } from '@heynixie/kernel';
 import type { AskingAction } from '@heynixie/memory';
-import { findAskingThread } from '@heynixie/threads';
+import { THREAD_SUBJECT_TYPE, findAskingThread } from '@heynixie/threads';
 import type { RecordQuery, RecordedMessage } from '@heynixie/threads';
 import { isFromUser } from './is-from-user.ts';
 
@@ -26,7 +26,13 @@ export async function probeOwnTurn(
 ): Promise<boolean> {
   const threadID = findAskingThread(action.cause);
 
-  if (threadID === null) {
+  // A script acts on a thread of its own and can outlive the turn that began it, and no read says when
+  // it began.
+  const isScripts = action.cause.some(
+    (subject) => subject.type === THREAD_SUBJECT_TYPE && subject.id !== threadID,
+  );
+
+  if (threadID === null || isScripts) {
     return false;
   }
 

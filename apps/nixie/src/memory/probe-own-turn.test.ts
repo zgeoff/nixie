@@ -144,6 +144,17 @@ test('it says no for an action that no open turn of a thread asked for', async (
   expect([withoutTurn, withoutThread]).toStrictEqual([false, false]);
 });
 
+test('it says no for an action of a script, which can outlive the turn that began it', async () => {
+  const ctx = await setupTest([[990, 'user']]);
+
+  const isOwn = await ctx.probe(ctx.turn, {
+    ...ctx.asking,
+    cause: [{ type: 'threads.thread', id: 'script-1' }, ...ctx.asking.cause],
+  });
+
+  expect(isOwn).toBe(false);
+});
+
 test('it says no for an action that an earlier turn asked for and the user approved in this one', async () => {
   const ctx = await setupTest([[990, 'user']]);
   const isOwn = await ctx.probe(ctx.turn, { ...ctx.asking, startedSeq: 900 });

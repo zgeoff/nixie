@@ -128,6 +128,35 @@ test('it opens with every pinned item, and gives a match a block of its own, eac
   ]);
 });
 
+test('it names an item behind each gist and each sub-topic of the index as a source', () => {
+  const ctx = setupTest();
+
+  const blocks = collectContextBlocks(
+    {
+      ...ctx.none,
+      index: [
+        {
+          subject: 'owner',
+          topic: 'Pets',
+          count: 9,
+          isFolded: true,
+          gists: [{ itemID: toItemID('item-a'), shortID: 'iaaaa', gist: 'fish food' }],
+          subTopics: [
+            { name: 'Fish', count: 6, itemID: toItemID('item-a') },
+            { name: 'Marmalade', count: 3, itemID: toItemID('item-b') },
+          ],
+        },
+      ],
+    },
+    ctx.view,
+  );
+
+  expect(blocks.find((block) => block.title === 'Memory index')?.sources).toStrictEqual([
+    { type: 'memory.item', id: 'item-a' },
+    { type: 'memory.item', id: 'item-b' },
+  ]);
+});
+
 test('it says as a transcript opens that nothing is pinned', () => {
   const ctx = setupTest();
   const blocks = collectContextBlocks(ctx.none, ctx.view);
