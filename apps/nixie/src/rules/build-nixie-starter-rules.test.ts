@@ -910,7 +910,7 @@ test('it retires a skill of the assistant without asking, though that cannot be 
     kind: 'done',
     actionID: expect.any(String),
     value: { name: 'garden', retired: true },
-    sources: [],
+    sources: [{ type: 'skills.skill', id: expect.any(String) }],
     changed: 'garden',
   });
 });
