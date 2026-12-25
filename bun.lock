@@ -395,6 +395,7 @@
         "@heynixie/v1-code": "workspace:*",
         "@heynixie/v1-conversation": "workspace:*",
         "@heynixie/v1-definitions": "workspace:*",
+        "@heynixie/v1-devices": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
         "@heynixie/v1-loop": "workspace:*",
         "@heynixie/v1-memory": "workspace:*",
@@ -407,6 +408,7 @@
       },
       "devDependencies": {
         "@heynixie/agent": "workspace:*",
+        "@heynixie/devices": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
@@ -477,6 +479,20 @@
       },
       "devDependencies": {
         "@heynixie/instructions": "workspace:*",
+      },
+    },
+    "migration/v1-devices": {
+      "name": "@heynixie/v1-devices",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/devices": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+      },
+      "devDependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "tiny-invariant": "catalog:",
       },
     },
     "migration/v1-import": {
@@ -686,6 +702,7 @@
       "name": "@heynixie/devices",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/events": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@simplewebauthn/server": "catalog:",
         "kysely": "catalog:",
@@ -694,7 +711,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@heynixie/events": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -1481,6 +1497,8 @@
     "@heynixie/v1-conversation": ["@heynixie/v1-conversation@workspace:migration/v1-conversation"],
 
     "@heynixie/v1-definitions": ["@heynixie/v1-definitions@workspace:migration/v1-definitions"],
+
+    "@heynixie/v1-devices": ["@heynixie/v1-devices@workspace:migration/v1-devices"],
 
     "@heynixie/v1-import": ["@heynixie/v1-import@workspace:migration/v1-import"],
 

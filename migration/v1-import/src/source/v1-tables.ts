@@ -73,7 +73,7 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['notebook_notes', { kind: 'feature', feature: 'notebook' }],
   ['notebook_versions', { kind: 'feature', feature: 'notebook' }],
   ['oauth_clients', { kind: 'no-feature-yet', feature: 'connections' }],
-  ['passkeys', { kind: 'not-supported', feature: 'sign-in' }],
+  ['passkeys', { kind: 'feature', feature: 'devices' }],
   ['pause_exemptions', { kind: 'no-feature-yet', feature: 'pause and recovery' }],
   ['personas', { kind: 'feature', feature: 'instructions' }],
   ['phone_send_claims', { kind: 'no-feature-yet', feature: 'phone calls and texts' }],

@@ -4,6 +4,7 @@ import { openRootKeyRing, openSqliteStore } from '@heynixie/store-sqlite';
 import { v1Code } from '@heynixie/v1-code';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { v1Definitions } from '@heynixie/v1-definitions';
+import { v1Devices } from '@heynixie/v1-devices';
 import { createKernelTarget } from '@heynixie/v1-import';
 import type { ImportPlan, ImportTarget } from '@heynixie/v1-import';
 import { v1Loop } from '@heynixie/v1-loop';
@@ -86,6 +87,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         buildStarterRulesImporter(readActors),
         v1Conversation(),
         v1Loop(),
+        v1Devices(),
         v1Memory(),
         v1Notebook(),
         v1Reminders(),
