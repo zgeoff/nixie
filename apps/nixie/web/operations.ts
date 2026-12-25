@@ -578,7 +578,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the files nixie keeps, the last saved first, each with its name, type and size, when it was saved and what it was made with. Pass the next of a page as after for the page that follows. A file whose record is damaged has no name.
+    // Lists the files that features saved, the last saved first, each with its name, type and size, when it was saved and what it was made with. Pass the next of a page as after for the page that follows. It leaves out uploads and files whose record is damaged, unless you pass file or madeWith. A damaged one then has no name.
     // effects: files.list
     readonly 'files.list': {
       readonly input: {
