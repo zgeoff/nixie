@@ -10,7 +10,9 @@ export function defineSkillsKit(versions: Pick<SkillVersions, 'migrations'>) {
     name: 'skills',
     subjects: {
       skill: { shortIDPrefix: SKILL_SHORT_ID_PREFIX, forget: 'plain' },
-      switch: { shortIDPrefix: 'sks', forget: 'plain' },
+
+      // Its events hold no words, so there is nothing to erase.
+      switch: { shortIDPrefix: 'sks', forget: 'never' },
     },
     migrations: [...versions.migrations],
   });
