@@ -288,7 +288,7 @@ already began with input that reads differently, it answers what became of the f
   left out and reported. The start refuses `toolWording` with a field that the operation lacks, a
   name that a model API refuses, or one name twice. Words for an operation that isn't installed
   count for nothing, so a distribution can leave a feature out and keep its `toolWording`.
-- In `toolWording`, `alongside` maps another operation's name to a sentence. The sentence ends the
+- In `toolWording`, `alongside` holds a sentence by another operation's name. The sentence ends the
   tool's description while the thread has that operation's tool too. In `execute` it ends the
   function's description while a script can call that operation too.
 
