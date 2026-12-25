@@ -2,6 +2,7 @@ import type { JsonObject, WriteTx } from '@heynixie/kernel';
 import { KEEP_SEEN_MS, SEEN_KIND } from '../constants.ts';
 import type { GoogleScope, ItemType } from '../types.ts';
 import { buildItemDigest } from './build-item-digest.ts';
+import { readItemID } from './read-item-id.ts';
 import { readItemRow } from './read-item-row.ts';
 
 export interface SeenItem<Type extends ItemType = ItemType> {
@@ -39,7 +40,9 @@ export async function writeSeen<const Type extends ItemType>(
     return row.item_id;
   }
 
-  const id = row === null ? givenID : await readKeptID(tx, item.type, row.item_id);
+  const knownID = await readItemID(tx, item);
+
+  const id = knownID ?? givenID;
   const subject = id === undefined ? tx.newSubject(item.type) : { type: item.type, id };
 
   await tx.append({
@@ -51,15 +54,4 @@ export async function writeSeen<const Type extends ItemType>(
   });
 
   return subject.id;
-}
-
-// One that you forgot comes back as a new item.
-async function readKeptID(
-  tx: Pick<WriteTx<GoogleScope>, 'readSubjectState'>,
-  type: ItemType,
-  id: string,
-): Promise<string | undefined> {
-  const state = await tx.readSubjectState({ type, id });
-
-  return state === 'present' ? id : undefined;
 }

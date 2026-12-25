@@ -47,7 +47,14 @@ export const mailProjection: Projection<GoogleTables> = {
 
       await db
         .updateTable('google_sent')
-        .set({ thread_digest: sent.threadDigest, event_id: event.eventID, seq: event.seq })
+        .set({
+          thread_digest: sent.threadDigest,
+          event_id: event.eventID,
+          seq: event.seq,
+
+          // A poll may have passed its queued event.
+          is_read: 0,
+        })
         .where('message_id', '=', event.subject.id)
         .execute();
 
