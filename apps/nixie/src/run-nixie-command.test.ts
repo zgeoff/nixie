@@ -2801,6 +2801,7 @@ test('it answers health with each part once a start has checked it', async () =>
         { part: 'backups', isReady: true, note: 'backups are off' },
         { part: 'turns', isReady: true },
         { part: 'models', isReady: true },
+        { part: 'google', isReady: true },
         { part: 'work', isReady: true },
       ],
     },
@@ -2848,6 +2849,7 @@ test('it names the sandboxes in its health when their host is away as nixie star
       { part: 'backups', isReady: true, note: 'backups are off' },
       { part: 'turns', isReady: true },
       { part: 'models', isReady: true },
+      { part: 'google', isReady: true },
       { part: 'work', isReady: true },
     ],
   });
