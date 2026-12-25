@@ -34,13 +34,10 @@ export interface TestLockClient {
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
-// The browser's half of the locks: its own key pair, in the formats that the web client writes.
+// The browser's half of the locks: its own key pair, in the formats that the web client writes. Up
+// to 4 clients created in a row have different pairs, and then the pairs come round again.
 export function createTestLockClient(modulusBits = 3072): TestLockClient {
-  const pair = generateKeyPairSync('rsa', {
-    modulusLength: modulusBits,
-    publicKeyEncoding: { type: 'spki', format: 'der' },
-    privateKeyEncoding: { type: 'pkcs8', format: 'der' },
-  });
+  const pair = takeKeyPair(modulusBits);
 
   return {
     publicKey: pair.publicKey.toString('base64url'),
@@ -86,6 +83,36 @@ export function createTestLockClient(modulusBits = 3072): TestLockClient {
       }
     },
   };
+}
+
+interface KeyPair {
+  readonly publicKey: Buffer;
+  readonly privateKey: Buffer;
+}
+
+// More than the clients that any one test creates.
+const PAIRS_PER_SIZE = 4;
+
+// The pairs made so far for each key size. Making one takes longer than the rest of a test.
+const pairs = new Map<number, KeyPair[]>();
+
+function takeKeyPair(modulusBits: number): KeyPair {
+  const made = pairs.get(modulusBits) ?? [];
+  const oldest = made.length < PAIRS_PER_SIZE ? undefined : made.shift();
+  const pair = oldest ?? createKeyPair(modulusBits);
+
+  made.push(pair);
+  pairs.set(modulusBits, made);
+
+  return pair;
+}
+
+function createKeyPair(modulusBits: number): KeyPair {
+  return generateKeyPairSync('rsa', {
+    modulusLength: modulusBits,
+    publicKeyEncoding: { type: 'spki', format: 'der' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'der' },
+  });
 }
 
 function deriveWrapKey(holder: CopyHolder, salt: string): Uint8Array {

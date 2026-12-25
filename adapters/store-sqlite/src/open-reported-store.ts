@@ -2,6 +2,7 @@ import { statSync } from 'node:fs';
 import type { Store } from '@heynixie/storage';
 import { createStore } from '@heynixie/storage';
 import { Kysely, sql } from 'kysely';
+import type { Dialect } from 'kysely';
 import invariant from 'tiny-invariant';
 import { openWriterLock } from './open-writer-lock.ts';
 import type { HeldWriterLock } from './open-writer-lock.ts';
@@ -38,6 +39,9 @@ export interface ReportedStoreOptions {
 
   // How long a query waits while another program locks the store. Left out, it is 5 seconds.
   readonly busyTimeoutMs?: number;
+
+  // Makes what runs the queries. Left out, a thread of its own runs them.
+  readonly buildDialect?: typeof buildSqliteWorkerDialect;
 }
 
 // Holds the writer lock for as long as the store is open. Queries run on a worker thread, so a long
@@ -67,8 +71,18 @@ export async function openReportedStore(
   }
 
   const ended = Promise.withResolvers<void>();
+  const buildDialect = options.buildDialect ?? buildSqliteWorkerDialect;
 
-  const opened = await openDatabase(path, lock.realPath, ended.resolve, options.busyTimeoutMs);
+  const opened = await openDatabase(path, () =>
+    buildDialect(
+      lock.realPath,
+      {
+        secureDelete: true,
+        ...(options.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: options.busyTimeoutMs }),
+      },
+      ended.resolve,
+    ),
+  );
 
   if (opened.kind !== 'opened') {
     release();
@@ -79,8 +93,8 @@ export async function openReportedStore(
   const store = createStore({
     db: opened.db,
     openReader: () =>
-      new Kysely<unknown>({ dialect: buildSqliteWorkerDialect(lock.realPath, { readonly: true }) }),
-    openScratch: () => new Kysely<unknown>({ dialect: buildSqliteWorkerDialect(':memory:') }),
+      new Kysely<unknown>({ dialect: buildDialect(lock.realPath, { readonly: true }) }),
+    openScratch: () => new Kysely<unknown>({ dialect: buildDialect(':memory:') }),
     onCommitHookError: options.onCommitHookError,
   });
 
@@ -113,19 +127,11 @@ function readLinkCount(realPath: string): number {
 // Secure delete overwrites deleted content, so an erased value leaves no trace in free pages.
 async function openDatabase(
   path: string,
-  realPath: string,
-  onEnded: () => void,
-  busyTimeoutMs: number | undefined,
+  buildDialect: () => Dialect,
 ): Promise<
   { kind: 'opened'; db: Kysely<unknown> } | Extract<OpenStore, { kind: 'locked' | 'unreadable' }>
 > {
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(
-      realPath,
-      { secureDelete: true, ...(busyTimeoutMs === undefined ? {} : { busyTimeoutMs }) },
-      onEnded,
-    ),
-  });
+  const db = new Kysely<unknown>({ dialect: buildDialect() });
 
   try {
     const journal = await sql`pragma journal_mode`.execute(db);

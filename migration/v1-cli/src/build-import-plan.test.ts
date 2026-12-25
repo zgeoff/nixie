@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { field } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
-import { buildListedNixie, startNixieHost, systemIDs } from '@heynixie/nixie';
-import { buildScriptedModels } from '@heynixie/nixie/test-utils';
+import { buildListedNixie, systemIDs } from '@heynixie/nixie';
+import { buildScriptedModels, startInlineNixie } from '@heynixie/nixie/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, convertV1Rules } from '@heynixie/v1-rules';
 import { buildMockV1RuleSource } from '@heynixie/v1-rules/test-utils';
@@ -17,7 +17,7 @@ import { collectToolRenames } from './collect-tool-renames.ts';
 import { copyCombinedV1Import } from './test-utils/copy-combined-v1-import.ts';
 import type { CombinedV1Rules } from './test-utils/copy-combined-v1-import.ts';
 
-type NixieModel = NonNullable<Parameters<typeof startNixieHost>[1]['model']>;
+type NixieModel = NonNullable<Parameters<typeof startInlineNixie>[1]['model']>;
 
 // Copies the combined v1 import, or runs one with the test's own v1 rules, then starts it as nixie
 // start does, on the test's own clock from the import's time, with a scripted model and no prices.
@@ -42,9 +42,9 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
     harness: () => scripted.provider,
   };
 
-  // Starts the imported store as nixie start does.
+  // Starts the imported store as nixie start does, with its queries on the test's own thread.
   const startNixie = async (parts: { readonly origin?: string } = {}) => {
-    const started = await startNixieHost(
+    const started = await startInlineNixie(
       { dataPath, rootKeyPath, homeZone: copy.fixture.ownerZone },
       {
         ...parts,

@@ -7,8 +7,8 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
+import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
 import { copyImportedJourneyStore } from './copy-imported-journey-store.ts';
@@ -64,7 +64,7 @@ async function setupTest() {
       return owner.id;
     },
     startHost: async (store: InstalledStore) => {
-      const started = await startNixieHost(
+      const started = await startInlineNixie(
         { ...store, homeZone: 'UTC' },
         {
           clock,
