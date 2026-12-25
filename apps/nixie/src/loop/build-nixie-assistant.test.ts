@@ -2652,7 +2652,7 @@ test('it lists a change that waits for you among the proposals about a prompt', 
     reason: 'Two plants share the name bluebell.',
   });
 
-  const listed = await ctx.callTool('proposals_list', { family: 'prompt' });
+  const listed = await ctx.callTool('proposals_list', { tool: 'instructions_edit' });
 
   expect(listed).toContain('in the prompt of the conversation');
 });
