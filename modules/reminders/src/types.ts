@@ -1,24 +1,37 @@
-import type { Actor } from '@heynixie/kernel';
-import type { FeatureTimers, ReadZone } from '@heynixie/timers';
+import type { FeatureTimers, ReadZone, Schedule } from '@heynixie/timers';
 
-export interface ReminderOccurrence {
-  readonly reminderID: string;
-  readonly occurrenceID: string;
-  readonly dueAtMs: number;
+// When a reminder comes: once, at a time, or again and again.
+export type ReminderWhen = { readonly at: number } | { readonly schedule: Schedule };
+
+export interface ReminderContent {
+  readonly name: string;
+  readonly note: string;
+  readonly when: ReminderWhen;
 }
-
-// What a reminder needs of the timers service: a time it can set, move and take back.
-export type ReminderTimers = Pick<FeatureTimers, 'at' | 'cancel'>;
 
 export interface ReminderOptions {
   // The thread that each reminder comes to, such as the conversation's.
   readonly threadID: string;
 
-  // The owner's IANA zone, read as each reminder is delivered, for the time a late one was set for.
+  // The user's IANA zone now.
   readonly readZone: ReadZone;
 
-  // Whether an actor sees every reminder, as the owner does, or only the ones it set.
-  readonly seesAll: (actor: Actor) => boolean;
+  // The least time between two times of a repeat.
+  readonly minGapMinutes: number;
+
+  // The time that a schedule set now counts from, or null for now. Only an import passes it, so a
+  // time that came due while it ran still comes.
+  readonly readCarriedAfterMs?: () => number | null;
+}
+
+export interface ReminderPorts extends Pick<
+  ReminderOptions,
+  'readZone' | 'minGapMinutes' | 'readCarriedAfterMs'
+> {
+  readonly timers: Pick<
+    FeatureTimers,
+    'at' | 'repeat' | 'cancel' | 'skip' | 'postpone' | 'checkPostpone' | 'readNext'
+  >;
 }
 
 // State.
@@ -27,15 +40,23 @@ export type ReminderState = 'scheduled' | 'delivered' | 'cancelled';
 
 interface ReminderItemsTable {
   reminder_id: string;
-  occurrence_id: string;
-  owner_id: string;
-  set_event_id: string;
-  due_at_ms: number;
+
+  // The newest set or edit, which holds the words and the time.
+  content_event_id: string;
+  repeats: 0 | 1;
+
+  // A repeat stays scheduled each time it comes.
   state: ReminderState;
-  receipt_event_id: string | null;
-  receipt_seq: number | null;
   created_at_ms: number;
-  settled_at_ms: number | null;
+
+  // Of the first set, so an edit keeps the place on the list.
+  set_seq: number;
+
+  // Of a one-time reminder.
+  delivered_at_ms: number | null;
+
+  // JSON: the last 3 times it came, oldest first.
+  recent_ms: string;
 }
 
 export interface RemindersTables {
@@ -50,50 +71,14 @@ export interface RemindersScope {
 
 export type ReminderRow = Readonly<ReminderItemsTable>;
 
-export interface ReminderView {
-  readonly reminderID: string;
-  readonly occurrenceID: string;
-  readonly ownerID: string;
-  readonly text: string;
-  readonly dueAtMs: number;
-  readonly state: ReminderState;
-  readonly receipt: string | null;
-  readonly createdAtMs: number;
-  readonly settledAtMs: number | null;
-}
-
-// Events. Every event's subject is { type: 'reminders.reminder', id: reminderID }. These payloads are the
-// public import surface: an importer appends them through the event log and the projection builds
-// the same rows a live install would.
-
-export interface ReminderSetPayload {
-  readonly reminderID: string;
-  readonly occurrenceID: string;
-  readonly ownerID: string;
-  readonly text: string;
-  readonly dueAtMs: number;
-}
-
-export interface ReminderRescheduledPayload {
-  readonly occurrenceID: string;
-  readonly dueAtMs: number;
-}
-
-export interface ReminderDeliveredPayload {
-  readonly occurrenceID: string;
-
-  // null for an occurrence imported as already delivered, which has no receipt in this install.
-  readonly receipt: string | null;
-}
-
-export interface ReminderCancelledPayload {
-  readonly occurrenceID: string;
-}
+// Events. Every event's subject is the reminder. These payloads are the public import surface: an
+// importer appends them through the event log, and the projection builds the same rows a live install
+// would.
 
 export type ReminderEvent =
-  | { readonly kind: 'reminders.set'; readonly payload: ReminderSetPayload }
-  | { readonly kind: 'reminders.rescheduled'; readonly payload: ReminderRescheduledPayload }
-  | { readonly kind: 'reminders.delivered'; readonly payload: ReminderDeliveredPayload }
-  | { readonly kind: 'reminders.cancelled'; readonly payload: ReminderCancelledPayload };
+  | { readonly kind: 'reminders.set'; readonly payload: ReminderContent }
+  | { readonly kind: 'reminders.edited'; readonly payload: ReminderContent }
+  | { readonly kind: 'reminders.delivered' }
+  | { readonly kind: 'reminders.cancelled' };
 
 export type ReminderEventKind = ReminderEvent['kind'];

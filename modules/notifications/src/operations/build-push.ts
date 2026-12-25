@@ -56,6 +56,8 @@ export function buildPush(kit: NotificationsKit, options: NotificationsOptions) 
         destinations: [],
         widensAccess: false,
         contacts: origin === null ? [] : [origin],
+        uses: [],
+        price: 0,
       };
     },
     describe: () => ({

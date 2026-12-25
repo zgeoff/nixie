@@ -51,9 +51,9 @@ export function createCalls(options: CallsOptions) {
 
     // The key and the settings hold no word of the user, and a forget would leave the key behind.
     subjects: {
-      call: { shortIDPrefix: 'cal' },
-      speech: { shortIDPrefix: 'csp', neverForgotten: true },
-      settings: { shortIDPrefix: 'cst', neverForgotten: true },
+      call: { shortIDPrefix: 'cal', forget: 'plain' },
+      settings: { shortIDPrefix: 'cst', forget: 'never' },
+      speech: { shortIDPrefix: 'csp', forget: 'never' },
     },
     migrations: [...settings.migrations, { name: 'create-calls', up: createCallsTables }],
     uses: {

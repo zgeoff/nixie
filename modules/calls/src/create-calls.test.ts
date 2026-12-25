@@ -282,11 +282,12 @@ test('it ends the call at once when the service refuses the key', async () => {
   ctx.speech.setNext('key-refused');
 
   const browser = await ctx.join(callID);
-  const calls = await ctx.listCalls();
 
-  expect({ calls, last: browser.sent.at(-1) }).toStrictEqual({
-    calls: [expect.objectContaining({ callID, endedBy: 'dropped' })],
-    last: 'key-refused',
+  await ctx.settle();
+
+  expect({ endedBy: await ctx.readEndedBy(), sent: browser.sent }).toStrictEqual({
+    endedBy: 'dropped',
+    sent: ['key-refused', 'ended:dropped'],
   });
 });
 

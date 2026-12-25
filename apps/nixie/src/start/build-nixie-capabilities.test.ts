@@ -109,9 +109,11 @@ test("it offers the conversation's model and a task's model their tools by name,
       'proposals_list',
       'proposals_withdraw',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'results_read',
       'rules_grant',
       'rules_list',
@@ -157,9 +159,11 @@ test("it offers the conversation's model and a task's model their tools by name,
       'notebook_write',
       'proposals_withdraw',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'results_read',
       'skills_edit',
       'skills_read',
@@ -236,9 +240,11 @@ test("it offers the conversation's model and a task's model their tools by name,
       'proposals_list',
       'proposals_withdraw',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'results_read',
       'rules_grant',
       'rules_list',
@@ -283,9 +289,11 @@ test("it offers the conversation's model and a task's model their tools by name,
       'notebook_write',
       'proposals_withdraw',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'results_read',
       'skills_edit',
       'skills_read',
@@ -323,7 +331,9 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'time_now',
     'reminders_set',
     'reminders_list',
-    'reminders_reschedule',
+    'reminders_edit',
+    'reminders_skip',
+    'reminders_snooze',
     'reminders_cancel',
     'memory_remember',
     'memory_edit',
@@ -411,7 +421,9 @@ test('it gives the conversation and a task their operations in order, the code o
       'conversation.quiet',
       'reminders.set',
       'reminders.list',
-      'reminders.reschedule',
+      'reminders.edit',
+      'reminders.skip',
+      'reminders.snooze',
       'reminders.cancel',
       'memory.remember',
       'memory.edit',
@@ -469,7 +481,9 @@ test('it gives the conversation and a task their operations in order, the code o
       'conversation.quiet',
       'reminders.set',
       'reminders.list',
-      'reminders.reschedule',
+      'reminders.edit',
+      'reminders.skip',
+      'reminders.snooze',
       'reminders.cancel',
       'memory.remember',
       'memory.edit',
@@ -495,6 +509,31 @@ test('it gives the conversation and a task their operations in order, the code o
   });
 });
 
+test('it gives a call what the conversation starts with, the record of a thread and the calls, what starts a task, and the goodbye', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(true);
+
+  expect(capabilities.forKind('calls')).toStrictEqual([
+    'notebook.write',
+    'notebook.edit',
+    'notebook.read',
+    'notebook.find',
+    'skills.read',
+    'time.now',
+    'reminders.set',
+    'reminders.list',
+    'memory.remember',
+    'memory.edit',
+    'memory.recall',
+    'tasks.create',
+    'tasks.list',
+    'tasks.message',
+    'threads.read',
+    'calls.list',
+    'calls.goodbye',
+  ]);
+});
+
 test('it keeps code runs from the conversation and a task with no code runner, and lets both send you a file', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(false);
@@ -510,7 +549,7 @@ test('it keeps code runs from the conversation and a task with no code runner, a
   });
 });
 
-test('it keeps from you only what a task, the host command and sign-in do, starting a script, taking back a question, reading back what tools returned, a rule that nixie suggests, a push to a browser, a ring, a brief and a goodbye of a call, the triggers a wait names, and the look at a picture, which only a model needs', () => {
+test('it keeps from you only what a task, the host command and sign-in do, starting a script, taking back a question, reading back what tools returned, a rule that nixie suggests, a push to a browser, a ring, a brief, the list and a goodbye of a call, the triggers a wait names, and the look at a picture, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -531,6 +570,7 @@ test('it keeps from you only what a task, the host command and sign-in do, start
     'notifications.push',
     'calls.ring',
     'calls.brief',
+    'calls.list',
     'calls.goodbye',
     'files.look',
     'devices.issue-operator-code',

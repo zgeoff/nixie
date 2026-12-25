@@ -59,7 +59,7 @@ export const CALLS_STORY: StoryPart = {
     await writeAnsweredRing(nixie, phone);
     await writeRing(nixie);
 
-    await nixie.actOn(phone, 'calls.decline', { callID: await readNewestCall(nixie) });
+    await nixie.actOn(phone, 'calls.decline', { callID: await readRingingCall(nixie) });
 
     await writeRing(nixie);
 
@@ -67,10 +67,7 @@ export const CALLS_STORY: StoryPart = {
 
     await nixie.runWorker('calls.end-rings');
   },
-  reads: [
-    { operation: 'calls.read', input: {} },
-    { operation: 'calls.list', input: {} },
-  ],
+  reads: [{ operation: 'calls.read', input: {} }],
 };
 
 const CONVERSATION = 'threads.conversation-1';
@@ -153,7 +150,7 @@ async function runTalk(
 async function writeAnsweredRing(nixie: StoryNixie, sessionID: string): Promise<void> {
   await writeRing(nixie);
 
-  const callID = await readNewestCall(nixie);
+  const callID = await readRingingCall(nixie);
 
   await nixie.actOn(sessionID, 'calls.answer', { callID, tabID: 'tab-phone-1' });
 
@@ -197,14 +194,14 @@ async function countPushes(nixie: StoryNixie): Promise<number> {
     .filter((record) => record.sends.some((send) => send.outcome === 'done')).length;
 }
 
-const callList = z.object({ calls: z.array(openedCall) });
+const callsRead = z.object({ call: openedCall.nullable() });
 
-async function readNewestCall(nixie: StoryNixie): Promise<string> {
-  const listed = await nixie.act('calls.list', {});
+async function readRingingCall(nixie: StoryNixie): Promise<string> {
+  const read = await nixie.act('calls.read', {});
 
-  const newest = callList.parse(listed).calls.at(0);
+  const call = callsRead.parse(read).call;
 
-  invariant(newest !== undefined, 'the story has a call');
+  invariant(call !== null, 'nixie rings');
 
-  return newest.callID;
+  return call.callID;
 }

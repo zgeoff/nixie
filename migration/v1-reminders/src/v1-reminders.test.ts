@@ -10,7 +10,7 @@ import { v1Reminders } from './v1-reminders.ts';
 async function setupTest() {
   const staged = await createStagedStore();
 
-  const importer = v1Reminders();
+  const importer = v1Reminders({ ownerZone: 'UTC', readNowMs: () => 0, carryAfterMs: () => {} });
   const opened: { close: () => void }[] = [];
 
   onTestFinished(() => {
@@ -138,7 +138,7 @@ test('it imports a pending, overdue, delivered, skipped and cancelled reminder, 
   }).toStrictEqual({
     refusals: [],
     report: {
-      counts: { pending: 2, overdue: 1, delivered: 1, skipped: 1, cancelled: 1 },
+      counts: { pending: 2, overdue: 1, repeating: 0, delivered: 1, skipped: 1, cancelled: 1 },
       excluded: [
         {
           table: 'trigger_definitions',
@@ -285,33 +285,33 @@ test('it folds into one pending timer at the original due time for each pending 
     reminders: [
       {
         reminder_id: 'aaaaaaaa-0000-4000-8000-000000000051',
-        owner_id: ctx.target.actors.assistantID,
-        due_at_ms: Date.parse('2026-12-16T01:00:00.000Z'),
+        repeats: 0,
         state: 'scheduled',
+        recent_ms: '[]',
       },
       {
         reminder_id: 'aaaaaaaa-0000-4000-8000-000000000052',
-        owner_id: ctx.target.actors.assistantID,
-        due_at_ms: Date.parse('2026-12-16T05:00:00.000Z'),
+        repeats: 0,
         state: 'scheduled',
+        recent_ms: '[]',
       },
       {
         reminder_id: 'aaaaaaaa-0000-4000-8000-000000000053',
-        owner_id: ctx.target.actors.assistantID,
-        due_at_ms: Date.parse('2026-12-16T00:30:00.000Z'),
+        repeats: 0,
         state: 'delivered',
+        recent_ms: `[${String(Date.parse('2026-12-16T00:30:02.000Z'))}]`,
       },
       {
         reminder_id: 'aaaaaaaa-0000-4000-8000-000000000054',
-        owner_id: ctx.target.actors.assistantID,
-        due_at_ms: Date.parse('2026-12-16T03:00:00.000Z'),
+        repeats: 0,
         state: 'cancelled',
+        recent_ms: '[]',
       },
     ],
   });
 });
 
-test('it names the assistant as setter of a reminder v1 set in the conversation and the system for one v1 moved in at start-up, and gives both to the assistant', async () => {
+test('it names the assistant as setter of a reminder v1 set in the conversation and the system for one v1 moved in at start-up', async () => {
   const ctx = await setupTest();
 
   await ctx.importReminders(
@@ -341,24 +341,10 @@ test('it names the assistant as setter of a reminder v1 set in the conversation 
   await ctx.syncProjections();
 
   const events = await ctx.readEvents();
-  const rows = await ctx.readReminderRows();
 
-  expect({
-    setters: events.filter((event) => event.kind === 'reminders.set').map((event) => event.actorID),
-    owners: rows.map((row) => ({ reminderID: row.reminder_id, ownerID: row.owner_id })),
-  }).toStrictEqual({
-    setters: [ctx.target.actors.assistantID, ctx.target.actors.systemID],
-    owners: [
-      {
-        reminderID: 'aaaaaaaa-0000-4000-8000-000000000061',
-        ownerID: ctx.target.actors.assistantID,
-      },
-      {
-        reminderID: 'aaaaaaaa-0000-4000-8000-000000000062',
-        ownerID: ctx.target.actors.assistantID,
-      },
-    ],
-  });
+  expect(
+    events.filter((event) => event.kind === 'reminders.set').map((event) => event.actorID),
+  ).toStrictEqual([ctx.target.actors.assistantID, ctx.target.actors.systemID]);
 });
 
 test('it keeps the v1 short ID, so the reminder resolves by it', async () => {
@@ -435,7 +421,7 @@ test.each([
     stray: 'a reminders event about a reminder v1 does not have',
     kind: 'reminders.cancelled',
     subject: { type: 'reminders.reminder', id: 'aaaaaaaa-0000-4000-8000-000000000099' },
-    payload: { occurrenceID: 'o-99' },
+    payload: {},
   },
   {
     stray: 'a timer under the reminders topic that no imported reminder set',

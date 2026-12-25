@@ -197,10 +197,7 @@ export function buildNixieFeatures(
 
   // Each source adds itself here, with the page where the user deals with it.
   const notifications = createNotifications({
-    sources: [
-      { label: 'Approvals', page: '/approvals', ...ruling.waiting },
-      { label: 'Models', page: '/models', ...modelChoice.readWaiting },
-    ],
+    sources: [{ label: 'Approvals', page: '/approvals', ...ruling.waiting }],
     origin,
     readZone,
     pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,

@@ -18,6 +18,17 @@ test('it names a call that still runs by its tool alone, because only its end sa
   expect(text).toBe('locker_write');
 });
 
+test.each(['refused', 'failed', 'unknown'] as const)(
+  'it names a %s call by its tool and outcome alone, because nothing marks its private words',
+  (outcome) => {
+    const text = formatCalls([
+      { name: 'locker_write', input: '{"code":"4412"}', outcome, result: 'the code is 4411 now' },
+    ]);
+
+    expect(text).toBe(`locker_write ${outcome}`);
+  },
+);
+
 test('it names a private call by its tool and outcome alone', () => {
   const text = formatCalls([{ name: 'seeds_find', input: null, outcome: 'done', result: null }]);
 

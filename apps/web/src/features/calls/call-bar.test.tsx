@@ -22,13 +22,14 @@ function setupTest() {
 
   const timer = buildStubTimer();
   const sockets = buildStubSockets<'calls.listen'>();
-  const sound = buildStubCallBrowser(timer.startTimer);
+  const sound = buildStubCallBrowser();
   const microphone = buildStubMicrophone({ permission: 'granted', answer: 'allow' }).microphone;
 
   const nixie = {
     ...stub.nixie,
     now: () => 5000 + timer.now(),
     startTimer: timer.startTimer,
+    startLastingTimer: timer.startTimer,
     openSocket: sockets.openSocket,
   };
 

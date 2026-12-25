@@ -11,6 +11,9 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'notebook_forget',
   'notebook_link',
   'notebook_retire',
+  'reminders_edit',
+  'reminders_skip',
+  'reminders_snooze',
   'rules_propose_mandate',
   'tasks_create',
 ]);

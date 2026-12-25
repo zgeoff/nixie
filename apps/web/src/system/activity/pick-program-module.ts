@@ -4,7 +4,7 @@ import type { WebModule } from '../modules/types.ts';
 // could not be read has no operation, and counts as a program, so nothing goes unsaid.
 export function pickProgramModule(
   operation: string | null,
-  modules: readonly Pick<WebModule, 'name' | 'programOperations'>[],
+  modules: readonly Pick<WebModule<string>, 'name' | 'programOperations'>[],
 ): string | null {
   const runner = modules.find(
     (module) =>

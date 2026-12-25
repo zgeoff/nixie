@@ -58,6 +58,9 @@ export interface NixieRunner {
   readonly readSkippedMs: () => number;
   readonly advanceClock: (skipMs: number) => void;
 
+  // Moves the clock that the next start gets. nixie must be down.
+  readonly advanceClockWhileOff: (skipMs: number) => void;
+
   // Makes nixie's check of the sandbox host fail, or pass again. It holds until a reset.
   readonly updateSandboxHost: (state: 'on' | 'off') => Promise<void>;
 
@@ -214,6 +217,11 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
         writeKept(running.skippedMs);
         throw error;
       }
+    },
+    advanceClockWhileOff: (skipMs) => {
+      writeKept(running.skippedMs + skipMs);
+
+      running.skippedMs += skipMs;
     },
     updateSandboxHost: (state) =>
       state === 'off' ? writeFile(sandboxHostOffPath, '') : rm(sandboxHostOffPath, { force: true }),

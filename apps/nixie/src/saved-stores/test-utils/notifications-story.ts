@@ -42,7 +42,7 @@ export const NOTIFICATIONS_STORY: StoryPart = {
 
     await nixie.actOn(phone, 'notifications.change-settings', { quietHours: null });
 
-    await writeAskedReminders(nixie, [{ text: 'Net the cherries', hours: 40 }]);
+    await writeAskedReminders(nixie, [{ note: 'Net the cherries', hours: 40 }]);
     await writeNotice(nixie, 2);
 
     const question = await readStoryQuestion(nixie, 'Net the cherries');

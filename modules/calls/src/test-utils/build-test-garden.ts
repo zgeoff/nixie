@@ -49,7 +49,10 @@ export function buildTestGarden() {
 
   const kit = defineFeature<object>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' }, session: { shortIDPrefix: 'gse' } },
+    subjects: {
+      bed: { shortIDPrefix: 'bed', forget: 'plain' },
+      session: { shortIDPrefix: 'gse', forget: 'plain' },
+    },
     migrations: [],
     uses: { work, messages: threads.messages.use({}) },
   });

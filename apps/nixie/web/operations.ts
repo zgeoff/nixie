@@ -142,6 +142,198 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Answers a ring, and this tab then carries the call.
+    // effects: calls.answer
+    readonly 'calls.answer': {
+      readonly input: {
+        // field: id of calls.call
+        readonly callID: string;
+        readonly tabID: string;
+      };
+      readonly output: {
+        // field: id of calls.call
+        readonly callID: string;
+        readonly threadID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'ring-over';
+          };
+    };
+
+    // Changes how calls work, such as the voice, do not disturb or what a minute costs.
+    // effects: calls.change
+    readonly 'calls.change': {
+      readonly input: {
+        readonly model?: string;
+        readonly voice?: string;
+        readonly dollarsPerMinute?: number | null;
+        readonly doNotDisturb?: boolean;
+        readonly ringsInQuietHours?: boolean;
+        readonly ringSeconds?: number;
+        readonly ringsPerHour?: number;
+        readonly reconnectLine?: string;
+        readonly allowanceLine?: string;
+      };
+      readonly output: {
+        readonly model: string;
+        readonly voice: string;
+        readonly dollarsPerMinute: number | null;
+        readonly doNotDisturb: boolean;
+        readonly ringsInQuietHours: boolean;
+        readonly ringSeconds: number;
+        readonly ringsPerHour: number;
+        readonly reconnectLine: string;
+        readonly allowanceLine: string;
+      };
+      readonly refusal: {
+        readonly kind: 'no-voice';
+      };
+    };
+
+    // Keeps your key for Grok Voice, in place of an earlier one, so you can call nixie.
+    // effects: calls.connect
+    readonly 'calls.connect': {
+      readonly input: {
+        readonly key: string;
+      };
+      readonly output: null;
+      readonly refusal: never;
+    };
+
+    // Declines a ring, on every browser.
+    // effects: calls.decline
+    readonly 'calls.decline': {
+      readonly input: {
+        // field: id of calls.call
+        readonly callID: string;
+      };
+      readonly output: {
+        readonly endedBy: 'you' | 'nixie' | 'allowance' | 'missed' | 'declined' | 'dropped';
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'answered';
+          };
+    };
+
+    // Erases your key for Grok Voice, and ends a call that is going on.
+    // effects: calls.disconnect
+    readonly 'calls.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: boolean;
+      readonly refusal: never;
+    };
+
+    // Ends the call, and says who ended it.
+    // effects: calls.hang-up
+    readonly 'calls.hang-up': {
+      readonly input: {
+        // field: id of calls.call
+        readonly callID: string;
+      };
+      readonly output: {
+        readonly endedBy: 'you' | 'nixie' | 'allowance' | 'missed' | 'declined' | 'dropped';
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'locked';
+          };
+    };
+
+    // Opens the sound of a call, for the tab that carries it.
+    // effects: calls.listen
+    readonly 'calls.listen': {
+      readonly input: {
+        // field: id of calls.call
+        readonly callID: string;
+        readonly tabID: string;
+      };
+      readonly output: {
+        // field: id of calls.call
+        readonly callID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'other-tab';
+          };
+    };
+
+    // Gives the call that is going on, the settings of calls and the voices.
+    // effects: calls.read
+    readonly 'calls.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly isConnected: boolean;
+        readonly service: string;
+        readonly origin: string;
+        readonly voices: readonly string[];
+        readonly defaultModel: string;
+        readonly settings: {
+          readonly model: string;
+          readonly voice: string;
+          readonly dollarsPerMinute: number | null;
+          readonly doNotDisturb: boolean;
+          readonly ringsInQuietHours: boolean;
+          readonly ringSeconds: number;
+          readonly ringsPerHour: number;
+          readonly reconnectLine: string;
+          readonly allowanceLine: string;
+        };
+        readonly call: {
+          // field: id of calls.call
+          readonly callID: string;
+          readonly threadID: string;
+          readonly state: 'ringing' | 'connecting' | 'live';
+          readonly isHere: boolean;
+          readonly startedAtMs: number | null;
+          readonly ringEndsAtMs: number | null;
+        } | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Starts a call with the assistant, which this tab carries.
+    // effects: calls.start
+    readonly 'calls.start': {
+      readonly input: {
+        readonly tabID: string;
+      };
+      readonly output: {
+        // field: id of calls.call
+        readonly callID: string;
+        readonly threadID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-connected';
+          }
+        | {
+            readonly kind: 'no-price';
+          }
+        | {
+            readonly kind: 'call-running';
+          }
+        | {
+            readonly kind: 'no-room';
+            readonly period: 'day' | 'week' | 'month';
+            readonly resetsOn: string | null;
+            readonly today: string;
+          };
+    };
+
     // Forgets a code run: erases what it printed, every file it wrote and each message that sent one. Nothing can bring it back.
     // effects: code.forget
     readonly 'code.forget': {
@@ -159,6 +351,18 @@ declare module '@heynixie/contract' {
       readonly refusal: {
         readonly kind: 'not-found';
       };
+    };
+
+    // Returns which of the files named were sent to {{ owner.name }}, in the order you name them. A file that was never sent, or that nixie forgot, is left out.
+    // effects: code.read-sent
+    readonly 'code.read-sent': {
+      readonly input: {
+        readonly fileIDs: readonly string[];
+      };
+      readonly output: {
+        readonly sent: readonly string[];
+      };
+      readonly refusal: never;
     };
 
     // Runs a short program, such as a calculation, a file conversion or a chart, and returns its exit code, its output and the files it wrote, each with a file ID. Use it when an answer needs exact numbers or a made file, and give the file to {{ owner.name }} with files_send. Each call starts in an empty sandbox with no network, no credentials and no way to call your other tools, so pass what it needs in files. It holds Python 3.13 with numpy, pandas, scipy, duckdb, matplotlib with Pillow, openpyxl, pdfplumber and python-docx, Bun, and bash, sqlite, jq, ripgrep, git and the common file and text tools. Nothing can be installed, and it has no ffmpeg, polars or ImageMagick. The program has 512 MiB of memory, so read a CSV over about 90 MB with duckdb and not pandas. It runs 60 s at most, and limit names a limit it reached, with the output so far. The result shows the first 32 KiB of each stream, with the rest as a file.
@@ -181,14 +385,36 @@ declare module '@heynixie/contract' {
         readonly run: string;
         readonly exitCode: number | null;
         readonly signal: string | null;
+        readonly stdout: {
+          // field: outside-text
+          readonly text: string;
+          readonly bytes: number;
+          readonly isCut: boolean;
+          readonly fileID: string | null;
+        };
+        readonly stderr: {
+          // field: outside-text
+          readonly text: string;
+          readonly bytes: number;
+          readonly isCut: boolean;
+          readonly fileID: string | null;
+        };
+        readonly limit: {
+          readonly kind: 'wall_time' | 'memory' | 'killed' | 'output' | 'files';
+          readonly sentence: string;
+        } | null;
+        readonly filesLeftOut: number;
+        readonly seconds: number;
+        readonly files: readonly {
+          // field: file
+          readonly fileID: string;
 
-        // field: outside-text
-        readonly stdout: string;
-
-        // field: outside-text
-        readonly stderr: string;
-        readonly limit: string | null;
-        readonly files: readonly string[];
+          // field: outside-text
+          readonly path: string;
+          readonly bytes: number;
+          readonly mediaType: string;
+        }[];
+        readonly pictures: readonly string[];
       };
       readonly refusal: {
         readonly kind: 'refused';
@@ -196,7 +422,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a download. Use it to hand over a file, such as a chart that code_run made, because {{ owner.name }} sees no file until you send it. Send one file per call. In a task, also name the file's ID in your report, so the conversation can open it. It sends nothing outside nixie, and it refuses a forgotten file.
+    // Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a download. Use it to hand over a file, because {{ owner.name }} sees no file until you send it. Send one file per call. In a task, also name the file's ID in your report, so the conversation can open it. It sends nothing outside nixie, and it refuses a forgotten file.
     // effects: code.send-file
     readonly 'code.send-file': {
       readonly input: {
@@ -208,7 +434,12 @@ declare module '@heynixie/contract' {
         readonly kind: 'sent';
 
         // field: file
-        readonly file: string;
+        readonly fileID: string;
+
+        // field: outside-text
+        readonly name: string;
+        readonly bytes: number;
+        readonly mediaType: string;
       };
       readonly refusal: {
         readonly kind: 'refused';
@@ -639,70 +870,152 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Sets the persona, or the override of one prompt, against the version you read. Leave base null when there is none yet.
-    // effects: instructions.change
-    readonly 'instructions.change': {
-      readonly input:
-        | {
-            readonly kind: 'persona';
-
-            // field: owner-text
-            readonly text: string;
-            readonly base: number | null;
-          }
-        | {
-            readonly kind: 'override';
-            readonly prompt: 'session' | 'task';
-            readonly parts: Readonly<Record<string, string>>;
-            readonly template: string | null;
-            readonly base: number | null;
-          };
+    // Edits one part of a prompt that says how you work, or your persona, and returns the new version. Use it for guidance that a skill or a memory cannot carry. For how you talk with {{ owner.name }}, edit the conversation part of session. Read the text and its version with instructions_read first. The change holds from the next turn on. Each text can hold up to 1,048,576 characters.
+    // effects: instructions.edit
+    readonly 'instructions.edit': {
+      readonly input: {
+        readonly prompt: string;
+        readonly part?: string;
+        readonly version: number | null;
+        readonly body?: string;
+        readonly changes?: readonly {
+          readonly find: string;
+          readonly replace: string;
+          readonly all?: boolean;
+        }[];
+        readonly append?: string;
+        readonly reset?: true;
+        readonly reason?: string;
+      };
       readonly output: {
         readonly version: number;
+        readonly issues: readonly {
+          readonly path: readonly string[];
+          readonly message: string;
+        }[];
       };
       readonly refusal:
         | {
-            readonly code: 'stale';
+            readonly kind: 'stale';
             readonly current: number | null;
           }
         | {
-            readonly code: 'unchanged';
+            readonly kind: 'unchanged';
           }
         | {
-            readonly code: 'damaged';
+            readonly kind: 'no-match';
+            readonly change: number;
+          }
+        | {
+            readonly kind: 'many-matches';
+            readonly change: number;
+            readonly count: number;
+          }
+        | {
+            readonly kind: 'too-long';
+          }
+        | {
+            readonly kind: 'issues';
+            readonly issues: readonly {
+              readonly path: readonly string[];
+              readonly message: string;
+            }[];
+          }
+        | {
+            readonly kind: 'damaged';
             readonly detail: string;
           };
     };
 
-    // Returns the persona and the override of each prompt, each with the version a change names.
-    // effects: instructions.read
-    readonly 'instructions.read': {
+    // Lists the prompts that say how you work, each with its version, whether the words {{ owner.name }} approved are in use, and what became of its safety part. Use it to find the name of a prompt before you read it with instructions_read. The persona is always there, so it is not in the list.
+    // effects: instructions.list
+    readonly 'instructions.list': {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
-        readonly persona: {
-          readonly text: string;
-          readonly version: number;
-        } | null;
-        readonly session: {
-          readonly parts: Readonly<Record<string, string>>;
-          readonly template: string | null;
-          readonly version: number;
-          readonly issues: readonly {
-            readonly path: readonly string[];
-            readonly message: string;
-          }[];
-        } | null;
-        readonly task: {
-          readonly parts: Readonly<Record<string, string>>;
-          readonly template: string | null;
-          readonly version: number;
-          readonly issues: readonly {
-            readonly path: readonly string[];
-            readonly message: string;
-          }[];
-        } | null;
+        readonly prompts: readonly {
+          readonly prompt: string;
+          readonly version: number | null;
+          readonly isHere: boolean;
+          readonly isUsed: boolean;
+          readonly safety: 'built-in' | 'replaced' | 'left-out' | null;
+        }[];
       };
       readonly refusal: never;
+    };
+
+    // Reads your persona, or one of the prompts that say how you work, and returns its version with each part: the built-in text, the text of {{ owner.name }} in its place, and the values that the part may name. Use it before instructions_edit, or when {{ owner.name }} asks how you are told to behave. A part may name the values listed with it, in double curly braces, and no others.
+    // effects: instructions.read
+    readonly 'instructions.read': {
+      readonly input: {
+        readonly prompt: string;
+        readonly version?: number;
+      };
+      readonly output:
+        | {
+            readonly prompt: 'persona';
+            readonly version: number | null;
+
+            // field: owner-text
+            readonly text: string;
+          }
+        | {
+            readonly prompt: string;
+            readonly version: number | null;
+            readonly isUsed: boolean;
+            readonly issues: readonly {
+              readonly path: readonly string[];
+              readonly message: string;
+            }[];
+            readonly safety: 'built-in' | 'replaced' | 'left-out' | null;
+            readonly parts: readonly {
+              readonly builtIn: string | null;
+              readonly yours: string | null;
+              readonly values: readonly string[];
+              readonly name: string;
+            }[];
+            readonly template: {
+              readonly builtIn: string | null;
+              readonly yours: string | null;
+              readonly values: readonly string[];
+            };
+          };
+      readonly refusal:
+        | {
+            readonly kind: 'no-prompt';
+            readonly prompts: readonly string[];
+          }
+        | {
+            readonly kind: 'no-version';
+            readonly current: number | null;
+          };
+    };
+
+    // Returns every version of the persona or a prompt, oldest first, with who made it, when and why.
+    // effects: instructions.versions
+    readonly 'instructions.versions': {
+      readonly input: {
+        readonly prompt: string;
+      };
+      readonly output: {
+        readonly versions: readonly {
+          readonly version: number;
+
+          // field: time
+          readonly atMs: number;
+          readonly actorID: string;
+          readonly reason: string | null;
+          readonly isForgotten: boolean;
+        }[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-prompt';
+            readonly prompts: readonly string[];
+          }
+        | {
+            readonly kind: 'no-version';
+            readonly current: number | null;
+          };
     };
 
     // Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary, who asked, why it was allowed or refused, what it read and how it ended. Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember. A summary is null when it was forgotten or is private. What {{ owner.name }} only looked at is left out.
@@ -3493,7 +3806,70 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Cancels a reminder that is still to come. Use it when {{ owner.name }} no longer wants it. To move it instead, use reminders_reschedule. A reminder that already came or was cancelled stays as it is.
+    // Changes when notifications come. What is left out stays as it is.
+    // effects: notifications.change-settings
+    readonly 'notifications.change-settings': {
+      readonly input: {
+        readonly quietHours?: {
+          readonly from: string;
+          readonly until: string;
+        } | null;
+        readonly batchSeconds?: number;
+        readonly presenceSeconds?: number;
+      };
+      readonly output: null;
+      readonly refusal: never;
+    };
+
+    // Reads whether this browser gets notifications, when nixie sends them, and how many things wait on each page.
+    // effects: notifications.read
+    readonly 'notifications.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly publicKey: string | null;
+        readonly isOn: boolean;
+        readonly settings: {
+          readonly quietHours: {
+            readonly from: string;
+            readonly until: string;
+          } | null;
+          readonly batchSeconds: number;
+          readonly presenceSeconds: number;
+        };
+        readonly waiting: readonly {
+          readonly label: string;
+          readonly page: string;
+          readonly count: number;
+        }[];
+      };
+      readonly refusal: never;
+    };
+
+    // Turns notifications off for this browser.
+    // effects: notifications.turn-off
+    readonly 'notifications.turn-off': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: null;
+      readonly refusal: never;
+    };
+
+    // Turns notifications on for this browser.
+    // effects: notifications.turn-on
+    readonly 'notifications.turn-on': {
+      readonly input: {
+        readonly endpoint: string;
+        readonly keys: {
+          readonly p256dh: string;
+          readonly auth: string;
+        };
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly code: 'no-session';
+      };
+    };
+
+    // Cancels a reminder that is still to come, so it never comes again. Use it when {{ owner.name }} no longer wants it. To drop only the next time of one that repeats, use reminders_skip. A reminder that already came or was cancelled stays as it is.
     // effects: reminders.cancel
     readonly 'reminders.cancel': {
       readonly input: {
@@ -3501,21 +3877,83 @@ declare module '@heynixie/contract' {
         readonly reminderID: string;
       };
       readonly output: {
-        readonly kind: 'cancelled';
+        // field: id of reminders.reminder
+        readonly reminderID: string;
       };
-      readonly refusal:
-        | {
-            readonly kind: 'not-found';
-          }
-        | {
-            readonly kind: 'delivered';
-          }
-        | {
-            readonly kind: 'already-cancelled';
-          };
+      readonly refusal: {
+        readonly kind: 'not-found' | 'delivered' | 'cancelled';
+        readonly sentence: string;
+      };
     };
 
-    // Forgets a reminder: erases its text, its history and the message it delivered. Nothing can bring it back.
+    // Changes the name, the note or the time of a reminder that is still to come, and returns its time in words and its next 3 times. Use it when {{ owner.name }} wants a reminder moved or reworded. Pass at least one of name, note and when. New words alone keep the schedule going, with a time that was skipped or snoozed. A one-time reminder that came and a cancelled one cannot change.
+    // effects: reminders.edit
+    readonly 'reminders.edit': {
+      readonly input: {
+        // field: id of reminders.reminder
+        readonly reminderID: string;
+
+        // field: model-text
+        readonly name?: string;
+
+        // field: model-text
+        readonly note?: string;
+        readonly when?:
+          | {
+              // field: time
+              readonly at: number;
+            }
+          | {
+              readonly schedule: {
+                readonly repeat: {
+                  readonly frequency:
+                    | 'minutely'
+                    | 'hourly'
+                    | 'daily'
+                    | 'weekly'
+                    | 'monthly'
+                    | 'yearly';
+                  readonly interval?: number;
+                  readonly byDay?: readonly (
+                    | 'mon'
+                    | 'tue'
+                    | 'wed'
+                    | 'thu'
+                    | 'fri'
+                    | 'sat'
+                    | 'sun'
+                    | {
+                        readonly day: 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+                        readonly nth?: number;
+                      }
+                  )[];
+                  readonly byMonthDay?: readonly number[];
+                  readonly byMonth?: readonly number[];
+                  readonly at?: readonly string[];
+                  readonly starts?: string;
+                };
+                readonly hours?: {
+                  readonly from: string;
+                  readonly until: string;
+                };
+                readonly zone?: string;
+                readonly catchUp?: 'once' | 'skip';
+              };
+            };
+      };
+      readonly output: {
+        // field: id of reminders.reminder
+        readonly reminderID: string;
+        readonly timing: string;
+        readonly next: readonly string[];
+      };
+      readonly refusal: {
+        readonly kind: 'not-found' | 'delivered' | 'cancelled' | 'past';
+        readonly sentence: string;
+      };
+    };
+
+    // Forgets a reminder: erases its words, its history and the messages it delivered. Nothing can bring it back.
     // effects: reminders.forget
     readonly 'reminders.forget': {
       readonly input: {
@@ -3528,99 +3966,147 @@ declare module '@heynixie/contract' {
       };
       readonly refusal: {
         readonly kind: 'not-found';
+        readonly sentence: string;
       };
     };
 
-    // Lists reminders, each with its ID, text, due time and state. Use it to answer what reminders {{ owner.name }} has, or to find the ID of one to move or cancel.
+    // Lists the reminders still to come, and the one-time reminders that came in the last 24 hours, the one set last first. Each has its ID, name, note, time in words, state, next time and the last 3 times it came. Use it to answer what reminders {{ owner.name }} has, or to find the ID of one to change. Cancelled reminders are left out. When next is not null, more are left, so pass it as after.
     // effects: reminders.list
     readonly 'reminders.list': {
       readonly input: {
-        readonly include?: 'upcoming' | 'all';
+        readonly after?: number;
       };
-      readonly output: readonly {
-        // field: id of reminders.reminder
-        readonly reminderID: string;
-        readonly occurrenceID: string;
-        readonly ownerID: string;
+      readonly output: {
+        readonly reminders: readonly {
+          // field: id of reminders.reminder
+          readonly reminderID: string;
 
-        // field: owner-text
-        readonly text: string;
+          // field: model-text
+          readonly name: string;
 
-        // field: time
-        readonly dueAtMs: number;
-        readonly state: 'scheduled' | 'delivered' | 'cancelled';
-        readonly receipt: string | null;
-
-        // field: time
-        readonly createdAtMs: number;
-        readonly settledAtMs: number | null;
-      }[];
+          // field: model-text
+          readonly note: string;
+          readonly timing: string;
+          readonly state: 'scheduled' | 'delivered';
+          readonly nextAtMs: number | null;
+          readonly cameAtMs: readonly number[];
+        }[];
+        readonly next: number | null;
+      };
       readonly refusal: never;
     };
 
-    // Moves a reminder that is still to come, and returns its new due time. Use it when {{ owner.name }} wants a reminder at another time. To change its words, cancel it and set a new one. It refuses a reminder that already came or was cancelled.
-    // effects: reminders.reschedule
-    readonly 'reminders.reschedule': {
-      readonly input: {
-        // field: id of reminders.reminder
-        readonly reminderID: string;
-
-        // field: time
-        readonly dueAtMs: number;
-      };
-      readonly output: {
-        readonly kind: 'rescheduled';
-
-        // field: id of reminders.reminder
-        readonly reminderID: string;
-        readonly occurrenceID: string;
-
-        // field: time
-        readonly dueAtMs: number;
-      };
-      readonly refusal:
-        | {
-            readonly kind: 'in-the-past';
-
-            // field: time
-            readonly nowMs: number;
-          }
-        | {
-            readonly kind: 'not-found';
-          }
-        | {
-            readonly kind: 'delivered';
-          }
-        | {
-            readonly kind: 'cancelled';
-          };
-    };
-
-    // Sets a one-time reminder, and returns its reminderID. You receive its text in the conversation when it comes due. Use it to remind someone, to resume something you intend to do, or to revisit a thought at a better time.
+    // Sets a reminder that comes once or repeats, and returns its reminderID, its time in words and its next 3 times. You receive its note in the conversation each time it comes. Use it to remind someone, to resume something you intend to do, or to revisit a thought at a better time.
     // effects: reminders.set
     readonly 'reminders.set': {
       readonly input: {
-        // field: owner-text
-        readonly text: string;
+        // field: model-text
+        readonly name: string;
 
-        // field: time
-        readonly dueAtMs: number;
+        // field: model-text
+        readonly note: string;
+        readonly when:
+          | {
+              // field: time
+              readonly at: number;
+            }
+          | {
+              readonly schedule: {
+                readonly repeat: {
+                  readonly frequency:
+                    | 'minutely'
+                    | 'hourly'
+                    | 'daily'
+                    | 'weekly'
+                    | 'monthly'
+                    | 'yearly';
+                  readonly interval?: number;
+                  readonly byDay?: readonly (
+                    | 'mon'
+                    | 'tue'
+                    | 'wed'
+                    | 'thu'
+                    | 'fri'
+                    | 'sat'
+                    | 'sun'
+                    | {
+                        readonly day: 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+                        readonly nth?: number;
+                      }
+                  )[];
+                  readonly byMonthDay?: readonly number[];
+                  readonly byMonth?: readonly number[];
+                  readonly at?: readonly string[];
+                  readonly starts?: string;
+                };
+                readonly hours?: {
+                  readonly from: string;
+                  readonly until: string;
+                };
+                readonly zone?: string;
+                readonly catchUp?: 'once' | 'skip';
+              };
+            };
       };
       readonly output: {
-        readonly kind: 'set';
-
         // field: id of reminders.reminder
         readonly reminderID: string;
-        readonly occurrenceID: string;
-
-        // field: time
-        readonly dueAtMs: number;
+        readonly timing: string;
+        readonly next: readonly string[];
       };
       readonly refusal: {
-        readonly kind: 'in-the-past';
+        readonly kind: 'past';
+        readonly sentence: string;
+      };
+    };
+
+    // Drops the next time of a reminder that repeats, and returns the time it dropped and the next 3 times. The times after it still come. Use it when {{ owner.name }} wants to skip one time, such as a class on a holiday. It refuses a one-time reminder, and one that was cancelled.
+    // effects: reminders.skip
+    readonly 'reminders.skip': {
+      readonly input: {
+        // field: id of reminders.reminder
+        readonly reminderID: string;
+      };
+      readonly output: {
+        // field: id of reminders.reminder
+        readonly reminderID: string;
+        readonly timing: string;
+        readonly next: readonly string[];
+        readonly skipped: string;
+      };
+      readonly refusal: {
+        readonly kind: 'not-found' | 'delivered' | 'cancelled' | 'comes-once' | 'no-next-time';
+        readonly sentence: string;
+      };
+    };
+
+    // Moves the next time of a reminder that repeats to a later time, and returns the next 3 times. The schedule stays as it is. Use it when {{ owner.name }} says "later" to a reminder that repeats. To move a one-time reminder, use reminders_edit. It refuses a one-time reminder, and one that was cancelled.
+    // effects: reminders.snooze
+    readonly 'reminders.snooze': {
+      readonly input: {
+        // field: id of reminders.reminder
+        readonly reminderID: string;
 
         // field: time
-        readonly nowMs: number;
+        readonly untilMs: number;
+      };
+      readonly output: {
+        // field: id of reminders.reminder
+        readonly reminderID: string;
+        readonly timing: string;
+        readonly next: readonly string[];
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'not-found'
+          | 'delivered'
+          | 'cancelled'
+          | 'comes-once'
+          | 'no-next-time'
+          | 'past'
+          | 'not-later'
+          | 'too-far';
+        readonly sentence: string;
       };
     };
 

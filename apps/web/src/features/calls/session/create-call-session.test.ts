@@ -4,7 +4,6 @@ import { buildStubMicrophone } from '../../../system/test-utils/build-stub-micro
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { buildStubSockets } from '../../../system/test-utils/build-stub-sockets.ts';
 import { buildStubTimer } from '../../../system/test-utils/build-stub-timer.ts';
-import { buildMockListedCall } from '../test-utils/build-mock-listed-call.ts';
 import { buildStubCallBrowser } from '../test-utils/build-stub-call-browser.ts';
 import { createCallSession } from './create-call-session.ts';
 
@@ -13,19 +12,19 @@ function setupTest() {
     'calls.start': { callID: 'call-1', threadID: 'calls/call-1' },
     'calls.answer': { callID: 'call-7', threadID: 'calls/call-7' },
     'calls.hang-up': { endedBy: 'you' },
-    'calls.list': { calls: [buildMockListedCall({ endedBy: 'nixie' })], hasMore: false },
   });
 
   const timer = buildStubTimer();
   const sockets = buildStubSockets<'calls.listen'>();
   const waiting = { bytes: 0 };
-  const sound = buildStubCallBrowser(timer.startTimer);
+  const sound = buildStubCallBrowser();
   const microphone = buildStubMicrophone({ permission: 'prompt', answer: 'allow' });
 
   const session = createCallSession({
     nixie: {
       ...stub.nixie,
       now: () => 5000 + timer.now(),
+      startLastingTimer: timer.startTimer,
       openSocket: (operation, input) =>
         Object.defineProperty(sockets.openSocket(operation, input), 'bufferedAmount', {
           get: () => waiting.bytes,
@@ -80,7 +79,6 @@ test('#start asks for the microphone, starts the call, opens its sound and goes 
       endedBy: null,
       refusal: null,
       hasHangUpFailed: false,
-      answeredRing: null,
       log: {
         record: expect.toBeFunction(),
         mark: expect.toBeFunction(),
@@ -108,22 +106,6 @@ test('#answer answers the ringing call, and starts none', async () => {
   }).toStrictEqual({
     callID: 'call-7',
     calls: [['calls.answer', { callID: 'call-7', tabID: 'tab-of-the-test' }]],
-  });
-});
-
-test('#answer notes the ring until the call connects', async () => {
-  const ctx = setupTest();
-
-  await ctx.session.answer('call-7');
-
-  const before = ctx.session.readSnapshot().answeredRing;
-
-  ctx.sockets.opened[0]?.accept({ callID: 'call-7' });
-  ctx.sockets.opened[0]?.push('ready');
-
-  expect({ before, after: ctx.session.readSnapshot().answeredRing }).toStrictEqual({
-    before: 'call-7',
-    after: null,
   });
 });
 
@@ -354,18 +336,16 @@ test('it gives up 30 seconds after the first drop, however often the connection 
 
   ctx.timer.advance(1);
 
-  await waitFor(() => {
-    expect(ctx.readHangUps()).toBe(1);
-  });
-
   expect({
     justBefore,
     phase: ctx.readPhase(),
     endedBy: ctx.session.readSnapshot().endedBy,
+    hangUps: ctx.readHangUps(),
     isClosed: ctx.sound.audios[0]?.isClosed(),
     track: ctx.microphone.readTracks()[0]?.readyState,
   }).toStrictEqual({
     justBefore: 'reconnecting',
+    hangUps: 0,
     phase: 'ended',
     endedBy: 'dropped',
     isClosed: true,
@@ -429,18 +409,34 @@ test('it says who ended a call that nixie closed', async () => {
 
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
   ctx.sockets.opened[0]?.push('ready');
-  ctx.sockets.opened[0]?.drop(1000);
-  const atOnce = ctx.readPhase();
-
-  await waitFor(() => {
-    expect(ctx.session.readSnapshot().endedBy).toBe('nixie');
-  });
+  ctx.sockets.opened[0]?.push('ended:nixie');
 
   expect({
-    atOnce,
+    phase: ctx.readPhase(),
+    endedBy: ctx.session.readSnapshot().endedBy,
     hangUps: ctx.readHangUps(),
     track: ctx.microphone.readTracks()[0]?.readyState,
-  }).toStrictEqual({ atOnce: 'ended', hangUps: 0, track: 'ended' });
+  }).toStrictEqual({ phase: 'ended', endedBy: 'nixie', hangUps: 0, track: 'ended' });
+});
+
+test('it says to check the key once the speech service refused it', async () => {
+  const ctx = setupTest();
+
+  await ctx.session.start();
+
+  ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
+  ctx.sockets.opened[0]?.push('key-refused');
+  ctx.sockets.opened[0]?.push('ended:dropped');
+
+  expect({
+    phase: ctx.readPhase(),
+    refusal: ctx.session.readSnapshot().refusal,
+    track: ctx.microphone.readTracks()[0]?.readyState,
+  }).toStrictEqual({
+    phase: 'refused',
+    refusal: 'The speech service refused nixie. Check its key.',
+    track: 'ended',
+  });
 });
 
 test('it ends the call here when nixie refuses its sound to this tab', async () => {
@@ -471,11 +467,6 @@ test('it ends the call as dropped when a locked browser may not open its sound a
   ctx.sockets.opened[0]?.drop(1006);
   ctx.timer.advance(1000);
   ctx.sockets.opened[1]?.drop(4423);
-
-  await waitFor(() => {
-    expect(ctx.readHangUps()).toBe(1);
-  });
-
   expect(ctx.session.readSnapshot()).toMatchObject({ phase: 'ended', endedBy: 'dropped' });
 });
 

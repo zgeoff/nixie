@@ -4,6 +4,7 @@ import { writeOwedMinutes } from '../end/write-owed-minutes.ts';
 import { readCall } from '../state/read-call.ts';
 import { readReason } from '../state/read-reason.ts';
 import type { CallEnd, CallParts, CallRow } from '../types.ts';
+import { openCallTools } from './open-call-tools.ts';
 import { openSpeech } from './open-speech.ts';
 import { runSession } from './run-session.ts';
 import type { CallStep } from './types.ts';
@@ -20,7 +21,7 @@ export async function runCarriedCall(
 ): Promise<void> {
   const clock = parts.options.clock;
   const over = AbortSignal.any([step.interrupted, step.stopped]);
-  const tools = parts.options.openTools(step, { list: 'fixed' });
+  const tools = openCallTools(parts, step);
 
   const work = new Set<Promise<void>>();
 
@@ -122,10 +123,6 @@ export async function runCarriedCall(
     }
   } finally {
     parts.goodbyes.delete(call.call_id);
-
-    if (over.aborted) {
-      parts.browsers.leave(call.call_id);
-    }
 
     await Promise.all(work);
   }

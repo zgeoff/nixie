@@ -32,10 +32,10 @@ export function createNotifications(options: NotificationsOptions) {
   const kit = defineFeature<NotificationsTables>()({
     name: 'notifications',
     subjects: {
-      settings: { shortIDPrefix: 'nst' },
-      keys: { shortIDPrefix: 'nky', neverForgotten: true },
-      browser: { shortIDPrefix: 'nbr', neverForgotten: true },
-      notice: { shortIDPrefix: 'ntc', neverForgotten: true },
+      settings: { shortIDPrefix: 'nst', forget: 'plain' },
+      keys: { shortIDPrefix: 'nky', forget: 'never' },
+      browser: { shortIDPrefix: 'nbr', forget: 'never' },
+      notice: { shortIDPrefix: 'ntc', forget: 'never' },
     },
     migrations: NOTIFICATIONS_MIGRATIONS,
     uses: { pushKeys: secrets.use({ type: 'push-key' }) },

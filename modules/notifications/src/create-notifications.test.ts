@@ -533,7 +533,7 @@ test.each([
 
   await ctx.turnOn('phone', phone);
 
-  ctx.answers.set(PUSH_ORIGIN, () => new Response(null, { status: 503 }));
+  ctx.answers.set(PUSH_ORIGIN, () => new Response(null, { status: 429 }));
 
   await ctx.addBed({ id: 'roses' });
   await ctx.pass(30);
@@ -577,7 +577,7 @@ test('it sends nothing of a push whose browser was turned off before it went', a
 
   await ctx.turnOn('phone', phone);
 
-  ctx.answers.set(PUSH_ORIGIN, () => new Response(null, { status: 503 }));
+  ctx.answers.set(PUSH_ORIGIN, () => new Response(null, { status: 429 }));
 
   await ctx.addBed({ id: 'roses' });
   await ctx.pass(30);
@@ -691,7 +691,7 @@ test('it goes on with a push that a crash left before it went', async () => {
 
   await ctx.turnOn('phone', phone);
 
-  ctx.answers.set(PUSH_ORIGIN, () => new Response(null, { status: 503 }));
+  ctx.answers.set(PUSH_ORIGIN, () => new Response(null, { status: 429 }));
 
   await ctx.addBed({ id: 'roses' });
   await ctx.pass(30);

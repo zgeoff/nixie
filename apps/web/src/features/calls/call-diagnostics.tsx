@@ -13,7 +13,7 @@ export function CallDiagnostics(props: CallDiagnosticsProps): ReactNode {
       <summary>Call diagnostics</summary>
       <div className={pageStyles.stack}>
         <p className={pageStyles.muted}>
-          The log holds times and volume levels. It holds no sound and no words.
+          Save timing and volume levels without audio or transcripts.
         </p>
         <div className={pageStyles.actions}>
           {props.isLive ? (

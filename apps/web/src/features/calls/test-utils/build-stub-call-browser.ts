@@ -1,4 +1,3 @@
-import type { StartTimer } from '../../../system/utils/start-platform-timer.ts';
 import type { CallAudioHandlers, CallBrowser } from '../types.ts';
 
 interface StubAudio extends CallAudioHandlers {
@@ -22,7 +21,7 @@ export interface StubCallBrowser {
 }
 
 // Stands in for the browser's sound, which only a real browser plays.
-export function buildStubCallBrowser(startTimer: StartTimer): StubCallBrowser {
+export function buildStubCallBrowser(): StubCallBrowser {
   const audios: StubAudio[] = [];
   const state = { tones: 0, isBroken: false };
 
@@ -33,7 +32,6 @@ export function buildStubCallBrowser(startTimer: StartTimer): StubCallBrowser {
       state.isBroken = true;
     },
     browser: {
-      startTimer,
       startTone: () => {
         const tone = { isOn: true };
 

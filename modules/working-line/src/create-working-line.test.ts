@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { agent, createModelWords } from '@heynixie/agent';
-import type { ThreadCall, ThreadCalls } from '@heynixie/agent';
+import type { ThreadToolUse, ThreadToolUses } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { defineFeature, done } from '@heynixie/kernel';
 import type { SubjectRef } from '@heynixie/kernel';
@@ -18,14 +18,21 @@ async function setupTest() {
   const scripted = buildScriptedProvider();
   const sent: SentLine[] = [];
 
-  const turns = new Map<string, ThreadCalls>();
+  const turns = new Map<string, ThreadToolUses>();
 
   const cards: { cause: readonly SubjectRef[] }[] = [];
 
   const pages = new Map<string, number>();
 
-  // How often the line looked at the cards, and what hears that it reads its words.
-  const seen: { checks: number; onWords: () => void } = { checks: 0, onWords: () => {} };
+  // How often the line looked at the cards, what hears each look, and what hears that it reads its
+  // words.
+  const seen: { checks: number; onCheck: () => void; onWords: () => void } = {
+    checks: 0,
+    onCheck: () => {},
+    onWords: () => {},
+  };
+
+  const persona = { fails: false };
 
   const watching = new Set<() => void>();
 
@@ -34,7 +41,7 @@ async function setupTest() {
       now: () => testHost.clock.now(),
       sleep: (durationMs, signal) => testHost.clock.sleep(durationMs, signal),
     },
-    readCalls: (_wired, query) => {
+    readToolUses: (_wired, query) => {
       const read = turns.get(query.threadID) ?? { turn: null, calls: [] };
 
       return Promise.resolve({ ...read, calls: read.calls.slice(-query.limit) });
@@ -42,12 +49,16 @@ async function setupTest() {
     readWaitingQuestions: () => {
       seen.checks += 1;
 
+      seen.onCheck();
+
       return Promise.resolve(cards);
     },
     readPersona: () => {
       seen.onWords();
 
-      return Promise.resolve('You speak like a gardener.');
+      return persona.fails
+        ? Promise.reject(new Error('the persona is damaged'))
+        : Promise.resolve('You speak like a gardener.');
     },
     watchers: {
       read: (threadID) => pages.get(threadID) ?? 0,
@@ -66,7 +77,7 @@ async function setupTest() {
 
   const kit = defineFeature()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [],
   });
 
@@ -127,8 +138,8 @@ async function setupTest() {
     },
     watchedThreadID: 'bed',
     scrubber: { scrubText: (text) => text, scanText: () => null },
-    startsLoaded: 'all',
     surfaces: [],
+    startsLoaded: 'all',
     readContext: () => Promise.resolve([]),
     words: createModelWords({ readZone: () => Promise.resolve('UTC'), files: null }),
     ownerName: 'Robin',
@@ -152,7 +163,7 @@ async function setupTest() {
 
     invariant(read?.turn, 'a tool runs in a turn');
 
-    const call: ThreadCall = {
+    const call: ThreadToolUse = {
       seq: read.calls.length,
       turnID: read.turn.turnID,
       atMs: testHost.clock.now(),
@@ -222,20 +233,30 @@ async function setupTest() {
         .act('kernel.forget', { subject: { type: 'kernel.action', id: planted.actionID } });
     },
 
-    // Forgets a bed in one write, which waits for the read of the next words to end. So it commits
-    // before the request that follows that read.
-    forgetAfterNextWords: async () => {
+    // Fails each read of the next words from now on.
+    breakPersona: () => {
+      persona.fails = true;
+    },
+
+    // Forgets a bed in one write, which waits for the next look at the cards or the read of the next
+    // words to end. So it commits before the step that follows.
+    forgetAfterNext: async (step: 'onCheck' | 'onWords') => {
       const dug = await testHost.write(garden, async (tx) => {
         const bed = tx.newSubject('garden.bed');
 
-        await tx.append({ kind: 'garden.bed-dug', subject: bed, payload: { note: 'by the wall' } });
+        await tx.append({
+          kind: 'garden.bed-dug',
+          subject: bed,
+          copies: [],
+          payload: { note: 'by the wall' },
+        });
 
         return bed;
       });
 
       const reading = Promise.withResolvers<void>();
 
-      seen.onWords = reading.resolve;
+      seen[step] = reading.resolve;
 
       return async () => {
         await reading.promise;
@@ -668,7 +689,7 @@ test('it never shows a line from words forgotten just before the request started
   ctx.useTool('count');
   ctx.clock.advance(15_000);
 
-  const forget = await ctx.forgetAfterNextWords();
+  const forget = await ctx.forgetAfterNext('onWords');
 
   await Promise.all([forget(), ctx.round()]);
   await ctx.waitForChecks(4);
@@ -681,6 +702,52 @@ test('it never shows a line from words forgotten just before the request started
       { threadID: 'bed', value: null },
     ],
   });
+});
+
+test('it asks nothing when something is forgotten just before it reads the words', async () => {
+  const ctx = await setupTest();
+
+  ctx.show(1);
+
+  await ctx.startTurn();
+
+  ctx.useTool('sort');
+  ctx.clock.advance(6000);
+
+  const forget = await ctx.forgetAfterNext('onCheck');
+
+  ctx.script({ text: 'Sorting the seeds…' });
+
+  await Promise.all([forget(), ctx.round()]);
+
+  // A few more writes, so a request that was on its way has gone out.
+  await ctx.forgetSomething();
+
+  expect({ requests: ctx.requests, sent: ctx.sent }).toStrictEqual({ requests: [], sent: [] });
+});
+
+test('it takes an older line away when the next request fails', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Sorting the seeds…' });
+  ctx.show(1);
+
+  await ctx.startTurn();
+
+  ctx.useTool('sort');
+  ctx.clock.advance(6000);
+
+  await ctx.round();
+  await ctx.waitForLines(1);
+
+  ctx.breakPersona();
+  ctx.useTool('count');
+  ctx.clock.advance(15_000);
+
+  await ctx.round();
+  await ctx.waitForLines(2);
+
+  expect(ctx.sent.at(-1)).toStrictEqual({ threadID: 'bed', value: null });
 });
 
 test('it drops a line that arrives after the turn ended', async () => {

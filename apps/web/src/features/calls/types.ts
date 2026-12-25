@@ -1,15 +1,12 @@
 import type { OutputOf } from '@heynixie/contract';
 import type { MicrophoneStream } from '../../system/microphone/types.ts';
-import type { StartTimer } from '../../system/utils/start-platform-timer.ts';
 import type { CallLog } from './session/create-call-log.ts';
 
 export type CallsRead = OutputOf<'calls.read'>;
 
 export type RunningCall = NonNullable<CallsRead['call']>;
 
-export type ListedCall = OutputOf<'calls.list'>['calls'][number];
-
-export type CallEnd = NonNullable<ListedCall['endedBy']>;
+export type CallEnd = OutputOf<'calls.hang-up'>['endedBy'];
 
 type CallPhase =
   | 'idle'
@@ -43,9 +40,6 @@ export interface CallSnapshot {
   readonly refusal: string | null;
   readonly hasHangUpFailed: boolean;
 
-  // The ring that this tab answered and has not connected yet.
-  readonly answeredRing: string | null;
-
   // null until a call connects
   readonly log: CallLog | null;
 }
@@ -56,9 +50,6 @@ export interface CallBrowser {
 
   // Plays the tone until the returned function runs.
   readonly startTone: () => () => void;
-
-  // Goes on while the browser is locked, as the call does.
-  readonly startTimer: StartTimer;
 }
 
 export interface CallAudioHandlers {
