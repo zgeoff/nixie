@@ -38,16 +38,15 @@ export async function runRulesCommand(command: RulesCommand): Promise<number> {
     )
     .exhaustive();
 
+  const printed = match(outcome)
+    .with({ kind: 'done' }, (done) => ({ code: 0, line: JSON.stringify(done.value) }))
+    .with({ kind: 'refused' }, (refused) => ({ code: 1, line: refused.line }))
+    .exhaustive();
+
   // a card, a rule or a reason may hold text from outside
-  if (outcome.kind === 'refused') {
-    command.print(escapeControls(outcome.line));
+  command.print(escapeControls(printed.line));
 
-    return 1;
-  }
-
-  command.print(escapeControls(JSON.stringify(outcome.value)));
-
-  return 0;
+  return printed.code;
 }
 
 const standingSchema = z.object({ mandates: z.array(z.unknown()) });
