@@ -1,4 +1,5 @@
 import type { WriteTx } from '@heynixie/kernel';
+import { findAskingThread } from '@heynixie/threads';
 import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TaskAskRow, TasksScope } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
@@ -58,14 +59,19 @@ async function writeAskerTold(
   return delivered.kind === 'accepted' ? delivered.wakes : null;
 }
 
-// The thread that the asked task worked on, so the news counts as a message of its own does, and two
-// tasks can't wake each other without end. null when a stop, a forget or a missed time ended it.
+// The thread that ended the asked task: the one that stopped it, or else its own. The news counts as a
+// message from there does, so tasks can't wake each other without end. null when a stop or a forget of
+// yours ended it, or a missed time.
 async function readSender(
   tx: WriteTx<TasksScope>,
   taskID: string,
   state: EndedAs,
 ): Promise<string | null> {
-  if (state === 'stopped' || state === 'forgotten' || state === 'skipped') {
+  if (state === 'stopped') {
+    return findAskingThread(tx.action.cause);
+  }
+
+  if (state === 'forgotten' || state === 'skipped') {
     return null;
   }
 

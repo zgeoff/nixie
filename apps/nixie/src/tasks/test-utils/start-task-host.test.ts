@@ -3505,6 +3505,70 @@ test('it stops two tasks that wake each other through questions that fail at the
   });
 });
 
+test('it counts a stop by another task towards the limit on wakes, so the news of it wakes no asker past that', async () => {
+  const ctx = await startTaskHost({ wakeLimit: 1 });
+
+  const ongoing = { ongoing: true, actions: [] };
+
+  const shed = await ctx.createTask({ ...ongoing, name: 'Shed', brief: 'Keep the shed.' });
+
+  const keeper = await ctx.createTask({
+    ...ongoing,
+    name: 'Keeper',
+    brief: 'Close what is done.',
+    actions: ['tasks_stop'],
+  });
+
+  const sow = await ctx.createTask({ ...ongoing, name: 'Sow', brief: 'Sow peas.' });
+
+  const [shedID, keeperID] = await Promise.all(
+    [shed, keeper].map((id) => ctx.readShortID({ type: 'tasks.task', id })),
+  );
+
+  const rested = Promise.withResolvers<void>();
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: shedID, text: 'Is it dry?', asks: true } },
+        { name: 'tasks_message', input: { to: keeperID, text: 'Close the shed.' } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+    { text: 'I look later.', when: ctx.isFor('Shed') },
+    {
+      toolUses: [{ name: 'tasks_stop', input: { taskID: shedID } }],
+      gate: rested.promise,
+      when: ctx.isFor('Keeper'),
+    },
+    { text: 'Closed.', when: ctx.isFor('Keeper') },
+    { text: 'Woken again.', when: ctx.isFor('Sow') },
+    ...Array.from({ length: 4 }, () => ({ text: 'Noted.', when: ctx.isForConversation })),
+  );
+
+  await ctx.act('tasks.post', { to: sow, text: 'Start.' });
+
+  rested.resolve();
+
+  await ctx.pass(60_000);
+
+  const stopped = await ctx.readTask(shed);
+  const asker = await ctx.readTask(sow);
+
+  expect({
+    stopped: stopped.state,
+    sow: ctx.countTaskRequests('Sow'),
+    state: asker.state,
+    problem: asker.problem,
+  }).toStrictEqual({
+    stopped: 'stopped',
+    sow: 2,
+    state: 'waiting',
+    problem: expect.stringContaining('too many messages in a row had woken it'),
+  });
+});
+
 test('it says that an answer did not wake the task past the limit on wakes, until you write to it', async () => {
   const ctx = await startTaskHost({ wakeLimit: 1 });
 
@@ -3561,14 +3625,15 @@ test('it says that an answer did not wake the task past the limit on wakes, unti
 test('it starts a task for a letter it names, and lets a one-off wait for the next one partway', async () => {
   const ctx = await startTaskHost();
 
-  const wait = { on: 'post.arrived', match: { box: 'red' } };
-
   const taskID = await ctx.createTask({
     name: 'Tiles',
     brief: 'Read the letters about the tiles.',
     actions: ['post.arrived', 'triggers_set'],
-    when: wait,
+    when: { on: 'post.arrived', match: { box: 'red' } },
   });
+
+  // Another box than the one that starts the task, so only this wait takes a letter from it.
+  const wait = { on: 'post.arrived', match: { box: 'green' } };
 
   ctx.script(
     {
@@ -3591,7 +3656,7 @@ test('it starts a task for a letter it names, and lets a one-off wait for the ne
     { text: 'Good.', when: ctx.isForConversation },
   );
 
-  await ctx.takeInLetter('red', 'robin');
+  await ctx.takeInLetter('green', 'finch');
   await ctx.pass(15 * 60_000);
 
   expect({
@@ -3616,7 +3681,7 @@ test('it starts a task for a letter it names, and lets a one-off wait for the ne
     },
 
     // The second letter went on with the run that waited for it, and started no other.
-    heard: expect.stringContaining('Letter from robin'),
+    heard: expect.stringContaining('Letter from finch'),
     threads: [expect.any(String)],
   });
 });
