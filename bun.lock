@@ -884,6 +884,7 @@
         "@heynixie/files": "workspace:*",
         "@heynixie/images": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/network": "workspace:*",
         "@heynixie/screen-page": "workspace:*",
         "@heynixie/screens": "workspace:*",
         "@heynixie/storage": "workspace:*",
