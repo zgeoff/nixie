@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ActAnswer } from '@heynixie/contract/host';
+import type { HostActionAnswer } from '@heynixie/contract/host';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { ActionID } from '@heynixie/kernel';
 import type { LongHostAnswer } from '@heynixie/local-server';
@@ -56,7 +56,7 @@ function setupTest() {
         runLine(command, args, async (action) => {
           const answer = await runHostAction(nixie.hostCommands, action);
 
-          invariant(answer !== null, `no command may name ${action.operation}`);
+          invariant(answer !== null, `the host lends ${action.operation} to its commands`);
 
           return { kind: 'answered', answer };
         });
@@ -226,7 +226,7 @@ test('it runs no action that is not among the few a command may name', async () 
   expect(refused).toBeNull();
 });
 
-test.each<[string, ActAnswer, string]>([
+test.each<[string, HostActionAnswer, string]>([
   [
     'takes a tap of its own',
     {
@@ -293,16 +293,11 @@ test.each<[string, ActAnswer, string]>([
   expect(ran).toStrictEqual({ code: 1, lines: [line] });
 });
 
-test.each<[string, LongHostAnswer<ActAnswer>, string]>([
+test.each<[string, LongHostAnswer<HostActionAnswer>, string]>([
   [
     'no nixie runs',
     { kind: 'not-running', detail: 'no socket' },
     'refused not-running: no nixie answers at /orchard.sock; run nixie start first',
-  ],
-  [
-    'nixie stopped after the action began',
-    { kind: 'answered', answer: { kind: 'unfinished', detail: 'Check the shed.' } },
-    'refused unfinished: Check the shed.',
   ],
   [
     'nixie fails',
@@ -331,6 +326,14 @@ test.each<[string, LongHostAnswer<ActAnswer>, string]>([
       answer: { kind: 'refused', reason: 'denied', detail: 'the rule no lists refuses rules.list' },
     },
     'refused denied: the rule no lists refuses rules.list',
+  ],
+  [
+    'nixie stops once it has begun',
+    {
+      kind: 'answered',
+      answer: { kind: 'unfinished', detail: 'nixie stopped partway. Check the mandate first.' },
+    },
+    'refused unfinished: nixie stopped partway. Check the mandate first.',
   ],
 ])('it exits 1 and says so when %s', async (_name, requested, line) => {
   const ctx = setupTest();

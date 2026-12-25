@@ -239,9 +239,10 @@ Each has `forget: 'never'`, because forgetting a charge or an allowance could gi
 
 The allowances are kept with `settingsFor`. An allowance that you never set follows the app's list.
 
-The tables are `spending_charges`, by tool and key, and `spending_requests`, one row for each date,
-provider and model. Both are built again from the events. No event holds your words, so forgetting a
-message or a task changes no figure.
+The tables are `spending_charges`, by tool and key, `spending_requests`, one row for each date,
+provider and model, and `spending_rates`, one row for each second currency. All three are built
+again from the events. No event holds your words, so forgetting a message or a task changes no
+figure.
 
 The worker `rates` reads the rate of the second currency once a day and keeps the last one. When the
 site is silent, the last one stays, and the next try comes a day later, as in v1. Its `reaches`

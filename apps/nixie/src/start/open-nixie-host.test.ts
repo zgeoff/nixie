@@ -8,6 +8,8 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { writeTestNote } from '../notebook/test-utils/write-test-note.ts';
+import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
 
 interface EventRows {
   readonly events_log: {
@@ -58,7 +60,7 @@ async function setupTest() {
         return ['reminders.forget', { reminderID: set.value.reminderID }] as const;
       },
       note: async () => {
-        const written = await you.act('notebook.write', {
+        const written = await writeTestNote(testHost.nixie, {
           title: 'Marigold ledger',
           body: 'Rows.',
         });
@@ -94,11 +96,12 @@ async function setupTest() {
       });
     },
 
+    writeNote: (note: TestNote) => writeTestNote(testHost.nixie, note),
     readWithWord: async (word: string) => {
       // Read before the searches, whose own input holds the word.
       const activity = await you.act('kernel.activity', {});
       const found = await assistant.act('kernel.activity', { query: word });
-      const notes = await assistant.act('notebook.find', { text: word });
+      const notes = await assistant.act('notebook.find', { query: word });
 
       invariant(found.kind === 'done', `the activity search ended ${found.kind}`);
       invariant(notes.kind === 'done', `the note search ended ${notes.kind}`);
@@ -185,7 +188,7 @@ test.each([
       fields: [{ label: 'Reminder', value: 'gone' }],
     },
   ],
-  ['note', { sentence: "Forget a note you can't read: it is private, or gone", fields: [] }],
+  ['note', { sentence: 'Forget a note, for good', fields: [{ label: 'Note', value: 'gone' }] }],
   [
     'task',
     {
@@ -212,7 +215,7 @@ test.each([
 
 test('it leaves no expired result in the write-ahead log', async () => {
   const ctx = await setupTest();
-  const written = await ctx.you.act('notebook.write', { title: 'Shed', body: 'Rakes.' });
+  const written = await ctx.writeNote({ title: 'Shed', body: 'Rakes.' });
 
   invariant(written.kind === 'done', `the note write ended ${written.kind}`);
 
@@ -242,7 +245,7 @@ test.each([
       fields: [{ label: 'Reminder', value: 'gone' }],
     },
   ],
-  ['note', { sentence: "Forget a note you can't read: it is private, or gone", fields: [] }],
+  ['note', { sentence: 'Forget a note, for good', fields: [{ label: 'Note', value: 'gone' }] }],
   [
     'task',
     {

@@ -1,0 +1,14 @@
+{
+  "name": "@heynixie/rates-frankfurter",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the exchange rates of the newest day, in dollars, from Frankfurter",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "zod": "catalog:"
+  }
+}

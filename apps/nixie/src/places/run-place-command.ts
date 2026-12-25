@@ -1,15 +1,15 @@
-import type { ActAnswer, HostAction } from '@heynixie/contract/host';
+import type { HostAction, HostActionAnswer } from '@heynixie/contract/host';
 import type { LongHostAnswer } from '@heynixie/local-server';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
-import type { HOST_ACTIONS } from '../host/constants.ts';
 import { escapeControls } from '../host/escape-controls.ts';
+import type { HOST_ACTIONS } from '../start/constants.ts';
 import type { PlaceCommand } from './parse-place-args.ts';
 
 export interface PlaceCommandRun {
   readonly socketPath: string;
   readonly command: PlaceCommand;
-  readonly requestAction: (action: HostAction) => Promise<LongHostAnswer<ActAnswer>>;
+  readonly requestAction: (action: HostAction) => Promise<LongHostAnswer<HostActionAnswer>>;
   readonly print: (line: string) => void;
 }
 

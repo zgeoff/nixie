@@ -1,3 +1,4 @@
+import type { OutputOf } from '@heynixie/contract';
 import { useMutation } from '@tanstack/react-query';
 import { isRecord } from '@zgeoff/std';
 import type { ReactNode } from 'react';
@@ -22,6 +23,16 @@ export interface ForgetConfirmationProps {
   // asks, and says what goes, such as: Forget this message for good? nixie erases its text.
   readonly question: string;
 
+  // what stays of the subject itself, ahead of the text elsewhere that may repeat it. A module that
+  // gives its own forget says this in its own lines.
+  readonly stays?: string | null;
+
+  // the module whose program made the subject. When it can't answer, the files may stay.
+  readonly ranBy?: string | null;
+
+  // the private words of the action you forget, when you opened them
+  readonly opened?: OutputOf<'kernel.result'> | null;
+
   // the read that showed the subject, which keeps the forget off while it may be old
   readonly shownBy: OperationName;
   readonly onClosed: () => void;
@@ -31,12 +42,14 @@ export interface ForgetConfirmationProps {
 // Says what a forget takes and leaves, then forgets on a second press. The button waits for the
 // answers, so you read them first, and a module that can't answer never keeps it off.
 export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
-  const plan = useForgetPlan(props.subject).data;
-  const press = usePress(plan?.call.operation ?? 'kernel.forget', props.subject.id);
+  const plan = useForgetPlan(props.subject, props.opened ?? null).data;
+  const call = plan?.call ?? null;
+  const press = usePress(call?.operation ?? 'kernel.forget', props.subject.id);
   const isCatchingUp = useCatchingUp(props.shownBy);
+  const stays = call?.operation === 'kernel.forget' ? (props.stays ?? null) : null;
 
   const forget = useMutation({
-    mutationFn: (call: ForgetCall) => runOperation(press, call.input),
+    mutationFn: (chosen: ForgetCall) => runOperation(press, chosen.input),
     onSuccess: (done) => {
       const value: unknown = done.kind === 'ran' ? done.value : null;
 
@@ -48,14 +61,21 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
   return (
     <div aria-label={props.label} className={pageStyles.confirmation} role="group">
       <span>
-        {props.question} {REPEATS_KEEP_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
+        {props.question} {stays === null ? null : `${stays} `}
+        {REPEATS_KEEP_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
-      <ForgetLines plan={plan} />
+      <ForgetLines plan={plan} ranBy={props.ranBy ?? null} />
+      {plan?.call === null ? (
+        <p role="alert">
+          nixie can't forget this, because two of its features each have their own way to do it.
+          Nothing was forgotten. This is a fault in nixie.
+        </p>
+      ) : null}
       <button
-        disabled={plan === undefined || isCatchingUp || forget.isPending}
+        disabled={call === null || isCatchingUp || forget.isPending}
         onClick={() => {
-          if (plan !== undefined) {
-            forget.mutate(plan.call);
+          if (call !== null) {
+            forget.mutate(call);
           }
         }}
         type="button"

@@ -1,8 +1,8 @@
 import type { RuleBody } from '@heynixie/rules';
 import {
+  HOST_APPROVAL_ACTIONS,
   HOST_CODE_OPERATIONS,
   HOST_PLACE_OPERATIONS,
-  HOST_RULE_OPERATIONS,
   SIGN_IN_OPERATIONS,
 } from '../start/constants.ts';
 import type { Actors } from '../start/types.ts';
@@ -68,7 +68,7 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       name: 'allow-host-approvals',
       ruling: 'allow',
       actors: [actors.host.id],
-      effects: [...HOST_RULE_OPERATIONS],
+      effects: [...HOST_APPROVAL_ACTIONS],
       note: "Reading the rules, answering a card and ending a mandate never ask on nixie's own machine, because you typed the command.",
     },
     {
@@ -107,13 +107,6 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       effects: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
       impact: { destinations: 'none' },
       note: 'Keeping skills never asks, and every version stays.',
-    },
-    {
-      name: 'allow-notebook',
-      ruling: 'allow',
-      effects: ['notebook.link', 'notebook.retire'],
-      impact: { destinations: 'none' },
-      note: 'Linking and retiring a note never asks.',
     },
   ];
 }
