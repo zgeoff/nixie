@@ -121,9 +121,9 @@ export interface ImagesOptions {
   // Whether the user acts, who may forget any picture.
   readonly isOwner: (actor: Actor) => boolean;
 
-  // Whether a code run wrote the file, so it is no photo of the user's. Left out, every imported
-  // picture counts as a photo.
-  readonly isCodeFile?: WiredReadPort<[fileID: string], boolean>;
+  // Whether a code run wrote the file and was given no file, so it is no photo of the user's. Left
+  // out, every imported picture counts as a photo.
+  readonly isDrawnByCode?: WiredReadPort<[fileID: string], boolean>;
   readonly paid: PaidPort;
 
   // Times the waits between the tries of one draw.

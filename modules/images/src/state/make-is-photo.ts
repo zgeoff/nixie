@@ -3,12 +3,12 @@ import type { ActionOrigin, FeatureKit, ReadTx } from '@heynixie/kernel';
 import type { ImagesOptions, ImagesScope, IsPhoto } from '../types.ts';
 
 // Whether a picture counts as a photo of the user's: the mark that the library keeps with its own, and
-// for any other image, whether no code run wrote it. A file that is no image, and one that the asker
-// can't open, count as none.
+// for any other image, whether a code run could have copied one into it. A file that is no image, and
+// one that the asker can't open, count as none.
 export function makeIsPhoto(
   kit: Pick<FeatureKit<ImagesScope>, 'readPort'>,
   files: Pick<Files, 'readInfo'>,
-  options: Pick<ImagesOptions, 'isCodeFile'>,
+  options: Pick<ImagesOptions, 'isDrawnByCode'>,
 ): IsPhoto {
   const readIsPhoto = kit.readPort(
     async (
@@ -32,7 +32,9 @@ export function makeIsPhoto(
         return false;
       }
 
-      return options.isCodeFile === undefined || !(await options.isCodeFile(tx.wired, fileID));
+      return (
+        options.isDrawnByCode === undefined || !(await options.isDrawnByCode(tx.wired, fileID))
+      );
     },
   );
 

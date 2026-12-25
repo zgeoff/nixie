@@ -367,8 +367,8 @@ async function setupTest(contents: V1Contents) {
         return subject;
       },
       owner: inThread(actors.ownerID, 'conversation'),
-      readIsCodeFile: (fileID: string) =>
-        host.readPorts((wired) => coding.isCodeFile(wired, fileID)),
+      readIsDrawnByCode: (fileID: string) =>
+        host.readPorts((wired) => coding.isDrawnByCode(wired, fileID)),
       assistant: (threadID: string) => inThread(actors.assistantID, threadID),
 
       // As code in the thread prints the file.
@@ -548,14 +548,12 @@ test('it lists the files v1 listed in the order of the result, marks the sent on
     listed: await nixie.owner.actByName('files.list', { limit: 10 }),
     sent: await nixie.owner.actByName('code.read-sent', { fileIDs: [beds, rows, stream] }),
     refused: await nixie.owner.actByName('code.send-file', { fileID: stream }),
-    areCodeFiles: [await nixie.readIsCodeFile(beds), await nixie.readIsCodeFile(stream)],
   };
 
   expect(read).toMatchObject({
     listed: { value: { files: [{ file: beds }, { file: rows }] } },
     sent: { value: { sent: [rows] } },
     refused: { kind: 'refused' },
-    areCodeFiles: [true, true],
   });
 });
 
@@ -613,6 +611,57 @@ test.each([
     });
   },
 );
+
+test.each([
+  { name: 'nothing', given: [], isDrawnByCode: true },
+  { name: 'a file', given: [{ path: 'in.png', file: 'k3x9m2p7qa' }], isDrawnByCode: false },
+  { name: 'a kept image', given: [{ path: 'in.png', image: 'h4k7m2q9wa' }], isDrawnByCode: false },
+])('it knows whether v1 gave the program that wrote a file $name', async (row) => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 12,
+        thread: 'conversation',
+        call: { sequence: 11, files: row.given },
+        files: [
+          { fileID: 'm8q2w4z1xb', path: 'out/rows.csv', text: 'bean', mediaType: 'text/csv' },
+        ],
+      },
+    ],
+    sends: [],
+  });
+
+  await ctx.runImport();
+
+  const nixie = await ctx.startNixie();
+  const written = await nixie.resolveFile('m8q2w4z1xb');
+
+  await expect(nixie.readIsDrawnByCode(written ?? '')).resolves.toBe(row.isDrawnByCode);
+});
+
+test('it counts a file of a v1 code run as made from another when the call says nothing', async () => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 12,
+        thread: 'conversation',
+        files: [
+          { fileID: 'm8q2w4z1xb', path: 'out/rows.csv', text: 'bean', mediaType: 'text/csv' },
+        ],
+      },
+    ],
+    sends: [],
+  });
+
+  await ctx.runImport();
+
+  const nixie = await ctx.startNixie();
+  const written = await nixie.resolveFile('m8q2w4z1xb');
+
+  await expect(nixie.readIsDrawnByCode(written ?? '')).resolves.toBe(false);
+});
 
 test('it loses an imported stream, and no file of its code run, once the user forgets the imported run whose file it read', async () => {
   const ctx = await setupTest({
@@ -1290,6 +1339,7 @@ test('#verify lists a copy with one byte that differs from the history attachmen
         actorID: 'assistant-1',
         sourceEventID: ctx.eventIDOf(10),
         inputs: [],
+        hadFiles: false,
         files: [
           {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
@@ -1337,6 +1387,7 @@ test('#verify lists a copy open to another thread than the one v1 kept it in', a
         actorID: 'assistant-1',
         sourceEventID: ctx.eventIDOf(10),
         inputs: [],
+        hadFiles: false,
         files: [
           {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
@@ -1387,6 +1438,7 @@ test('#verify lists a send mark that no v1 send made', async () => {
         actorID: 'assistant-1',
         sourceEventID: ctx.eventIDOf(10),
         inputs: [],
+        hadFiles: false,
         files: [
           {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
@@ -1446,6 +1498,7 @@ test('#verify lists a v1 send that has no send mark', async () => {
         actorID: 'assistant-1',
         sourceEventID: ctx.eventIDOf(10),
         inputs: [],
+        hadFiles: false,
         files: [
           {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
@@ -1522,6 +1575,7 @@ test.each([
           actorID: 'assistant-1',
           sourceEventID: ctx.eventIDOf(10),
           inputs: [],
+          hadFiles: false,
           files: [
             {
               fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
@@ -1723,6 +1777,7 @@ test('#verify lists a send mark in another thread than the one v1 sent the file 
         actorID: 'assistant-1',
         sourceEventID: ctx.eventIDOf(10),
         inputs: [],
+        hadFiles: false,
         files: [
           {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',

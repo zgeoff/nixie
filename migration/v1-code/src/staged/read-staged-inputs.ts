@@ -50,6 +50,7 @@ export async function readStagedInputs(
     staged.set(sequence, {
       fileIDs: entries.flatMap((entry) => (entry.file === undefined ? [] : [entry.file])),
       subjects,
+      hadFiles: entries.length > 0,
     });
   }
 

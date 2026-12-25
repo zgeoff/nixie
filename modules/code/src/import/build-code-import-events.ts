@@ -33,6 +33,9 @@ export interface CodeImportRun {
 
   // What the program read. A kept stream may repeat it, so a forget of one takes the stream.
   readonly inputs: readonly SubjectRef[];
+
+  // Whether the program was given a file, which is true too when nothing says.
+  readonly hadFiles: boolean;
   readonly files: readonly CodeImportFile[];
 }
 
@@ -93,6 +96,7 @@ export function buildCodeImportEvents(plan: CodeImportPlan, newID: () => string)
       clear: {
         files: run.files.map((file) => file.fileID),
         streams: run.files.filter((file) => file.isStream).map((file) => file.fileID),
+        hadFiles: run.hadFiles,
       },
       content: { kind: 'present', payload: {} },
     };

@@ -209,7 +209,7 @@ test('it asks before a photo of yours leaves, and draws from it once you approve
   );
 });
 
-test('it edits a picture that a code run wrote without asking', async () => {
+test('it edits a picture that a code run made from no file without asking', async () => {
   const ctx = await setupTest();
 
   await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
@@ -230,6 +230,36 @@ test('it edits a picture that a code run wrote without asking', async () => {
     [],
     ['/v1/images/edits'],
   ]);
+});
+
+test('it asks before a photo that went through two code runs leaves', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+
+  const photo = await ctx.sendPhoto();
+
+  const cropped = await ctx.runTool('code_run', {
+    language: 'bash',
+    program: 'draw out/cropped.png',
+    files: [{ path: 'fence.png', fileID: photo }],
+  });
+
+  const framed = await ctx.runTool('code_run', {
+    language: 'bash',
+    program: 'draw out/framed.png',
+    files: [{ path: 'cropped.png', fileID: /fle_\w+/u.exec(cropped)?.[0] ?? '' }],
+  });
+
+  await ctx.runTool('images_import', { fileID: /fle_\w+/u.exec(framed)?.[0] ?? '' });
+
+  const [imported] = await ctx.readImages();
+
+  await ctx.runTool('images_draw', { prompt: 'a cartoon', fromImageID: imported?.imageID ?? '' });
+
+  const cards = await ctx.readCards();
+
+  expect([cards.length, ctx.apis.requests]).toStrictEqual([1, []]);
 });
 
 test('it stops the assistant at the allowance of drawing, in words that say when it goes on', async () => {

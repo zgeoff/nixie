@@ -59,6 +59,9 @@ export type StagedFile =
 export interface StagedInputs {
   readonly fileIDs: readonly string[];
   readonly subjects: readonly SubjectRef[];
+
+  // Whether it had read anything, such as a stored image, which the import doesn't bring.
+  readonly hadFiles: boolean;
 }
 
 // Why the staged history holds a v1 record's content no more: the owner forgot it in v1, v1 dropped

@@ -118,7 +118,7 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
 
     if (runFiles.length > 0) {
       const staged = inputs.stagedInputs.get(sequence);
-      const read = staged ?? { fileIDs: [], subjects: [] };
+      const read = staged ?? { fileIDs: [], subjects: [], hadFiles: true };
 
       streamsWithoutInputs +=
         staged === undefined ? runFiles.filter((file) => file.isStream).length : 0;
@@ -143,6 +143,7 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
         actorID: inputs.assistantID,
         sourceEventID: inputs.eventIDOf(sequence),
         inputs: references,
+        hadFiles: read.hadFiles,
         files: runFiles,
       });
     }

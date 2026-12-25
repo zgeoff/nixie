@@ -68,4 +68,12 @@ export const CODE_MIGRATIONS: readonly Migration[] = [
       );
     },
   },
+  {
+    name: 'say-whether-a-run-had-files',
+    up: async (db) => {
+      await sql`ALTER TABLE code_outputs ADD COLUMN had_files INTEGER NOT NULL DEFAULT 1`.execute(
+        db,
+      );
+    },
+  },
 ];

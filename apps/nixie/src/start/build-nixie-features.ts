@@ -156,7 +156,7 @@ export function buildNixieFeatures(
 
   const imaging = buildNixieImages({
     isOwner: assistant.isOwner,
-    isCodeFile: assistant.isCodeFile,
+    isDrawnByCode: assistant.isDrawnByCode,
     paid: spending.paidFor('images.draw'),
     clock: parts.clock,
   });
