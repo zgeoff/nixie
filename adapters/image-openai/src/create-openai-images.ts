@@ -39,9 +39,6 @@ export function createOpenAIImages(): ImageProvider {
   };
 }
 
-// The price of a picture is fixed only at a named quality.
-const QUALITY = 'high';
-
 // The source comes first, so the provider edits it, and each reference follows.
 function buildEdit(request: DrawRequest, pictures: readonly Uint8Array<ArrayBuffer>[]) {
   const form = new FormData();
@@ -49,7 +46,6 @@ function buildEdit(request: DrawRequest, pictures: readonly Uint8Array<ArrayBuff
   form.set('model', request.model);
   form.set('prompt', request.prompt);
   form.set('size', request.size);
-  form.set('quality', QUALITY);
 
   for (const [index, bytes] of pictures.entries()) {
     const picture = new Blob([bytes], { type: 'image/png' });
@@ -67,7 +63,6 @@ function buildGeneration(request: DrawRequest) {
       model: request.model,
       prompt: request.prompt,
       size: request.size,
-      quality: QUALITY,
     }),
   };
 }

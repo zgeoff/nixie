@@ -19,19 +19,6 @@ export function parseGeminiReply(
     return parseInteraction(body);
   }
 
-  // Google's own words can quote part of the key, so neither answer repeats them.
-  if (response.status === 403) {
-    return {
-      kind: 'failed',
-      message: 'Google refused the API key, or the key may not use this model.',
-      isBilled: false,
-    };
-  }
-
-  if (response.status === 401) {
-    return { kind: 'failed', message: 'Google refused the API key.', isBilled: false };
-  }
-
   const said = errorReply.safeParse(body).data?.error.message ?? 'it gave no reason';
 
   if (response.status === 400 && BLOCKED_WORDS.test(said)) {

@@ -26,7 +26,7 @@ test('it draws a new picture, with the key in its header', async () => {
   ]).toStrictEqual([
     '/v1/images/generations',
     'Bearer pear-pear-pear-pear',
-    { model: 'model-a', prompt: 'a small cove', size: '1536x1024', quality: 'high' },
+    { model: 'model-a', prompt: 'a small cove', size: '1536x1024' },
   ]);
 
   expect(reply).toStrictEqual({ kind: 'image', bytes: Uint8Array.of(1, 2, 3) });

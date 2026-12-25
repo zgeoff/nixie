@@ -30,6 +30,7 @@ test('it reads a block for safety as a refusal that cost nothing', () => {
 
 test.each([
   { status: 400, message: 'The model is not found.' },
+  { status: 403, message: 'The key may not use this model.' },
   { status: 503, message: 'The model is overloaded.' },
 ])('it names the status of another error, which cost nothing: $status', (row) => {
   const reply = parseGeminiReply(
@@ -40,22 +41,6 @@ test.each([
   expect(reply).toStrictEqual({
     kind: 'failed',
     message: `Gemini answered ${String(row.status)}: ${row.message}`,
-    isBilled: false,
-  });
-});
-
-test.each([
-  { status: 401, message: 'Google refused the API key.' },
-  { status: 403, message: 'Google refused the API key, or the key may not use this model.' },
-])('it leaves out what Google says of a key it refuses with $status', (row) => {
-  const reply = parseGeminiReply(
-    new Response(null, { status: row.status }),
-    JSON.stringify({ error: { message: 'API key pear****pear is not valid.' } }),
-  );
-
-  expect(reply).toStrictEqual({
-    kind: 'failed',
-    message: row.message,
     isBilled: false,
   });
 });
