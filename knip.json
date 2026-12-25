@@ -20,8 +20,8 @@
     // the interruption tests start the import child by its path
     "migration/v1-import": { "entry": ["src/test-utils/run-import-child.ts"] },
     // Vite loads the PostCSS config, which runs the style codegen, by its path, and the image build
-    // names the config that builds the page of previews from its entry
-    // the browser loads the service worker by its path
+    // names the config that builds the page of previews from its entry; the browser loads the
+    // service worker by its path
     "apps/web": {
       "entry": [
         "postcss.config.js",

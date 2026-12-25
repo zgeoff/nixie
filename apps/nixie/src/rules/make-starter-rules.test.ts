@@ -224,7 +224,6 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'reminders.snooze': { reminderID: 'reminder-1', untilMs: 4_000_000_000_000 },
     'calls.ring': { reason: 'The beans need water.' },
     'calls.brief': { callID: 'call-1', text: 'The beans have water now.' },
-    'notifications.push': { noticeID: 'notice-1', browserID: 'browser-1' },
     'devices.enrol': { code: 'BEANS-PEAS1', name: 'Laptop' },
     'devices.issue-operator-code': {},
     'devices.revoke-passkey': { passkeyID: 'passkey-1' },
@@ -266,6 +265,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'screens.restore': { widgetID: 'widget-1' },
     'notebook.link': { fromNoteID: 'note-1', to: { noteID: 'note-2' }, reason: 'Same bed.' },
     'notebook.retire': { noteID: 'note-1' },
+    'notifications.push': { noticeID: 'notice-1', browserID: 'browser-1' },
     'places.mark': { place: 'shop.example' },
     'places.remove': { placeID: 'place-1' },
   };

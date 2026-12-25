@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 const storedKeys = z.object({ keyRef: z.string(), publicKey: z.string() });
 const storedOn = z.object({ sessionID: z.string() });
-const storedOff = z.object({ why: z.enum(['you', 'replaced', 'session-ended', 'gone']) });
+const storedOff = z.object({ why: z.enum(['replaced', 'session-ended', 'gone']) });
 
 const storedCover = z.object({
   type: z.string(),
@@ -22,6 +22,9 @@ const storedDecided = z.object({
   browserIDs: z.array(z.string()),
 });
 
+// Since when an alert is held, or null once it has nothing left to tell of.
+const storedHeld = z.object({ sinceMs: z.int().nullable() });
+
 const storedRing = z.object({
   link: z.string(),
   endsAtMs: z.int(),
@@ -33,8 +36,8 @@ const storedPushed = z.object({
   browserID: z.string(),
   outcome: z.enum(['sent', 'failed', 'held', 'nothing', 'gone', 'off', 'refused']),
 
-  // What the browser shows now, or null when the push changed nothing.
-  shownCount: z.int().nonnegative().nullable(),
+  // The count that the browser got, or null when it got none.
+  toldCount: z.int().nonnegative().nullable(),
 });
 
 export const NOTIFICATION_KINDS = [
@@ -43,6 +46,7 @@ export const NOTIFICATION_KINDS = [
   'notifications.registered-again',
   'notifications.turned-off',
   'notifications.decided',
+  'notifications.held',
   'notifications.ring-asked',
   'notifications.pushed',
 ] as const;
@@ -53,6 +57,7 @@ export type NotificationClear =
   | { readonly kind: 'notifications.registered-again' }
   | { readonly kind: 'notifications.turned-off'; readonly clear: z.infer<typeof storedOff> }
   | { readonly kind: 'notifications.decided'; readonly clear: z.infer<typeof storedDecided> }
+  | { readonly kind: 'notifications.held'; readonly clear: z.infer<typeof storedHeld> }
   | { readonly kind: 'notifications.ring-asked'; readonly clear: z.infer<typeof storedRing> }
   | { readonly kind: 'notifications.pushed'; readonly clear: z.infer<typeof storedPushed> };
 
@@ -76,6 +81,10 @@ export function parseNotificationEvent(kind: string, clear: JsonObject): Notific
     .with('notifications.decided', (named) => ({
       kind: named,
       clear: parseStored(named, storedDecided, clear),
+    }))
+    .with('notifications.held', (named) => ({
+      kind: named,
+      clear: parseStored(named, storedHeld, clear),
     }))
     .with('notifications.ring-asked', (named) => ({
       kind: named,

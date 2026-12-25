@@ -1,18 +1,22 @@
 import type { ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import { hasUrgentBrought } from '../decide/has-urgent-brought.ts';
 import { pickHoldUntilMs } from '../decide/pick-hold-until-ms.ts';
 import { readHoldFacts } from '../decide/read-hold-facts.ts';
 import { readSources } from '../decide/read-sources.ts';
+import { parseCovers } from '../state/parse-notification-event.ts';
 import { readBrowser } from '../state/read-browser.ts';
 import { readKeys } from '../state/read-keys.ts';
 import { readNotice } from '../state/read-notice.ts';
 import { readRegistration } from '../state/read-registration.ts';
+import { readToldCount } from '../state/read-told-count.ts';
 import type {
   BrowserRow,
   NoticeRow,
   NotificationsOptions,
   NotificationsScope,
   PushPayload,
+  WaitingItem,
 } from '../types.ts';
 import { buildCountPayload } from './build-count-payload.ts';
 import { buildRingPayload } from './build-ring-payload.ts';
@@ -24,8 +28,8 @@ export type NextPush =
       readonly push: WebPush;
       readonly keyRef: string;
 
-      // What the browser shows once it has it, or null for a ring.
-      readonly shownCount: number | null;
+      // The count that it tells, or null for a ring.
+      readonly toldCount: number | null;
 
       // How often the browser had registered, to tell a late answer.
       readonly registrations: number;
@@ -76,7 +80,7 @@ export async function readNextPush(
           nowMs: tx.nowMs,
         },
         keyRef: keys.key_ref,
-        shownCount: said.shownCount,
+        toldCount: said.toldCount,
         registrations: browser.registrations,
       }
     : said;
@@ -86,7 +90,7 @@ type Said =
   | {
       readonly kind: 'said';
       readonly payload: PushPayload;
-      readonly shownCount: number | null;
+      readonly toldCount: number | null;
       readonly timeToLiveSeconds: number;
     }
   | { readonly kind: 'nothing' | 'held' };
@@ -118,7 +122,7 @@ async function readRing(
     ? {
         kind: 'said',
         payload: buildRingPayload(notice.link, origin),
-        shownCount: null,
+        toldCount: null,
         timeToLiveSeconds: Math.max(0, Math.ceil((notice.ends_at_ms - tx.nowMs) / 1000)),
       }
     : { kind: 'nothing' };
@@ -149,13 +153,22 @@ async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Pro
     return { kind: 'nothing' };
   }
 
-  const read = await readSources(tx.wired, parts.options.sources);
+  const items = await readItems(tx, parts.options);
 
-  const count = read.items.length;
-  const shownCount = parts.browser.shown_count ?? 0;
+  // The worker reads the same sources, says that one throws, and tells you once it answers.
+  if (items === null) {
+    return { kind: 'held' };
+  }
+
+  const count = items.length;
   const isLoud = parts.notice.level === 'alert';
 
-  if (isLoud ? count === 0 : count === shownCount) {
+  // Counted without this notice, which another browser may have got already.
+  const toldBefore = await readToldCount(tx, parts.notice.seq);
+
+  const isCountTold = toldBefore > 0;
+
+  if (count === 0 && (isLoud || (!isCountTold && (parts.notice.told_count ?? 0) === 0))) {
     return { kind: 'nothing' };
   }
 
@@ -163,8 +176,8 @@ async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Pro
 
   const holdUntilMs = pickHoldUntilMs(hold, {
     level: parts.notice.level,
-    isUrgent: parts.notice.is_urgent === 1,
-    showsCount: shownCount > 0,
+    isUrgent: hasUrgentBrought(items, parseCovers(parts.notice.covers)),
+    isCountTold,
   });
 
   if (holdUntilMs !== null) {
@@ -176,11 +189,23 @@ async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Pro
     payload: buildCountPayload({
       count,
       isLoud,
-      pages: read.waiting.map((one) => one.page),
       hidesCount: await parts.options.hasLock(tx.wired, parts.browser.session_id),
       origin: parts.origin,
     }),
-    shownCount: count,
+    toldCount: count,
     timeToLiveSeconds: KEPT_FOR_SECONDS,
   };
+}
+
+async function readItems(
+  tx: ReadTx<NotificationsScope>,
+  options: NotificationsOptions,
+): Promise<readonly WaitingItem[] | null> {
+  try {
+    const read = await readSources(tx.wired, options.sources);
+
+    return read.items;
+  } catch {
+    return null;
+  }
 }

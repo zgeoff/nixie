@@ -66,8 +66,8 @@ export async function postWebPush(push: WebPush, deps: PostDeps): Promise<'sent'
     });
   }
 
+  // Only a 4xx proves that the push service took nothing.
   const isRefused = response.status >= 400 && response.status < 500;
 
-  // Any other answer leaves it open whether the push went.
   throw new SendRefusedError(reason, { changed: isRefused ? 'nothing' : 'unknown' });
 }

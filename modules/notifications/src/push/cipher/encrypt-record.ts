@@ -9,8 +9,8 @@ interface Made {
   readonly salt: Uint8Array;
 }
 
-// The one record of an aes128gcm body, as RFC 8291 says. The content ends with the mark of a last record
-// and its padding.
+// The one record of an aes128gcm body, as RFC 8291 says. The content ends with the mark of a last
+// record.
 export function encryptRecord(
   content: Uint8Array,
   keys: Pick<Registration, 'auth' | 'p256dh'>,

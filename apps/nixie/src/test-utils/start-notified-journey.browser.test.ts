@@ -55,11 +55,10 @@ test('it stays silent while the page is on screen, then shows a count whose tap 
 
   await ctx.stubPushService(ctx.registration, null);
   await ctx.page.signIn();
-  await ctx.page.view.navigate(`${ctx.url}/notifications`);
-  await ctx.page.clickButton('Turn on');
-  await ctx.page.waitForText('Notifications are on for this browser.');
+  await ctx.page.view.navigate(`${ctx.url}/notices`);
+  await ctx.page.clickButton('Turn on notices');
+  await ctx.page.waitForText('Notices are on for this browser.');
   await ctx.raiseCard();
-  await ctx.page.waitForText('Approvals: 1');
 
   // past the wait for more, and within the time after a page was on screen
   const stillShownAtMs = ctx.clock.now() + 80_000;
@@ -115,20 +114,20 @@ test('it drops a registration that the browser made with another key, and turns 
 
   await ctx.stubPushService(ctx.registration, otherKey);
   await ctx.page.signIn();
-  await ctx.page.view.navigate(`${ctx.url}/notifications`);
+  await ctx.page.view.navigate(`${ctx.url}/notices`);
 
   // a worker that an earlier version of nixie installed holds the registration
   await ctx.page.view.evaluate(
     "navigator.serviceWorker.register('/service-worker.js').then(() => true)",
   );
 
-  await ctx.page.view.navigate(`${ctx.url}/notifications`);
-  await ctx.page.waitForButton('Turn on');
+  await ctx.page.view.navigate(`${ctx.url}/notices`);
+  await ctx.page.waitForButton('Turn on notices');
 
   const held: unknown = await ctx.page.view.evaluate("localStorage.getItem('stub-push-key')");
 
-  await ctx.page.clickButton('Turn on');
-  await ctx.page.waitForText('Notifications are on for this browser.');
+  await ctx.page.clickButton('Turn on notices');
+  await ctx.page.waitForText('Notices are on for this browser.');
 
   expect(held).toBe('null');
 });
@@ -138,9 +137,9 @@ test('it shows a ring beside the count on screen, and its tap opens the call', a
 
   await ctx.stubPushService(ctx.registration, null);
   await ctx.page.signIn();
-  await ctx.page.view.navigate(`${ctx.url}/notifications`);
-  await ctx.page.clickButton('Turn on');
-  await ctx.page.waitForText('Notifications are on for this browser.');
+  await ctx.page.view.navigate(`${ctx.url}/notices`);
+  await ctx.page.clickButton('Turn on notices');
+  await ctx.page.waitForText('Notices are on for this browser.');
 
   await ctx.deliverPush({
     text: 'nixie has 2 things for you.',

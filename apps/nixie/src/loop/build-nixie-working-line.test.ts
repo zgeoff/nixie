@@ -19,7 +19,6 @@ async function setupTest() {
       previewsFor: (name) => (preview) => {
         lines.push({ name, ...preview });
       },
-      readLastShownAtMs: () => null,
       writeTurnPreview: () => {},
     },
   });

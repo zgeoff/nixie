@@ -4,51 +4,34 @@ import { markItems } from '../decide/mark-items.ts';
 import { readSources } from '../decide/read-sources.ts';
 import { readRegistration } from '../state/read-registration.ts';
 import { toStoredCovers } from '../state/to-stored-covers.ts';
-import type {
-  BrowserRow,
-  NotificationsOptions,
-  NotificationsScope,
-  Registration,
-} from '../types.ts';
+import type { NotificationsOptions, NotificationsScope } from '../types.ts';
+import { pickBrowserChange } from './pick-browser-change.ts';
+import type { AskedBrowser, KeptBrowser } from './pick-browser-change.ts';
 import { writeBrowserOff } from './write-browser-off.ts';
 
-interface AskedBrowser {
-  readonly sessionID: string;
-  readonly registration: Registration;
-}
-
-// Keeps the session's registration. The same one again keeps the browser as it is, and another takes the
-// place of every older one of the session or of the endpoint.
 export async function writeBrowserOn(
   tx: WriteTx<NotificationsScope>,
   options: Pick<NotificationsOptions, 'sources'>,
   asked: AskedBrowser,
 ): Promise<void> {
-  const browsers = await readBrowsers(tx);
+  const kept = await readBrowsers(tx);
 
-  const same = browsers.find(
-    (one) => one.row.session_id === asked.sessionID && isSame(one.registration, asked.registration),
-  );
+  const change = pickBrowserChange(kept, asked);
 
-  if (same !== undefined) {
+  if (change.kind === 'same') {
     await tx.append({
       kind: 'notifications.registered-again',
-      subject: { type: BROWSER_SUBJECT_TYPE, id: same.row.browser_id },
+      subject: { type: BROWSER_SUBJECT_TYPE, id: change.browserID },
     });
 
     return;
   }
 
-  for (const one of browsers) {
-    if (
-      one.row.session_id === asked.sessionID ||
-      one.registration?.endpoint === asked.registration.endpoint
-    ) {
-      await writeBrowserOff(tx, one.row.browser_id, 'replaced');
-    }
+  for (const browserID of change.replaces) {
+    await writeBrowserOff(tx, browserID, 'replaced');
   }
 
-  if (browsers.length === 0) {
+  if (change.isFirst) {
     await writeWaitingCovered(tx, options);
   }
 
@@ -61,30 +44,20 @@ export async function writeBrowserOn(
   });
 }
 
-interface KeptBrowser {
-  readonly row: BrowserRow;
-  readonly registration: Registration | null;
-}
-
 async function readBrowsers(tx: WriteTx<NotificationsScope>): Promise<readonly KeptBrowser[]> {
   const rows = await tx.db.selectFrom('notifications_browsers').selectAll().execute();
 
   const browsers: KeptBrowser[] = [];
 
   for (const row of rows) {
-    browsers.push({ row, registration: await readRegistration(tx, row) });
+    browsers.push({
+      browserID: row.browser_id,
+      sessionID: row.session_id,
+      registration: await readRegistration(tx, row),
+    });
   }
 
   return browsers;
-}
-
-function isSame(kept: Registration | null, asked: Registration): boolean {
-  return (
-    kept !== null &&
-    kept.endpoint === asked.endpoint &&
-    kept.p256dh === asked.p256dh &&
-    kept.auth === asked.auth
-  );
 }
 
 // Takes what waits as told before the first browser is on, so it doesn't buzz for old cards.

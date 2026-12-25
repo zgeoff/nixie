@@ -38,6 +38,7 @@ import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import {
   DEFAULT_RATES_URL,
+  NOTICE_WAITS,
   PACKAGE_REGISTRY,
   PAID_TOOLS,
   READER_KIND,
@@ -275,15 +276,16 @@ export function buildNixieFeatures(
     },
   });
 
-  // Each source adds itself here, with the page where the user deals with it.
   const notifications = createNotifications({
-    sources: [{ label: 'Approvals', page: '/approvals', ...ruling.waiting }],
+    sources: [ruling.waiting],
     origin,
     readZone,
+    batchSeconds: parts.noticeBatchSeconds ?? NOTICE_WAITS.batchSeconds,
+    presenceSeconds: parts.noticePresenceSeconds ?? NOTICE_WAITS.presenceSeconds,
     pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
     isSessionLive: devices.isSessionLive,
     hasLock: devices.hasLock,
-    readLastShownAtMs: () => parts.live?.readLastShownAtMs() ?? null,
+    readLastShownAtMs: parts.readLastShownAtMs ?? (() => null),
     calls: { isLive: calls.isCallLive, isRinging: calls.isRinging, onRung: calls.noteRung },
   });
 

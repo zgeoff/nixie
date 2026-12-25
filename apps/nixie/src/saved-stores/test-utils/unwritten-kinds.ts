@@ -1,7 +1,7 @@
 import type { UnwrittenKinds } from './types.ts';
 
 const NO_SEND =
-  'only a send that ends badly, or that a restart or a restored backup finds under way, writes it, and each send of the story ends well at once';
+  'only a send that ends badly, or that a restart or a restored backup finds under way, writes it, and each send of the story, a push to a browser included, is answered at its first try';
 
 const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in through your browser';
 

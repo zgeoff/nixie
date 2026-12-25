@@ -5,31 +5,34 @@ import { z } from 'zod';
 import { CHANGES_OWN_DATA } from '../constants.ts';
 import { notificationsSettings } from '../settings/notifications-settings.ts';
 import { notificationsValuesSchema } from '../settings/notifications-values-schema.ts';
-import type { NotificationsScope } from '../types.ts';
+import type { NotificationsScope, NotificationsValues } from '../types.ts';
 
-const changeInput = notificationsValuesSchema.partial().strict();
+const changeInput = z.strictObject(notificationsValuesSchema.shape);
 
-type ChangeInput = z.infer<typeof changeInput>;
-
-export function buildChangeSettings(): Operation<NotificationsScope, ChangeInput, null> {
+export function buildChangeSettings(): Operation<NotificationsScope, NotificationsValues, null> {
   return {
-    description: 'Changes when notifications come. What is left out stays as it is.',
+    description: 'Sets or clears quiet hours, in which only what is urgent alerts.',
     input: changeInput,
     output: z.null(),
     check: (input) =>
-      input.quietHours?.from !== undefined && input.quietHours.from === input.quietHours.until
+      input.quietHours !== null && input.quietHours.from === input.quietHours.until
         ? invalid(['quietHours', 'until'], 'quiet hours end at another time than they start')
         : undefined,
     impact: () => CHANGES_OWN_DATA,
     describe: (input) => ({
-      sentence: 'Change when notifications come',
-      fields: listChanges(input),
+      sentence: 'Change your quiet hours',
+      fields: [
+        {
+          label: 'Quiet hours',
+          value:
+            input.quietHours === null
+              ? 'none'
+              : `${input.quietHours.from} to ${input.quietHours.until}`,
+        },
+      ],
     }),
     apply: async (tx, input) => {
-      const changed = await notificationsSettings.change(
-        tx,
-        Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined)),
-      );
+      const changed = await notificationsSettings.change(tx, { quietHours: input.quietHours });
 
       invariant(
         changed.kind === 'applied' || changed.kind === 'unchanged',
@@ -39,30 +42,4 @@ export function buildChangeSettings(): Operation<NotificationsScope, ChangeInput
       return done(null);
     },
   };
-}
-
-function listChanges(input: ChangeInput): { readonly label: string; readonly value: string }[] {
-  const quietHours = input.quietHours;
-
-  return [
-    ...(quietHours === undefined
-      ? []
-      : [
-          {
-            label: 'Quiet hours',
-            value: quietHours === null ? 'none' : `${quietHours.from} to ${quietHours.until}`,
-          },
-        ]),
-    ...(input.batchSeconds === undefined
-      ? []
-      : [{ label: 'Wait for more', value: `${String(input.batchSeconds)} seconds` }]),
-    ...(input.presenceSeconds === undefined
-      ? []
-      : [
-          {
-            label: 'Wait after you look at nixie',
-            value: `${String(input.presenceSeconds)} seconds`,
-          },
-        ]),
-  ];
 }

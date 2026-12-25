@@ -5,7 +5,6 @@ import { NOTICE_SUBJECT_TYPE } from './constants.ts';
 import { buildChangeSettings } from './operations/build-change-settings.ts';
 import { buildPush } from './operations/build-push.ts';
 import { buildRead } from './operations/build-read.ts';
-import { buildTurnOff } from './operations/build-turn-off.ts';
 import { buildTurnOn } from './operations/build-turn-on.ts';
 import { buildRingPayload } from './push/build-ring-payload.ts';
 import { NOTIFICATIONS_MIGRATIONS } from './schema/notifications-migrations.ts';
@@ -48,7 +47,6 @@ export function createNotifications(options: NotificationsOptions) {
     operations: {
       'notifications.read': kit.operation(buildRead(options)),
       'notifications.turn-on': kit.operation(buildTurnOn(options)),
-      'notifications.turn-off': kit.operation(buildTurnOff(options)),
       'notifications.change-settings': kit.operation(buildChangeSettings()),
       'notifications.push': buildPush(kit, options),
     },

@@ -64,12 +64,7 @@ export async function startNotifiedNixie() {
       ids: systemIDs,
       log: throwHookFailure,
       origin: 'https://nixie.example',
-      live: {
-        watchers: { read: () => 0, subscribe: () => () => {} },
-        previewsFor: () => () => {},
-        writeTurnPreview: () => {},
-        readLastShownAtMs: () => page.shownAtMs,
-      },
+      readLastShownAtMs: () => page.shownAtMs,
     },
   });
 

@@ -8,8 +8,8 @@ export interface PushEnded {
   readonly browserID: string;
   readonly outcome: PushEnd;
 
-  // What the browser shows now, or null when the push changed nothing.
-  readonly shownCount: number | null;
+  // The count that the browser got, or null when it got none.
+  readonly toldCount: number | null;
 }
 
 // Records what came of a push, once. The last push of a ring tells the calls how many it reached.
@@ -35,7 +35,7 @@ export async function writePushEnd(
     clear: {
       browserID: ended.browserID,
       outcome: ended.outcome,
-      shownCount: ended.shownCount,
+      toldCount: ended.toldCount,
     },
   });
 

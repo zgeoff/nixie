@@ -29,7 +29,7 @@ const pushIntent = z.object({
 });
 
 type Sent =
-  | { readonly kind: 'sent'; readonly shownCount: number | null }
+  | { readonly kind: 'sent'; readonly toldCount: number | null }
   | { readonly kind: 'gone'; readonly registrations: number }
   | { readonly kind: 'off' | 'nothing' | 'held' };
 
@@ -94,7 +94,7 @@ export function buildPush(kit: NotificationsKit, options: NotificationsOptions) 
         });
 
         return answer === 'sent'
-          ? { kind: 'sent', shownCount: next.shownCount }
+          ? { kind: 'sent', toldCount: next.toldCount }
           : { kind: 'gone', registrations: next.registrations };
       },
       record: (tx, intent, outcome) => writeOutcome(tx, options, intent, outcome),
@@ -141,12 +141,12 @@ async function writeOutcome(
 ): Promise<void> {
   const notice = await readNotice(tx, intent.noticeID);
 
-  const countShown = notice?.kind === 'count' ? notice.count : null;
+  const noticeCount = notice?.kind === 'count' ? notice.count : null;
 
   await writePushEnd(tx, options, {
     noticeID: intent.noticeID,
     browserID: intent.browserID,
-    ...toPushEnd(outcome, countShown),
+    ...toPushEnd(outcome, noticeCount),
   });
 
   if (outcome.kind === 'done' && outcome.sent?.kind === 'gone') {
@@ -161,23 +161,23 @@ async function writeOutcome(
 
 function toPushEnd(
   outcome: PushOutcome,
-  countShown: number | null,
-): Pick<PushEnded, 'outcome' | 'shownCount'> {
+  noticeCount: number | null,
+): Pick<PushEnded, 'outcome' | 'toldCount'> {
   return (
     match(outcome)
-      .returnType<Pick<PushEnded, 'outcome' | 'shownCount'>>()
+      .returnType<Pick<PushEnded, 'outcome' | 'toldCount'>>()
       .with({ kind: 'done' }, (done) =>
         done.sent?.kind === 'sent'
-          ? { outcome: 'sent', shownCount: done.sent.shownCount }
-          : { outcome: done.sent?.kind ?? 'failed', shownCount: null },
+          ? { outcome: 'sent', toldCount: done.sent.toldCount }
+          : { outcome: done.sent?.kind ?? 'failed', toldCount: null },
       )
 
-      // It may have arrived, so the browser may show the count that the notice decided on.
+      // One that may have arrived counts as told, so the next change replaces what your phone may show.
       .with({ kind: 'failed' }, (failed) => ({
         outcome: 'failed',
-        shownCount: failed.mayHaveGone === true ? countShown : null,
+        toldCount: failed.mayHaveGone === true ? noticeCount : null,
       }))
-      .with({ kind: 'abandoned' }, () => ({ outcome: 'refused', shownCount: null }))
+      .with({ kind: 'abandoned' }, () => ({ outcome: 'refused', toldCount: null }))
       .exhaustive()
   );
 }

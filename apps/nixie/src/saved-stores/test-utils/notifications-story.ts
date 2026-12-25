@@ -3,8 +3,9 @@ import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { HOUR_MS, STORY_START_MS } from './constants.ts';
+import { enrolStoryDevice } from './enrol-story-device.ts';
 import { readStoryQuestion } from './read-story-question.ts';
-import { signInStoryDevice } from './sign-in-story-device.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 import { writeAskedReminders } from './write-asked-reminders.ts';
 import { writeStoryAnswer } from './write-story-answer.ts';
@@ -12,8 +13,8 @@ import { writeStoryAnswer } from './write-story-answer.ts';
 const PUSH_ORIGIN = 'https://push.orchard.test';
 const NOTIFY = 'notifications.notify';
 
-// A phone that hears of a card and of its answer, a radio whose registration has ended, and a kettle
-// that you turned off.
+// A phone that hears of a card once quiet hours end, and of its answer, and a radio whose registration
+// has ended.
 export const NOTIFICATIONS_STORY: StoryPart = {
   feature: 'notifications',
   origin: 'https://nixie.example',
@@ -21,37 +22,53 @@ export const NOTIFICATIONS_STORY: StoryPart = {
     // The first round makes the push keys.
     await nixie.runWorker(NOTIFY);
 
-    const phone = await signInStoryDevice(nixie, 'phone-1');
-    const radio = await signInStoryDevice(nixie, 'radio-1');
-    const kettle = await signInStoryDevice(nixie, 'kettle-1');
+    const phone = await signIn(nixie, 'phone-1');
+    const radio = await signIn(nixie, 'radio-1');
 
     const registration = createTestBrowser(PUSH_ORIGIN).registration;
 
     await turnOn(nixie, phone, { ...registration, endpoint: `${PUSH_ORIGIN}/takes` });
     await turnOn(nixie, phone, { ...registration, endpoint: `${PUSH_ORIGIN}/takes` });
     await turnOn(nixie, radio, { ...registration, endpoint: `${PUSH_ORIGIN}/ended` });
-    await turnOn(nixie, kettle, { ...registration, endpoint: `${PUSH_ORIGIN}/kettle` });
 
-    await nixie.actOn(kettle, 'notifications.turn-off', {});
-
+    // Quiet hours that hold at any time but one minute of the day.
     await nixie.actOn(phone, 'notifications.change-settings', {
-      quietHours: { from: '22:00', until: '07:00' },
-      batchSeconds: 20,
-      presenceSeconds: 100,
+      quietHours: { from: '00:00', until: '23:59' },
     });
 
-    await nixie.actOn(phone, 'notifications.change-settings', { quietHours: null });
-
     await writeAskedReminders(nixie, [{ note: 'Net the cherries', hours: 40 }]);
-    await writeNotice(nixie, 2);
 
     const question = await readStoryQuestion(nixie, 'Net the cherries');
 
+    // A reminder's card is a silent one until the user puts it off, and quiet hours hold only an alert.
+    await writeStoryAnswer(nixie, question, {
+      choice: 'later',
+      laterUntilMs: STORY_START_MS + HOUR_MS,
+    });
+
+    nixie.advance(HOUR_MS);
+
+    await nixie.runWorker(NOTIFY);
+    await nixie.actOn(phone, 'notifications.change-settings', { quietHours: null });
+
+    await writeNotice(nixie, 2);
     await writeStoryAnswer(nixie, question, { choice: 'reject' });
     await writeNotice(nixie, 1);
   },
   reads: [{ operation: 'notifications.read', input: {} }],
 };
+
+async function signIn(nixie: StoryNixie, name: string): Promise<string> {
+  const issued = await nixie.actAs('host', 'devices.issue-operator-code', {});
+
+  const enrolled = await enrolStoryDevice(
+    nixie,
+    { clientActionID: name, deviceName: name },
+    issued,
+  );
+
+  return enrolled.sessionID;
+}
 
 type StoryRegistration = ReturnType<typeof createTestBrowser>['registration'];
 
@@ -63,7 +80,7 @@ async function turnOn(
   await nixie.actOn(sessionID, 'notifications.turn-on', registration);
 }
 
-const WAIT_FOR_MORE_MS = 20_000;
+const WAIT_FOR_MORE_MS = 30_000;
 
 // One round finds what is due, and the next, after the wait for more, decides and sends it. The story
 // goes on once each push has its outcome.

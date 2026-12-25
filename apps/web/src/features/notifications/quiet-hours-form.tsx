@@ -8,7 +8,7 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { NotificationsRead } from './types.ts';
 
 export interface QuietHoursFormProps {
-  readonly quietHours: NotificationsRead['settings']['quietHours'];
+  readonly quietHours: NotificationsRead['quietHours'];
 }
 
 // The hours in which only what can't wait alerts. Rendered under a key of what nixie holds, so a change from
@@ -20,7 +20,7 @@ export function QuietHoursForm(props: QuietHoursFormProps): ReactNode {
   const [until, setUntil] = useState(quietHours?.until ?? '');
 
   const change = useMutation({
-    mutationFn: (next: NotificationsRead['settings']['quietHours']) =>
+    mutationFn: (next: NotificationsRead['quietHours']) =>
       runOperation(press, { quietHours: next }),
   });
 

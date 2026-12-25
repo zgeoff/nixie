@@ -8,7 +8,11 @@ import { NOTIFICATIONS_PROJECTION } from './notifications-projection.ts';
 function setupTest() {
   return createProjectionStore<
     NotificationsTables,
-    { readonly browsers: readonly unknown[]; readonly pushes: readonly unknown[] }
+    {
+      readonly browsers: readonly unknown[];
+      readonly notices: readonly unknown[];
+      readonly pushes: readonly unknown[];
+    }
   >({
     owner: buildOwner<NotificationsTables>('notifications', NOTIFICATIONS_MIGRATIONS),
     projection: NOTIFICATIONS_PROJECTION,
@@ -16,8 +20,13 @@ function setupTest() {
       {
         browsers: await db
           .selectFrom('notifications_browsers')
-          .select(['browser_id', 'session_id', 'registrations', 'shown_count'])
+          .select(['browser_id', 'session_id', 'registrations'])
           .orderBy('browser_id')
+          .execute(),
+        notices: await db
+          .selectFrom('notifications_notices')
+          .select(['notice_id', 'told_count', 'is_alert_held'])
+          .orderBy('seq')
           .execute(),
         pushes: await db
           .selectFrom('notifications_pushes')
@@ -77,10 +86,12 @@ test('it builds the same rows live and after a rebuild, without the browser that
     {
       kind: 'notifications.pushed',
       subject: notice,
-      clear: { browserID: 'phone', outcome: 'sent', shownCount: 2 },
+      clear: { browserID: 'phone', outcome: 'sent', toldCount: 2 },
     },
     14,
   );
+
+  await store.append({ kind: 'notifications.held', subject: notice, clear: { sinceMs: 14 } }, 14);
 
   await store.append(
     { kind: 'notifications.turned-off', subject: desk, clear: { why: 'gone' } },
@@ -91,7 +102,8 @@ test('it builds the same rows live and after a rebuild, without the browser that
 
   const rows = [
     {
-      browsers: [{ browser_id: 'phone', session_id: 'ses-1', registrations: 2, shown_count: 2 }],
+      browsers: [{ browser_id: 'phone', session_id: 'ses-1', registrations: 2 }],
+      notices: [{ notice_id: 'n1', told_count: 2, is_alert_held: 1 }],
       pushes: [
         { browser_id: 'desk', state: 'asked' },
         { browser_id: 'phone', state: 'sent' },

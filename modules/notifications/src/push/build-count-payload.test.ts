@@ -13,29 +13,25 @@ test.each([
     count: row.count,
     hidesCount: row.hidesCount,
     isLoud: false,
-    pages: [],
     origin: 'https://nixie.example.org',
   });
 
   expect(payload.text).toBe(row.text);
 });
 
-test.each([
-  { title: 'the one page that something waits on', pages: ['/approvals'], link: '/approvals' },
-  {
-    title: 'the notifications page for several',
-    pages: ['/approvals', '/models'],
-    link: '/notifications',
-  },
-  { title: 'the notifications page when nothing waits', pages: [], link: '/notifications' },
-])('it links $title', (row) => {
-  expect(
-    buildCountPayload({
-      count: row.pages.length,
-      hidesCount: false,
-      isLoud: true,
-      pages: row.pages,
-      origin: 'https://nixie.example.org',
-    }),
-  ).toMatchObject({ link: `https://nixie.example.org${row.link}`, isLoud: true });
+test('it links the approvals, also when nothing waits', () => {
+  const links = [0, 2].map(
+    (count) =>
+      buildCountPayload({
+        count,
+        hidesCount: false,
+        isLoud: true,
+        origin: 'https://nixie.example.org',
+      }).link,
+  );
+
+  expect(links).toStrictEqual([
+    'https://nixie.example.org/approvals',
+    'https://nixie.example.org/approvals',
+  ]);
 });

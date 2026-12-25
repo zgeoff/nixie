@@ -4468,50 +4468,31 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Changes when notifications come. What is left out stays as it is.
+    // Sets or clears quiet hours, in which only what is urgent alerts.
     // effects: notifications.change-settings
     readonly 'notifications.change-settings': {
       readonly input: {
-        readonly quietHours?: {
+        readonly quietHours: {
           readonly from: string;
           readonly until: string;
         } | null;
-        readonly batchSeconds?: number;
-        readonly presenceSeconds?: number;
       };
       readonly output: null;
       readonly refusal: never;
     };
 
-    // Reads whether this browser gets notifications, when nixie sends them, and how many things wait on each page.
+    // Reads whether this browser gets notifications, and your quiet hours.
     // effects: notifications.read
     readonly 'notifications.read': {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
         readonly publicKey: string | null;
         readonly isOn: boolean;
-        readonly settings: {
-          readonly quietHours: {
-            readonly from: string;
-            readonly until: string;
-          } | null;
-          readonly batchSeconds: number;
-          readonly presenceSeconds: number;
-        };
-        readonly waiting: readonly {
-          readonly label: string;
-          readonly page: string;
-          readonly count: number;
-        }[];
+        readonly quietHours: {
+          readonly from: string;
+          readonly until: string;
+        } | null;
       };
-      readonly refusal: never;
-    };
-
-    // Turns notifications off for this browser.
-    // effects: notifications.turn-off
-    readonly 'notifications.turn-off': {
-      readonly input: Readonly<Record<string, never>>;
-      readonly output: null;
       readonly refusal: never;
     };
 

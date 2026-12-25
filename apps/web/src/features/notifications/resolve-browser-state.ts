@@ -1,6 +1,6 @@
 import type { BrowserPush, BrowserState, PushRegistration } from './types.ts';
 
-// Whether notifications reach this browser. A registration that it holds goes to nixie again, so the
+// Whether notices reach this browser. A registration that it holds goes to nixie again, so the
 // page never says "on" while nixie has nowhere to send them, such as after a sign-out. One made with
 // another key gets no push from this nixie, so the browser drops it.
 export async function resolveBrowserState(
