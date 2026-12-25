@@ -1219,6 +1219,64 @@ test('it lets the assistant run commands on its computer with no question, and a
   }).toStrictEqual({ command: 'allow', click: 'ask' });
 });
 
+test.each([
+  { title: 'signs in', effects: ['vault.sign-in'], kind: 'allow' },
+  {
+    title: 'changes the password of an account that it made',
+    effects: ['vault.change-password'],
+    kind: 'allow',
+  },
+  {
+    title: 'changes the password of an account of yours',
+    effects: ['vault.change-password', 'vault.change-yours'],
+    kind: 'ask',
+  },
+  { title: 'signs up on a site nobody named', effects: ['vault.sign-up'], kind: 'ask' },
+  {
+    title: 'opens a locked password',
+    effects: ['vault.sign-in', 'vault.open-locked'],
+    kind: 'ask',
+  },
+])('it answers $kind when the assistant $title', async (row) => {
+  const ctx = await setupTest();
+
+  const tested = await ctx.testRuling({
+    operation: row.effects[0] ?? '',
+    changesData: true,
+    undoable: false,
+    effects: [...row.effects],
+    destinations: [{ kind: 'host', id: 'shop.example' }],
+  });
+
+  expect(tested).toMatchObject({ kind: 'done', value: { current: { kind: row.kind } } });
+});
+
+test('it lets the assistant keep a copy of a page that it looks at with no question', async () => {
+  const ctx = await setupTest();
+
+  const tested = await ctx.testRuling({
+    operation: 'vault.inspect',
+    changesData: true,
+    undoable: true,
+  });
+
+  expect(tested).toMatchObject({ kind: 'done', value: { current: { kind: 'allow' } } });
+});
+
+test('it asks before the assistant adds a site to an account, also under your rule that allows it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRule({ name: 'sites', ruling: 'allow', effects: ['vault.add-site'] });
+
+  const tested = await ctx.testRuling({
+    operation: 'vault.add-site',
+    changesData: true,
+    undoable: false,
+  });
+
+  expect(tested).toMatchObject({ kind: 'done', value: { current: { kind: 'ask' } } });
+});
+
 test('it allows the solver only on an installation that names one, and only at its own site', () => {
   const none = buildNixieStarterRules(LISTED_ACTORS, null);
   const named = buildNixieStarterRules(LISTED_ACTORS, 'solver.example');

@@ -96,4 +96,19 @@ export const TOOL_WORDING = {
       'code.send-file': 'To show a picture to {{ owner.name }}, use files_send.',
     },
   },
+  'vault.sign-in': {
+    alongside: {
+      'computer.browser-read':
+        'computer_browser_read gives the view of the page and names the control that submits its form.',
+      'computer.hand-over':
+        'When the site asks for a code or a check that only a person can pass, use computer_hand_over.',
+    },
+  },
+  'vault.sign-up': {
+    alongside: {
+      'computer.browser-fill': 'computer_browser_fill fills those other fields.',
+      'computer.hand-over':
+        'When the site asks for a check that only a person can pass, use computer_hand_over.',
+    },
+  },
 } as const satisfies Readonly<Record<string, ToolWording>>;

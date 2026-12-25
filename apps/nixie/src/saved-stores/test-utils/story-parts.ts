@@ -26,6 +26,7 @@ import { THREADS_STORY } from './threads-story.ts';
 import { TIME_STORY } from './time-story.ts';
 import { TIMERS_STORY } from './timers-story.ts';
 import type { StoryPart } from './types.ts';
+import { VAULT_ENTRIES_STORY } from './vault-entries-story.ts';
 
 // Every feature's part, each written on a store of its own.
 export const STORY_PARTS: readonly StoryPart[] = [
@@ -43,6 +44,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   DEVICES_STORY,
   SECRETS_STORY,
   LOCKED_SECRETS_STORY,
+  VAULT_ENTRIES_STORY,
   FILES_STORY,
   TIMERS_STORY,
   TIME_STORY,

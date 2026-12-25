@@ -578,6 +578,23 @@ test('it reads the minutes of an idle take-over and of an ask for one as millise
   });
 });
 
+test('it reads how long a sign-up may stay unfinished and how many pages of failed fills to keep', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_VAULT_PENDING_NOTICE_AFTER: '48h',
+      NIXIE_VAULT_DUMPS_KEPT: '12',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { vaultPendingNoticeAfterMs: 172_800_000, vaultDumpsKept: 12 },
+  });
+});
+
 test.each([
   {
     env: { NIXIE_CAPTCHA_SOLVER: 'capsolver' },

@@ -10,7 +10,9 @@ import { createLog } from '@heynixie/logger';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
-import { STORY_ROOT_KEY, STORY_SITE, STORY_START_MS } from './constants.ts';
+import { answerStoryFill } from './answer-story-fill.ts';
+import { buildSignUpPage } from './build-sign-up-page.ts';
+import { STORY_ROOT_KEY, STORY_SIGN_UP, STORY_SITE, STORY_START_MS } from './constants.ts';
 import { markTexts } from './mark-texts.ts';
 import { readEventShapes } from './read-event-shapes.ts';
 import { startStoredNixie } from './start-stored-nixie.ts';
@@ -67,6 +69,9 @@ export async function writeStory(
   const desktop = await createFakeDesktop(boxes);
 
   desktop.web.set(STORY_SITE, {});
+  desktop.web.set(STORY_SIGN_UP, buildSignUpPage());
+
+  desktop.reply = (ask) => answerStoryFill(desktop, ask);
 
   const staging = createTestStaging();
 
