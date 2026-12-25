@@ -96,13 +96,27 @@ export interface ListedFile {
   readonly madeWith: SubjectRef | null;
 }
 
-// Where a file came from, such as: From the task “Seed order”
-export interface FileOrigin {
+// Where a file or a message came from, such as: From the task “Seed order”
+export interface Origin {
   readonly label: string;
   readonly to?: string;
 
+  // The place on the page that to opens.
+  readonly hash?: string;
+}
+
+// Where a file came from, as the page that lists files shows it.
+export interface FileOrigin extends Origin {
   // What a forget of the file takes with it, which the page shows before you press anything.
   readonly forgetNote?: string;
+}
+
+// A thread as a message from it shows it.
+export interface SourceThread {
+  readonly threadID: string;
+
+  // When the message came, so the page can open there, or null for no such place.
+  readonly atMs: number | null;
 }
 
 interface ModuleProviderProps {
@@ -203,6 +217,10 @@ export interface WebModule<Feature extends string> {
 
   // What this module can say of where a file came from. null for nothing.
   readonly describeFile?: (file: ListedFile, read: ReadAct) => Promise<FileOrigin | null>;
+
+  // The page of a thread that this module's feature runs, which a message from it links to. null for
+  // any other thread, and for one whose subject was forgotten.
+  readonly describeThread?: (thread: SourceThread, read: ReadAct) => Promise<Origin | null>;
 
   // A mark on files that this module knows, such as "Sent to you", by the file's ID. The files page
   // asks once for each page of its list.

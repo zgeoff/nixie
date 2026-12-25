@@ -32,7 +32,7 @@ async function setupTest() {
     text: 'The orchard is not connected.',
   } as const;
 
-  const task: { hasLimit: boolean; model: string | null } = { hasLimit: true, model: null };
+  const task: { model: string | null } = { model: null };
   const askedFor: unknown[] = [];
 
   const build = (chosen: ReadModel<unknown> | null, isHostReady = true) =>
@@ -51,7 +51,6 @@ async function setupTest() {
       {
         tasks: {
           feature: 'tasks',
-          needsPrice: () => Promise.resolve(task.hasLimit),
           readTaskModel: () => Promise.resolve(task.model),
         },
         askRoles: { 'call-summary': 'conversation' },
@@ -91,38 +90,20 @@ test('it asks the model for small requests, and none while that is off, waits, o
 });
 
 test.each([
-  { name: 'a task on a priced model', feature: 'tasks', isPriced: true, kind: 'ready' },
-  {
-    name: 'a task with a dollar limit on another',
-    feature: 'tasks',
-    isPriced: false,
-    kind: 'model',
-  },
-  { name: 'the conversation on another', feature: 'conversation', isPriced: false, kind: 'ready' },
-])('it answers $kind for $name', async (row) => {
+  { feature: 'tasks', isPriced: true },
+  { feature: 'tasks', isPriced: false },
+  { feature: 'conversation', isPriced: false },
+])('it runs a thread of $feature on a model whose isPriced is $isPriced', async (row) => {
   const ctx = await setupTest();
 
-  const models = ctx.build({ ...ctx.ready, isPriced: row.isPriced });
+  const chosen = { ...ctx.ready, isPriced: row.isPriced };
+  const models = ctx.build(chosen);
 
   const read = await ctx.read((wired) =>
     models.readModel(wired, { feature: row.feature, threadID: 'thread-1' }),
   );
 
-  expect(read.kind).toBe(row.kind);
-});
-
-test('it runs a task with no dollar limit on a model with no known price', async () => {
-  const ctx = await setupTest();
-
-  ctx.task.hasLimit = false;
-
-  const models = ctx.build({ ...ctx.ready, isPriced: false });
-
-  const read = await ctx.read((wired) =>
-    models.readModel(wired, { feature: 'tasks', threadID: 'thread-1' }),
-  );
-
-  expect(read.kind).toBe('ready');
+  expect(read).toStrictEqual(chosen);
 });
 
 test('it has a thread wait for the sandbox host, or for what its model waits for', async () => {
