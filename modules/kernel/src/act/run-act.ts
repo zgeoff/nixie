@@ -170,6 +170,7 @@ async function runNew(
     ...keyed,
     actionID,
     askedAtMs: deps.context.clock.now(),
+    ruled: null,
     claimed: null,
   };
 
@@ -216,11 +217,13 @@ async function runNew(
       : stop;
   }
 
-  const action = { ...common, routine: isRoutine(request, judged, installed.isLook === true) };
+  const routine = isRoutine(request, judged, installed.isLook === true);
 
   if (judged.kind === 'failed') {
-    return writeActionOrStop(deps, { ...action, before: judged });
+    return writeActionOrStop(deps, { ...common, routine, before: judged });
   }
+
+  const action = { ...common, routine, ruled: judged };
 
   if (judged.ruling.kind !== 'allow') {
     return writeActionOrStop(deps, {

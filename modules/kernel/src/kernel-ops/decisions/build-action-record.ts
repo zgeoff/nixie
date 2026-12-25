@@ -1,4 +1,5 @@
 import { match } from 'ts-pattern';
+import { FORGOTTEN_RULING_TEXT } from '../../act/constants.ts';
 import type { ActionState } from '../../act/types.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import type { SendState } from '../../sends/types.ts';
@@ -87,7 +88,7 @@ export function buildActionRecord(facts: ActionRecordFacts): ActionRecord {
 }
 
 const FORGOTTEN_REASON: RulingReason = {
-  text: 'The reason for this ruling was forgotten.',
+  text: FORGOTTEN_RULING_TEXT,
   credits: [],
 };
 

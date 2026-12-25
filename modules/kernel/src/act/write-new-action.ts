@@ -7,14 +7,16 @@ import { applyAction } from './apply-action.ts';
 import { buildStoredInput } from './build-stored-input.ts';
 import { ACTION_STARTED, CUT_OFF_REASON, FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
+import { hasForgottenRead } from './has-forgotten-read.ts';
 import { judgeAction } from './judge-action.ts';
+import { pickUnforgottenRuling } from './pick-unforgotten-ruling.ts';
 import { readImpact } from './read-impact.ts';
 import type { ReadImpact } from './read-impact.ts';
 import { readOnceReplay } from './read-once-replay.ts';
 import { runCheck } from './run-check.ts';
 import type { Checked } from './run-check.ts';
 import type { Prepared } from './run-prepare.ts';
-import type { ActDeps, ActRequest, CardContacts, WaitMarks } from './types.ts';
+import type { ActDeps, ActRequest, CardContacts, FirstRuling, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { writeFailed } from './write-failed.ts';
 import type { FailedAction } from './write-failed.ts';
@@ -43,6 +45,9 @@ export interface NewAction {
 
   // The ID an action under a key took before its own code ran, or null to draw one with its start.
   readonly actionID: ActionID | null;
+
+  // The ruling before the prepare, or null when nothing ruled. It goes into the log with the start.
+  readonly ruled: FirstRuling | null;
 
   // The start this call wrote before its prepare, or null when the commit writes it.
   readonly claimed: ClaimedStart | null;
@@ -121,6 +126,8 @@ export async function readEarlier(
     .exhaustive();
 }
 
+// Records the start and the ruling it began under in one commit, so the rule shows however the action
+// ends.
 export async function writeStarted(
   ktx: KernelWriteTx,
   actionID: ActionID,
@@ -158,6 +165,22 @@ export async function writeStarted(
     },
   });
 
+  if (action.ruled !== null) {
+    const isForgotten = hasForgottenRead(action.ruled.cardContacts.reads, action.run.erased);
+    const ruled = pickUnforgottenRuling(action.ruled, isForgotten);
+
+    await writeRuled(ktx, {
+      actionID,
+      position: 0,
+      check: 'new',
+      phase: 'before-prepare',
+      ruling: ruled.ruling,
+      contacts: ruled.cardContacts.contacts,
+      copies: ruled.cardContacts.reads,
+      routine: action.routine,
+    });
+  }
+
   action.request.onStarted?.(actionID);
 
   return started;
@@ -170,7 +193,7 @@ interface Started {
   readonly marks: WaitMarks;
 }
 
-async function writeAfterStart(
+function writeAfterStart(
   deps: ActDeps,
   ktx: KernelWriteTx,
   started: Started,
@@ -190,17 +213,6 @@ async function writeAfterStart(
   if (before.kind === 'refused') {
     return writeRefused(ktx, actionID, action, before);
   }
-
-  await writeRuled(ktx, {
-    actionID,
-    position: 0,
-    check: 'new',
-    phase: 'before-prepare',
-    ruling: before.ruling,
-    contacts: before.cardContacts.contacts,
-    copies: before.cardContacts.reads,
-    routine: action.routine,
-  });
 
   if (before.ruling.kind !== 'allow') {
     return writeHeld(deps, ktx, {
