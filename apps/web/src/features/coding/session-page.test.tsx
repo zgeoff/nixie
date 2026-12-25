@@ -1,7 +1,12 @@
 import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { burstQuietMs } from '../../system/live/create-burst-gatherer.ts';
+import { LiveProvider } from '../../system/live/live-provider.tsx';
+import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
+import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { codingModule } from './coding-module.tsx';
 import { SessionPage } from './session-page.tsx';
@@ -17,14 +22,37 @@ function setupTest(session: OpenSession) {
     'kernel.pause': null,
   });
 
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+
   return {
     stub,
     user: userEvent.setup(),
+
+    // Tells the page of an erase, as a forget in another tab does.
+    pushErase: () => {
+      streams.opened[0]?.push({
+        kind: 'event',
+        event: buildMockWireEvent({ eventKind: 'events.erased' }),
+      });
+    },
+    passBurst: () => {
+      timer.advance(burstQuietMs);
+    },
     render: () =>
-      renderWithRouter(<SessionPage codingID="session-1" />, {
-        nixie: stub.nixie,
-        modules: [codingModule],
-      }),
+      renderWithRouter(
+        <LiveProvider onRefused={() => {}}>
+          <SessionPage codingID="session-1" />
+        </LiveProvider>,
+        {
+          nixie: {
+            ...stub.nixie,
+            startTimer: timer.startTimer,
+            client: { ...stub.nixie.client, follow: streams.clientFollow },
+          },
+          modules: [codingModule],
+        },
+      ),
     readPresses: () =>
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
@@ -157,6 +185,60 @@ test('it closes and forgets only a session that nixie no longer follows', async 
     pause: rendered.queryByRole('button', { name: 'Pause' }),
     box: rendered.queryByRole('textbox', { name: 'Message to the session' }),
   }).toStrictEqual({ forget: true, stop: null, pause: null, box: null });
+});
+
+test('it takes the words of a session away once you forget it in another tab', async () => {
+  const ctx = setupTest(
+    buildMockSession({
+      state: 'ended',
+      isFollowed: false,
+      history: [{ eventID: 'e-1', what: 'ended', atMs: 1_800_000_000_000, text: 'It closes.' }],
+    }),
+  );
+
+  const rendered = ctx.render();
+
+  await rendered.findByText('It closes.');
+
+  ctx.stub.updateResult('coding.open', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'unknown-session' },
+    sentence: 'nixie knows no such coding session.',
+  });
+
+  ctx.pushErase();
+
+  await waitFor(() => {
+    ctx.passBurst();
+
+    expect(rendered.getByRole('main').textContent).toBe(
+      'CodingNo session has this ID. It may be forgotten.',
+    );
+  });
+});
+
+test('it keeps showing the session when a later read of it fails', async () => {
+  const ctx = setupTest(buildMockSession());
+  const rendered = ctx.render();
+
+  await rendered.findByRole('heading', { name: 'Fix the gate' });
+
+  ctx.stub.updateResult('coding.open', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  ctx.pushErase();
+
+  await waitFor(() => {
+    ctx.passBurst();
+
+    expect(rendered.queryByText(/^The session did not load\./u)).not.toBeNull();
+  });
+
+  expect(rendered.queryByRole('heading', { name: 'Fix the gate' })).not.toBeNull();
 });
 
 test('it says to look in the service for a session whose start nixie lost', async () => {

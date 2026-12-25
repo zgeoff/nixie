@@ -23,6 +23,8 @@ export const codingModule: WebModule<'coding'> = {
     // a pause holds what goes to a session
     { eventKindPrefix: 'kernel.held', operations: ['coding.open'] },
     { eventKindPrefix: 'kernel.released', operations: ['coding.open'] },
+
+    { eventKindPrefix: 'events.erased', operations: ['coding.open'] },
   ],
   erasingOperations: ['coding.forget'],
   subjects: { types: [CODING_SUBJECT_TYPE], name: nameSessionSubject },

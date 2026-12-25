@@ -13,6 +13,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CodingLoadFailure } from './coding-load-failure.tsx';
 import { CODING_SUBJECT_TYPE } from './constants.ts';
 import { formatSessionState } from './format-session-state.ts';
+import { readCodingRefusal } from './read-coding-refusal.ts';
 import { SessionControls } from './session-controls.tsx';
 import { SessionHistory } from './session-history.tsx';
 import { SessionMessageBox } from './session-message-box.tsx';
@@ -32,6 +33,9 @@ export function SessionPage(props: SessionPageProps): ReactNode {
     ...buildOperationQuery(nixie, 'coding.open', { codingID: props.codingID }),
     enabled: forgotten === null,
   });
+
+  // The query keeps the last answer it had, so a session forgotten elsewhere would stay on the page.
+  const isGone = readCodingRefusal(session.error) === 'unknown-session';
 
   if (forgotten !== null) {
     return (
@@ -53,7 +57,8 @@ export function SessionPage(props: SessionPageProps): ReactNode {
         Coding
       </Link>
       {session.isPending ? <p className={pageStyles.muted}>Loading the session…</p> : null}
-      {session.isError ? (
+      {isGone ? <p role="alert">No session has this ID. It may be forgotten.</p> : null}
+      {session.isError && !isGone ? (
         <CodingLoadFailure
           error={session.error}
           onRetry={() => {
@@ -62,7 +67,7 @@ export function SessionPage(props: SessionPageProps): ReactNode {
           sentence="The session did not load."
         />
       ) : null}
-      {session.data === undefined ? null : (
+      {session.data === undefined || isGone ? null : (
         <SessionView
           onForgotten={(mayLeaveQuotes) => {
             setForgotten({ mayLeaveQuotes });
