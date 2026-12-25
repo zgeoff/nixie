@@ -3,7 +3,7 @@ import type { MixerOrder, SoundMixer } from './create-sound-mixer.ts';
 
 // A worklet has these globals, which the page's own types lack.
 declare const AudioWorkletProcessor: {
-  readonly prototype: object;
+  readonly prototype: { readonly port: MessagePort };
   new (): { readonly port: MessagePort };
 };
 
@@ -18,11 +18,15 @@ const mixers = new WeakMap<object, SoundMixer>();
 
 // The browser makes one with new, and calls process on its prototype for each block of sound.
 function makeCallAudio(): object {
-  const processor: { readonly port: MessagePort } = Reflect.construct(
+  const processor: unknown = Reflect.construct(
     AudioWorkletProcessor,
     [],
     new.target ?? makeCallAudio,
   );
+
+  if (!(processor instanceof AudioWorkletProcessor)) {
+    throw new TypeError('the browser made no sound processor');
+  }
 
   const port = processor.port;
 
@@ -57,8 +61,7 @@ function mixBlock(
   return KEEP_ALIVE;
 }
 
-makeCallAudio.prototype = Object.assign(Object.create(AudioWorkletProcessor.prototype), {
-  process: mixBlock,
-});
+Object.setPrototypeOf(makeCallAudio.prototype, AudioWorkletProcessor.prototype);
+Object.assign(makeCallAudio.prototype, { process: mixBlock });
 
 registerProcessor('call-audio', makeCallAudio);

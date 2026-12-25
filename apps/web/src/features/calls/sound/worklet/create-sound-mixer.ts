@@ -1,7 +1,7 @@
 import { createInterruptDetector } from './create-interrupt-detector.ts';
 import type { InterruptDetector } from './create-interrupt-detector.ts';
 
-export interface MixerLevels {
+interface MixerLevels {
   readonly kind: 'levels';
   readonly mic: number;
   readonly threshold: number;

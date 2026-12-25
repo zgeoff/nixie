@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { buildStubTimer } from '../../../system/test-utils/build-stub-timer.ts';
 import { buildStubCallBrowser } from './build-stub-call-browser.ts';
 
@@ -9,7 +9,7 @@ test('it records what the call plays and what it tells the sound', async () => {
 
   const audio = await stub.browser.openAudio(
     { getTracks: () => [] },
-    { onFrame: mock(), onSignal: mock(), onEvent: mock(), onFailed: mock() },
+    { onFrame: () => {}, onSignal: () => {}, onEvent: () => {}, onFailed: () => {} },
   );
 
   audio.play(bytes);
@@ -36,7 +36,7 @@ test('it opens no sound once it is broken', async () => {
   await expect(
     stub.browser.openAudio(
       { getTracks: () => [] },
-      { onFrame: mock(), onSignal: mock(), onEvent: mock(), onFailed: mock() },
+      { onFrame: () => {}, onSignal: () => {}, onEvent: () => {}, onFailed: () => {} },
     ),
   ).rejects.toThrow();
 });

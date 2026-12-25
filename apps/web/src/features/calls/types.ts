@@ -88,7 +88,4 @@ export interface CallAudio {
   readonly close: () => void;
 }
 
-export type OpenCallAudio = (
-  stream: MicrophoneStream,
-  handlers: CallAudioHandlers,
-) => Promise<CallAudio>;
+type OpenCallAudio = (stream: MicrophoneStream, handlers: CallAudioHandlers) => Promise<CallAudio>;
