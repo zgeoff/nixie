@@ -172,6 +172,9 @@ export const controlRoutes = {
           // names of skills, whose files the program reads under /skills/
           skills: skillNamesSchema.optional(),
           send: z.boolean().optional(),
+
+          // the words under the file it sends
+          caption: z.string().min(1).optional(),
         })
         .optional(),
 

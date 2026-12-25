@@ -28,7 +28,10 @@ export function buildCodeReplies(
           {
             toolUse: {
               name: 'files_send',
-              input: (body: ScriptedBody) => ({ fileID: getWrittenFileID(body) }),
+              input: (body: ScriptedBody) => ({
+                fileID: getWrittenFileID(body),
+                ...(code.caption === undefined ? {} : { caption: code.caption }),
+              }),
             },
           },
         ]
