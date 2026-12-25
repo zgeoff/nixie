@@ -4,7 +4,7 @@ import type { NixieSandboxImages } from '../start/open-nixie-model.ts';
 
 // A runtime for the sandboxes of one image, under the image's own reference, because only impd holds
 // an image under nixie's name for it.
-export interface ImageRuntime {
+interface ImageRuntime {
   readonly runtime: SandboxRuntime;
   readonly ref: string;
 }
