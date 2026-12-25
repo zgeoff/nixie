@@ -9,7 +9,7 @@ const mediaType = z
   .max(100)
   .regex(/^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/iu)
   .describe(
-    'Such as text/css. Left out, the ending of the path gives it, and a text with an unknown ending is text/plain.',
+    "Such as text/css. Left out, a text gets the type of its path's ending, or else text/plain, and a file keeps its own.",
   )
   .optional();
 
