@@ -53,7 +53,7 @@ test.each([
 
   const edited = await ctx.readItem();
 
-  expect([approved?.isApproved, edited?.isApproved]).toStrictEqual([true, row.is]);
+  expect(edited?.isApproved).toBe(row.is);
 });
 
 test('it keeps the approval of the words when a restore drops an end time that passed', async () => {

@@ -20,10 +20,18 @@ test('it points the assistant at a note for a text that is too long, and not you
   const seen = await ctx.assistant.act('memory.edit', long);
 
   expect([yours, seen]).toMatchObject([
-    { kind: 'refused', refusal: { message: expect.not.stringContaining('note') } },
     {
       kind: 'refused',
-      refusal: { message: expect.stringContaining('For longer text, write a note.') },
+      refusal: {
+        message: 'text is 1 characters over. Shorten it to at most 2000 for subject owner.',
+      },
+    },
+    {
+      kind: 'refused',
+      refusal: {
+        message:
+          'text is 1 characters over. Shorten it to at most 2000 for subject owner. For longer text, write a note.',
+      },
     },
   ]);
 });

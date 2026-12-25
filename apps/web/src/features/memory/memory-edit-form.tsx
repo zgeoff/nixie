@@ -86,9 +86,7 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
         In one line
         <input
           onChange={(event) => {
-            const options = { before: draft.gist, limit: MAX_GIST_LENGTH };
-
-            setDraft({ ...draft, gist: cutText(event.target.value, options) });
+            setDraft({ ...draft, gist: cutText(event.target, MAX_GIST_LENGTH) });
           }}
           value={draft.gist}
         />
@@ -97,9 +95,7 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
         Topic
         <input
           onChange={(event) => {
-            const options = { before: draft.topic, limit: MAX_TOPIC_LENGTH };
-
-            setDraft({ ...draft, topic: cutText(event.target.value, options) });
+            setDraft({ ...draft, topic: cutText(event.target, MAX_TOPIC_LENGTH) });
           }}
           value={draft.topic}
         />
