@@ -146,7 +146,7 @@ export function buildTakeOver(
 
           await writeTakenOver(tx, plan, intent);
 
-          return done({ takenOverAtMs: tx.nowMs });
+          return done({ takenOverAtMs: control?.held_since_ms ?? tx.nowMs });
         }
 
         // Of 2 pages that asked at once, the first one's hold stands.
@@ -182,13 +182,24 @@ async function writeTakenOver(
   const control = await readControl(tx);
 
   const desktop = { type: DESKTOP_SUBJECT_TYPE, id: intent.desktopID } as const;
-  const threadID = control?.ask_thread ?? null;
+
+  // Another page of the user goes on with a take-over whose page closed.
+  const isGoingOn = control !== null && control.held_by !== null;
+  const threadID = (isGoingOn ? control.held_thread : control?.ask_thread) ?? null;
 
   const taken = await tx.append({
     kind: COMPUTER_KINDS.takenOver,
     subject: desktop,
     clear: { connection: intent.connectionID, thread: threadID },
   });
+
+  tx.afterCommit(() => {
+    writeHolder(plan.live, intent.connectionID, tx.nowMs);
+  });
+
+  if (isGoingOn) {
+    return;
+  }
 
   if (threadID !== null) {
     await tx.append({
@@ -206,8 +217,4 @@ async function writeTakenOver(
       wake: false,
     }),
   );
-
-  tx.afterCommit(() => {
-    writeHolder(plan.live, intent.connectionID, tx.nowMs);
-  });
 }

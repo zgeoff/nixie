@@ -16,6 +16,7 @@ import type { ComputerScope } from '../types.ts';
 export interface ScreenPlan {
   readonly files: Files;
   readonly desktop: DesktopPlan;
+  readonly ownerName: string;
 
   // Whether somebody has the live view open.
   readonly isWatched: () => boolean;
@@ -105,11 +106,14 @@ async function readFrontDenied(
   context: AttemptContext<ComputerScope>,
   front: Front,
 ): Promise<ActRefused | null> {
-  if (front.kind !== 'browser' || findSiteHost(front.address) === null) {
+  // a popup is no tab, and its window names the address of its page
+  const address = front.kind === 'terminal' ? undefined : front.address;
+
+  if (address === undefined || findSiteHost(address) === null) {
     return null;
   }
 
-  const ruling = await context.checkDestination(front.address);
+  const ruling = await context.checkDestination(address);
 
   return ruling.kind === 'deny' ? toSiteDenied(ruling.reason) : null;
 }

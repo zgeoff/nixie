@@ -150,8 +150,6 @@ test.each([
 test.each([
   ['computer.browser-click', 'click'],
   ['computer.browser-fill', 'fill'],
-  ['computer.screen-click', 'screen-click'],
-  ['computer.screen-type', 'screen-type'],
 ] as const)('it holds %s back until you hand the computer back', async (operation, asked) => {
   const ctx = await setupTest();
   const page = await ctx.openPage();

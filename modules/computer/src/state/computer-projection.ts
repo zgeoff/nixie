@@ -130,12 +130,14 @@ async function writeTakenOver(db: ComputerDb, event: EventEnvelope): Promise<voi
 
   await db
     .updateTable('computer_control')
-    .set({
+    .set((row) => ({
       held_by: taken.connection,
-      held_since_ms: event.atMs,
+
+      // Another page that goes on with a take-over keeps when it began.
+      held_since_ms: row.fn.coalesce('held_since_ms', row.val(event.atMs)),
       held_thread: taken.thread,
       held_seq: event.seq,
-    })
+    }))
     .where('desktop_id', '=', event.subject.id)
     .where('held_seq', '<=', event.seq)
     .execute();

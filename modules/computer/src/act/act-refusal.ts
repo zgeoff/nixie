@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 const KINDS = [
   'card-held',
+  'disk-full',
   'failed',
   'files-changed',
   'holds-secret',

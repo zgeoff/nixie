@@ -11,7 +11,7 @@ import { readPicture } from '../page/take-picture.ts';
 import { buildKeyNames } from './build-key-names.ts';
 import { parseChord } from './parse-chord.ts';
 import type { ScreenCheck } from './pick-screen-refusal.ts';
-import { pickScreenRefusal } from './pick-screen-refusal.ts';
+import { isBrowserWithoutTab, pickScreenRefusal } from './pick-screen-refusal.ts';
 import type { Screen } from './read-front.ts';
 import { describeFront, readTarget } from './read-front.ts';
 import type { Chord, ScreenSelection, ScreenTarget } from './types.ts';
@@ -71,8 +71,9 @@ async function actOnScreen(
 
   const front = await readTarget(options, { kind: 'focus' });
 
-  const target =
-    planned.selection.kind === 'focus' ? front : await readTarget(options, planned.selection);
+  // no act lands anywhere while a browser window of no known tab is in front, so one read is enough
+  const isFrontOnly = planned.selection.kind === 'focus' || isBrowserWithoutTab(front);
+  const target = isFrontOnly ? front : await readTarget(options, planned.selection);
 
   const shown = await describeFront(options, front);
 
@@ -97,7 +98,7 @@ async function actOnScreen(
       page === null ? driver.typeText(type.typed.text) : page.keyboard.type(type.typed.text),
     )
     .with({ kind: 'screen-type' }, () =>
-      page === null
+      page === null || isBrowserChord(planned.chord)
         ? driver.pressChord(planned.chord)
         : page.keyboard.press(buildKeyNames(planned.chord, 'browser')),
     )
@@ -153,10 +154,19 @@ function isExpectedFront(front: Front, expected: ScreenActAsk['expect']): boolea
     .exhaustive();
 }
 
-// The page that a browser window shows, or null for any other window. Keys go to the page itself, so
-// none reaches the address bar when the focus was left there.
+// The page that a browser window shows, or null for any other window. Text and plain keys go to the
+// page itself, so none reaches the address bar when the focus was left there.
 function findPage(options: ScreenAnswererOptions, target: ScreenTarget): Page | null {
   const id = target.binding.tab;
 
   return id === undefined ? null : (options.findBrowser()?.tabs.get(id)?.page ?? null);
+}
+
+// Whether the browser itself may answer to a chord, such as ctrl+s or f5, which it hears through the
+// display alone. Enter never goes that way, because it would open what the address bar holds.
+function isBrowserChord(chord: Chord): boolean {
+  return (
+    chord.at(-1) !== 'enter' &&
+    chord.some((name) => name === 'ctrl' || name === 'alt' || /^f\d+$/u.test(name))
+  );
 }

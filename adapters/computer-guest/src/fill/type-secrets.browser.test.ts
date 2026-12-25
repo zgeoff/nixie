@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { buildShopPages } from '../test-utils/build-shop-pages.ts';
 import { buildTestCard } from '../test-utils/build-test-card.ts';
@@ -198,6 +199,88 @@ test.each([
 
   expect(reply).toMatchObject({ kind: 'typed-secrets', stoppedAt });
   expect(ctx.found.length === 1).toBe(stoppedAt === null);
+});
+
+test.each([
+  { title: 'password', path: '/sign-in', secrets: { Password: 'tide-pool' }, submit: 'Sign in' },
+  { title: 'card', path: '/checkout', secrets: buildTestCard(), submit: 'Pay' },
+])('it types no $title into a form that posts to another site', async (row) => {
+  const pages = buildShopPages();
+
+  const ctx = await setupTest({
+    pages: {
+      [row.path]: String(pages[row.path]).replace('action="', 'action="https://other.example'),
+    },
+  });
+
+  const page = await ctx.open(row.path);
+  const reply = await ctx.fill(page, { secrets: row.secrets, submit: row.submit });
+
+  const typed = await ctx.runScript(
+    "[...document.querySelectorAll('input')].map((el) => el.value).join('')",
+  );
+
+  expect({ reply, asked: ctx.found, typed }).toMatchObject({
+    reply: { kind: 'typed-secrets', stoppedAt: { kind: 'submit' }, hasFilled: false },
+    asked: [],
+    typed: '',
+  });
+});
+
+test('it types no password into a frame of another site, whose form posts to that site', async () => {
+  const ctx = await setupTest({
+    pages: {
+      '/login': (_request, port) =>
+        new Response(
+          `<iframe width="400" height="200" src="https://login.example:${String(port)}/sign-in"></iframe>`,
+          { headers: { 'Content-Type': 'text/html' } },
+        ),
+    },
+  });
+
+  const page = await ctx.open('/login');
+  const reply = await ctx.fill(page, { secrets: { Password: 'tide-pool' }, submit: 'Sign in' });
+
+  expect({ reply, asked: ctx.found }).toMatchObject({
+    reply: { kind: 'typed-secrets', stoppedAt: { kind: 'submit' }, hasFilled: false },
+    asked: [],
+  });
+});
+
+test('it fills a card into a payment frame whose form posts to its own origin', async () => {
+  const ctx = await setupTest({
+    pages: {
+      '/card':
+        '<form method="post" action="/token"><input aria-label="Card number" autocomplete="cc-number"></form>',
+    },
+  });
+
+  const page = await ctx.open('/framed');
+
+  const reply = await ctx.fill(page, {
+    secrets: { 'Card number': '4242 4242 4242 4242' },
+    submit: 'Pay',
+  });
+
+  expect(reply).toMatchObject({ kind: 'typed-secrets', stoppedAt: null, text: 'Thank you' });
+});
+
+test('it ends a fill on a page that never yields once the ask is given up', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/sign-in');
+
+  const reply = await ctx.fill(page, {
+    secrets: { Password: 'tide-pool' },
+    submit: 'Sign in',
+    signal: AbortSignal.timeout(500),
+    onOpening: () => {
+      ignoreRejection(ctx.runScript('for (;;) {}'), 'the page closes with the test');
+
+      return Promise.resolve();
+    },
+  });
+
+  expect(reply).toStrictEqual({ kind: 'stopped', reason: 'failed', mayHaveActed: true });
 });
 
 test('it fills a card into a frame of another origin, and names that origin to nixie', async () => {

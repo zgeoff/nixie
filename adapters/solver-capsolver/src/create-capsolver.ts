@@ -7,9 +7,6 @@ export interface CapsolverOptions {
   // Reads the service's key, at each challenge, so a new one in its file counts at once.
   readonly readKey: () => Promise<string>;
   readonly clock: Pick<Clock, 'now' | 'sleep'>;
-
-  // Hears why the service gave no answer, so the operator can put it right.
-  readonly onFailure: (reason: string) => void;
 }
 
 interface SolverContext {
@@ -38,7 +35,6 @@ export interface Capsolver {
 export const CAPSOLVER_HOST = 'api.capsolver.com';
 const FAMILIES = ['recaptcha_v2', 'turnstile'] as const;
 const ANSWER_LIMIT_MS = 60_000;
-const NO_ANSWER_IN_TIME = 'the service had no answer in time';
 
 // Asks the service for a widget's answer, and asks again until it has one or a minute is over.
 // Whatever goes wrong there is no answer, so a person then has to look.
@@ -59,30 +55,12 @@ export function createCapsolver(options: CapsolverOptions): Capsolver {
       };
 
       try {
-        const answer = await runTask(options, { ...challenge, family: challenge.family }, limited);
-
-        if (answer.kind === 'solved') {
-          return answer;
-        }
-
-        options.onFailure(answer.reason);
-
-        return { kind: answer.kind };
-      } catch (error) {
+        return await runTask(options, { ...challenge, family: challenge.family }, limited);
+      } catch {
         // The caller ends the act itself when its own time is up.
         context.signal.throwIfAborted();
 
-        if (limit.aborted) {
-          options.onFailure(NO_ANSWER_IN_TIME);
-
-          return { kind: 'timeout' };
-        }
-
-        const reason = error instanceof Error ? error.message : String(error);
-
-        options.onFailure(reason);
-
-        return { kind: 'failed' };
+        return { kind: limit.aborted ? 'timeout' : 'failed' };
       }
     },
   };
@@ -107,10 +85,6 @@ const resultSchema = z.object({
     .optional(),
 });
 
-type TaskAnswer =
-  | { readonly kind: 'solved'; readonly token: string }
-  | { readonly kind: 'balance' | 'failed' | 'timeout'; readonly reason: string };
-
 const POLL_GAP_MS = 2000;
 
 // How the service names each kind of widget that it answers.
@@ -123,7 +97,7 @@ async function runTask(
   options: CapsolverOptions,
   task: Task,
   context: SolverContext,
-): Promise<TaskAnswer> {
+): Promise<Solution> {
   const deadlineMs = options.clock.now() + ANSWER_LIMIT_MS;
 
   const clientKey = await options.readKey();
@@ -136,7 +110,7 @@ async function runTask(
   const created = createdSchema.parse(reply);
 
   if (created.errorId !== 0 || created.taskId === undefined) {
-    return toRefused(created.errorCode ?? 'the service made no task');
+    return toRefused(created.errorCode);
   }
 
   while (options.clock.now() < deadlineMs) {
@@ -148,7 +122,7 @@ async function runTask(
     const result = resultSchema.parse(answered);
 
     if (result.errorId !== 0) {
-      return toRefused(result.errorCode ?? 'the service gave up on the task');
+      return toRefused(result.errorCode);
     }
 
     const token =
@@ -162,7 +136,7 @@ async function runTask(
     await options.clock.sleep(POLL_GAP_MS, context.signal);
   }
 
-  return { kind: 'timeout', reason: NO_ANSWER_IN_TIME };
+  return { kind: 'timeout' };
 }
 
 // A request that hangs is no answer either.
@@ -179,6 +153,6 @@ async function sendJSON(context: SolverContext, call: string, body: unknown): Pr
   return response.json();
 }
 
-function toRefused(reason: string): TaskAnswer {
-  return { kind: reason === 'ERROR_ZERO_BALANCE' ? 'balance' : 'failed', reason };
+function toRefused(errorCode: string | undefined): Solution {
+  return { kind: errorCode === 'ERROR_ZERO_BALANCE' ? 'balance' : 'failed' };
 }

@@ -1,9 +1,10 @@
 import type { Frame, Page } from 'playwright-core';
 import { z } from 'zod';
 import { FRAME_ATTRIBUTE } from '../browser/constants.ts';
+import { readWithin } from '../screen/read-within.ts';
 import { buildSnapshotScript } from './build-snapshot-script.ts';
 import type { FrameSnapshot } from './join-frames.ts';
-import { toFrameAddress } from './to-frame-address.ts';
+import { readFrameAddress } from './read-frame-address.ts';
 
 export interface SnapshotAsk {
   // the number of the next new control name
@@ -31,7 +32,7 @@ const CONTROL_LIMIT = 3000;
 export async function readSnapshot(page: Page, ask: SnapshotAsk): Promise<PageSnapshot> {
   const frames = page.frames().slice(0, FRAME_LIMIT);
 
-  await Promise.all(frames.map((frame, index) => writeFrameIndex(frame, index)));
+  await Promise.all(frames.map((frame, index) => readWithin(writeFrameIndex(frame, index))));
 
   const snapshots: (FrameSnapshot | null)[] = [];
   const taken: string[] = [];
@@ -46,7 +47,7 @@ export async function readSnapshot(page: Page, ask: SnapshotAsk): Promise<PageSn
     const snapshot =
       frame === page.mainFrame()
         ? await evaluateSnapshot(frame, script)
-        : await readInnerFrame(frame, script);
+        : await readWithin(evaluateInnerSnapshot(frame, script));
 
     snapshots.push(snapshot);
 
@@ -118,27 +119,16 @@ const snapshotSchema = z.object({
 
 async function evaluateSnapshot(frame: Frame, script: string): Promise<FrameSnapshot> {
   // read first, so that a page which changes its address meanwhile keeps the one its words had
-  const address = toFrameAddress(frame);
-
+  const address = await readFrameAddress(frame);
   const json: unknown = await frame.evaluate(script);
 
   return { ...snapshotSchema.parse(JSON.parse(String(json))), address };
 }
 
-const INNER_FRAME_LIMIT_MS = 3000;
+// Null for a frame that went to another address meanwhile too, because its words may be of either.
+async function evaluateInnerSnapshot(frame: Frame, script: string): Promise<FrameSnapshot | null> {
+  const snapshot = await evaluateSnapshot(frame, script);
+  const address = await readFrameAddress(frame);
 
-async function readInnerFrame(frame: Frame, script: string): Promise<FrameSnapshot | null> {
-  const late = Promise.withResolvers<null>();
-
-  const timer = setTimeout(() => {
-    late.resolve(null);
-  }, INNER_FRAME_LIMIT_MS);
-
-  try {
-    return await Promise.race([evaluateSnapshot(frame, script), late.promise]);
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
+  return address === snapshot.address ? snapshot : null;
 }

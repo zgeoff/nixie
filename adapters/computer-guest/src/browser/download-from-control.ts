@@ -13,9 +13,13 @@ import type { BrowserState, Tab } from './types.ts';
 import type { DownloadSize } from './watch-download-size.ts';
 import { watchDownloadSize } from './watch-download-size.ts';
 
+export type WrittenDownload =
+  | { readonly kind: 'written'; readonly path: string }
+  | { readonly kind: 'failed'; readonly reason: 'disk-full' | 'failed' };
+
 // Saves a file in the desktop's folder under a name of the site's choosing, and gives the path it
 // got there.
-export type WriteDownload = (name: string, bytes: Uint8Array) => Promise<string>;
+export type WriteDownload = (name: string, bytes: Uint8Array) => Promise<WrittenDownload>;
 
 export interface DownloadContext {
   readonly state: Pick<BrowserState, 'account'>;
@@ -164,23 +168,39 @@ async function keepDownload(tab: Tab, download: Download, run: DownloadRun): Pro
       return buildStop(reason, { mayHaveActed: true });
     }
 
-    const path = await run.writeDownload(buildDownloadName(download.suggestedFilename()), bytes);
+    const written = await run.writeDownload(buildDownloadName(download.suggestedFilename()), bytes);
+
+    if (written.kind === 'failed') {
+      return buildStop(written.reason, { mayHaveActed: true });
+    }
+
     const page = await readPage(tab, false);
 
     return page === null
       ? buildStop('gone', { mayHaveActed: true })
-      : { kind: 'downloaded', path, bytes: bytes.byteLength, page };
+      : { kind: 'downloaded', path: written.path, bytes: bytes.byteLength, page };
   } finally {
     await toSettledResult(download.delete());
   }
 }
 
+// a file system takes 255 bytes, and a name that is taken gets a number too
+const NAME_LIMIT_BYTES = 240;
+
 // One plain file name out of the site's own, so it names no other folder and no hidden file.
 export function buildDownloadName(suggested: string): string {
-  const name = suggested
-    .replaceAll(/[\\/\p{Cc}]/gu, '_')
-    .replace(/^\.+/u, '')
-    .trim();
+  const plain = suggested.replaceAll(/[\\/\p{Cc}]/gu, '_');
+  const name = cutToBytes(plain, NAME_LIMIT_BYTES).replace(/^\.+/u, '').trim();
 
-  return name === '' ? 'download' : name.slice(-150);
+  return name === '' ? 'download' : name;
+}
+
+// The end of a text, with no part of a character that the cut went through.
+function cutToBytes(text: string, limit: number): string {
+  const bytes = Buffer.from(text).subarray(-limit);
+
+  // each byte of a character but its first starts with the bits 10
+  const start = bytes.findIndex((byte) => byte < 0x80 || byte >= 0xc0);
+
+  return bytes.subarray(Math.max(0, start)).toString('utf8');
 }

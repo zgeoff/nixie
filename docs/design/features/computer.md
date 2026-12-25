@@ -55,9 +55,8 @@ await you.act('computer.hand-back', { connectionID });
   connection. v1 gave it to every page of the browser that took over.
 - **The captcha solver has a rule of its own, `allow-solving`,** because your rules judge every site
   that nixie contacts.
-- **News that you stopped watching comes up to 2 seconds late,** or a minute when the live view
-  never opened. v1 told the assistant at once. In v2 a live connection writes nothing itself, so a
-  worker tells it.
+- **News that you started or stopped watching comes up to 2 seconds late.** v1 told the assistant at
+  once. In v2 a live connection writes nothing itself, so a worker tells it.
 - **A task acts unasked on the sites in its `places`,** beside those you marked known. Your one yes
   to [the task](tasks.md#your-one-yes) covers its clicks, forms and downloads there. v1 read the
   sites from a list in the task's definition, named `@task`.
@@ -168,7 +167,7 @@ neverStanding: ['computer.send'], // the effect that both have. A plain link has
 { name: 'allow-acting-on-known-sites', ruling: 'allow', effects: ['computer.fetch', 'computer.send', 'computer.screen-act'], impact: { destinations: [{ kind: 'host', in: ['@known', '@owner', '@assistant'] }] } },
 { name: 'allow-commands', ruling: 'allow', effects: ['computer.run', 'computer.write-file', 'computer.export-file'] },
 { name: 'allow-computer-care', ruling: 'allow', effects: ['computer.browser-close', 'computer.hand-over', 'computer.cancel-hand-over', 'computer.take-back'] },
-// Only with a solver, and with its own site.
+// The one site of the solver's adapter, so the rule also covers a solver that you set later.
 { name: 'allow-solving', ruling: 'allow', effects: ['computer.fetch', 'computer.send'], impact: { destinations: [{ kind: 'host', in: [solver.host] }] } },
 ```
 
@@ -313,8 +312,8 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
 | `browser-fill`       | `viewID`, `control`, `value`, `submit?: true`            | One field. An empty value clears it, and `submit` presses Enter in it. Refuses a value that holds a secret, and a control that takes a password with `password-field` and the app's `passwordFieldText` |
 
 - The words mark each control in its place, as in v1, such as `[E4 textbox "Search"]`, and
-  `as: 'text'` leaves the marks out. When the page's own words hold `[E` and a digit, nixie puts a
-  space after the bracket.
+  `as: 'text'` leaves the marks out. When the page's own words, or a control's name or value, hold
+  `[E` and a digit, nixie puts a space after the bracket.
 - nixie counts the names of tabs from `t1` each time it starts, and uses no name twice before the
   next start. A view names its guest too, so an act on an old view never lands in a new tab.
 - Each of them answers with the page that follows and its HTTP `status`, apart from a scroll, a
@@ -326,7 +325,8 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
   is gone or reads differently. The assistant then reads the page again.
 - `tab-closed` gives the possible causes: a closed tab, a sleep, or a restart of the browser.
 - nixie judges the page's address again after each read and act. It keeps the text and the picture
-  of a denied site from the assistant, and names the rule.
+  of a denied site from the assistant, and names the rule. It also closes a tab that `browser-open`
+  opened for the page.
 
 ### The screen
 
@@ -339,11 +339,17 @@ it.
 | `screen-type`   | `viewID`, and `text` or `keys` | Up to 1,000 characters, or one key press such as `ctrl+s` |
 | `screen-scroll` | `viewID`, `x`, `y`, `by`       | 50 steps at most, up or down                              |
 
-They are refused with `screen-changed` when another window or page is in front, and with `use-run`
-in the terminal. A click or a key press into the address bar gets `use-browser-open`, so an address
-is always judged as one. The rule that a card offers for a click or typing holds for both on that
-site, so `viewID`, the point and the text have `pins: 'any'`. When a page of a denied site is in
-front, a screenshot is refused and says so.
+They are refused with `screen-changed` when another window or page is in front, or when you held the
+computer after the view was saved, and with `use-run` in the terminal. A click or a key press into
+the address bar gets `use-browser-open`, so an address is always judged as one. The rule that a card
+offers for a click or typing holds for both on that site, so `viewID`, the point and the text have
+`pins: 'any'`. When a page of a denied site is in front, in a tab or a popup, a screenshot is
+refused and says so. When the guest can't tell which page a browser window shows, such as a page too
+busy to answer within 3 seconds, it gives no picture.
+
+Text, plain keys and each chord with Enter go to the page itself, so none lands in the address bar.
+Any other chord with ctrl, alt or a function key goes through the display, where the browser hears
+it too.
 
 ### Commands and files
 
@@ -356,8 +362,13 @@ front, a screenshot is refused and says so.
 
 A command you approve can read files that changed while its card was open. So each download, write
 and command appends `computer.files-changed`, and a take-over and a hand-back count as one too. A
-command is refused with `files-changed` when one of those is newer than its ask. Each command checks
-this as its attempt starts, also one that never waited for you. An export doesn't check.
+command is refused with `files-changed` when one of those is newer than its ask. A command refused
+for this never ran, so it appends no change of its own. Each command checks this as its attempt
+starts, also one that never waited for you. An export doesn't check.
+
+A command reads no start-up file, because an earlier command could have written one, and no card
+would show what it adds. The terminal window starts a login shell, which reads them. When the disk
+is full, a written file and a download are refused with `disk-full`.
 
 When a command or a page takes too much memory, the kernel of the sandbox stops a process. The guest
 reads the count of such stops before and after each act. When it rose, the act is refused with
@@ -432,16 +443,18 @@ const takeOver = kit.operation({
 - **A hand-back** is a send too. It reads the open tabs, the window in front and the terminal's
   text. Its `record` releases the hold, however the send ended.
 - **It ends by itself** after 30 minutes with no input, or the minutes you set, or when nixie
-  restarts. The worker `stay-awake` ends the first kind, and tells the assistant the same as a
-  hand-back does. After a restart the desktop has slept, so there is nothing to read. The assistant
+  restarts. The worker `stay-awake` ends the first kind, and tells the assistant what a hand-back
+  does. It leaves out the text of a web page in front, because a worker can't ask whether a rule
+  denies the site. After a restart the desktop has slept, so there is nothing to read. The assistant
   can end it with `take-back`.
 - **A reload or a closed page** leaves the take-over for a minute, in which any page of yours can
-  take over again. Then it ends by itself, because a new page never gets an old one's hold.
+  take over again. That page goes on with the same take-over, and the assistant hears nothing new.
+  After the minute it ends by itself, because a new page never gets an old one's hold.
 - **An ask to take over** lapses after an hour, which the same worker sees to. Your taking over
   answers it, and the assistant can withdraw it.
 - **The assistant hears** when you start and stop watching, when you take over, and what is open
-  when you hand back. The worker `tell-watching` looks every 2 seconds for a watch that closed.
-  After a hand-back it waits 2 seconds more, because the page then opens its watch again. A
+  when you hand back. The worker `tell-watching` looks every 2 seconds for a watch that opened or
+  closed. After a hand-back it waits 2 seconds more, because the page then opens its watch again. A
   hand-back tells the sites you visited, the tabs, the window in front with up to 4,000 characters
   of its text, and whether the browser restarted. A message goes to the thread that asked, and
   otherwise to the conversation. It never holds your key presses or what is in a field.
@@ -451,7 +464,8 @@ const takeOver = kit.operation({
 
 ### Staying awake
 
-The desktop sleeps 30 minutes after its last use. Sleep closes the tabs and keeps the sign-ins.
+The desktop sleeps 30 minutes after its last use, and an act that is still out counts as use. Sleep
+closes the tabs and keeps the sign-ins.
 
 A sandbox host puts a sandbox to sleep after about a minute with no command from outside, whatever
 runs in it. So the worker holds the desktop open, with a connection to the guest, from the commit of
@@ -577,6 +591,8 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
   `headers` and `body` to `/scan` on its own proxy, and sends only on a `200` whose `rule` is null.
   - It scans the request as the site will get it: after the cookies are added, and again for each
     redirect and the first request of a new tab.
+  - The driver can't hold a WebRTC call or a page that Chromium loads ahead, so the browser turns
+    both off.
   - It blocks a request it can't read whole, a WebSocket, a service worker, and a form that posts to
     another origin.
 - **Typed secrets.** [Page fills](../core/page-fills.md) says how a value is typed. The driver asks
@@ -591,7 +607,10 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
   last connection closes, and the guest ends by itself 3 minutes later, or at once on a hangup or a
   stop signal. It handles the hangup itself before the display starts, because Playwright catches it
   while Chromium is open. It closes the browser first, so its sign-ins reach the disk, and then
-  kills the display, because Xvfb never ends on a hangup.
+  kills the display, because Xvfb never ends on a hangup. A browser that takes more than 5 seconds
+  to close is killed too.
+- **An act that doesn't stop.** Acts run one at a time. When one still runs 10 seconds after nixie
+  gave it up, the guest ends, and the next connection starts a new one.
 - **A move.** nixie ends the old desktop's guest before it copies the profile, so the browser writes
   its sign-ins down and changes nothing during the copy.
 - **One nixie.** Each connection names the nixie that opened it. A guest that an earlier nixie

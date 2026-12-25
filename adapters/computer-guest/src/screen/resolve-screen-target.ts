@@ -3,6 +3,7 @@ import { findWindowAt } from './find-window-at.ts';
 import { hasSameBrowserWindows } from './has-same-browser-windows.ts';
 import type { ReadTab } from './pick-shown-tab.ts';
 import { pickShownTab } from './pick-shown-tab.ts';
+import { readWithin } from './read-within.ts';
 import type {
   DesktopDriver,
   ScreenPage,
@@ -37,7 +38,6 @@ export async function resolveScreenTarget(
     return { binding: { windowID: found.id, kind: found.kind }, pageTop: null };
   }
 
-  const title = await driver.readTitle(found.id);
   const read = await readTabs(tabs);
 
   // A browser window that moved while the tabs were read could sit where another's tab reports.
@@ -48,30 +48,28 @@ export async function resolveScreenTarget(
         found,
         windows.filter((window) => window.kind === 'browser'),
         read,
-        title,
       )
     : null;
 
   return shown === null
     ? { binding: { windowID: found.id, kind: 'browser' }, pageTop: null }
     : {
-        binding: { windowID: found.id, kind: 'browser', tab: shown.id, url: shown.url },
+        binding: {
+          windowID: found.id,
+          kind: 'browser',
+          tab: shown.id,
+          url: shown.url,
+          title: shown.title,
+        },
         pageTop: shown.pageTop,
       };
 }
 
-async function readTabs(tabs: ScreenTabs): Promise<ReadTab[]> {
-  const read: ReadTab[] = [];
+// All at once, so that several busy tabs take no longer than one.
+async function readTabs(tabs: ScreenTabs): Promise<readonly ReadTab[]> {
+  const read = await Promise.all([...tabs].map(([id, tab]) => readTab(id, tab.page)));
 
-  for (const [id, tab] of tabs) {
-    const page = await readTab(tab.page);
-
-    if (page !== null) {
-      read.push({ id, url: tab.page.url(), ...page });
-    }
-  }
-
-  return read;
+  return read.filter((tab) => tab !== null);
 }
 
 // The viewport's top on the display is the window's top plus the height that its tab strip and
@@ -79,7 +77,6 @@ async function readTabs(tabs: ScreenTabs): Promise<ReadTab[]> {
 // height is in the page's own pixels, which its zoom makes larger or smaller than the display's.
 const READ_PAGE_SCRIPT = `JSON.stringify({
   title: document.title,
-  isVisible: document.visibilityState === 'visible',
   pageTop: Math.round(window.screenY + window.outerHeight - window.innerHeight * window.devicePixelRatio),
   left: window.screenX,
   top: window.screenY,
@@ -89,7 +86,6 @@ const READ_PAGE_SCRIPT = `JSON.stringify({
 
 const pageSchema = z.object({
   title: z.string(),
-  isVisible: z.boolean(),
   pageTop: z.number(),
   left: z.number(),
   top: z.number(),
@@ -97,11 +93,16 @@ const pageSchema = z.object({
   height: z.number(),
 });
 
-async function readTab(page: ScreenPage): Promise<z.infer<typeof pageSchema> | null> {
+async function readTab(id: string, page: ScreenPage): Promise<ReadTab | null> {
   try {
-    const json: unknown = await page.evaluate(READ_PAGE_SCRIPT);
+    const [isVisible, json] = await Promise.all([
+      page.probeShown(),
+      readWithin(page.evaluate(READ_PAGE_SCRIPT)),
+    ]);
 
-    return typeof json === 'string' ? pageSchema.parse(JSON.parse(json)) : null;
+    return typeof json === 'string'
+      ? { id, url: page.url(), isVisible, ...pageSchema.parse(JSON.parse(json)) }
+      : null;
   } catch {
     return null;
   }

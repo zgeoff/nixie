@@ -10,8 +10,8 @@ export interface LeavingRequest {
 // Why the scan keeps a request in, or null when it may go. A scan that fails keeps it in too.
 export type ScanLeaving = (request: LeavingRequest) => Promise<string | null>;
 
-// scan: nixie keeps the request in. posts-elsewhere: a form that posts to another origin.
-export type GateRefusal = 'scan' | 'posts-elsewhere';
+// nixie keeps the request in
+export type GateRefusal = 'scan';
 
 export interface GateOptions {
   readonly scan: ScanLeaving;

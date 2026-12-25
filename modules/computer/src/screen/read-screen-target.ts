@@ -1,6 +1,8 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { refuseAct } from '../act/refuse-act.ts';
+import { toSentenceStart } from '../control/tell-thread.ts';
 import { findSiteHost } from '../page/find-site-host.ts';
+import { readControl } from '../state/read-control.ts';
 import { readView } from '../state/read-view.ts';
 import type { SavedScreen } from '../state/read-view.ts';
 import type { ComputerScope } from '../types.ts';
@@ -16,6 +18,9 @@ export interface ScreenTarget {
 
   // A window that shows no site counts apart, so no rule for sites covers it.
   readonly effect: ScreenEffect;
+
+  // Whether a person took the desktop over, or handed it back, after the view was saved.
+  readonly wasHeldSince: boolean;
 }
 
 export async function readScreenTarget(
@@ -30,7 +35,14 @@ export async function readScreenTarget(
 
   const host = view.front.kind === 'browser' ? findSiteHost(view.front.address) : null;
 
-  return { view, host, effect: host === null ? 'computer.window-act' : 'computer.screen-act' };
+  const control = await readControl(tx);
+
+  return {
+    view,
+    host,
+    effect: host === null ? 'computer.window-act' : 'computer.screen-act',
+    wasHeldSince: (control?.held_seq ?? 0) > view.seq,
+  };
 }
 
 export async function requireScreenTarget(
@@ -46,7 +58,11 @@ export async function requireScreenTarget(
   return target;
 }
 
-export async function checkScreenTarget(tx: ReadTx<ComputerScope>, viewID: string) {
+export async function checkScreenTarget(
+  tx: ReadTx<ComputerScope>,
+  viewID: string,
+  ownerName: string,
+) {
   const target = await readScreenTarget(tx, viewID);
 
   if (target === null) {
@@ -56,7 +72,15 @@ export async function checkScreenTarget(tx: ReadTx<ComputerScope>, viewID: strin
     );
   }
 
+  if (target.wasHeldSince) {
+    return refuseAct('screen-changed', formatHeldSince(ownerName));
+  }
+
   return target.view.front.kind === 'terminal'
     ? refuseAct('use-run', 'The terminal is in front. Run a command with computer_run instead.')
     : undefined;
+}
+
+export function formatHeldSince(ownerName: string): string {
+  return `${toSentenceStart(ownerName)} held the computer after this was asked for, so the screen may have changed; take a new screenshot.`;
 }

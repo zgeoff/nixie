@@ -6,6 +6,7 @@ import { tellThread } from '../control/tell-thread.ts';
 import type { LiveHolder } from '../control/types.ts';
 import { writeHandBack } from '../control/write-hand-back.ts';
 import type { HandBackRead } from '../control/write-hand-back.ts';
+import { findSiteHost } from '../page/find-site-host.ts';
 import { connectWith, openWithLast } from '../session/open-desktop.ts';
 import type { Desktop, DesktopPlan } from '../session/open-desktop.ts';
 import { startTimeLimit } from '../session/start-time-limit.ts';
@@ -23,9 +24,12 @@ export interface StayAwakePlan extends ControlPlan {
 interface Kept {
   desktop: Desktop | null;
 
-  // Where the last use stood when the guest ended or its opening was forgotten. No use up to there
-  // keeps the desktop awake.
+  // Where the last use stood when nixie started, the guest ended or its opening was forgotten. No use
+  // up to there keeps the desktop awake.
   endedSeq: number;
+
+  // Of the last use, as a round last read it, or 0.
+  usedSeq: number;
 
   // Of the newest opening, as a round last read it, or 0.
   openingSeq: number;
@@ -40,7 +44,13 @@ const ROUND_MS = 60_000;
 // Keeps the desktop awake while somebody uses it, and ends its guest in order once nobody does. The
 // host puts a sandbox to sleep a minute after the last connection, whatever runs in it.
 export function createStayAwake(plan: StayAwakePlan): Worker<ComputerScope> {
-  const kept: Kept = { desktop: null, endedSeq: 0, openingSeq: 0, heldAtMs: NEVER };
+  const kept: Kept = {
+    desktop: null,
+    endedSeq: 0,
+    usedSeq: 0,
+    openingSeq: 0,
+    heldAtMs: NEVER,
+  };
 
   return {
     name: 'stay-awake',
@@ -61,11 +71,12 @@ export function createStayAwake(plan: StayAwakePlan): Worker<ComputerScope> {
 
       const facts = await context.read(readFacts);
 
+      noteUse(plan, kept, facts);
       noteOpening(kept, facts);
 
       const untilMs = findAwakeUntilMs(plan, kept, facts, context.atMs);
 
-      await (untilMs === null ? endDesktop(plan, kept) : keepDesktop(plan, kept, facts, context));
+      await (untilMs === null ? endDesktop(plan, kept) : keepDesktop(plan, kept, context));
 
       return { nextAtMs: pickNextAtMs(plan, facts, untilMs) };
     },
@@ -131,7 +142,12 @@ async function readLeft(
   using limit = startTimeLimit(plan.desktop.sleep, GUEST_LIMIT_MS);
 
   try {
-    return await askHandBack(guest, limit.signal);
+    const read = await askHandBack(guest, limit.signal);
+
+    // A worker can't ask whether a rule denies the site in front, so its words stay out.
+    return read.front.kind === 'browser' && findSiteHost(read.front.address) !== null
+      ? { ...read, text: '' }
+      : read;
   } catch {
     // The computer comes back whatever its guest says.
     return null;
@@ -210,11 +226,22 @@ async function readFacts(tx: ReadTx<ComputerScope>): Promise<Facts> {
   };
 }
 
+function noteUse(plan: StayAwakePlan, kept: Kept, facts: Facts): void {
+  kept.usedSeq = facts.lastUse?.seq ?? 0;
+
+  const acts = plan.desktop.acts;
+
+  // No act has begun since nixie started, so the last use is from before that.
+  if (acts.open === 0 && acts.lastEndedAtMs === NEVER) {
+    kept.endedSeq = kept.usedSeq;
+  }
+}
+
 // Forgetting the conversation behind the newest opening lets the desktop go, so that conversation's
 // pages don't stay open.
 function noteOpening(kept: Kept, facts: Facts): void {
   if (facts.openingSeq < kept.openingSeq) {
-    kept.endedSeq = facts.lastUse?.seq ?? 0;
+    kept.endedSeq = kept.usedSeq;
     kept.heldAtMs = NEVER;
   }
 
@@ -231,6 +258,7 @@ function findAwakeUntilMs(
 ): number | null {
   const isNeeded =
     facts.hasCard ||
+    plan.desktop.acts.open > 0 ||
     plan.live.watches.size > 0 ||
     (facts.control !== null &&
       (facts.control.held_by !== null || facts.control.ask_event_id !== null));
@@ -267,15 +295,11 @@ async function endDesktop(plan: StayAwakePlan, kept: Kept): Promise<void> {
   }
 }
 
-async function keepDesktop(
-  plan: StayAwakePlan,
-  kept: Kept,
-  facts: Facts,
-  context: WorkerContext,
-): Promise<void> {
-  const usedSeq = facts.lastUse?.seq ?? 0;
+async function keepDesktop(plan: StayAwakePlan, kept: Kept, context: WorkerContext): Promise<void> {
+  // An open live view runs a guest already, so joining it starts none.
+  const isRunning = kept.usedSeq > kept.endedSeq || plan.live.watches.size > 0;
 
-  if (kept.desktop !== null || usedSeq <= kept.endedSeq) {
+  if (kept.desktop !== null || !isRunning) {
     return;
   }
 
@@ -290,16 +314,16 @@ async function keepDesktop(
   const desktop = await connectWith(plan.desktop, sandbox, context);
 
   kept.desktop = desktop;
-  void forgetEnded(kept, desktop, usedSeq);
+  void forgetEnded(kept, desktop);
 }
 
 // A guest that ended by itself took its tabs along.
-async function forgetEnded(kept: Kept, desktop: Desktop, usedSeq: number): Promise<void> {
+async function forgetEnded(kept: Kept, desktop: Desktop): Promise<void> {
   await desktop.guest.ended;
 
   if (kept.desktop === desktop) {
     kept.desktop = null;
-    kept.endedSeq = usedSeq;
+    kept.endedSeq = kept.usedSeq;
 
     await desktop[Symbol.asyncDispose]();
   }

@@ -50,7 +50,7 @@ export interface ActFields<Input extends object> {
   // else is refused.
   readonly whileHeld: 'refused' | 'runs' | 'waits';
 
-  // The act may change the desktop's files, whatever came of it.
+  // The act may change the desktop's files, whatever came of it once it ran.
   readonly changesFiles?: true;
   readonly check?: (
     input: Input,
@@ -178,9 +178,12 @@ export function buildActOperation<Input extends object, Output, Value>(
       record: async (tx, intent, outcome) => {
         const sent = outcome.kind === 'done' ? outcome.sent : null;
 
+        // One that nixie left out for changed files never ran.
+        const hasRun = sent?.kind !== 'refused' || sent.reason !== 'files-changed';
+
         // An act that failed may have changed some all the same.
         const noteFiles = async (): Promise<void> => {
-          if (spec.changesFiles === true) {
+          if (spec.changesFiles === true && hasRun) {
             await writeFilesChanged(tx);
           }
         };

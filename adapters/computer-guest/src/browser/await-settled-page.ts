@@ -1,4 +1,5 @@
 import { toSettledResult } from '@zgeoff/std';
+import { readWithin } from '../screen/read-within.ts';
 import type { Tab } from './types.ts';
 
 const POLL_MS = 250;
@@ -48,11 +49,9 @@ export async function awaitSettledPage(tab: Tab, quietMs: number): Promise<void>
 
 // The page's text behind a mark, so that an empty page reads as something.
 async function readText(tab: Tab): Promise<string> {
-  try {
-    const text: unknown = await tab.page.evaluate("document.body ? document.body.innerText : ''");
+  const text = await readWithin<unknown>(
+    tab.page.evaluate("document.body ? document.body.innerText : ''"),
+  );
 
-    return `:${String(text)}`;
-  } catch {
-    return '';
-  }
+  return typeof text === 'string' ? `:${text}` : '';
 }

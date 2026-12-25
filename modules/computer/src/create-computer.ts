@@ -95,7 +95,7 @@ export function createComputer(options: ComputerOptions) {
     sandboxes: kit.uses.desktop ?? null,
     ...guest,
     run: { id: null, lastTab: 0, hasNewDisk: false },
-    acts: { open: 0, lastEndedAtMs: 0 },
+    acts: { open: 0, lastEndedAtMs: -Infinity },
     now: () => options.clock.now(),
   };
 
@@ -105,6 +105,7 @@ export function createComputer(options: ComputerOptions) {
     scanText: options.scanText,
     wasTyped: options.wasTyped,
     passwordFieldText: options.passwordFieldText,
+    ownerName: options.ownerName,
     isWatched: () => live.watches.size > 0,
     desktop,
   };

@@ -10,6 +10,7 @@ import { startTestProxy } from '../test-utils/start-test-proxy.ts';
 import { startTestSite } from '../test-utils/start-test-site.ts';
 import { startXvfb } from '../test-utils/start-xvfb.ts';
 import { launchBrowser } from './launch-browser.ts';
+import type { LaunchedBrowser } from './launch-browser.ts';
 
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'launch-browser-'));
@@ -31,9 +32,14 @@ async function setupTest() {
 
     // opens the site's first page in a browser on a display, where a person could answer a prompt
     openOnDisplay: async () => {
+      const opened: { browser?: LaunchedBrowser } = {};
+
       const xvfb = await startXvfb();
 
-      onTestFinished(() => {
+      // the browser closes before its display goes
+      onTestFinished(async () => {
+        await opened.browser?.context.close();
+
         xvfb.stop();
       });
 
@@ -54,7 +60,7 @@ async function setupTest() {
         extraArgs: ['--ignore-certificate-errors'],
       });
 
-      onTestFinished(() => launched.context.close());
+      opened.browser = launched;
 
       const page = await launched.context.newPage();
 

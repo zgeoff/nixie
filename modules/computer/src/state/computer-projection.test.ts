@@ -109,6 +109,30 @@ test('it builds the same rows live and after a rebuild', async () => {
   ]);
 });
 
+test('it keeps when a take-over began as another page goes on with it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.addOpening('first');
+  await ctx.addHold();
+
+  const next = await ctx.append(
+    {
+      kind: 'computer.taken-over',
+      subject: { type: 'computer.desktop', id: 'desk' },
+      clear: { connection: 'next page', thread: 'tide' },
+    },
+    3500,
+  );
+
+  const read = await ctx.readLiveAndRebuilt();
+
+  expect(read.rebuilt).toStrictEqual(read.live);
+
+  expect(read.live).toMatchObject([
+    { control: [{ held_by: 'next page', held_since_ms: 3000, held_seq: next.seq }] },
+  ]);
+});
+
 test('it forgets an ask and a hand-back, and keeps what they changed', async () => {
   const ctx = await setupTest();
 

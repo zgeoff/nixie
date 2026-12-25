@@ -7,6 +7,7 @@ import type { TerminalAccount } from '../shell/terminal-account.ts';
 import { VIEWPORT } from './constants.ts';
 import { removeBrowserSingletons } from './remove-browser-singletons.ts';
 import { writeBrowserPreferences } from './write-browser-preferences.ts';
+import { writePageRules } from './write-page-rules.ts';
 
 export interface BrowserLaunch extends GateOptions {
   // the folder of the browser's profile
@@ -61,14 +62,29 @@ const DISABLED_FEATURES = [
   'AutofillServerCommunication',
 ];
 
+// Playwright's own list again, for the same reason, with the header that keeps a page's calls in.
+const ENABLED_FEATURES = [
+  'CDPScreenshotNewSurface',
+  'SkipListAccountsWithoutGaiaCookies',
+  'ConnectionAllowlists',
+];
+
 // Starts Chromium on the profile in the home folder, with every request held until it was scanned.
 export async function launchBrowser(launch: BrowserLaunch): Promise<LaunchedBrowser> {
   await mkdir(launch.profile, { recursive: true });
   await removeBrowserSingletons(launch.profile);
   await writeBrowserPreferences(launch.profile, launch.account);
 
+  const pageRules = await writePageRules(launch.profile, launch.account);
+
   const context = await chromium.launchPersistentContext(launch.profile, {
+    // the whole browser without a display too, because the small one takes no extension and reads no
+    // preference
+    channel: 'chromium',
     headless: launch.display === null,
+
+    // the page rules are an extension, and --disable-extensions-except keeps every other one out
+    ignoreDefaultArgs: ['--disable-extensions'],
     viewport: launch.display === null ? VIEWPORT : null,
     ...(launch.display === null
       ? {}
@@ -88,6 +104,8 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<LaunchedBrow
     args: [
       ...buildProxyArgs(launch.proxyPort),
       '--disable-quic',
+      `--disable-extensions-except=${pageRules}`,
+      `--load-extension=${pageRules}`,
 
       // a page that checks for automation reads the flag this clears, and treats the browser as a
       // visitor's
@@ -98,6 +116,7 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<LaunchedBrow
       // restore
       '--hide-crash-restore-bubble',
       `--disable-features=${DISABLED_FEATURES.join(',')}`,
+      `--enable-features=${ENABLED_FEATURES.join(',')}`,
       '--deny-permission-prompts',
       '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
       '--webrtc-ip-handling-policy=disable_non_proxied_udp',

@@ -128,8 +128,19 @@ test('it never writes a download over a file, nor through a link that takes its 
   await writeFile(join(ctx.root, 'downloads/list.txt'), 'first');
   await symlink(join(ctx.base, 'planted.txt'), join(ctx.root, 'downloads/list-2.txt'));
 
-  const path = await ctx.writeDownload('list.txt', Buffer.from('second'));
+  const written = await ctx.writeDownload('list.txt', Buffer.from('second'));
   const first = await readFile(join(ctx.root, 'downloads/list.txt'), 'utf8');
 
-  expect([path, first]).toStrictEqual(['downloads/list-3.txt', 'first']);
+  expect([written, first]).toStrictEqual([
+    { kind: 'written', path: 'downloads/list-3.txt' },
+    'first',
+  ]);
+});
+
+test('it tries no other name for a download whose write fails', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeDownload('a'.repeat(300), Buffer.from('second'));
+
+  expect(written).toStrictEqual({ kind: 'failed', reason: 'failed' });
+  expect(ctx.wrapped).toHaveLength(1);
 });

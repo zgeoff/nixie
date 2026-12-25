@@ -43,8 +43,24 @@ test('it reads the visible windows with their frames from bottom to top and the 
 
   expect(read).toStrictEqual({
     windows: [
-      { id: '0x200004', kind: 'browser', x: 0, y: 0, width: 1280, height: 800 },
-      { id: '0x400003', kind: 'terminal', x: 23, y: 4, width: 702, height: 521 },
+      {
+        id: '0x200004',
+        kind: 'browser',
+        x: 0,
+        y: 0,
+        width: 1280,
+        height: 800,
+        frame: { left: 0, right: 0, top: 0, bottom: 0 },
+      },
+      {
+        id: '0x400003',
+        kind: 'terminal',
+        x: 23,
+        y: 4,
+        width: 702,
+        height: 521,
+        frame: { left: 1, right: 1, top: 20, bottom: 1 },
+      },
     ],
     activeID: '0x400003',
   });

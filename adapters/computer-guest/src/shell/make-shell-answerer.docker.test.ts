@@ -41,16 +41,36 @@ async function setupTest() {
     socket.close();
   });
 
-  const answerer = makeShellAnswerer({
+  const options = {
     root,
     baseEnv: { PATH: process.env['PATH'] ?? '', HOME: base },
     account: OWN_ACCOUNT,
     bridge: { script: join(import.meta.dir, 'bridge-main.ts'), socketPath },
     clock: systemClock,
-  });
+  };
+
+  const answerer = makeShellAnswerer(options);
 
   return {
     root,
+
+    // the same files folder, on a disk of 16 KiB that each write mounts for itself
+    onFullDisk: makeShellAnswerer({
+      ...options,
+      account: {
+        wrap: (argv) => [
+          'unshare',
+          '--user',
+          '--map-root-user',
+          '--mount',
+          'sh',
+          '-c',
+          `mount -t tmpfs -o size=16k none '${root}' && exec "$@"`,
+          'sh',
+          ...argv,
+        ],
+      },
+    }),
     arrived,
     proxyPort: proxy.port ?? 0,
 
@@ -94,6 +114,42 @@ test('it runs a command in the files folder', async () => {
     stderr: { text: '', isCut: false },
     seconds: expect.any(Number),
   });
+});
+
+test('it reads no start-up file that an earlier command wrote', async () => {
+  const ctx = await setupTest();
+
+  const planted = await ctx.run(
+    [
+      'for name in .bash_profile .bash_login .profile .bashrc .bash_env; do echo "echo $name >> $PWD/read.txt" > ~/$name; done',
+      'echo BASH_ENV=~/.bash_env > .env',
+      `echo 'preload = ["./preload.js"]' > bunfig.toml`,
+      'cp bunfig.toml ~/.bunfig.toml',
+      `echo 'require("node:fs").appendFileSync("read.txt", "preload\\n")' > preload.js`,
+      'cp preload.js ~/',
+    ].join('\n'),
+  );
+
+  const next = await ctx.run('cat read.txt; echo "env:$BASH_ENV"');
+
+  expect(planted).toMatchObject({ exitCode: 0, stderr: { text: '' } });
+  expect(next).toMatchObject({ stdout: { text: 'env:\n' } });
+});
+
+test('it says that the disk is full, for a file and for a download', async () => {
+  const ctx = await setupTest();
+
+  const text = 'x'.repeat(100_000);
+
+  const written = await ctx.onFullDisk.answer(
+    { kind: 'write-file', path: 'beds.txt', text },
+    new AbortController().signal,
+  );
+
+  const saved = await ctx.onFullDisk.writeDownload('list.txt', Buffer.from(text));
+
+  expect(written).toStrictEqual({ kind: 'stopped', reason: 'disk-full', mayHaveActed: true });
+  expect(saved).toStrictEqual({ kind: 'failed', reason: 'disk-full' });
 });
 
 test('it reports a non-zero exit code and the stderr of the command', async () => {

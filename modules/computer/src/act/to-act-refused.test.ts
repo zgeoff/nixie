@@ -10,6 +10,14 @@ test('it says when a stopped act may have happened', () => {
   });
 });
 
+test('it says that the disk is full, under a kind of its own', () => {
+  expect(toActRefused({ reason: 'disk-full', mayHaveActed: false })).toStrictEqual({
+    kind: 'refused',
+    reason: 'disk-full',
+    message: "The computer's disk is full, so the file was not saved whole.",
+  });
+});
+
 test('it says nothing of that for an act that did nothing', () => {
   expect(toActRefused({ reason: 'gone', mayHaveActed: false }).message).not.toContain(
     'all the same',

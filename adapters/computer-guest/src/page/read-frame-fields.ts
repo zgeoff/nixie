@@ -1,10 +1,12 @@
 import type { Frame } from 'playwright-core';
 import { z } from 'zod';
 import { CONTROL_ATTRIBUTE } from '../browser/constants.ts';
+import { readWithin } from '../screen/read-within.ts';
 import type { FrameFields } from './pick-field-roles.ts';
 import { toOrigin } from './to-origin.ts';
 
-// Every frame in turn, with the fields it holds. A frame that closes while it is read holds none.
+// Every frame in turn, with the fields it holds. A frame that closes while it is read, or is too
+// busy to answer, holds none.
 export function readFrameFields(frames: readonly Frame[]): Promise<readonly FrameFields[]> {
   return Promise.all(frames.map((frame) => readOneFrame(frame)));
 }
@@ -68,7 +70,7 @@ async function readOneFrame(frame: Frame): Promise<FrameFields> {
   const place = { origin: toOrigin(frame.url()), depth: measureDepth(frame) };
 
   try {
-    const json: unknown = await frame.evaluate(FIELDS_SCRIPT);
+    const json = await readWithin<unknown>(frame.evaluate(FIELDS_SCRIPT));
 
     return { ...place, fields: fieldsSchema.parse(JSON.parse(String(json))) };
   } catch {

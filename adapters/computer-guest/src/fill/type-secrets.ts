@@ -9,6 +9,7 @@ import { clearCardFields } from '../browser/clear-card-fields.ts';
 import { ACTION_LIMIT_MS } from '../browser/constants.ts';
 import { probeCardHeld } from '../browser/probe-card-held.ts';
 import { readControl } from '../browser/read-control.ts';
+import { settleByAbort } from '../browser/settle-by-abort.ts';
 import type { Tab } from '../browser/types.ts';
 import type { AskContext, FillNews, TypedValue } from '../daemon/types.ts';
 import { readPage } from '../page/read-page.ts';
@@ -22,19 +23,27 @@ import { writeSecret } from './write-secret.ts';
 
 export type FillAsk = Extract<GuestAsk, { kind: 'type-secrets' }>;
 
-type FillStop = Extract<TabReply, { kind: 'typed-secrets' }>['stoppedAt'];
-
 export interface FillOptions extends AskContext {
   readonly sendNews: (news: FillNews) => void;
   readonly clock: Clock;
 }
 
-const QUIET_LIMIT_MS = 3000;
-
 // Types a password or a card, with the values that go beside it, and presses the submit once. All is
 // checked before nixie opens a value, and again before each key and as the press lands. A card that
 // was typed and not sent is taken off the page again.
-export async function typeSecrets(tab: Tab, ask: FillAsk, options: FillOptions): Promise<TabReply> {
+export function typeSecrets(tab: Tab, ask: FillAsk, options: FillOptions): Promise<TabReply> {
+  return settleByAbort(
+    answerFill(tab, ask, options),
+    options.signal,
+    buildStop('failed', { mayHaveActed: true }),
+  );
+}
+
+type FillStop = Extract<TabReply, { kind: 'typed-secrets' }>['stoppedAt'];
+
+const QUIET_LIMIT_MS = 3000;
+
+async function answerFill(tab: Tab, ask: FillAsk, options: FillOptions): Promise<TabReply> {
   const progress = { hasFilled: false, hasTypedCard: false, hasPressed: false };
 
   tab.gate.takeRefusal(tab.frameID);
@@ -256,10 +265,14 @@ function toPlainText(text: string): string {
   return text.trim().replaceAll(/\s+/gu, ' ');
 }
 
-// Why a fill may not start, from where its controls sit. What is typed goes to the page's own origin
-// or to a frame that takes one of the secrets, which nixie judges.
+const CARD_FIELD = /(?:^|\s)cc-/u;
+
+// Why a fill may not start, from where its controls sit and send. A password goes to the page's own
+// origin alone, and a card to that or to the payment frame that holds its field, which nixie judges.
 function pickPlanRefusal(plan: FillPlan, topOrigin: string): FillStop {
-  const origins = new Set([topOrigin, ...plan.secrets.map((one) => one.origin)]);
+  const cards = plan.secrets.filter((one) => CARD_FIELD.test(one.facts.autocomplete));
+
+  const origins = new Set([topOrigin, ...cards.map((one) => one.origin)]);
 
   const stray = plan.plain.find((one) => !origins.has(one.origin));
 
@@ -267,11 +280,17 @@ function pickPlanRefusal(plan: FillPlan, topOrigin: string): FillStop {
     return { kind: 'control', control: stray.control };
   }
 
-  const leaves = [...plan.plain, ...plan.secrets, plan.submit].some(
-    (one) => one.facts.postsTo !== null && !origins.has(one.facts.postsTo),
+  const isFieldLeaving = [...plan.plain, ...plan.secrets].some(
+    (one) =>
+      one.facts.postsTo !== null &&
+      one.facts.postsTo !== topOrigin &&
+      !(one.facts.postsTo === one.origin && origins.has(one.origin)),
   );
 
-  return leaves ? { kind: 'submit', control: plan.submit.control } : null;
+  const submitsTo = plan.submit.facts.postsTo;
+  const isLeaving = isFieldLeaving || (submitsTo !== null && !origins.has(submitsTo));
+
+  return isLeaving ? { kind: 'submit', control: plan.submit.control } : null;
 }
 
 // 0 in the page, and 1 in a frame directly in it

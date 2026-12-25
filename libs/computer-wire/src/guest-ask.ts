@@ -53,7 +53,7 @@ export const guestAsk = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('screen-click'),
     ...point,
-    button: z.enum(['left', 'middle', 'right']),
+    button: z.enum(['left', 'right']),
     expect: expectedFront,
   }),
   z.strictObject({

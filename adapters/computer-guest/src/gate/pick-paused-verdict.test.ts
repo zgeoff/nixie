@@ -7,7 +7,6 @@ function setupTest() {
     url: 'https://shop.example/cart?step=2',
     method: 'GET',
     headers: { Accept: '*/*', Cookie: 'cart=c1' },
-    isPageLoad: false,
     hasBody: false,
     bodyParts: [],
   };
@@ -73,40 +72,8 @@ test.each([
   const ctx = setupTest();
 
   expect(pickPausedVerdict({ ...ctx.paused, ...row.change })).toStrictEqual({
-    kind: 'refused',
-    refusal: 'unreadable',
+    kind: 'unreadable',
   });
-});
-
-test.each([
-  { title: 'another origin', origin: 'https://other.example' },
-  { title: 'another port of the site', origin: 'https://shop.example:8443' },
-  { title: 'an origin that a redirect hid', origin: 'null' },
-])('it refuses a form that posts from $title', (row) => {
-  const ctx = setupTest();
-
-  expect(
-    pickPausedVerdict({
-      ...ctx.paused,
-      method: 'POST',
-      isPageLoad: true,
-      headers: { Origin: row.origin },
-    }),
-  ).toStrictEqual({ kind: 'refused', refusal: 'posts-elsewhere' });
-});
-
-test('it lets a form post to its own origin, whatever the spelling of the address', () => {
-  const ctx = setupTest();
-
-  expect(
-    pickPausedVerdict({
-      ...ctx.paused,
-      url: 'HTTPS://SHOP.example:443/cart',
-      method: 'POST',
-      isPageLoad: true,
-      headers: { Origin: 'https://shop.example' },
-    }),
-  ).toMatchObject({ kind: 'leaving' });
 });
 
 test.each(['data:text/html,hello', 'blob:https://shop.example/1', 'about:blank'])(

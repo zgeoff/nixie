@@ -82,6 +82,8 @@ async function finishPage(
   const denied = await readDenied(context, reply.page);
 
   if (denied !== null) {
+    await closeOpened(context, request, reply.page);
+
     return denied;
   }
 
@@ -96,6 +98,8 @@ async function finishPage(
   const deniedNext = solved.page === reply.page ? null : await readDenied(context, solved.page);
 
   if (deniedNext !== null) {
+    await closeOpened(context, request, solved.page);
+
     return deniedNext;
   }
 
@@ -129,6 +133,17 @@ export function toSiteDenied(reason: string): ActRefused {
     'site-denied',
     `The page is on a site that a rule denies, so nothing of it was returned: ${reason}`,
   );
+}
+
+// Closes the tab that the ask opened, because the assistant never hears its name.
+async function closeOpened(
+  context: AttemptContext<ComputerScope>,
+  request: PageAsk,
+  page: GuestPage,
+): Promise<void> {
+  if (request.ask.kind === 'open') {
+    await request.desktop.guest.ask({ kind: 'close', tab: page.tab }, { signal: context.signal });
+  }
 }
 
 async function withControlPicture(

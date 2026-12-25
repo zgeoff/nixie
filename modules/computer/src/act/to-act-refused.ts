@@ -55,6 +55,10 @@ const REFUSALS: Record<StopReason, { readonly kind: ActRefusalKind; readonly mes
     message: 'Nothing is named by those keys. Write them like ctrl+s, Tab or Enter.',
   },
   'no-download': { kind: 'no-download', message: 'The control started no download.' },
+  'disk-full': {
+    kind: 'disk-full',
+    message: "The computer's disk is full, so the file was not saved whole.",
+  },
   'out-of-memory': {
     kind: 'out-of-memory',
     message:

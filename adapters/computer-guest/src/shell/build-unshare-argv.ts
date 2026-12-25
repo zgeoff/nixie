@@ -53,6 +53,11 @@ export function buildUnshareArgv(
     LOCK_SCRIPT,
     'sh',
     process.execPath,
+
+    // Bun reads .env and bunfig.toml from the folder that a command starts in, which holds what
+    // earlier commands wrote
+    '--no-env-file',
+    '--config=/dev/null',
     bridge.script,
     bridge.socketPath,
     String(BRIDGE_PORT),

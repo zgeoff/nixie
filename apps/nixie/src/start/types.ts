@@ -184,10 +184,6 @@ export interface NixiePlanOptions {
   // The name the owner's messages show the model. Left out, it is "your human".
   readonly ownerName?: string;
 
-  // The site of the solver that the settings name, which a new installation gets a rule for. Left out,
-  // it gets none.
-  readonly solverHost?: string;
-
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
 }

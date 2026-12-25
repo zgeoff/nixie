@@ -15,7 +15,7 @@ import { typeSecrets } from '../fill/type-secrets.ts';
 import { readSavedPage } from '../page/read-saved-page.ts';
 import { makeScreenAnswerer } from '../screen/make-screen-answerer.ts';
 import type { Screen } from '../screen/read-front.ts';
-import { readFront } from '../screen/read-front.ts';
+import { readFront, readShownFront } from '../screen/read-front.ts';
 import type { DesktopDriver } from '../screen/types.ts';
 import type { ShellAnswerer } from '../shell/make-shell-answerer.ts';
 import { makeHold } from '../takeover/make-hold.ts';
@@ -153,11 +153,17 @@ async function addFront(ask: GuestAsk, reply: TabReply, screen: Screen): Promise
     return { ...reply, front };
   }
 
+  // nixie judges the address in front before anybody sees the picture, so one of no known page stays
+  if (reply.kind === 'screen') {
+    const shown = await readShownFront(screen);
+
+    return { ...reply, picture: shown.isKnown ? reply.picture : null, front: shown.front };
+  }
+
   if (
     reply.kind === 'page' ||
     reply.kind === 'picture' ||
     reply.kind === 'downloaded' ||
-    reply.kind === 'screen' ||
     reply.kind === 'handed-back'
   ) {
     return { ...reply, front: await readFront(screen) };

@@ -85,6 +85,12 @@ interface LastAsk {
 
 const LAST_REPLY_LIMIT_MS = 2000;
 
+// how long an ask that was given up gets to stop
+const STOP_LIMIT_MS = 10_000;
+
+// how long the browser gets to write its sign-ins down and close
+const CLOSE_LIMIT_MS = 5000;
+
 const FAILED_REPLY = {
   kind: 'stopped',
   reason: 'failed',
@@ -131,11 +137,7 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
     }
 
     // each part stops whatever became of the one before it
-    const stops = [
-      await toSettledResult(Promise.resolve(state.opened?.desk.stop())),
-      await toSettledResult(options.stopDesktop()),
-    ];
-
+    const stops = [await toSettledResult(stopDesk()), await toSettledResult(options.stopDesktop())];
     const hasFailed = stops.some((stopped) => stopped.status === 'rejected');
 
     if (hasFailed) {
@@ -214,6 +216,15 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
     }
   };
 
+  const greetOrClose = async (connection: Connection, hello: Hello): Promise<void> => {
+    try {
+      await greet(connection, hello);
+    } catch (error) {
+      connection.socket.destroy();
+      throw error;
+    }
+  };
+
   const runAsk = async (connection: Connection, asked: NumberedAsk): Promise<void> => {
     const id = asked.id;
 
@@ -278,13 +289,57 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
       return null;
     }
 
-    const killsBefore = await options.readMemoryKills();
-    const reply = await answerOnDesk(connection, asked, { desk, signal });
-    const killsAfter = await options.readMemoryKills();
+    const limit = startStopLimit(signal);
 
-    return killsAfter > killsBefore && !HOLD_ASKS.has(asked.ask.kind)
-      ? { ...FAILED_REPLY, reason: 'out-of-memory' }
-      : reply;
+    try {
+      const killsBefore = await options.readMemoryKills();
+      const reply = await answerOnDesk(connection, asked, { desk, signal });
+      const killsAfter = await options.readMemoryKills();
+
+      return killsAfter > killsBefore && !HOLD_ASKS.has(asked.ask.kind)
+        ? { ...FAILED_REPLY, reason: 'out-of-memory' }
+        : reply;
+    } finally {
+      limit.cancel();
+    }
+  };
+
+  // Ends the guest when the ask that runs doesn't stop once it is given up, because every other ask
+  // waits behind it. The next connection starts a new guest.
+  const startStopLimit = (signal: AbortSignal): { readonly cancel: () => void } => {
+    const wait = { cancel: (): void => {} };
+
+    const startWait = (): void => {
+      wait.cancel = options.clock.schedule(() => {
+        options.log('an ask did not stop after it was given up');
+
+        ignoreRejection(stop(), 'the exit follows whatever failed');
+      }, STOP_LIMIT_MS);
+    };
+
+    signal.addEventListener('abort', startWait);
+
+    return {
+      cancel: () => {
+        signal.removeEventListener('abort', startWait);
+        wait.cancel();
+      },
+    };
+  };
+
+  // A browser that doesn't close in time is killed with the rest of the desktop.
+  const stopDesk = async (): Promise<void> => {
+    const late = Promise.withResolvers<never>();
+
+    const cancel = options.clock.schedule(() => {
+      late.reject(new Error('the browser did not close in time'));
+    }, CLOSE_LIMIT_MS);
+
+    try {
+      await Promise.race([state.opened?.desk.stop(), late.promise]);
+    } finally {
+      cancel();
+    }
   };
 
   const answerOnDesk = async (
@@ -324,7 +379,10 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
   const takeMessage = (connection: Connection, message: ToGuest): void => {
     if (message.kind === 'hello') {
       if (!connection.isGreeted) {
-        ignoreRejection(greet(connection, message), 'a bridge tries again when its socket closes');
+        ignoreRejection(
+          greetOrClose(connection, message),
+          'a bridge tries again when its socket closes',
+        );
       }
 
       return;

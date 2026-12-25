@@ -81,6 +81,7 @@ export async function startTestBrowser(options: TestBrowserOptions): Promise<Tes
   const state: BrowserState = {
     ...launched,
     tabs: new Map(),
+    tabOf: new WeakMap(),
     lastTab: 0,
     leavingPages: 0,
     isOpening: false,
@@ -95,7 +96,7 @@ export async function startTestBrowser(options: TestBrowserOptions): Promise<Tes
     writeDownload: (name, bytes) => {
       saved.push({ name, bytes: new Uint8Array(bytes) });
 
-      return Promise.resolve(`downloads/${name}`);
+      return Promise.resolve({ kind: 'written', path: `downloads/${name}` });
     },
   });
 

@@ -1,5 +1,6 @@
 import type { HostPlan } from '@heynixie/kernel';
 import { withSecrets } from '@heynixie/secrets';
+import { CAPSOLVER_HOST } from '@heynixie/solver-capsolver';
 import { buildNixieStarterRules } from '../rules/build-nixie-starter-rules.ts';
 import { makeStarterRules } from '../rules/make-starter-rules.ts';
 import type { NixieFeatures } from './build-nixie-features.ts';
@@ -15,7 +16,7 @@ const POLICY_TIMEOUT_MS = 5000;
 // service guards it, so a signed-out device never reaches it.
 export function assembleNixie(
   actors: Actors,
-  parts: Pick<NixieParts, 'network' | 'solverHost'>,
+  parts: Pick<NixieParts, 'network'>,
   built: NixieFeatures,
   tables: Pick<NixieTables, 'features' | 'capabilities'>,
 ) {
@@ -48,10 +49,7 @@ export function assembleNixie(
       : { network: withSecrets(parts.network, built.secretsService.unsealing) }),
   };
 
-  const starterRules = makeStarterRules(
-    buildNixieStarterRules(actors, parts.solverHost ?? null),
-    ALWAYS_ASK,
-  );
+  const starterRules = makeStarterRules(buildNixieStarterRules(actors, CAPSOLVER_HOST), ALWAYS_ASK);
 
   return { plan, capabilities, imports: [starterRules], built };
 }

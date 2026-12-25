@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { askAbout } from '../test-utils/ask-about.ts';
 import { askToChange } from '../test-utils/ask-to-change.ts';
@@ -40,6 +41,21 @@ test('it pictures the screen and names the window in front', async () => {
   });
 });
 
+test('it refuses the picture of a popup on a denied site', async () => {
+  const ctx = await setupTest({ policy: denyHost('reef.example') });
+
+  ctx.desktop.front = {
+    kind: 'other',
+    window: '0x5',
+    title: 'Reef',
+    address: 'https://reef.example/offer',
+  };
+
+  const shot = await ctx.assistant.act('computer.screenshot', {});
+
+  expect(shot).toMatchObject({ kind: 'refused', refusal: { kind: 'site-denied' } });
+});
+
 test('it clicks the point in the window that the view showed', async () => {
   const ctx = await setupTest();
   const view = await ctx.shoot();
@@ -74,6 +90,74 @@ test('it refuses a click once another window is in front', async () => {
   });
 
   expect(clicked).toMatchObject({ kind: 'refused', refusal: { kind: 'screen-changed' } });
+});
+
+test.each([
+  ['computer.screen-click', { x: 640, y: 400 }],
+  ['computer.screen-type', { text: 'spring' }],
+  ['computer.screen-scroll', { x: 640, y: 400, by: 3 }],
+])('it refuses %s on a view from before the user held the computer', async (name, input) => {
+  const ctx = await setupTest();
+  const view = await ctx.shoot();
+  const page = await ctx.openPage();
+
+  await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+  await ctx.user.act('computer.hand-back', { connectionID: page.connectionID });
+
+  const acted = await ctx.assistant.actByName(name, { viewID: view.viewID, ...input });
+
+  expect(acted).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'screen-changed',
+      message:
+        'Marlow held the computer after this was asked for, so the screen may have changed; take a new screenshot.',
+    },
+  });
+
+  expect(ctx.desktop.asked.at(-1)?.kind).toBe('hand-back');
+});
+
+test('it leaves out a click that waited for the user to hand the computer back', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.openPage();
+
+  await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+
+  const view = await ctx.shoot();
+
+  const clicked = ctx.assistant.act('computer.screen-click', {
+    viewID: view.viewID,
+    x: 640,
+    y: 400,
+  });
+
+  await waitForQuiet();
+
+  await ctx.user.act('computer.hand-back', { connectionID: page.connectionID });
+
+  await clicked;
+  await waitForQuiet();
+
+  expect(ctx.desktop.asked.at(-1)?.kind).toBe('hand-back');
+});
+
+test('it clicks on a view from after the user handed the computer back', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.openPage();
+
+  await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+  await ctx.user.act('computer.hand-back', { connectionID: page.connectionID });
+
+  const view = await ctx.shoot();
+
+  const clicked = await ctx.assistant.act('computer.screen-click', {
+    viewID: view.viewID,
+    x: 640,
+    y: 400,
+  });
+
+  expect(clicked.kind).toBe('done');
 });
 
 test('it refuses an act on the terminal, and names the tool for commands', async () => {
@@ -206,6 +290,7 @@ test.each([
   ['computer.screen-click', { x: 1280, y: 400 }],
   ['computer.screen-click', { x: 640, y: 800 }],
   ['computer.screen-click', { x: -1, y: 400 }],
+  ['computer.screen-click', { x: 640, y: 400, button: 'middle' }],
   ['computer.screen-scroll', { x: 640, y: 400, by: 51 }],
   ['computer.screen-scroll', { x: 640, y: 400, by: 0 }],
 ])('it refuses %s with %p, which the screen or the wheel does not take', async (name, input) => {

@@ -6,12 +6,10 @@ import { readDesktopFacts } from '../session/read-desktop-facts.ts';
 import type { ComputerScope } from '../types.ts';
 import { controlRefusal } from './control-refusal.ts';
 import type { ControlRefusal } from './control-refusal.ts';
-import { tellThread, toSentenceStart } from './tell-thread.ts';
-import type { TellPlan } from './tell-thread.ts';
 import type { LiveDesk } from './types.ts';
 
-export interface WatchPlan extends TellPlan {
-  readonly live: LiveDesk;
+export interface WatchPlan {
+  readonly live: Pick<LiveDesk, 'expected'>;
   readonly desktop: Pick<DesktopPlan, 'run' | 'sandboxes'>;
 }
 
@@ -58,17 +56,6 @@ export function buildWatch(
 
       const facts = await readDesktopFacts(tx, plan.desktop.run);
 
-      if (!live.isToldWatched) {
-        await tellThread(plan, null, (threadID) =>
-          plan.deliver(tx.wired, threadID, 'watched', {
-            key: `watched/${connectionID}`,
-            value: { ownerName: toSentenceStart(plan.ownerName), isWatched: true },
-            copies: [],
-            wake: true,
-          }),
-        );
-      }
-
       tx.afterCommit(() => {
         for (const [id, expected] of live.expected) {
           if (expected.atMs + EXPECTED_FOR_MS < tx.nowMs) {
@@ -77,8 +64,6 @@ export function buildWatch(
         }
 
         live.expected.set(connectionID, { atMs: tx.nowMs, facts });
-
-        live.isToldWatched = true;
       });
 
       return done({ connectionID, actionID: tx.action.id });

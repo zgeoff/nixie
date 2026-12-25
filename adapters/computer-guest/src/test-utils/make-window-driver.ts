@@ -30,6 +30,7 @@ export function makeWindowDriver(options: WindowDriverOptions): WindowDriver {
     inputs,
     readWindows: () => Promise.resolve(options),
     readTitle: (id) => Promise.resolve(`window ${id}`),
+    probeShown: () => Promise.resolve(false),
     capture: () =>
       options.isBlind === true
         ? Promise.reject(new Error('no picture'))

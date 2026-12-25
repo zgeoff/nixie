@@ -22,6 +22,9 @@ interface TestFill {
 
   // runs while nixie opens the values
   readonly onOpening?: () => Promise<unknown>;
+
+  // aborts once nobody waits for the fill
+  readonly signal?: AbortSignal;
 }
 
 export interface TestFillBrowser extends TestBrowser {
@@ -77,7 +80,7 @@ export async function startTestFill(options: TestBrowserOptions): Promise<TestFi
           submit: nameControl(fill.submit),
         },
         {
-          signal: new AbortController().signal,
+          signal: fill.signal ?? new AbortController().signal,
           clock: systemClock,
           sendNews: (one) => {
             news.push(one);

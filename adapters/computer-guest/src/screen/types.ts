@@ -1,22 +1,30 @@
+import type { Page } from 'playwright-core';
+import type { FrameExtents } from './parse-frame-extents.ts';
+
 export type WindowKind = 'browser' | 'terminal' | 'other';
 
-// The window that an act lands on. A browser window names the tab it shows, when the guest knows it.
+// The window that an act lands on. A browser window names the page it shows, when the guest knows it,
+// and the tab, when the page is one.
 interface ScreenBinding {
   readonly windowID: string;
   readonly kind: WindowKind;
   readonly tab?: string;
   readonly url?: string;
+  readonly title?: string;
 }
 
 export interface DesktopWindow {
   readonly id: string;
   readonly kind: WindowKind;
 
-  // the window's client area on the display
+  // the window's area on the display, with its frame
   readonly x: number;
   readonly y: number;
   readonly width: number;
   readonly height: number;
+
+  // how much of that the window manager's frame takes on each side, if any
+  readonly frame?: FrameExtents;
 }
 
 export interface DesktopWindows {
@@ -31,7 +39,7 @@ export interface DesktopWindows {
 // super, then the key
 export type Chord = readonly string[];
 
-export type MouseButton = 'left' | 'middle' | 'right';
+export type MouseButton = 'left' | 'right';
 
 // What the guest does to the desktop and reads from it. A display of its own implements it in the
 // image, and a stand-in over the headless browser implements it in the test build.
@@ -40,6 +48,9 @@ export interface DesktopDriver {
 
   // the title of a window, empty when it has none or has closed
   readonly readTitle: (id: string) => Promise<string>;
+
+  // whether a page is the one that its browser window shows
+  readonly probeShown: (page: Page) => Promise<boolean>;
   readonly capture: () => Promise<Uint8Array>;
   readonly click: (x: number, y: number, button: MouseButton) => Promise<void>;
 
@@ -53,6 +64,7 @@ export interface DesktopDriver {
 export interface ScreenPage {
   readonly url: () => string;
   readonly evaluate: (script: string) => Promise<unknown>;
+  readonly probeShown: () => Promise<boolean>;
 }
 
 export type ScreenTabs = ReadonlyMap<string, { readonly page: ScreenPage }>;

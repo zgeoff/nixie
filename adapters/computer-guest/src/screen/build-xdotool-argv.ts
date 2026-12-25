@@ -17,7 +17,6 @@ export type XdotoolCommand =
 
 const BUTTON_NUMBERS: Readonly<Record<MouseButton, string>> = {
   left: '1',
-  middle: '2',
   right: '3',
 };
 

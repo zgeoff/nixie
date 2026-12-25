@@ -190,7 +190,9 @@ test('it closes a page that floods it while the desktop wakes', async () => {
     sessionID: 'laptop',
     send: () => true,
     readWaitingBytes: () => 0,
-    close: () => closes.push('closed'),
+    close: () => {
+      closes.push('closed');
+    },
   });
 
   handlers.receive(new Uint8Array(64 * 1024 + 1));

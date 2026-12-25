@@ -11,8 +11,9 @@ const MAX_SECONDS = 300;
 const DEFAULT_SECONDS = 60;
 const MAX_OUTPUT_BYTES = 64 * 1024;
 
-// The guest ends a command at its own limit. The attempt waits for its answer past that.
-const RUN_LIMIT_MS = (MAX_SECONDS + 30) * 1000;
+// The guest ends a command at its own limit. The attempt waits this much longer for its answer.
+const ANSWER_GRACE_MS = 30_000;
+const RUN_LIMIT_MS = MAX_SECONDS * 1000 + ANSWER_GRACE_MS;
 
 const DESCRIPTION =
   "Runs a bash command on your computer, in the folder of its files, and returns its exit code and output, each output cut at 64 KiB. Use it for work whose files must still be there later. For a short program whose files you don't need again, use code_run. When files changed after you asked for it, it is refused, so look at them and ask again.";
@@ -64,15 +65,18 @@ export function buildRun(plan: ActPlan) {
       approveLabel: 'Run command',
     }),
     attempt: async (context, asked) => {
+      const timeLimitMs = (asked.timeoutSeconds ?? DEFAULT_SECONDS) * 1000;
+
       const ran = await runDeskAsk(plan.desktop, context, {
         ask: {
           kind: 'run',
           command: asked.command,
-          timeLimitMs: (asked.timeoutSeconds ?? DEFAULT_SECONDS) * 1000,
+          timeLimitMs,
           maxOutputBytes: MAX_OUTPUT_BYTES,
         },
         opens: 'own',
         answers: 'ran',
+        timeLimitMs: timeLimitMs + ANSWER_GRACE_MS,
       });
 
       return ran.kind === 'refused' ? ran : { kind: 'acted', value: ran };
