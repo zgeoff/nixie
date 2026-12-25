@@ -10,6 +10,7 @@ import { createKernelPorts } from '@heynixie/kernel';
 import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
+import { createMCP } from '@heynixie/mcp';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
 import { isPublicHost } from '@heynixie/network';
 import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
@@ -48,11 +49,14 @@ import { buildNixieServices } from './build-nixie-services.ts';
 import { buildNixieTexts } from './build-nixie-texts.ts';
 import {
   DEFAULT_RATES_URL,
+  FAILED_PAGES_KEPT,
   NOTICE_WAITS,
   PACKAGE_REGISTRY,
   PAID_TOOLS,
+  PENDING_NOTICE_AFTER_MS,
   READER_KIND,
   RULE_SETTINGS,
+  TASK_PLACE_KINDS,
   WEB_TRANSPORT,
   WIDGET_FILE_LIMITS,
 } from './constants.ts';
@@ -77,6 +81,7 @@ export function buildNixieFeatures(
 ) {
   const ports = createKernelPorts();
   const origin = parts.origin ?? null;
+  const returnURL = origin === null ? null : buildSignInReturnURL(origin);
   const readerTokenDigests = parts.readerTokenDigests ?? [];
 
   const devices = createDevices({
@@ -111,6 +116,22 @@ export function buildNixieFeatures(
     hasPasskeyEnded: devices.hasPasskeyEnded,
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
+
+    // The browser that the computer opens. Secrets checks each fill, and the computer types it.
+    browser: {
+      viewType: 'computer.view',
+      readView: (wired: WiredRead, viewID: string) => computer.readView(wired, viewID),
+      fillPage: (request, view) =>
+        secretsService.unsealing.fillPage(request, (fill) => computer.fillPage(fill, view)),
+      readLanding: (view, asked) => computer.readLanding(view, asked),
+      readPageCopy: (view, signal) => computer.readPageCopy(view, signal),
+      clearSite: (wired, origins) => computer.clearSite(wired, origins),
+    },
+    isWider: (wired, from, to) => ruling.isWider(wired, from, to),
+    takesCards: true,
+    ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
+    pendingNoticeAfterMs: parts.vaultSettings?.pendingNoticeAfterMs ?? PENDING_NOTICE_AFTER_MS,
+    failedPagesKept: parts.vaultSettings?.failedPagesKept ?? FAILED_PAGES_KEPT,
   });
 
   const secretsService: SecretsService = secrets.create({
@@ -119,7 +140,7 @@ export function buildNixieFeatures(
     browsers: {
       isSessionOpen: devices.isSessionOpen,
       sessionType: SESSION_SUBJECT_TYPE,
-      returnURL: origin === null ? null : buildSignInReturnURL(origin),
+      returnURL,
     },
   });
 
@@ -168,6 +189,7 @@ export function buildNixieFeatures(
       ...places.lists,
       '@assistant': (wired, place) => mail.isOwnAddress(wired, place),
     },
+    placeKinds: TASK_PLACE_KINDS,
     cardOffers: places.readOffers,
     suggest: ruleSettings.suggest,
     laterTimes: ruleSettings.laterTimes,
@@ -196,6 +218,17 @@ export function buildNixieFeatures(
       : createRequestCopies({ ...parts.requestCopies, scrubText: secretsService.scrubText });
 
   const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
+
+  const mcp = createMCP({
+    usableBy: ['you', 'conversation', 'tasks'],
+    clock: parts.clock,
+    news: { threadID: CONVERSATION_THREAD_ID },
+    returnURL,
+    settings: parts.mcp ?? {},
+    localOrigins: (parts.networkSettings?.localOrigins ?? []).filter(
+      (local) => parts.toolServerOrigins?.includes(local) !== true,
+    ),
+  });
 
   const spending = createSpending({
     tools: PAID_TOOLS,
@@ -333,7 +366,7 @@ export function buildNixieFeatures(
   });
 
   const notifications = createNotifications({
-    sources: [ruling.waiting, computer.waiting],
+    sources: [ruling.waiting, computer.waiting, vault.waiting],
     origin,
     readZone,
     batchSeconds: parts.noticeBatchSeconds ?? NOTICE_WAITS.batchSeconds,
@@ -391,6 +424,7 @@ export function buildNixieFeatures(
       places.feature,
       texts.feature,
       modelChoice.feature,
+      mcp.feature,
       spending.feature,
       imaging.feature,
       web.feature,

@@ -406,6 +406,22 @@ test.each([
   },
 );
 
+test('it picks the settings of tool servers', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_MCP_LISTING_TIMEOUT_SECONDS: '20',
+      NIXIE_MCP_RESULT_TEXT_CHARS: '5000',
+    }).settings,
+    'start',
+  );
+
+  invariant(picked.kind === 'picked', `the settings answered ${picked.kind}`);
+
+  expect(picked.settings.mcp).toStrictEqual({ listingTimeoutSeconds: 20, resultTextChars: 5000 });
+});
+
 test('it picks both waits of notices for a start', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
@@ -936,6 +952,23 @@ test('it reads the minutes of an idle take-over and of an ask for one as millise
   expect(picked).toMatchObject({
     kind: 'picked',
     settings: { handBackAfterMs: 300_000, handOverLapsesAfterMs: 900_000 },
+  });
+});
+
+test('it reads how long a sign-up may stay unfinished and how many pages of failed fills to keep', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_VAULT_PENDING_NOTICE_AFTER: '48h',
+      NIXIE_VAULT_DUMPS_KEPT: '12',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { vaultPendingNoticeAfterMs: 172_800_000, vaultDumpsKept: 12 },
   });
 });
 

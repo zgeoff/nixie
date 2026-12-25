@@ -24,6 +24,9 @@ const shell = css({ display: 'flex', flexDirection: 'column', minHeight: '100dvh
 // many rows stand above it.
 const page = css({ flexGrow: '1', position: 'relative' });
 
+// It draws no box, so what is in it sticks to the window for the length of the whole page.
+const over = css({ display: 'contents' });
+
 const bar = css({
   alignItems: 'center',
   backgroundColor: 'canvas',
@@ -118,6 +121,9 @@ const alert = css({ marginInline: 'auto', maxWidth: '3xl', paddingInline: '4', p
 
 export interface AppShellProps {
   readonly children: ReactNode;
+
+  // what stands over the page, below the notices
+  readonly popup: ReactNode;
   readonly signOut: () => Promise<void>;
 }
 
@@ -258,6 +264,9 @@ export function AppShell(props: AppShellProps): ReactNode {
         ) : null}
       </div>
       {/* nothing written while you sign out could be asked about */}
+      <div className={over} inert={signOut.isPending}>
+        {isStatusSettled ? props.popup : null}
+      </div>
       <div className={page} inert={signOut.isPending}>
         {isStatusSettled ? props.children : null}
       </div>

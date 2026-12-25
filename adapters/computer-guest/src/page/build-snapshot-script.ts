@@ -36,6 +36,7 @@ export function buildSnapshotScript(names: ControlNames): string {
     if (!isOwn) el.setAttribute('${CONTROL_ATTRIBUTE}', control);
     return control;
   };
+  const forms = [...document.forms];
   const controls = [];
   const frames = [];
   const out = [];
@@ -73,7 +74,7 @@ export function buildSnapshotScript(names: ControlNames): string {
     if (!skipped.has(tag)) for (const child of node.childNodes) walk(child);
     if (role !== null && controls.length < ${String(names.limit)}) {
       const control = controlOf(node);
-      controls.push({ control, ...readControl(node), box: boxOf(node) });
+      controls.push({ control, ...readControl(node), form: forms.indexOf(formOf(node)), box: boxOf(node) });
       out.push(open + control + close);
     }
     if (isBlock) out.push('\\n');

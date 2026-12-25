@@ -231,6 +231,22 @@
       ]
     },
     {
+      "what": "v2 offers mcp_list_servers, which lists the outside tool servers and what keeps one from working",
+      "why": {
+        "kind": "choice",
+        "choice": "The design of the tool servers gives the list to the conversation, so the assistant can say why a server's tool is missing"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool mcp_list_servers",
+          "digest": "d02cfdf1db68",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
       "what": "v2 offers backups_stage and backups_read, which ask for a backup and tell how the backups went",
       "why": {
         "kind": "choice",

@@ -52,6 +52,7 @@ export function pickFieldRoles(frames: readonly FrameFields[]): PageField[] {
           origin: frame.origin,
           depth: frame.depth,
           postsTo: field.postsTo,
+          form: field.form,
           skipped: judged.skipped,
         };
       }),

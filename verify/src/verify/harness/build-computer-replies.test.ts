@@ -33,6 +33,25 @@ test('it names the view, the tab and the control that the computer last showed',
   ]);
 });
 
+test('it names the control that a fill of the vault presses', () => {
+  const [reply] = buildComputerReplies([
+    { use: 'vault_sign_in', control: 'Sign in', input: { entryID: 'acc_1' } },
+  ]);
+
+  const body = buildScriptedBody([
+    {
+      name: 'computer_browser_open',
+      input: {},
+      result: '{"tabID":"t1","viewID":"v1"}\n[E3 button "Sign in"]',
+    },
+  ]);
+
+  expect(reply && getReplyContent(reply, body)).toStrictEqual({
+    name: 'vault_sign_in',
+    input: { entryID: 'acc_1', viewID: 'v1', submit: 'E3' },
+  });
+});
+
 test('it says which control the page lacks', () => {
   const [reply] = buildComputerReplies([{ use: 'browser_click', control: 'Continue' }]);
 

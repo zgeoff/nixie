@@ -38,7 +38,7 @@ export function buildUseParts(): UseParts {
     },
     shared: {
       service: SECRETS_SERVICE,
-      remove: (tx, ref) => getHandle().remove(tx, ref),
+      remove: (tx, ref, options) => getHandle().remove(tx, ref, options),
       list: (tx) => getHandle().list(tx),
       sign: (ref, bytes) => getHandle().sign(ref, bytes),
       seal: (ref) => getHandle().seal(ref),

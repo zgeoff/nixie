@@ -9,6 +9,7 @@ import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { createAccountSite } from '../../computer/test-utils/create-account-site.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
@@ -148,6 +149,29 @@ export async function startNotifiedNixie() {
       invariant(asked.kind === 'asked', `the proposal ended ${asked.kind}`);
 
       return asked;
+    },
+
+    // Signs up at a site whose form stays where it is, so the entry stays unfinished.
+    leaveSignUp: async () => {
+      createAccountSite(desktop);
+
+      const opened = await conversation.act('computer.browser-open', {
+        url: 'https://library.example/join-full',
+      });
+
+      invariant(opened.kind === 'done', () => `the page ended ${JSON.stringify(opened)}`);
+
+      const signedUp = await nixie.you.act('vault.sign-up', {
+        viewID: opened.value.viewID,
+        submit: 'E3',
+        label: 'Library card',
+        username: 'marlow',
+      });
+
+      invariant(
+        signedUp.kind === 'done' && signedUp.value.isPending,
+        () => `the sign-up ended ${JSON.stringify(signedUp)}`,
+      );
     },
 
     // Has the conversation open a page, and ask you to take the desktop over.
