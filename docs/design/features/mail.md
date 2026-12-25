@@ -383,6 +383,22 @@ one had queued is refused, because an attempt sends only from the mailbox its ma
 
 The module also names a mail for other pages, such as the mail "Saturday" on the activity page.
 
+### The import from v1
+
+- Each mail that v1 received or sent comes in with its ID, its short ID, its thread, its words, its
+  time and whether the assistant read it. It wakes nobody. A mail you forgot stays out.
+- The attachments that v1 kept come in as files of their mail, so the assistant can still save one.
+- v1's record of a mail, and v1's records of who it woke, name the mail they copied. So forgetting a
+  mail erases them too.
+- The address and its token stay out, because v1 read them from the deployment's settings. You
+  connect the mailbox on the page, and the poll starts there, so no old mail arrives twice.
+- An answer to an imported mail joins its thread, but it wakes nobody by itself. v1's waits stay
+  out, for a mail or a reply. v1 keeps them in the same tables as the waits for Gmail and for texts,
+  and no wait can start before you connect the mailbox. The import's report says how many there are.
+- A rule that names `mail.send`, `mail.reply`, `mail.list` or `mail.read` keeps its name, and one
+  that names `mail.save_attachment` names `mail.save-attachment`. An allow on a wake tool stays out,
+  because `threads.wait` waits for more than mail, and the report says which operation to name.
+
 ### When something comes in the middle
 
 - **You pause nixie.** New mail is stored. A queued mail waits. When you resume after its 24 hours
