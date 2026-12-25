@@ -271,9 +271,9 @@ After a restore:
   on its actions. Both are to go, with the words for `over-limit` in the assistant's tools.
 - **A conversation that waits in a pause.** Today its runner has a third mode,
   `runsWhileHeld: 'user'`, so it answers you while nixie is paused and finishes the turn that your
-  message opened. A step that runs then reads all that is unread, whoever sent it. The mode is to go
-  with the [conversation's port](../features/conversation.md), and `isTurnOpen` on `StepEnd` and
-  `isForUser` on a step go with it. Until then the first case above doesn't hold.
+  message opened. A step that runs during a pause reads all that is unread, whoever sent it. The
+  mode is to go with the [conversation's port](../features/conversation.md), and `isTurnOpen` on
+  `StepEnd` and `isForUser` on a step go with it. Until then the first case above doesn't hold.
 - `web.fetch` is not built, so the second case is an example.
 - No feature makes phone calls. A test uses a stand-in runner, with `runsWhileHeld: true` and an
   open socket.

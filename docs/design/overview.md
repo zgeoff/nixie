@@ -200,8 +200,8 @@ nothing left to say is not a condition.
 
 - **Start from the tracking issue.** It alone says what is next and what is done. No page here holds
   a status.
-- **Build from one design, and the contracts it links.** The step's "Ends when" in the tracking
-  issue ends the work.
+- **Build from one design, and the contracts it links.** Stop when you have met the step's "Ends
+  when" in the tracking issue.
 - **Fix the design first.** When a contract turns out wrong, change it in the page that owns it, and
   check who else relies on it, before any code goes round it.
 - **Finish a sketch before you build it,** then check the feature against v1 as it stands that day.
