@@ -247,7 +247,7 @@ test('it stops the assistant at the allowance of drawing, in words that say when
 
   const stopped = await ctx.runTool('images_draw', { prompt: 'one more heron' });
 
-  expect(stopped).toContain("Drawing has used today's allowance. It works again on 2030-11-05.");
+  expect(stopped).toContain('budget reached: images.draw-day. Resets at midnight.');
   expect(ctx.apis.requests).toHaveLength(1);
 });
 

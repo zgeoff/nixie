@@ -93,8 +93,8 @@ export interface ImagesSettings {
   readonly profiles: Readonly<Record<string, ImageProfile>>;
 }
 
-// resetsOn is the date that drawing works again, such as 2026-11-04, or null when it waits until the
-// user raises the allowance.
+// resetsOn is the date that drawing works again, such as 2026-11-04, or null when the allowance can't
+// be read.
 export type Room =
   | { readonly kind: 'room' }
   | {

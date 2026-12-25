@@ -14,17 +14,28 @@ export function describeDrawRefusal(refusal: DrawRefusal): string {
       { kind: 'takes-no-picture' },
       (refused) => `The profile ${refused.profile} draws from words alone.`,
     )
-    .with({ kind: 'no-room' }, (refused) => {
-      if (refused.resetsOn === null) {
-        return "Drawing has stopped, and a new day won't start it again. The Spending page says why and what to do.";
-      }
-
-      const used =
-        refused.period === 'day' ? "today's allowance" : `its allowance for the ${refused.period}`;
-
-      return `Drawing has used ${used}. It works again on ${refused.resetsOn}.`;
-    })
+    .with({ kind: 'no-room' }, (refused) =>
+      refused.resetsOn === null
+        ? "nixie can't read the allowance of images.draw. The Spending page says what to do."
+        : `budget reached: images.draw-${refused.period}. ${formatReset(refused.period, refused.resetsOn)}`,
+    )
     .with({ kind: 'provider-refused' }, () => 'The provider refused to draw it.')
     .with({ kind: 'failed' }, () => 'The draw failed, and the provider may still charge for it.')
     .exhaustive();
+}
+
+function formatReset(period: 'day' | 'week' | 'month', resetsOn: string): string {
+  return match(period)
+    .with('day', () => 'Resets at midnight.')
+    .with('week', () => 'Resets on Monday.')
+    .with('month', () => `Resets on ${formatMonthDay(resetsOn)}.`)
+    .exhaustive();
+}
+
+function formatMonthDay(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  });
 }

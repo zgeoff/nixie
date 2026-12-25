@@ -462,7 +462,7 @@ test('it refuses a draw past the allowance with the day it works again, and no r
   expect(refused).toMatchObject({
     kind: 'refused',
     refusal: { kind: 'no-room', period: 'day', resetsOn: '2026-11-04' },
-    sentence: "Drawing has used today's allowance. It works again on 2026-11-04.",
+    sentence: 'budget reached: images.draw-day. Resets at midnight.',
   });
 
   expect(ctx.keysSent).toStrictEqual([]);
