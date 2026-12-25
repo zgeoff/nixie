@@ -56,8 +56,8 @@ Then queue a fetch of `https://tides.example/away` and send a message. That page
 
 ## Gotchas
 
-- For searches and fetches, `local` stands in for `https://tides.example`, `https://harbour.example`
-  and the search service alone. A fetch of any other page goes to the real web.
+- For searches and fetches, `local` stands in for only `https://tides.example`,
+  `https://harbour.example` and the search service. A fetch of any other page goes to the real web.
 - Saving a key gives nixie more freedom, so add a passkey when the page asks for one. See the
   [sign-in map](feature-sign-in.md).
 - `https://tides.example/slow` answers after 8 seconds.

@@ -1,7 +1,7 @@
 # google
 
-The user connects a Google account on the "Google" page, `/google`. The assistant then works in its
-Gmail, Calendar and Drive. `local` stands in for Google, with the invented accounts
+The user connects a Google account on the "Google" page, `/google`. The assistant then works in that
+account's Gmail, Calendar and Drive. `local` stands in for Google, with the invented accounts
 `fern@example.org` and `moss@example.org`.
 
 ## Sub-features
@@ -23,10 +23,10 @@ Gmail, Calendar and Drive. `local` stands in for Google, with the invented accou
 - calendar: an event with a guest whom the user doesn't know waits on a card, and Google mails the
   guest. An event with no guest needs no card.
 - files: the assistant makes a file in Drive with no card.
-- missing-permission: the page names a permission that the user left out, and the tools that it
-  holds back. Can't be driven: the stand-in's page has no permissions to untick.
-- ended-sign-in: the page and the assistant hear that Google ended a sign-in. Can't be driven: no
-  command ends one.
+- missing-permission: the page names a permission that the user left out, and the tools that need
+  it. Can't be driven: the stand-in's page has no permissions to untick.
+- ended-sign-in: nixie tells the user on the page, and the assistant, that Google ended a sign-in.
+  Can't be driven: no command ends one.
 - answer-wakes: an answer to a mail that the assistant sent starts a turn. Can't be driven:
   `deliver-gmail` starts a new mail thread each time.
 
@@ -69,7 +69,7 @@ bun verify calendar written
 bun verify drive files
 ```
 
-To see a wake, queue a reply that waits for a sender, and send a message:
+To see a mail start a turn, queue a reply that waits for a sender, and send a message:
 
 ```wringer
 bun verify action script-reply --gmail-watch '{"from":"bittern@marsh.example"}' --text 'I will tell you.'
@@ -86,8 +86,8 @@ bun verify action advance-clock --minutes 3
 
 ## Gotchas
 
-- Keep one account connected when you queue a Google reply. The scripted calls name no account, so
-  nixie refuses them when two could fit.
+- Keep only one account connected when you queue a Google reply. The scripted calls name no account,
+  so nixie refuses them when two could fit.
 - Run `up --restart` to empty the stand-in's mail, events and files. `action reset-data` leaves them
   as they are.
 - Leave the links to Google's console on the page alone. The browser blocks every address of

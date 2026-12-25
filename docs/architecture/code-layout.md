@@ -169,8 +169,8 @@ Only the `migration` edge allows `migration`, so the runtime never reaches the v
 never depends on another feature or an adapter, so a distribution can leave any feature out: a
 feature declares each port it needs, and the distribution wires an implementation in. The verify CLI
 checks nixie from outside and starts it by its path, so it depends on no app. From a feature it
-takes only the stand-in for the outside system that the feature reaches, as `stand-in-google` is for
-Google, so a check meets the same stand-in as the feature's own tests.
+takes only the stand-in for the outside system that the feature reaches, such as `stand-in-google`.
+A check then meets the same stand-in as the feature's own tests.
 
 ## Checks
 
