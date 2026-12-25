@@ -2487,6 +2487,7 @@ test('it offers a rule that leaves out a thing that comes and goes', async () =>
         { kind: 'address', in: ['kim@mail.example'] },
         { kind: 'host', in: ['api.post.example'] },
       ],
+      price: { atMost: 0 },
     },
   });
 });

@@ -44,6 +44,8 @@ async function setupTest() {
       undoable: false,
       destinations: [{ kind: 'service', id: 'test-shop' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: () => ({ sentence: 'Order a rake.', fields: [] }),
     apply: (tx, input) => tx.send({ refusal: input.refusal }),

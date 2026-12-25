@@ -52,6 +52,8 @@ export function buildSkimmedPurse(secretsService: Pick<SecretsService, 'unsealin
             { kind: 'payment-frame', id: input.frame },
           ],
           contacts: [],
+          uses: [],
+          price: 24.5,
         }),
         describe: () => ({ sentence: 'Pay with the card', fields: [] }),
         apply: (tx, input) => tx.send(input),

@@ -70,6 +70,8 @@ test('it gives the policy the places of an action, parsed', async () => {
     widensAccess: false,
     destinations: [{ kind: 'address', id: 'robin@post.example' }],
     contacts: [{ origin: 'https://api.post.example', within: null }],
+    uses: [],
+    price: 0,
   });
 });
 

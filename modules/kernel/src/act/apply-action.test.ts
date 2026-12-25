@@ -162,6 +162,7 @@ async function setupTest() {
   const smuggle = kit.operation({
     ...shape,
     description: 'Mails a label, but names no destination.',
+    impact: () => ({ ...shape.impact(), uses: [], price: 0 }),
     apply: (tx, input) => tx.send({ text: input.text }),
     send,
   });
@@ -169,6 +170,7 @@ async function setupTest() {
   const hush = kit.operation({
     ...shape,
     description: 'Writes a label and mails it to nobody it names, and hides the error.',
+    impact: () => ({ ...shape.impact(), uses: [], price: 0 }),
     apply: async (tx, input) => {
       const subject = tx.newSubject('garden.label');
 
@@ -188,7 +190,12 @@ async function setupTest() {
   const post = kit.operation({
     ...shape,
     description: 'Mails a label to a neighbour.',
-    impact: () => ({ ...shape.impact(), destinations: [{ kind: 'neighbour', id: 'next-door' }] }),
+    impact: () => ({
+      ...shape.impact(),
+      destinations: [{ kind: 'neighbour', id: 'next-door' }],
+      uses: [],
+      price: 0,
+    }),
     apply: (tx, input) => tx.send({ text: input.text }),
     send,
   });

@@ -147,7 +147,12 @@ export function buildGarden(parts: GardenParts) {
     description: 'Orders seeds for a bed.',
     input: BED,
     output: z.string(),
-    impact: () => ({ ...pickImpact(), contacts: ['https://seeds.garden.test'] }),
+    impact: () => ({
+      ...pickImpact(),
+      contacts: ['https://seeds.garden.test'],
+      uses: [],
+      price: 0,
+    }),
     describe: (input) => ({ sentence: `Order seeds for the ${input.bed} bed`, fields: [] }),
     apply: (tx, input) => tx.send(input),
     send: {

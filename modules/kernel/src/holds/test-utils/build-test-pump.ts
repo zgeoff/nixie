@@ -72,6 +72,7 @@ export function buildTestPump(outside: PumpOutside) {
           destinations: [{ kind: 'host', id: 'pump.test' }],
           widensAccess: false,
           uses: [ENGINE],
+          price: 0,
         }),
         describe: (input) => ({ sentence: `${outside.sentence} ${input.bed}`, fields: [] }),
         apply: (tx, input) => tx.send({ bed: input.bed }),

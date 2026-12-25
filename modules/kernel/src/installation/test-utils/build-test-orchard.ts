@@ -66,6 +66,8 @@ export function buildTestOrchard(options: OrchardOptions) {
       undoable: false,
       destinations: [{ kind: 'neighbour', id: 'next-door' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: (input) => ({ sentence: `Post "${input.text}".`, fields: [] }),
     apply: (tx, input) => tx.send({ text: input.text }),

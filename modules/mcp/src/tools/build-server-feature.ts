@@ -2,6 +2,7 @@ import { SendRefusedError, defineFeature, done, field } from '@heynixie/kernel';
 import type { Feature, JsonObject, JsonValue } from '@heynixie/kernel';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
+import { SERVER_SUBJECT_TYPE } from '../constants.ts';
 import { jsonObjectSchema } from '../schema/json-object-schema.ts';
 import type { ConnectedServer, Keys, ListedTool } from '../types.ts';
 import { callTool } from '../wire/call-tool.ts';
@@ -89,6 +90,10 @@ function buildFacts(server: ConnectedServer, tool: ListedTool) {
         { kind: 'host', id: new URL(server.address.origin).hostname },
       ],
       contacts: [server.address.origin],
+      uses: [{ type: SERVER_SUBJECT_TYPE, id: server.connectionID }],
+
+      // A server never says what a call costs, so no limit on spending holds for one.
+      price: 0,
     }),
     describe: (input: JsonObject) => ({
       sentence: `Run ${tool.name} on ${server.name}`,

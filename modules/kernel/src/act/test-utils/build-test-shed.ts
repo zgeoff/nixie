@@ -145,7 +145,12 @@ export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'na
     description: 'Posts a note to the neighbour.',
     input: NOTE,
     output: z.string(),
-    impact: () => ({ ...CHANGES, destinations: [{ kind: 'host', id: 'neighbour.test' }] }),
+    impact: () => ({
+      ...CHANGES,
+      destinations: [{ kind: 'host', id: 'neighbour.test' }],
+      uses: [],
+      price: 0,
+    }),
     describe: (input) => ({
       sentence: 'Post a note.',
       fields: [{ label: 'Note', value: input.text }],

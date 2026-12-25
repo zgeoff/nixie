@@ -209,7 +209,12 @@ function buildBarnFeature(plan: BarnPlan) {
     description: 'Posts a letter.',
     input: LETTER,
     output: z.string(),
-    impact: () => ({ ...inside, destinations: [{ kind: 'host', id: 'post.test' }] }),
+    impact: () => ({
+      ...inside,
+      destinations: [{ kind: 'host', id: 'post.test' }],
+      uses: [],
+      price: 0,
+    }),
     describe: (input) => ({ sentence: `Post ${input.letter}.`, fields: [] }),
     apply: (tx, input) => tx.send({ letter: input.letter }),
     send: {

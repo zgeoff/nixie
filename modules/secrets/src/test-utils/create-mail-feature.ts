@@ -52,6 +52,8 @@ export function createMailFeature(options: MailOptions) {
       undoable: true,
       destinations: [{ kind: 'host', id: 'mail.test' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: () => ({ sentence: 'Read the inbox.', fields: [] }),
     apply: (tx, input) => tx.send({ account: input.account }),

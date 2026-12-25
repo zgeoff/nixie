@@ -76,6 +76,8 @@ async function setupTest() {
       undoable: false,
       destinations: [{ kind: 'service', id: 'mulch-shop' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: () => ({ sentence: 'Order mulch.', fields: [] }),
     apply: (tx) => tx.send({}),

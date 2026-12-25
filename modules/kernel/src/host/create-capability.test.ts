@@ -108,7 +108,7 @@ async function setupTest() {
     description: 'Orders seeds.',
     input: z.object({}),
     output: z.null(),
-    impact: () => changes,
+    impact: () => ({ ...changes, uses: [], price: 0 }),
     describe: () => ({ sentence: 'Order seeds.', fields: [] }),
     apply: (tx) => tx.send({}),
     send: {

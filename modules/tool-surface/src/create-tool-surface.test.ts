@@ -220,6 +220,8 @@ async function setupTest() {
     impact: () => ({
       ...plain.impact(),
       destinations: [{ kind: 'service', id: 'test-service' }],
+      uses: [],
+      price: 0,
     }),
     input: z.strictObject({ text: z.string() }),
     output: z.strictObject({ queued: z.boolean() }),
@@ -243,6 +245,8 @@ async function setupTest() {
     impact: () => ({
       ...plain.impact(),
       destinations: [{ kind: 'service', id: 'test-service' }],
+      uses: [],
+      price: 0,
     }),
     input: z.strictObject({ name: z.string() }),
     output: z.strictObject({ plantID: field.id('garden.plant'), entry: field.outsideText() }),

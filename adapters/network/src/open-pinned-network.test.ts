@@ -110,6 +110,8 @@ async function setupTest() {
             widensAccess: false,
             destinations: [],
             contacts: [],
+            uses: [],
+            price: 0,
           };
         },
         describe: async () => {
@@ -150,6 +152,8 @@ async function setupTest() {
           widensAccess: false,
           destinations: [],
           contacts: [new URL(input.url).origin],
+          uses: [],
+          price: 0,
         }),
         describe: () => ({ sentence: 'Read a page', fields: [] }),
         apply: (tx, input) => tx.send(input),

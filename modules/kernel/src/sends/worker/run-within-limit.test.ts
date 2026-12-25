@@ -61,6 +61,8 @@ async function setupTest() {
       undoable: false,
       destinations: [{ kind: 'service', id: 'test-service' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
     apply: (tx, input) => tx.send({ text: input.text }),

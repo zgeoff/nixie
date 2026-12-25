@@ -53,6 +53,8 @@ function buildBell(belfry: Belfry): Feature {
         undoable: false,
         destinations: [{ kind: 'host', id: 'bell.test' }],
         widensAccess: false,
+        uses: [],
+        price: 0,
       };
     },
     describe: (input) => ({

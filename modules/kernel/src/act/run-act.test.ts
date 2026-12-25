@@ -377,6 +377,8 @@ test('it fails an apply that sends and returns a value of its own', async () => 
           undoable: false,
           destinations: [{ kind: 'service', id: 'club' }],
           widensAccess: false,
+          uses: [],
+          price: 0,
         }),
         describe: () => ({ sentence: 'Post to the club.', fields: [] }),
         apply: (tx) => {

@@ -82,7 +82,7 @@ export function buildParcels() {
   const readImpact = async (
     tx: ReadTx<ParcelsScope>,
     kind: Pick<Impact, 'changesData' | 'undoable'>,
-  ): Promise<Impact> => {
+  ) => {
     const carrier = await readCarrier(tx);
 
     return {
@@ -90,6 +90,8 @@ export function buildParcels() {
       destinations: [],
       widensAccess: false,
       contacts: carrier === null ? [] : [carrier.origin],
+      uses: [],
+      price: 0,
     };
   };
 

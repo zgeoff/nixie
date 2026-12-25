@@ -90,7 +90,12 @@ export function buildSafe(vault: Vault, fill: StandInFill) {
         description: 'Types passwords into the page in tab t1.',
         input: REFS,
         output: LINE,
-        impact: () => ({ ...inside, destinations: [{ kind: 'host', id: 'shed.test' }] }),
+        impact: () => ({
+          ...inside,
+          destinations: [{ kind: 'host', id: 'shed.test' }],
+          uses: [],
+          price: 0,
+        }),
         describe: () => ({ sentence: 'Sign in at the shed', fields: [] }),
         apply: (tx, input) => tx.send(input),
         send: {

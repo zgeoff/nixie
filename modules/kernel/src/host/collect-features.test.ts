@@ -23,7 +23,14 @@ function setupTest() {
     input: z.object({ code: z.string() }),
     output: z.null(),
     secret: { input: ['code'] },
-    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    impact: () => ({
+      changesData: false,
+      undoable: true,
+      destinations: [],
+      widensAccess: false,
+      uses: [],
+      price: 0,
+    }),
     describe: () => ({ sentence: 'Pair a lock', fields: [] }),
     apply: () => ({ kind: 'done', value: null }),
     send: {

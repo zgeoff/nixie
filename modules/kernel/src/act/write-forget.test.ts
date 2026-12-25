@@ -253,6 +253,8 @@ async function setupTest() {
         undoable: false,
         destinations: [{ kind: 'service', id: 'seed-shop' }],
         widensAccess: false,
+        uses: [],
+        price: 0,
       }),
       describe: async (input, tx) => {
         const read = await tx.readPayload(input.eventID);

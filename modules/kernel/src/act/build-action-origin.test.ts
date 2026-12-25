@@ -69,6 +69,8 @@ async function setupTest() {
           undoable: false,
           destinations: [{ kind: 'address', id: 'robin@post.example' }],
           widensAccess: false,
+          uses: [],
+          price: 0,
         };
       },
       describe: () => ({ sentence: 'Post a seed packet.', fields: [] }),

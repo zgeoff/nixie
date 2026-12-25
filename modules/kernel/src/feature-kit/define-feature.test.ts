@@ -2,6 +2,8 @@ import { expect, expectTypeOf, test } from 'bun:test';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import type {
+  AnyScope,
+  Impact,
   InputOf,
   KernelOperations,
   Operation,
@@ -121,6 +123,25 @@ test('#feature gives the host the operations it declares, beside the kernel oper
   >();
 
   expect(Object.keys(garden.operations)).toStrictEqual(['garden.lock']);
+});
+
+type AnyShape = Operation<AnyScope, unknown, unknown>;
+
+test('#operation takes no send that leaves out what a call uses or what it costs', () => {
+  type Sending = Extract<AnyShape, { readonly send: object }>;
+
+  type Told = Awaited<ReturnType<Sending['impact']>>;
+
+  expectTypeOf<Impact>().not.toExtend<Told>();
+  expectTypeOf<Impact & { readonly uses: [] }>().not.toExtend<Told>();
+  expectTypeOf<Impact & { readonly price: 0 }>().not.toExtend<Told>();
+  expectTypeOf<Impact & { readonly uses: []; readonly price: null }>().toExtend<Told>();
+});
+
+test('#operation lets one that sends nothing leave out both', () => {
+  type Quiet = Exclude<AnyShape, { readonly send: object }>;
+
+  expectTypeOf<Impact>().toExtend<Awaited<ReturnType<Quiet['impact']>>>();
 });
 
 interface GardenScope {

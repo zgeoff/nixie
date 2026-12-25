@@ -87,7 +87,12 @@ export function createShed(options: ShedOptions = {}) {
         description: 'Gets a picture by post.',
         input: paintInput,
         output: pictured,
-        impact: () => ({ ...WRITES, destinations: [{ kind: 'host', id: 'post.test' }] }),
+        impact: () => ({
+          ...WRITES,
+          destinations: [{ kind: 'host', id: 'post.test' }],
+          uses: [],
+          price: 0,
+        }),
         describe: () => ({ sentence: 'Order a picture', fields: [] }),
         apply: (tx, input) => tx.send(input),
         send: {

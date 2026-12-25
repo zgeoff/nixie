@@ -78,6 +78,7 @@ export function buildPurse(fill: StandInFill) {
           ...inside,
           destinations: [{ kind: 'host', id: 'shop.test' }],
           price: input.total,
+          uses: [],
         }),
         describe: () => ({ sentence: 'Pay with the card.', fields: [] }),
         apply: (tx, input) => tx.send(input),

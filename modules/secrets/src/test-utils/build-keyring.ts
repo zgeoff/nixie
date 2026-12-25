@@ -138,6 +138,8 @@ export function buildKeyring(fill: StandInFill) {
           impact: (input) => ({
             ...INSIDE,
             destinations: [{ kind: 'host', id: new URL(input.site).host }],
+            uses: [],
+            price: 0,
           }),
           describe: () => ({ sentence: 'Call a server', fields: [] }),
           apply: (tx, input) => tx.send(input),
@@ -170,6 +172,8 @@ export function buildKeyring(fill: StandInFill) {
             ...INSIDE,
             undoable: false,
             destinations: [{ kind: 'host', id: `${input.tab}.test` }],
+            uses: [],
+            price: 0,
           }),
           describe: () => ({ sentence: 'Sign in at a page', fields: [] }),
           apply: (tx, input) => tx.send(input),

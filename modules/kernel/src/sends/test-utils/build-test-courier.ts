@@ -85,6 +85,7 @@ export function buildTestCourier(mailbox: Mailbox) {
       widensAccess: false,
       uses: [{ type: 'courier.account', id: 'acc-1' }],
       replacesOlder: true,
+      price: 0,
     }),
     describe: (input) => ({ sentence: `Mail ${input.to}`, fields: [] }),
     apply: (tx, input) => tx.send({ to: input.to }),

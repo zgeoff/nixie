@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import type { EndedAction, ReadOwnActions } from './act/types.ts';
 import type { SubjectID } from './authoring/field.ts';
 import type { UseLimit } from './authoring/is-use-allowed.ts';
-import type { Description, Effect, Impact, InvalidInput } from './authoring/types.ts';
+import type { Description, Effect, InvalidInput } from './authoring/types.ts';
 import type {
   AttachmentOpened,
   DerivedAttachments,
@@ -32,7 +32,7 @@ import type {
 } from './host/types.ts';
 import type { Worker } from './host/workers/types.ts';
 import type { ForgetResult } from './kernel-ops/forget/types.ts';
-import type { Send } from './sends/types.ts';
+import type { Send, SendFor } from './sends/types.ts';
 import type { ServiceUse } from './service/types.ts';
 import type {
   NoIntent,
@@ -349,7 +349,7 @@ export interface ActionOrigin {
   readonly holds: (operation: string, uses?: readonly SubjectRef[]) => boolean;
 }
 
-interface CheckTx<S extends Scope> extends ReadTx<S> {
+export interface CheckTx<S extends Scope> extends ReadTx<S> {
   readonly action: ActionOrigin;
 }
 
@@ -370,7 +370,6 @@ interface OperationFields<
   Refusal = never,
   Prepared = undefined,
   Intent = NoIntent,
-  Sent = unknown,
 > {
   readonly description: string;
   readonly toolName?: string;
@@ -410,7 +409,6 @@ interface OperationFields<
     | { readonly kind: 'refused'; readonly refusal: Refusal }
     | undefined
   >;
-  readonly impact: (input: Input, tx: CheckTx<S>) => Awaitable<Impact>;
   readonly effects?: readonly Effect[];
   readonly describe: (input: Input, tx: ReadTx<S>) => Awaitable<Description>;
   readonly expiresAtMs?: (input: Input, tx: ReadTx<S>) => Awaitable<number | null>;
@@ -420,7 +418,6 @@ interface OperationFields<
     input: Input,
     prepared: Prepared,
   ) => Awaitable<Applied<Output, Refusal> | Sending>;
-  readonly send?: Send<S, Intent, Sent, Output, Refusal>;
 
   // The action starts work that acts by itself later, such as a script. Once nixie is restored, nobody
   // can tell what that work already sent, so a caller never starts it again unasked.
@@ -455,8 +452,9 @@ export type Operation<
   Prepared = undefined,
   Intent = NoIntent,
   Sent = unknown,
-> = OperationFields<S, Input, Output, Refusal, Prepared, Intent, Sent> &
-  PrepareFor<S, Input, Prepared>;
+> = OperationFields<S, Input, Output, Refusal, Prepared, Intent> &
+  PrepareFor<S, Input, Prepared> &
+  SendFor<S, Input, Output, Refusal, Intent, Sent>;
 
 // An operation that never refuses has nothing to describe, and still fits the table of every
 // operation, whose refusal is open.
@@ -465,17 +463,16 @@ type DescribeRefusal<Refusal> = [Refusal] extends [never] ? never : (refusal: Re
 // oxlint-disable typescript/no-explicit-any -- the table holds operations of every shape, and infer leaves the other slots open
 export type AnyOperation = Operation<any, any, any, any, any, any, any>;
 
-export type InputOf<O> =
-  O extends OperationFields<any, infer I, any, any, any, any, any> ? I : never;
+export type InputOf<O> = O extends OperationFields<any, infer I, any, any, any, any> ? I : never;
 
 export type OutputOf<O> =
-  O extends OperationFields<any, any, infer Out, any, any, any, any> ? Out : never;
+  O extends OperationFields<any, any, infer Out, any, any, any> ? Out : never;
 
-export type RefusalOf<O> =
-  O extends OperationFields<any, any, any, infer R, any, any, any> ? R : never;
+export type RefusalOf<O> = O extends OperationFields<any, any, any, infer R, any, any> ? R : never;
 
-export type SentOf<O> =
-  O extends OperationFields<any, any, any, any, any, any, infer Sent> ? Sent : never;
+export type SentOf<O> = O extends { readonly send: Send<any, any, infer Sent, any, any> }
+  ? Sent
+  : never;
 
 // oxlint-enable typescript/no-explicit-any
 

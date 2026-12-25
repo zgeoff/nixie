@@ -40,7 +40,12 @@ async function setupTest() {
         description: 'Calls a guest, and never hears whether it rang.',
         input: call,
         output: z.null(),
-        impact: () => ({ ...impact, destinations: [{ kind: 'host', id: 'phone.test' }] }),
+        impact: () => ({
+          ...impact,
+          destinations: [{ kind: 'host', id: 'phone.test' }],
+          uses: [],
+          price: 0,
+        }),
         describe: () => ({ sentence: 'Call a guest.', fields: [] }),
         apply: (tx, input) => tx.send(input),
         send: {

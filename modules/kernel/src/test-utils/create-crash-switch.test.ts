@@ -76,6 +76,8 @@ function setupTest() {
             undoable: false,
             destinations: [{ kind: 'host', id: 'mail.test' }],
             widensAccess: false,
+            uses: [],
+            price: 0,
           }),
           describe: () => ({ sentence: 'Mail a letter.', fields: [] }),
           apply: (tx) => tx.send({}),

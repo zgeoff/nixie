@@ -105,6 +105,14 @@ export function buildStall(spec: StallSpec): Feature {
   const secretSend: AnyOperation = {
     ...greet,
     secret: { input: ['code'] },
+    impact: () => ({
+      changesData: false,
+      undoable: true,
+      destinations: [],
+      widensAccess: false,
+      uses: [],
+      price: 0,
+    }),
     send: {
       intent: z.object({}),
       attempt: () => Promise.resolve(null),

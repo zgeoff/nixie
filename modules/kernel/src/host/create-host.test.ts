@@ -98,6 +98,8 @@ function setupTest() {
       undoable: false,
       destinations: [{ kind: 'service', id: 'test-service' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: () => ({ sentence: 'Water the beds.', fields: [] }),
     apply: (tx) => tx.send({ litres: 5 }),

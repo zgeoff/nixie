@@ -128,7 +128,12 @@ async function setupTest() {
     description: 'Posts a letter.',
     input: z.object({}),
     output: z.null(),
-    impact: () => ({ ...changes, destinations: [{ kind: 'service', id: 'post' }] }),
+    impact: () => ({
+      ...changes,
+      destinations: [{ kind: 'service', id: 'post' }],
+      uses: [],
+      price: 0,
+    }),
     describe: () => ({ sentence: 'Post a letter.', fields: [] }),
     apply: (tx) => tx.send({ actionID: tx.action.id }),
     send: {

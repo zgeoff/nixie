@@ -42,7 +42,12 @@ export function buildYard(outside: YardOutside) {
         description: 'Fetches a page.',
         input: PAGE,
         output: z.string(),
-        impact: () => ({ ...impact, destinations: [{ kind: 'host', id: 'garden.test' }] }),
+        impact: () => ({
+          ...impact,
+          destinations: [{ kind: 'host', id: 'garden.test' }],
+          uses: [],
+          price: 0,
+        }),
         describe: (input) => ({ sentence: `Fetch ${input.page}`, fields: [] }),
         apply: (tx, input) => tx.send({ page: input.page }),
         send: {

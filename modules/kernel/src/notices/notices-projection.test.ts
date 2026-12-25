@@ -29,6 +29,8 @@ async function setupTest() {
       undoable: false,
       destinations: [{ kind: 'service', id: 'test-service' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: () => ({ sentence: 'Post a note.', fields: [] }),
     sources: (_output, reads) => reads,

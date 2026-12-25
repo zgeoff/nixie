@@ -42,6 +42,8 @@ async function setupTest() {
       undoable: false,
       destinations: [{ kind: 'service', id: 'carrier' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: (input) => ({ sentence: `Ship a parcel to ${input.to}.`, fields: [] }),
     apply: (tx, input) => tx.send(input),

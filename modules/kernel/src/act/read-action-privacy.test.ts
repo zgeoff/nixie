@@ -66,6 +66,8 @@ async function setupTest() {
           undoable: false,
           destinations: [{ kind: 'service', id: 'seedhouse' }],
           widensAccess: false,
+          uses: [],
+          price: 0,
         };
       },
       describe: (input) => {

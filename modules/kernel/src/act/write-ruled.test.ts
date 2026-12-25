@@ -68,6 +68,8 @@ async function setupTest() {
         destinations: [],
         widensAccess: false,
         contacts: read.kind === 'present' ? [z.string().parse(read.payload['site'])] : [],
+        uses: [],
+        price: 0,
       };
     },
     describe: () => ({ sentence: 'Visit it.', fields: [] }),

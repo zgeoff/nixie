@@ -27,6 +27,8 @@ export async function startLendingHost() {
       undoable: false,
       destinations: [{ kind: 'service', id: 'lock.test' }],
       widensAccess: true,
+      uses: [],
+      price: 0,
     }),
     describe: (input) => ({ sentence: `Lend the key to ${input.to}`, fields: [] }),
     apply: (tx, input) => tx.send({ to: input.to }),

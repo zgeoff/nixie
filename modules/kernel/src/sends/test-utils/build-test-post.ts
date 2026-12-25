@@ -184,7 +184,7 @@ export function buildTestPost(outside: Outside) {
     refusal,
     describeRefusal: (value) =>
       value.kind === 'total-changed' ? `The total is now ${value.pageTotal}.` : 'Nothing was paid.',
-    impact: () => goesTo('shop.test'),
+    impact: (input) => ({ ...goesTo('shop.test'), price: Number(input.total) }),
     describe: (input) => ({ sentence: `Pay ${input.total}`, fields: [] }),
     apply: (tx, input) => tx.send({ total: input.total }),
     send: {
@@ -234,5 +234,7 @@ function goesTo(place: string) {
     undoable: false,
     destinations: [{ kind: 'host', id }],
     widensAccess: false,
+    uses: [],
+    price: 0,
   };
 }
