@@ -8,9 +8,9 @@ import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { WordDiff } from '../../system/text/word-diff.tsx';
 import { NoteBody } from './note-body.tsx';
 import type { ReadNote } from './types.ts';
-import { WordDiff } from './word-diff.tsx';
 
 export type OpenedNote = OutputOf<'notebook.open-private'>;
 
