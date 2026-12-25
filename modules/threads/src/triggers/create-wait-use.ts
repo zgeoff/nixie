@@ -1,4 +1,4 @@
-import { useKey } from '@heynixie/kernel';
+import { serviceUseMark } from '@heynixie/kernel';
 import type { Scope, ServiceUse, UseBinding } from '@heynixie/kernel';
 import { THREADS_SERVICE } from '../constants.ts';
 import { attachKey } from '../service/attach-key.ts';
@@ -23,7 +23,7 @@ export function createWaitUse<S extends Scope>(
     pickExpiresAtMs: (when) => attachment.getPorts().pickExpiresAtMs(when),
     stop: (wired, key) => attachment.getPorts().stopWait(wired, getFeature(), key),
     read: (wired, key) => attachment.getPorts().readWait(wired, getFeature(), key),
-    [useKey]: { bind: attachment.bind },
+    [serviceUseMark]: { bind: attachment.bind },
     [attachKey]: { attach: attachment.attach, types: {} },
     [waitKey]: { options, getBinding: attachment.getBinding },
   };

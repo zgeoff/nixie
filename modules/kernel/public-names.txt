@@ -1201,6 +1201,7 @@
 @heynixie/kernel scrubJSON
 @heynixie/kernel scrubJSONObject
 @heynixie/kernel sealedSecretMark
+@heynixie/kernel serviceUseMark
 @heynixie/kernel startHost
 @heynixie/kernel startHost.detail
 @heynixie/kernel startHost.host
@@ -1208,7 +1209,6 @@
 @heynixie/kernel startHost.reason
 @heynixie/kernel startHost.stopTimeoutMs
 @heynixie/kernel toBroughtReach
-@heynixie/kernel useKey
 @heynixie/kernel/import ImportInto
 @heynixie/kernel/import ImportInto.act
 @heynixie/kernel/import ImportInto.write

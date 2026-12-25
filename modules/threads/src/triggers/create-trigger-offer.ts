@@ -1,4 +1,4 @@
-import { useKey } from '@heynixie/kernel';
+import { serviceUseMark } from '@heynixie/kernel';
 import type { Scope, ServiceUse, UseBinding } from '@heynixie/kernel';
 import { THREADS_SERVICE } from '../constants.ts';
 import { attachKey } from '../service/attach-key.ts';
@@ -29,7 +29,7 @@ export function createTriggerOffer<S extends Scope, const Offers extends Trigger
       attachment
         .getPorts()
         .readMayStop(wired, { feature: attachment.getBinding().feature, waitID, by }),
-    [useKey]: { bind: attachment.bind },
+    [serviceUseMark]: { bind: attachment.bind },
     [attachKey]: { attach: attachment.attach, types: {} },
     [offerKey]: { options, getBinding: attachment.getBinding },
   };

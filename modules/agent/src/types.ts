@@ -4,7 +4,7 @@ import type {
   SubjectRef,
   WiredRead,
   WiredTx,
-  useKey,
+  serviceUseMark,
 } from '@heynixie/kernel';
 import type { Guest } from '@heynixie/sandbox';
 import type { OverLimit, PastedSpan, Step } from '@heynixie/threads';
@@ -624,7 +624,7 @@ export interface GuestOpenOptions {
 // has it open. The distribution makes it with the service that runs its sandboxes.
 export interface GuestUse {
   readonly service: string;
-  readonly [useKey]: { readonly bind: () => () => void };
+  readonly [serviceUseMark]: { readonly bind: () => () => void };
   readonly open: (
     key: string,
     options?: GuestOpenOptions,

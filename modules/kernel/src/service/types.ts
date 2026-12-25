@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { MemoryProjection, SubjectRef } from '../core-tier/types.ts';
-import type { useKey } from '../feature-kit/use-key.ts';
+import type { serviceUseMark } from '../feature-kit/service-use-mark.ts';
 import type { ContactPlace } from '../places/types.ts';
 import type { AskedAction } from '../reach/read-done-action.ts';
 import type {
@@ -56,7 +56,7 @@ export interface ServiceUse<Key extends string = string, S extends Scope = AnySc
   readonly runsOn?: ServiceUse<string, S>;
 
   // Returns the release, which the host calls when it stops.
-  readonly [useKey]: { readonly bind: (binding: UseBinding<S>) => () => void };
+  readonly [serviceUseMark]: { readonly bind: (binding: UseBinding<S>) => () => void };
 }
 
 export interface InstalledUse {
