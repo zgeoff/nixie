@@ -5,6 +5,7 @@ import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { isForgottenDraft } from './is-forgotten-draft.ts';
 import { PromptHistory } from './prompt-history.tsx';
 import { SavedNote } from './saved-note.tsx';
 import { TextSection } from './text-section.tsx';
@@ -17,6 +18,10 @@ export function PersonaSection(): ReactNode {
   const [saved, setSaved] = useState<number | null>(null);
   const read = useQuery(buildOperationQuery(nixie, 'instructions.read', { prompt: 'persona' }));
   const persona = read.data === undefined || 'parts' in read.data ? null : read.data;
+
+  if (persona !== null && draft !== null && isForgottenDraft(draft, persona.version)) {
+    setDraft(null);
+  }
 
   return (
     <article aria-label="Persona" className={pageStyles.stack}>
@@ -44,7 +49,7 @@ export function PersonaSection(): ReactNode {
           <PromptHistory
             isEditing={() => draft !== null}
             onUse={(change) => {
-              setDraft({ text: change.after, base: persona.version });
+              setDraft({ text: change.after, start: change.after, base: persona.version });
             }}
             prompt="persona"
           />

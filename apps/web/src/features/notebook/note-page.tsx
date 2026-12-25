@@ -1,16 +1,14 @@
 import type { InputOf } from '@heynixie/contract';
-import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { NoteForgetControl } from './note-forget-control.tsx';
 import { NoteHistory } from './note-history.tsx';
 import { NoteLinks } from './note-links.tsx';
@@ -30,7 +28,6 @@ export interface NotePageProps {
 // One note, which you can read and forget. With "Show private" off, a private note says only that it
 // is one.
 export function NotePage(props: NotePageProps): ReactNode {
-  const nixie = useNixieClient();
   const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
   const search = props.search;
   const isPrivateShown = search.private === true;
@@ -42,12 +39,11 @@ export function NotePage(props: NotePageProps): ReactNode {
     ...(isPrivateShown ? { showPrivate: true } : {}),
   };
 
-  const read = useQuery({
-    ...buildOperationQuery(nixie, 'notebook.read', input),
-    enabled: forgotten === null,
-
-    // what a private note says leaves the browser with the page, or with the switch
-    ...(isPrivateShown ? { gcTime: 0 } : {}),
+  const read = useVisitRead({
+    operation: 'notebook.read',
+    input,
+    goneKind: 'not-found',
+    isEnabled: forgotten === null,
   });
 
   const back = (
@@ -73,10 +69,9 @@ export function NotePage(props: NotePageProps): ReactNode {
     );
   }
 
-  const refusal = readNoteRefusal(read.error);
-
-  // A failed read keeps what the page read before, and a note forgotten elsewhere must leave.
-  const found = refusal === null ? read.data : undefined;
+  const found = read.data ?? null;
+  const isGone = read.data === null;
+  const hasNoVersion = readNoteRefusal(read.error) === 'no-version';
 
   const forget = (
     <NoteForgetControl
@@ -92,14 +87,12 @@ export function NotePage(props: NotePageProps): ReactNode {
     <main className={pageStyles.page}>
       {back}
       {read.isPending ? <p className={pageStyles.muted}>Loading the note…</p> : null}
-      {refusal === 'not-found' ? (
-        <p role="alert">No note has this ID. It may be forgotten.</p>
-      ) : null}
-      {refusal === 'no-version' ? <p role="alert">The note has no such version.</p> : null}
-      {read.isError && refusal === null ? (
+      {isGone ? <p role="alert">No note has this ID. It may be forgotten.</p> : null}
+      {hasNoVersion ? <p role="alert">The note has no such version.</p> : null}
+      {read.isError && !isGone && !hasNoVersion ? (
         <p role="alert">The note did not load. {describeRequestError(read.error)}</p>
       ) : null}
-      {found === undefined
+      {found === null
         ? null
         : match(found)
             .with({ kind: 'private' }, () => (

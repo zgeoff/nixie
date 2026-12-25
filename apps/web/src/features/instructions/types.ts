@@ -19,5 +19,8 @@ export interface ShownText {
 // What you are writing in place of one text, against the version that the page showed.
 export interface TextDraft {
   readonly text: string;
+
+  // the words that the editor opened with
+  readonly start: string;
   readonly base: number | null;
 }

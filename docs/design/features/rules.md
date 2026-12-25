@@ -398,8 +398,9 @@ four:
 - **You edit a rule while a card to change that rule waits.** The card closes, because an edit made
   from the old version can no longer be written. `rules.change` names the rule in its impact's
   `uses`, and each change to a rule calls `tx.withdrawQuestions`.
-- **You forget a rule on another device while its page is open.** The page says that it's gone, and
-  your draft stays until you leave.
+- **You forget a rule on another device while its page is open.** The page says that the rule is
+  gone. If you changed something in the form, your draft stays until you leave. If you changed
+  nothing, the form closes.
 - **The same press arrives twice.** The second returns what the first did, so one press never writes
   two rules.
 

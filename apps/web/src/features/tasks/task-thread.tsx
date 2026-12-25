@@ -221,8 +221,10 @@ function EntryItem(props: EntryItemProps): ReactNode {
     enabled: entry.isCut,
   });
 
-  const text = whole.data?.entries[0]?.text ?? entry.text;
-  const isCut = whole.data === undefined ? entry.isCut : whole.data.next !== null;
+  // A forgotten message has no words in the list, and a whole read that fails keeps the old ones.
+  const page = entry.text === null ? undefined : whole.data;
+  const text = page?.entries[0]?.text ?? entry.text;
+  const isCut = page === undefined ? entry.isCut : page.next !== null;
 
   return (
     <li ref={props.placeRef}>

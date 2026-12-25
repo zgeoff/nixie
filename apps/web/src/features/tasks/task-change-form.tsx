@@ -70,7 +70,8 @@ const REPORTS = [
   { mode: 'none', label: 'Stay with the task' },
 ] as const;
 
-// Everything you may change about a task. Only what you edited is sent.
+// Everything you may change about a task. Only what you edited is sent. When the task is forgotten
+// meanwhile, the form stays only if you edited something.
 export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
   const task = props.task;
   const press = usePress('tasks.change', task);
@@ -92,6 +93,11 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
     },
     onSettled: refresh,
   });
+
+  // A forgotten task has no name, and a form that you changed nothing in still holds its words.
+  if (task.name === null && built.kind === 'nothing') {
+    return null;
+  }
 
   return (
     <form

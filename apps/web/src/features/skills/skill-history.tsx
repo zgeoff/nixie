@@ -1,16 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileChanges } from './file-changes.tsx';
-import { readRefusalKind } from './read-refusal-kind.ts';
 import { SkillFilesList } from './skill-files-list.tsx';
 import type { SkillChange, WrittenSkill } from './types.ts';
 
@@ -87,22 +84,27 @@ interface VersionViewProps {
 }
 
 function VersionView(props: VersionViewProps): ReactNode {
-  const nixie = useNixieClient();
   const [isAgainstYours, setAgainstYours] = useState(false);
 
-  const opened = useQuery(
-    buildOperationQuery(nixie, 'skills.open', { skillID: props.skillID, version: props.version }),
-  );
+  const opened = useVisitRead({
+    operation: 'skills.open',
+    input: { skillID: props.skillID, version: props.version },
+    goneKind: 'not-found',
+    isEnabled: true,
+  });
 
   const isFirst = props.version === 1;
 
-  const previous = useQuery({
-    ...buildOperationQuery(nixie, 'skills.open', {
-      skillID: props.skillID,
-      version: props.version - 1,
-    }),
-    enabled: !isFirst,
+  const previous = useVisitRead({
+    operation: 'skills.open',
+    input: { skillID: props.skillID, version: props.version - 1 },
+    goneKind: 'not-found',
+    isEnabled: !isFirst,
   });
+
+  if (opened.data === null) {
+    return <p role="alert">This version is gone, so it can't be shown.</p>;
+  }
 
   if (opened.data === undefined) {
     return opened.isError ? (
@@ -131,7 +133,7 @@ function VersionView(props: VersionViewProps): ReactNode {
         </label>
       )}
       {before === undefined ? (
-        <MissingVersion error={previous.error} />
+        <MissingVersion error={previous.error} isGone={previous.data === null} />
       ) : (
         <FileChanges after={skill.contents} before={before} label="Changed words" />
       )}
@@ -144,17 +146,20 @@ function VersionView(props: VersionViewProps): ReactNode {
 }
 
 interface MissingVersionProps {
+  // whether nixie no longer has the version before
+  readonly isGone: boolean;
+
   // why the version before did not load, or null while it loads
   readonly error: unknown;
 }
 
 function MissingVersion(props: MissingVersionProps): ReactNode {
-  if (props.error === null) {
-    return <p className={pageStyles.muted}>Loading the version before…</p>;
+  if (props.isGone) {
+    return <p>What came before it was forgotten, so its changes can't be shown.</p>;
   }
 
-  return readRefusalKind(props.error) === 'not-found' ? (
-    <p>What came before it was forgotten, so its changes can't be shown.</p>
+  return props.error === null ? (
+    <p className={pageStyles.muted}>Loading the version before…</p>
   ) : (
     <p role="alert">The version before did not load. {describeRequestError(props.error)}</p>
   );

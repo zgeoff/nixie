@@ -1,10 +1,13 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import invariant from 'tiny-invariant';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { UnsentProvider } from '../../system/unsent/unsent-provider.tsx';
+import { pickField } from '../../system/utils/pick-field.ts';
 import { TaskPage } from './task-page.tsx';
 import { tasksModule } from './tasks-module.tsx';
 import { buildMockAction } from './test-utils/build-mock-action.ts';
@@ -185,6 +188,90 @@ test('it changes only what you edited, then leads to the card for the rules that
     href: '/approvals',
     changes: [expect.objectContaining({ input: { taskID: 'task-1', brief: 'Mist the moss.' } })],
   });
+});
+
+test('it takes the change form away with a task forgotten elsewhere when you changed nothing in it', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+
+  const rendered = renderLivePages({
+    stub: ctx.stub,
+    module: tasksModule,
+    path: '/tasks/task-1',
+  });
+
+  const change = await rendered.findByRole('button', { name: 'Change' });
+
+  await ctx.user.click(change);
+
+  expect(rendered.getByRole('textbox', { name: 'Brief' })).toHaveValue('Water each fern.');
+
+  ctx.stub.updateValue(
+    'tasks.read',
+    buildMockWholeTask({ name: null, brief: null, state: 'stopped' }),
+  );
+
+  await rendered.readAgainAfterErase('tasks.read');
+  await rendered.findByRole('heading', { name: 'A forgotten task' });
+
+  expect(rendered.queryByRole('form', { name: 'Change this task' })).toBeNull();
+});
+
+test('it keeps what you typed in the change form when the task is forgotten elsewhere', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+
+  const rendered = renderLivePages({
+    stub: ctx.stub,
+    module: tasksModule,
+    path: '/tasks/task-1',
+  });
+
+  const change = await rendered.findByRole('button', { name: 'Change' });
+
+  await ctx.user.click(change);
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Brief' }), ' Twice.');
+
+  ctx.stub.updateValue(
+    'tasks.read',
+    buildMockWholeTask({ name: null, brief: null, state: 'stopped' }),
+  );
+
+  await rendered.readAgainAfterErase('tasks.read');
+  await rendered.findByRole('heading', { name: 'A forgotten task' });
+
+  expect(rendered.getByRole('textbox', { name: 'Brief' })).toHaveValue('Water each fern. Twice.');
+});
+
+test('it drops the whole text of a long message forgotten elsewhere when its next read fails', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const entry = { messageID: 'm-2', who: 'assistant', atMs: 200 } as const;
+
+  ctx.stub.updateValueByInput('threads.read', (input) => ({
+    entries: [
+      pickField(input, 'messageID') === undefined
+        ? { ...entry, text: 'Misted the', isCut: true }
+        : { ...entry, text: 'Misted the ferns by the door.', isCut: false },
+    ],
+    next: null,
+  }));
+
+  const rendered = renderLivePages({
+    stub: ctx.stub,
+    module: tasksModule,
+    path: '/tasks/task-1',
+  });
+
+  await rendered.findByText('Misted the ferns by the door.');
+
+  ctx.stub.updateValueByInput('threads.read', (input) => {
+    invariant(pickField(input, 'messageID') === undefined, 'the read of the whole message fails');
+
+    return { entries: [{ ...entry, text: null, isCut: false }], next: null };
+  });
+
+  await rendered.readAgainAfterErase('threads.read');
+  await rendered.findByText('— forgotten');
+
+  expect(rendered.queryByText('Misted the ferns by the door.')).toBeNull();
 });
 
 test('it lists the places that a rule refuses, with no card to answer', async () => {

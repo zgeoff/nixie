@@ -1,9 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { NoteBody } from './note-body.tsx';
 import type { ReadNote } from './types.ts';
 
@@ -14,18 +12,14 @@ export interface NoteTextProps {
 
 // The text of a note that isn't private. The page asks for the checked items once you tick them.
 export function NoteText(props: NoteTextProps): ReactNode {
-  const nixie = useNixieClient();
   const [isShown, setShown] = useState(false);
   const note = props.note;
 
-  const whole = useQuery({
-    ...buildOperationQuery(nixie, 'notebook.read', {
-      noteID: note.noteID,
-      version: note.version,
-      part: 'all',
-      includeChecked: true,
-    }),
-    enabled: isShown,
+  const whole = useVisitRead({
+    operation: 'notebook.read',
+    input: { noteID: note.noteID, version: note.version, part: 'all', includeChecked: true },
+    goneKind: 'not-found',
+    isEnabled: isShown,
   });
 
   const withChecked = whole.data?.kind === 'note' ? whole.data.body : null;

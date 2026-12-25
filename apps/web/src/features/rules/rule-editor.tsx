@@ -9,6 +9,7 @@ import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { isSameValue } from '../../system/utils/is-same-value.ts';
 import type { SaveOutcome } from './pick-save-outcome.ts';
 import { pickSaveOutcome } from './pick-save-outcome.ts';
 import { buildEmptyRuleDraft } from './rule-form/build-empty-rule-draft.ts';
@@ -41,6 +42,9 @@ export interface RuleEditorProps {
   // the zone that the end is read in, which must not change while the draft is open
   readonly zone: string;
   readonly onSaved?: (rule: string) => void;
+
+  // told whether the draft holds a change that isn't saved, after each edit and each save
+  readonly onUnsaved?: (isUnsaved: boolean) => void;
 }
 
 // Writes a rule, or edits one against the version you opened. A save after the rule changed comes back
@@ -54,6 +58,8 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
     opened === null ? buildEmptyRuleDraft() : buildRuleDraft(opened.body, props.zone, bareType),
   );
 
+  // the draft as you opened it or last saved it
+  const [kept, setKept] = useState(draft);
   const [base, setBase] = useState(opened?.version ?? 0);
   const press = usePress('rules.change', base);
   const [saved, setSaved] = useState<number | null>(null);
@@ -64,6 +70,10 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
     onSuccess: (result) => {
       setBase(result.version);
       setSaved(result.version);
+
+      // the form takes no edit during a save, so this is the draft that went
+      setKept(draft);
+      props.onUnsaved?.(false);
       props.onSaved?.(result.rule);
     },
     onSettled: () =>
@@ -95,6 +105,7 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
         onDraft={(next) => {
           setDraft(next);
           setSaved(null);
+          props.onUnsaved?.(!isSameValue(next, kept));
         }}
         zone={props.zone}
       />

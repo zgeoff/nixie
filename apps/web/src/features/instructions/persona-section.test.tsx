@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { instructionsModule } from './instructions-module.tsx';
 import { PersonaSection } from './persona-section.tsx';
 
 test('it saves the persona you write against the version you opened', async () => {
@@ -127,6 +129,53 @@ test('it shows why nixie refused a save, and drops your draft when you cancel', 
     said: 'The text was not saved. The text says that already.',
     isEditorOpen: false,
   });
+});
+
+test('it closes the editor when the persona is forgotten elsewhere and you changed nothing', async () => {
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'instructions.list': { prompts: [] },
+    'instructions.read': { prompt: 'persona', version: 3, text: 'You are Wren.' },
+    'instructions.versions': { versions: [] },
+  });
+
+  const user = userEvent.setup();
+  const rendered = renderLivePages({ stub, module: instructionsModule, path: '/instructions' });
+
+  const edit = await rendered.findByRole('button', { name: 'Edit Persona' });
+
+  await user.click(edit);
+
+  stub.updateValue('instructions.read', { prompt: 'persona', version: null, text: '' });
+
+  await rendered.readAgainAfterErase('instructions.read');
+  await rendered.findByText('Empty.');
+
+  expect(rendered.queryByRole('textbox')).toBeNull();
+});
+
+test('it keeps what you typed when the persona is forgotten elsewhere', async () => {
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'instructions.list': { prompts: [] },
+    'instructions.read': { prompt: 'persona', version: 3, text: 'You are Wren.' },
+    'instructions.versions': { versions: [] },
+  });
+
+  const user = userEvent.setup();
+  const rendered = renderLivePages({ stub, module: instructionsModule, path: '/instructions' });
+
+  const edit = await rendered.findByRole('button', { name: 'Edit Persona' });
+
+  await user.click(edit);
+  await user.type(rendered.getByRole('textbox'), ' Hum.');
+
+  stub.updateValue('instructions.read', { prompt: 'persona', version: null, text: '' });
+
+  await rendered.readAgainAfterErase('instructions.read');
+  await rendered.findByText('Empty.');
+
+  expect(rendered.getByRole('textbox')).toHaveValue('You are Wren. Hum.');
 });
 
 test('it offers no earlier words while you write, so your draft stays', async () => {

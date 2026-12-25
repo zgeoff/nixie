@@ -2,7 +2,9 @@ import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { buildNotebookModule } from './build-notebook-module.tsx';
 import { NotePage } from './note-page.tsx';
 import { buildMockReadNote } from './test-utils/build-mock-read-note.ts';
 
@@ -449,6 +451,115 @@ test('it asks what a forget takes, then forgets the version you were asked about
     status:
       'The note is forgotten. One of its records was damaged, so a message that quotes it may stay.',
     forgot: { noteID: 'note-1', version: 3 },
+  });
+});
+
+test('it keeps the words of a forgotten note away when a later read of it fails', async () => {
+  const stub = setupTest();
+
+  const rendered = renderLivePages({
+    stub,
+    module: buildNotebookModule({ linkedRecords: [] }),
+    path: '/notebook/note-1',
+  });
+
+  await rendered.findByRole('heading', { name: 'Spare key' });
+
+  stub.updateResult('notebook.read', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+  });
+
+  await rendered.readAgainAfterErase('notebook.read');
+  await rendered.findByText('No note has this ID. It may be forgotten.');
+
+  stub.updateResult('notebook.read', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  // the page has drawn the end of the first read by the time the second one starts
+  await rendered.readAgainAfterErase('notebook.read');
+  await rendered.readAgainAfterErase('notebook.read');
+
+  expect(rendered.getByRole('main').textContent).toBe(
+    'NotebookNo note has this ID. It may be forgotten.',
+  );
+});
+
+test('it keeps the buttons of the next note on after one was forgotten while the page was hidden', async () => {
+  const user = userEvent.setup();
+  const stub = setupTest();
+
+  stub.updateValue('notebook.read', buildMockReadNote({ isChecklist: true, checkedCount: 1 }));
+
+  const rendered = renderLivePages({
+    stub,
+    module: buildNotebookModule({ linkedRecords: [] }),
+    path: '/notebook/note-1',
+  });
+
+  const checked = await rendered.findByRole('checkbox');
+
+  await user.click(checked);
+
+  // the text with its checked items is a read of its own
+  await waitFor(() => {
+    expect(stub.calls).toContainEqual({
+      operation: 'notebook.read',
+      input: { noteID: 'note-1', version: 1, part: 'all', includeChecked: true },
+    });
+  });
+
+  rendered.page.hide();
+
+  stub.updateResult('notebook.read', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+  });
+
+  rendered.page.show();
+
+  await rendered.openStream(2);
+  await rendered.findByText('No note has this ID. It may be forgotten.');
+
+  stub.updateValue('notebook.read', buildMockReadNote({ noteID: 'note-2', title: 'Shed plan' }));
+
+  await rendered.router.navigate({ to: '/notebook/note-2' });
+  await rendered.findByRole('heading', { name: 'Shed plan' });
+
+  await waitFor(() => {
+    expect(rendered.getByRole('button', { name: 'Forget this note' })).toBeEnabled();
+  });
+});
+
+test('it shows none of the words of a note forgotten in another tab when you go back to it', async () => {
+  const stub = setupTest();
+
+  const rendered = renderLivePages({
+    stub,
+    module: buildNotebookModule({ linkedRecords: [] }),
+    path: '/notebook/note-1',
+  });
+
+  await rendered.findByRole('heading', { name: 'Spare key' });
+
+  stub.updateValue('notebook.read', buildMockReadNote({ noteID: 'note-2', title: 'Shed plan' }));
+
+  await rendered.router.navigate({ to: '/notebook/note-2' });
+  await rendered.findByRole('heading', { name: 'Shed plan' });
+  await rendered.readAgainAfterErase('notebook.read');
+
+  // nixie has not answered yet when the page draws again
+  stub.hold('notebook.read');
+
+  await rendered.router.navigate({ to: '/notebook/note-1' });
+
+  await waitFor(() => {
+    expect(rendered.getByRole('main').textContent).toBe('NotebookLoading the note…');
   });
 });
 

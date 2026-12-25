@@ -2,9 +2,11 @@ import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
 import { SkillPage } from './skill-page.tsx';
+import { skillsModule } from './skills-module.tsx';
 import { buildMockListedSkill } from './test-utils/build-mock-listed-skill.ts';
 import { buildMockOpenedSkill } from './test-utils/build-mock-opened-skill.ts';
 
@@ -470,6 +472,111 @@ test('it takes the text off the page once the skill is forgotten elsewhere', asy
   await rendered.findByText('No skill has this ID. It may be forgotten.');
 
   expect(rendered.queryByDisplayValue('Check the wind.')).toBeNull();
+});
+
+test('it keeps the words of a forgotten skill away when a later read of it fails', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderLivePages({
+    stub: ctx.stub,
+    module: skillsModule,
+    path: '/skills/skill-kites',
+  });
+
+  await rendered.findByRole('heading', { name: 'kites' });
+
+  ctx.stub.updateResult('skills.open', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+  });
+
+  await rendered.readAgainAfterErase('skills.open');
+  await rendered.findByText('No skill has this ID. It may be forgotten.');
+
+  ctx.stub.updateResult('skills.open', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  // the page has drawn the end of the first read by the time the second one starts
+  await rendered.readAgainAfterErase('skills.open');
+  await rendered.readAgainAfterErase('skills.open');
+
+  expect(rendered.getByRole('main').textContent).toBe(
+    'SkillsNo skill has this ID. It may be forgotten.',
+  );
+});
+
+test('it keeps the buttons of the next skill on after one was forgotten while the page was hidden', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderLivePages({
+    stub: ctx.stub,
+    module: skillsModule,
+    path: '/skills/skill-kites',
+  });
+
+  const opener = await rendered.findByRole('button', { name: 'View' });
+
+  await ctx.user.click(opener);
+  await rendered.findByRole('list', { name: 'Changed words' });
+
+  rendered.page.hide();
+
+  ctx.stub.updateResult('skills.open', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+  });
+
+  rendered.page.show();
+
+  await rendered.openStream(2);
+  await rendered.findByText('No skill has this ID. It may be forgotten.');
+
+  ctx.stub.updateValue(
+    'skills.open',
+    buildMockOpenedSkill({ skillID: 'skill-tides', name: 'tides' }),
+  );
+
+  await rendered.router.navigate({ to: '/skills/skill-tides' });
+  await rendered.findByRole('heading', { name: 'tides' });
+
+  await waitFor(() => {
+    expect(rendered.getByRole('button', { name: 'Retire' })).toBeEnabled();
+  });
+});
+
+test('it shows none of the words of a skill forgotten in another tab when you go back to it', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderLivePages({
+    stub: ctx.stub,
+    module: skillsModule,
+    path: '/skills/skill-kites',
+  });
+
+  await rendered.findByRole('heading', { name: 'kites' });
+
+  ctx.stub.updateValue(
+    'skills.open',
+    buildMockOpenedSkill({ skillID: 'skill-tides', name: 'tides' }),
+  );
+
+  await rendered.router.navigate({ to: '/skills/skill-tides' });
+  await rendered.findByRole('heading', { name: 'tides' });
+  await rendered.readAgainAfterErase('skills.open');
+
+  // nixie has not answered yet when the page draws again
+  ctx.stub.hold('skills.open');
+
+  await rendered.router.navigate({ to: '/skills/skill-kites' });
+
+  await waitFor(() => {
+    expect(rendered.getByRole('main').textContent).toBe('SkillsLoading the skill…');
+  });
 });
 
 test('it opens a skill that comes with nixie by its name, to read and not to edit', async () => {

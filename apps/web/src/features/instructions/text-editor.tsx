@@ -49,7 +49,7 @@ export function TextEditor(props: TextEditorProps): ReactNode {
         aria-label={`New text of ${props.label}`}
         className={draftBox}
         onChange={(event) => {
-          props.onChange({ text: event.target.value, base: props.draft.base });
+          props.onChange({ ...props.draft, text: event.target.value });
         }}
         rows={12}
         value={props.draft.text}
@@ -91,7 +91,7 @@ export function TextEditor(props: TextEditorProps): ReactNode {
           </span>
           <button
             onClick={() => {
-              props.onChange({ text: props.draft.text, base: stale.current });
+              props.onChange({ ...props.draft, base: stale.current });
 
               writeDraft(stale.current);
             }}
